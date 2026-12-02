@@ -6,16 +6,19 @@
   --deep: #1b262d; --deep-2: #24323b; --deep-3: #31434e;
   --ice-1: #deeef3; --ice-2: #b9ccd2; --ice-3: #99acb4; --ice-4: #60747d;
   --gold-1: #e6b863; --gold-2: #deaf5e; --gold-3: #bf934c; --gold-4: #97672c; --gold-5: #73501f;
-  --ink: var(--deep); --mute: #46555d; --rule: rgba(27, 38, 45, 0.18);
+  --bg: var(--deep); --ink: var(--ice-1); --mute: #a9bac1; --rule: rgba(222, 238, 243, 0.2); --panel: rgba(222, 238, 243, 0.05); --gold-text: var(--gold-1);
   --sans: "Bricolage Grotesque", system-ui, sans-serif; --mono: "DM Mono", ui-monospace, monospace;
-  --pad: 20px; --focus: var(--deep); --slot-font: 12px/1.35 var(--mono); --slot-ink: rgba(222, 238, 243, 0.8); --scrim: rgba(27, 38, 45, 0.55);
+  --pad: 20px; --focus: var(--gold-1); --slot-font: 12px/1.35 var(--mono); --slot-ink: rgba(222, 238, 243, 0.8); --scrim: rgba(27, 38, 45, 0.55);
   --gold: linear-gradient(100deg, var(--gold-4), var(--gold-1) 38%, var(--gold-3) 62%, var(--gold-1));
   /* Facet shapes, taken from the diamond: an emerald-cut octagon and a single cut corner. */
   --diamond: polygon(23.75% 0, 76.25% 0, 100% 26%, 50% 100%, 0 26%);
   --cut: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 0 100%);
 }
-html { background: var(--stone); }
-body { color: var(--ink); font: 400 16.5px/1.5 var(--sans); padding-bottom: 96px; background: radial-gradient(130% 70vh at 50% 34vh, var(--stone-lit), var(--stone) 58%, var(--stone-deep)) fixed, var(--stone); }
+/* Reading is done on the stone of the logo file's own artboard. */
+[data-view="article"] { --bg: var(--stone); --ink: var(--deep); --mute: #46555d; --rule: rgba(27, 38, 45, 0.18); --panel: rgba(242, 242, 234, 0.6); --gold-text: var(--gold-5); --focus: var(--deep); }
+html { background: var(--bg); }
+body { color: var(--ink); font: 400 16.5px/1.5 var(--sans); padding-bottom: 96px; background: radial-gradient(130% 70vh at 50% 32vh, #2f414c, var(--deep) 58%, #131b20) fixed, var(--deep); transition: color 300ms ease-out; }
+[data-view="article"] body { background: radial-gradient(130% 70vh at 50% 34vh, var(--stone-lit), var(--stone) 58%, var(--stone-deep)) fixed, var(--stone); }
 .mono { font: 400 12.5px/1.4 var(--mono); letter-spacing: 0.01em; text-transform: uppercase; color: var(--mute); }
 h1 { font: 500 44px/0.94 var(--sans); letter-spacing: -0.04em; text-wrap: balance; }
 h2 { font: 500 30px/1.02 var(--sans); letter-spacing: -0.03em; text-wrap: balance; }
@@ -25,13 +28,14 @@ p { text-wrap: pretty; }
 section { padding-block: 44px; }
 .sub { color: var(--mute); max-width: 34ch; }
 .note { font-size: 14px; color: var(--mute); }
-.gold-num { font: 500 15px/1 var(--mono); color: var(--gold-5); }
-.gold-num b { font: 500 46px/0.9 var(--sans); letter-spacing: -0.04em; margin-right: 6px; color: var(--gold-4); }
+.gold-num { font: 500 15px/1 var(--mono); color: var(--gold-text); }
+.gold-num b { font: 500 46px/0.9 var(--sans); letter-spacing: -0.04em; margin-right: 6px; color: var(--gold-2); }
+.foot img { filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.3)); }
 .link { display: inline-flex; align-items: center; min-height: 44px; font-weight: 500; background: var(--gold) 0 calc(100% - 9px) / 100% 2px no-repeat; }
 
 /* Header: the logo sits directly on the stone. */
 .bar.top { position: fixed; inset: 0 0 auto 0; z-index: 10; height: 60px; display: flex; align-items: center; justify-content: space-between; padding: 0 var(--pad); transition: background-color 200ms ease-out; }
-[data-scrolled] .bar.top { background: color-mix(in srgb, var(--stone) 88%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+[data-scrolled] .bar.top { background: color-mix(in srgb, var(--bg) 88%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
 .wordmark { display: inline-flex; align-items: center; gap: 10px; font: 500 16px/1 var(--sans); letter-spacing: -0.015em; min-height: 44px; }
 .mark { height: 42px; width: auto; }
 .menu-btn { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: flex-end; gap: 10px; font: 400 12.5px/1 var(--mono); text-transform: uppercase; }
@@ -40,8 +44,8 @@ section { padding-block: 44px; }
 .thread { position: fixed; z-index: 11; inset: 0 0 auto 0; height: 3px; background: var(--gold); transform: scaleX(var(--page, 0)); transform-origin: left; }
 
 /* Dock */
-.dock { position: fixed; z-index: 10; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; gap: 8px; padding: 8px; background: rgba(27, 38, 45, 0.95); clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px)); }
-.btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 16px; border: 1px solid rgba(27, 38, 45, 0.4); font: 500 15px/1 var(--sans); letter-spacing: -0.01em; transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease-out; }
+.dock { position: fixed; z-index: 10; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; gap: 8px; padding: 8px; background: rgba(49, 67, 78, 0.94); border-radius: 34px; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; min-height: 50px; padding: 0 20px; border-radius: 999px; border: 1px solid var(--rule); font: 500 15px/1 var(--sans); letter-spacing: -0.01em; transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease-out; }
 .btn.primary { background: var(--gold); border-color: transparent; color: var(--deep); }
 .dock .btn:not(.primary) { color: var(--ice-1); border-color: rgba(222, 238, 243, 0.3); }
 .btn:active { transform: scale(0.97); }
@@ -52,29 +56,16 @@ section { padding-block: 44px; }
 [data-view="piece"] .dock .short { display: inline; }
 
 /* Media: a dark facet holding a photograph. */
-.slot { --tone: var(--deep-2); clip-path: var(--cut); }
+.slot { --tone: var(--deep-3); border-radius: 20px; }
 .slot[data-standin] img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: saturate(0.7) contrast(1.05) brightness(0.9); }
-.slot[data-standin]::after, .slot::after { z-index: 1; left: 10px; right: auto; bottom: 10px; max-width: calc(100% - 20px); padding: 4px 8px; background: rgba(27, 38, 45, 0.78); color: var(--ice-1); }
+.slot[data-standin]::after, .slot::after { z-index: 1; left: 12px; right: auto; bottom: 12px; max-width: calc(100% - 24px); padding: 4px 10px; border-radius: 10px; background: rgba(27, 38, 45, 0.78); color: var(--ice-1); }
 .slot[data-film]::before { z-index: 1; border-left-color: var(--ice-1); }
 
 /* ---------- The piece ---------- */
-.stage { position: relative; margin: 6px auto 0; width: min(calc(100% - 2 * var(--pad)), 52svh * 0.87); aspect-ratio: 400 / 460; }
-/* The stage is the logo's diamond, enlarged: fourteen facets that catch the light as it moves. */
-@property --light { syntax: "<number>"; inherits: true; initial-value: 0.1; }
-.facets { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; --light: 0.1; animation: drift 14s ease-in-out infinite alternate; transition: filter 900ms ease-out; }
-@keyframes drift { to { --light: 0.9; } }
-.stage[data-lit] .facets { animation: none; transition: --light 500ms ease-out, filter 900ms ease-out; }
-.facets polygon { stroke: rgba(222, 238, 243, 0.16); stroke-width: 1; vector-effect: non-scaling-stroke; transform-box: fill-box; transform-origin: center;
-  transition: transform 950ms cubic-bezier(0.32, 0.72, 0, 1), fill-opacity 600ms ease-out, stroke 600ms ease-out; transition-delay: calc(var(--k) * 28ms); }
-.facets .base polygon { fill: var(--f); }
-.facets .shine polygon { fill: var(--ice-1); stroke: none; fill-opacity: calc(0.02 + 0.2 * max(0, cos(calc((var(--n) - var(--light)) * 360deg)))); transition: transform 950ms cubic-bezier(0.32, 0.72, 0, 1); transition-delay: calc(var(--k) * 28ms); }
-.ribbon { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
-.ribbon path { fill: none; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1500ms cubic-bezier(0.32, 0.72, 0, 1) forwards; animation-delay: calc(var(--i, 0) * 220ms + 150ms); }
-.ribbon.back { z-index: 0; } .ribbon.front { z-index: 3; }
-@keyframes draw { to { stroke-dashoffset: 0; } }
+.stage { position: relative; margin: 0 auto; width: min(100%, 54svh * 0.87); aspect-ratio: 400 / 440; }
 .pn { position: absolute; inset: 0; z-index: 1; touch-action: pan-y; }
-.pn-clip { position: absolute; inset: 0; clip-path: var(--diamond); }
-.pn-piece { position: absolute; top: 2%; bottom: 20%; left: 50%; aspect-ratio: 900 / 1206; translate: -50% 0; --z: 1;
+.pn-clip { position: absolute; inset: 0; }
+.pn-piece { position: absolute; top: 0; bottom: 0; left: 50%; aspect-ratio: 900 / 1206; translate: -50% 0; --z: 1;
   transform: translate(var(--px, 0), var(--py, 0)) scale(var(--z)); transform-origin: var(--ox, 50%) var(--oy, 50%);
   transition: transform 900ms cubic-bezier(0.32, 0.72, 0, 1), filter 900ms ease-out; will-change: transform; }
 .pn-tiles { position: absolute; inset: 0; transition: opacity 500ms ease-out; }
@@ -87,43 +78,37 @@ section { padding-block: 44px; }
 .pn-notes span { position: absolute; left: var(--x); top: var(--y); font: 400 11px/1 var(--mono); text-transform: uppercase; color: var(--ice-1); white-space: nowrap; margin-left: 46px; padding: 4px 6px; background: rgba(27, 38, 45, 0.85); opacity: 0; transform: translateX(-8px); transition: opacity 300ms ease-out, transform 500ms cubic-bezier(0.23, 1, 0.32, 1); transition-delay: calc(var(--i) * 110ms); }
 .pn-notes span::before { content: ""; position: absolute; left: -46px; top: 50%; width: 44px; height: 1px; background: var(--gold-1); }
 .pn-notes span::after { content: ""; position: absolute; left: -49px; top: 50%; width: 7px; height: 7px; margin-top: -3px; border-radius: 50%; background: var(--gold-1); }
-.pn-portrait { position: absolute; inset: 8% 28% 30%; border-radius: 120px 120px 8px 8px; background: var(--deep-3); opacity: 0; transform: translateY(14px); transition: opacity 500ms ease-out, transform 800ms cubic-bezier(0.23, 1, 0.32, 1); display: grid; place-items: start center; padding: 18% 14px 0; text-align: center; font: 12px/1.35 var(--mono); color: var(--ice-2); }
-.pn-years { position: absolute; left: 50%; translate: -50% 0; bottom: 30%; font: 500 64px/0.8 var(--sans); letter-spacing: -0.06em; color: transparent; -webkit-text-stroke: 1px var(--gold-2); opacity: 0; transform: translateY(20px); transition: opacity 500ms ease-out, transform 800ms cubic-bezier(0.23, 1, 0.32, 1); }
+.pn-portrait { position: absolute; inset: 4% 22% 8%; border-radius: 140px 140px 8px 8px; border: 1px solid var(--rule); background: rgba(222, 238, 243, 0.06); opacity: 0; transform: translateY(14px); transition: opacity 500ms ease-out, transform 800ms cubic-bezier(0.23, 1, 0.32, 1); display: grid; place-items: start center; padding: 18% 14px 0; text-align: center; font: 12px/1.35 var(--mono); color: var(--ice-2); }
+.pn-years { position: absolute; left: 50%; translate: -50% 0; bottom: 2%; font: 500 84px/0.8 var(--sans); letter-spacing: -0.06em; color: transparent; -webkit-text-stroke: 1px var(--gold-2); opacity: 0; transform: translateY(20px); transition: opacity 500ms ease-out, transform 800ms cubic-bezier(0.23, 1, 0.32, 1); }
 .pn-grain { display: none; }
 
 .pn-dot { position: absolute; left: var(--x); top: var(--y); width: 44px; height: 44px; margin: -22px; border-radius: 50%; display: grid; place-items: center; scale: calc(1 / var(--z, 1)); transition: opacity 300ms ease-out; }
-.pn-dot::before { content: ""; width: 12px; height: 12px; rotate: 45deg; background: var(--gold-1); box-shadow: 0 0 0 5px rgba(230, 184, 99, 0.3); transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 220ms ease-out; }
+.pn-dot::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--gold-1); box-shadow: 0 0 0 5px rgba(230, 184, 99, 0.3); transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 220ms ease-out; }
 .pn-dot:active::before, .pn-dot[aria-pressed="true"]::before { transform: scale(1.4); box-shadow: 0 0 0 9px rgba(230, 184, 99, 0.3); }
 @media (hover: hover) { .pn-dot:hover::before { transform: scale(1.4); } }
 .pn:not([data-state="whole"]) .pn-dot[aria-pressed="false"] { opacity: 0.35; }
 
 .pn[data-state="methodology"] .pn-tiles { opacity: 0.1; }
-.pn[data-state="methodology"] .pn-lines { opacity: 1; clip-path: inset(0); filter: invert(1) brightness(0.35); }
+.pn[data-state="methodology"] .pn-lines { opacity: 1; clip-path: inset(0); }
 .pn[data-state="brides"] .pn-portrait { opacity: 1; transform: none; }
-.pn[data-state="brides"] .pn-piece { --z: 0.5; --py: 12%; }
+.pn[data-state="brides"] .pn-piece { --z: 0.5; --py: 20%; }
 .pn[data-state="heritage"] .pn-piece { filter: sepia(0.95) saturate(0.8) contrast(1.12) brightness(1.08); --z: 0.9; --py: -4%; }
 .pn[data-state="heritage"] .pn-grain, .pn[data-state="heritage"] .pn-years { opacity: 1; transform: none; }
-.pn[data-state="maison"] .pn-piece { --z: 2.4; --ox: 50%; --oy: 9%; --py: 22%; }
+.pn[data-state="maison"] .pn-piece { --z: 2.6; --ox: 50%; --oy: 9%; --py: 34%; }
 .pn[data-state="boutique"] .pn-piece { --z: 0.86; }
 .pn[data-state="boutique"] .pn-tiles i { transform: translate(calc((var(--c) - 1) * 12px - 4px), calc((var(--r) - 1.5) * 12px - 4px)) rotate(calc((var(--c) - 1) * (var(--r) - 1.5) * 3deg)); }
 .pn[data-state="boutique"] .pn-tiles i.b { transform: translate(calc((var(--c) - 1) * 12px + 5px), calc((var(--r) - 1.5) * 12px + 5px)) rotate(calc((var(--c) - 1) * (var(--r) - 1.5) * -2deg)); }
 .pn[data-state="journal"] .pn-piece { --z: 1.5; --ox: 50%; --oy: 74%; --py: -6%; }
 .pn[data-state="journal"] .pn-notes span { opacity: 1; transform: none; }
-.pn[data-state="boutique"] .facets polygon { transform: translate(calc(var(--dx) * 16px), calc(var(--dy) * 16px)) rotate(calc(var(--dx) * 5deg)); }
-.pn[data-state="methodology"] .facets .base polygon { fill-opacity: 0.12; stroke: var(--gold-1); }
-.pn[data-state="heritage"] .facets { filter: sepia(0.8) saturate(1.3); }
-.pn[data-state="maison"] .facets polygon { transform: scale(1.06); }
-.pn[data-state="journal"] .facets .base polygon { fill-opacity: 0.82; }
 .stage.small { width: min(calc(100% - 2 * var(--pad)), 300px); }
-.stage.small .ribbon path { animation-duration: 1100ms; }
 
 .pn-cap { padding: 14px var(--pad) 0; min-height: 118px; }
 .pn-cap h2 { margin-top: 6px; }
 .pn-cap .sub { margin-top: 6px; font-size: 15.5px; }
 .pn-rail { display: flex; gap: 8px; overflow-x: auto; padding: 14px var(--pad) 2px; scrollbar-width: none; }
 .pn-rail::-webkit-scrollbar { display: none; }
-.pn-rail a { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--rule); font: 500 14px/1 var(--sans); clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%); transition: background-color 160ms ease-out, color 160ms ease-out; }
-.pn-rail a[aria-current="true"] { background: var(--deep); color: var(--stone-lit); }
+.pn-rail a { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--rule); font: 500 14px/1 var(--sans); border-radius: 999px; transition: background-color 160ms ease-out, color 160ms ease-out; }
+.pn-rail a[aria-current="true"] { background: var(--ice-1); color: var(--deep); }
 .hero-home { padding: 66px 0 22px; }
 .hero-home h1 { margin: 8px 0 12px; font-size: 38px; }
 .page-head { padding: 76px 0 18px; }
@@ -132,12 +117,12 @@ section { padding-block: 44px; }
 
 /* Blocks */
 .rows > * { display: grid; grid-template-columns: 44px 1fr; gap: 6px 10px; padding: 16px 0; border-top: 1px solid var(--rule); }
-.rows .n { font: 500 13px/1.9 var(--mono); color: var(--gold-5); }
+.rows .n { font: 500 13px/1.9 var(--mono); color: var(--gold-text); }
 .rows p { color: var(--mute); font-size: 15.5px; margin-top: 2px; }
-.empty { border: 1px solid var(--rule); padding: 26px 20px; display: grid; gap: 12px; justify-items: start; background: rgba(242, 242, 234, 0.6); clip-path: var(--cut); }
+.empty { border: 1px solid var(--rule); padding: 26px 20px; display: grid; gap: 12px; justify-items: start; background: var(--panel); border-radius: 22px; }
 .empty .btn { flex: none; }
 .places { display: grid; gap: 12px; }
-.place { border: 1px solid var(--rule); padding: 18px; display: grid; gap: 4px; background: rgba(242, 242, 234, 0.5); clip-path: var(--cut); }
+.place { border: 1px solid var(--rule); padding: 18px; display: grid; gap: 4px; background: var(--panel); border-radius: 22px; }
 .place a { display: inline-flex; min-height: 44px; align-items: center; font-weight: 500; }
 .people { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px; }
 .people .slot { --ratio: 4 / 5; }
@@ -155,7 +140,7 @@ section { padding-block: 44px; }
 .stage-head { display: flex; justify-content: space-between; align-items: baseline; }
 .ruler { height: 14px; margin-top: 10px; background: repeating-linear-gradient(90deg, var(--rule) 0 1px, transparent 1px 8px), repeating-linear-gradient(90deg, var(--gold-4) 0 1px, transparent 1px 40px); background-size: auto 6px, auto 14px; background-repeat: repeat-x; background-position: calc(var(--p, 0) * -160px) 100%, calc(var(--p, 0) * -160px) 100%; }
 .stack { position: relative; min-height: 0; margin-top: 30px; }
-.stack .slot { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; transform-origin: 50% 100%; transform: translateY(calc(var(--d, 0) * -14px)) scale(calc(1 - var(--d, 0) * 0.055)); z-index: calc(10 - var(--d, 0)); filter: brightness(calc(1 - var(--d, 0) * 0.14)); transition: transform 700ms cubic-bezier(0.32, 0.72, 0, 1), filter 500ms ease-out, opacity 300ms ease-out; }
+.stack .slot { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; border-radius: 22px; transform-origin: 50% 100%; transform: translateY(calc(var(--d, 0) * -14px)) scale(calc(1 - var(--d, 0) * 0.055)); z-index: calc(10 - var(--d, 0)); filter: brightness(calc(1 - var(--d, 0) * 0.14)); transition: transform 700ms cubic-bezier(0.32, 0.72, 0, 1), filter 500ms ease-out, opacity 300ms ease-out; }
 .stack .slot::after { opacity: calc(1 - var(--d, 0)); }
 .stack .slot[data-gone] { transform: translate(-112%, -6%) rotate(-11deg); z-index: 20; opacity: 0; }
 .stage-text { position: relative; min-height: 124px; }
@@ -165,7 +150,7 @@ section { padding-block: 44px; }
 
 /* Piece page */
 .gallery-meta { display: flex; justify-content: space-between; padding-top: 10px; }
-.banner { padding: 12px 14px; border-left: 3px solid var(--gold-3); background: rgba(242, 242, 234, 0.7); font-size: 14px; color: var(--mute); }
+.banner { padding: 12px 14px; border-left: 3px solid var(--gold-3); border-radius: 0 14px 14px 0; background: var(--panel); font-size: 14px; color: var(--mute); }
 .bench { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--rule); border-left: 1px solid var(--rule); }
 .bench > div { padding: 14px 12px 16px; border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); display: grid; gap: 6px; align-content: start; }
 .bench .wide { grid-column: span 2; }
@@ -173,11 +158,11 @@ section { padding-block: 44px; }
 .cert { display: grid; grid-template-columns: 104px 1fr; gap: 16px; align-items: center; }
 .cert .slot { --ratio: 3 / 4; cursor: zoom-in; }
 .cert .slot::after { content: none; }
-.compare { color: var(--gold-1); clip-path: var(--cut); }
-.compare .slot { clip-path: none; }
+.compare { color: var(--gold-1); border-radius: 20px; overflow: hidden; }
+.compare .slot { border-radius: 0; }
 .compare .slot + .slot { clip-path: inset(0 0 0 var(--split)); }
 .compare .divider { width: 2px; margin-left: -1px; }
-.compare .divider::after { content: ""; position: absolute; top: 50%; left: 50%; width: 34px; height: 34px; margin: -17px; rotate: 45deg; background: var(--gold-1); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); }
+.compare .divider::after { content: ""; position: absolute; top: 50%; left: 50%; width: 40px; height: 40px; margin: -20px; border-radius: 50%; background: var(--gold-1); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); }
 
 /* Article */
 .prose { font-size: 18px; line-height: 1.58; }
@@ -189,13 +174,17 @@ table.cmp { font-size: 15px; line-height: 1.35; }
 table.cmp th, table.cmp td { text-align: left; vertical-align: top; padding: 12px 10px 12px 0; border-top: 1px solid var(--rule); }
 table.cmp thead th { font: 500 17px/1.2 var(--sans); border-top: 0; }
 table.cmp tbody th { font: 400 12.5px/1.5 var(--mono); text-transform: uppercase; color: var(--mute); width: 27%; }
-sup { color: var(--gold-5); font: 500 12px/1 var(--mono); }
+sup { color: var(--gold-text); font: 500 12px/1 var(--mono); }
 
-/* Page change: a facet sweeps across. */
-::view-transition-old(root) { animation: 300ms ease-out both vt-hold; }
-::view-transition-new(root) { animation: 520ms cubic-bezier(0.32, 0.72, 0, 1) both facet-in; }
-@keyframes vt-hold { to { opacity: 0.6; } }
-@keyframes facet-in { from { clip-path: polygon(100% 0, 100% 0, 100% 100%, 100% 100%); } to { clip-path: polygon(-30% 0, 100% 0, 100% 100%, 0 100%); } }
+/* The swirl. The logo's gold ribbon passes across the screen, and what is behind it changes as it goes. */
+.swirl { position: fixed; inset: 0; z-index: 40; width: 100%; height: 100%; pointer-events: none; visibility: hidden; }
+.swirl[data-on] { visibility: visible; }
+.swirl path { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; vector-effect: non-scaling-stroke; }
+.swirl .body { stroke: url(#gold); stroke-width: 5; }
+.swirl .sheen { stroke: rgba(255, 244, 214, 0.7); stroke-width: 1; }
+.swirl .shade { stroke: var(--gold-3); stroke-width: 1.5; opacity: 0.7; }
+main { transition: opacity 240ms ease-out; }
+[data-swirling] main { opacity: 0.35; }
 
 /* Dialogs */
 dialog.menu .panel { background: radial-gradient(120% 60% at 50% 20%, var(--deep-3), var(--deep) 70%); color: var(--ice-1); padding: 0 var(--pad) 28px; display: grid; grid-template-rows: 64px 1fr auto; }
@@ -209,13 +198,14 @@ dialog.menu .panel { background: radial-gradient(120% 60% at 50% 20%, var(--deep
 .menu-list a:active .t { transform: translateX(8px); }
 .menu-list a[aria-current] .t { background: var(--gold); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .menu-actions, .sheet-alt { display: flex; gap: 8px; flex-wrap: wrap; }
+.menu-actions .btn.primary { flex-basis: 100%; }
 dialog.menu .btn:not(.primary) { color: var(--ice-1); border-color: rgba(222, 238, 243, 0.3); }
-dialog.sheet .panel { background: var(--stone-lit); clip-path: polygon(0 0, calc(100% - 26px) 0, 100% 26px, 100% 100%, 0 100%); }
+dialog.sheet .panel { --ink: var(--deep); --mute: #46555d; --rule: rgba(27, 38, 45, 0.2); color: var(--deep); background: var(--stone-lit); border-radius: 28px 28px 0 0; }
 .sheet-body { padding: 0 var(--pad) 24px; }
 .sheet-kicker { font: 400 12.5px/1.4 var(--mono); text-transform: uppercase; color: var(--gold-5); margin-bottom: 6px; }
 form { display: grid; gap: 14px; margin-top: 18px; }
 label span { display: block; font-size: 14px; color: var(--mute); margin-bottom: 6px; }
-input, select, textarea { width: 100%; min-height: 50px; padding: 12px 14px; border: 1px solid rgba(27, 38, 45, 0.35); border-radius: 0; background: #fbfbf6; font: 400 17px/1.3 var(--sans); transition: border-color 160ms ease-out; }
+input, select, textarea { width: 100%; min-height: 50px; padding: 12px 14px; border: 1px solid rgba(27, 38, 45, 0.35); border-radius: 16px; background: #fbfbf6; font: 400 17px/1.3 var(--sans); transition: border-color 160ms ease-out; }
 input:focus, select:focus, textarea:focus { border-color: var(--deep); outline: 2px solid var(--gold-3); outline-offset: 1px; }
 .sheet-note { font-size: 13px; color: var(--mute); }
 .sent { padding: 18px 0; display: grid; gap: 12px; justify-items: start; }
@@ -226,16 +216,13 @@ dialog.viewer .panel { background: var(--deep); color: var(--ice-1); --mark: rgb
 .viewer-top, .viewer-bottom { display: flex; justify-content: space-between; gap: 12px; padding: 0 var(--pad); align-items: center; min-height: 56px; font: 400 12.5px/1.4 var(--mono); text-transform: uppercase; }
 .viewer-top button { min-height: 44px; padding-left: 16px; text-transform: uppercase; }
 .viewer-hint { opacity: 0.7; text-align: right; }
-@media (prefers-reduced-motion: reduce) { .ribbon path { stroke-dashoffset: 0; animation: none; } .pn-piece, .pn-tiles i, .pn-lines { transition-duration: 0.01ms !important; } }
+@media (prefers-reduced-motion: reduce) { .pn-piece, .pn-tiles i, .pn-lines { transition-duration: 0.01ms !important; } }
 </style>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0.4"><stop offset="0" stop-color="#97672c"/><stop offset="0.35" stop-color="#e6b863"/><stop offset="0.6" stop-color="#bf934c"/><stop offset="1" stop-color="#e6b863"/></linearGradient>
 </defs></svg>
 <template id="piece-tpl">
-  <svg class="facets" viewBox="0 0 400 460" aria-hidden="true">
-    <g class="base"></g><g class="shine"></g>
-  </svg>
   <div class="pn-clip">
     <div class="pn-portrait">Photograph. A Kirthi bride wearing this piece, with her consent</div>
     <p class="pn-years" aria-hidden="true">1975</p>
@@ -246,13 +233,11 @@ dialog.viewer .panel { background: var(--deep); color: var(--ice-1); --mark: rgb
     </div>
   </div>
 </template>
-<template id="ribbon-tpl">
-  <svg class="ribbon back" viewBox="0 0 400 460" aria-hidden="true"><path style="--i:0" pathLength="1" d="M -26 150 C -40 40, 120 -30, 300 -14" stroke="url(#gold)" stroke-width="6" vector-effect="non-scaling-stroke"/></svg>
-  <svg class="ribbon front" viewBox="0 0 400 460" aria-hidden="true">
-    <path style="--i:1" pathLength="1" d="M -26 150 C -30 300, 90 372, 196 366 C 262 362, 300 338, 296 322" stroke="url(#gold)" stroke-width="8" vector-effect="non-scaling-stroke"/>
-    <path style="--i:2" pathLength="1" d="M 128 392 C 160 418, 236 416, 262 388" stroke="url(#gold)" stroke-width="7" vector-effect="non-scaling-stroke"/>
-  </svg>
-</template>
+<svg class="swirl" id="swirl" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <path class="body" pathLength="1" d="M -60 150 C 90 20, 370 40, 430 250 C 480 470, 150 600, 70 440 C 10 310, 230 240, 320 390 C 400 540, 290 730, 470 790"/>
+  <path class="shade" pathLength="1" transform="translate(7 9)" d="M -60 150 C 90 20, 370 40, 430 250 C 480 470, 150 600, 70 440 C 10 310, 230 240, 320 390 C 400 540, 290 730, 470 790"/>
+  <path class="sheen" pathLength="1" transform="translate(0 -1.5)" d="M -60 150 C 90 20, 370 40, 430 250 C 480 470, 150 600, 70 440 C 10 310, 230 240, 320 390 C 400 540, 290 730, 470 790"/>
+</svg>
 
 <div class="thread" aria-hidden="true"></div>
 <header class="bar top">
@@ -462,24 +447,8 @@ dialog.viewer .panel { background: var(--deep); color: var(--ice-1); --mark: rgb
    choosing a part plays its change and then opens its page. */
 (() => {
   const tpl = document.getElementById('piece-tpl');
-  const ribbon = document.getElementById('ribbon-tpl');
-  // Fourteen facets of a brilliant cut seen from the side: [points, tone, drift x, drift y].
-  const FACETS = [
-    ['0,120 95,0 100,120', '#22303a', -1.4, -0.9], ['95,0 200,0 100,120', '#2c3d48', -0.6, -1.4], ['200,0 100,120 200,120', '#1f2b33', -0.2, -0.7],
-    ['200,0 200,120 300,120', '#2a3944', 0.2, -0.7], ['200,0 305,0 300,120', '#33454f', 0.6, -1.4], ['305,0 300,120 400,120', '#24323b', 1.4, -0.9],
-    ['0,120 100,120 90,270', '#2e404b', -1.5, 0.1], ['100,120 90,270 200,290', '#1d2830', -0.8, 0.5], ['100,120 200,120 200,290', '#27363f', -0.3, 0.2],
-    ['200,120 300,120 200,290', '#30424d', 0.3, 0.2], ['300,120 200,290 310,270', '#202d35', 0.8, 0.5], ['300,120 400,120 310,270', '#293842', 1.5, 0.1],
-    ['90,270 200,290 200,460', '#26353e', -0.7, 1.4], ['200,290 310,270 200,460', '#1c272e', 0.7, 1.4],
-  ];
-  const NS = 'http://www.w3.org/2000/svg';
   const fill = (pn) => {
     pn.prepend(tpl.content.cloneNode(true));
-    for (const layer of pn.querySelectorAll('.facets g')) FACETS.forEach(([pts, tone, dx, dy], k) => {
-      const poly = document.createElementNS(NS, 'polygon');
-      poly.setAttribute('points', pts);
-      poly.style.cssText = `--f:${tone};--dx:${dx};--dy:${dy};--k:${k};--n:${(k * 0.19) % 1}`;
-      layer.append(poly);
-    });
     const tiles = pn.querySelector('.pn-tiles');
     for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) for (const k of ['a', 'b']) {
       const i = document.createElement('i'); i.className = k; i.style.setProperty('--c', c); i.style.setProperty('--r', r); tiles.append(i);
@@ -487,20 +456,29 @@ dialog.viewer .panel { background: var(--deep); color: var(--ice-1); --mark: rgb
     const piece = pn.querySelector('.pn-piece');
     pn.querySelectorAll(':scope > .pn-dot').forEach((d) => piece.append(d));
   };
-  // The light follows the pointer or finger across the stage; left alone, it drifts.
-  const lit = (stage) => {
-    const move = (e) => { const r = stage.getBoundingClientRect(); stage.dataset.lit = ''; stage.querySelector('.facets').style.setProperty('--light', ((e.clientX - r.left) / r.width * 0.7 + (e.clientY - r.top) / r.height * 0.3).toFixed(3)); };
-    stage.addEventListener('pointermove', move, { passive: true });
-    stage.addEventListener('pointerleave', () => { delete stage.dataset.lit; stage.querySelector('.facets').style.removeProperty('--light'); });
-  };
+  // The swirl: draw the ribbon across the screen, run `mid` while it covers, then let it pass off.
+  const swirlEl = document.getElementById('swirl');
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let swirling = false;
+  function swirl(mid, { duration = 1150, at = 0.46, dim = true } = {}) {
+    if (reduceMotion || swirling || !swirlEl.animate) return mid && mid();
+    swirling = true;
+    swirlEl.dataset.on = '';
+    if (dim) document.documentElement.dataset.swirling = '';
+    const frames = [{ strokeDashoffset: 1 }, { strokeDashoffset: 0, offset: 0.52 }, { strokeDashoffset: -1 }];
+    const runs = [...swirlEl.querySelectorAll('path')].map((path, i) => path.animate(frames, { duration, delay: i * 30, easing: 'cubic-bezier(0.62, 0, 0.3, 1)', fill: 'both' }));
+    setTimeout(() => { mid && mid(); delete document.documentElement.dataset.swirling; }, duration * at);
+    Promise.allSettled(runs.map((r) => r.finished)).then(() => { delete swirlEl.dataset.on; runs.forEach((r) => r.cancel()); swirling = false; });
+  }
+  // Page changes made anywhere on the site go through the swirl.
+  window.kirthiSwirl = (swapPage) => swirl(swapPage);
   // Static heroes on the section pages: the same piece, held in that page's state.
   document.querySelectorAll('[data-pn-hero]').forEach((stage) => {
     const pn = document.createElement('div'); pn.className = 'pn'; pn.dataset.state = stage.dataset.pnHero;
-    stage.append(pn); fill(pn); stage.append(ribbon.content.cloneNode(true)); lit(stage);
+    stage.append(pn); fill(pn);
   });
   const pn = document.querySelector('[data-pn]');
   fill(pn);
-  pn.closest('.stage').append(ribbon.content.cloneNode(true)); lit(pn.closest('.stage'));
 
   const S = {
     boutique: ['01', 'The Boutique', 'The piece, taken apart. Pieces to buy or enquire about.'],
@@ -530,20 +508,28 @@ dialog.viewer .panel { background: var(--deep); color: var(--ice-1); --mark: rgb
     el.addEventListener('focus', () => { if (!leaving && el.matches(':focus-visible')) set(el.dataset.s); });
     el.addEventListener('blur', () => { if (!leaving) set('whole'); });
   });
-  pn.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !leaving) set('whole'); });
-  sec.querySelector('.pn-rail').addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !leaving) set('whole'); });
+  // Return to the whole piece once the mouse is off the piece and off its labels. Measured by position,
+  // because a zoomed state makes the piece larger than the area it started in.
+  const rail = sec.querySelector('.pn-rail');
+  const inside = (el, e) => { const r = el.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; };
+  document.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse' || leaving || pn.dataset.state === 'whole') return;
+    if (!inside(pn, e) && !inside(rail, e)) set('whole');
+  }, { passive: true });
   // Choosing a part: play its change, then open its page.
   sec.addEventListener('click', (e) => {
     const a = e.target.closest('a[data-s]');
     if (!a) return;
     e.preventDefault();
     if (leaving) return;
-    const already = pn.dataset.state === a.dataset.s;
+    const href = a.getAttribute('href');
     set(a.dataset.s);
-    leaving = setTimeout(() => { leaving = null; location.hash = a.getAttribute('href'); }, reduce ? 0 : already ? 260 : 820);
+    leaving = true;
+    if (reduce) { leaving = null; location.hash = href; return; }
+    setTimeout(() => swirl(() => { window.kirthiSwirlSkip = true; leaving = null; location.hash = href; }, { duration: 1250, at: 0.5 }), 420);
   });
   // Whenever home is shown again, the piece is whole.
-  addEventListener('hashchange', () => { if ((location.hash.replace('#/', '') || 'home') === 'home') { clearTimeout(leaving); leaving = null; set('whole'); } });
+  addEventListener('hashchange', () => { if ((location.hash.replace('#/', '') || 'home') === 'home') { leaving = null; set('whole'); } });
 })();
 </script>
 {{menu}}{{sheet}}{{viewer}}

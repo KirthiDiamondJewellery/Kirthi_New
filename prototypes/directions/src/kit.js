@@ -31,6 +31,8 @@
       show(name);
       scrollTo(0, y);
     };
+    if (window.kirthiSwirlSkip) { window.kirthiSwirlSkip = false; return swap(); }
+    if (window.kirthiSwirl && currentPage && !reduce) return window.kirthiSwirl(swap);
     if (reduce || !document.startViewTransition || !currentPage) return swap();
     const target = $(`[data-page="${name}"] [data-shared]`);
     const origin = from?.closest('[data-shared-from]')?.querySelector('.slot') || null;
