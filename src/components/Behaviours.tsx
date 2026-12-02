@@ -20,7 +20,10 @@ export function Behaviours() {
       if (!d?.open) return
       if (reduce) return d.close()
       d.dataset.closing = ''
-      const done = () => { delete d.dataset.closing; d.style.removeProperty('--drag'); d.close() }
+      const inner = $('.panel', d)
+      // Hand the panel back to the stylesheet, so the closing movement starts from where the finger left it.
+      if (inner) inner.style.transform = ''
+      const done = () => { delete d.dataset.closing; d.close() }
       ;($('.panel', d) ?? d).addEventListener('transitionend', done, { once: true })
       setTimeout(() => d.dataset.closing !== undefined && done(), 400)
     }
@@ -120,8 +123,8 @@ export function Behaviours() {
     const sheet = $<HTMLDialogElement>('dialog.sheet'), grip = sheet && $('.sheet-grip', sheet), panel = sheet && $('.panel', sheet)
     let startY = 0, lastY = 0, lastT = 0, v = 0, dragging = false
     const down = (e: PointerEvent) => { dragging = true; startY = lastY = e.clientY; lastT = e.timeStamp; v = 0; grip!.setPointerCapture(e.pointerId); sheet!.dataset.dragging = '' }
-    const move = (e: PointerEvent) => { if (!dragging) return; const dy = e.clientY - startY; v = (e.clientY - lastY) / (e.timeStamp - lastT || 16); lastY = e.clientY; lastT = e.timeStamp; sheet!.style.setProperty('--drag', (dy < 0 ? dy * 0.2 : dy) + 'px') }
-    const up = (e: PointerEvent) => { if (!dragging) return; dragging = false; delete sheet!.dataset.dragging; if (e.clientY - startY > panel!.offsetHeight * 0.35 || v > 0.6) close(sheet); else sheet!.style.setProperty('--drag', '0px') }
+    const move = (e: PointerEvent) => { if (!dragging) return; const dy = e.clientY - startY; v = (e.clientY - lastY) / (e.timeStamp - lastT || 16); lastY = e.clientY; lastT = e.timeStamp; panel!.style.transform = `translateY(${dy < 0 ? dy * 0.2 : dy}px)` }
+    const up = (e: PointerEvent) => { if (!dragging) return; dragging = false; delete sheet!.dataset.dragging; if (e.clientY - startY > panel!.offsetHeight * 0.35 || v > 0.6) close(sheet); else panel!.style.transform = '' }
     grip?.addEventListener('pointerdown', down); grip?.addEventListener('pointermove', move); grip?.addEventListener('pointerup', up); grip?.addEventListener('pointercancel', up)
 
     const onInput = (e: Event) => { const r = e.target as HTMLInputElement; const c = r.closest<HTMLElement>('.compare'); if (c) c.style.setProperty('--split', r.value + '%') }

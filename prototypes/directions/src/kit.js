@@ -83,13 +83,13 @@
   function closeDialog(d) {
     if (!d || !d.open) return;
     if (reduce) return d.close();
+    const panel = $('.panel', d) || d;
+    panel.style.transform = '';
     d.dataset.closing = '';
     const done = () => {
       delete d.dataset.closing;
-      d.style.removeProperty('--drag');
       d.close();
     };
-    const panel = $('.panel', d) || d;
     panel.addEventListener('transitionend', done, { once: true });
     setTimeout(() => d.dataset.closing !== undefined && done(), 400);
   }
@@ -123,7 +123,7 @@
       lastY = e.clientY;
       lastT = e.timeStamp;
       // Resistance when pulled upward past rest.
-      d.style.setProperty('--drag', (dy < 0 ? dy * 0.2 : dy) + 'px');
+      panel.style.transform = `translateY(${dy < 0 ? dy * 0.2 : dy}px)`;
     });
     const end = (e) => {
       if (!dragging) return;
@@ -131,7 +131,7 @@
       delete d.dataset.dragging;
       const dy = e.clientY - startY;
       if (dy > panel.offsetHeight * 0.35 || v > 0.6) closeDialog(d);
-      else d.style.setProperty('--drag', '0px');
+      else panel.style.transform = '';
     };
     grip.addEventListener('pointerup', end);
     grip.addEventListener('pointercancel', end);
