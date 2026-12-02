@@ -1,0 +1,66 @@
+# Content model (proposal for Gate 0)
+
+Status: proposal. Nothing is built. Field lists follow section 7 of the brief; this file records structure, relationships and the rules that the CMS will enforce. The FigJam board shows the same model as a diagram.
+
+## Principles
+
+- Only the fields needed to publish are required. Everything else sits in tabs and collapsed groups.
+- Name, address and phone live once, in Site settings and Boutiques, and are rendered from there everywhere (pages, footer, structured data).
+- Structured data, sitemap entries and social images are generated from fields. Staff never write JSON.
+- Pieces and Collections start with zero entries. No seed, no sample data.
+
+## Collections (many entries)
+
+| Type | Public URL | Required to publish | Notes |
+|---|---|---|---|
+| Pieces | `/shop/[slug]` | name, slug, at least one image with alt text and provenance | Stones as rows. Certificate lab, number and file. Selling mode per piece: enquire or buy online. Price optional. |
+| Collections | to confirm (see open questions) | name, slug | Ordered pieces, concept text, hero, blocks. |
+| Journal articles | `/journal/[slug]` | title, slug, summary, direct answer, author, body | Blocks in body, FAQs, sources, related pieces and articles. |
+| Bridal stories | to confirm | title, consent confirmation with document attached, hero | Gallery, films, pieces worn, credits. Cannot publish without consent. |
+| Bespoke case studies | shown on `/bespoke` (own URL to confirm) | title, consent confirmation | Brief, sketches, making-of, finished piece. |
+| Boutiques | `/kochi`, `/calicut` | name, address, geo, phone, hours | Holiday exceptions, parking, landmarks, team, galleries. |
+| Pages | any path | title, slug | Ordered blocks. Covers Heritage, Methodology, Maison, Bespoke, Brides landing, Contact, Find a store, topic pages, 404, 500. |
+| Policies | `/terms`, `/pages/policies`, `/pages/exchange-policy` | title, body | Dated, with last-reviewed date. |
+| FAQs | `/faq` and wherever placed | question, direct answer | Category, detail, pages it appears on. |
+| Authors | on articles | name, credentials | Portrait, biography. |
+| People | Maison, boutiques | name, role | Portrait, biography, credentials. |
+| Timeline entries | Heritage | year, title | Text, image or film. |
+| Craft techniques | Methodology | name, explanation | Photographs, film. |
+| Testimonials and press | where placed | source, text | Publication, date, link, logo. |
+| Media | n/a | file, alt text, provenance | See provenance rules below. |
+| Redirects | n/a | from, to | Single hop enforced. Created automatically when a published slug changes. |
+| Enquiries | admin only | n/a | Stored form submissions: status, notes, assignment. |
+| Users | admin only | email, role | Owner, editor, contributor. |
+| Audit log | admin only | n/a | Who changed what, when. |
+
+## Globals (one entry each)
+
+Home page (reorderable sections, signature-moment media), Navigation (header, footer, mobile), Site settings (names, phones, WhatsApp, emails, social links, default SEO, analytics IDs, verification codes), Announcements, Banned vocabulary list.
+
+## Shared blocks
+
+Hero, rich text, image, image pair, gallery, film, image-and-text, pull quote, scroll sequence, process steps, before-and-after, certificate panel, specification table, comparison table, piece selection, journal selection, bridal story selection, testimonial, FAQ group, boutique card, map, call to action, enquiry form, embed, spacer, divider. Each has width, alignment, background tone, caption, credit and a show/hide toggle. Selections that resolve to zero items render nothing.
+
+## Media provenance (enforced in the CMS, not by convention)
+
+| Provenance | Required fields | Can publish when |
+|---|---|---|
+| Original | photographer or source, date, alt text | all present |
+| AI-extended from an original | link to source original in the library, tool, note of what was done, owner approval (by name, dated), alt text | all present and the source original still exists |
+
+There is no third value. Deleting an original that has derivatives is blocked. Film also requires a real poster frame.
+
+## Publishing rules
+
+- Banned vocabulary check blocks publish and names the word and field.
+- Alt text and complete provenance required on every referenced media item.
+- Bridal stories and case studies require consent confirmation.
+- Slug locks after first publish; changing it creates a redirect.
+- Publish triggers revalidation of every page that shows the document, sitemap update and IndexNow.
+
+## Proposed additions beyond the brief
+
+1. **Last-reviewed date on policies and FAQs**, shown publicly. Helps AEO and keeps policy wording honest.
+2. **Per-boutique enquiry routing**: each enquiry is assigned to Kochi or Calicut by the visitor's choice, with separate notification addresses.
+3. **Gold-rate and exchange-calculator content** exists on the current site (rates and percentages are stored in its CMS). Decision needed on whether the new site carries either. Not in the brief, so not planned unless the owner asks.
+4. **A "facts" global**: founding year, family-trade year, certification threshold, hallmark purities, policy name. Pages reference these instead of retyping them, so they cannot drift apart.

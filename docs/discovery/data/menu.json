@@ -1,0 +1,630 @@
+{
+ "phone": {
+  "toggleEl": {
+   "hit": "DIV",
+   "closestControl": null,
+   "aria": null,
+   "expanded": null,
+   "tabindex": null
+  },
+  "items": [
+   {
+    "tag": "BUTTON",
+    "text": "",
+    "href": null,
+    "w": 48,
+    "h": 48,
+    "cx": 350,
+    "cy": 40
+   },
+   {
+    "tag": "A",
+    "text": "01 Kirthi Diamonds",
+    "href": "/",
+    "w": 326,
+    "h": 60,
+    "cx": 195,
+    "cy": 190
+   },
+   {
+    "tag": "A",
+    "text": "02 The Journal",
+    "href": "/journal",
+    "w": 326,
+    "h": 60,
+    "cx": 195,
+    "cy": 274
+   },
+   {
+    "tag": "A",
+    "text": "03 The Heritage",
+    "href": "/heritage",
+    "w": 326,
+    "h": 60,
+    "cx": 195,
+    "cy": 358
+   },
+   {
+    "tag": "A",
+    "text": "04 Savoir-Faire",
+    "href": "/methodology",
+    "w": 326,
+    "h": 60,
+    "cx": 195,
+    "cy": 442
+   },
+   {
+    "tag": "A",
+    "text": "05 The Maison",
+    "href": "/maison",
+    "w": 326,
+    "h": 60,
+    "cx": 195,
+    "cy": 526
+   },
+   {
+    "tag": "A",
+    "text": "06 The Shop",
+    "href": "/shop",
+    "w": 326,
+    "h": 60,
+    "cx": 195,
+    "cy": 610
+   },
+   {
+    "tag": "A",
+    "text": "07 Our Patrons",
+    "href": "/brides",
+    "w": 326,
+    "h": 60,
+    "cx": 195,
+    "cy": 694
+   },
+   {
+    "tag": "A",
+    "text": "08 Contact",
+    "href": "/contact",
+    "w": 326,
+    "h": 60,
+    "cx": 195,
+    "cy": 778
+   }
+  ],
+  "state": {
+   "dialog": false,
+   "scrollLocked": false,
+   "active": "DIV"
+  },
+  "closesOnEscape": true,
+  "clicks": [
+   {
+    "tag": "A",
+    "text": "01 Kirthi Diamonds",
+    "href": "/",
+    "w": 326,
+    "h": 60,
+    "cx": 195,
+    "cy": 190,
+    "url": "/",
+    "title": "Kirthi Diamond Jewellery | Luxury Diamond Jewellery",
+    "h1": [
+     "Purity in every facet"
+    ],
+    "first": "Purity in every facet"
+   },
+   {
+    "tag": "A",
+    "text": "02 The Journal",
+    "href": "/journal",
+    "w": 326,
+    "h": 60,
+    "cx": 195,
+    "cy": 274,
+    "url": "/journal",
+    "title": "The Journal | Kirthi Diamonds",
+    "h1": [
+     "Exploring the Art and Science of High "
+    ],
+    "first": "Exploring the Art and Science of High "
+   },
+   {
+    "tag": "A",
+    "text": "03 The Heritage",
+    "href": "/heritage",
+    "w": 326,
+    "h": 60,
+    "cx": 195,
+    "cy": 358,
+    "url": "/heritage",
+    "title": "Kirthi Diamonds Heritage | Bespoke Diamond House Since ",
+    "h1": [
+     "The Heritage"
+    ],
+    "first": "The Heritage"
+   },
+   {
+    "tag": "A",
+    "text": "04 Savoir-Faire",
+    "href": "/methodology",
+    "w": 326,
+    "h": 60,
+    "cx": 195,
+    "cy": 442,
+    "url": "/methodology",
+    "title": "Kirthi Diamonds Methodology: From Concept to Masterpiec",
+    "h1": [
+     "Kirthi Diamonds Methodology: From Conc"
+    ],
+    "first": "OUR CRAFTSMANSHIP PROCESS"
+   },
+   {
+    "tag": "A",
+    "text": "05 The Maison",
+    "href": "/maison",
+    "w": 326,
+    "h": 60,
+    "cx": 195,
+    "cy": 526,
+    "url": "/maison",
+    "title": "The Maison | Kirthi Diamonds",
+    "h1": [
+     "A Legacy of Brilliance"
+    ],
+    "first": "THE MAISON"
+   },
+   {
+    "tag": "A",
+    "text": "06 The Shop",
+    "href": "/shop",
+    "w": 326,
+    "h": 60,
+    "cx": 195,
+    "cy": 610,
+    "url": "/shop",
+    "title": "The Boutique | Kirthi Diamonds",
+    "h1": [],
+    "first": "THE BOUTIQUE"
+   },
+   {
+    "tag": "A",
+    "text": "07 Our Patrons",
+    "href": "/brides",
+    "w": 326,
+    "h": 60,
+    "cx": 195,
+    "cy": 694,
+    "url": "/brides",
+    "title": "Bespoke Bridal Jewellery Kerala | Kirthi Diamonds Bride",
+    "h1": [
+     "Bespoke Bridal Jewellery, Made to Be I"
+    ],
+    "first": "BESPOKE BRIDAL JEWELLERY & DIAMOND MAS"
+   },
+   {
+    "tag": "A",
+    "text": "08 Contact",
+    "href": "/contact",
+    "w": 326,
+    "h": 60,
+    "cx": 195,
+    "cy": 778,
+    "url": "/contact",
+    "title": "Contact | Kirthi Diamonds",
+    "h1": [
+     "Contact Kirthi Diamonds"
+    ],
+    "first": "Contact Kirthi Diamonds"
+   }
+  ]
+ },
+ "desktop": {
+  "toggleEl": {
+   "hit": "DIV",
+   "closestControl": null,
+   "aria": null,
+   "expanded": null,
+   "tabindex": null
+  },
+  "items": [
+   {
+    "tag": "BUTTON",
+    "text": "",
+    "href": null,
+    "w": 64,
+    "h": 64,
+    "cx": 1360,
+    "cy": 80
+   },
+   {
+    "tag": "A",
+    "text": "01 Kirthi Diamonds",
+    "href": "/",
+    "w": 544,
+    "h": 68,
+    "cx": 416,
+    "cy": 154
+   },
+   {
+    "tag": "A",
+    "text": "02 The Journal",
+    "href": "/journal",
+    "w": 544,
+    "h": 68,
+    "cx": 416,
+    "cy": 254
+   },
+   {
+    "tag": "A",
+    "text": "03 The Heritage",
+    "href": "/heritage",
+    "w": 544,
+    "h": 68,
+    "cx": 416,
+    "cy": 354
+   },
+   {
+    "tag": "A",
+    "text": "04 Savoir-Faire",
+    "href": "/methodology",
+    "w": 544,
+    "h": 68,
+    "cx": 416,
+    "cy": 454
+   },
+   {
+    "tag": "A",
+    "text": "05 The Maison",
+    "href": "/maison",
+    "w": 544,
+    "h": 68,
+    "cx": 416,
+    "cy": 554
+   },
+   {
+    "tag": "A",
+    "text": "06 The Shop",
+    "href": "/shop",
+    "w": 544,
+    "h": 68,
+    "cx": 416,
+    "cy": 654
+   },
+   {
+    "tag": "A",
+    "text": "07 Our Patrons",
+    "href": "/brides",
+    "w": 544,
+    "h": 68,
+    "cx": 416,
+    "cy": 754
+   },
+   {
+    "tag": "A",
+    "text": "08 Contact",
+    "href": "/contact",
+    "w": 544,
+    "h": 68,
+    "cx": 416,
+    "cy": 854
+   },
+   {
+    "tag": "A",
+    "text": "34/572, By Pass Rd, Palarivattom Ernakulam, K",
+    "href": "/kochi",
+    "w": 479,
+    "h": 46,
+    "cx": 1057,
+    "cy": 147
+   },
+   {
+    "tag": "A",
+    "text": "VIEW BOUTIQUE DETAILS & MAP",
+    "href": "/kochi",
+    "w": 281,
+    "h": 40,
+    "cx": 945,
+    "cy": 202
+   },
+   {
+    "tag": "A",
+    "text": "61/11508A, opp. Federal Bank Puthiyara, Kozhi",
+    "href": "/calicut",
+    "w": 479,
+    "h": 46,
+    "cx": 1057,
+    "cy": 304
+   },
+   {
+    "tag": "A",
+    "text": "VIEW BOUTIQUE DETAILS & MAP",
+    "href": "/calicut",
+    "w": 281,
+    "h": 40,
+    "cx": 945,
+    "cy": 359
+   },
+   {
+    "tag": "A",
+    "text": "+91 98470 86990",
+    "href": "tel:+919847086990",
+    "w": 131,
+    "h": 39,
+    "cx": 925,
+    "cy": 467
+   },
+   {
+    "tag": "A",
+    "text": "+91 98470 86002",
+    "href": "tel:+919847086002",
+    "w": 132,
+    "h": 39,
+    "cx": 933,
+    "cy": 498
+   },
+   {
+    "tag": "A",
+    "text": "info@kirthidiamonds.com",
+    "href": "mailto:info@kirthidiamonds.com",
+    "w": 487,
+    "h": 39,
+    "cx": 1053,
+    "cy": 537
+   },
+   {
+    "tag": "BUTTON",
+    "text": "BOOK CONSULTATION",
+    "href": null,
+    "w": 479,
+    "h": 50,
+    "cx": 1057,
+    "cy": 645
+   }
+  ],
+  "state": {
+   "dialog": false,
+   "scrollLocked": false,
+   "active": "DIV"
+  },
+  "closesOnEscape": false,
+  "clicks": [
+   {
+    "tag": "A",
+    "text": "01 Kirthi Diamonds",
+    "href": "/",
+    "w": 544,
+    "h": 68,
+    "cx": 416,
+    "cy": 154,
+    "url": "/",
+    "title": "Kirthi Diamond Jewellery | Luxury Diamond Jewellery",
+    "h1": [
+     "Purity in every facet"
+    ],
+    "first": "Purity in every facet"
+   },
+   {
+    "tag": "A",
+    "text": "02 The Journal",
+    "href": "/journal",
+    "w": 544,
+    "h": 68,
+    "cx": 416,
+    "cy": 254,
+    "url": "/journal",
+    "title": "The Journal | Kirthi Diamonds",
+    "h1": [
+     "Exploring the Art and Science of High "
+    ],
+    "first": "Exploring the Art and Science of High "
+   },
+   {
+    "tag": "A",
+    "text": "03 The Heritage",
+    "href": "/heritage",
+    "w": 544,
+    "h": 68,
+    "cx": 416,
+    "cy": 354,
+    "url": "/heritage",
+    "title": "Kirthi Diamonds Heritage | Bespoke Diamond House Since ",
+    "h1": [
+     "The Heritage"
+    ],
+    "first": "The Heritage"
+   },
+   {
+    "tag": "A",
+    "text": "04 Savoir-Faire",
+    "href": "/methodology",
+    "w": 544,
+    "h": 68,
+    "cx": 416,
+    "cy": 454,
+    "url": "/methodology",
+    "title": "Kirthi Diamonds Methodology: From Concept to Masterpiec",
+    "h1": [
+     "Kirthi Diamonds Methodology: From Conc"
+    ],
+    "first": "OUR CRAFTSMANSHIP PROCESS"
+   },
+   {
+    "tag": "A",
+    "text": "05 The Maison",
+    "href": "/maison",
+    "w": 544,
+    "h": 68,
+    "cx": 416,
+    "cy": 554,
+    "url": "/maison",
+    "title": "The Maison | Kirthi Diamonds",
+    "h1": [
+     "A Legacy of Brilliance"
+    ],
+    "first": "THE MAISON"
+   },
+   {
+    "tag": "A",
+    "text": "06 The Shop",
+    "href": "/shop",
+    "w": 544,
+    "h": 68,
+    "cx": 416,
+    "cy": 654,
+    "url": "/shop",
+    "title": "The Boutique | Kirthi Diamonds",
+    "h1": [],
+    "first": "THE BOUTIQUE"
+   },
+   {
+    "tag": "A",
+    "text": "07 Our Patrons",
+    "href": "/brides",
+    "w": 544,
+    "h": 68,
+    "cx": 416,
+    "cy": 754,
+    "url": "/brides",
+    "title": "Bespoke Bridal Jewellery Kerala | Kirthi Diamonds Bride",
+    "h1": [
+     "Bespoke Bridal Jewellery, Made to Be I"
+    ],
+    "first": "BESPOKE BRIDAL JEWELLERY & DIAMOND MAS"
+   },
+   {
+    "tag": "A",
+    "text": "08 Contact",
+    "href": "/contact",
+    "w": 544,
+    "h": 68,
+    "cx": 416,
+    "cy": 854,
+    "url": "/contact",
+    "title": "Contact | Kirthi Diamonds",
+    "h1": [
+     "Contact Kirthi Diamonds"
+    ],
+    "first": "Contact Kirthi Diamonds"
+   },
+   {
+    "tag": "A",
+    "text": "34/572, By Pass Rd, Palarivattom Ernakulam, K",
+    "href": "/kochi",
+    "w": 479,
+    "h": 46,
+    "cx": 1057,
+    "cy": 147,
+    "url": "/kochi",
+    "title": "Showroom & Boutique in Kochi, Kerala | Kirthi Diamonds",
+    "h1": [
+     "Kochi Flagship Boutique"
+    ],
+    "first": ""
+   },
+   {
+    "tag": "A",
+    "text": "VIEW BOUTIQUE DETAILS & MAP",
+    "href": "/kochi",
+    "w": 281,
+    "h": 40,
+    "cx": 945,
+    "cy": 202,
+    "url": "/kochi",
+    "title": "Showroom & Boutique in Kochi, Kerala | Kirthi Diamonds",
+    "h1": [
+     "Kochi Flagship Boutique"
+    ],
+    "first": ""
+   },
+   {
+    "tag": "A",
+    "text": "61/11508A, opp. Federal Bank Puthiyara, Kozhi",
+    "href": "/calicut",
+    "w": 479,
+    "h": 46,
+    "cx": 1057,
+    "cy": 304,
+    "url": "/calicut",
+    "title": "Showroom & Boutique in Calicut, Kozhikode | Kirthi Diam",
+    "h1": [
+     "Calicut Showroom"
+    ],
+    "first": ""
+   },
+   {
+    "tag": "A",
+    "text": "VIEW BOUTIQUE DETAILS & MAP",
+    "href": "/calicut",
+    "w": 281,
+    "h": 40,
+    "cx": 945,
+    "cy": 359,
+    "url": "/calicut",
+    "title": "Showroom & Boutique in Calicut, Kozhikode | Kirthi Diam",
+    "h1": [
+     "Calicut Showroom"
+    ],
+    "first": ""
+   },
+   {
+    "tag": "A",
+    "text": "+91 98470 86990",
+    "href": "tel:+919847086990",
+    "w": 131,
+    "h": 39,
+    "cx": 925,
+    "cy": 467,
+    "url": "/",
+    "title": "Kirthi Diamond Jewellery | Luxury Diamond Jewellery",
+    "h1": [
+     "Purity in every facet"
+    ],
+    "first": "Purity in every facet"
+   },
+   {
+    "tag": "A",
+    "text": "+91 98470 86002",
+    "href": "tel:+919847086002",
+    "w": 132,
+    "h": 39,
+    "cx": 933,
+    "cy": 498,
+    "url": "/",
+    "title": "Kirthi Diamond Jewellery | Luxury Diamond Jewellery",
+    "h1": [
+     "Purity in every facet"
+    ],
+    "first": "Purity in every facet"
+   },
+   {
+    "tag": "A",
+    "text": "info@kirthidiamonds.com",
+    "href": "mailto:info@kirthidiamonds.com",
+    "w": 487,
+    "h": 39,
+    "cx": 1053,
+    "cy": 537,
+    "url": "/",
+    "title": "Kirthi Diamond Jewellery | Luxury Diamond Jewellery",
+    "h1": [
+     "Purity in every facet"
+    ],
+    "first": "Purity in every facet"
+   },
+   {
+    "tag": "BUTTON",
+    "text": "BOOK CONSULTATION",
+    "href": null,
+    "w": 479,
+    "h": 50,
+    "cx": 1057,
+    "cy": 645,
+    "url": "/",
+    "title": "Kirthi Diamond Jewellery | Luxury Diamond Jewellery",
+    "h1": [
+     "Purity in every facet"
+    ],
+    "first": "Purity in every facet"
+   }
+  ]
+ }
+}
