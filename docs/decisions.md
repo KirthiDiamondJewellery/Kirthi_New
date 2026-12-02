@@ -9,6 +9,8 @@ Owner decisions, in the order given. Each entry cites where it was given.
 | 2026-12-02 | Hosting: Vercel (option A, Mumbai region). | Owner, chat |
 | 2026-12-02 | Stack: Next.js App Router, React 19, TypeScript strict, Payload CMS 3.x, Postgres. | Owner, chat |
 | 2026-12-02 | New site lives in `KirthiDiamondJewellery/Kirthi_New`. | Owner, chat |
+| 2026-12-02 | Gate 1: direction B, "The atelier", is chosen. Recorded in `DESIGN.md`. | Owner, chat |
+| 2026-12-02 | Stand-in photographs may be used as reference to get the look right. They stay in prototypes and never ship. | Owner, chat |
 
 ## Still open from Gate 0
 

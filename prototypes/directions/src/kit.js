@@ -178,6 +178,12 @@
     const stage = $('.viewer-stage', viewer);
     const img = $('.viewer-img', viewer);
     img.style.background = getComputedStyle(slot).backgroundColor;
+    const picture = slot.querySelector('img');
+    if (picture) {
+      img.style.backgroundImage = `url("${picture.currentSrc || picture.src}")`;
+      img.style.backgroundSize = 'cover';
+      img.style.backgroundPosition = 'center';
+    }
     img.style.aspectRatio = getComputedStyle(slot).aspectRatio;
     $('.viewer-caption', viewer).textContent = slot.dataset.label || '';
     let s = 1, x = 0, y = 0;

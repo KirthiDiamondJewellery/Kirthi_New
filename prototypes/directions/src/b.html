@@ -44,6 +44,14 @@ section { padding-block: 56px; }
 /* Ruler: measurement ticks, a bench motif used as interface, not as imagery. */
 .ruler { height: 14px; background: repeating-linear-gradient(90deg, var(--rule) 0 1px, transparent 1px 8px), repeating-linear-gradient(90deg, var(--fg) 0 1px, transparent 1px 40px); background-size: auto 6px, auto 14px; background-repeat: repeat-x; background-position: calc(var(--p, 0) * -160px) 100%, calc(var(--p, 0) * -160px) 100%; opacity: 0.7; }
 
+/* Stand-in photographs (reference only, see standins/CREDITS.md). One grade over all of them so
+   pictures from different sources sit together on the dark ground. */
+.slot[data-standin] img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: saturate(0.62) contrast(1.06) brightness(0.84) sepia(0.12); }
+.slot[data-standin]::after { z-index: 1; left: 10px; right: auto; bottom: 10px; max-width: calc(100% - 20px); padding: 4px 8px; border-radius: 4px; background: rgba(12, 15, 17, 0.72); color: #e9e6df; }
+.slot[data-standin][data-film]::before { z-index: 1; border-left-color: #e9e6df; }
+.hero .slot[data-standin]::after { top: 68px; bottom: auto; }
+.hero .slot[data-standin]::before { content: ""; position: absolute; inset: 0; z-index: 1; border: 0; width: auto; height: auto; background: linear-gradient(to top, rgba(20, 24, 27, 0.94) 6%, rgba(20, 24, 27, 0.35) 46%, rgba(20, 24, 27, 0.5)); }
+
 /* Hero */
 .hero { position: relative; height: 100svh; padding: 0; }
 .hero .slot { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; --tone: var(--t2); clip-path: inset(calc(var(--p2, 0) * 9%) calc(var(--p2, 0) * 5%) calc(var(--p2, 0) * 4%) round calc(var(--p2, 0) * 28px)); }
@@ -175,7 +183,7 @@ dialog.viewer .panel { background: #0c0f11; color: var(--chalk); --mark: rgba(25
   <!-- HOME -->
   <div data-page="home" data-section="Home" data-title="Kirthi Diamond Jewellery. From drawing to diamond">
     <section class="hero" data-progress>
-      <div class="slot" data-film data-label="Film. A muted loop from the workshop bench. 9:16" style="--p2:clamp(0, (var(--p) - 0.5) * 2.4, 1)"></div>
+      <div class="slot" data-standin data-film data-label="Stand-in. Film. A muted loop from the workshop bench. 9:16" style="--p2:clamp(0, (var(--p) - 0.5) * 2.4, 1)"><img src="standins/hand-filing-a-ring-at-olerti.jpg" alt="" loading="lazy" decoding="async"></div>
       <div class="hero-text">
         <p class="mono">Bespoke diamond house. Kochi and Calicut. Est. 2006</p>
         <h1 style="margin-top:14px"><span style="--i:0">From</span><span style="--i:1">drawing to</span><span style="--i:2">diamond.</span></h1>
@@ -195,11 +203,11 @@ dialog.viewer .panel { background: #0c0f11; color: var(--chalk); --mark: rgba(25
           <div class="ruler" style="margin-top:12px" aria-hidden="true"></div>
         </div>
         <div class="stack" data-deck>
-          <div class="slot" data-label="Photograph. Stones laid out beside their reports. Fills the frame"></div>
-          <div class="slot" data-label="Drawing. The design, dimensioned to the stone. Fills the frame"></div>
-          <div class="slot" data-film data-label="Film. Building the structure at the bench. Fills the frame"></div>
-          <div class="slot" data-film data-label="Film. Setting under the loupe. Fills the frame"></div>
-          <div class="slot" data-label="Photograph. The finished piece beside its drawing. Fills the frame"></div>
+          <div class="slot" data-standin data-label="Stand-in. Photograph. Stones laid out beside their reports. Fills the frame"><img src="standins/a-jeweller-s-loupe.jpg" alt="" loading="lazy" decoding="async"></div>
+          <div class="slot" data-standin data-label="Stand-in. Drawing. The design, dimensioned to the stone. Fills the frame"><img src="standins/olertis-custom-jewelry-ring-.jpg" alt="" loading="lazy" decoding="async"></div>
+          <div class="slot" data-standin data-film data-label="Stand-in. Film. Building the structure at the bench. Fills the frame"><img src="standins/handmade-gold-necklace.jpg" alt="" loading="lazy" decoding="async"></div>
+          <div class="slot" data-standin data-film data-label="Stand-in. Film. Setting under the loupe. Fills the frame"><img src="standins/diamond-cutter-amsterdam.jpg" alt="" loading="lazy" decoding="async"></div>
+          <div class="slot" data-standin data-label="Stand-in. Photograph. The finished piece beside its drawing. Fills the frame"><img src="standins/diamond-ring-by-ernst-vikne.jpg" alt="" loading="lazy" decoding="async"></div>
         </div>
         <div class="stage-text">
           <div data-s="0"><h3>Stone selection</h3><p>Every diamond is chosen against its own GIA or IGI report: cut, fluorescence, inclusions.</p></div>
@@ -215,8 +223,8 @@ dialog.viewer .panel { background: #0c0f11; color: var(--chalk); --mark: rgba(25
       <p class="mono sig">Before and after</p>
       <h2 style="margin:12px 0 22px">The sketch, and what it became.</h2>
       <div class="compare">
-        <div class="slot" style="--tone:var(--t4)" data-label="Photograph. The finished piece. 4:5"></div>
-        <div class="slot" style="--tone:var(--t1)" data-label="Drawing. The designer's sketch. 4:5"></div>
+        <div class="slot" data-standin style="--tone:var(--t4)" data-label="Stand-in. Photograph. The finished piece. 4:5"><img src="standins/diamond-ring-by-stephend9.jpg" alt="" loading="lazy" decoding="async"></div>
+        <div class="slot" data-standin style="--tone:var(--t1)" data-label="Stand-in. Drawing. The designer's sketch. 4:5"><img src="standins/carving-a-jewel.jpg" alt="" loading="lazy" decoding="async"></div>
         <span class="divider" aria-hidden="true"></span>
         <input type="range" min="4" max="96" value="50" aria-label="Slide between the sketch and the finished piece">
       </div>
@@ -237,9 +245,9 @@ dialog.viewer .panel { background: #0c0f11; color: var(--chalk); --mark: rgba(25
     <section>
       <div class="wrap"><p class="mono sig">The Journal</p><h2 style="margin:12px 0 22px">Ten articles on diamonds and craft.</h2></div>
       <div class="rail">
-        <a class="card" href="#/article" data-shared-from><div class="slot" style="--tone:var(--t2)" data-label="Photograph. Two reports side by side. 4:3"></div><div><p class="mono">Certification</p><h3 style="margin-top:6px">GIA or IGI: which certificate should you choose?</h3></div></a>
-        <a class="card" href="#/article"><div class="slot" style="--tone:var(--t3)" data-label="Photograph. To accompany the article. 4:3"></div><div><p class="mono">Investment</p><h3 style="margin-top:6px">Diamond jewellery and gold as investments in Kerala</h3></div></a>
-        <a class="card" href="#/article"><div class="slot" style="--tone:var(--t4)" data-label="Film still. Hand hammering. 4:3"></div><div><p class="mono">Craft</p><h3 style="margin-top:6px">Hand hammering and manual stone setting</h3></div></a>
+        <a class="card" href="#/article" data-shared-from><div class="slot" data-standin style="--tone:var(--t2)" data-label="Stand-in. Photograph. Two reports side by side. 4:3"><img src="standins/a-jeweller-s-loupe.jpg" alt="" loading="lazy" decoding="async"></div><div><p class="mono">Certification</p><h3 style="margin-top:6px">GIA or IGI: which certificate should you choose?</h3></div></a>
+        <a class="card" href="#/article"><div class="slot" data-standin style="--tone:var(--t3)" data-label="Stand-in. Photograph. To accompany the article. 4:3"><img src="standins/cutting-silver.jpg" alt="" loading="lazy" decoding="async"></div><div><p class="mono">Investment</p><h3 style="margin-top:6px">Diamond jewellery and gold as investments in Kerala</h3></div></a>
+        <a class="card" href="#/article"><div class="slot" data-standin style="--tone:var(--t4)" data-label="Stand-in. Film still. Hand hammering. 4:3"><img src="standins/handmade-gold-necklace.jpg" alt="" loading="lazy" decoding="async"></div><div><p class="mono">Craft</p><h3 style="margin-top:6px">Hand hammering and manual stone setting</h3></div></a>
       </div>
       <p class="wrap note" style="margin-top:14px">All three open the same article in this prototype.</p>
     </section>
@@ -260,10 +268,10 @@ dialog.viewer .panel { background: #0c0f11; color: var(--chalk); --mark: rgba(25
     <div class="wrap"><a class="back mono" href="#/home"><span aria-hidden="true">&larr;</span> The Boutique</a></div>
     <div class="gallery">
       <div class="gallery-track">
-        <div class="slot" data-shared style="--tone:var(--t3)" data-label="Photograph. Hero, the piece alone. 4:5"></div>
-        <div class="slot" style="--tone:var(--t2)" data-label="Photograph. On the body, for scale. 4:5"></div>
-        <div class="slot" data-film style="--tone:var(--t4)" data-label="Film. The piece turning. 4:5"></div>
-        <div class="slot" style="--tone:var(--t1)" data-label="Photograph. Macro detail of the setting. 4:5"></div>
+        <div class="slot" data-standin data-shared style="--tone:var(--t3)" data-label="Stand-in. Photograph. Hero, the piece alone. 4:5"><img src="standins/diamond-ring-by-stephend9.jpg" alt="" loading="lazy" decoding="async"></div>
+        <div class="slot" data-standin style="--tone:var(--t2)" data-label="Stand-in. Photograph. On the body, for scale. 4:5"><img src="standins/diamond-ring-by-ernst-vikne.jpg" alt="" loading="lazy" decoding="async"></div>
+        <div class="slot" data-standin data-film style="--tone:var(--t4)" data-label="Stand-in. Film. The piece turning. 4:5"><img src="standins/diamond-ring-by-stephend9.jpg" alt="" loading="lazy" decoding="async"></div>
+        <div class="slot" data-standin style="--tone:var(--t1)" data-label="Stand-in. Photograph. Macro detail of the setting. 4:5"><img src="standins/diamond-ring-by-ernst-vikne.jpg" alt="" loading="lazy" decoding="async"></div>
       </div>
       <div class="gallery-meta wrap"><span class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="mono"><span data-count>01</span> / 04. Tap to enlarge</span></div>
     </div>
@@ -288,8 +296,8 @@ dialog.viewer .panel { background: #0c0f11; color: var(--chalk); --mark: rgba(25
     <section class="wrap" style="padding-top:0">
       <p class="mono sig">From sketch to piece</p>
       <div class="compare" style="margin-top:14px">
-        <div class="slot" style="--tone:var(--t4);--ratio:1" data-label="Photograph. This piece, finished. 1:1"></div>
-        <div class="slot" style="--tone:var(--t1);--ratio:1" data-label="Drawing. The sketch for this piece. 1:1"></div>
+        <div class="slot" data-standin style="--tone:var(--t4);--ratio:1" data-label="Stand-in. Photograph. This piece, finished. 1:1"><img src="standins/diamond-ring-by-stephend9.jpg" alt="" loading="lazy" decoding="async"></div>
+        <div class="slot" data-standin style="--tone:var(--t1);--ratio:1" data-label="Stand-in. Drawing. The sketch for this piece. 1:1"><img src="standins/olertis-custom-jewelry-ring-.jpg" alt="" loading="lazy" decoding="async"></div>
         <span class="divider" aria-hidden="true"></span>
         <input type="range" min="4" max="96" value="50" aria-label="Slide between the sketch and the finished piece">
       </div>
@@ -312,7 +320,7 @@ dialog.viewer .panel { background: #0c0f11; color: var(--chalk); --mark: rgba(25
         <h1 style="margin-top:12px;font-size:42px">GIA or IGI: which certificate should you choose when buying a diamond in India?</h1>
         <p class="byline mono"><span>Shekar Menon</span><span>19 May 2026</span><span>3 min</span></p>
       </section>
-      <div class="wrap"><div class="slot" data-shared style="--tone:#d4d1c9;--ratio:4/3;border-radius:6px;--slot-ink:rgba(21,25,28,0.6)" data-label="Photograph. A GIA report beside an IGI report. 4:3"></div></div>
+      <div class="wrap"><div class="slot" data-standin data-shared style="--tone:#d4d1c9;--ratio:4/3;border-radius:6px;--slot-ink:rgba(21,25,28,0.6)" data-label="Stand-in. Photograph. A GIA report beside an IGI report. 4:3"><img src="standins/a-jeweller-s-loupe.jpg" alt="" loading="lazy" decoding="async"></div></div>
       <section class="wrap prose" style="padding-top:32px">
         <p class="answer">GIA and IGI are the two most prominent grading laboratories. GIA is the global benchmark for loose solitaires, especially above 1.00 carat. IGI is the practical standard in India for finished, studded jewellery such as bridal sets, necklaces and earrings.</p>
         <p>When purchasing diamond jewellery in India, the certificate accompanying your stone is as important as the diamond itself. While both laboratories offer rigorous grading, their standards, premium structures and market focus differ.</p>
