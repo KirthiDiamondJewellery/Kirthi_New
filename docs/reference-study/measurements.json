@@ -1,0 +1,1452 @@
+[
+ {
+  "id": "santioni",
+  "url": "https://santionispirits.com/",
+  "status": 200,
+  "top": {
+   "title": "Not Supported",
+   "lcp": 288,
+   "cls": 0,
+   "fonts": [
+    "Charles Rosie Regular"
+   ],
+   "canvas": 0,
+   "webgl": false,
+   "video": 0,
+   "videoAutoplay": 0,
+   "imgs": 0,
+   "libs": {
+    "gsap": false,
+    "lenis": false,
+    "three": false,
+    "barba": false,
+    "swup": false,
+    "locomotive": false,
+    "next": false,
+    "nuxt": false,
+    "webflow": false,
+    "astro": false,
+    "viewTransitions": false
+   },
+   "docH": 844,
+   "bodyOverflow": "visible/visible",
+   "h1": "YOUR BROWSER IS NOT SUPPORTED",
+   "h1size": "32px",
+   "bodySize": "16px",
+   "bg": "rgb(18, 18, 18)",
+   "color": "rgb(255, 255, 255)",
+   "reducedMotionCss": false,
+   "menuBtn": [],
+   "fixedBottom": 0
+  },
+  "scroll": {
+   "moved": 0,
+   "expected": 2400
+  },
+  "weight": {
+   "reqs": 8,
+   "totalKB": 608,
+   "jsKB": 547,
+   "imgKB": 0,
+   "videoKB": 0,
+   "fontKB": 31,
+   "hosts": 3
+  }
+ },
+ {
+  "id": "messenger",
+  "url": "https://messenger.abeto.co",
+  "status": 200,
+  "top": {
+   "title": "Messenger",
+   "lcp": 0,
+   "cls": 0.004,
+   "fonts": [],
+   "canvas": 0,
+   "webgl": false,
+   "video": 0,
+   "videoAutoplay": 0,
+   "imgs": 0,
+   "libs": {
+    "gsap": false,
+    "lenis": false,
+    "three": true,
+    "barba": false,
+    "swup": false,
+    "locomotive": false,
+    "next": false,
+    "nuxt": false,
+    "webflow": false,
+    "astro": false,
+    "viewTransitions": false
+   },
+   "docH": 844,
+   "bodyOverflow": "hidden/hidden",
+   "h1": "",
+   "h1size": null,
+   "bodySize": "16px",
+   "bg": "rgb(255, 255, 255)",
+   "color": "rgb(0, 0, 0)",
+   "reducedMotionCss": false,
+   "menuBtn": [],
+   "fixedBottom": 0
+  },
+  "scroll": {
+   "moved": 0,
+   "expected": 2400
+  },
+  "weight": {
+   "reqs": 116,
+   "totalKB": 4983,
+   "jsKB": 0,
+   "imgKB": 559,
+   "videoKB": 0,
+   "fontKB": 0,
+   "hosts": 3
+  }
+ },
+ {
+  "id": "era",
+  "url": "https://www.era-residence.com/",
+  "status": 200,
+  "top": {
+   "title": "ERA Residence — Contemporary Mediterranean Residences in Estepona",
+   "lcp": 8952,
+   "cls": 1.031,
+   "fonts": [
+    "Maison Neue Extended",
+    "ambroise-francois-std",
+    "sloop-script-three"
+   ],
+   "canvas": 0,
+   "webgl": false,
+   "video": 8,
+   "videoAutoplay": 0,
+   "imgs": 41,
+   "libs": {
+    "gsap": true,
+    "lenis": true,
+    "three": false,
+    "barba": true,
+    "swup": false,
+    "locomotive": false,
+    "next": false,
+    "nuxt": false,
+    "webflow": true,
+    "astro": false,
+    "viewTransitions": false
+   },
+   "docH": 14782,
+   "bodyOverflow": "visible/hidden",
+   "h1": "ERA RESIDENCE",
+   "h1size": "90px",
+   "bodySize": "10.3125px",
+   "bg": "rgba(0, 0, 0, 0)",
+   "color": "rgb(23, 35, 59)",
+   "reducedMotionCss": false,
+   "menuBtn": [
+    {
+     "tag": "A",
+     "text": "MENU\nMENU",
+     "x": 322,
+     "y": 34,
+     "w": 38,
+     "h": 11
+    },
+    {
+     "tag": "A",
+     "text": "VIEW AVAILABLE APART",
+     "x": 195,
+     "y": 709,
+     "w": 105,
+     "h": 30
+    }
+   ],
+   "fixedBottom": 1
+  },
+  "scroll": {
+   "moved": 1600,
+   "expected": 2400
+  },
+  "menu": {
+   "links": [
+    "ACCEPT ACCEPT",
+    "DECLINE DECLINE",
+    "CLOSE CLOSE",
+    "VIEW AVAILABLE APARTME",
+    "HOME HOME",
+    "SELECT AN APARTMENT SE",
+    "BOOK A CALL BOOK A CAL",
+    "CONTACT CONTACT"
+   ],
+   "dialog": false
+  },
+  "weight": {
+   "reqs": 90,
+   "totalKB": 40905,
+   "jsKB": 563,
+   "imgKB": 2672,
+   "videoKB": 36774,
+   "fontKB": 142,
+   "hosts": 18
+  }
+ },
+ {
+  "id": "lando",
+  "url": "https://landonorris.com/",
+  "status": 200,
+  "top": {
+   "title": "McLaren Formula 1 Driver — Lando Norris",
+   "lcp": 1128,
+   "cls": 0,
+   "fonts": [
+    "Mona Sans Variable",
+    "Brier"
+   ],
+   "canvas": 21,
+   "webgl": true,
+   "video": 0,
+   "videoAutoplay": 0,
+   "imgs": 133,
+   "libs": {
+    "gsap": false,
+    "lenis": true,
+    "three": true,
+    "barba": false,
+    "swup": false,
+    "locomotive": false,
+    "next": false,
+    "nuxt": false,
+    "webflow": true,
+    "astro": false,
+    "viewTransitions": false
+   },
+   "docH": 10079,
+   "bodyOverflow": "visible/visible",
+   "h1": "LANDO NORRIS",
+   "h1size": "38px",
+   "bodySize": "13.5417px",
+   "bg": "rgb(40, 44, 32)",
+   "color": "rgb(244, 244, 237)",
+   "reducedMotionCss": false,
+   "menuBtn": [
+    {
+     "tag": "A",
+     "text": "Store\nSTORE",
+     "x": 55,
+     "y": 39,
+     "w": 84,
+     "h": 51
+    },
+    {
+     "tag": "BUTTON",
+     "text": "Open navigation menu",
+     "x": 351,
+     "y": 39,
+     "w": 51,
+     "h": 51
+    }
+   ],
+   "fixedBottom": 0
+  },
+  "scroll": {
+   "moved": 2400,
+   "expected": 2400
+  },
+  "menu": {
+   "links": [
+    "Store STORE",
+    "Go to home"
+   ],
+   "dialog": false
+  },
+  "weight": {
+   "reqs": 122,
+   "totalKB": 7470,
+   "jsKB": 171,
+   "imgKB": 2077,
+   "videoKB": 0,
+   "fontKB": 187,
+   "hosts": 9
+  }
+ },
+ {
+  "id": "floema",
+  "url": "https://www.floema.com/en",
+  "status": 200,
+  "top": {
+   "title": "Floema® — Spaces for people, made for life.",
+   "lcp": 3128,
+   "cls": 0.034,
+   "fonts": [
+    "sans-serif",
+    "Zimula"
+   ],
+   "canvas": 3,
+   "webgl": false,
+   "video": 0,
+   "videoAutoplay": 0,
+   "imgs": 66,
+   "libs": {
+    "gsap": false,
+    "lenis": true,
+    "three": true,
+    "barba": false,
+    "swup": false,
+    "locomotive": false,
+    "next": false,
+    "nuxt": false,
+    "webflow": false,
+    "astro": false,
+    "viewTransitions": false
+   },
+   "docH": 15890,
+   "bodyOverflow": "visible/visible",
+   "h1": "Spaces for people, made for life.",
+   "h1size": "32px",
+   "bodySize": "15px",
+   "bg": "rgb(242, 239, 234)",
+   "color": "rgb(36, 31, 33)",
+   "reducedMotionCss": true,
+   "menuBtn": [
+    {
+     "tag": "A",
+     "text": "Consent",
+     "x": 70,
+     "y": 92,
+     "w": 125,
+     "h": 55
+    },
+    {
+     "tag": "A",
+     "text": "Details",
+     "x": 195,
+     "y": 92,
+     "w": 125,
+     "h": 55
+    }
+   ],
+   "fixedBottom": 0
+  },
+  "scroll": {
+   "moved": 2400,
+   "expected": 2400
+  },
+  "menu": {
+   "links": [
+    "Consent",
+    "Details",
+    "About"
+   ],
+   "dialog": false
+  },
+  "weight": {
+   "reqs": 152,
+   "totalKB": 18553,
+   "jsKB": 465,
+   "imgKB": 3715,
+   "videoKB": 0,
+   "fontKB": 0,
+   "hosts": 14
+  }
+ },
+ {
+  "id": "sondaven",
+  "url": "https://sondaven.com/en",
+  "status": 200,
+  "top": {
+   "title": "Son Daven — Design Resort Hotel in Yaremche",
+   "lcp": 1060,
+   "cls": 0.002,
+   "fonts": [
+    "KTF Metro Blueline",
+    "KTF Metro Roman"
+   ],
+   "canvas": 16,
+   "webgl": true,
+   "video": 3,
+   "videoAutoplay": 1,
+   "imgs": 78,
+   "libs": {
+    "gsap": true,
+    "lenis": true,
+    "three": false,
+    "barba": true,
+    "swup": false,
+    "locomotive": false,
+    "next": false,
+    "nuxt": false,
+    "webflow": true,
+    "astro": false,
+    "viewTransitions": false
+   },
+   "docH": 22452,
+   "bodyOverflow": "visible/visible",
+   "h1": "INVESTMENT PROJECT",
+   "h1size": "12.1875px",
+   "bodySize": "10.1562px",
+   "bg": "rgb(168, 148, 116)",
+   "color": "rgb(44, 40, 36)",
+   "reducedMotionCss": false,
+   "menuBtn": [
+    {
+     "tag": "A",
+     "text": "UA",
+     "x": 368,
+     "y": -30,
+     "w": 20,
+     "h": 16
+    },
+    {
+     "tag": "A",
+     "text": "STR. I.PETRASHA, 6/3",
+     "x": 146,
+     "y": 5160,
+     "w": 268,
+     "h": 33
+    }
+   ],
+   "fixedBottom": 1
+  },
+  "scroll": {
+   "moved": 2400,
+   "expected": 2400
+  },
+  "menu": {
+   "links": [
+    "UA UA",
+    "INVEST IN SON DAVEN",
+    "[ X X ]",
+    "PRIVACY POLICY",
+    "ОК ОК"
+   ],
+   "dialog": false
+  },
+  "weight": {
+   "reqs": 151,
+   "totalKB": 6137,
+   "jsKB": 1676,
+   "imgKB": 1689,
+   "videoKB": 2723,
+   "fontKB": 0,
+   "hosts": 24
+  }
+ },
+ {
+  "id": "gqap",
+  "url": "https://www.gq.com/sponsored/story/the-extraordinary-lab",
+  "status": 200,
+  "top": {
+   "title": "The Extraordinary Lab",
+   "lcp": 0,
+   "cls": 0,
+   "fonts": [
+    "Inter",
+    "Adobe Garamond Pro",
+    "GT-America",
+    "Garamond-Adobe"
+   ],
+   "canvas": 1,
+   "webgl": true,
+   "video": 0,
+   "videoAutoplay": 0,
+   "imgs": 6,
+   "libs": {
+    "gsap": false,
+    "lenis": true,
+    "three": true,
+    "barba": false,
+    "swup": false,
+    "locomotive": false,
+    "next": false,
+    "nuxt": true,
+    "webflow": false,
+    "astro": false,
+    "viewTransitions": false
+   },
+   "docH": 844,
+   "bodyOverflow": "hidden/hidden",
+   "h1": "",
+   "h1size": null,
+   "bodySize": "14px",
+   "bg": "rgb(255, 255, 255)",
+   "color": "rgb(3, 3, 3)",
+   "reducedMotionCss": true,
+   "menuBtn": [],
+   "fixedBottom": 0
+  },
+  "scroll": {
+   "moved": 0,
+   "expected": 2400
+  },
+  "weight": {
+   "reqs": 388,
+   "totalKB": 49197,
+   "jsKB": 6060,
+   "imgKB": 17456,
+   "videoKB": 9538,
+   "fontKB": 42,
+   "hosts": 79
+  }
+ },
+ {
+  "id": "montfort",
+  "url": "https://mont-fort.com/",
+  "status": 200,
+  "top": {
+   "title": "Montfort Group",
+   "lcp": 1132,
+   "cls": 0,
+   "fonts": [
+    "Century Gothic",
+    "Josefin Sans"
+   ],
+   "canvas": 2,
+   "webgl": true,
+   "video": 0,
+   "videoAutoplay": 0,
+   "imgs": 17,
+   "libs": {
+    "gsap": false,
+    "lenis": true,
+    "three": true,
+    "barba": false,
+    "swup": false,
+    "locomotive": false,
+    "next": false,
+    "nuxt": false,
+    "webflow": false,
+    "astro": false,
+    "viewTransitions": true
+   },
+   "docH": 16039,
+   "bodyOverflow": "visible/visible",
+   "h1": "",
+   "h1size": null,
+   "bodySize": "12px",
+   "bg": "rgba(0, 0, 0, 0)",
+   "color": "rgb(0, 0, 0)",
+   "reducedMotionCss": true,
+   "menuBtn": [
+    {
+     "tag": "A",
+     "text": "MONTFORT GROUP",
+     "x": 91,
+     "y": 64,
+     "w": 117,
+     "h": 14
+    },
+    {
+     "tag": "A",
+     "text": "MONTFORT TRADING",
+     "x": 96,
+     "y": 64,
+     "w": 127,
+     "h": 14
+    }
+   ],
+   "fixedBottom": 1
+  },
+  "scroll": {
+   "moved": 2400,
+   "expected": 2400
+  },
+  "menu": {
+   "links": [
+    "MONTFORT GROUP",
+    "MONTFORT TRADING",
+    "MONTFORT CAPITAL",
+    "MONTFORT MARITIME",
+    "FORT ENERGY",
+    "29"
+   ],
+   "dialog": false
+  },
+  "weight": {
+   "reqs": 65,
+   "totalKB": 21085,
+   "jsKB": 433,
+   "imgKB": 9658,
+   "videoKB": 0,
+   "fontKB": 126,
+   "hosts": 7
+  }
+ },
+ {
+  "id": "shopify",
+  "url": "https://www.shopify.com/editions/winter2026",
+  "status": 200,
+  "top": {
+   "title": "Shopify Editions | Winter '26",
+   "lcp": 2044,
+   "cls": 0,
+   "fonts": [
+    "ui-sans-serif",
+    "Inter-Variable",
+    "NeueMontreal",
+    "HWCigars"
+   ],
+   "canvas": 2,
+   "webgl": true,
+   "video": 12,
+   "videoAutoplay": 0,
+   "imgs": 351,
+   "libs": {
+    "gsap": false,
+    "lenis": true,
+    "three": true,
+    "barba": false,
+    "swup": false,
+    "locomotive": false,
+    "next": false,
+    "nuxt": false,
+    "webflow": false,
+    "astro": false,
+    "viewTransitions": false
+   },
+   "docH": 55399,
+   "bodyOverflow": "visible/visible",
+   "h1": "Shopify Editions Winter ’26",
+   "h1size": "14px",
+   "bodySize": "16px",
+   "bg": "rgb(0, 0, 0)",
+   "color": "rgb(0, 0, 0)",
+   "reducedMotionCss": false,
+   "menuBtn": [
+    {
+     "tag": "BUTTON",
+     "text": "Menu",
+     "x": 358,
+     "y": 28,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "tag": "A",
+     "text": "Sidekick",
+     "x": 195,
+     "y": 92,
+     "w": 350,
+     "h": 63
+    }
+   ],
+   "fixedBottom": 0
+  },
+  "scroll": {
+   "moved": 2400,
+   "expected": 2400
+  },
+  "menu": {
+   "links": [
+    "Shopify Editions Winte",
+    "Start for free",
+    "Sidekick",
+    "Agentic",
+    "Online",
+    "Retail",
+    "Marketing",
+    "Checkout",
+    "Operations",
+    "Shop app",
+    "B2B",
+    "Finance",
+    "Shipping",
+    "Developer"
+   ],
+   "dialog": true
+  },
+  "weight": {
+   "reqs": 197,
+   "totalKB": 12139,
+   "jsKB": 977,
+   "imgKB": 1804,
+   "videoKB": 3787,
+   "fontKB": 66,
+   "hosts": 14
+  }
+ },
+ {
+  "id": "getty",
+  "url": "https://www.getty.edu/tracingart/",
+  "status": 200,
+  "top": {
+   "title": "Tracing Art",
+   "lcp": 616,
+   "cls": 0.005,
+   "fonts": [
+    "sans-serif",
+    "Graphik",
+    "Bardford"
+   ],
+   "canvas": 1,
+   "webgl": true,
+   "video": 0,
+   "videoAutoplay": 0,
+   "imgs": 13,
+   "libs": {
+    "gsap": false,
+    "lenis": true,
+    "three": true,
+    "barba": false,
+    "swup": false,
+    "locomotive": false,
+    "next": false,
+    "nuxt": true,
+    "webflow": false,
+    "astro": false,
+    "viewTransitions": false
+   },
+   "docH": 76382,
+   "bodyOverflow": "hidden/visible",
+   "h1": "Tracing Art",
+   "h1size": "41.6px",
+   "bodySize": "16.64px",
+   "bg": "rgba(0, 0, 0, 0)",
+   "color": "rgb(0, 0, 0)",
+   "reducedMotionCss": false,
+   "menuBtn": [
+    {
+     "tag": "BUTTON",
+     "text": "",
+     "x": 359,
+     "y": 42,
+     "w": 42,
+     "h": 42
+    },
+    {
+     "tag": "BUTTON",
+     "text": "",
+     "x": 345,
+     "y": 45,
+     "w": 10,
+     "h": 10
+    }
+   ],
+   "fixedBottom": 1
+  },
+  "scroll": {
+   "moved": 0,
+   "expected": 2400
+  },
+  "menu": {
+   "links": [
+    "Getty Provenance Index",
+    "project",
+    "Still Life with a Chin",
+    "No copyright"
+   ],
+   "dialog": false
+  },
+  "weight": {
+   "reqs": 298,
+   "totalKB": 2132,
+   "jsKB": 5,
+   "imgKB": 2071,
+   "videoKB": 0,
+   "fontKB": 56,
+   "hosts": 2
+  }
+ },
+ {
+  "id": "siena",
+  "url": "https://siena.film",
+  "status": 200,
+  "top": {
+   "title": "Siena Film Foundation",
+   "lcp": 5488,
+   "cls": 0.104,
+   "fonts": [
+    "NB International",
+    "Neue Brucke",
+    "P22 Parrish Roman",
+    "-apple-system"
+   ],
+   "canvas": 1,
+   "webgl": true,
+   "video": 2,
+   "videoAutoplay": 2,
+   "imgs": 90,
+   "libs": {
+    "gsap": false,
+    "lenis": true,
+    "three": false,
+    "barba": false,
+    "swup": false,
+    "locomotive": false,
+    "next": false,
+    "nuxt": false,
+    "webflow": true,
+    "astro": false,
+    "viewTransitions": false
+   },
+   "docH": 844,
+   "bodyOverflow": "visible/hidden auto",
+   "h1": "",
+   "h1size": null,
+   "bodySize": "9.6px",
+   "bg": "rgb(0, 0, 0)",
+   "color": "rgb(250, 247, 239)",
+   "reducedMotionCss": false,
+   "menuBtn": [
+    {
+     "tag": "A",
+     "text": "",
+     "x": 60,
+     "y": 40,
+     "w": 75,
+     "h": 36
+    },
+    {
+     "tag": "A",
+     "text": "",
+     "x": 196,
+     "y": 31,
+     "w": 347,
+     "h": 42
+    }
+   ],
+   "fixedBottom": 1
+  },
+  "scroll": {
+   "moved": 0,
+   "expected": 2400
+  },
+  "menu": {
+   "links": [],
+   "dialog": false
+  },
+  "weight": {
+   "reqs": 51,
+   "totalKB": 29669,
+   "jsKB": 179,
+   "imgKB": 5740,
+   "videoKB": 23633,
+   "fontKB": 0,
+   "hosts": 7
+  }
+ },
+ {
+  "id": "belgrade",
+  "url": "https://belgradearbor.rs/en",
+  "status": 200,
+  "top": {
+   "title": "Belgrade Arbor | Residential & Business Complex in New Belgrade",
+   "lcp": 1688,
+   "cls": 0,
+   "fonts": [
+    "ui-sans-serif",
+    "Work Sans",
+    "editorialOld"
+   ],
+   "canvas": 0,
+   "webgl": false,
+   "video": 7,
+   "videoAutoplay": 1,
+   "imgs": 44,
+   "libs": {
+    "gsap": false,
+    "lenis": true,
+    "three": true,
+    "barba": false,
+    "swup": false,
+    "locomotive": false,
+    "next": true,
+    "nuxt": false,
+    "webflow": false,
+    "astro": false,
+    "viewTransitions": false
+   },
+   "docH": 20288,
+   "bodyOverflow": "visible/visible",
+   "h1": "BELGRADE ARBOR",
+   "h1size": "66.3px",
+   "bodySize": "19.9875px",
+   "bg": "rgb(253, 251, 239)",
+   "color": "rgb(46, 58, 38)",
+   "reducedMotionCss": false,
+   "menuBtn": [
+    {
+     "tag": "BUTTON",
+     "text": "Open navigation menu",
+     "x": 316,
+     "y": 50,
+     "w": 52,
+     "h": 8
+    },
+    {
+     "tag": "BUTTON",
+     "text": "INQUIRE\nINQUIRE",
+     "x": 195,
+     "y": 619,
+     "w": 294,
+     "h": 48
+    }
+   ],
+   "fixedBottom": 0
+  },
+  "scroll": {
+   "moved": 2395,
+   "expected": 2400
+  },
+  "menu": {
+   "links": [
+    "Home Home",
+    "3D Experience 3D Exper",
+    "Residences Residences",
+    "Business Business",
+    "Retail Spaces Retail S",
+    "Location Location",
+    "Amenities Amenities",
+    "Contact Contact",
+    "About the investor Abo",
+    "ENG",
+    "SRB",
+    "INQUIRE INQUIRE"
+   ],
+   "dialog": false
+  },
+  "weight": {
+   "reqs": 86,
+   "totalKB": 12007,
+   "jsKB": 609,
+   "imgKB": 1797,
+   "videoKB": 9460,
+   "fontKB": 84,
+   "hosts": 15
+  }
+ },
+ {
+  "id": "santal",
+  "url": "https://santalarch.com",
+  "status": 200,
+  "top": {
+   "title": "Santalarch",
+   "lcp": 8880,
+   "cls": 0,
+   "fonts": [
+    "Helvetica"
+   ],
+   "canvas": 4,
+   "webgl": true,
+   "video": 0,
+   "videoAutoplay": 0,
+   "imgs": 26,
+   "libs": {
+    "gsap": false,
+    "lenis": true,
+    "three": true,
+    "barba": false,
+    "swup": false,
+    "locomotive": false,
+    "next": false,
+    "nuxt": false,
+    "webflow": false,
+    "astro": false,
+    "viewTransitions": true
+   },
+   "docH": 33085,
+   "bodyOverflow": "hidden/visible",
+   "h1": "",
+   "h1size": null,
+   "bodySize": "15px",
+   "bg": "rgba(0, 0, 0, 0)",
+   "color": "rgb(15, 15, 15)",
+   "reducedMotionCss": false,
+   "menuBtn": [
+    {
+     "tag": "BUTTON",
+     "text": "Menu",
+     "x": 341,
+     "y": 23,
+     "w": 98,
+     "h": 47
+    }
+   ],
+   "fixedBottom": 1
+  },
+  "scroll": {
+   "moved": 1560,
+   "expected": 2400
+  },
+  "menu": {
+   "links": [
+    "Philosophy",
+    "Works",
+    "Services",
+    "Process",
+    "Company",
+    "Contact",
+    "info@santalarch.com",
+    "Via Prati Botta 6, 691"
+   ],
+   "dialog": false
+  },
+  "weight": {
+   "reqs": 252,
+   "totalKB": 16384,
+   "jsKB": 254,
+   "imgKB": 2595,
+   "videoKB": 0,
+   "fontKB": 62,
+   "hosts": 5
+  }
+ },
+ {
+  "id": "pragen",
+  "url": "https://www.pragenhatlen.com/",
+  "status": 200,
+  "top": {
+   "title": "Prägen Hätlen | Swiss watchmaking for the crypto community.",
+   "lcp": 2212,
+   "cls": 0,
+   "fonts": [
+    "Manrope",
+    "RedHatMono"
+   ],
+   "canvas": 1,
+   "webgl": false,
+   "video": 1,
+   "videoAutoplay": 1,
+   "imgs": 43,
+   "libs": {
+    "gsap": false,
+    "lenis": true,
+    "three": false,
+    "barba": false,
+    "swup": false,
+    "locomotive": false,
+    "next": false,
+    "nuxt": false,
+    "webflow": false,
+    "astro": false,
+    "viewTransitions": false
+   },
+   "docH": 13701,
+   "bodyOverflow": "visible/hidden",
+   "h1": "",
+   "h1size": "33.28px",
+   "bodySize": "16.64px",
+   "bg": "rgb(236, 235, 234)",
+   "color": "rgb(12, 17, 20)",
+   "reducedMotionCss": false,
+   "menuBtn": [
+    {
+     "tag": "BUTTON",
+     "text": "M\nE\nN\nU",
+     "x": 360,
+     "y": 33,
+     "w": 34,
+     "h": 11
+    }
+   ],
+   "fixedBottom": 2
+  },
+  "scroll": {
+   "moved": 0,
+   "expected": 2400
+  },
+  "menu": {
+   "links": [],
+   "dialog": false
+  },
+  "weight": {
+   "reqs": 470,
+   "totalKB": 43220,
+   "jsKB": 463,
+   "imgKB": 19540,
+   "videoKB": 23121,
+   "fontKB": 92,
+   "hosts": 20
+  }
+ },
+ {
+  "id": "walton",
+  "url": "https://opportunity.waltonfamilyfoundation.org/",
+  "status": 200,
+  "top": {
+   "title": "Access to Opportunity: Gallup Research | Walton Family Foundation",
+   "lcp": 5288,
+   "cls": 0.021,
+   "fonts": [
+    "ui-sans-serif",
+    "Mona Sans",
+    "SerrifCompressed",
+    "Serrif"
+   ],
+   "canvas": 15,
+   "webgl": false,
+   "video": 0,
+   "videoAutoplay": 0,
+   "imgs": 96,
+   "libs": {
+    "gsap": false,
+    "lenis": true,
+    "three": false,
+    "barba": false,
+    "swup": false,
+    "locomotive": false,
+    "next": true,
+    "nuxt": false,
+    "webflow": false,
+    "astro": false,
+    "viewTransitions": false
+   },
+   "docH": 35584,
+   "bodyOverflow": "visible/visible",
+   "h1": "WHERE OPPORTUNITY TAKES ROOT",
+   "h1size": "59.0909px",
+   "bodySize": "16px",
+   "bg": "rgb(255, 255, 255)",
+   "color": "rgb(18, 17, 14)",
+   "reducedMotionCss": false,
+   "menuBtn": [
+    {
+     "tag": "BUTTON",
+     "text": "Open menu",
+     "x": 356,
+     "y": 34,
+     "w": 48,
+     "h": 48
+    },
+    {
+     "tag": "BUTTON",
+     "text": "Close menu",
+     "x": 195,
+     "y": 422,
+     "w": 390,
+     "h": 844
+    }
+   ],
+   "fixedBottom": 2
+  },
+  "scroll": {
+   "moved": 2400,
+   "expected": 2400
+  },
+  "menu": {
+   "links": [
+    "01 Where Opportunity T",
+    "02 Working with Nature",
+    "03 Building Opportunit",
+    "04 Opportunity Grows W",
+    "Walton Family Foundati",
+    "Privacy Policy",
+    "Terms of Use"
+   ],
+   "dialog": true
+  },
+  "weight": {
+   "reqs": 111,
+   "totalKB": 1814,
+   "jsKB": 639,
+   "imgKB": 174,
+   "videoKB": 0,
+   "fontKB": 320,
+   "hosts": 4
+  }
+ },
+ {
+  "id": "lamalama",
+  "url": "https://lamalama.com/",
+  "status": 200,
+  "top": {
+   "title": "Lama Lama | Creative Digital Agency Amsterdam",
+   "lcp": 5336,
+   "cls": 0,
+   "fonts": [
+    "Sometype",
+    "SuisseBPIntl"
+   ],
+   "canvas": 3,
+   "webgl": true,
+   "video": 24,
+   "videoAutoplay": 23,
+   "imgs": 131,
+   "libs": {
+    "gsap": false,
+    "lenis": false,
+    "three": false,
+    "barba": false,
+    "swup": false,
+    "locomotive": false,
+    "next": false,
+    "nuxt": false,
+    "webflow": false,
+    "astro": false,
+    "viewTransitions": false
+   },
+   "docH": 844,
+   "bodyOverflow": "hidden/hidden",
+   "h1": "A CREATIVE DIGITAL AGENCY THAT GOES ALL IN OR NOT AT ALL.",
+   "h1size": "40px",
+   "bodySize": "16px",
+   "bg": "rgb(26, 28, 28)",
+   "color": "rgb(249, 244, 235)",
+   "reducedMotionCss": false,
+   "menuBtn": [
+    {
+     "tag": "BUTTON",
+     "text": "menu-toggle",
+     "x": 346,
+     "y": 41,
+     "w": 30,
+     "h": 36
+    },
+    {
+     "tag": "A",
+     "text": "Work",
+     "x": 195,
+     "y": 91,
+     "w": 358,
+     "h": 50
+    }
+   ],
+   "fixedBottom": 1
+  },
+  "scroll": {
+   "moved": 0,
+   "expected": 2400
+  },
+  "menu": {
+   "links": [
+    "Work",
+    "Branding",
+    "Websites",
+    "E-commerce",
+    "Marketing",
+    "About us",
+    "Careers",
+    "Contact",
+    "SCHEDULE A CALL SCHEDU",
+    "START A PROJECT START ",
+    "+31 20 6220440 +31 20 ",
+    "START A PROJECT START ",
+    "SCHEDULE A CALL SCHEDU",
+    "EN EN"
+   ],
+   "dialog": false
+  },
+  "weight": {
+   "reqs": 222,
+   "totalKB": 17143,
+   "jsKB": 723,
+   "imgKB": 1040,
+   "videoKB": 15237,
+   "fontKB": 130,
+   "hosts": 12
+  }
+ },
+ {
+  "id": "spyker",
+  "url": "https://www.spykercars.com",
+  "status": 200,
+  "top": {
+   "title": "",
+   "lcp": 3716,
+   "cls": 0,
+   "fonts": [
+    "system-ui"
+   ],
+   "canvas": 0,
+   "webgl": false,
+   "video": 0,
+   "videoAutoplay": 0,
+   "imgs": 0,
+   "libs": {
+    "gsap": false,
+    "lenis": false,
+    "three": false,
+    "barba": false,
+    "swup": false,
+    "locomotive": false,
+    "next": true,
+    "nuxt": false,
+    "webflow": false,
+    "astro": false,
+    "viewTransitions": false
+   },
+   "docH": 844,
+   "bodyOverflow": "clip visible/clip visible",
+   "h1": "",
+   "h1size": null,
+   "bodySize": "16px",
+   "bg": "oklch(1 0 0)",
+   "color": "oklch(0.145 0 0)",
+   "reducedMotionCss": true,
+   "menuBtn": [],
+   "fixedBottom": 0
+  },
+  "scroll": {
+   "moved": 0,
+   "expected": 2400
+  },
+  "weight": {
+   "reqs": 70,
+   "totalKB": 935,
+   "jsKB": 0,
+   "imgKB": 898,
+   "videoKB": 0,
+   "fontKB": 36,
+   "hosts": 5
+  }
+ },
+ {
+  "id": "immersive",
+  "url": "https://immersive-g.com/",
+  "status": 200,
+  "top": {
+   "title": "Immersive Garden",
+   "lcp": 12916,
+   "cls": 0,
+   "fonts": [
+    "PSTimes",
+    "HelveticaNeueRegular",
+    "sans-serif"
+   ],
+   "canvas": 12,
+   "webgl": true,
+   "video": 0,
+   "videoAutoplay": 0,
+   "imgs": 19,
+   "libs": {
+    "gsap": false,
+    "lenis": true,
+    "three": true,
+    "barba": false,
+    "swup": false,
+    "locomotive": false,
+    "next": false,
+    "nuxt": true,
+    "webflow": false,
+    "astro": false,
+    "viewTransitions": false
+   },
+   "docH": 844,
+   "bodyOverflow": "hidden/hidden",
+   "h1": "",
+   "h1size": "44px",
+   "bodySize": "28px",
+   "bg": "rgb(232, 232, 232)",
+   "color": "rgb(3, 3, 3)",
+   "reducedMotionCss": false,
+   "menuBtn": [
+    {
+     "tag": "A",
+     "text": "Menu",
+     "x": 326,
+     "y": 40,
+     "w": 129,
+     "h": 80
+    }
+   ],
+   "fixedBottom": 2
+  },
+  "scroll": {
+   "moved": 0,
+   "expected": 2400
+  },
+  "menu": {
+   "links": [
+    "See all projects",
+    "The Studio Innovative ",
+    "Our approach Our singu",
+    "Services Services driv",
+    "Awards Awards over the",
+    "Clients Shaping the fu",
+    "See all projects",
+    "Close"
+   ],
+   "dialog": false
+  },
+  "weight": {
+   "reqs": 167,
+   "totalKB": 32793,
+   "jsKB": 295,
+   "imgKB": 22958,
+   "videoKB": 3561,
+   "fontKB": 78,
+   "hosts": 5
+  }
+ },
+ {
+  "id": "terminal",
+  "url": "https://terminal-industries.com",
+  "status": 200,
+  "top": {
+   "title": "Terminal Yard Operating System | The New Industry Standard in Yard Ope",
+   "lcp": 3972,
+   "cls": 1,
+   "fonts": [
+    "SuisseIntl",
+    "Geist Mono"
+   ],
+   "canvas": 1,
+   "webgl": false,
+   "video": 4,
+   "videoAutoplay": 0,
+   "imgs": 39,
+   "libs": {
+    "gsap": false,
+    "lenis": true,
+    "three": false,
+    "barba": false,
+    "swup": false,
+    "locomotive": false,
+    "next": false,
+    "nuxt": true,
+    "webflow": false,
+    "astro": false,
+    "viewTransitions": false
+   },
+   "docH": 17237,
+   "bodyOverflow": "visible/visible",
+   "h1": "The yard of the future starts today.",
+   "h1size": "29.9988px",
+   "bodySize": "11px",
+   "bg": "rgba(0, 0, 0, 0)",
+   "color": "rgb(5, 36, 36)",
+   "reducedMotionCss": true,
+   "menuBtn": [
+    {
+     "tag": "BUTTON",
+     "text": "Toggle menu",
+     "x": 338,
+     "y": 65,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "tag": "BUTTON",
+     "text": "Scroll carousel left",
+     "x": 271,
+     "y": 11240,
+     "w": 58,
+     "h": 58
+    }
+   ],
+   "fixedBottom": 1
+  },
+  "scroll": {
+   "moved": 2400,
+   "expected": 2400
+  },
+  "menu": {
+   "links": [
+    "About",
+    "EXPLORE PRODUCT",
+    "REQUEST DEMO",
+    "CONTACT US"
+   ],
+   "dialog": false
+  },
+  "weight": {
+   "reqs": 974,
+   "totalKB": 36572,
+   "jsKB": 344,
+   "imgKB": 26012,
+   "videoKB": 10021,
+   "fontKB": 195,
+   "hosts": 15
+  }
+ }
+]
