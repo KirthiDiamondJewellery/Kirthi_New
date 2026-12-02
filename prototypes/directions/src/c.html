@@ -626,6 +626,30 @@ input, select, textarea { background: #fbf7ee; }
   .dock .btn.primary:hover, dialog.menu .btn.primary:hover, .page-head .btn.primary:hover { background: #e6dbc4; border-color: #e6dbc4; color: var(--plate); }
 }
 @media (max-width: 899px) and (hover: hover) and (pointer: fine) { .dock .btn:not(.primary):hover { background: var(--plate); color: #f4eddd; border-color: var(--plate); } .dock .btn.primary:hover { background: #33241a; border-color: #33241a; color: #f4eddd; } }
+/* ---- Home, second version: one photograph. Choosing a part moves the picture in close on it. ---- */
+.scene { background: var(--deep); color: #f4eddd; --ink: #f4eddd; --mute: rgba(244, 237, 221, 0.72); --rule: rgba(244, 237, 221, 0.24); padding: 66px 0 26px; }
+.scene h1 { font-size: 40px; margin: 4px 0 12px; }
+.scene-pic { position: relative; overflow: clip; aspect-ratio: 3 / 4; max-height: calc(100svh - 384px); min-height: 300px; width: 100%; background: #0f0a06; }
+.scene-move { position: absolute; inset: 0; transform-origin: var(--ox, 50%) var(--oy, 50%); transition: transform 400ms cubic-bezier(0.77, 0, 0.175, 1); }
+.scene-pic:not([data-state="whole"]) .scene-move { transform: scale(2.1); transition-duration: 650ms; }
+.scene-move img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 55%; }
+.sc-dot { position: absolute; left: var(--x); top: var(--y); width: 44px; height: 44px; margin: -22px; display: grid; place-items: center; border-radius: 50%; transition: opacity 200ms ease-out; }
+.sc-dot::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #fff3d6; box-shadow: 0 0 0 5px rgba(255, 243, 214, 0.28), 0 1px 3px rgba(0, 0, 0, 0.5); }
+.sc-dot[data-on="true"]::before { box-shadow: 0 0 0 8px rgba(255, 243, 214, 0.36); }
+.scene-pic:not([data-state="whole"]) .sc-dot { opacity: 0; }
+.scene-cap { padding: 14px var(--pad) 0; min-height: 120px; }
+.scene-cap h2 { font: 400 26px/1.1 var(--serif); letter-spacing: -0.012em; }
+.scene-cap .sub { margin-top: 6px; font-size: 15.5px; }
+.scene-cap .link { margin-top: 12px; color: #e2bd7c; }
+@media (hover: hover) and (pointer: fine) { .sc-dot:hover::before { box-shadow: 0 0 0 8px rgba(255, 243, 214, 0.36); } .scene-pic:not([data-state="whole"]) { cursor: pointer; } }
+@media (min-width: 900px) {
+  .scene { display: grid; grid-template-columns: 1fr min(46vw, (100svh - 150px) * 0.75); column-gap: 5vw; align-items: end; min-height: 100svh; padding: 110px max(var(--pad), calc((100vw - 1360px) / 2)) 40px; }
+  .scene > .wrap { grid-column: 1; grid-row: 1; align-self: start; padding: 0; margin: 0; max-width: none; display: block; }
+  .scene h1 { font-size: clamp(60px, 5.6vw, 96px); max-width: 9ch; }
+  .scene-pic { grid-column: 2; grid-row: 1 / span 2; max-height: calc(100svh - 150px); }
+  .scene-cap { grid-column: 1; grid-row: 2; padding: 16px 0 0; border-top: 1px solid var(--rule); max-width: 380px; }
+}
+@media (prefers-reduced-motion: reduce) { .scene-move { transition: none; } }
 @media (prefers-reduced-motion: reduce) {
   dialog.menu .panel, dialog.viewer .panel, dialog::backdrop, main { transition: opacity 150ms ease !important; }
 }
@@ -683,6 +707,7 @@ input, select, textarea { background: #fbf7ee; }
         <p class="gold-num"><span data-pn-no>00</span> / 07</p>
         <h2 data-pn-title>Choose a part of the necklace.</h2>
         <p class="sub" data-pn-text>Each one opens a different part of the house.</p>
+        <a class="link" href="#/portrait" style="position:relative;z-index:4">See this screen with the house's own photograph</a>
       </div>
     </section>
 
@@ -710,6 +735,30 @@ input, select, textarea { background: #fbf7ee; }
   </div>
 
   <!-- THE BOUTIQUE -->
+  <!-- HOME, SECOND VERSION: the house's own photograph. The parts of the choker and the earrings are the way in. -->
+  <div data-page="portrait" data-section="Home" data-title="Kirthi Diamond Jewellery. A bespoke diamond house" hidden>
+    <section class="scene" aria-label="The house, shown through one piece">
+      <div class="wrap"><h1>Celebrated craftsmanship.</h1></div>
+      <div class="scene-pic" data-scene data-state="whole">
+        <div class="scene-move">
+          <img src="standins/kirthi/01.jpg" alt="A woman in a cream sari wearing a diamond choker and long diamond earrings" width="480" height="640">
+          <a class="sc-dot" href="#/boutique" data-s="boutique" style="--x:45%;--y:70%" aria-label="The drops of the choker: The Boutique"></a>
+          <a class="sc-dot" href="#/custom" data-s="custom" style="--x:45%;--y:57%" aria-label="The flowers of the choker: Custom Jewellery"></a>
+          <a class="sc-dot" href="#/brides" data-s="brides" style="--x:68%;--y:40%" aria-label="The earring: Kirthi Brides"></a>
+          <a class="sc-dot" href="#/methodology" data-s="methodology" style="--x:26%;--y:57%" aria-label="The side of the choker: Our Methodology"></a>
+          <a class="sc-dot" href="#/heritage" data-s="heritage" style="--x:18%;--y:38%" aria-label="The earring in shadow: The Heritage"></a>
+          <a class="sc-dot" href="#/maison" data-s="maison" style="--x:62%;--y:51%" aria-label="The rising end of the choker: The Maison"></a>
+          <a class="sc-dot" href="#/journal" data-s="journal" style="--x:66%;--y:62%" aria-label="The outer drops: The Journal"></a>
+        </div>
+      </div>
+      <div class="scene-cap">
+        <h2 data-sc-title>Choose a part of the necklace.</h2>
+        <p class="sub" data-sc-text>Each one opens a different part of the house.</p>
+        <a class="link" href="#/home">See the first version of this screen</a>
+      </div>
+    </section>
+  </div>
+
   <div data-page="boutique" data-section="The Boutique" data-title="The Boutique. Kirthi Diamond Jewellery" hidden>
     <section class="page-head"><div class="wrap"><p class="gold-num"><b>01</b>/ 07</p><h1>The Boutique</h1><p class="sub" style="margin:12px 0 18px">Pieces to buy online, or to ask about.</p></div><div class="stage small" data-pn-hero="boutique"></div></section>
     <section class="wrap" style="padding-top:8px">
@@ -983,6 +1032,43 @@ input, select, textarea { background: #fbf7ee; }
   });
   // Whenever home is shown again, the piece is whole.
   addEventListener('hashchange', () => { if ((location.hash.replace('#/', '') || 'home') === 'home') { leaving = null; set('whole'); } });
+})();
+</script>
+<script>
+// Home, second version. One photograph; a part is previewed by moving in close on it, then its page opens.
+(() => {
+  const pic = document.querySelector('[data-scene]'); if (!pic) return;
+  const sec = pic.closest('section'), move = pic.querySelector('.scene-move');
+  const S = { boutique: ['The Boutique', 'Pieces to buy online, or to ask about.'], custom: ['Custom Jewellery', 'Jewellery designed with you, and made for you alone.'], brides: ['Kirthi Brides', 'Bridal jewellery, and the families who wore it.'], methodology: ['Our Methodology', 'How a piece is made, in five stages.'], heritage: ['The Heritage', 'A family in diamonds since 1975.'], maison: ['The Maison', 'The people who make the jewellery.'], journal: ['The Journal', 'Writing on diamonds, certificates and craft.'] };
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let leaving = false;
+  const set = (state) => {
+    const dot = state === 'whole' ? null : sec.querySelector(`.sc-dot[data-s="${state}"]`);
+    if (dot) { move.style.setProperty('--ox', dot.style.getPropertyValue('--x')); move.style.setProperty('--oy', dot.style.getPropertyValue('--y')); }
+    pic.dataset.state = state;
+    sec.querySelectorAll('.sc-dot').forEach((d) => d.setAttribute('data-on', String(d.dataset.s === state)));
+    sec.querySelector('[data-sc-title]').textContent = dot ? S[state][0] : 'Choose a part of the necklace.';
+    sec.querySelector('[data-sc-text]').textContent = dot ? S[state][1] : 'Each one opens a different part of the house.';
+  };
+  sec.querySelectorAll('.sc-dot').forEach((el) => {
+    el.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && !leaving && pic.dataset.state === 'whole') set(el.dataset.s); });
+    el.addEventListener('focus', () => { if (!leaving && el.matches(':focus-visible')) set(el.dataset.s); });
+    el.addEventListener('blur', () => { if (!leaving) set('whole'); });
+  });
+  pic.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !leaving) set('whole'); });
+  pic.addEventListener('click', (e) => {
+    const a = e.target.closest('a[data-s]') || (pic.dataset.state !== 'whole' ? sec.querySelector(`.sc-dot[data-s="${pic.dataset.state}"]`) : null);
+    if (!a) return;
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+    e.preventDefault();
+    if (leaving) return;
+    const href = a.getAttribute('href');
+    const open = () => { window.kirthiSwirlSkip = true; location.hash = href; };
+    if (reduce || e.detail === 0) return open();
+    set(a.dataset.s); leaving = true;
+    setTimeout(open, 520);
+  });
+  addEventListener('hashchange', () => { leaving = false; set('whole'); });
 })();
 </script>
 <script>
