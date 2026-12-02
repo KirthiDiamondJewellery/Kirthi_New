@@ -213,5 +213,131 @@ export async function templateChecks(base: string, admin: { email: string; passw
     note(`Three entries (full, minimal, very long) at ${WIDTHS.join(', ')} px; viewer, compare slider and enquiry sheet at 390 and 1440; axe at 390 and 1440; no-JavaScript read; Lighthouse; visual baselines.`)
   })
 
-  for (const [collection, id] of made) await fetch(base + `/api/${collection}/${id}`, { method: 'DELETE', headers: auth }).catch(() => {})
+  await check('template-pages', 'Lists, collection, article, boutique, page and policy: full and minimal entries, paging, every width', async ({ fail, note }) => {
+    const rich = (...paras: string[]) => ({ root: { type: 'root', format: '', indent: 0, version: 1, direction: 'ltr', children: paras.map((text) => ({ type: 'paragraph', format: '', indent: 0, version: 1, direction: 'ltr', children: [{ type: 'text', text, format: 0, detail: 0, mode: 'normal', style: '', version: 1 }] })) } })
+    const need = async (what: string, path: string, data: unknown) => { const r = await post(path, data); if (!r.doc) throw new Error(`Could not create ${what}: ${JSON.stringify(r).slice(0, 300)}`); made.push([path.replace('/api/', ''), r.doc.id]); return r.doc.id }
+    const photo = await upload('pages-photo.jpg', 190, { alt: 'The front of a boutique', caption: 'The entrance', credit: 'Verification run' })
+    const second = await upload('pages-second.jpg', 30, { alt: 'A workbench with tools' })
+    made.push(['media', photo], ['media', second])
+
+    // Enough pieces and articles to need a second page of each.
+    const pieceIds: number[] = []
+    for (let i = 1; i <= 26; i++) pieceIds.push(await need('a list piece', '/api/pieces', { name: `List piece ${String(i).padStart(2, '0')}`, slug: `list-piece-${i}`, images: i % 3 === 0 ? [{ image: second, role: 'hero' }] : [], _status: 'published' }))
+    const author = await need('an author', '/api/authors', { name: 'Verification Author', credentials: 'Graduate gemologist (test entry)', biography: 'Writes for the verification run.' })
+    const faq = await need('a question', '/api/faqs', { question: 'Is GIA stricter than IGI?', answer: 'Both grade to published standards; a stone is judged by its own report.', _status: 'published' })
+    for (let i = 1; i <= 13; i++) await need('a list article', '/api/journal', { title: `List article ${String(i).padStart(2, '0')}`, slug: `list-article-${i}`, summary: `Summary of list article ${i}.`, directAnswer: `Direct answer of list article ${i}.`, author, category: i % 2 ? 'Craft' : 'Guide', publishedOn: `2026-0${(i % 9) + 1}-10T00:00:00.000Z`, _status: 'published' })
+    await need('the full article', '/api/journal', {
+      title: 'GIA or IGI: which report should you choose?', slug: 'template-article', subtitle: 'What each laboratory grades, and how to read the report.', summary: 'How GIA and IGI reports differ and how to read either.',
+      directAnswer: 'Choose the report that comes with the stone you prefer, and read it: both laboratories grade cut, colour, clarity and carat to published standards.', author, category: 'Certification', cover: photo,
+      publishedOn: '2026-11-01T00:00:00.000Z', updatedOn: '2026-11-20T00:00:00.000Z', faqs: [faq], relatedPieces: [pieceIds[2]],
+      takeaways: [{ text: 'Read the report number against the laboratory’s own records.' }, { text: 'Compare stones, not laboratories.' }],
+      sources: [{ title: 'GIA: the 4Cs', url: 'https://4cs.gia.edu/' }, { title: 'A source without a link' }],
+      layout: [
+        { blockType: 'richText', body: rich('The first paragraph of the article body.', 'A second paragraph, to give the page some length.') },
+        { blockType: 'comparisonTable', heading: 'At a glance', columns: [{ label: 'GIA' }, { label: 'IGI' }], rows: [{ label: 'Founded', cells: [{ value: '1931' }, { value: '1975' }] }, { label: 'Head office', cells: [{ value: 'Carlsbad' }, { value: 'Antwerp' }] }] },
+        { blockType: 'image', media: second, caption: 'A caption inside the article' },
+        { blockType: 'pullQuote', quote: 'Compare stones, not laboratories.' },
+      ], _status: 'published',
+    })
+    await need('the minimal article', '/api/journal', { title: 'Minimal article', slug: 'template-article-minimal', summary: 'Only what is required.', directAnswer: 'The shortest possible answer.', author, publishedOn: '2020-01-01T00:00:00.000Z', _status: 'published' })
+    await need('the full collection', '/api/collections', { name: 'Full collection', slug: 'template-collection', season: '2026', concept: rich('The idea behind the collection, in a sentence.'), hero: photo, pieces: pieceIds.slice(0, 5), layout: [{ blockType: 'pullQuote', quote: 'A quote inside the collection.' }], _status: 'published' })
+    await need('the minimal collection', '/api/collections', { name: 'Minimal collection', slug: 'template-collection-minimal', _status: 'published' })
+    const personId = await need('a person', '/api/people', { name: 'Verification Person', role: 'Boutique manager (test entry)' })
+    await need('the full boutique', '/api/boutiques', {
+      name: 'Kirthi, Kochi', slug: 'template-kochi', streetAddress: '34/572, By Pass Road\nPalarivattom', locality: 'Kochi', region: 'Kerala', postalCode: '682024', latitude: 10.0, longitude: 76.3, phone: '+91 98470 86990', whatsapp: '+91 98470 86990', email: 'info@kirthidiamonds.com',
+      mapUrl: 'https://www.google.com/maps/place/x', directionsUrl: 'https://www.google.com/maps/dir/x', parking: 'Parking in front of the building.', landmarks: 'On the bypass road.',
+      hours: [{ days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], opens: '10:00', closes: '19:00' }], exceptions: [{ date: '2030-01-01T00:00:00.000Z', closed: true, note: 'New Year' }],
+      exterior: [{ item: photo, caption: 'The entrance' }], interior: [{ item: second }], team: [personId], services: ['Bespoke consultation', 'Resizing'], languages: ['Malayalam', 'English'], _status: 'published',
+    })
+    await need('the minimal boutique', '/api/boutiques', { name: 'Minimal boutique', slug: 'template-boutique-minimal', streetAddress: '1 Test Road', locality: 'Calicut', phone: '+91 98470 86002', hours: [{ days: ['Monday'], opens: '10:00', closes: '19:00' }], _status: 'published' })
+    await need('the full page', '/api/pages', { title: 'The Heritage', slug: 'template-heritage', kicker: 'Since 1975', introduction: 'Dealing in diamonds since 1975.', layout: [{ blockType: 'processSteps', heading: 'Three dates', steps: [{ title: 'Nineteen seventy-five', text: 'The family enters the trade.' }, { title: 'Two thousand and six' }] }, { blockType: 'facts' }, { blockType: 'callToAction', heading: 'Start with a conversation', action: 'consultation' }], _status: 'published' })
+    await need('the minimal page', '/api/pages', { title: 'Minimal page', slug: 'template-page-minimal', _status: 'published' })
+    await need('a policy', '/api/policies', { title: 'Exchange policy', slug: 'pages/template-policy', summary: 'What can be exchanged, and how.', body: rich('The first clause of the policy.', 'The second clause.'), lastReviewed: '2026-11-15T00:00:00.000Z', _status: 'published' })
+
+    if (!(await until(async () => (await fetch(base + '/template-heritage')).status === 200 && (await fetch(base + '/shop/page/2')).status === 200, 20000, 500))) return fail('The test pages did not appear')
+    const read = async (path: string) => { const r = await fetch(base + path, { redirect: 'manual' }); return { status: r.status, html: r.status === 200 ? await r.text() : '' } }
+    const words = (html: string) => html.slice(html.indexOf('<main'), html.indexOf('</main>')).replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&#x27;|&rsquo;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').toLowerCase()
+
+    // What each page must show, and what a minimal entry must not.
+    const expect: [string, string[], string[]][] = [
+      ['/shop', ['the boutique', 'pieces', 'list piece 01', 'page 1 of 2', 'more', 'collections', 'full collection', 'minimal collection'], ['list piece 25', 'being photographed']],
+      ['/shop/page/2', ['list piece', 'page 2 of 2', 'earlier'], ['collections', 'being photographed']],
+      ['/shop/collections/template-collection', ['full collection', '2026', 'the idea behind the collection', 'pieces', 'list piece 01', 'a quote inside the collection'], []],
+      ['/shop/collections/template-collection-minimal', ['minimal collection'], ['pieces', 'film', 'undefined']],
+      ['/journal', ['the journal', 'gia or igi', 'page 1 of 2', 'more', 'how gia and igi reports differ'], ['being prepared']],
+      ['/journal/page/2', ['page 2 of 2', 'earlier', 'minimal article'], []],
+      ['/journal/template-article', ['gia or igi: which report should you choose?', 'what each laboratory grades', 'verification author', '1 november 2026', 'updated', '20 november 2026', 'min', 'choose the report that comes with the stone', 'the first paragraph of the article body', 'at a glance', 'carlsbad', 'a caption inside the article', 'in short', 'compare stones, not laboratories', 'questions', 'is gia stricter than igi', 'sources', 'gia: the 4cs', 'a source without a link', 'written by', 'graduate gemologist', 'pieces in this article', 'list piece 03', 'read next'], []],
+      ['/journal/template-article-minimal', ['minimal article', 'the shortest possible answer', 'verification author', '1 january 2020', 'read next'], ['updated', 'in short', 'questions', 'sources', 'pieces in this article', 'film']],
+      ['/template-kochi', ['kirthi, kochi', '34/572, by pass road', 'palarivattom', 'kochi, kerala 682024', 'call +91 98470 86990', 'whatsapp', 'directions', 'opening hours', 'monday to saturday', '10:00 to 19:00', '1 january 2030', 'closed. new year', 'landmarks', 'on the bypass road', 'parking', 'info@kirthidiamonds.com', 'bespoke consultation, resizing', 'malayalam, english', 'the people', 'verification person', 'boutique manager'], []],
+      ['/template-boutique-minimal', ['minimal boutique', '1 test road', 'calicut', 'call +91 98470 86002', 'opening hours', 'monday', '10:00 to 19:00'], ['whatsapp', 'directions', 'finding us', 'at this boutique', 'the people', 'film', 'the boutique\n']],
+      ['/template-heritage', ['since 1975', 'the heritage', 'dealing in diamonds since 1975', 'three dates', 'nineteen seventy-five', 'the family enters the trade', 'solitaires', '2 weeks', 'how a piece is priced', 'start with a conversation'], []],
+      ['/template-page-minimal', ['minimal page'], ['undefined']],
+      ['/pages/template-policy', ['exchange policy', 'last reviewed', '15 november 2026', 'what can be exchanged', 'the first clause of the policy', 'the second clause'], []],
+    ]
+    for (const [path, wants, gones] of expect) {
+      const r = await read(path)
+      if (r.status !== 200) { fail(`${path} returned ${r.status}`); continue }
+      const t = words(r.html)
+      for (const w of wants) if (!t.includes(w)) fail(`${path} does not show “${w}”`)
+      for (const g of gones) if (t.includes(g.trim())) fail(`${path} shows “${g.trim()}”, which it should not`)
+      if (/\bundefined\b|\[object object\]|\bnan\b/.test(t)) fail(`${path} prints junk text`)
+      if ((r.html.match(/<h1[\s>]/g) ?? []).length !== 1) fail(`${path} does not have exactly one h1`)
+    }
+    // Paging: the pages that exist, and no more.
+    if ((await read('/shop/page/3')).status !== 404) fail('/shop/page/3 should not exist with 30 pieces')
+    if ((await read('/shop/page/1')).status !== 404) fail('/shop/page/1 should not exist: page one is /shop')
+    if ((await read('/journal/page/3')).status !== 404) fail('/journal/page/3 should not exist with 15 articles')
+    const shop = await read('/shop')
+    const onOne = (shop.html.match(/class="tile"/g) ?? []).length
+    if (onOne !== 24) fail(`/shop shows ${onOne} pieces on its first page instead of 24`)
+    const sitemap = await (await fetch(base + '/sitemap.xml')).text()
+    for (const u of ['/shop/page/2', '/journal/page/2', '/shop/collections/template-collection', '/journal/template-article', '/template-kochi', '/pages/template-policy']) if (!sitemap.includes(`${u}</loc>`)) fail(`${u} is not in the sitemap`)
+
+    // Structured data that the templates promise.
+    const art = (await read('/journal/template-article')).html
+    for (const [what, re] of [['BlogPosting with an image', /"@type":"BlogPosting"[^<]*"image":"http/], ['a Person for the author', /"@type":"Person","name":"Verification Author"/], ['FAQPage', /"@type":"FAQPage"/], ['article publish time', /property="article:published_time"/], ['its own sharing image', /property="og:image" content="[^"]*pages-photo/]] as const) if (!re.test(art)) fail(`The article page is missing ${what}`)
+    const kochi = (await read('/template-kochi')).html
+    for (const [what, re] of [['JewelryStore with an image', /"@type":"JewelryStore"[^<]*"image":"http/], ['opening hours', /"openingHoursSpecification"/], ['coordinates', /"@type":"GeoCoordinates","latitude":10/], ['the postal code 682024', /"postalCode":"682024"/]] as const) if (!re.test(kochi)) fail(`The boutique page is missing ${what}`)
+    if (/https?:\/\/[^"]*https?:\/\//.test(art + kochi)) fail('Structured data carries a doubled address')
+
+    const browser = await chromium.launch()
+    const paths = expect.map(([p]) => p)
+    for (const width of WIDTHS) {
+      const ctx = await browser.newContext({ viewport: { width, height: 800 }, hasTouch: width < 1024, isMobile: width < 768 })
+      const page = await ctx.newPage()
+      const errors: string[] = []
+      page.on('console', (m) => { if (m.type() === 'error' || /hydrat/i.test(m.text())) errors.push(m.text()) })
+      page.on('pageerror', (e) => errors.push(String(e)))
+      for (const path of paths) {
+        errors.length = 0
+        await page.goto(base + path, { waitUntil: 'load' })
+        await page.waitForTimeout(300)
+        await shared(page, path, width, fail)
+        if (errors.length) fail(`${path} @${width}: ${errors.slice(0, 2).join(' | ')}`)
+        if (width === 390 && ['/shop', '/journal/template-article', '/template-kochi', '/template-heritage', '/shop/collections/template-collection'].includes(path)) compare(`${path.replace(/^\//, '').replace(/\//g, '-')}-390`, await page.screenshot({ fullPage: true, animations: 'disabled' }), fail, note)
+        if (width === 1440 && ['/shop', '/journal/template-article'].includes(path)) compare(`${path.replace(/^\//, '').replace(/\//g, '-')}-1440`, await page.screenshot({ fullPage: true, animations: 'disabled' }), fail, note)
+      }
+      // The pager is followed like a visitor would.
+      await page.goto(base + '/shop', { waitUntil: 'load' })
+      await page.locator('.pager a[rel="next"]').click()
+      await page.waitForURL(/\/shop\/page\/2$/, { timeout: 8000 }).catch(() => fail(`@${width}: "More" on /shop does not lead to page 2`))
+      await ctx.close()
+    }
+    for (const width of [390, 1440]) {
+      const page = await (await browser.newContext({ viewport: { width, height: 800 } })).newPage()
+      for (const path of paths) {
+        await page.goto(base + path, { waitUntil: 'networkidle' })
+        const res = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze()
+        for (const v of res.violations) fail(`${path} @${width}: ${v.id} (${v.impact}): ${v.help}. ${v.nodes.slice(0, 2).map((x) => x.target.join(' ')).join('; ')}`)
+      }
+    }
+    const plain = await (await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 800 } })).newPage()
+    for (const [path, wants] of expect) { await plain.goto(base + path); const t = (await plain.locator('main').innerText()).toLowerCase(); if (!t.includes(wants[0])) fail(`Without JavaScript ${path} does not show “${wants[0]}”`) }
+    await browser.close()
+    await lighthouseBudgets(base, ['/shop', '/journal/template-article', '/template-kochi', '/shop/collections/template-collection'], fail, note)
+    note(`${paths.length} pages from 30 pieces, 15 articles, 2 collections, 2 boutiques, 2 pages and a policy, at ${WIDTHS.join(', ')} px; paging limits; sitemap; structured data; axe; no-JavaScript read; Lighthouse; visual baselines.`)
+  })
+
+  // Pages first, then the media they showed.
+  for (const [collection, id] of [...made.filter(([c]) => c !== 'media'), ...made.filter(([c]) => c === 'media')]) await fetch(base + `/api/${collection}/${id}`, { method: 'DELETE', headers: auth }).catch(() => {})
 }

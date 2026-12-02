@@ -1,7 +1,7 @@
 import type { Field, Tab } from 'payload'
 import { APIError } from 'payload'
 import { staffField } from '@/access'
-import { reservedProblem, rootSlug, slugify } from '@/lib/slug'
+import { LIST_RESERVED, reservedProblem, rootSlug, slugify } from '@/lib/slug'
 
 export const media = (name: string, label: string, description?: string, extra: Partial<Field> = {}): Field =>
   ({ name, label, type: 'upload', relationTo: 'media', admin: { description }, ...extra }) as Field
@@ -31,6 +31,7 @@ export const slug = (from = 'title', opts: { root?: boolean } = {}): Field[] => 
           const base = tidy(typed) || tidy(String(data?.[from] || '')) || `${(collection?.slug ?? 'item').replace(/s$/, '')}-${Date.now().toString(36)}`
           if (!req?.payload || !collection) return base
           if (opts.root) { const problem = reservedProblem(base); if (problem) throw new APIError(problem, 400, undefined, true) }
+          if (!opts.root && ['pieces', 'journal'].includes(collection.slug) && LIST_RESERVED.includes(base)) throw new APIError(`The address “${base}” is used by the site itself. Choose another.`, 400, undefined, true)
           const taken = async (candidate: string) => {
             for (const c of opts.root ? ROOT : [collection.slug as 'pieces'])
               if ((await req.payload.count({ collection: c, where: { and: [{ slug: { equals: candidate } }, ...(c === collection.slug && originalDoc?.id ? [{ id: { not_equals: originalDoc.id } }] : [])] }, req, overrideAccess: true })).totalDocs > 0) return true

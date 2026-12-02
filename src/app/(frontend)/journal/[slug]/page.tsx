@@ -1,37 +1,96 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { ArticleCard, Blocks, PieceTile } from '@/components/Blocks'
 import { JsonLd } from '@/components/JsonLd'
-import { bySlug, siteInfo } from '@/lib/cms'
+import { asMedia, Figure, isFilm } from '@/components/Media'
+import { bySlug, publishedArticles, siteInfo } from '@/lib/cms'
 import { pageMeta } from '@/lib/meta'
-import { blogPosting, breadcrumbList } from '@/lib/structuredData'
+import { blogPosting, breadcrumbList, faqPage, person } from '@/lib/structuredData'
+import { absoluteUrl } from '@/lib/text'
 
 // Built on first visit, then kept and refreshed when its content changes. Never worked out afresh for every visitor.
 export const generateStaticParams = async () => []
 
 type Props = { params: Promise<{ slug: string }> }
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const day = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : null)
+
+/** Words in the article, counted through its blocks, for the reading time. */
+function countWords(v: unknown): number {
+  if (typeof v === 'string') return v.trim() ? v.trim().split(/\s+/).length : 0
+  if (Array.isArray(v)) return v.reduce((n: number, x) => n + countWords(x), 0)
+  if (v && typeof v === 'object') return Object.entries(v as Record<string, unknown>).reduce((n, [k, x]) => (['id', 'blockType', 'type', 'format', 'mode', 'style', 'direction', 'url', 'filename', 'mimeType', 'slug'].includes(k) ? n : n + countWords(x)), 0)
+  return 0
+}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
   const a = await bySlug('journal', slug)
   if (!a) return {}
-  const cover = typeof a.cover === 'object' && a.cover?.url && !a.cover.mimeType?.startsWith('video/') ? { url: a.cover.url, alt: a.cover.alt ?? a.title } : undefined
-  return pageMeta(`/journal/${slug}`, { title: a.title, description: a.summary, image: cover, type: 'article', published: a.publishedOn ?? a.createdAt, modified: a.updatedOn ?? a.updatedAt }, a.seo)
+  const cover = asMedia(a.cover)
+  return pageMeta(`/journal/${slug}`, { title: a.title, description: a.summary, image: cover?.url && !isFilm(cover) ? { url: cover.url, alt: cover.alt ?? a.title } : undefined, type: 'article', published: a.publishedOn ?? a.createdAt, modified: a.updatedOn ?? a.updatedAt }, a.seo)
 }
 
+/**
+ * An article, read on the stone ground. It opens with the direct answer, so a reader, a search engine or an
+ * assistant has the point at once; the detail, the sources and the questions follow.
+ */
 export default async function ArticlePage({ params }: Props) {
   const { slug } = await params
   const [a, site] = await Promise.all([bySlug('journal', slug), siteInfo()])
   if (!a) notFound()
   const path = `/journal/${slug}`
   const author = typeof a.author === 'object' ? a.author : null
+  const cover = asMedia(a.cover)
+  const films = (a.films ?? []).filter((f) => asMedia(f.item))
+  const published = a.publishedOn ?? a.createdAt
+  const updated = a.updatedOn && a.updatedOn.slice(0, 10) !== published.slice(0, 10) ? a.updatedOn : null
+  const minutes = a.readingTime || Math.max(1, Math.round((countWords(a.layout) + countWords(a.directAnswer)) / 220))
+  const faqs = (a.faqs ?? []).filter((f): f is Exclude<typeof f, number> => typeof f === 'object' && (f as any)._status !== 'draft')
+  const pieces = (a.relatedPieces ?? []).filter((p): p is Exclude<typeof p, number> => typeof p === 'object' && (p as any)._status !== 'draft')
+  const chosen = (a.relatedArticles ?? []).filter((r): r is Exclude<typeof r, number> => typeof r === 'object' && (r as any)._status !== 'draft')
+  // Related articles are chosen by hand, or else are the most recent in the same category, then the most recent of all.
+  const others = chosen.length ? chosen : (await publishedArticles()).filter((x) => x.id !== a.id).sort((x, y) => Number(y.category === a.category) - Number(x.category === a.category)).slice(0, 3)
+
   return (
-    <article className="wrap page reading">
-      <p className="mono">The Journal</p>
-      <h1>{a.title}</h1>
-      <p className="lede">{a.directAnswer}</p>
-      {author ? <p className="mono">{author.name}, {author.credentials}</p> : null}
+    <article data-ground="stone" data-kind="article">
+      <section className="page-head"><div className="wrap">
+        <Link className="back mono" href="/journal"><span aria-hidden="true">&larr;</span> The Journal</Link>
+        {a.category ? <p className="mono" style={{ marginTop: 10 }}>{a.category}</p> : null}
+        <h1>{a.title}</h1>
+        {a.subtitle ? <p className="sub" style={{ marginTop: 10, fontSize: 19 }}>{a.subtitle}</p> : null}
+        <p className="byline mono">
+          {author ? <span>{author.name}</span> : null}
+          <time dateTime={published}>{day(published)}</time>
+          {updated ? <span>Updated <time dateTime={updated}>{day(updated)}</time></span> : null}
+          <span>{minutes} min</span>
+        </p>
+      </div></section>
+      {cover ? <section className="wrap" style={{ paddingTop: 0 }}><Figure media={cover} priority natural={!isFilm(cover)} ratio={isFilm(cover) ? '16 / 9' : undefined} sizes="(min-width: 900px) 800px, 100vw" zoom={!isFilm(cover)} /></section> : null}
+      <section className="wrap prose" style={{ paddingTop: 0 }}>
+        <p className="answer">{a.directAnswer}</p>
+      </section>
+      <Blocks blocks={a.layout} />
+      {films.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="mono">Film</h2><div style={{ marginTop: 12, display: 'grid', gap: 16 }}>{films.map((f, i) => <Figure key={f.id ?? i} media={f.item} caption={f.caption} credit={f.credit} ratio="16 / 9" />)}</div></section> : null}
+      {(a.takeaways ?? []).length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="mono">In short</h2><ol className="rows" style={{ marginTop: 12 }}>{a.takeaways!.map((t, i) => <li key={t.id ?? i}><span className="n">{String(i + 1).padStart(2, '0')}</span><div><p style={{ color: 'inherit', fontSize: 'inherit' }}>{t.text}</p></div></li>)}</ol></section> : null}
+      {faqs.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="mono">Questions</h2><div className="rows" style={{ marginTop: 12 }}>{faqs.map((f, i) => <div key={f.id}><span className="n">{String(i + 1).padStart(2, '0')}</span><div><h3>{f.question}</h3><p>{f.answer}</p></div></div>)}</div></section> : null}
+      {(a.sources ?? []).length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="mono">Sources</h2><ol className="sources">{a.sources!.map((s, i) => <li key={s.id ?? i} id={`source-${i + 1}`}>{s.url ? <a href={s.url} rel="noopener">{s.title}</a> : s.title}</li>)}</ol></section> : null}
+      {author ? (
+        <section className="wrap" style={{ paddingTop: 0 }}>
+          <h2 className="mono">Written by</h2>
+          <div className="author">
+            {asMedia(author.portrait) ? <Figure media={author.portrait} ratio="1" sizes="96px" /> : null}
+            <div><h3>{author.name}</h3><p className="sub">{author.credentials}</p>{author.biography ? <p className="sub" style={{ marginTop: 6 }}>{author.biography}</p> : null}</div>
+          </div>
+        </section>
+      ) : null}
+      {pieces.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="mono">Pieces in this article</h2><div className="tiles">{pieces.map((p) => <PieceTile key={p.id} piece={p} />)}</div></section> : null}
+      {others.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="mono">Read next</h2><div className="journal-list">{others.map((r) => <ArticleCard key={r.id} article={r} />)}</div></section> : null}
       <JsonLd data={[
-        blogPosting(site, { title: a.title, path, description: a.summary, author: author ? { name: author.name } : undefined, published: a.publishedOn ?? a.createdAt, modified: a.updatedOn ?? a.updatedAt }),
+        blogPosting(site, { title: a.title, path, description: a.summary, image: cover?.url && !isFilm(cover) ? absoluteUrl(site.url, cover.url) : undefined, author: author ? { name: author.name } : undefined, published, modified: a.updatedOn ?? a.updatedAt }),
+        author ? person(site, { name: author.name, credentials: author.credentials, image: asMedia(author.portrait)?.url ? absoluteUrl(site.url, asMedia(author.portrait)!.url!) : undefined }) : null,
+        faqPage(faqs.map((f) => ({ question: f.question, answer: f.answer }))),
         breadcrumbList(site, [{ name: 'Home', path: '/' }, { name: 'The Journal', path: '/journal' }, { name: a.title, path }]),
       ]} />
     </article>
