@@ -256,16 +256,17 @@ export async function templateChecks(base: string, admin: { email: string; passw
 
     if (!(await until(async () => (await fetch(base + '/template-heritage')).status === 200 && (await fetch(base + '/shop/page/2')).status === 200, 20000, 500))) return fail('The test pages did not appear')
     const read = async (path: string) => { const r = await fetch(base + path, { redirect: 'manual' }); return { status: r.status, html: r.status === 200 ? await r.text() : '' } }
-    const words = (html: string) => html.slice(html.indexOf('<main'), html.indexOf('</main>')).replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&#x27;|&rsquo;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').toLowerCase()
+    const words = (html: string) => html.slice(html.indexOf('<main'), html.indexOf('</main>')).replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/&#x27;|&rsquo;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').toLowerCase()
 
     // What each page must show, and what a minimal entry must not.
     const expect: [string, string[], string[]][] = [
-      ['/shop', ['the boutique', 'pieces', 'list piece 01', 'page 1 of 2', 'more', 'collections', 'full collection', 'minimal collection'], ['list piece 25', 'being photographed']],
-      ['/shop/page/2', ['list piece', 'page 2 of 2', 'earlier'], ['collections', 'being photographed']],
+      // Newest first: the last pieces added are on page one, the first on page two.
+      ['/shop', ['the boutique', 'pieces', 'list piece 26', 'page 1 of 2', 'more pieces', 'collections', 'full collection', 'minimal collection'], ['list piece 01', 'being photographed']],
+      ['/shop/page/2', ['list piece 01', 'page 2 of 2', 'earlier pieces'], ['collections', 'list piece 26', 'being photographed']],
       ['/shop/collections/template-collection', ['full collection', '2026', 'the idea behind the collection', 'pieces', 'list piece 01', 'a quote inside the collection'], []],
       ['/shop/collections/template-collection-minimal', ['minimal collection'], ['pieces', 'film', 'undefined']],
-      ['/journal', ['the journal', 'gia or igi', 'page 1 of 2', 'more', 'how gia and igi reports differ'], ['being prepared']],
-      ['/journal/page/2', ['page 2 of 2', 'earlier', 'minimal article'], []],
+      ['/journal', ['the journal', 'gia or igi', 'page 1 of 2', 'more articles', 'how gia and igi reports differ'], ['being prepared']],
+      ['/journal/page/2', ['page 2 of 2', 'earlier articles', 'minimal article'], []],
       ['/journal/template-article', ['gia or igi: which report should you choose?', 'what each laboratory grades', 'verification author', '1 november 2026', 'updated', '20 november 2026', 'min', 'choose the report that comes with the stone', 'the first paragraph of the article body', 'at a glance', 'carlsbad', 'a caption inside the article', 'in short', 'compare stones, not laboratories', 'questions', 'is gia stricter than igi', 'sources', 'gia: the 4cs', 'a source without a link', 'written by', 'graduate gemologist', 'pieces in this article', 'list piece 03', 'read next'], []],
       ['/journal/template-article-minimal', ['minimal article', 'the shortest possible answer', 'verification author', '1 january 2020', 'read next'], ['updated', 'in short', 'questions', 'sources', 'pieces in this article', 'film']],
       ['/template-kochi', ['kirthi, kochi', '34/572, by pass road', 'palarivattom', 'kochi, kerala 682024', 'call +91 98470 86990', 'whatsapp', 'directions', 'opening hours', 'monday to saturday', '10:00 to 19:00', '1 january 2030', 'closed. new year', 'landmarks', 'on the bypass road', 'parking', 'info@kirthidiamonds.com', 'bespoke consultation, resizing', 'malayalam, english', 'the people', 'verification person', 'boutique manager'], []],
@@ -320,7 +321,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
       // The pager is followed like a visitor would.
       await page.goto(base + '/shop', { waitUntil: 'load' })
       await page.locator('.pager a[rel="next"]').click()
-      await page.waitForURL(/\/shop\/page\/2$/, { timeout: 8000 }).catch(() => fail(`@${width}: "More" on /shop does not lead to page 2`))
+      await page.waitForURL(/\/shop\/page\/2$/, { timeout: 8000 }).catch(() => fail(`@${width}: "More pieces" on /shop does not lead to page 2`))
       await ctx.close()
     }
     for (const width of [390, 1440]) {

@@ -591,7 +591,9 @@ h2.mono { text-wrap: initial; }
 .pager .btn[rel="next"] { justify-self: end; }
 .page-head .back { margin-bottom: 4px; }
 .sources { list-style: decimal; padding-left: 1.4em; margin-top: 12px; display: grid; gap: 8px; font-size: 16px; }
-.sources a { text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.sources a { display: inline-block; min-height: 44px; padding: 10px 0; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.sources { gap: 0; }
+.sources li { padding: 2px 0; }
 .author { display: grid; grid-template-columns: 72px 1fr; gap: 16px; align-items: start; margin-top: 12px; }
 .author .media { border-radius: 50%; }
 .author:not(:has(.media)) { grid-template-columns: 1fr; }

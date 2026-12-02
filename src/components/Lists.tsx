@@ -6,14 +6,14 @@ import { articlesPage, piecesPage, publishedCollections, siteInfo } from '@/lib/
 import { breadcrumbList, collectionPage } from '@/lib/structuredData'
 
 /** Earlier and later pages of a long list. Plain links, so every page of the list can be reached and read. */
-export function Pager({ base, page, pages }: { base: string; page: number; pages: number }) {
+export function Pager({ base, page, pages, what }: { base: string; page: number; pages: number; what: string }) {
   if (pages <= 1) return null
   const href = (n: number) => (n === 1 ? base : `${base}/page/${n}`)
   return (
     <nav className="pager" aria-label="Pages of this list">
-      {page > 1 ? <Link className="btn" href={href(page - 1)} rel="prev">Earlier</Link> : <span />}
+      {page > 1 ? <Link className="btn" href={href(page - 1)} rel="prev">Earlier {what}</Link> : <span />}
       <span className="mono">Page {page} of {pages}</span>
-      {page < pages ? <Link className="btn" href={href(page + 1)} rel="next">More</Link> : <span />}
+      {page < pages ? <Link className="btn" href={href(page + 1)} rel="next">More {what}</Link> : <span />}
     </nav>
   )
 }
@@ -23,6 +23,8 @@ export async function BoutiqueList({ page }: { page: number }) {
   const [list, collections, site] = await Promise.all([piecesPage(page), page === 1 ? publishedCollections() : Promise.resolve([]), siteInfo()])
   if (page > 1 && list.docs.length === 0) return null
   const path = page === 1 ? '/shop' : `/shop/page/${page}`
+  // Whichever picture a visitor sees first is the one fetched first.
+  const firstPictured = collections.findIndex((c) => asMedia(c.hero))
   return (
     <div data-kind="boutique">
       <section className="page-head"><div className="wrap">
@@ -44,9 +46,9 @@ export async function BoutiqueList({ page }: { page: number }) {
             <section className="wrap" style={{ paddingTop: 0 }}>
               <h2 className="mono">Collections <span className="count">{collections.length}</span></h2>
               <div className="strip">
-                {collections.map((c) => (
+                {collections.map((c, i) => (
                   <Link key={c.id} href={`/shop/collections/${c.slug}`}>
-                    {asMedia(c.hero) ? <Media media={c.hero} ratio="5 / 4" sizes="(min-width: 900px) 33vw, 72vw" /> : null}
+                    {asMedia(c.hero) ? <Media media={c.hero} ratio="5 / 4" sizes="(min-width: 900px) 33vw, 72vw" priority={i === firstPictured} /> : null}
                     <h3>{c.name}</h3>
                     <p className="mono">{[c.season, (c.pieces ?? []).length ? `${(c.pieces ?? []).length} ${(c.pieces ?? []).length === 1 ? 'piece' : 'pieces'}` : null].filter(Boolean).join(' · ')}</p>
                   </Link>
@@ -56,8 +58,8 @@ export async function BoutiqueList({ page }: { page: number }) {
           )}
           <section className="wrap" style={{ paddingTop: 0 }}>
             <h2 className="mono">Pieces <span className="count">{list.totalDocs}</span></h2>
-            <div className="tiles">{list.docs.map((p) => <PieceTile key={p.id} piece={p} />)}</div>
-            <Pager base="/shop" page={page} pages={list.totalPages} />
+            <div className="tiles">{list.docs.map((p, i) => <PieceTile key={p.id} piece={p} priority={i < 2 && firstPictured < 0} />)}</div>
+            <Pager base="/shop" page={page} pages={list.totalPages} what="pieces" />
           </section>
         </>
       )}
@@ -86,8 +88,9 @@ export async function JournalList({ page }: { page: number }) {
           <div className="empty" data-empty="journal"><h2>The first articles are being prepared.</h2><p className="sub">Writing on diamonds, certificates and the making of a piece appears here as the house publishes it.</p></div>
         ) : (
           <>
-            <div className="journal-list">{list.docs.map((a, i) => <ArticleCard key={a.id} article={a} lead={page === 1 && i === 0} />)}</div>
-            <Pager base="/journal" page={page} pages={list.totalPages} />
+            <h2 className="vh">Articles</h2>
+            <div className="journal-list">{list.docs.map((a, i) => <ArticleCard key={a.id} article={a} lead={page === 1 && i === 0} priority={i === 0} />)}</div>
+            <Pager base="/journal" page={page} pages={list.totalPages} what="articles" />
           </>
         )}
       </section>

@@ -209,21 +209,21 @@ async function render(b: Block): Promise<ReactNode> {
   }
 }
 
-export function PieceTile({ piece }: { piece: any }) {
+export function PieceTile({ piece, priority }: { piece: any; priority?: boolean }) {
   const first = piece.images?.[0]?.image
   return (
     <Link className="tile" href={`/shop/${piece.slug}`}>
-      {asMedia(first) ? <Media media={first} sizes="(min-width: 900px) 33vw, 50vw" /> : null}
+      {asMedia(first) ? <Media media={first} sizes="(min-width: 900px) 33vw, 50vw" priority={priority} /> : null}
       <h3>{piece.name}</h3>
       <p className="mono">{[piece.reference ? `Ref. ${piece.reference}` : null, piece.availability === 'made-to-order' ? 'Made to order' : piece.availability === 'sold' ? 'Sold' : 'Available'].filter(Boolean).join(' · ')}</p>
     </Link>
   )
 }
 
-export function ArticleCard({ article, lead }: { article: any; lead?: boolean }) {
+export function ArticleCard({ article, lead, priority }: { article: any; lead?: boolean; priority?: boolean }) {
   return (
     <Link className={`card${lead ? ' lead' : ''}`} href={`/journal/${article.slug}`} style={asMedia(article.cover) ? undefined : { gridTemplateColumns: '1fr' }}>
-      {asMedia(article.cover) ? <Media media={article.cover} ratio={lead ? '4 / 3' : '1'} sizes={lead ? '(min-width: 900px) 50vw, 100vw' : '160px'} /> : null}
+      {asMedia(article.cover) ? <Media media={article.cover} ratio={lead ? '4 / 3' : '1'} sizes={lead ? '(min-width: 900px) 50vw, 100vw' : '160px'} priority={priority} /> : null}
       <div>{article.category ? <p className="mono">{article.category}</p> : null}<h3 style={{ marginTop: 4 }}>{article.title}</h3>{lead ? <p className="sub" style={{ marginTop: 8 }}>{article.summary}</p> : null}</div>
     </Link>
   )
