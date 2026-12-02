@@ -1,0 +1,100 @@
+/**
+ * verify: one command that checks everything and writes verify-report/index.html and report.json.
+ *
+ *   pnpm verify                      build on a throwaway database, start the app, check it, clean up
+ *   pnpm verify --url https://…      check a deployed candidate or production (no build, no test data)
+ *   pnpm verify --skip performance   leave a named check out (it is reported as not run)
+ */
+import 'dotenv/config'
+import { execSync } from 'node:child_process'
+import fs from 'node:fs'
+import pg from 'pg'
+import { check, results, run, startServer, tail } from './lib'
+import { writeReport } from './report'
+import { siteChecks } from './site'
+
+const args = process.argv.slice(2)
+const flag = (name: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined }
+const remote = flag('--url')?.replace(/\/$/, '')
+const skips = new Set(args.flatMap((a, i) => (a === '--skip' ? [args[i + 1]] : [])))
+const started = new Date()
+const PORT = 3210
+const adminDb = process.env.VERIFY_ADMIN_DATABASE_URL || 'postgres://postgres:postgres@127.0.0.1:5432/postgres'
+const dbName = `kirthi_verify_${Date.now()}`
+const dbUrl = adminDb.replace(/\/[^/]*$/, '/' + dbName)
+const local = `http://localhost:${PORT}`
+const env = { DATABASE_URL: dbUrl, TEST_DATABASE_URL: dbUrl, PAYLOAD_SECRET: 'verify-' + dbName, NEXT_PUBLIC_SITE_URL: local, INTERNAL_ORIGIN: local, NODE_ENV: 'production' }
+const admin = { email: 'verify@test.invalid', password: 'verify-' + Math.random().toString(36).slice(2) + 'A1' }
+
+async function sql(statement: string) {
+  const c = new pg.Client({ connectionString: adminDb })
+  await c.connect()
+  try { await c.query(statement) } finally { await c.end() }
+}
+
+async function main() {
+  let server: Awaited<ReturnType<typeof startServer>> | null = null
+  try {
+    if (!remote) {
+      await check('node', 'Node version matches the pinned version', ({ fail, note }) => {
+        const want = fs.readFileSync('.nvmrc', 'utf8').trim()
+        const engines = JSON.parse(fs.readFileSync('package.json', 'utf8')).engines.node
+        if (process.versions.node !== want) fail(`Running Node ${process.versions.node}, pinned ${want}`)
+        if (engines !== want) fail(`package.json engines says ${engines}, .nvmrc says ${want}`)
+        const ci = fs.existsSync('.github/workflows/verify.yml') ? fs.readFileSync('.github/workflows/verify.yml', 'utf8') : ''
+        if (!ci.includes('node-version-file: .nvmrc')) fail('CI does not read the Node version from .nvmrc')
+        note(`Node ${process.versions.node}; .nvmrc, package.json and CI agree.`)
+      })
+      await check('types', 'TypeScript, strict', ({ fail }) => { const r = run('pnpm', ['run', 'typecheck']); if (!r.ok) fail(tail(r.out)) })
+      await check('lint', 'Lint', ({ fail }) => { const r = run('pnpm', ['run', 'lint']); if (!r.ok) fail(tail(r.out)) })
+
+      await sql(`CREATE DATABASE ${dbName}`)
+      await check('tests', 'Unit and integration tests, on a throwaway database', ({ fail, note }) => {
+        const r = run('pnpm', ['exec', 'vitest', 'run', '--config', './vitest.config.mts'], { ...env, NODE_ENV: 'test' })
+        const line = r.out.split('\n').find((l) => /Tests\s/.test(l))?.replace(/\u001b\[[0-9;]*m/g, '').trim()
+        if (!r.ok) fail(tail(r.out, 40)); else note(line ?? 'passed')
+      })
+      // The tests leave users and media behind; the site checks start from a clean, migrated database.
+      await sql(`DROP DATABASE ${dbName} WITH (FORCE)`)
+      await sql(`CREATE DATABASE ${dbName}`)
+      const built = await check('build', 'Database migration and production build', ({ fail, note }) => {
+        const m = run('pnpm', ['payload', 'migrate'], env); if (!m.ok) return fail(tail(m.out))
+        const b = run('pnpm', ['run', 'build'], env); if (!b.ok) return fail(tail(b.out, 40))
+        note(tail(b.out, 22))
+      })
+      if (built.status === 'fail') throw new Error('The build failed, so the site checks cannot run.')
+      server = await startServer(PORT, env)
+      const reg = await fetch(local + '/api/users/first-register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(admin) })
+      if (!reg.ok) throw new Error('Could not create the verification account: ' + (await reg.text()).slice(0, 300))
+    }
+
+    const base = remote ?? local
+    await siteChecks(base, remote ?? local, { admin: remote ? undefined : admin, buildDir: remote ? undefined : '.next' })
+
+    for (const [id, title, why] of [
+      ['admin-journeys', 'Admin journeys: upload, build an article and a bridal story, publish, restore', 'Starts with the admin in Phase 3. The publishing rules themselves are already covered by the integration tests.'],
+      ['visual', 'Visual regression: baselines for every template', 'Starts with the first real template in Phase 4. Baselines of the bare shell would only have to be thrown away.'],
+      ['legacy-urls', 'Every address in the old sitemap and the legacy redirect map resolves in one hop', 'The redirect map is loaded with the content in Phase 5. Until then most old addresses have no page to go to.'],
+      ['media-rules', 'Every published image and film has alt text and complete provenance', 'There is no media yet. The rule is enforced at publish and covered by the integration tests.'],
+    ] as const) await check(id, title, ({ wait }) => wait(why))
+
+    if (!remote) await check('audit', 'Dependency audit', ({ fail, note, skip }) => {
+      const r = run('pnpm', ['audit', '--prod', '--audit-level', 'high'])
+      if (/ENOTFOUND|ECONNREFUSED|ERR_PNPM_AUDIT_BAD_RESPONSE|403|fetch failed/i.test(r.out) && !/vulnerabilit/i.test(r.out)) return skip('The audit service could not be reached from this machine.')
+      if (!r.ok) fail(tail(r.out, 30)); else note(tail(r.out, 3))
+    })
+  } catch (e) {
+    await check('engine', 'The verification run itself', ({ fail }) => fail(String((e as Error).stack ?? e) + (server ? '\n\nServer log:\n' + tail(server.log()) : '')))
+  } finally {
+    server?.stop()
+    if (!remote) await sql(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`).catch(() => {})
+  }
+
+  for (const r of results) if (skips.has(r.id)) { r.status = 'skipped'; r.reason = 'Left out with --skip.' }
+  let commit = 'no commit'
+  try { commit = execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim() + (execSync('git status --porcelain', { encoding: 'utf8' }).trim() ? ' (with uncommitted changes)' : '') } catch { /* not a repository */ }
+  const summary = writeReport('verify-report', { target: remote ?? 'Local build on a throwaway database', when: started.toISOString().replace('T', ' ').slice(0, 16) + ' UTC', node: process.versions.node, commit }, results)
+  console.log(`\n${summary.passed} passed, ${summary.failed} failed, ${summary.waiting} waiting, ${summary.notRun} not run. Report: verify-report/index.html`)
+  process.exit(summary.ok ? 0 : 1)
+}
+main()

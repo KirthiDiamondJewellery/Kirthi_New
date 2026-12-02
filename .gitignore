@@ -4,3 +4,14 @@ node_modules
 !.env.example
 prototypes/directions/[abcd].html
 prototypes/directions/index.html
+/node_modules
+/.next/
+/out/
+/coverage
+.vercel
+*.tsbuildinfo
+next-env.d.ts
+/media
+/test-results/
+/playwright-report/
+/verify-report/

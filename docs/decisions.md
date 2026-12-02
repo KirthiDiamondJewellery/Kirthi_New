@@ -16,7 +16,7 @@ Owner decisions, in the order given. Each entry cites where it was given.
 | 2026-12-02 | Buttons and controls are curved, not sharp. | Owner, chat |
 | 2026-12-02 | A button to call the Calicut boutique sits beside the one for Kochi. | Owner, chat |
 | 2026-12-02 | The row of page chips under the necklace is removed; the parts of the piece are the navigation on the home screen. | Owner, chat |
-| 2026-12-02 | A Custom Jewellery section is added as a seventh part of the house (new page, proposed URL `/custom-jewellery`, to be confirmed). Lead times and pricing basis on it come from the current site and are unconfirmed. | Owner, chat |
+| 2026-12-02 | A Custom Jewellery section is added as a seventh part of the house (it is the page the brief lists at `/bespoke`, shown to visitors as "Custom Jewellery"). Lead times and pricing basis on it come from the current site and are unconfirmed. | Owner, chat |
 | 2026-12-02 | The home headline should speak of drawing, concept or imagination, in a more whimsical voice. "From drawing to diamond" is rejected: the house makes jewellery. Wording not yet settled. | Owner, chat |
 | 2026-12-02 | Lead times: solitaires 2 weeks; bridal sets 2 to 4 weeks once the design is finalised. These replace the figures on the current site. | Owner, chat |
 | 2026-12-02 | As many details as possible, including those on Custom Jewellery, are editable from the admin. See `docs/discovery/content-model.md`, additions 5 and 6. | Owner, chat |
@@ -24,6 +24,8 @@ Owner decisions, in the order given. Each entry cites where it was given.
 | 2026-12-02 | Home headline: "Celebrated craftsmanship." | Owner, chat |
 | 2026-12-02 | Two more ways home, without adding to the header: a "Home" line in the menu, and a "Back to the necklace" link at the foot of every page. | Owner, chat |
 | 2026-12-02 | The parts of the necklace carry no visible labels. The home screen is meant to be explored. (Screen-reader names and the menu remain.) | Owner, chat |
+| 2026-12-02 | Collections, journal articles, bridal stories and boutiques all have many entries, each of which can carry film. Our Methodology has a film showing the whole process. | Owner, chat |
+| 2026-12-02 | All media and sections are optional. Removing any of them rearranges the layout; nothing leaves a gap. | Owner, chat |
 
 ## Still open from Gate 0
 

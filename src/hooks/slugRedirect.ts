@@ -1,0 +1,30 @@
+import type { CollectionAfterChangeHook, CollectionBeforeChangeHook } from 'payload'
+import { normalisePath } from '@/lib/redirects'
+
+/**
+ * Once a document has been published its address is remembered. If the slug later changes,
+ * the old address redirects to the new one, and any redirect that pointed at the old address
+ * is moved to the new one so that nothing ever takes two hops.
+ */
+export const rememberPublishedSlug: CollectionBeforeChangeHook = ({ data, originalDoc }) => {
+  if (data._status === 'published') data.publishedSlug = data.slug ?? originalDoc?.slug
+  return data
+}
+
+export const redirectOnSlugChange =
+  (pathFor: (slug: string) => string): CollectionAfterChangeHook =>
+  async ({ doc, previousDoc, req }) => {
+    const before = previousDoc?.publishedSlug as string | undefined
+    const after = doc.slug as string | undefined
+    if (!before || !after || before === after || doc._status !== 'published') return doc
+    const from = normalisePath(pathFor(before))
+    const to = normalisePath(pathFor(after))
+    const { payload } = req
+    const pointing = await payload.find({ collection: 'redirects', where: { to: { equals: from } }, limit: 200, req, overrideAccess: true })
+    for (const r of pointing.docs) await payload.update({ collection: 'redirects', id: r.id, data: { to }, req, overrideAccess: true, context: { skipChecks: true } })
+    await payload.delete({ collection: 'redirects', where: { from: { equals: to } }, req, overrideAccess: true })
+    const existing = await payload.find({ collection: 'redirects', where: { from: { equals: from } }, limit: 1, req, overrideAccess: true })
+    if (existing.docs[0]) await payload.update({ collection: 'redirects', id: existing.docs[0].id, data: { to, gone: false }, req, overrideAccess: true, context: { skipChecks: true } })
+    else await payload.create({ collection: 'redirects', data: { from, to, permanent: true, note: 'Created automatically when the address changed.' }, req, overrideAccess: true, context: { skipChecks: true } })
+    return doc
+  }

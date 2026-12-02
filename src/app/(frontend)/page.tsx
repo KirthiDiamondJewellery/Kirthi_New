@@ -1,0 +1,33 @@
+import type { Metadata } from 'next'
+import Link from 'next/link'
+import { home, isLive } from '@/lib/cms'
+import { pageMeta } from '@/lib/meta'
+
+export async function generateMetadata(): Promise<Metadata> {
+  const h = await home()
+  return { ...(await pageMeta('/', { title: h.headline, description: h.kicker }, h.seo)), title: { absolute: h.seo?.title || `${h.headline.replace(/\.$/, '')}. Kirthi Diamond Jewellery` } }
+}
+
+export default async function HomePage() {
+  const h = await home()
+  const parts = (await Promise.all((h.parts ?? []).map(async (p) => ((await isLive(p.link)) ? p : null)))).filter((p) => p !== null)
+  return (
+    <>
+      <section className="hero wrap">
+        {h.kicker ? <p className="mono">{h.kicker}</p> : null}
+        <h1>{h.headline}</h1>
+      </section>
+      {parts.length > 0 && (
+        <nav className="parts wrap" aria-label="Parts of the house">
+          <ol>
+            {parts.map((p, i) => (
+              <li key={p.link}>
+                <Link href={p.link}><span className="n">{String(i + 1).padStart(2, '0')}</span><span className="t">{p.label}</span>{p.caption ? <span className="d">{p.caption}</span> : null}</Link>
+              </li>
+            ))}
+          </ol>
+        </nav>
+      )}
+    </>
+  )
+}

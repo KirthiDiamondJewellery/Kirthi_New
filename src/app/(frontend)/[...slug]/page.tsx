@@ -1,0 +1,44 @@
+import type { Metadata } from 'next'
+import { notFound } from 'next/navigation'
+import { JsonLd } from '@/components/JsonLd'
+import { bySlug, siteInfo } from '@/lib/cms'
+import { pageMeta } from '@/lib/meta'
+import { breadcrumbList, jewelryStore } from '@/lib/structuredData'
+
+type Props = { params: Promise<{ slug: string[] }> }
+
+async function find(slug: string) {
+  const page = await bySlug('pages', slug)
+  if (page) return { kind: 'page' as const, title: page.title, description: page.introduction, seo: page.seo, doc: page }
+  const policy = await bySlug('policies', slug)
+  if (policy) return { kind: 'policy' as const, title: policy.title, description: policy.summary, seo: policy.seo, doc: policy }
+  const boutique = await bySlug('boutiques', slug)
+  if (boutique) return { kind: 'boutique' as const, title: boutique.name, description: `${boutique.streetAddress}, ${boutique.locality}`, seo: boutique.seo, doc: boutique }
+  return null
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const slug = (await params).slug.join('/')
+  const found = await find(slug)
+  return found ? pageMeta('/' + slug, found, found.seo) : {}
+}
+
+export default async function AnyPage({ params }: Props) {
+  const slug = (await params).slug.join('/')
+  const [found, site] = await Promise.all([find(slug), siteInfo()])
+  if (!found) notFound()
+  const path = '/' + slug
+  const b = found.kind === 'boutique' ? found.doc : null
+  return (
+    <article className="wrap page">
+      <h1>{found.title}</h1>
+      {found.description ? <p className="lede">{found.description}</p> : null}
+      {b ? <p><a href={`tel:${b.phone.replace(/\s/g, '')}`}>{b.phone}</a></p> : null}
+      <JsonLd data={[
+        b ? jewelryStore(site, { name: b.name, path, streetAddress: b.streetAddress, locality: b.locality, region: b.region ?? undefined, postalCode: b.postalCode ?? undefined, country: 'IN', phone: b.phone,
+          latitude: b.latitude ?? undefined, longitude: b.longitude ?? undefined, mapUrl: b.mapUrl ?? undefined, hours: (b.hours ?? []).map((h) => ({ days: h.days, opens: h.opens, closes: h.closes })) }) : null,
+        breadcrumbList(site, [{ name: 'Home', path: '/' }, { name: found.title, path }]),
+      ]} />
+    </article>
+  )
+}

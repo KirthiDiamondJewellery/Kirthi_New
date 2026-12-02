@@ -1,0 +1,322 @@
+import fs from 'node:fs'
+import http from 'node:http'
+import { gzipSync } from 'node:zlib'
+import AxeBuilder from '@axe-core/playwright'
+import { chromium, webkit, type Browser, type BrowserType } from '@playwright/test'
+import { DEFAULT_BANNED, findBanned } from '../../src/lib/bannedVocabulary'
+import { check, sleep, until } from './lib'
+
+export const WIDTHS = [360, 390, 414, 768, 1024, 1440]
+const JS_BUDGET = 170 * 1024
+type Page = { path: string; status: number; html: string; title: string; description: string; canonical: string; ogImage: string; h1: number; links: string[]; jsonld: unknown[]; noindex: boolean }
+
+const attr = (html: string, re: RegExp) => (html.match(re)?.[1] ?? '').replace(/&amp;/g, '&')
+const text = (html: string) => html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/g, ' ').replace(/\s+/g, ' ')
+
+async function get(base: string, path: string): Promise<Page> {
+  const res = await fetch(base + path, { redirect: 'manual' })
+  const html = res.status === 200 ? await res.text() : ''
+  const jsonld: unknown[] = []
+  for (const m of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
+    try { const v = JSON.parse(m[1]); jsonld.push(...(Array.isArray(v) ? v : [v])) } catch { jsonld.push({ '@invalid': m[1].slice(0, 80) }) }
+  }
+  return {
+    path, status: res.status, html,
+    title: attr(html, /<title>([^<]*)<\/title>/), description: attr(html, /<meta name="description" content="([^"]*)"/),
+    canonical: attr(html, /<link rel="canonical" href="([^"]*)"/), ogImage: attr(html, /<meta property="og:image" content="([^"]*)"/),
+    h1: (html.match(/<h1[\s>]/g) ?? []).length, noindex: /<meta name="robots" content="[^"]*noindex/.test(html),
+    links: [...new Set([...html.matchAll(/<a [^>]*href="(\/[^"#?]*)/g)].map((m) => m[1].replace(/\/$/, '') || '/'))],
+    jsonld,
+  }
+}
+
+/** Follows every internal link from the home page. */
+export async function crawl(base: string) {
+  const pages = new Map<string, Page>()
+  const queue = ['/']
+  while (queue.length && pages.size < 3000) {
+    const path = queue.shift()!
+    if (pages.has(path)) continue
+    const p = await get(base, path)
+    pages.set(path, p)
+    for (const l of p.links) if (!pages.has(l) && !queue.includes(l) && !l.startsWith('/api') && !l.startsWith('/admin') && !/\.[a-z0-9]{2,5}$/.test(l)) queue.push(l)
+  }
+  return pages
+}
+
+const sitemapPaths = async (base: string, site: string) =>
+  [...(await (await fetch(base + '/sitemap.xml')).text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1].replace(site, '') || '/')
+
+export async function siteChecks(base: string, site: string, opts: { admin?: { email: string; password: string }; buildDir?: string }) {
+  let pages = new Map<string, Page>()
+
+  await check('crawl', 'Crawl: every internal link from the home page', async ({ fail, note, wait }) => {
+    pages = await crawl(base)
+    const inSitemap = new Set(await sitemapPaths(base, site))
+    const titles = new Map<string, string>(), descriptions = new Map<string, string>()
+    let noImage = 0
+    for (const p of pages.values()) {
+      if (p.status >= 300 && p.status < 400) { fail(`${p.path} is linked internally but redirects (${p.status}). Link straight to the final address.`); continue }
+      if (p.status !== 200) { fail(`${p.path} returned ${p.status}`); continue }
+      if (!p.title) fail(`${p.path} has no title`)
+      else if (titles.has(p.title)) fail(`${p.path} and ${titles.get(p.title)} share the title “${p.title}”`)
+      else titles.set(p.title, p.path)
+      if (!p.description) fail(`${p.path} has no description`)
+      else if (descriptions.has(p.description)) fail(`${p.path} and ${descriptions.get(p.description)} share a description`)
+      else descriptions.set(p.description, p.path)
+      if (!p.canonical) fail(`${p.path} has no canonical`)
+      else if (p.canonical !== site + (p.path === '/' ? '' : p.path)) fail(`${p.path} canonical is ${p.canonical}`)
+      if (p.h1 !== 1) fail(`${p.path} has ${p.h1} h1 elements`)
+      if (!p.noindex && !inSitemap.has(p.path)) fail(`${p.path} is not in the sitemap`)
+      if (!p.ogImage) noImage++
+    }
+    for (const s of inSitemap) if (!pages.has(s)) fail(`${s} is in the sitemap but nothing links to it (orphan)`)
+    note(`${pages.size} pages crawled: ${[...pages.keys()].join(', ')}`)
+    note(`${inSitemap.size} addresses in the sitemap`)
+    if (noImage) wait(`${noImage} page(s) have no sharing image. Sharing images are composed from a real photograph, and none has been uploaded yet.`)
+  })
+
+  await check('addresses', 'Addresses: one spelling, one hop, clean 404', async ({ fail, note }) => {
+    const hop = async (path: string, headers: Record<string, string> = {}) => { const r = await fetch(base + path, { redirect: 'manual', headers }); return { status: r.status, to: r.headers.get('location') ?? '' } }
+    const a = await hop('/Shop/'); if (a.status !== 301 || !a.to.endsWith('/shop')) fail(`/Shop/ should 301 to /shop in one hop, got ${a.status} ${a.to}`)
+    const b = await hop('/journal/'); if (b.status !== 301 || !b.to.endsWith('/journal')) fail(`/journal/ should 301 to /journal, got ${b.status} ${b.to}`)
+    const c = await hop('/no-such-page-here'); if (c.status !== 404) fail(`An unknown address should return 404, got ${c.status}`)
+    if (base.startsWith('http://localhost')) {
+      // fetch cannot send a different Host header, so this one request is made by hand.
+      const d = await new Promise<{ status: number; to: string }>((resolve, reject) => http.get(base + '/shop', { headers: { host: 'www.example.test' } }, (r) => { r.resume(); resolve({ status: r.statusCode ?? 0, to: String(r.headers.location ?? '') }) }).on('error', reject))
+      if (d.status !== 301 || !d.to.startsWith('https://example.test/shop')) fail(`www should 301 to the bare domain, got ${d.status} ${d.to}`)
+    } else {
+      const u = new URL(base); const d = await fetch(`${u.protocol}//www.${u.host}/shop`, { redirect: 'manual' }).then((r) => ({ status: r.status, to: r.headers.get('location') ?? '' })).catch(() => ({ status: 0, to: '' }))
+      if (d.status !== 301 || !d.to.startsWith(base + '/shop')) fail(`www should 301 to the bare domain, got ${d.status} ${d.to}`)
+    }
+    const e = await hop('/shop?product=anything'); if (e.status !== 200) fail(`/shop?product=… should show the Boutique, got ${e.status}`)
+    note('Checked: capitals and trailing slash, unknown address, www host, legacy /shop?product= address.')
+  })
+
+  await check('structured-data', 'Structured data: valid, and the same facts on every page', async ({ fail, note }) => {
+    const need: Record<string, string[]> = { Organization: ['name', 'url'], WebSite: ['name', 'url'], BreadcrumbList: ['itemListElement'], Product: ['name', 'url'], BlogPosting: ['headline', 'datePublished', 'author'], JewelryStore: ['name', 'address', 'telephone'], FAQPage: ['mainEntity'] }
+    const orgs = new Set<string>(); let n = 0
+    for (const p of pages.values()) for (const raw of p.jsonld) {
+      const j = raw as Record<string, unknown>; n++
+      if (j['@invalid']) { fail(`${p.path}: a JSON-LD block is not valid JSON`); continue }
+      if (j['@context'] !== 'https://schema.org') fail(`${p.path}: JSON-LD without the schema.org context`)
+      const type = String(j['@type'])
+      if (!need[type]) { fail(`${p.path}: unexpected type ${type}`); continue }
+      for (const k of need[type]) if (j[k] === undefined) fail(`${p.path}: ${type} is missing ${k}`)
+      if (type === 'Organization') orgs.add(JSON.stringify(j))
+      if (type === 'Product') {
+        const o = j.offers as { price?: number } | undefined
+        if (o && !(Number(o.price) > 0)) fail(`${p.path}: Product has an offer without a real price`)
+        if (j.aggregateRating || j.review) fail(`${p.path}: Product carries a rating or review`)
+      }
+      if (type === 'BreadcrumbList') for (const i of j.itemListElement as { item: string }[]) if (!i.item.startsWith(site)) fail(`${p.path}: breadcrumb ${i.item} is not an absolute address on this site`)
+    }
+    if (orgs.size > 1) fail('The Organization details differ between pages')
+    note(`${n} JSON-LD blocks checked on ${pages.size} pages.`)
+  })
+
+  await check('content-rules', 'Content rules: vocabulary, placeholder text, outside assets', async ({ fail, note }) => {
+    const banned = DEFAULT_BANNED
+    for (const p of pages.values()) {
+      const t = text(p.html)
+      for (const term of findBanned(t, banned)) fail(`${p.path} uses “${term}”`)
+      for (const re of [/lorem ipsum/i, /\bTODO\b/, /\bplaceholder\b/i, /\bcoming soon\b/i, /\bsample (piece|product)\b/i, /!/]) {
+        const m = t.match(re); if (m) fail(`${p.path} contains “${m[0]}”${m[0] === '!' ? ' (the house does not use exclamation marks)' : ''}`)
+      }
+      for (const m of p.html.matchAll(/(?:src|href)="(https?:\/\/[^"]+)"/g)) {
+        const u = m[1]
+        if (!u.startsWith(site) && !u.startsWith(base) && !/^https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\//.test(u) && !/^https:\/\/(wa\.me|www\.google\.com\/maps|maps\.app\.goo\.gl)\//.test(u)) fail(`${p.path} loads or links ${u}, which is not on the allowlist`)
+      }
+    }
+    const walk = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${dir}/${e.name}`) : [`${dir}/${e.name}`]))
+    let files = 0
+    for (const f of walk('src').filter((f) => /\.(tsx?|css)$/.test(f) && !/payload-types|migrations|bannedVocabulary/.test(f))) {
+      files++
+      for (const term of findBanned(fs.readFileSync(f, 'utf8'), banned)) fail(`${f} contains “${term}”`)
+    }
+    note(`${pages.size} pages and ${files} source files scanned for: ${banned.join(', ')}.`)
+  })
+
+  await check('security', 'Security: headers, admin hidden from search, no secrets shipped', async ({ fail, note }) => {
+    const h = (await fetch(base + '/')).headers
+    for (const k of ['content-security-policy', 'strict-transport-security', 'x-content-type-options', 'referrer-policy', 'x-frame-options', 'permissions-policy']) if (!h.get(k)) fail(`The home page is missing the ${k} header`)
+    if (h.get('x-powered-by')) fail('The server announces what it runs on (x-powered-by)')
+    if (!/noindex/.test((await fetch(base + '/admin')).headers.get('x-robots-tag') ?? '')) fail('/admin is not marked noindex')
+    const robots = await (await fetch(base + '/robots.txt')).text()
+    if (!/Disallow: \/admin/.test(robots)) fail('robots.txt does not close /admin')
+    if (!robots.includes(`Sitemap: ${site}/sitemap.xml`)) fail('robots.txt does not name the sitemap')
+    for (const p of ['/api/enquiries', '/api/audit-log', '/api/users', '/api/documents']) { const r = await fetch(base + p); if (r.status === 200 && ((await r.json()) as { docs?: unknown[] }).docs?.length) fail(`${p} shows records to a visitor`) ; else if (![200, 401, 403].includes(r.status)) fail(`${p} returned ${r.status}`) }
+    const write = await fetch(base + '/api/pieces', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'x' }) })
+    if (write.status < 400) fail('A visitor could create a piece through the API')
+    const enquiry = await fetch(base + '/api/enquiries', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'x', phone: '1' }) })
+    if (enquiry.status < 400) fail('A visitor could write straight into Enquiries through the API')
+    if (opts.buildDir) {
+      const secrets = [process.env.PAYLOAD_SECRET, process.env.DATABASE_URL, process.env.BLOB_READ_WRITE_TOKEN].filter((s): s is string => Boolean(s && s.length > 8))
+      const walk = (dir: string): string[] => (fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${dir}/${e.name}`) : [`${dir}/${e.name}`])) : [])
+      let n = 0
+      for (const f of walk(`${opts.buildDir}/static`)) { n++; const src = fs.readFileSync(f, 'utf8'); for (const s of secrets) if (src.includes(s)) fail(`${f} contains a secret`) }
+      note(`${n} files sent to browsers scanned for ${secrets.length} secret values.`)
+    }
+    note('Unauthenticated reads of enquiries, audit log, users and documents return nothing; unauthenticated writes are refused.')
+  })
+
+  const publicPaths = [...pages.values()].filter((p) => p.status === 200).map((p) => p.path)
+
+  await check('bundle', 'JavaScript sent on first load, per page (budget 170 KB gzipped)', async ({ fail, note }) => {
+    for (const path of publicPaths) {
+      const srcs = [...new Set([...pages.get(path)!.html.matchAll(/<script[^>]*>/g)].filter((m) => / src="/.test(m[0]) && !/nomodule/i.test(m[0])).map((m) => m[0].match(/ src="([^"]+)"/)![1]))]
+      let total = 0
+      for (const s of srcs) total += gzipSync(Buffer.from(await (await fetch(s.startsWith('http') ? s : base + s)).arrayBuffer())).length
+      note(`${path}: ${(total / 1024).toFixed(1)} KB in ${srcs.length} files (the legacy-browser fallback script is not counted: current browsers never download it)`)
+      if (total > JS_BUDGET) fail(`${path} sends ${(total / 1024).toFixed(1)} KB of JavaScript`)
+      if (srcs.some((s) => /payload|admin/i.test(s))) fail(`${path} loads admin code`)
+    }
+  })
+
+  const browsers: [string, BrowserType][] = [['Chromium', chromium], ['WebKit', webkit]]
+  for (const [name, type] of browsers) {
+    await check(`e2e-${name.toLowerCase()}`, `${name}: every page at ${WIDTHS.join(', ')} px`, async ({ fail, note, skip }) => {
+      if (!fs.existsSync(type.executablePath())) return skip(`${name} is not installed on this machine. It runs in CI.`)
+      const browser: Browser = await type.launch()
+      let n = 0
+      for (const width of WIDTHS) {
+        const ctx = await browser.newContext({ viewport: { width, height: 800 }, hasTouch: width < 1024, isMobile: name === 'Chromium' && width < 768 })
+        const page = await ctx.newPage()
+        const errors: string[] = []
+        page.on('console', (m) => { if (m.type() === 'error' || /hydrat/i.test(m.text())) errors.push(m.text()) })
+        page.on('pageerror', (e) => errors.push(String(e)))
+        for (const path of [...publicPaths, '/no-such-page-here']) {
+          errors.length = 0
+          await page.goto(base + path, { waitUntil: 'load' })
+          await page.waitForTimeout(350)
+          n++
+          const info = await page.evaluate(() => ({
+            hscroll: document.documentElement.scrollWidth > innerWidth + 1,
+            h1: document.querySelectorAll('h1').length,
+            small: [...document.querySelectorAll('a, button, summary, input, select, textarea')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.height < 44 && !e.closest('p, .lede') }).map((e) => `${(e.textContent ?? '').trim().slice(0, 24)} (${Math.round(e.getBoundingClientRect().height)}px)`),
+          }))
+          const real = errors.filter((e) => !(path === '/no-such-page-here' && /404/.test(e)))
+          if (real.length) fail(`${path} @${width}: ${real.slice(0, 2).join(' | ')}`)
+          if (info.hscroll) fail(`${path} @${width}: the page scrolls sideways`)
+          if (info.h1 !== 1) fail(`${path} @${width}: ${info.h1} h1 elements`)
+          if (width < 1024 && info.small.length) fail(`${path} @${width}: touch targets under 44px: ${info.small.slice(0, 4).join(', ')}`)
+        }
+        // The menu opens, shows its links, and closes.
+        await page.goto(base + '/', { waitUntil: 'load' })
+        await page.locator('.menu summary').click()
+        if (!(await page.locator('.menu nav a').first().isVisible())) fail(`@${width}: the menu did not open`)
+        await page.locator('.menu summary').click()
+        if (await page.locator('.menu nav a').first().isVisible()) fail(`@${width}: the menu did not close`)
+        await ctx.close()
+      }
+      // Reading without JavaScript, and with reduced motion.
+      for (const o of [{ javaScriptEnabled: false }, { reducedMotion: 'reduce' as const }]) {
+        const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, ...o })
+        const page = await ctx.newPage()
+        for (const path of publicPaths) {
+          await page.goto(base + path)
+          n++
+          const h1 = (await page.locator('h1').first().textContent())?.trim()
+          if (!h1) fail(`${path} shows no heading ${'javaScriptEnabled' in o ? 'without JavaScript' : 'with reduced motion'}`)
+          if ('javaScriptEnabled' in o && (await page.locator('main').innerText()).trim().length < 20) fail(`${path} has no readable content without JavaScript`)
+        }
+        await ctx.close()
+      }
+      // Keyboard: the first Tab lands on the skip link, and focus is always visible.
+      const ctx = await browser.newContext({ viewport: { width: 1024, height: 800 } })
+      const page = await ctx.newPage()
+      await page.goto(base + '/')
+      await page.keyboard.press('Tab')
+      if ((await page.evaluate(() => document.activeElement?.className)) !== 'skip') fail('The first Tab does not reach “Skip to content”')
+      await ctx.close()
+      await browser.close()
+      note(`${n} page loads across ${WIDTHS.length} widths, plus no-JavaScript and reduced-motion passes, the menu at every width, and a keyboard check.`)
+    })
+  }
+
+  await check('a11y', 'Accessibility: axe on every page (WCAG 2.2 AA)', async ({ fail, note }) => {
+    const browser = await chromium.launch()
+    let n = 0
+    for (const width of [390, 1440]) {
+      const ctx = await browser.newContext({ viewport: { width, height: 800 } })
+      const page = await ctx.newPage()
+      for (const path of [...publicPaths, '/no-such-page-here']) {
+        await page.goto(base + path, { waitUntil: 'networkidle' })
+        const res = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze()
+        n++
+        for (const v of res.violations) fail(`${path} @${width}: ${v.id} (${v.impact}): ${v.help}. ${v.nodes.slice(0, 2).map((x) => x.target.join(' ')).join('; ')}`)
+      }
+      await ctx.close()
+    }
+    await browser.close()
+    note(`${n} axe runs with no violations allowed.`)
+  })
+
+  await check('performance', 'Performance: Lighthouse, mobile, three runs per page, median', async ({ fail, note }) => {
+    const { default: lighthouse } = await import('lighthouse')
+    const { launch } = await import('chrome-launcher')
+    const chrome = await launch({ chromePath: chromium.executablePath(), chromeFlags: ['--headless=new', '--no-sandbox', '--disable-gpu'] })
+    const median = (a: number[]) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)]
+    const budgets = { performance: 90, accessibility: 95, 'best-practices': 95, seo: 100 } as const
+    try {
+      for (const path of publicPaths) {
+        const runs: { scores: Record<string, number>; lcp: number; cls: number; tbt: number }[] = []
+        for (let i = 0; i < 3; i++) {
+          const r = await lighthouse(base + path, { port: chrome.port, output: 'json', logLevel: 'silent', onlyCategories: Object.keys(budgets) })
+          const l = r!.lhr
+          runs.push({ scores: Object.fromEntries(Object.keys(budgets).map((k) => [k, Math.round((l.categories[k].score ?? 0) * 100)])), lcp: l.audits['largest-contentful-paint'].numericValue ?? 0, cls: l.audits['cumulative-layout-shift'].numericValue ?? 0, tbt: l.audits['total-blocking-time'].numericValue ?? 0 })
+        }
+        const m = { ...Object.fromEntries(Object.keys(budgets).map((k) => [k, median(runs.map((r) => r.scores[k]))])), lcp: median(runs.map((r) => r.lcp)), cls: median(runs.map((r) => r.cls)), tbt: median(runs.map((r) => r.tbt)) } as Record<string, number>
+        note(`${path}: performance ${m.performance}, accessibility ${m.accessibility}, best practices ${m['best-practices']}, SEO ${m.seo}, LCP ${(m.lcp / 1000).toFixed(2)}s, CLS ${m.cls.toFixed(3)}, blocking time ${Math.round(m.tbt)}ms`)
+        for (const [k, min] of Object.entries(budgets)) {
+          // Lighthouse marks down plain-http test servers and noindex on localhost; neither applies to the deployed site.
+          if (m[k] < min) fail(`${path}: ${k} scored ${m[k]}, below ${min}`)
+        }
+        if (m.lcp > 2500) fail(`${path}: LCP ${(m.lcp / 1000).toFixed(2)}s is over 2.5s`)
+        if (m.cls > 0.1) fail(`${path}: CLS ${m.cls.toFixed(3)} is over 0.1`)
+      }
+    } finally { await chrome.kill() }
+    note('INP needs real interaction and is measured in the field after launch; total blocking time is its lab stand-in here.')
+  })
+
+  if (opts.admin) {
+    const admin = opts.admin
+    await check('boutique', 'The Boutique: empty by default, and one published piece appears everywhere', async ({ fail, note }) => {
+      const shop = await get(base, '/shop')
+      if (shop.status !== 200) fail(`/shop returned ${shop.status} with no pieces`)
+      if (!/data-empty="boutique"/.test(shop.html)) fail('/shop does not show its empty state')
+      if (/no results|nothing found|0 items/i.test(text(shop.html))) fail('/shop shows a “no results” style message')
+      if ((await sitemapPaths(base, site)).some((p) => p.startsWith('/shop/'))) fail('The sitemap lists a piece although none exists')
+      for (const p of pages.values()) if (p.jsonld.some((j) => (j as { '@type'?: string })['@type'] === 'Product')) fail(`${p.path} emits Product data although no piece exists`)
+
+      const login = await (await fetch(base + '/api/users/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(admin) })).json() as { token?: string }
+      if (!login.token) return fail('Could not sign in to the test database')
+      const auth = { 'content-type': 'application/json', authorization: `JWT ${login.token}` }
+      const longName = 'Verification piece with an unusually long name that keeps going to test wrapping at the narrowest phone width'
+      const made = await (await fetch(base + '/api/pieces', { method: 'POST', headers: auth, body: JSON.stringify({ name: longName, slug: 'verification-piece', shortDescription: 'Exists only in the throwaway verification database.', _status: 'published' }) })).json() as { doc?: { id: number } }
+      if (!made.doc) return fail('Could not create the test piece: ' + JSON.stringify(made).slice(0, 300))
+      const t0 = Date.now()
+      const seen = await until(async () => /verification-piece/.test((await get(base, '/shop')).html), 20000, 500)
+      if (!seen) fail('The published piece did not appear on /shop within 20 seconds')
+      else note(`The piece appeared on /shop ${((Date.now() - t0) / 1000).toFixed(1)}s after publishing.`)
+      if (!(await sitemapPaths(base, site)).includes('/shop/verification-piece') && !(await until(async () => (await sitemapPaths(base, site)).includes('/shop/verification-piece'), 20000, 500))) fail('The piece is not in the sitemap')
+      const piece = await get(base, '/shop/verification-piece')
+      if (piece.status !== 200) fail(`The piece page returned ${piece.status}`)
+      const prod = piece.jsonld.find((j) => (j as { '@type'?: string })['@type'] === 'Product') as Record<string, unknown> | undefined
+      if (!prod) fail('The piece page has no Product data'); else if (prod.offers) fail('Product data carries an offer though the piece has no price')
+      const browser = await chromium.launch(); const pg = await (await browser.newContext({ viewport: { width: 360, height: 800 } })).newPage()
+      for (const path of ['/shop', '/shop/verification-piece']) { await pg.goto(base + path); if (await pg.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) fail(`${path} scrolls sideways at 360px with a very long name`) }
+      await browser.close()
+
+      // Changing its address must leave a one-hop redirect behind.
+      await fetch(base + `/api/pieces/${made.doc.id}`, { method: 'PATCH', headers: auth, body: JSON.stringify({ slug: 'verification-piece-renamed', _status: 'published' }) })
+      const r = await until(async () => { const x = await fetch(base + '/shop/verification-piece', { redirect: 'manual' }); return x.status === 301 && (x.headers.get('location') ?? '').endsWith('/shop/verification-piece-renamed') }, 45000, 1500)
+      if (!r) fail('The old address of a renamed piece did not redirect in one hop within 45 seconds'); else note('Renaming the piece left a single 301 from its old address.')
+
+      await fetch(base + `/api/pieces/${made.doc.id}`, { method: 'DELETE', headers: auth })
+      const gone = await until(async () => /data-empty="boutique"/.test((await get(base, '/shop')).html), 20000, 500)
+      if (!gone) fail('After deleting the piece, /shop did not return to its empty state'); else note('After deleting it, /shop returned to its empty state.')
+      await sleep(200)
+    })
+  }
+}

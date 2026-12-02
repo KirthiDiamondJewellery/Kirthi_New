@@ -1,0 +1,329 @@
+import type { CollectionConfig, Field } from 'payload'
+import { APIError } from 'payload'
+import { contentAccess, isEditorOrOwner, isOwner, isStaff, listAccess, nobody } from '@/access'
+import { layout } from '@/blocks'
+import { consent, featured, gallery, lastReviewed, media, seoTab, slug } from '@/fields'
+import { publishRules } from '@/hooks/publishRules'
+import { redirectOnSlugChange, rememberPublishedSlug } from '@/hooks/slugRedirect'
+import { normalisePath, redirectProblem } from '@/lib/redirects'
+
+const drafts = { drafts: { autosave: { interval: 2000 }, schedulePublish: true }, maxPerDoc: 50 }
+const page = (pathFor: (slug: string) => string, opts: { consent?: boolean } = {}) => ({
+  versions: drafts,
+  access: contentAccess,
+  hooks: { beforeChange: [rememberPublishedSlug, publishRules(opts)], afterChange: [redirectOnSlugChange(pathFor)] },
+})
+const tabs = (...t: { label: string; fields: Field[]; description?: string }[]): Field => ({ type: 'tabs', tabs: [...t, seoTab] })
+const row = (...fields: Field[]): Field => ({ type: 'row', fields })
+
+export const Pieces: CollectionConfig = {
+  slug: 'pieces',
+  labels: { singular: 'Piece', plural: 'Pieces' },
+  admin: { useAsTitle: 'name', group: 'The Boutique', defaultColumns: ['name', 'reference', 'availability', '_status'], description: 'Every piece here is added by the house. The Boutique shows nothing until a piece is published.' },
+  ...page((s) => `/shop/${s}`),
+  fields: [
+    { name: 'name', type: 'text', required: true },
+    ...slug('name'),
+    tabs(
+      { label: 'The piece', fields: [
+        row({ name: 'reference', label: 'Reference number', type: 'text' }, { name: 'category', type: 'text' }),
+        { name: 'collection', type: 'relationship', relationTo: 'collections' },
+        { name: 'shortDescription', type: 'textarea' },
+        { name: 'description', type: 'richText' },
+        { name: 'designStory', type: 'richText' },
+      ] },
+      { label: 'Images and film', fields: [
+        { name: 'images', type: 'array', admin: { description: 'The first image is the main one. Each image needs alt text and provenance in the media library.' }, fields: [
+          media('image', 'Image', undefined, { required: true }),
+          { name: 'role', type: 'select', defaultValue: 'detail', options: [{ label: 'Hero', value: 'hero' }, { label: 'On the body', value: 'on-body' }, { label: 'Detail', value: 'detail' }, { label: 'Scale', value: 'scale' }, { label: 'Sketch', value: 'sketch' }, { label: 'Packaging', value: 'packaging' }] },
+        ] },
+        media('film', 'Film'),
+        gallery('spin', '360-degree spin frames', 'Frames in order, if supplied.'),
+      ] },
+      { label: 'Metal and stones', fields: [
+        row({ name: 'metal', type: 'text' }, { name: 'purity', type: 'text' }),
+        row({ name: 'grossWeight', label: 'Gross weight (g)', type: 'number' }, { name: 'netWeight', label: 'Net weight (g)', type: 'number' }),
+        row({ name: 'dimensions', type: 'text' }, { name: 'sizes', type: 'text' }),
+        { name: 'stones', type: 'array', admin: { description: 'One row for each kind of stone.' }, fields: [
+          row({ name: 'type', type: 'text', required: true }, { name: 'shape', type: 'text' }, { name: 'count', type: 'number' }),
+          row({ name: 'carat', type: 'number' }, { name: 'colour', type: 'text' }, { name: 'clarity', type: 'text' }, { name: 'cut', type: 'text' }),
+          { name: 'setting', label: 'Setting style', type: 'text' },
+        ] },
+        row({ name: 'certificateLab', label: 'Certificate laboratory', type: 'select', options: ['GIA', 'IGI', 'Other'] }, { name: 'certificateNumber', type: 'text' }),
+        { name: 'certificateFile', type: 'upload', relationTo: 'documents' },
+        { name: 'hallmark', label: 'Hallmark details', type: 'text' },
+      ] },
+      { label: 'Selling', description: 'How this piece is offered. Leave the price empty to show none.', fields: [
+        { name: 'sellingMode', type: 'radio', defaultValue: 'enquire', options: [{ label: 'By enquiry', value: 'enquire' }, { label: 'Buy online', value: 'buy' }] },
+        row({ name: 'price', label: 'Price (INR)', type: 'number', min: 0 }, { name: 'priceNote', type: 'text' }),
+        { name: 'availability', type: 'select', defaultValue: 'available', options: [{ label: 'Available', value: 'available' }, { label: 'Made to order', value: 'made-to-order' }, { label: 'Sold', value: 'sold' }] },
+        { name: 'leadTime', type: 'text' },
+        { name: 'customisable', label: 'Made-to-order and customisable options', type: 'textarea' },
+        { name: 'care', label: 'Care notes', type: 'textarea' },
+      ] },
+      { label: 'Related', fields: [
+        { name: 'relatedPieces', type: 'relationship', relationTo: 'pieces', hasMany: true },
+        { name: 'bridalStories', type: 'relationship', relationTo: 'bridal-stories', hasMany: true },
+        layout('Optional extra content below the piece.'),
+      ] },
+    ),
+    ...featured,
+  ],
+}
+
+export const Collections: CollectionConfig = {
+  slug: 'collections',
+  admin: { useAsTitle: 'name', group: 'The Boutique' },
+  ...page((s) => `/shop/collections/${s}`),
+  fields: [
+    { name: 'name', type: 'text', required: true },
+    ...slug('name'),
+    tabs({ label: 'The collection', fields: [
+      { name: 'concept', type: 'richText' }, media('hero', 'Hero image or film'), { name: 'season', label: 'Season or year', type: 'text' },
+      gallery('films', 'Films', 'Any number of films for this collection.'),
+      { name: 'pieces', label: 'Pieces, in order', type: 'relationship', relationTo: 'pieces', hasMany: true },
+      layout(),
+    ] }),
+    ...featured,
+  ],
+}
+
+export const Journal: CollectionConfig = {
+  slug: 'journal',
+  labels: { singular: 'Journal article', plural: 'Journal articles' },
+  admin: { useAsTitle: 'title', group: 'Writing', defaultColumns: ['title', 'author', 'publishedOn', '_status'] },
+  ...page((s) => `/journal/${s}`),
+  fields: [
+    { name: 'title', type: 'text', required: true },
+    ...slug(),
+    tabs(
+      { label: 'Article', fields: [
+        { name: 'subtitle', type: 'text' },
+        { name: 'summary', type: 'textarea', required: true },
+        { name: 'directAnswer', type: 'textarea', required: true, admin: { description: 'The question answered plainly in 40 to 60 words. Answer engines quote this.' } },
+        media('cover', 'Cover image or film'),
+        gallery('films', 'Films', 'Films for this article. They can also be placed anywhere in the text below.'),
+        layout('The article itself. Text, images, galleries and film in any order.'),
+        { name: 'takeaways', label: 'Key takeaways', type: 'array', fields: [{ name: 'text', type: 'text', required: true }] },
+        { name: 'sources', label: 'Sources and citations', type: 'array', fields: [row({ name: 'title', type: 'text', required: true }, { name: 'url', type: 'text' })] },
+      ] },
+      { label: 'Details', fields: [
+        { name: 'author', type: 'relationship', relationTo: 'authors', required: true },
+        row({ name: 'category', type: 'text' }, { name: 'tags', type: 'text', hasMany: true }),
+        row({ name: 'publishedOn', type: 'date' }, { name: 'updatedOn', type: 'date' }),
+        { name: 'readingTime', label: 'Reading time in minutes', type: 'number', admin: { description: 'Worked out from the text if left empty.' } },
+        { name: 'faqs', type: 'relationship', relationTo: 'faqs', hasMany: true },
+        { name: 'relatedPieces', type: 'relationship', relationTo: 'pieces', hasMany: true },
+        { name: 'relatedArticles', type: 'relationship', relationTo: 'journal', hasMany: true, admin: { description: 'Chosen automatically if left empty.' } },
+      ] },
+    ),
+    ...featured,
+  ],
+}
+
+export const BridalStories: CollectionConfig = {
+  slug: 'bridal-stories',
+  labels: { singular: 'Bridal story', plural: 'Bridal stories' },
+  admin: { useAsTitle: 'title', group: 'Stories' },
+  ...page((s) => `/brides/${s}`, { consent: true }),
+  fields: [
+    { name: 'title', type: 'text', required: true },
+    ...slug(),
+    tabs(
+      { label: 'The story', fields: [
+        { name: 'brideName', label: 'The bride’s name or initials, as she permits', type: 'text' },
+        consent,
+        row({ name: 'weddingDate', type: 'date' }, { name: 'location', type: 'text' }, { name: 'venue', type: 'text' }),
+        { name: 'tradition', label: 'Tradition and ceremony', type: 'text' },
+        media('hero', 'Hero image or film'),
+        layout('The story.'),
+        { name: 'quote', label: 'A quote from the bride or family', type: 'textarea' },
+      ] },
+      { label: 'Photographs and film', fields: [gallery('gallery', 'Photographs'), gallery('films', 'Films'), gallery('sketches', 'Design notes and sketches')] },
+      { label: 'The pieces', fields: [
+        { name: 'pieces', label: 'Pieces worn', type: 'relationship', relationTo: 'pieces', hasMany: true },
+        { name: 'piecesDescribed', label: 'Or describe them', type: 'array', fields: [{ name: 'name', type: 'text', required: true }, { name: 'description', type: 'textarea' }, media('image', 'Photograph')] },
+        { name: 'timeTaken', type: 'text' },
+        { name: 'credits', type: 'array', fields: [row({ name: 'role', type: 'text', required: true }, { name: 'name', type: 'text', required: true }, { name: 'link', type: 'text' })] },
+      ] },
+    ),
+    ...featured,
+  ],
+}
+
+export const CaseStudies: CollectionConfig = {
+  slug: 'case-studies',
+  labels: { singular: 'Custom commission', plural: 'Custom commissions' },
+  admin: { useAsTitle: 'title', group: 'Stories', description: 'A commission told from brief to finished piece. Needs the client’s consent.' },
+  ...page((s) => `/bespoke/${s}`, { consent: true }),
+  fields: [
+    { name: 'title', type: 'text', required: true },
+    ...slug(),
+    tabs({ label: 'The commission', fields: [
+      consent,
+      { name: 'brief', label: 'The client’s brief', type: 'richText' },
+      gallery('sketches', 'Sketches'), gallery('cad', 'CAD renders from the workshop'),
+      { name: 'stoneSelection', type: 'richText' },
+      { name: 'making', label: 'Making-of, in stages', type: 'array', fields: [{ name: 'title', type: 'text', required: true }, { name: 'text', type: 'textarea' }, media('media', 'Photograph or film')] },
+      gallery('finished', 'The finished piece'),
+      row({ name: 'timeTaken', type: 'text' }, { name: 'clientQuote', type: 'textarea' }),
+      layout(),
+    ] }),
+    ...featured,
+  ],
+}
+
+const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+export const Boutiques: CollectionConfig = {
+  slug: 'boutiques',
+  admin: { useAsTitle: 'name', group: 'The house', description: 'Name, address and phone are written once here and shown the same everywhere.' },
+  ...page((s) => `/${s}`),
+  fields: [
+    { name: 'name', type: 'text', required: true },
+    ...slug('name'),
+    tabs(
+      { label: 'Address and contact', fields: [
+        { name: 'streetAddress', type: 'textarea', required: true },
+        row({ name: 'locality', label: 'City', type: 'text', required: true }, { name: 'region', label: 'State', type: 'text' }, { name: 'postalCode', label: 'PIN code', type: 'text' }),
+        row({ name: 'latitude', type: 'number' }, { name: 'longitude', type: 'number' }),
+        row({ name: 'phone', type: 'text', required: true }, { name: 'whatsapp', type: 'text' }, { name: 'email', type: 'email' }),
+        row({ name: 'mapUrl', label: 'Map link', type: 'text' }, { name: 'directionsUrl', label: 'Directions link', type: 'text' }),
+        row({ name: 'parking', type: 'textarea' }, { name: 'landmarks', type: 'textarea' }),
+      ] },
+      { label: 'Hours', fields: [
+        { name: 'hours', label: 'Opening hours', type: 'array', required: true, minRows: 1, fields: [{ name: 'days', type: 'select', hasMany: true, required: true, options: days }, row({ name: 'opens', type: 'text', required: true, admin: { placeholder: '10:00' } }, { name: 'closes', type: 'text', required: true, admin: { placeholder: '19:00' } })] },
+        { name: 'exceptions', label: 'Holidays and exceptions', type: 'array', fields: [row({ name: 'date', type: 'date', required: true }, { name: 'closed', type: 'checkbox' }, { name: 'note', type: 'text' })] },
+      ] },
+      { label: 'The boutique', fields: [
+        gallery('interior', 'Interior photographs'), gallery('exterior', 'Exterior photographs'), gallery('films', 'Films', 'Any number of films of the boutique.'),
+        { name: 'team', type: 'relationship', relationTo: 'people', hasMany: true },
+        row({ name: 'services', type: 'text', hasMany: true }, { name: 'languages', type: 'text', hasMany: true }),
+        { name: 'enquiryEmail', label: 'Send enquiries for this boutique to', type: 'email' },
+        layout(),
+      ] },
+    ),
+  ],
+}
+
+export const Pages: CollectionConfig = {
+  slug: 'pages',
+  admin: { useAsTitle: 'title', group: 'Pages', defaultColumns: ['title', 'slug', '_status'], description: 'Heritage, Methodology, Maison, Custom Jewellery, Brides, Contact and the rest. Each is built from blocks.' },
+  ...page((s) => `/${s}`),
+  fields: [
+    { name: 'title', type: 'text', required: true },
+    ...slug().map((f) => ('name' in f && f.name === 'slug' ? { ...f, admin: { ...f.admin, description: 'The page address, for example heritage or pages/policies.' }, hooks: { beforeValidate: [({ value, data }: { value?: unknown; data?: Record<string, unknown> }) => normalisePath(String(value || data?.title || '')).slice(1).replace(/[^a-z0-9/-]+/g, '-')] } } : f) as Field),
+    tabs({ label: 'Content', fields: [
+      { name: 'kicker', type: 'text' }, { name: 'introduction', type: 'textarea' },
+      { type: 'collapsible', label: 'Main film', admin: { description: 'One film shown prominently on the page, with controls and captions. On Our Methodology this is the film of the whole process.' }, fields: [
+        media('mainFilm', 'Film'), { name: 'mainFilmStreamUrl', label: 'Or a streaming link', type: 'text' }, media('mainFilmPoster', 'Poster frame', 'A real frame from the film.'), { name: 'mainFilmTitle', label: 'Title shown with the film', type: 'text' },
+      ] },
+      layout(),
+    ] }),
+  ],
+}
+
+export const Policies: CollectionConfig = {
+  slug: 'policies',
+  labels: { singular: 'Policy', plural: 'Policies' },
+  admin: { useAsTitle: 'title', group: 'Pages' },
+  ...page((s) => `/${s}`),
+  fields: [
+    { name: 'title', type: 'text', required: true },
+    ...slug().map((f) => ('name' in f && f.name === 'slug' ? { ...f, hooks: { beforeValidate: [({ value, data }: { value?: unknown; data?: Record<string, unknown> }) => normalisePath(String(value || data?.title || '')).slice(1).replace(/[^a-z0-9/-]+/g, '-')] } } : f) as Field),
+    lastReviewed,
+    tabs({ label: 'Policy', fields: [{ name: 'summary', type: 'textarea' }, { name: 'body', type: 'richText', required: true }] }),
+  ],
+}
+
+export const Faqs: CollectionConfig = {
+  slug: 'faqs',
+  labels: { singular: 'Question', plural: 'Questions and answers' },
+  admin: { useAsTitle: 'question', group: 'Writing' },
+  versions: drafts, access: contentAccess, hooks: { beforeChange: [publishRules()] },
+  fields: [
+    { name: 'question', type: 'text', required: true },
+    { name: 'answer', label: 'Direct answer', type: 'textarea', required: true, admin: { description: '40 to 60 words that answer the question on their own.' } },
+    { name: 'detail', type: 'richText' },
+    row({ name: 'category', type: 'text' }, { name: 'sortOrder', type: 'number' }),
+    lastReviewed,
+  ],
+}
+
+const list = (slug: string, singular: string, plural: string, group: string, useAsTitle: string, fields: Field[]): CollectionConfig => ({
+  slug, labels: { singular, plural }, admin: { useAsTitle, group }, access: listAccess, hooks: { beforeChange: [publishRules({ always: true })] }, fields,
+})
+
+export const Authors = list('authors', 'Author', 'Authors', 'Writing', 'name', [
+  { name: 'name', type: 'text', required: true }, { name: 'credentials', type: 'text', required: true }, media('portrait', 'Portrait'), { name: 'biography', type: 'textarea' },
+])
+export const People = list('people', 'Person', 'People', 'The house', 'name', [
+  { name: 'name', type: 'text', required: true }, { name: 'role', type: 'text', required: true }, media('portrait', 'Portrait'), { name: 'biography', type: 'textarea' }, { name: 'credentials', type: 'text' }, { name: 'sortOrder', type: 'number' },
+])
+export const Timeline = list('timeline', 'Timeline entry', 'Timeline', 'The house', 'title', [
+  row({ name: 'year', type: 'text', required: true }, { name: 'title', type: 'text', required: true }), { name: 'text', type: 'textarea' }, media('media', 'Image or film'),
+])
+export const Techniques = list('techniques', 'Craft technique', 'Craft techniques', 'The house', 'name', [
+  { name: 'name', type: 'text', required: true }, { name: 'explanation', type: 'textarea', required: true }, gallery('photographs', 'Photographs'), media('film', 'Film'), { name: 'sortOrder', type: 'number' },
+])
+export const Testimonials = list('testimonials', 'Testimonial or press mention', 'Testimonials and press', 'Stories', 'source', [
+  { name: 'kind', type: 'select', defaultValue: 'testimonial', options: [{ label: 'Testimonial', value: 'testimonial' }, { label: 'Press mention', value: 'press' }] },
+  { name: 'source', label: 'Who said it, or the publication', type: 'text', required: true }, { name: 'text', label: 'Text or excerpt', type: 'textarea', required: true },
+  row({ name: 'date', type: 'date' }, { name: 'link', type: 'text' }), media('logo', 'Publication logo'),
+  { name: 'consentConfirmed', label: 'The person has agreed to be quoted', type: 'checkbox' },
+])
+
+export const Redirects: CollectionConfig = {
+  slug: 'redirects',
+  admin: { useAsTitle: 'from', group: 'Settings', defaultColumns: ['from', 'to', 'gone', 'note'], description: 'Old addresses that should lead somewhere new. Each must reach its page in one step.' },
+  access: { read: () => true, create: isEditorOrOwner, update: isEditorOrOwner, delete: isEditorOrOwner },
+  hooks: {
+    beforeChange: [
+      async ({ data, req, originalDoc, context }) => {
+        data.from = normalisePath(String(data.from ?? originalDoc?.from ?? ''))
+        if (data.to && !/^https?:/i.test(data.to)) data.to = normalisePath(data.to)
+        if (context?.skipChecks) return data
+        const all = await req.payload.find({ collection: 'redirects', limit: 5000, depth: 0, req, overrideAccess: true })
+        const others = all.docs.filter((d) => d.id !== originalDoc?.id) as never[]
+        const merged = { ...(originalDoc ?? {}), ...data } as { from: string; to: string; gone?: boolean }
+        if (!merged.gone && !merged.to) throw new APIError('Say where this address should lead, or mark it as removed.', 400, undefined, true)
+        const problem = redirectProblem(merged, others)
+        if (problem) throw new APIError(problem, 400, undefined, true)
+        return data
+      },
+    ],
+  },
+  fields: [
+    { name: 'from', label: 'Old address', type: 'text', required: true, unique: true, index: true, admin: { placeholder: '/old-page' } },
+    { name: 'to', label: 'New address', type: 'text', admin: { placeholder: '/new-page', condition: (d) => !d?.gone } },
+    row({ name: 'permanent', type: 'checkbox', defaultValue: true }, { name: 'gone', label: 'Removed for good (no new address)', type: 'checkbox' }),
+    { name: 'note', type: 'text' },
+  ],
+}
+
+export const Enquiries: CollectionConfig = {
+  slug: 'enquiries',
+  labels: { singular: 'Enquiry', plural: 'Enquiries' },
+  admin: { useAsTitle: 'name', group: 'Enquiries', defaultColumns: ['name', 'phone', 'boutique', 'status', 'createdAt'], description: 'Consultation requests and piece enquiries sent from the site.' },
+  access: { read: isStaff, create: nobody, update: isStaff, delete: isOwner },
+  fields: [
+    row({ name: 'name', type: 'text', required: true }, { name: 'phone', type: 'text', required: true }, { name: 'email', type: 'email' }),
+    row({ name: 'boutique', type: 'relationship', relationTo: 'boutiques' }, { name: 'boutiqueChoice', type: 'text', admin: { readOnly: true } }),
+    { name: 'message', type: 'textarea' },
+    row({ name: 'context', label: 'What it is about', type: 'text' }, { name: 'piece', type: 'relationship', relationTo: 'pieces' }, { name: 'page', label: 'Sent from', type: 'text' }),
+    { name: 'status', type: 'select', defaultValue: 'new', admin: { position: 'sidebar' }, options: [{ label: 'New', value: 'new' }, { label: 'In hand', value: 'in-hand' }, { label: 'Done', value: 'done' }] },
+    { name: 'assignedTo', type: 'relationship', relationTo: 'users', admin: { position: 'sidebar' } },
+    { name: 'notes', label: 'Notes for staff', type: 'textarea' },
+  ],
+}
+
+export const AuditLog: CollectionConfig = {
+  slug: 'audit-log',
+  labels: { singular: 'Audit entry', plural: 'Audit log' },
+  admin: { useAsTitle: 'title', group: 'Settings', defaultColumns: ['at', 'userEmail', 'action', 'area', 'title'], description: 'Who changed what, and when. It cannot be edited.' },
+  access: { read: isOwner, create: nobody, update: nobody, delete: nobody },
+  fields: [
+    { name: 'at', type: 'date', admin: { date: { pickerAppearance: 'dayAndTime' } } },
+    { name: 'user', type: 'relationship', relationTo: 'users' }, { name: 'userEmail', type: 'text' },
+    { name: 'action', type: 'text' }, { name: 'area', type: 'text' }, { name: 'document', type: 'text' }, { name: 'title', type: 'text' },
+  ],
+}

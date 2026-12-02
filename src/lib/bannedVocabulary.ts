@@ -1,0 +1,32 @@
+/** Words the house never uses. The live list is edited in the admin (Banned vocabulary). */
+export const DEFAULT_BANNED = ['concierge', 'private viewing', 'private appointment']
+
+const SKIP = new Set(['id', '_status', 'createdAt', 'updatedAt', 'slug', 'blockType', 'blockName', 'url', 'filename', 'mimeType', 'email', 'hash', 'salt'])
+
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/** Returns each banned term present in the text, matched on word boundaries and across any whitespace. */
+export function findBanned(text: string, list: string[]): string[] {
+  const hits: string[] = []
+  for (const raw of list) {
+    const term = raw.trim().toLowerCase()
+    if (!term) continue
+    const pattern = term.split(/\s+/).map(escape).join('\\s+')
+    if (new RegExp(`(?<![\\p{L}\\p{N}])${pattern}(?![\\p{L}\\p{N}])`, 'iu').test(text)) hits.push(term)
+  }
+  return hits
+}
+
+export type BannedHit = { path: string; term: string }
+
+/** Walks any document (including rich text JSON) and reports where banned terms appear. */
+export function scanDocument(value: unknown, list: string[], path = ''): BannedHit[] {
+  if (typeof value === 'string') return findBanned(value, list).map((term) => ({ path, term }))
+  if (Array.isArray(value)) return value.flatMap((v, i) => scanDocument(v, list, path ? `${path}.${i}` : String(i)))
+  if (value && typeof value === 'object') {
+    return Object.entries(value as Record<string, unknown>).flatMap(([k, v]) =>
+      SKIP.has(k) ? [] : scanDocument(v, list, path ? `${path}.${k}` : k),
+    )
+  }
+  return []
+}
