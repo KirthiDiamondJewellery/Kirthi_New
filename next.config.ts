@@ -26,7 +26,9 @@ const nextConfig: NextConfig = {
       { source: '/:path*', headers: security },
       { source: '/((?!admin|api).*)', headers: [{ key: 'Content-Security-Policy', value: csp }] },
       { source: '/admin/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
-      { source: '/api/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
+      // The API is closed to search, except the photographs and film it serves, which image search must be able to keep.
+      { source: '/api/((?!media/file/).*)', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
+      { source: '/api/media/file/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }] },
     ]
   },
   webpack: (config) => {

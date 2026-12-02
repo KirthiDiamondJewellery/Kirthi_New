@@ -1,0 +1,52 @@
+# Decisions still needed
+
+Written 2026-12-02. Each has a recommendation and the reason for it. Answers are recorded in `docs/decisions.md` as they are given.
+
+## A. Choices (a recommendation is enough to proceed)
+
+| # | Decision | Recommendation | Why |
+|---|---|---|---|
+| A1 | Deliver in India only, or abroad too | India only at launch | Export of jewellery brings customs, insurance and payment rules that are a project of their own. |
+| A2 | Which pieces can be bought online | Each piece is "by enquiry" unless you switch it to "buy online". Keep online purchase to pieces under ₹2,00,000 at first. | Purchases of ₹2,00,000 and above need the buyer's PAN recorded. Keeping below that at first avoids collecting PAN in checkout. Confirm the figure with your accountant. |
+| A3 | Prices shown with GST | Yes, inclusive, with "including GST" beside the price | A visitor should see what they will pay. |
+| A4 | Delivery of online orders | Insured courier, signature on delivery, cost borne by the house and built into the price | Simplest promise to make and keep. |
+| A5 | Returns for online orders | No refund for made-to-order pieces. For ready pieces, a short return window (say 7 days, unworn, with certificate) and otherwise the exchange terms of your existing policy. | Indian consumer rules expect a stated returns policy for online sales. Needs your accountant's or lawyer's eye. |
+| A6 | Gold-rate display and exchange calculator from the current site | Leave both out | Neither is in the brief, and a displayed rate that is a day old is a liability. |
+| A7 | `/about` | Keep sending it to The Maison | That is what it does today, and Google knows it. |
+| A8 | AI assistants and training | Allow both | Being found and quoted is the purpose. The switches are in Site settings if you change your mind. |
+| A9 | Add "private consultation" to the banned words | Yes | The brief asks for "consultation" or "bespoke consultation"; the current site uses "private consultation" in several places. |
+| A10 | "15+ years" on the current site | Remove | It contradicts both 2006 and 1975. The two dates say it better. |
+| A11 | Email for enquiry notifications | Send through the same service that already carries info@kirthidiamonds.com | No new account; replies come from an address clients know. I need its sending details through the secure form. |
+| A12 | Film conversion for phones | Start without a conversion service. Short silent loops are uploaded as small files; long films wait until the first real film exists, then add Mux. | No monthly cost before there is film to convert. |
+| A13 | Two-step sign-in for the owner | Build a simple authenticator-app step before launch (Phase 6). Until then: a long password, lockout after five wrong tries, and the audit log. | Payload has no built-in option, and the admin is not public before launch. |
+| A14 | The sepia treatment for The Heritage part of the necklace | Keep, pending your view | It was never confirmed. |
+| A15 | The working name "The Bench" for the design idea | Drop it | The design moved away from the workbench idea; the name no longer describes it. |
+| A16 | Make the GitHub repository private | Yes, now | It is public. The security notes about the live site are being kept out of it for that reason. |
+| A17 | How page speed is judged | Measure with throttling really applied, report Lighthouse's own estimate beside it, and settle it on your phone against the hosted site | The two methods disagree on pages with a large photograph (about 1.7 s measured against about 3 s estimated on this machine). |
+
+## B. Facts only you can give
+
+| # | Fact | Current evidence |
+|---|---|---|
+| B1 | Kochi PIN code | 682025 in one place on the current site, 682024 in another |
+| B2 | Which number is the WhatsApp number | Kochi +91 98470 86990, Calicut +91 98470 86002 |
+| B3 | Official name of each boutique, and "Calicut" or "Kozhikode" | Both spellings appear |
+| B4 | Opening hours | Kochi Mon to Sat 10:00 to 19:00; Calicut Mon to Sat 09:30 to 19:30 |
+| B5 | Email addresses: one, or one per boutique | info@kirthidiamonds.com |
+| B6 | The policy's name and terms: exchange, buyback, or both | Named differently in different places |
+| B7 | Founding year 2006, family trade since 1975 | As published |
+| B8 | Diamonds above 0.30 ct certified by GIA or IGI; gold BIS-hallmarked in 18kt and 22kt | As published |
+| B9 | Journal author's credentials | Shown as Shekar Menon, no credentials |
+| B10 | Are there six more journal articles beyond the ten found | Brief says sixteen |
+| B11 | Lead time for engagement rings | Solitaires 2 weeks; bridal sets 2 to 4 weeks |
+| B12 | Is the "Anjali & Karthik" bridal story real, with consent | It has no image on the current site |
+| B13 | Are the two YouTube films real Kirthi footage | `cGrZrg3_BQw`, `GQiip82DaWg` |
+
+## C. Things to supply or do
+
+1. **A Vercel account** (or access to yours). Needed to host the admin so you can try it on your phone, which is Gate 2.
+2. **Cloudflare:** switch off "Block AI bots" and "AI Labyrinth" on kirthidiamonds.com.
+3. **Search Console export** of indexed addresses.
+4. **Razorpay:** confirm the account exists with KYC complete; keys go in through the secure form.
+5. **Real photographs and film.** Pieces, workshop, hands and tools, drawings, certificates, both boutiques, people. One photograph of one piece on a plain ground is enough to build the home page's necklace from a real piece.
+6. **Google Business Profile, Bing Places, Apple Business Connect, Bing Webmaster Tools** (see `docs/seo-aeo-check.md`).

@@ -1,6 +1,7 @@
 import type { CollectionConfig } from 'payload'
 import { APIError } from 'payload'
-import { anyone, isEditorOrOwner, isStaff, ownerField } from '@/access'
+import { isEditorOrOwner, isStaff, ownerField, readyOrStaff, roleOf, staffField } from '@/access'
+import { DEFAULT_BANNED, scanDocument } from '@/lib/bannedVocabulary'
 import { provenanceProblems } from '@/lib/mediaRules'
 import { mediaUsage } from '@/lib/mediaUsage'
 
@@ -14,7 +15,7 @@ export const Media: CollectionConfig = {
     useAsTitle: 'filename', group: 'Library', defaultColumns: ['filename', 'alt', 'provenance', 'readyToPublish', 'updatedAt'],
     description: 'Real photographs and film of Kirthi’s work, people and premises. An item can appear on the site once it has alt text and complete provenance.',
   },
-  access: { read: anyone, create: isStaff, update: isStaff, delete: isEditorOrOwner },
+  access: { read: readyOrStaff, create: isStaff, update: isStaff, delete: isEditorOrOwner },
   endpoints: [
     {
       // Where an item appears, for the media library's usage view.
@@ -29,21 +30,33 @@ export const Media: CollectionConfig = {
     mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/tiff', 'video/mp4', 'video/quicktime', 'video/webm'],
     focalPoint: true,
     adminThumbnail: 'thumb',
+    resizeOptions: { width: 2880, height: 2880, fit: 'inside', withoutEnlargement: true },
     formatOptions: { format: 'webp', options: { quality: 86 } },
     imageSizes: [
+      // Only two small sizes are made at upload. Every width a page needs is made on first request, in AVIF or WebP
+      // as the browser prefers, and kept. That keeps an upload to a second or two instead of half a minute.
       { name: 'thumb', width: 320, formatOptions: { format: 'webp', options: { quality: 70 } } },
-      ...[480, 768, 1200, 1920].flatMap((width) => [
-        { name: `w${width}`, width, withoutEnlargement: true, formatOptions: { format: 'webp' as const, options: { quality: 78 } } },
-        { name: `w${width}avif`, width, withoutEnlargement: true, formatOptions: { format: 'avif' as const, options: { quality: 55 } } },
-      ]),
       { name: 'blur', width: 24, formatOptions: { format: 'webp', options: { quality: 30 } } },
     ],
   },
   hooks: {
     beforeChange: [
-      ({ data, originalDoc }) => {
+      async ({ data, originalDoc, req, operation }) => {
         const merged = { ...(originalDoc ?? {}), ...data }
-        data.readyToPublish = provenanceProblems(merged).length === 0
+        const problems = provenanceProblems(merged)
+        data.readyToPublish = problems.length === 0
+        let banned = DEFAULT_BANNED
+        try { const g = await req.payload.findGlobal({ slug: 'banned-vocabulary', req, overrideAccess: true }); const terms = (g.terms ?? []).map((t) => t.term).filter(Boolean); if (terms.length) banned = terms } catch { /* keep the defaults */ }
+        const words = scanDocument({ alt: merged.alt, title: merged.title, caption: merged.caption, credit: merged.credit }, banned)
+        if (words.length) throw new APIError(`The house does not use “${words[0].term}” (found in ${words[0].path}).`, 400, undefined, true)
+        if (operation === 'update' && originalDoc?.readyToPublish && !data.readyToPublish) {
+          const used = (await mediaUsage(req.payload, originalDoc.id)).filter((u) => u.published)
+          if (used.length) throw new APIError(`This is shown on the site (${used.slice(0, 5).map((u) => u.title).join(', ')}), so it must stay complete. ${problems.join(' ')}`, 400, { used }, true)
+        }
+        if (operation === 'update' && roleOf(req) === 'contributor' && originalDoc?.readyToPublish) {
+          const used = (await mediaUsage(req.payload, originalDoc.id)).filter((u) => u.published)
+          if (used.length) throw new APIError('This is shown on the site. An editor or the owner changes it.', 403, undefined, true)
+        }
         return data
       },
     ],
@@ -67,7 +80,7 @@ export const Media: CollectionConfig = {
       { name: 'takenOn', label: 'Date made', type: 'date' },
     ] },
     { name: 'sourceOriginal', label: 'The original it was made from', type: 'upload', relationTo: 'media', admin: { condition: isAi }, filterOptions: { provenance: { equals: 'original' } } },
-    { type: 'row', admin: { condition: isAi }, fields: [{ name: 'aiTool', label: 'Tool used', type: 'text' }, { name: 'aiNote', label: 'What was done', type: 'textarea' }] },
+    { type: 'row', admin: { condition: isAi }, fields: [{ name: 'aiTool', label: 'Tool used', type: 'text' }, { name: 'aiNote', label: 'What was done', type: 'textarea', access: { read: staffField } }] },
     { type: 'row', admin: { condition: isAi }, fields: [
       { name: 'approvedBy', label: 'Approved by (owner)', type: 'text', access: { create: ownerField, update: ownerField } },
       { name: 'approvedOn', label: 'Approved on', type: 'date', access: { create: ownerField, update: ownerField } },
@@ -77,11 +90,11 @@ export const Media: CollectionConfig = {
     { name: 'captions', label: 'Captions file text (film only)', type: 'textarea', admin: { condition: (d) => String(d?.mimeType ?? '').startsWith('video/') } },
     { type: 'collapsible', label: 'Details', admin: { initCollapsed: true }, fields: [
       { name: 'title', type: 'text' }, { name: 'caption', type: 'text' }, { name: 'credit', type: 'text' },
-      { type: 'row', fields: [{ name: 'location', type: 'text' }, { name: 'peopleShown', type: 'text' }] },
+      { type: 'row', fields: [{ name: 'location', type: 'text' }, { name: 'peopleShown', type: 'text', access: { read: staffField } }] },
       { name: 'piecesShown', type: 'relationship', relationTo: 'pieces', hasMany: true },
       { name: 'album', type: 'text', index: true, admin: { description: 'A folder name, to keep a large library tidy.' } },
       { name: 'tags', type: 'text', hasMany: true },
-      { type: 'row', fields: [{ name: 'usageRights', type: 'text' }, { name: 'rightsExpire', type: 'date' }] },
+      { type: 'row', fields: [{ name: 'usageRights', type: 'text', access: { read: staffField } }, { name: 'rightsExpire', type: 'date', access: { read: staffField } }] },
     ] },
   ],
 }

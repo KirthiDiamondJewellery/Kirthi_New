@@ -10,13 +10,12 @@ export const indexNow =
     const key = process.env.INDEXNOW_KEY
     const site = (process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/$/, '')
     if (!key || !site.startsWith('https://') || process.env.VERCEL_ENV === 'preview' || doc._status !== 'published' || !doc.slug) return doc
-    try {
-      await fetch('https://api.indexnow.org/indexnow', {
+    const send = () =>
+      fetch('https://api.indexnow.org/indexnow', {
         method: 'POST', headers: { 'content-type': 'application/json; charset=utf-8' }, signal: AbortSignal.timeout(4000),
-        body: JSON.stringify({ host: new URL(site).host, key, keyLocation: `${site}/indexnow.txt`, urlList: [site + pathFor(doc.slug), `${site}/sitemap.xml`] }),
-      })
-    } catch (e) {
-      req.payload.logger.warn({ err: e }, 'IndexNow could not be reached')
-    }
+        body: JSON.stringify({ host: new URL(site).host, key, keyLocation: `${site}/indexnow.txt`, urlList: [site + pathFor(doc.slug)] }),
+      }).then(() => undefined).catch((e) => { req.payload.logger.warn({ err: e }, 'IndexNow could not be reached') })
+    // Sent after the response, so a slow reply never holds up the person publishing.
+    try { (await import('next/server')).after(send) } catch { void send() }
     return doc
   }

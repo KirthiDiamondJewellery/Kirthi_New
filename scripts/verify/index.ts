@@ -13,6 +13,7 @@ import { adminJourneys } from './admin'
 import { check, results, run, startServer, tail } from './lib'
 import { writeReport } from './report'
 import { siteChecks } from './site'
+import { templateChecks } from './templates'
 
 const args = process.argv.slice(2)
 const flag = (name: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined }
@@ -72,10 +73,11 @@ async function main() {
     const base = remote ?? local
     await siteChecks(base, remote ?? local, { admin: remote ? undefined : admin, buildDir: remote ? undefined : '.next' })
 
+    if (!remote) await templateChecks(base, admin)
     if (!remote) await adminJourneys(base, admin, 'verify-report/screens')
 
     for (const [id, title, why] of [
-      ['visual', 'Visual regression: baselines for every template', 'Starts with the first real template in Phase 4. Baselines of the bare shell would only have to be thrown away.'],
+      ['visual', 'Visual regression: baselines for the templates still to be built', 'The piece page has baselines. Collection, article, boutique, home and the rest get theirs as each template is built.'],
       ['legacy-urls', 'Every address in the old sitemap and the legacy redirect map resolves in one hop', 'The redirect map is loaded with the content in Phase 5. Until then most old addresses have no page to go to.'],
       ['sharing-photo', 'Sharing images carry a real photograph', 'Until the owner uploads a default sharing photograph, the sharing image shows the logo and name on the brand ground.'],
       ['media-rules', 'Every published image and film has alt text and complete provenance', 'There is no media yet. The rule is enforced at publish and covered by the integration tests.'],

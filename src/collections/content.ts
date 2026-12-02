@@ -1,18 +1,18 @@
 import type { CollectionConfig, Field } from 'payload'
 import { APIError } from 'payload'
-import { contentAccess, isEditorOrOwner, isOwner, isStaff, listAccess, nobody } from '@/access'
+import { contentAccess, isEditorOrOwner, isOwner, isStaff, listAccess, nobody, staffField } from '@/access'
 import { layout } from '@/blocks'
 import { consent, featured, gallery, lastReviewed, media, seoTab, slug } from '@/fields'
 import { publishRules } from '@/hooks/publishRules'
 import { indexNow } from '@/hooks/indexNow'
-import { redirectOnSlugChange, rememberPublishedSlug } from '@/hooks/slugRedirect'
+import { clearRedirectAt, redirectOnSlugChange, rememberPublishedSlug } from '@/hooks/slugRedirect'
 import { normalisePath, redirectProblem } from '@/lib/redirects'
 
 const drafts = { drafts: { autosave: { interval: 2000 }, schedulePublish: true }, maxPerDoc: 50 }
 const page = (pathFor: (slug: string) => string, opts: { consent?: boolean } = {}) => ({
   versions: drafts,
   access: contentAccess,
-  hooks: { beforeChange: [rememberPublishedSlug, publishRules(opts)], afterChange: [redirectOnSlugChange(pathFor), indexNow(pathFor)] },
+  hooks: { beforeChange: [rememberPublishedSlug, publishRules(opts)], afterChange: [redirectOnSlugChange(pathFor), clearRedirectAt(pathFor), indexNow(pathFor)] },
 })
 const tabs = (...t: { label: string; fields: Field[]; description?: string }[]): Field => ({ type: 'tabs', tabs: [...t, seoTab] })
 const row = (...fields: Field[]): Field => ({ type: 'row', fields })
@@ -181,18 +181,18 @@ export const Boutiques: CollectionConfig = {
   ...page((s) => `/${s}`),
   fields: [
     { name: 'name', type: 'text', required: true },
-    ...slug('name'),
+    ...slug('name', { root: true }),
     tabs(
       { label: 'Address and contact', fields: [
         { name: 'streetAddress', type: 'textarea', required: true },
         row({ name: 'locality', label: 'City', type: 'text', required: true }, { name: 'region', label: 'State', type: 'text' }, { name: 'postalCode', label: 'PIN code', type: 'text' }),
-        row({ name: 'latitude', type: 'number' }, { name: 'longitude', type: 'number' }),
+        row({ name: 'latitude', type: 'number', min: -90, max: 90 }, { name: 'longitude', type: 'number', min: -180, max: 180 }),
         row({ name: 'phone', type: 'text', required: true }, { name: 'whatsapp', type: 'text' }, { name: 'email', type: 'email' }),
         row({ name: 'mapUrl', label: 'Map link', type: 'text' }, { name: 'directionsUrl', label: 'Directions link', type: 'text' }),
         row({ name: 'parking', type: 'textarea' }, { name: 'landmarks', type: 'textarea' }),
       ] },
       { label: 'Hours', fields: [
-        { name: 'hours', label: 'Opening hours', type: 'array', required: true, minRows: 1, fields: [{ name: 'days', type: 'select', hasMany: true, required: true, options: days }, row({ name: 'opens', type: 'text', required: true, admin: { placeholder: '10:00' } }, { name: 'closes', type: 'text', required: true, admin: { placeholder: '19:00' } })] },
+        { name: 'hours', label: 'Opening hours', type: 'array', required: true, minRows: 1, fields: [{ name: 'days', type: 'select', hasMany: true, required: true, options: days }, row({ name: 'opens', type: 'text', required: true, admin: { placeholder: '10:00' }, validate: (v: unknown) => (typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? true : 'Write the time as 10:00 or 19:30.') }, { name: 'closes', type: 'text', required: true, admin: { placeholder: '19:00' }, validate: (v: unknown) => (typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? true : 'Write the time as 10:00 or 19:30.') })] },
         { name: 'exceptions', label: 'Holidays and exceptions', type: 'array', fields: [row({ name: 'date', type: 'date', required: true }, { name: 'closed', type: 'checkbox' }, { name: 'note', type: 'text' })] },
       ] },
       { label: 'The boutique', fields: [
@@ -212,7 +212,7 @@ export const Pages: CollectionConfig = {
   ...page((s) => `/${s}`),
   fields: [
     { name: 'title', type: 'text', required: true },
-    ...slug().map((f) => ('name' in f && f.name === 'slug' ? { ...f, admin: { ...f.admin, description: 'The page address, for example heritage or pages/policies.' }, hooks: { beforeValidate: [({ value, data }: { value?: unknown; data?: Record<string, unknown> }) => normalisePath(String(value || data?.title || '')).slice(1).replace(/[^a-z0-9/-]+/g, '-')] } } : f) as Field),
+    ...slug('title', { root: true }),
     tabs({ label: 'Content', fields: [
       { name: 'kicker', type: 'text' }, { name: 'introduction', type: 'textarea' },
       { type: 'collapsible', label: 'Main film', admin: { description: 'One film shown prominently on the page, with controls and captions. On Our Methodology this is the film of the whole process.' }, fields: [
@@ -230,7 +230,7 @@ export const Policies: CollectionConfig = {
   ...page((s) => `/${s}`),
   fields: [
     { name: 'title', type: 'text', required: true },
-    ...slug().map((f) => ('name' in f && f.name === 'slug' ? { ...f, hooks: { beforeValidate: [({ value, data }: { value?: unknown; data?: Record<string, unknown> }) => normalisePath(String(value || data?.title || '')).slice(1).replace(/[^a-z0-9/-]+/g, '-')] } } : f) as Field),
+    ...slug('title', { root: true }),
     lastReviewed,
     tabs({ label: 'Policy', fields: [{ name: 'summary', type: 'textarea' }, { name: 'body', type: 'richText', required: true }] }),
   ],
@@ -287,7 +287,7 @@ export const Redirects: CollectionConfig = {
         const others = all.docs.filter((d) => d.id !== originalDoc?.id) as never[]
         const merged = { ...(originalDoc ?? {}), ...data } as { from: string; to: string; gone?: boolean }
         if (!merged.gone && !merged.to) throw new APIError('Say where this address should lead, or mark it as removed.', 400, undefined, true)
-        const problem = redirectProblem(merged, others)
+        const problem = redirectProblem(merged, others, process.env.NEXT_PUBLIC_SITE_URL)
         if (problem) throw new APIError(problem, 400, undefined, true)
         return data
       },
@@ -297,7 +297,7 @@ export const Redirects: CollectionConfig = {
     { name: 'from', label: 'Old address', type: 'text', required: true, unique: true, index: true, admin: { placeholder: '/old-page' } },
     { name: 'to', label: 'New address', type: 'text', admin: { placeholder: '/new-page', condition: (d) => !d?.gone } },
     row({ name: 'permanent', type: 'checkbox', defaultValue: true }, { name: 'gone', label: 'Removed for good (no new address)', type: 'checkbox' }),
-    { name: 'note', type: 'text' },
+    { name: 'note', type: 'text', access: { read: staffField } },
   ],
 }
 

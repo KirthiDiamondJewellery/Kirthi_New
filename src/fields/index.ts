@@ -1,5 +1,7 @@
 import type { Field, Tab } from 'payload'
-import { slugify } from '@/lib/slug'
+import { APIError } from 'payload'
+import { staffField } from '@/access'
+import { reservedProblem, rootSlug, slugify } from '@/lib/slug'
 
 export const media = (name: string, label: string, description?: string, extra: Partial<Field> = {}): Field =>
   ({ name, label, type: 'upload', relationTo: 'media', admin: { description }, ...extra }) as Field
@@ -9,11 +11,39 @@ export const gallery = (name: string, label: string, description?: string): Fiel
   fields: [media('item', 'Image or film', undefined, { required: true }), { name: 'caption', type: 'text' }, { name: 'credit', type: 'text', admin: { description: 'Photographer or videographer.' } }],
 })
 
-export const slug = (from = 'title'): Field[] => [
+const ROOT = ['pages', 'policies', 'boutiques'] as const
+
+/**
+ * The address of a document. Made from its title when left empty; given a short code when the title has no
+ * Latin letters (a Malayalam name, say); numbered when the address is taken. Pages, policies and boutiques
+ * share the top level of the site, so their addresses are checked against one another and against the
+ * addresses the site itself uses.
+ */
+export const slug = (from = 'title', opts: { root?: boolean } = {}): Field[] => [
   {
     name: 'slug', type: 'text', index: true, unique: true, required: true,
-    admin: { position: 'sidebar', description: 'The last part of the page address. Made from the title if left empty. If you change it after publishing, the old address redirects to the new one.' },
-    hooks: { beforeValidate: [({ value, data }) => slugify(String(value || data?.[from] || ''))] },
+    admin: { position: 'sidebar', description: opts.root ? 'The page address, for example heritage or pages/policies. Made from the title if left empty. If you change it after publishing, the old address redirects to the new one.' : 'The last part of the page address. Made from the title if left empty. If you change it after publishing, the old address redirects to the new one.' },
+    hooks: {
+      beforeValidate: [
+        async ({ value, data, req, originalDoc, collection }) => {
+          const typed = String(value || '')
+          const tidy = opts.root ? rootSlug : (s: string) => slugify(s)
+          const base = tidy(typed) || tidy(String(data?.[from] || '')) || `${(collection?.slug ?? 'item').replace(/s$/, '')}-${Date.now().toString(36)}`
+          if (!req?.payload || !collection) return base
+          if (opts.root) { const problem = reservedProblem(base); if (problem) throw new APIError(problem, 400, undefined, true) }
+          const taken = async (candidate: string) => {
+            for (const c of opts.root ? ROOT : [collection.slug as 'pieces'])
+              if ((await req.payload.count({ collection: c, where: { and: [{ slug: { equals: candidate } }, ...(c === collection.slug && originalDoc?.id ? [{ id: { not_equals: originalDoc.id } }] : [])] }, req, overrideAccess: true })).totalDocs > 0) return true
+            return false
+          }
+          if (!(await taken(base))) return base
+          // Someone typed an address that is taken: say so. One made from a title is numbered quietly.
+          if (typed && tidy(typed) === base && originalDoc?.slug !== base) throw new APIError(`The address /${base} is already in use. Choose another.`, 400, undefined, true)
+          for (let n = 2; n < 200; n++) if (!(await taken(`${base}-${n}`))) return `${base}-${n}`
+          return `${base}-${Date.now().toString(36)}`
+        },
+      ],
+    },
   },
   { name: 'publishedSlug', type: 'text', admin: { hidden: true } },
 ]
@@ -37,7 +67,7 @@ export const featured: Field[] = [
 ]
 
 export const consent: Field = {
-  name: 'consent', type: 'group', label: 'Consent to publish',
+  name: 'consent', type: 'group', label: 'Consent to publish', access: { read: staffField },
   admin: { description: 'Nothing about a client is published without their written consent.' },
   fields: [
     { name: 'confirmed', type: 'checkbox', label: 'The client has agreed in writing to this being published' },

@@ -1381,70 +1381,6 @@ export interface Media {
       filesize?: number | null;
       filename?: string | null;
     };
-    w480?: {
-      url?: string | null;
-      width?: number | null;
-      height?: number | null;
-      mimeType?: string | null;
-      filesize?: number | null;
-      filename?: string | null;
-    };
-    w480avif?: {
-      url?: string | null;
-      width?: number | null;
-      height?: number | null;
-      mimeType?: string | null;
-      filesize?: number | null;
-      filename?: string | null;
-    };
-    w768?: {
-      url?: string | null;
-      width?: number | null;
-      height?: number | null;
-      mimeType?: string | null;
-      filesize?: number | null;
-      filename?: string | null;
-    };
-    w768avif?: {
-      url?: string | null;
-      width?: number | null;
-      height?: number | null;
-      mimeType?: string | null;
-      filesize?: number | null;
-      filename?: string | null;
-    };
-    w1200?: {
-      url?: string | null;
-      width?: number | null;
-      height?: number | null;
-      mimeType?: string | null;
-      filesize?: number | null;
-      filename?: string | null;
-    };
-    w1200avif?: {
-      url?: string | null;
-      width?: number | null;
-      height?: number | null;
-      mimeType?: string | null;
-      filesize?: number | null;
-      filename?: string | null;
-    };
-    w1920?: {
-      url?: string | null;
-      width?: number | null;
-      height?: number | null;
-      mimeType?: string | null;
-      filesize?: number | null;
-      filename?: string | null;
-    };
-    w1920avif?: {
-      url?: string | null;
-      width?: number | null;
-      height?: number | null;
-      mimeType?: string | null;
-      filesize?: number | null;
-      filename?: string | null;
-    };
     blur?: {
       url?: string | null;
       width?: number | null;
@@ -2668,7 +2604,7 @@ export interface Boutique {
   id: number;
   name: string;
   /**
-   * The last part of the page address. Made from the title if left empty. If you change it after publishing, the old address redirects to the new one.
+   * The page address, for example heritage or pages/policies. Made from the title if left empty. If you change it after publishing, the old address redirects to the new one.
    */
   slug: string;
   publishedSlug?: string | null;
@@ -3857,7 +3793,7 @@ export interface Page {
   id: number;
   title: string;
   /**
-   * The page address, for example heritage or pages/policies.
+   * The page address, for example heritage or pages/policies. Made from the title if left empty. If you change it after publishing, the old address redirects to the new one.
    */
   slug: string;
   publishedSlug?: string | null;
@@ -4368,7 +4304,7 @@ export interface Policy {
   id: number;
   title: string;
   /**
-   * The last part of the page address. Made from the title if left empty. If you change it after publishing, the old address redirects to the new one.
+   * The page address, for example heritage or pages/policies. Made from the title if left empty. If you change it after publishing, the old address redirects to the new one.
    */
   slug: string;
   publishedSlug?: string | null;
@@ -8475,86 +8411,6 @@ export interface MediaSelect<T extends boolean = true> {
               filesize?: T;
               filename?: T;
             };
-        w480?:
-          | T
-          | {
-              url?: T;
-              width?: T;
-              height?: T;
-              mimeType?: T;
-              filesize?: T;
-              filename?: T;
-            };
-        w480avif?:
-          | T
-          | {
-              url?: T;
-              width?: T;
-              height?: T;
-              mimeType?: T;
-              filesize?: T;
-              filename?: T;
-            };
-        w768?:
-          | T
-          | {
-              url?: T;
-              width?: T;
-              height?: T;
-              mimeType?: T;
-              filesize?: T;
-              filename?: T;
-            };
-        w768avif?:
-          | T
-          | {
-              url?: T;
-              width?: T;
-              height?: T;
-              mimeType?: T;
-              filesize?: T;
-              filename?: T;
-            };
-        w1200?:
-          | T
-          | {
-              url?: T;
-              width?: T;
-              height?: T;
-              mimeType?: T;
-              filesize?: T;
-              filename?: T;
-            };
-        w1200avif?:
-          | T
-          | {
-              url?: T;
-              width?: T;
-              height?: T;
-              mimeType?: T;
-              filesize?: T;
-              filename?: T;
-            };
-        w1920?:
-          | T
-          | {
-              url?: T;
-              width?: T;
-              height?: T;
-              mimeType?: T;
-              filesize?: T;
-              filename?: T;
-            };
-        w1920avif?:
-          | T
-          | {
-              url?: T;
-              width?: T;
-              height?: T;
-              mimeType?: T;
-              filesize?: T;
-              filename?: T;
-            };
         blur?:
           | T
           | {
@@ -8732,6 +8588,8 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
   createdAt?: T;
 }
 /**
+ * Changes here go live when saved. Earlier versions are kept and can be restored.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "home".
  */
@@ -9246,7 +9104,6 @@ export interface Home {
     canonical?: string | null;
     noindex?: boolean | null;
   };
-  _status?: ('draft' | 'published') | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -9310,7 +9167,7 @@ export interface SiteSetting {
   defaultDescription?: string | null;
   defaultImage?: (number | null) | Media;
   /**
-   * ChatGPT, Claude, Perplexity, Gemini, Copilot, Siri, Meta AI and the rest. Turning this off removes the site from their answers.
+   * ChatGPT, Claude, Perplexity, Gemini, Copilot, Siri, Meta AI and the rest. Turning this off removes the site from their answers. Google, Bing and other ordinary search engines are not affected.
    */
   aiCrawlers?: boolean | null;
   /**
@@ -9878,7 +9735,6 @@ export interface HomeSelect<T extends boolean = true> {
         canonical?: T;
         noindex?: T;
       };
-  _status?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

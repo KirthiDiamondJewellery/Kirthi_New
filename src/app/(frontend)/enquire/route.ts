@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
     : (Object.fromEntries((await request.formData().catch(() => new FormData())).entries()) as Record<string, string>)
   const back = safePath(raw.page)
   const reply = (status: number, body: Record<string, unknown>, query: string) =>
-    wantsJson ? NextResponse.json(body, { status }) : NextResponse.redirect(new URL(`${back}?${query}#enquire`, request.nextUrl.origin), 303)
+    wantsJson ? NextResponse.json(body, { status }) : NextResponse.redirect(new URL(`${back}?${query}#enquire-form`, request.nextUrl.origin), 303)
 
   // Automated submissions get the same thanks as a person, and nothing is stored.
   if (looksLikeSpam({ website: raw.website, message: raw.message }, raw.t, secret())) return reply(200, { ok: true }, 'sent=1')

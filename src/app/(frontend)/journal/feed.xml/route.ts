@@ -1,7 +1,8 @@
 import { publishedArticles, settings, SITE_URL } from '@/lib/cms'
+import { oneLine } from '@/lib/text'
 
 export const revalidate = 300
-const esc = (s: string) => s.replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[c]!)
+const esc = (s: string) => oneLine(s).replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[c]!)
 
 /** The Journal as a feed, for readers, aggregators and the search engines that follow feeds. */
 export async function GET() {

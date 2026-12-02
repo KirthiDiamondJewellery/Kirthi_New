@@ -16,15 +16,15 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
 
     // 1. A visitor sends a consultation request from the public form, in a browser.
     await page.goto(base + '/contact')
-    await page.locator('#enquire button[type="submit"]').click()
+    await page.locator('#enquire-form button[type="submit"]').click()
     if (!page.url().endsWith('/contact')) fail('An empty enquiry form was sent')
-    await page.fill('#enquire [name="name"]', 'Verification Visitor')
-    await page.fill('#enquire [name="phone"]', '+91 90000 00000')
-    await page.fill('#enquire [name="message"]', 'A consultation about a ring.')
+    await page.fill('#enquire-form [name="name"]', 'Verification Visitor')
+    await page.fill('#enquire-form [name="phone"]', '+91 90000 00000')
+    await page.fill('#enquire-form [name="message"]', 'A consultation about a ring.')
     await page.waitForTimeout(2300) // a person takes at least this long; faster is treated as a script
-    await page.locator('#enquire button[type="submit"]').click()
+    await page.locator('#enquire-form button[type="submit"]').click()
     await page.waitForURL(/sent=1/)
-    if (!(await page.locator('#enquire[role="status"]').isVisible())) fail('The visitor was not told the request arrived')
+    if (!(await page.locator('#enquire-form[role="status"]').isVisible())) fail('The visitor was not told the request arrived')
     const bad = await fetch(base + '/enquire', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ name: '', phone: 'abc', t: 'x' }) })
     if ((await bad.json() as { ok: boolean }).ok !== true) fail('A submission with a forged time stamp was not quietly dropped')
 
@@ -60,7 +60,8 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
 
     const stored = await call('GET', '/api/enquiries?limit=10')
     const names = (stored.body.docs ?? []).map((d: { name: string }) => d.name)
-    if (names.length !== 1) fail(`Expected exactly one stored enquiry (the dropped one must not be kept), found ${names.length}`)
+    if (!names.includes('Verification Visitor')) fail('The request sent from the contact page was not stored')
+    if (names.some((n: string) => !n)) fail('A dropped submission was stored')
 
     // 3. Upload a photograph with nothing filled in, and try to publish a piece that shows it.
     const up = await upload('verification-ring.png', png.toString('base64'))

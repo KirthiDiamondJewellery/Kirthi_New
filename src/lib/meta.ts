@@ -1,22 +1,30 @@
 import type { Metadata } from 'next'
 import { settings, SITE_URL } from './cms'
+import { absoluteUrl, clip, oneLine, safeCanonical } from './text'
 
 /** Search engines may show full snippets and large image and film previews. */
 export const OPEN = { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1, 'max-video-preview': -1, googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1, 'max-video-preview': -1 } } as const
-/** The composed sharing image (see share.png/route.tsx). A page's own sharing photograph will replace it in Phase 4. */
+/** The composed sharing image (see share.png/route.tsx), used when a page has no photograph of its own. */
 const SHARE = { url: '/share.png', width: 1200, height: 630, alt: 'Kirthi Diamond Jewellery' }
 
-type Seo = { title?: string | null; description?: string | null; canonical?: string | null; noindex?: boolean | null } | null | undefined
+type Seo = { title?: string | null; description?: string | null; canonical?: string | null; noindex?: boolean | null; image?: unknown } | null | undefined
+type Fallback = { title: string; description?: string | null; image?: { url: string; alt: string }; type?: 'website' | 'article' | 'product'; published?: string; modified?: string }
 
 /** Title, description, canonical and sharing tags for one address, with defaults from Site settings. */
-export async function pageMeta(path: string, fallback: { title: string; description?: string | null }, seo?: Seo): Promise<Metadata> {
+export async function pageMeta(path: string, fallback: Fallback, seo?: Seo): Promise<Metadata> {
   const s = await settings()
-  const title = seo?.title || fallback.title
-  const description = seo?.description || fallback.description || s.defaultDescription || undefined
-  const url = seo?.canonical || SITE_URL + (path === '/' ? '' : path)
+  const title = clip(oneLine(seo?.title || fallback.title), 110)
+  const description = clip(oneLine(seo?.description || fallback.description || s.defaultDescription), 300) || undefined
+  const self = SITE_URL + (path === '/' ? '' : path)
+  // A canonical is honoured only when it stays on this site.
+  const url = safeCanonical(SITE_URL, seo?.canonical) ?? self
+  const own = seo?.image && typeof seo.image === 'object' && 'url' in seo.image && (seo.image as { url?: string }).url ? { url: (seo.image as { url: string }).url, alt: (seo.image as { alt?: string }).alt ?? title } : fallback.image
+  const image = own ? { url: absoluteUrl(SITE_URL, own.url), alt: own.alt } : SHARE
   return {
     title, description, alternates: { canonical: url, types: { 'application/rss+xml': [{ url: '/journal/feed.xml', title: `The Journal. ${s.name}` }] } }, robots: seo?.noindex ? { index: false, follow: true } : OPEN,
-    openGraph: { title, description, url, siteName: s.name, type: 'website', locale: 'en_IN', images: [SHARE] },
-    twitter: { card: 'summary_large_image', title, description, images: [SHARE] },
+    openGraph: fallback.type === 'article'
+      ? { title, description, url, siteName: s.name, locale: 'en_IN', images: [image], type: 'article', publishedTime: fallback.published, modifiedTime: fallback.modified }
+      : { title, description, url, siteName: s.name, locale: 'en_IN', images: [image], type: 'website' },
+    twitter: { card: 'summary_large_image', title, description, images: [image] },
   }
 }

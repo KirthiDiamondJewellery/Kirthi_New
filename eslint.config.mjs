@@ -7,6 +7,8 @@ const eslintConfig = [
   ...nextTs,
   {
     rules: {
+      // The consultation links are plain anchors on purpose: they work without JavaScript, and with it they open the enquiry sheet instead of leaving the page.
+      '@next/next/no-html-link-for-pages': 'off',
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^(_|ignore)' }],
     },
   },

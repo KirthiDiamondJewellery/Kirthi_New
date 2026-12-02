@@ -19,8 +19,15 @@ export function resolveRedirect(path: string, rules: RedirectRule[]): { to: stri
 }
 
 /** Returns a plain-language reason the rule cannot be saved, or null. Redirects must resolve in one hop. */
-export function redirectProblem(rule: { from: string; to: string; gone?: boolean | null }, existing: RedirectRule[]): string | null {
+export function redirectProblem(rule: { from: string; to: string; gone?: boolean | null }, existing: RedirectRule[], site?: string): string | null {
   const from = normalisePath(rule.from)
+  if (from === '/') return 'The home page cannot be redirected.'
+  if (!rule.gone && /^\/\//.test(rule.to.trim())) return 'To send visitors to another site, write its full address, starting with https://.'
+  if (!rule.gone && site && isExternal(rule.to)) {
+    const base = site.replace(/\/$/, '')
+    // A full address on this site is treated as the path it is.
+    if (rule.to === base || rule.to.startsWith(base + '/')) return redirectProblem({ ...rule, to: rule.to.slice(base.length) || '/' }, existing)
+  }
   if (existing.some((r) => normalisePath(r.from) === from)) return `A redirect from ${from} already exists.`
   if (rule.gone) return null
   if (isExternal(rule.to)) return null

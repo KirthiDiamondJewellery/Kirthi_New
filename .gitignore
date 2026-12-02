@@ -18,3 +18,4 @@ next-env.d.ts
 
 # Working copies used by reviewing agents. Never part of the site.
 .claude/worktrees/
+/documents

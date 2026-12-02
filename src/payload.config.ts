@@ -45,7 +45,6 @@ export default buildConfig({
         return `${site}/preview?path=${encodeURIComponent(target)}`
       },
       collections: ['pieces', 'journal', 'pages', 'policies', 'boutiques'],
-      globals: ['home'],
       breakpoints: [{ name: 'phone', label: 'Phone', width: 390, height: 844 }, { name: 'tablet', label: 'Tablet', width: 820, height: 1180 }, { name: 'desktop', label: 'Desktop', width: 1440, height: 900 }],
     },
     meta: { titleSuffix: ' · Kirthi admin', icons: [{ rel: 'icon', type: 'image/png', url: '/icon.png' }, { rel: 'apple-touch-icon', url: '/apple-icon.png' }] },
@@ -57,15 +56,22 @@ export default buildConfig({
     Media, Documents, content.Enquiries, content.Redirects, Users, content.AuditLog,
   ].map(withHouseRules),
   globals: [Home, Navigation, SiteSettings, Facts, Announcements, BannedVocabulary, Verification].map(withGlobalRules),
+  // Nothing uses GraphQL, so it is switched off rather than left as another door.
+  graphQL: { disable: true },
+  // Scheduled publishing is run by a timed call from the host (see vercel.json), which proves itself with a secret.
+  jobs: { access: { run: ({ req }) => Boolean(req.user) || (Boolean(process.env.CRON_SECRET) && req.headers.get('authorization') === `Bearer ${process.env.CRON_SECRET}`) }, tasks: [] },
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
-  db: postgresAdapter({ pool: { connectionString: process.env.DATABASE_URL || '' } }),
+  // Few connections per instance: on serverless hosting many instances share one database. Use the host's pooled address.
+  db: postgresAdapter({ pool: { connectionString: process.env.DATABASE_URL || '', max: Number(process.env.DATABASE_POOL_MAX || 5) } }),
   sharp,
   // Email goes out only when a mail server is configured; without one, notifications are written to the log.
   ...(process.env.SMTP_HOST ? { email: nodemailerAdapter({ defaultFromAddress: process.env.SMTP_FROM || 'website@kirthidiamonds.com', defaultFromName: 'Kirthi Diamond Jewellery website',
     transportOptions: { host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT || 587), auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } } }) } : {}),
   plugins: [
-    vercelBlobStorage({ enabled: Boolean(process.env.BLOB_READ_WRITE_TOKEN), collections: { media: true, documents: true }, token: process.env.BLOB_READ_WRITE_TOKEN }),
+    vercelBlobStorage({ enabled: Boolean(process.env.BLOB_READ_WRITE_TOKEN), collections: { media: true, documents: true }, token: process.env.BLOB_READ_WRITE_TOKEN,
+      // Large photographs and film go straight from the browser to storage, past the host's request size limit.
+      clientUploads: true }),
   ],
 })

@@ -21,7 +21,7 @@ export const NECKLACE_PARTS = [
 ]
 
 export const Home: GlobalConfig = {
-  slug: 'home', label: 'Home page', admin: { group: 'Pages' }, access: editable, versions: { drafts: true }, hooks: { beforeChange: [globalPublishRules] },
+  slug: 'home', label: 'Home page', admin: { group: 'Pages', description: 'Changes here go live when saved. Earlier versions are kept and can be restored.' }, access: editable, versions: { max: 50 }, hooks: { beforeChange: [globalPublishRules] },
   fields: [{ type: 'tabs', tabs: [
     { label: 'First screen', fields: [
       { name: 'kicker', type: 'text', defaultValue: 'Bespoke diamond house. Kochi and Calicut. Est. 2006' },
@@ -38,7 +38,7 @@ export const Home: GlobalConfig = {
 }
 
 export const Navigation: GlobalConfig = {
-  slug: 'navigation', admin: { group: 'Settings' }, access: editable,
+  slug: 'navigation', admin: { group: 'Settings' }, access: editable, hooks: { beforeChange: [globalPublishRules] },
   fields: [
     { name: 'menu', label: 'Menu', type: 'array', admin: { description: 'The main menu, in order.' }, defaultValue: NECKLACE_PARTS.map(({ label, link }) => ({ label, link })),
       fields: link([{ name: 'description', type: 'text' }, media('featuredMedia', 'Featured image'), { name: 'children', label: 'Links beneath it', type: 'array', fields: link() }]) },
@@ -48,7 +48,7 @@ export const Navigation: GlobalConfig = {
 }
 
 export const SiteSettings: GlobalConfig = {
-  slug: 'site-settings', label: 'Site settings', admin: { group: 'Settings' }, access: { read: anyone, update: isOwner },
+  slug: 'site-settings', label: 'Site settings', admin: { group: 'Settings' }, access: { read: anyone, update: isOwner }, hooks: { beforeChange: [globalPublishRules] },
   fields: [{ type: 'tabs', tabs: [
     { label: 'The house', fields: [
       row({ name: 'name', type: 'text', required: true, defaultValue: 'Kirthi Diamond Jewellery' }, { name: 'shortName', type: 'text', defaultValue: 'Kirthi' }),
@@ -58,7 +58,7 @@ export const SiteSettings: GlobalConfig = {
     ] },
     { label: 'Search defaults', fields: [
       { name: 'defaultTitle', type: 'text', defaultValue: 'Kirthi Diamond Jewellery' }, { name: 'defaultDescription', type: 'textarea' }, media('defaultImage', 'Default sharing image'),
-      { name: 'aiCrawlers', label: 'AI assistants and answer engines may find and quote the site', type: 'checkbox', defaultValue: true, admin: { description: 'ChatGPT, Claude, Perplexity, Gemini, Copilot, Siri, Meta AI and the rest. Turning this off removes the site from their answers.' } },
+      { name: 'aiCrawlers', label: 'AI assistants and answer engines may find and quote the site', type: 'checkbox', defaultValue: true, admin: { description: 'ChatGPT, Claude, Perplexity, Gemini, Copilot, Siri, Meta AI and the rest. Turning this off removes the site from their answers. Google, Bing and other ordinary search engines are not affected.' } },
       { name: 'aiTraining', label: 'AI companies may use the site to train their models', type: 'checkbox', defaultValue: true, admin: { description: 'Separate from the setting above. Turning this off does not remove the site from answers.' } },
     ] },
     { label: 'Analytics and verification', fields: [

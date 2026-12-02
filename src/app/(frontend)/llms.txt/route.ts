@@ -1,4 +1,5 @@
 import { boutiques, cms, facts, navigation, publishedArticles, publishedPieces, settings, SITE_URL } from '@/lib/cms'
+import { oneLine as o } from '@/lib/text'
 
 export const revalidate = 300
 
@@ -31,19 +32,19 @@ export async function GET() {
     L.push('## Boutiques')
     for (const b of shops) {
       const hours = (b.hours ?? []).map((h) => `${h.days.join(', ')} ${h.opens} to ${h.closes}`).join('; ')
-      L.push(`- [${b.name}](${u('/' + b.slug)}): ${b.streetAddress.replace(/\s+/g, ' ')}, ${b.locality}${b.postalCode ? ' ' + b.postalCode : ''}. Phone ${b.phone}.${hours ? ` Open ${hours}.` : ''}`)
+      L.push(`- [${o(b.name)}](${u('/' + b.slug)}): ${o(b.streetAddress)}, ${o(b.locality)}${b.postalCode ? ' ' + b.postalCode : ''}. Phone ${b.phone}.${hours ? ` Open ${hours}.` : ''}`)
     }
     L.push('')
   }
 
-  L.push('## Pages', `- [Home](${SITE_URL})`, `- [The Boutique](${u('/shop')}): pieces to buy or enquire about`, `- [The Journal](${u('/journal')}): articles on diamonds and craft`)
-  for (const d of pages) L.push(`- [${d.title}](${u('/' + d.slug)})${d.introduction ? `: ${d.introduction.replace(/\s+/g, ' ')}` : ''}`)
-  for (const d of policies) L.push(`- [${d.title}](${u('/' + d.slug)})${d.summary ? `: ${d.summary.replace(/\s+/g, ' ')}` : ''}`)
+  L.push('## Pages', `- [Home](${SITE_URL})`, `- [The Boutique](${u('/shop')}): pieces to buy or enquire about`, `- [The Journal](${u('/journal')}): articles on diamonds and craft`, `- [Request a consultation](${u('/contact')}): the form that reaches the boutiques`)
+  for (const d of pages) L.push(`- [${o(d.title)}](${u('/' + d.slug)})${d.introduction ? `: ${o(d.introduction)}` : ''}`)
+  for (const d of policies) L.push(`- [${o(d.title)}](${u('/' + d.slug)})${d.summary ? `: ${o(d.summary)}` : ''}`)
   L.push('')
 
-  if (articles.length) L.push('## The Journal', ...articles.map((a) => `- [${a.title}](${u('/journal/' + a.slug)}): ${a.directAnswer.replace(/\s+/g, ' ')}`), '')
-  if (pieces.length) L.push('## Pieces', ...pieces.map((x) => `- [${x.name}](${u('/shop/' + x.slug)})${x.shortDescription ? `: ${x.shortDescription.replace(/\s+/g, ' ')}` : ''}`), '')
-  if (faqs.length) L.push('## Questions and answers', ...faqs.flatMap((q) => [`### ${q.question}`, q.answer, '']))
+  if (articles.length) L.push('## The Journal', ...articles.map((a) => `- [${o(a.title)}](${u('/journal/' + a.slug)}): ${o(a.directAnswer)}`), '')
+  if (pieces.length) L.push('## Pieces', ...pieces.map((x) => `- [${o(x.name)}](${u('/shop/' + x.slug)})${x.shortDescription ? `: ${o(x.shortDescription)}` : ''}`), '')
+  if (faqs.length) L.push('## Questions and answers', ...faqs.flatMap((q) => [`### ${o(q.question)}`, o(q.answer), '']))
   L.push('## Contact', `- To request a consultation: ${nav.primaryActionLabel ?? 'Request a consultation'} on any page`, ...(s.email ? [`- Email: ${s.email}`] : []), ...(s.whatsapp ? [`- WhatsApp: ${s.whatsapp}`] : []), '')
   return new Response(L.join('\n'), { headers: { 'content-type': 'text/plain; charset=utf-8' } })
 }

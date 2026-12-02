@@ -11,6 +11,10 @@ export const isEditorOrOwner: Access = ({ req }) => ['owner', 'editor'].includes
 /** Visitors see published documents only; staff see drafts too. */
 export const publishedOrStaff: Access = ({ req }) => (req.user ? true : { _status: { equals: 'published' } })
 export const ownerField: FieldAccess = ({ req }) => roleOf(req) === 'owner'
+/** Notes meant for staff. Never sent to a visitor, whatever they ask the API for. */
+export const staffField: FieldAccess = ({ req }) => Boolean(req.user)
+/** Visitors can load only media that is complete and so allowed on the site. */
+export const readyOrStaff: Access = ({ req }) => (req.user ? true : { readyToPublish: { equals: true } })
 
 /** Standard rules for a content type with drafts. Contributors may draft; publishing is checked in publishRules. */
 export const contentAccess = { read: publishedOrStaff, create: isStaff, update: isStaff, delete: isEditorOrOwner, readVersions: isStaff }

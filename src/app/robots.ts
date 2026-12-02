@@ -9,12 +9,14 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
   if (!isLive) return { rules: [{ userAgent: '*', disallow: '/' }] }
   const s = await settings()
   const closed = ['/admin', '/api/']
-  const open = { allow: '/', disallow: closed }
+  // Photographs and film are served from under /api/ and must stay open to image search.
+  const open = { allow: ['/', '/api/media/file/'], disallow: closed }
   return {
     rules: [
       { userAgent: '*', ...open },
       ...AI_AGENTS.map(({ agent, use }) => {
-        const allowed = use === 'training' ? s.aiTraining !== false : s.aiCrawlers !== false
+        // Search engines stay open whatever the AI settings say.
+        const allowed = use === 'engine' ? true : use === 'training' ? s.aiTraining !== false : s.aiCrawlers !== false
         return allowed ? { userAgent: agent, ...open } : { userAgent: agent, disallow: '/' }
       }),
     ],

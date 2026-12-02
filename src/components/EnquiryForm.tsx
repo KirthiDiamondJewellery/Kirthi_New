@@ -3,18 +3,22 @@ import { signTime } from '@/lib/enquiry'
 
 const MESSAGES: Record<string, string> = { name: 'Please give your name.', phone: 'Please check the phone or WhatsApp number.', email: 'Please check the email address.', message: 'Please keep the message shorter.', form: 'Too many requests from this connection. Please call the boutique.' }
 
-/** The consultation request form. It posts to the server and works with JavaScript switched off. */
-export async function EnquiryForm({ page, context, sent, errors = [] }: { page: string; context: string; sent?: boolean; errors?: string[] }) {
+/**
+ * The consultation request form. It posts to the server and works with JavaScript switched off.
+ * On the contact page it carries its own signed time stamp. Inside the enquiry sheet, which sits on pages
+ * built ahead of time, the stamp is fetched when the sheet opens.
+ */
+export async function EnquiryForm({ page, context, sent, errors = [], inSheet }: { page: string; context: string; sent?: boolean; errors?: string[]; inSheet?: boolean }) {
   const shops = await boutiques()
   if (sent)
     return (
-      <div className="empty" id="enquire" role="status">
+      <div className="empty" id="enquire-form" role="status">
         <h2>Your request has reached us.</h2>
-        <p>The boutique will reply during opening hours.</p>
+        <p className="sub">The boutique will reply during opening hours.</p>
       </div>
     )
   return (
-    <form className="form" id="enquire" method="post" action="/enquire">
+    <form className={inSheet ? undefined : 'form'} id={inSheet ? undefined : 'enquire-form'} method="post" action="/enquire">
       {errors.length > 0 && (
         <div className="errors" role="alert">
           <p>Please check the following.</p>
@@ -31,12 +35,13 @@ export async function EnquiryForm({ page, context, sent, errors = [] }: { page: 
           </select>
         </label>
       )}
-      <label><span>What would you like to discuss (optional)</span><textarea name="message" rows={4} maxLength={4000} /></label>
+      <label><span>What would you like to discuss (optional)</span><textarea name="message" rows={inSheet ? 3 : 4} maxLength={4000} /></label>
       {/* Left empty by people; filled by scripts. */}
       <div className="hp" aria-hidden="true"><label>Website<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
-      <input type="hidden" name="t" value={signTime(process.env.PAYLOAD_SECRET || 'dev')} />
-      <input type="hidden" name="page" value={page} />
-      <input type="hidden" name="context" value={context} />
+      <input type="hidden" name="t" defaultValue={inSheet ? '' : signTime(process.env.PAYLOAD_SECRET || 'dev')} />
+      <input type="hidden" name="page" defaultValue={page} />
+      <input type="hidden" name="context" defaultValue={context} />
+      <input type="hidden" name="piece" defaultValue="" />
       <button className="btn primary" type="submit">Send request</button>
     </form>
   )

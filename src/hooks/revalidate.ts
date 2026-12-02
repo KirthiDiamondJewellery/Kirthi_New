@@ -10,7 +10,9 @@ async function refresh() {
   }
 }
 
-export const revalidateOnChange: CollectionAfterChangeHook = async ({ doc, previousDoc }) => {
+export const revalidateOnChange: CollectionAfterChangeHook = async ({ doc, previousDoc, req }) => {
+  // Saving a draft changes nothing a visitor can see, so nothing is refreshed.
+  if (req.query?.draft === 'true' || req.query?.autosave === 'true') return doc
   if (doc._status === undefined || doc._status === 'published' || previousDoc?._status === 'published') await refresh()
   return doc
 }

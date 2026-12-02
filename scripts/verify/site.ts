@@ -31,6 +31,41 @@ async function get(base: string, path: string): Promise<Page> {
   }
 }
 
+/**
+ * Lighthouse on a phone profile, three runs per page, median taken, against the budgets in the brief.
+ * Throttling is applied for real (slow 4G, 4x slower processor). Lighthouse's default instead loads the page
+ * unthrottled and estimates; that estimate is reported beside the measurement whenever it disagrees.
+ */
+export async function lighthouseBudgets(base: string, paths: string[], fail: (m: string) => void, note: (m: string) => void) {
+    const { default: lighthouse } = await import('lighthouse')
+    const { launch } = await import('chrome-launcher')
+    const chrome = await launch({ chromePath: chromium.executablePath(), chromeFlags: ['--headless=new', '--no-sandbox', '--disable-gpu'] })
+    const median = (a: number[]) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)]
+    const budgets = { performance: 90, accessibility: 95, 'best-practices': 95, seo: 100 } as const
+    try {
+      for (const path of paths) {
+        const runs: { scores: Record<string, number>; lcp: number; cls: number; tbt: number }[] = []
+        for (let i = 0; i < 3; i++) {
+          // The slow phone and slow network are really applied while the page loads, rather than estimated afterwards.
+          const r = await lighthouse(base + path, { port: chrome.port, output: 'json', logLevel: 'silent', onlyCategories: Object.keys(budgets), throttlingMethod: 'devtools' })
+          const l = r!.lhr
+          runs.push({ scores: Object.fromEntries(Object.keys(budgets).map((k) => [k, Math.round((l.categories[k].score ?? 0) * 100)])), lcp: l.audits['largest-contentful-paint'].numericValue ?? 0, cls: l.audits['cumulative-layout-shift'].numericValue ?? 0, tbt: l.audits['total-blocking-time'].numericValue ?? 0 })
+        }
+        const m = { ...Object.fromEntries(Object.keys(budgets).map((k) => [k, median(runs.map((r) => r.scores[k]))])), lcp: median(runs.map((r) => r.lcp)), cls: median(runs.map((r) => r.cls)), tbt: median(runs.map((r) => r.tbt)) } as Record<string, number>
+        const est = await lighthouse(base + path, { port: chrome.port, output: 'json', logLevel: 'silent', onlyCategories: ['performance'] })
+        const estimate = est!.lhr.audits['largest-contentful-paint'].numericValue ?? 0
+        if (estimate > 2500) note(`${path}: Lighthouse's own estimate of LCP (its default method, modelled from an unthrottled load over this machine's HTTP/1.1) is ${(estimate / 1000).toFixed(2)}s, over 2.5s. With throttling really applied it is ${(m.lcp / 1000).toFixed(2)}s. To be settled on a real phone against the hosted site.`)
+        note(`${path}: performance ${m.performance}, accessibility ${m.accessibility}, best practices ${m['best-practices']}, SEO ${m.seo}, LCP ${(m.lcp / 1000).toFixed(2)}s, CLS ${m.cls.toFixed(3)}, blocking time ${Math.round(m.tbt)}ms`)
+        for (const [k, min] of Object.entries(budgets)) {
+          // Lighthouse marks down plain-http test servers and noindex on localhost; neither applies to the deployed site.
+          if (m[k] < min) fail(`${path}: ${k} scored ${m[k]}, below ${min}`)
+        }
+        if (m.lcp > 2500) fail(`${path}: LCP ${(m.lcp / 1000).toFixed(2)}s is over 2.5s`)
+        if (m.cls > 0.1) fail(`${path}: CLS ${m.cls.toFixed(3)} is over 0.1`)
+      }
+    } finally { await chrome.kill() }
+}
+
 /** Follows every internal link from the home page. */
 export async function crawl(base: string) {
   const pages = new Map<string, Page>()
@@ -40,7 +75,7 @@ export async function crawl(base: string) {
     if (pages.has(path)) continue
     const p = await get(base, path)
     pages.set(path, p)
-    for (const l of p.links) if (!pages.has(l) && !queue.includes(l) && !l.startsWith('/api') && !l.startsWith('/admin') && !/\.[a-z0-9]{2,5}$/.test(l)) queue.push(l)
+    for (const l of p.links) if (!pages.has(l) && !queue.includes(l) && !l.startsWith('/api') && !l.startsWith('/admin') && l !== '/page-not-found' && !/\.[a-z0-9]{2,5}$/.test(l)) queue.push(l)
   }
   return pages
 }
@@ -91,7 +126,8 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       if (d.status !== 301 || !d.to.startsWith(base + '/shop')) fail(`www should 301 to the bare domain, got ${d.status} ${d.to}`)
     }
     const e = await hop('/shop?product=anything'); if (e.status !== 200) fail(`/shop?product=… should show the Boutique, got ${e.status}`)
-    note('Checked: capitals and trailing slash, unknown address, www host, legacy /shop?product= address.')
+    const f = await hop('/old-page.html'); if (f.status !== 404) fail(`An unknown address ending in .html should return 404, got ${f.status}`)
+    note('Checked: capitals and trailing slash, unknown address, www host, legacy /shop?product= address, an old .html address.')
   })
 
   await check('discoverability', 'Found by search engines and AI assistants: robots, llms.txt, feed, sharing image', async ({ fail, note }) => {
@@ -248,10 +284,34 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
         }
         // The menu opens, shows its links, and closes.
         await page.goto(base + '/', { waitUntil: 'load' })
-        await page.locator('.menu summary').click()
-        if (!(await page.locator('.menu nav a').first().isVisible())) fail(`@${width}: the menu did not open`)
-        await page.locator('.menu summary').click()
-        if (await page.locator('.menu nav a').first().isVisible()) fail(`@${width}: the menu did not close`)
+        await page.waitForTimeout(300)
+        await page.locator('[data-open="menu"]').first().click()
+        await page.waitForTimeout(500)
+        if (!(await page.evaluate(() => (document.getElementById('menu') as HTMLDialogElement).open))) fail(`@${width}: the menu did not open`)
+        if (!(await page.evaluate(() => document.activeElement?.closest('dialog')?.id === 'menu'))) fail(`@${width}: focus did not move into the menu`)
+        for (let i = 0; i < 14; i++) await page.keyboard.press('Tab')
+        if (!(await page.evaluate(() => document.activeElement?.closest('dialog')?.id === 'menu'))) fail(`@${width}: focus escaped the open menu`)
+        await page.keyboard.press('Escape')
+        await page.waitForTimeout(600)
+        if (await page.evaluate(() => (document.getElementById('menu') as HTMLDialogElement).open)) fail(`@${width}: the menu did not close on Escape`)
+        // The enquiry sheet opens from the dock, refuses an empty form, accepts a good one, and closes.
+        await page.locator('.dock [data-open="enquire"]:visible').first().click()
+        await page.waitForTimeout(600)
+        if (!(await page.evaluate(() => (document.getElementById('enquire') as HTMLDialogElement).open))) fail(`@${width}: the enquiry sheet did not open`)
+        else {
+          await page.locator('#enquire button[type="submit"]').click()
+          if (await page.evaluate(() => document.getElementById('enquire')!.dataset.sent !== undefined)) fail(`@${width}: the sheet accepted an empty form`)
+          if (width === 390 || width === 1440) {
+            await page.fill('#enquire [name="name"]', `Sheet at ${width}`)
+            await page.fill('#enquire [name="phone"]', '+91 90000 00000')
+            await page.waitForTimeout(2200)
+            await page.locator('#enquire button[type="submit"]').click()
+            await page.waitForFunction(() => document.getElementById('enquire')!.dataset.sent !== undefined, null, { timeout: 8000 }).catch(() => fail(`@${width}: a good request sent from the sheet was not confirmed`))
+          }
+          await page.keyboard.press('Escape')
+          await page.waitForTimeout(600)
+          if (await page.evaluate(() => (document.getElementById('enquire') as HTMLDialogElement).open)) fail(`@${width}: the enquiry sheet did not close`)
+        }
         await ctx.close()
       }
       // Reading without JavaScript, and with reduced motion.
@@ -267,6 +327,18 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
         }
         await ctx.close()
       }
+      // An unknown address must read properly even with JavaScript off: crawlers and assistants do not run it.
+      {
+        const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, javaScriptEnabled: false })
+        const page = await ctx.newPage()
+        for (const path of ['/no-such-page-here', '/shop/no-such-piece', '/journal/no-such-article']) {
+          const res = await page.goto(base + path)
+          if (res?.status() !== 404) fail(`${path} returned ${res?.status()} instead of 404`)
+          if ((await page.locator('h1').count()) !== 1 || (await page.locator('main').innerText()).trim().length < 20) fail(`${path} is blank without JavaScript`)
+          if (!(await page.locator('html').getAttribute('lang'))) fail(`${path} has no language set without JavaScript`)
+        }
+        await ctx.close()
+      }
       // Keyboard: the first Tab lands on the skip link, and focus is always visible.
       const ctx = await browser.newContext({ viewport: { width: 1024, height: 800 } })
       const page = await ctx.newPage()
@@ -275,7 +347,7 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       if ((await page.evaluate(() => document.activeElement?.className)) !== 'skip') fail('The first Tab does not reach “Skip to content”')
       await ctx.close()
       await browser.close()
-      note(`${n} page loads across ${WIDTHS.length} widths, plus no-JavaScript and reduced-motion passes, the menu at every width, and a keyboard check.`)
+      note(`${n} page loads across ${WIDTHS.length} widths, plus no-JavaScript and reduced-motion passes; the menu (open, focus kept inside, Escape) and the enquiry sheet at every width; and a keyboard check.`)
     })
   }
 
@@ -298,34 +370,30 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
   })
 
   await check('performance', 'Performance: Lighthouse, mobile, three runs per page, median', async ({ fail, note }) => {
-    const { default: lighthouse } = await import('lighthouse')
-    const { launch } = await import('chrome-launcher')
-    const chrome = await launch({ chromePath: chromium.executablePath(), chromeFlags: ['--headless=new', '--no-sandbox', '--disable-gpu'] })
-    const median = (a: number[]) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)]
-    const budgets = { performance: 90, accessibility: 95, 'best-practices': 95, seo: 100 } as const
-    try {
-      for (const path of publicPaths) {
-        const runs: { scores: Record<string, number>; lcp: number; cls: number; tbt: number }[] = []
-        for (let i = 0; i < 3; i++) {
-          const r = await lighthouse(base + path, { port: chrome.port, output: 'json', logLevel: 'silent', onlyCategories: Object.keys(budgets) })
-          const l = r!.lhr
-          runs.push({ scores: Object.fromEntries(Object.keys(budgets).map((k) => [k, Math.round((l.categories[k].score ?? 0) * 100)])), lcp: l.audits['largest-contentful-paint'].numericValue ?? 0, cls: l.audits['cumulative-layout-shift'].numericValue ?? 0, tbt: l.audits['total-blocking-time'].numericValue ?? 0 })
-        }
-        const m = { ...Object.fromEntries(Object.keys(budgets).map((k) => [k, median(runs.map((r) => r.scores[k]))])), lcp: median(runs.map((r) => r.lcp)), cls: median(runs.map((r) => r.cls)), tbt: median(runs.map((r) => r.tbt)) } as Record<string, number>
-        note(`${path}: performance ${m.performance}, accessibility ${m.accessibility}, best practices ${m['best-practices']}, SEO ${m.seo}, LCP ${(m.lcp / 1000).toFixed(2)}s, CLS ${m.cls.toFixed(3)}, blocking time ${Math.round(m.tbt)}ms`)
-        for (const [k, min] of Object.entries(budgets)) {
-          // Lighthouse marks down plain-http test servers and noindex on localhost; neither applies to the deployed site.
-          if (m[k] < min) fail(`${path}: ${k} scored ${m[k]}, below ${min}`)
-        }
-        if (m.lcp > 2500) fail(`${path}: LCP ${(m.lcp / 1000).toFixed(2)}s is over 2.5s`)
-        if (m.cls > 0.1) fail(`${path}: CLS ${m.cls.toFixed(3)} is over 0.1`)
-      }
-    } finally { await chrome.kill() }
+    await lighthouseBudgets(base, publicPaths, fail, note)
     note('INP needs real interaction and is measured in the field after launch; total blocking time is its lab stand-in here.')
   })
 
   if (opts.admin) {
     const admin = opts.admin
+    await check('ai-switches', 'The AI settings never close the site to Google or Bing', async ({ fail, note }) => {
+      const login = (await (await fetch(base + '/api/users/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(admin) })).json()) as { token?: string }
+      const auth = { 'content-type': 'application/json', authorization: `JWT ${login.token}` }
+      const set = (data: unknown) => fetch(base + '/api/globals/site-settings', { method: 'POST', headers: auth, body: JSON.stringify(data) })
+      const group = (robots: string, agent: string) => robots.split(/\n\s*\n/).find((g) => new RegExp(`^User-Agent: ${agent}$`, 'im').test(g)) ?? ''
+      await set({ aiCrawlers: false, aiTraining: false })
+      const off = await until(async () => { const r = await (await fetch(base + '/robots.txt')).text(); return /^Disallow: \/$/m.test(group(r, 'OAI-SearchBot')) ? r : null }, 15000, 500)
+      if (!off) fail('Turning the AI settings off did not close the site to AI agents')
+      else {
+        for (const engine of ['Googlebot', 'Bingbot', 'Applebot', 'DuckDuckBot']) if (/^Disallow: \/$/m.test(group(off, engine))) fail(`Turning the AI settings off closed the site to ${engine}`)
+        if (!/^Disallow: \/$/m.test(group(off, 'GPTBot'))) fail('Turning training off left GPTBot admitted')
+        if (/^Disallow: \/$/m.test(group(off, '\\*'))) fail('Turning the AI settings off closed the site to everyone')
+      }
+      await set({ aiCrawlers: true, aiTraining: true })
+      if (!(await until(async () => !/^Disallow: \/$/m.test(group(await (await fetch(base + '/robots.txt')).text(), 'OAI-SearchBot')), 15000, 500))) fail('Turning the AI settings back on did not reopen the site')
+      note('With both AI settings off: AI agents closed, Google, Bing, Apple and DuckDuckGo still open. Settings restored.')
+    })
+
     await check('boutique', 'The Boutique: empty by default, and one published piece appears everywhere', async ({ fail, note }) => {
       const shop = await get(base, '/shop')
       if (shop.status !== 200) fail(`/shop returned ${shop.status} with no pieces`)

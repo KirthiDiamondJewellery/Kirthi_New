@@ -11,7 +11,8 @@ async function write(req: Parameters<CollectionAfterChangeHook>[0]['req'], entry
 }
 
 export const auditChange: CollectionAfterChangeHook = async ({ doc, operation, collection, req }) => {
-  if (collection.slug === 'audit-log') return doc
+  // Autosaves are not decisions; only deliberate saves are recorded.
+  if (collection.slug === 'audit-log' || req.query?.autosave === 'true') return doc
   const action = operation === 'create' ? 'created' : doc._status === 'published' ? 'published' : 'updated'
   await write(req, { action, area: collection.slug, document: String(doc.id), title: titleOf(doc) })
   return doc

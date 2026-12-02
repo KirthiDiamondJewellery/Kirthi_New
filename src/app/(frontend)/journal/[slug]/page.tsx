@@ -5,12 +5,17 @@ import { bySlug, siteInfo } from '@/lib/cms'
 import { pageMeta } from '@/lib/meta'
 import { blogPosting, breadcrumbList } from '@/lib/structuredData'
 
+// Built on first visit, then kept and refreshed when its content changes. Never worked out afresh for every visitor.
+export const generateStaticParams = async () => []
+
 type Props = { params: Promise<{ slug: string }> }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
   const a = await bySlug('journal', slug)
-  return a ? pageMeta(`/journal/${slug}`, { title: a.title, description: a.summary }, a.seo) : {}
+  if (!a) return {}
+  const cover = typeof a.cover === 'object' && a.cover?.url && !a.cover.mimeType?.startsWith('video/') ? { url: a.cover.url, alt: a.cover.alt ?? a.title } : undefined
+  return pageMeta(`/journal/${slug}`, { title: a.title, description: a.summary, image: cover, type: 'article', published: a.publishedOn ?? a.createdAt, modified: a.updatedOn ?? a.updatedAt }, a.seo)
 }
 
 export default async function ArticlePage({ params }: Props) {

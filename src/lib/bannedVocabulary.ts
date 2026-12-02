@@ -1,18 +1,31 @@
 /** Words the house never uses. The live list is edited in the admin (Banned vocabulary). */
-export const DEFAULT_BANNED = ['concierge', 'private viewing', 'private appointment']
+export const DEFAULT_BANNED = ['concierge', 'private viewing', 'private appointment', 'private consultation']
 
 const SKIP = new Set(['id', '_status', 'createdAt', 'updatedAt', 'slug', 'blockType', 'blockName', 'url', 'filename', 'mimeType', 'email', 'hash', 'salt'])
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /** Returns each banned term present in the text, matched on word boundaries and across any whitespace. */
+/** Undoes the usual disguises: look-alike letters, invisible characters, hyphens, markup and character codes. */
+function plain(text: string): string {
+  return text
+    .replace(/<[^>]*>/g, '')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .normalize('NFKC')
+    .replace(/[\p{Cf}\u00ad]/gu, '')
+    .replace(/[\u2010-\u2015_-]+/g, ' ')
+}
+
 export function findBanned(text: string, list: string[]): string[] {
   const hits: string[] = []
+  text = plain(text)
   for (const raw of list) {
     const term = raw.trim().toLowerCase()
     if (!term) continue
     const pattern = term.split(/\s+/).map(escape).join('\\s+')
-    if (new RegExp(`(?<![\\p{L}\\p{N}])${pattern}(?![\\p{L}\\p{N}])`, 'iu').test(text)) hits.push(term)
+    // A simple plural is the same word.
+    if (new RegExp(`(?<![\\p{L}\\p{N}])${pattern}(?:e?s)?(?![\\p{L}\\p{N}])`, 'iu').test(text)) hits.push(term)
   }
   return hits
 }

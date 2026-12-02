@@ -5,15 +5,16 @@ import { bySlug, siteInfo } from '@/lib/cms'
 import { pageMeta } from '@/lib/meta'
 import { breadcrumbList, jewelryStore } from '@/lib/structuredData'
 
+// Built on first visit, then kept and refreshed when its content changes. Never worked out afresh for every visitor.
+export const generateStaticParams = async () => []
+
 type Props = { params: Promise<{ slug: string[] }> }
 
 async function find(slug: string) {
-  const page = await bySlug('pages', slug)
+  const [page, policy, boutique] = await Promise.all([bySlug('pages', slug), bySlug('policies', slug), bySlug('boutiques', slug)])
   if (page) return { kind: 'page' as const, title: page.title, description: page.introduction, seo: page.seo, doc: page }
-  const policy = await bySlug('policies', slug)
   if (policy) return { kind: 'policy' as const, title: policy.title, description: policy.summary, seo: policy.seo, doc: policy }
-  const boutique = await bySlug('boutiques', slug)
-  if (boutique) return { kind: 'boutique' as const, title: boutique.name, description: `${boutique.streetAddress}, ${boutique.locality}`, seo: boutique.seo, doc: boutique }
+  if (boutique) return { kind: 'boutique' as const, title: boutique.name, description: `${boutique.streetAddress.replace(/\s+/g, ' ')}, ${boutique.locality}`, seo: boutique.seo, doc: boutique }
   return null
 }
 

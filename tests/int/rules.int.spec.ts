@@ -10,8 +10,8 @@ const as = (role: string) => ({ user: users[role] as never, overrideAccess: fals
 
 beforeAll(async () => {
   payload = await getPayload({ config: await config })
-  for (const c of ['audit-log', 'redirects', 'pieces', 'journal', 'bridal-stories', 'authors', 'media', 'documents', 'enquiries', 'users'] as const)
-    await payload.delete({ collection: c, where: { id: { exists: true } } })
+  for (const c of ['audit-log', 'redirects', 'pieces', 'pages', 'policies', 'boutiques', 'journal', 'bridal-stories', 'authors', 'media', 'documents', 'enquiries', 'users'] as const)
+    await payload.delete({ collection: c, where: { id: { exists: true } }, context: { internal: true } })
   for (const role of ['owner', 'editor', 'contributor']) {
     const u = await payload.create({ collection: 'users', data: { email: `${role}@test.invalid`, password: 'test-password-1', role: role as never } })
     users[role] = { ...u, collection: 'users' } as never

@@ -28,6 +28,13 @@ Owner decisions, in the order given. Each entry cites where it was given.
 | 2026-12-02 | All media and sections are optional. Removing any of them rearranges the layout; nothing leaves a gap. | Owner, chat |
 | 2026-12-02 | A desktop layout is added to the preview: the piece centred on the home screen, the consultation button in the header, inner pages on two columns, the menu in two columns, the enquiry form as a side panel. Awaiting the owner's view. | Owner asked, chat |
 | 2026-12-02 | The preview shows each list with several specimen entries (collections, pieces, commissions, bridal stories, people) and the ten real journal titles, with a switch back to the empty state. Specimen entries exist only in the preview; the real Boutique still starts empty and nothing is seeded. | Owner asked, chat |
+| 2026-12-02 | Gate 2 (the owner uploads real photographs and edits a page from his phone) is deferred, not passed: it needs a hosted admin, which needs the owner's Vercel account. The owner asked for the next phase to continue meanwhile. | Owner, chat |
+| 2026-12-02 | Everything in the Boutique can be bought online. Delivery lead time for online orders is 2 weeks. Purchases over Rs 2,00,000 need the buyer's PAN or ID. | Owner, chat |
+| 2026-12-02 | Order terms as recommended: prices include GST; insured courier with signature, cost built into the price; no refund on made-to-order; 7-day return on ready pieces if unworn with certificate. Wording to be confirmed with the accountant. | Owner, chat |
+| 2026-12-02 | A piece's price is worked out from the live gold rate (source named by the owner: keralagold.com), plus the price of its diamonds, its coloured stones and labour, each entered in the admin when the piece is added. | Owner, chat |
+| 2026-12-02 | History, in the owner's words: dealing in diamonds since 1975, formerly cutting diamonds, and 20 years in the jewellery field. This replaces "15+ years". | Owner, chat |
+| 2026-12-02 | "Private consultation" joins the banned words. The working name "The Bench" is dropped. The sepia treatment for The Heritage stays. | Owner, chat |
+| 2026-12-02 | An independent review found two critical and eight high findings in the foundation. All ten are fixed, each with a test that repeats the original exploit. See `docs/review-2026-12-02.md`. | Review |
 
 ## Still open from Gate 0
 

@@ -13,7 +13,7 @@ export default async function HomePage() {
   const parts = (await Promise.all((h.parts ?? []).map(async (p) => ((await isLive(p.link)) ? p : null)))).filter((p) => p !== null)
   return (
     <>
-      <section className="hero wrap">
+      <section className="hero wrap" data-kind="home">
         {h.kicker ? <p className="mono">{h.kicker}</p> : null}
         <h1>{h.headline}</h1>
       </section>

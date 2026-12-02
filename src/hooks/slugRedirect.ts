@@ -28,3 +28,12 @@ export const redirectOnSlugChange =
     else await payload.create({ collection: 'redirects', data: { from, to, permanent: true, note: 'Created automatically when the address changed.' }, req, overrideAccess: true, context: { skipChecks: true } })
     return doc
   }
+
+/** A page published at an address always wins: any old redirect away from that address is removed. */
+export const clearRedirectAt =
+  (pathFor: (slug: string) => string): CollectionAfterChangeHook =>
+  async ({ doc, req }) => {
+    if (doc._status === 'published' && doc.slug) await req.payload.delete({ collection: 'redirects', where: { from: { equals: normalisePath(pathFor(doc.slug)) } }, req, overrideAccess: true })
+    return doc
+  }
+
