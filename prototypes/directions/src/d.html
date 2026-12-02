@@ -18,7 +18,17 @@ h3 { font: 600 20px/1.2 var(--sans); letter-spacing: -0.015em; }
 p { text-wrap: pretty; }
 .cap { font: italic 400 16px/1.4 var(--ital); color: var(--sub); }
 .cap b { font-weight: 400; color: var(--fg); }
-.num { font: italic 300 30px/1 var(--ital); color: var(--sub); }
+/* Chapter numerals: set very large behind the page and carried sideways by the scroll. */
+.ch { overflow: hidden; }
+.num { position: absolute; z-index: 0; right: -10px; top: 8px; font: italic 200 340px/0.8 var(--ital); letter-spacing: -0.04em; color: var(--fg); opacity: 0.13; white-space: nowrap; pointer-events: none; transform: translateX(calc((0.5 - var(--p, 0.5)) * 220px)); will-change: transform; }
+.ch > *:not(.num) { position: relative; z-index: 1; }
+/* Statements are set large enough to cross the edge of the plate below them. */
+h2.statement { font-size: 76px; line-height: 0.86; letter-spacing: -0.055em; margin: 120px 0 -0.42em; z-index: 2 !important; max-width: 5.2em; }
+h2.statement:not(:has(+ figure, + .blank)) { margin-bottom: 0.45em; }
+figure.plate .frame { margin-left: 18%; }
+.ch.sage figure.plate .frame, .ch.ink figure.plate .frame { margin-left: 0; margin-right: 18%; }
+.titles, .blank, .colophon { margin-top: 0.9em; }
+.blank { margin-left: 18%; margin-top: 0; }
 .sub { color: var(--sub); max-width: 30ch; }
 
 /* Plates: inset like a page, with a slow settle as they pass through the screen. */
@@ -127,37 +137,37 @@ dialog.viewer .panel { background: var(--ink); color: var(--chalk); --mark: rgba
       </div>
     </section>
 
-    <section class="ch dusk">
-      <p class="num">I</p>
+    <section class="ch dusk" data-progress>
+      <p class="num" aria-hidden="true">I</p>
       <h2 class="statement" data-reveal>Every stone has a report.</h2>
       <figure class="plate" data-progress><div class="frame"><div class="slot" data-label="Photograph. A diamond beside its grading report. 4:5"></div></div><figcaption><span class="cap"><b>Plate II.</b> The report, and the stone it describes.</span></figcaption></figure>
       <p class="sub body">Every diamond above 0.30 ct carries its own GIA or IGI report. You can read it before you decide.</p>
     </section>
 
-    <section class="ch clay">
-      <p class="num">II</p>
+    <section class="ch clay" data-progress>
+      <p class="num" aria-hidden="true">II</p>
       <h2 class="statement" data-reveal>Drawn for one stone.</h2>
       <figure class="plate" data-progress><div class="frame"><div class="slot" style="--ratio:3/2" data-label="Drawing. The design, dimensioned to the stone. 3:2"></div></div><figcaption><span class="cap"><b>Plate III.</b> The designer's drawing.</span></figcaption></figure>
       <p class="sub body">The design is adapted to the exact dimensions and proportions of the stone selected.</p>
     </section>
 
-    <section class="ch sage">
-      <p class="num">III</p>
+    <section class="ch sage" data-progress>
+      <p class="num" aria-hidden="true">III</p>
       <h2 class="statement" data-reveal>Set under the loupe.</h2>
       <figure class="plate" data-progress><div class="frame"><div class="slot" data-film data-label="Film. Setting a stone under magnification. 4:5"></div></div><figcaption><span class="cap"><b>Plate IV.</b> The setter's bench.</span></figcaption></figure>
       <p class="sub body">Each prong is cut and shaped for the stone it holds. Gold is BIS-hallmarked in 18kt and 22kt.</p>
     </section>
 
-    <section class="ch bone">
-      <p class="num">IV</p>
+    <section class="ch bone" data-progress>
+      <p class="num" aria-hidden="true">IV</p>
       <h2 class="statement" data-reveal>The Boutique.</h2>
       <div class="blank"><p class="cap"><b>Plate V.</b><br>Reserved for the first piece.<br>No pieces are listed yet.</p></div>
       <div class="act"><button class="btn primary" data-open="enquire" data-context="Bespoke consultation">Request a consultation</button></div>
       <p style="margin-top:10px"><a class="link" href="#/piece" data-shared-from>See a specimen piece page<span class="slot" style="display:none"></span></a></p>
     </section>
 
-    <section class="ch ink">
-      <p class="num">V</p>
+    <section class="ch ink" data-progress>
+      <p class="num" aria-hidden="true">V</p>
       <h2 class="statement" data-reveal>The Journal.</h2>
       <ol class="titles">
         <li><a href="#/article"><span class="cap">i</span><b>GIA or IGI: which certificate should you choose?</b></a></li>
@@ -167,8 +177,8 @@ dialog.viewer .panel { background: var(--ink); color: var(--chalk); --mark: rgba
       <p class="note" style="margin-top:16px">Ten articles. All three open the same one in this prototype.</p>
     </section>
 
-    <section class="ch bone">
-      <p class="num">VI</p>
+    <section class="ch bone" data-progress>
+      <p class="num" aria-hidden="true">VI</p>
       <h2 class="statement">Visit.</h2>
       <div class="colophon">
         <div><h3>Kochi</h3><p class="sub">34/572, By Pass Road, Palarivattom<br>Monday to Saturday, 10:00 to 19:00</p><a href="tel:+919847086990">+91 98470 86990</a></div>
@@ -206,8 +216,8 @@ dialog.viewer .panel { background: var(--ink); color: var(--chalk); --mark: rgba
         <div><dt>Price</dt><dd>Shown when the house sets one</dd></div>
       </dl>
     </section>
-    <section class="ch dusk">
-      <p class="num">Certificate</p>
+    <section class="ch dusk" data-progress>
+      <p class="cap">Certificate</p>
       <h2 class="statement">Read the report.</h2>
       <div class="gallery"><div class="gallery-track"><div class="slot" style="--ratio:3/4" data-label="Document. The grading report for this stone. 3:4"></div></div></div>
       <p class="cap" style="margin-top:12px"><b>Laboratory and report number.</b> Tap the report to read it at full size.</p>
@@ -240,7 +250,7 @@ dialog.viewer .panel { background: var(--ink); color: var(--chalk); --mark: rgba
         </tbody></table>
         <p class="note"><sup>1</sup> Figure as published on the current site. A source needs to be cited before this is republished.</p>
       </section>
-      <section class="ch ink">
+      <section class="ch ink" data-progress>
         <h2 class="statement">Bring the question to a consultation.</h2>
         <p class="sub">We can put a GIA report and an IGI report side by side and read them with you.</p>
         <div class="act"><button class="btn primary" data-open="enquire" data-context="About certification">Request a consultation</button></div>

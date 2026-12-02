@@ -231,6 +231,40 @@
     set();
   });
 
+  /* ---------- Colour grade instrument: the GIA D to Z scale as a control ---------- */
+  const GRADES = [['D', 'F', 'Colourless'], ['G', 'J', 'Near colourless'], ['K', 'M', 'Faint'], ['N', 'R', 'Very light'], ['S', 'Z', 'Light']];
+  $$('[data-grade]').forEach((g) => {
+    const range = $('input[type="range"]', g);
+    const set = () => {
+      const i = +range.value;
+      const letter = String.fromCharCode(68 + i);
+      const band = GRADES.find(([a, z]) => letter >= a && letter <= z);
+      $('[data-grade-letter]', g).textContent = letter;
+      $('[data-grade-band]', g).textContent = band[2] + ', ' + band[0] + ' to ' + band[1];
+      range.setAttribute('aria-valuetext', letter + ', ' + band[2]);
+      document.documentElement.style.setProperty('--warm', (i / 22).toFixed(3));
+    };
+    range.addEventListener('input', set);
+    set();
+  });
+  $$('[data-deck] > *').forEach((c, i) => c.style.setProperty('--d', i));
+
+  /* Tilt: a pressed card leans toward the finger. */
+  $$('[data-tilt]').forEach((el) => {
+    if (reduce) return;
+    const move = (e) => {
+      const r = el.getBoundingClientRect();
+      el.style.setProperty('--rx', (((e.clientY - r.top) / r.height - 0.5) * -10).toFixed(2) + 'deg');
+      el.style.setProperty('--ry', (((e.clientX - r.left) / r.width - 0.5) * 12).toFixed(2) + 'deg');
+    };
+    const reset = () => { el.style.setProperty('--rx', '0deg'); el.style.setProperty('--ry', '0deg'); };
+    el.addEventListener('pointerdown', move);
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerleave', reset);
+    el.addEventListener('pointerup', reset);
+    el.addEventListener('pointercancel', reset);
+  });
+
   /* ---------- Toggles ---------- */
   document.addEventListener('change', (e) => {
     const t = e.target.closest('[data-toggle]');
@@ -272,6 +306,10 @@
         const step = Math.min(n - 1, Math.floor(c * n));
         if (el.dataset.step !== String(step)) {
           el.dataset.step = String(step);
+          $$('[data-deck] > *', el).forEach((c, i) => {
+            c.style.setProperty('--d', Math.max(0, i - step));
+            c.toggleAttribute('data-gone', i < step);
+          });
           $$('[data-step-out]', el).forEach((o) => (o.textContent = String(step + 1).padStart(2, '0')));
         }
       }

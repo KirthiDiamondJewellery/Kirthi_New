@@ -16,7 +16,7 @@ for (const k of ['a', 'b', 'c', 'd'].filter((k) => fs.existsSync(path.join(here,
     const seen = new Set();
     for (let n = w.nextNode(); n; n = w.nextNode()) {
       const el = n.parentElement; if (!n.textContent.trim() || seen.has(el) || !el.checkVisibility?.() || el.closest('[hidden], script, style')) continue; seen.add(el);
-      if (el.closest('dialog:not([open])')) continue;
+      if (el.closest('dialog:not([open]), [aria-hidden="true"]')) continue;
       const cs = getComputedStyle(el); const fg = over(parse(cs.color), bgOf(el)); const bg = bgOf(el);
       const [l1, l2] = [lum(fg), lum(bg)].sort((x, y) => y - x); const ratio = (l1 + 0.05) / (l2 + 0.05);
       const size = parseFloat(cs.fontSize); const large = size >= 24 || (size >= 18.66 && +cs.fontWeight >= 700);
@@ -25,7 +25,7 @@ for (const k of ['a', 'b', 'c', 'd'].filter((k) => fs.existsSync(path.join(here,
     return out;
   }, label);
   let found = [];
-  for (const name of ['home', 'piece', 'article']) { await p.evaluate((n) => { location.hash = '#/' + n; }, name); await p.waitForTimeout(900); found.push(...await scan(name)); }
+  for (const name of ['home', 'piece', 'article']) { await p.evaluate((n) => { location.hash = '#/' + n; }, name); await p.waitForTimeout(2600); found.push(...await scan(name)); }
   await p.evaluate(() => { location.hash = '#/home'; }); await p.waitForTimeout(500);
   await p.locator('[data-open="menu"]').first().click(); await p.waitForTimeout(900); found.push(...await scan('menu')); await p.keyboard.press('Escape'); await p.waitForTimeout(600);
   await p.locator('[data-open="enquire"]:visible').first().click(); await p.waitForTimeout(900); found.push(...await scan('sheet'));

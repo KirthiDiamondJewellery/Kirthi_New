@@ -49,8 +49,16 @@ section { padding-block: 56px; }
 .hero .slot { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; --tone: var(--t2); clip-path: inset(calc(var(--p2, 0) * 9%) calc(var(--p2, 0) * 5%) calc(var(--p2, 0) * 4%) round calc(var(--p2, 0) * 28px)); }
 .hero .slot::after { bottom: auto; top: 68px; }
 .hero-text { position: absolute; left: var(--pad); right: var(--pad); bottom: 104px; }
-.hero h1 span { display: block; opacity: 0; transform: translateY(0.4em); animation: rise 800ms cubic-bezier(0.23, 1, 0.32, 1) forwards; animation-delay: calc(var(--i) * 90ms + 120ms); }
+/* The headline arrives as a drawing (outline only), then is filled in. */
+.hero h1 { font-size: 74px; line-height: 0.9; letter-spacing: -0.05em; }
+.hero h1 span { display: block; opacity: 0; transform: translateY(0.4em); color: transparent; -webkit-text-stroke: 1.2px var(--chalk);
+  animation: rise 800ms cubic-bezier(0.23, 1, 0.32, 1) forwards, fill 700ms ease-out forwards; animation-delay: calc(var(--i) * 90ms + 120ms), calc(var(--i) * 260ms + 1000ms); }
+.hero h1 span:last-child { -webkit-text-stroke-color: var(--signal); }
 @keyframes rise { to { opacity: 1; transform: none; } }
+@keyframes fill { to { color: var(--chalk); -webkit-text-stroke-color: transparent; } }
+.hero h1 span:last-child { animation-name: rise, fill-signal; }
+@keyframes fill-signal { to { color: var(--signal); -webkit-text-stroke-color: transparent; } }
+@media (prefers-reduced-motion: reduce) { .hero h1 span { opacity: 1; transform: none; color: var(--chalk); -webkit-text-stroke: 0; } }
 
 /* Five stages: pinned sequence */
 .stages { height: 520vh; padding: 0; position: relative; }
@@ -58,14 +66,18 @@ section { padding-block: 56px; }
 .stage-head { display: flex; justify-content: space-between; align-items: baseline; }
 .stage-no { font: 500 15px/1 var(--mono); }
 .stage-no b { font: 500 44px/0.9 var(--sans); letter-spacing: -0.04em; color: var(--signal); margin-right: 6px; }
-.stack { position: relative; min-height: 0; }
-.stack .slot { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; border-radius: 6px; clip-path: inset(100% 0 0 0); transition: clip-path 700ms cubic-bezier(0.32, 0.72, 0, 1); }
-.stack .slot:nth-child(1) { --tone: var(--t1); clip-path: inset(0); }
-.stack .slot:nth-child(2) { --tone: var(--t2); }
-.stack .slot:nth-child(3) { --tone: var(--t3); }
-.stack .slot:nth-child(4) { --tone: var(--t4); }
+/* A deck of five plates. The top card is the current stage; finished stages are dealt off the bench. */
+.stack { position: relative; min-height: 0; perspective: 900px; margin-top: 34px; }
+.stack .slot { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; border-radius: 10px; border: 1px solid rgba(233, 230, 223, 0.14); box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.25); transform-origin: 50% 100%;
+  transform: translateY(calc(var(--d, 0) * -15px)) scale(calc(1 - var(--d, 0) * 0.055)); z-index: calc(10 - var(--d, 0));
+  filter: brightness(calc(1 - var(--d, 0) * 0.12)); transition: transform 700ms cubic-bezier(0.32, 0.72, 0, 1), filter 500ms ease-out, opacity 300ms ease-out; }
+.stack .slot::after { opacity: calc(1 - var(--d, 0)); transition: opacity 300ms ease-out; }
+.stack .slot[data-gone] { transform: translate(-112%, -6%) rotate(-11deg); z-index: 20; opacity: 0; }
+.stack .slot:nth-child(1) { --tone: var(--t2); }
+.stack .slot:nth-child(2) { --tone: var(--t3); }
+.stack .slot:nth-child(3) { --tone: var(--t4); }
+.stack .slot:nth-child(4) { --tone: var(--t3); }
 .stack .slot:nth-child(5) { --tone: var(--t5); }
-.stages[data-step="1"] .slot:nth-child(-n+2), .stages[data-step="2"] .slot:nth-child(-n+3), .stages[data-step="3"] .slot:nth-child(-n+4), .stages[data-step="4"] .slot:nth-child(-n+5) { clip-path: inset(0); }
 .stage-text { position: relative; min-height: 132px; }
 .stage-text > div { position: absolute; inset: 0 0 auto 0; opacity: 0; transform: translateY(14px); transition: opacity 280ms ease-out, transform 460ms cubic-bezier(0.23, 1, 0.32, 1); }
 .stage-text p { color: var(--sub); margin-top: 6px; max-width: 34ch; font-size: 15.5px; }
@@ -166,7 +178,7 @@ dialog.viewer .panel { background: #0c0f11; color: var(--chalk); --mark: rgba(25
       <div class="slot" data-film data-label="Film. A muted loop from the workshop bench. 9:16" style="--p2:clamp(0, (var(--p) - 0.5) * 2.4, 1)"></div>
       <div class="hero-text">
         <p class="mono">Bespoke diamond house. Kochi and Calicut. Est. 2006</p>
-        <h1 style="margin-top:14px"><span style="--i:0">From drawing</span><span style="--i:1">to diamond.</span></h1>
+        <h1 style="margin-top:14px"><span style="--i:0">From</span><span style="--i:1">drawing to</span><span style="--i:2">diamond.</span></h1>
       </div>
     </section>
 
@@ -182,7 +194,7 @@ dialog.viewer .panel { background: #0c0f11; color: var(--chalk); --mark: rgba(25
           <div class="stage-head"><p class="stage-no"><b data-step-out>01</b>/ 05</p><p class="mono">Our Methodology</p></div>
           <div class="ruler" style="margin-top:12px" aria-hidden="true"></div>
         </div>
-        <div class="stack">
+        <div class="stack" data-deck>
           <div class="slot" data-label="Photograph. Stones laid out beside their reports. Fills the frame"></div>
           <div class="slot" data-label="Drawing. The design, dimensioned to the stone. Fills the frame"></div>
           <div class="slot" data-film data-label="Film. Building the structure at the bench. Fills the frame"></div>
