@@ -22,6 +22,7 @@ Owner decisions, in the order given. Each entry cites where it was given.
 | 2026-12-02 | As many details as possible, including those on Custom Jewellery, are editable from the admin. See `docs/discovery/content-model.md`, additions 5 and 6. | Owner, chat |
 | 2026-12-02 | Pricing basis confirmed: the certified diamonds and the weight of gold, plus making charges. | Owner, chat |
 | 2026-12-02 | Home headline: "Celebrated craftsmanship." | Owner, chat |
+| 2026-12-02 | Two more ways home, without adding to the header: a "Home" line in the menu, and a "Back to the necklace" link at the foot of every page. | Owner, chat |
 
 ## Still open from Gate 0
 
