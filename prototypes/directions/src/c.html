@@ -71,7 +71,7 @@ section { padding-block: 44px; }
 .pn-tiles { position: absolute; inset: 0; transition: opacity 500ms ease-out; }
 /* Each cell of the photograph is two triangular facets. */
 .pn-tiles i { position: absolute; left: calc(var(--c) * 33.3334%); top: calc(var(--r) * 25%); width: 33.5%; height: 25.2%;
-  background-image: url(standins/necklace.webp); background-size: 300% 400%; background-position: calc(var(--c) * 50%) calc(var(--r) * 33.333%);
+  background-image: url(standins/private/necklace.webp); background-size: 300% 400%; background-position: calc(var(--c) * 50%) calc(var(--r) * 33.333%);
   clip-path: polygon(0 0, 100% 0, 0 100%); transition: transform 950ms cubic-bezier(0.32, 0.72, 0, 1), opacity 600ms ease-out; transition-delay: calc((var(--c) + var(--r)) * 30ms); }
 .pn-tiles i.b { clip-path: polygon(100% 0, 100% 100%, 0 100%); }
 .pn-lines { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; clip-path: inset(0 0 100% 0); transition: clip-path 1000ms cubic-bezier(0.32, 0.72, 0, 1), opacity 300ms ease-out; }
@@ -617,6 +617,18 @@ input, select, textarea { background: #fbf7ee; }
 .slot[data-own] { background: var(--deep) !important; }
 .slot[data-own] img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .slot[data-own]::after { content: none; }
+/* The stand-in rendering: a full ring, heaviest at the foot, with its own sketch beside it. */
+.pn[data-state="custom"] .pn-piece { --z: 1.7; --ox: 80%; --oy: 83%; --px: -22%; --py: -18%; }
+.pn[data-state="custom"] .pn-tiles i { opacity: 1; }
+.pn[data-state="custom"] .pn-lines { opacity: 0; }
+.pn[data-state="journal"] .pn-piece { --z: 1.6; --ox: 55%; --oy: 66%; --py: -4%; }
+.pn[data-state="maison"] .pn-piece { --z: 1.7; --ox: 50%; --oy: 8%; --py: 20%; }
+.pn[data-state="brides"] .pn-piece { --z: 0.62; --py: 14%; }
+.hero-home .pn[data-state="maison"] .pn-piece { --z: 1.7; --py: 20%; }
+.pn[data-state="custom"] .pn-piece { --z: 1.45; --px: -18%; --py: -10%; }
+.pn[data-state="journal"] .pn-piece { --z: 1.35; --py: 0%; }
+@media (max-width: 899px) { .hero-home .stage { overflow-y: clip; } }
+@media (min-width: 900px) { .hero-home .stage { width: min(36vw, (100svh - 250px) * 0.909); translate: 3vw 1vh; } }
 /* A zoomed part of the necklace stays inside its own frame and never runs under the page title. */
 .page-head .stage.small { overflow-x: visible; overflow-y: clip; }
 @media (hover: hover) and (pointer: fine) {
@@ -640,9 +652,9 @@ input, select, textarea { background: #fbf7ee; }
     <div class="pn-portrait">Photograph. A Kirthi bride wearing this piece, with her consent</div>
     <p class="pn-years" aria-hidden="true">1975</p>
     <div class="pn-piece">
-      <div class="pn-tiles" role="img" aria-label="Stand-in photograph of a diamond necklace"></div>
-      <img class="pn-lines" src="standins/necklace-lines.webp" alt="" decoding="async">
-      <div class="pn-notes" aria-hidden="true"><span style="--x:53%;--y:82%;--i:0">Stone</span><span style="--x:28%;--y:63%;--i:1">Setting</span><span style="--x:60%;--y:57%;--i:2">Metal</span></div>
+      <div class="pn-tiles" role="img" aria-label="Stand-in: a jeweller's rendering of a diamond necklace, by Crivelli"></div>
+      <img class="pn-lines" src="standins/private/necklace-lines.webp" alt="" decoding="async">
+      <div class="pn-notes" aria-hidden="true"><span style="--x:40%;--y:76%;--i:0">Stone</span><span style="--x:30%;--y:60%;--i:1">Setting</span><span style="--x:16%;--y:36%;--i:2">Metal</span></div>
     </div>
   </div>
 </template>
@@ -670,19 +682,20 @@ input, select, textarea { background: #fbf7ee; }
       </div>
       <div class="stage" data-stage>
         <div class="pn" data-state="whole" data-pn>
-          <a class="pn-dot" href="#/boutique" data-s="boutique" style="--x:22%;--y:66%" aria-label="The parts of the piece: The Boutique"></a>
-          <a class="pn-dot" href="#/custom" data-s="custom" style="--x:80%;--y:64%" aria-label="The drawing behind the piece: Custom Jewellery"></a>
-          <a class="pn-dot" href="#/brides" data-s="brides" style="--x:50%;--y:34%" aria-label="Where the piece is worn: Kirthi Brides"></a>
-          <a class="pn-dot" href="#/methodology" data-s="methodology" style="--x:86%;--y:38%" aria-label="The frame of the piece: Our Methodology"></a>
-          <a class="pn-dot" href="#/heritage" data-s="heritage" style="--x:13%;--y:34%" aria-label="The older side of the chain: The Heritage"></a>
-          <a class="pn-dot" href="#/maison" data-s="maison" style="--x:50%;--y:9%" aria-label="The clasp and its links: The Maison"></a>
-          <a class="pn-dot" href="#/journal" data-s="journal" style="--x:52%;--y:76%" aria-label="The details of the piece: The Journal"></a>
+          <a class="pn-dot" href="#/boutique" data-s="boutique" style="--x:47%;--y:72%" aria-label="The parts of the piece: The Boutique"></a>
+          <a class="pn-dot" href="#/custom" data-s="custom" style="--x:80%;--y:83%" aria-label="The drawing behind the piece: Custom Jewellery"></a>
+          <a class="pn-dot" href="#/brides" data-s="brides" style="--x:50%;--y:39%" aria-label="Where the piece is worn: Kirthi Brides"></a>
+          <a class="pn-dot" href="#/methodology" data-s="methodology" style="--x:89%;--y:30%" aria-label="The frame of the piece: Our Methodology"></a>
+          <a class="pn-dot" href="#/heritage" data-s="heritage" style="--x:9%;--y:43%" aria-label="The older side of the chain: The Heritage"></a>
+          <a class="pn-dot" href="#/maison" data-s="maison" style="--x:50%;--y:8.5%" aria-label="The clasp and its links: The Maison"></a>
+          <a class="pn-dot" href="#/journal" data-s="journal" style="--x:63%;--y:60%" aria-label="The details of the piece: The Journal"></a>
         </div>
       </div>
       <div class="pn-cap">
         <p class="gold-num"><span data-pn-no>00</span> / 07</p>
         <h2 data-pn-title>Choose a part of the necklace.</h2>
         <p class="sub" data-pn-text>Each one opens a different part of the house.</p>
+        <p class="note" style="margin-top:10px">Stand-in: a design rendering by Crivelli, used only to try the idea. A Kirthi piece replaces it.</p>
       </div>
     </section>
 
@@ -875,7 +888,7 @@ input, select, textarea { background: #fbf7ee; }
       </section>
     </article>
   </div>
-  <a class="back-home" href="#/home"><img src="standins/necklace.webp" alt="" width="56" height="56" loading="lazy"><span><b>Back to the necklace</b><span>Choose another part of the house.</span></span></a>
+  <a class="back-home" href="#/home"><img src="standins/private/necklace.webp" alt="" width="56" height="56" loading="lazy"><span><b>Back to the necklace</b><span>Choose another part of the house.</span></span></a>
 </main>
 
 <div class="dock">

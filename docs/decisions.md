@@ -53,6 +53,7 @@ Owner decisions, in the order given. Each entry cites where it was given.
 | 2026-12-02 | A home screen built on the photograph of the diamond choker was tried in the preview and rejected by the owner: it does not work well, and the parts of the necklace are not carried into the page that opens. It is removed. The take-apart necklace stays as the home screen; it needs one of the house's necklaces photographed alone to replace the stock picture. | Owner, chat |
 | 2026-12-02 | No face on the home screen. The home screen tells the story through jewellery itself: one necklace, or several articles of jewellery. | Owner, chat |
 | 2026-12-02 | The home screen stays with the one necklace, taken apart. The owner will share more photographs; one of the house's necklaces, alone and face-on, replaces the stock picture. | Owner, chat |
+| 2026-12-02 | The owner supplies a jeweller's rendering of a diamond necklace (by Crivelli) as the stand-in for the home screen. It is fitted to all seven states in the preview. It is another house's design: preview only, credited on screen, never on the real site. What it shows is the kind of picture wanted: a rendering of a Kirthi necklace on card, part finished and part drawn. | Owner, chat |
 
 ## Still open from Gate 0
 

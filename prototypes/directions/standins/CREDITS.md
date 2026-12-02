@@ -23,3 +23,5 @@ Ten photographs from the house's own public Instagram page (@kirthidiamonds), po
 ## private/ (not in the repository)
 
 Twelve studio photographs of rings supplied by the owner on 2 December 2026 (Canon EOS R5 originals, 5464 by 8192), reduced to 1400 pixels for the preview. They are kept out of the repository while it is public; the preview is built with them from a local copy. Photographer's name still to be recorded.
+
+Also in private/: `necklace.webp` and `necklace-lines.webp`, cut from a design rendering of a diamond necklace by Crivelli (marked "the design is the exclusive property of Crivelli"), supplied by the owner on 2 December 2026 as a stand-in for the home screen. It is another jeweller's design. It is used only to try the idea in the preview, is credited on the screen, is not in the repository, and must never be published on the real site.
