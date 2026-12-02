@@ -15,3 +15,7 @@ All are from Wikimedia Commons under open licences. Each was resized to 1000 px 
 | `cutting-silver.jpg` | Cutting silver.JPG | Mauro Cateb | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Cutting_silver.JPG |
 | `handmade-gold-necklace.jpg` | Handmade Gold Necklace.jpg | Jlamirande | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Handmade_Gold_Necklace.jpg |
 | `diamond-ring-by-stephend9.jpg` | Diamond ring by stephend9.jpg | Stephen Durham from Pine Bluff, AR, USA | CC BY 2.0 | https://commons.wikimedia.org/wiki/File:Diamond_ring_by_stephend9.jpg |
+
+## kirthi/
+
+Ten photographs from the house's own public Instagram page (@kirthidiamonds), posts dated 1 September to 21 November 2026, saved at the 480 by 640 size Instagram shows without signing in. Used in the preview only, to judge the look against the house's real photography. The real site needs the original files, the photographer's name, and the models' consent on record before any of them is published.
