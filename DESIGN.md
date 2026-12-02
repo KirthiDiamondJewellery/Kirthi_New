@@ -93,6 +93,18 @@ components:
 
 # Design System: Kirthi Diamond Jewellery
 
+> **Superseded in part, 2026-12-02.** After the owner supplied the logo's Illustrator file and asked for the preview to be redone from it, the Atelier was redrawn. The colours, shapes and components below this note describe the earlier dark version and are out of date. The current source of truth is `prototypes/directions/src/b.html`. What changed:
+>
+> - **Ground:** the warm stone of the logo file's own artboard (`#dfdfd6`, lit to `#f2f2ea` at the centre), not graphite.
+> - **Accent:** the ribbon's golds, sampled from the logo (`#97672c`, `#bf934c`, `#deaf5e`, `#e6b863`), used as a gradient for the primary action, the scroll thread and the ribbon line. Small gold text uses `#73501f` for contrast. The red-orange signal is gone.
+> - **Secondary:** the diamond's ice blue-greys (`#deeef3`, `#b9ccd2`, `#99acb4`, `#60747d`) and a deep slate (`#1b262d`) for text, the menu and the panels that hold photographs.
+> - **Shapes:** facets. An emerald-cut octagon holds the piece; media and cards have one cut corner; markers are small diamonds.
+> - **The ribbon:** a gold line that draws itself around the stage, behind it at the top and in front at the foot, as the logo's ribbon wraps its diamond.
+> - **Navigation:** one piece is the way into the house. Each of six parts of it transforms the same photograph and opens a page.
+> - **Logo:** placed directly on the ground, extracted from the Illustrator file without redrawing (`prototypes/directions/assets/logo-from-ai.py`).
+>
+> This file will be rewritten in full by `/impeccable document` once the first real templates exist.
+
 Chosen by the owner at Gate 1 on 2026-12-02: direction B, "The atelier". This file records the direction as prototyped in `prototypes/directions/src/b.html`. It is provisional until the first real templates exist; re-run `/impeccable document` then.
 
 ## Overview

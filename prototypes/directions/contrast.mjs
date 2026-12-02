@@ -25,7 +25,7 @@ for (const k of ['a', 'b', 'c', 'd'].filter((k) => fs.existsSync(path.join(here,
     return out;
   }, label);
   let found = [];
-  for (const name of ['home', 'piece', 'article']) { await p.evaluate((n) => { location.hash = '#/' + n; }, name); await p.waitForTimeout(2600); found.push(...await scan(name)); }
+  for (const name of ['home', 'boutique', 'brides', 'methodology', 'heritage', 'maison', 'journal', 'piece', 'article']) { await p.evaluate((n) => { location.hash = '#/' + n; }, name); await p.waitForTimeout(2600); found.push(...await scan(name)); }
   await p.evaluate(() => { location.hash = '#/home'; }); await p.waitForTimeout(500);
   await p.locator('[data-open="menu"]').first().click(); await p.waitForTimeout(900); found.push(...await scan('menu')); await p.keyboard.press('Escape'); await p.waitForTimeout(600);
   await p.locator('[data-open="enquire"]:visible').first().click(); await p.waitForTimeout(900); found.push(...await scan('sheet'));

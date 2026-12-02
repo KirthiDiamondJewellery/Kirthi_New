@@ -1,334 +1,331 @@
-<!-- Direction B. The atelier. Axis: the making as the story. Dark bench, scroll-driven sequences, light for reading. -->
+<!-- The atelier, redrawn from the logo. Stone ground (the logo file's own), the ribbon as a gold line that
+     wraps and leads, the diamond's facets as the shape language, and one piece as the way into the house. -->
 <style>
 :root {
-  --ground: #14181b; --chalk: #e9e6df; --mute: #9ba3a8; --line: rgba(233, 230, 223, 0.16); --signal: #e8643c; --lift: #1d2327;
-  --t1: #232a2f; --t2: #2e373d; --t3: #3a454c; --t4: #4a565e; --t5: #5c6972;
+  --stone: #dfdfd6; --stone-lit: #f2f2ea; --stone-deep: #cdcdc4;
+  --deep: #1b262d; --deep-2: #24323b; --deep-3: #31434e;
+  --ice-1: #deeef3; --ice-2: #b9ccd2; --ice-3: #99acb4; --ice-4: #60747d;
+  --gold-1: #e6b863; --gold-2: #deaf5e; --gold-3: #bf934c; --gold-4: #97672c; --gold-5: #73501f;
+  --ink: var(--deep); --mute: #46555d; --rule: rgba(27, 38, 45, 0.18);
   --sans: "Bricolage Grotesque", system-ui, sans-serif; --mono: "DM Mono", ui-monospace, monospace;
-  --pad: 20px; --focus: var(--signal); --slot-font: 12px/1.35 var(--mono); --slot-ink: rgba(233, 230, 223, 0.62); --scrim: rgba(8, 10, 11, 0.6);
-  --bg: var(--ground); --fg: var(--chalk); --sub: var(--mute); --rule: var(--line);
+  --pad: 20px; --focus: var(--deep); --slot-font: 12px/1.35 var(--mono); --slot-ink: rgba(222, 238, 243, 0.8); --scrim: rgba(27, 38, 45, 0.55);
+  --gold: linear-gradient(100deg, var(--gold-4), var(--gold-1) 38%, var(--gold-3) 62%, var(--gold-1));
+  /* Facet shapes, taken from the diamond: an emerald-cut octagon and a single cut corner. */
+  --octagon: polygon(15% 0, 85% 0, 100% 12%, 100% 88%, 85% 100%, 15% 100%, 0 88%, 0 12%);
+  --cut: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 0 100%);
 }
-[data-view="article"] { --bg: #eceae4; --fg: #15191c; --sub: #5a6268; --rule: rgba(21, 25, 28, 0.16); --signal: #a93612; }
-[data-view="article"] .btn.primary { color: #fff; }
-html { background: var(--bg); transition: background-color 300ms ease-out; }
-body { background: var(--bg); color: var(--fg); font: 400 16.5px/1.5 var(--sans); padding-bottom: 84px; transition: background-color 300ms ease-out, color 300ms ease-out; }
-.mono { font: 400 12.5px/1.4 var(--mono); letter-spacing: 0.01em; text-transform: uppercase; color: var(--sub); }
-.sig { color: var(--signal); }
-h1 { font: 500 52px/0.96 var(--sans); letter-spacing: -0.035em; text-wrap: balance; }
-h2 { font: 500 32px/1.02 var(--sans); letter-spacing: -0.028em; text-wrap: balance; }
+html { background: var(--stone); }
+body { color: var(--ink); font: 400 16.5px/1.5 var(--sans); padding-bottom: 96px; background: radial-gradient(130% 70vh at 50% 34vh, var(--stone-lit), var(--stone) 58%, var(--stone-deep)) fixed, var(--stone); }
+.mono { font: 400 12.5px/1.4 var(--mono); letter-spacing: 0.01em; text-transform: uppercase; color: var(--mute); }
+h1 { font: 500 44px/0.94 var(--sans); letter-spacing: -0.04em; text-wrap: balance; }
+h2 { font: 500 30px/1.02 var(--sans); letter-spacing: -0.03em; text-wrap: balance; }
 h3 { font: 500 19px/1.2 var(--sans); letter-spacing: -0.012em; }
 p { text-wrap: pretty; }
 .wrap { padding-inline: var(--pad); }
-section { padding-block: 56px; }
-.sub { color: var(--sub); max-width: 34ch; }
+section { padding-block: 44px; }
+.sub { color: var(--mute); max-width: 34ch; }
+.note { font-size: 14px; color: var(--mute); }
+.gold-num { font: 500 15px/1 var(--mono); color: var(--gold-5); }
+.gold-num b { font: 500 46px/0.9 var(--sans); letter-spacing: -0.04em; margin-right: 6px; color: var(--gold-4); }
+.link { display: inline-flex; align-items: center; min-height: 44px; font-weight: 500; background: var(--gold) 0 calc(100% - 9px) / 100% 2px no-repeat; }
 
-/* Bars */
-.bar.top { position: fixed; inset: 0 0 auto 0; z-index: 10; height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 var(--pad); transition: background-color 200ms ease-out; }
-[data-scrolled] .bar.top, [data-view="article"] .bar.top, [data-view="piece"] .bar.top { background: color-mix(in srgb, var(--bg) 90%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
-.short { display: none; }
-[data-view="piece"] .dock .long { display: none; }
-[data-view="piece"] .dock .short { display: inline; }
-.wordmark { font: 500 16px/1 var(--sans); letter-spacing: -0.015em; padding: 6px 0; display: inline-flex; align-items: center; gap: 10px; }
-/* The logo as supplied, unaltered, on a white disc. A vector file will let it sit directly on the ground. */
-.mark { flex: none; width: 40px; height: 40px; border-radius: 50%; background: #fff; display: grid; place-items: center; overflow: hidden; }
-.mark img { height: 30px; width: auto; }
-dialog.menu .mark { width: 52px; height: 52px; }
-dialog.menu .mark img { height: 40px; }
+/* Header: the logo sits directly on the stone. */
+.bar.top { position: fixed; inset: 0 0 auto 0; z-index: 10; height: 60px; display: flex; align-items: center; justify-content: space-between; padding: 0 var(--pad); transition: background-color 200ms ease-out; }
+[data-scrolled] .bar.top { background: color-mix(in srgb, var(--stone) 88%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.wordmark { display: inline-flex; align-items: center; gap: 10px; font: 500 16px/1 var(--sans); letter-spacing: -0.015em; min-height: 44px; }
+.mark { height: 42px; width: auto; }
 .menu-btn { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: flex-end; gap: 10px; font: 400 12.5px/1 var(--mono); text-transform: uppercase; }
 .menu-btn i { display: block; width: 22px; height: 8px; border-top: 1.5px solid; border-bottom: 1.5px solid; transition: height 200ms cubic-bezier(0.23, 1, 0.32, 1); }
 .menu-btn:active i { height: 2px; }
-.dock { position: fixed; z-index: 10; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; gap: 8px; padding: 8px; border-radius: 18px; background: color-mix(in srgb, var(--lift) 86%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1px solid var(--line); }
-[data-view="article"] .dock { background: rgba(21, 25, 28, 0.92); color: #e9e6df; }
-.btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--line); font: 500 15px/1 var(--sans); letter-spacing: -0.01em; transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease-out; }
-.btn.primary { background: var(--signal); border-color: var(--signal); color: #14181b; }
+.thread { position: fixed; z-index: 11; inset: 0 0 auto 0; height: 3px; background: var(--gold); transform: scaleX(var(--page, 0)); transform-origin: left; }
+
+/* Dock */
+.dock { position: fixed; z-index: 10; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; gap: 8px; padding: 8px; background: rgba(27, 38, 45, 0.95); clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px)); }
+.btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 16px; border: 1px solid rgba(27, 38, 45, 0.4); font: 500 15px/1 var(--sans); letter-spacing: -0.01em; transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease-out; }
+.btn.primary { background: var(--gold); border-color: transparent; color: var(--deep); }
+.dock .btn:not(.primary) { color: var(--ice-1); border-color: rgba(222, 238, 243, 0.3); }
 .btn:active { transform: scale(0.97); }
-@media (hover: hover) { .btn:not(.primary):hover { background: rgba(233, 230, 223, 0.08); } }
-[data-only="piece"] { display: none; }
+[data-only] { display: none; }
 [data-view="piece"] [data-only="piece"] { display: inline-flex; }
-.progress { position: fixed; z-index: 11; inset: 0 0 auto 0; height: 2px; background: var(--signal); transform: scaleX(var(--page, 0)); transform-origin: left; }
+.short { display: none; }
+[data-view="piece"] .dock .long { display: none; }
+[data-view="piece"] .dock .short { display: inline; }
 
-/* Ruler: measurement ticks, a bench motif used as interface, not as imagery. */
-.ruler { height: 14px; background: repeating-linear-gradient(90deg, var(--rule) 0 1px, transparent 1px 8px), repeating-linear-gradient(90deg, var(--fg) 0 1px, transparent 1px 40px); background-size: auto 6px, auto 14px; background-repeat: repeat-x; background-position: calc(var(--p, 0) * -160px) 100%, calc(var(--p, 0) * -160px) 100%; opacity: 0.7; }
+/* Media: a dark facet holding a photograph. */
+.slot { --tone: var(--deep-2); clip-path: var(--cut); }
+.slot[data-standin] img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: saturate(0.7) contrast(1.05) brightness(0.9); }
+.slot[data-standin]::after, .slot::after { z-index: 1; left: 10px; right: auto; bottom: 10px; max-width: calc(100% - 20px); padding: 4px 8px; background: rgba(27, 38, 45, 0.78); color: var(--ice-1); }
+.slot[data-film]::before { z-index: 1; border-left-color: var(--ice-1); }
 
-/* Stand-in photographs (reference only, see standins/CREDITS.md). One grade over all of them so
-   pictures from different sources sit together on the dark ground. */
-.slot[data-standin] img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: saturate(0.62) contrast(1.06) brightness(0.84) sepia(0.12); }
-.slot[data-standin]::after { z-index: 1; left: 10px; right: auto; bottom: 10px; max-width: calc(100% - 20px); padding: 4px 8px; border-radius: 4px; background: rgba(12, 15, 17, 0.72); color: #e9e6df; }
-.slot[data-standin][data-film]::before { z-index: 1; border-left-color: #e9e6df; }
-.hero .slot[data-standin]::after { top: 68px; bottom: auto; }
-.hero .slot[data-standin]::before { content: ""; position: absolute; inset: 0; z-index: 1; border: 0; width: auto; height: auto; background: linear-gradient(to top, rgba(20, 24, 27, 0.94) 6%, rgba(20, 24, 27, 0.35) 46%, rgba(20, 24, 27, 0.5)); }
+/* ---------- The piece ---------- */
+.stage { position: relative; margin: 0 var(--pad); height: clamp(310px, 47svh, 560px); }
+.stage-facet { position: absolute; inset: 0; clip-path: var(--octagon); background: radial-gradient(90% 70% at 50% 40%, var(--deep-3), var(--deep) 70%); }
+.ribbon { position: absolute; inset: -18px -30px; width: calc(100% + 60px); height: calc(100% + 36px); pointer-events: none; overflow: visible; }
+.ribbon path { fill: none; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1500ms cubic-bezier(0.32, 0.72, 0, 1) forwards; animation-delay: calc(var(--i, 0) * 220ms + 150ms); }
+.ribbon.back { z-index: 0; } .ribbon.front { z-index: 3; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+.pn { position: absolute; inset: 0; z-index: 1; overflow: hidden; clip-path: var(--octagon); touch-action: pan-y; background: radial-gradient(90% 70% at 50% 40%, var(--deep-3), var(--deep) 70%); }
+.pn-piece { position: absolute; top: 3%; bottom: 3%; left: 50%; aspect-ratio: 900 / 1206; translate: -50% 0; mix-blend-mode: screen; --z: 1;
+  transform: translate(var(--px, 0), var(--py, 0)) scale(var(--z)); transform-origin: var(--ox, 50%) var(--oy, 50%);
+  transition: transform 900ms cubic-bezier(0.32, 0.72, 0, 1), filter 900ms ease-out; will-change: transform; }
+.pn-tiles { position: absolute; inset: 0; transition: opacity 500ms ease-out; }
+/* Each cell of the photograph is two triangular facets. */
+.pn-tiles i { position: absolute; left: calc(var(--c) * 33.3334%); top: calc(var(--r) * 25%); width: 33.5%; height: 25.2%;
+  background-image: url(standins/necklace.jpg); background-size: 300% 400%; background-position: calc(var(--c) * 50%) calc(var(--r) * 33.333%);
+  clip-path: polygon(0 0, 100% 0, 0 100%); transition: transform 950ms cubic-bezier(0.32, 0.72, 0, 1); transition-delay: calc((var(--c) + var(--r)) * 30ms); }
+.pn-tiles i.b { clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+.pn-lines { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; clip-path: inset(0 0 100% 0); transition: clip-path 1000ms cubic-bezier(0.32, 0.72, 0, 1), opacity 300ms ease-out; }
+.pn-notes span { position: absolute; left: var(--x); top: var(--y); font: 400 11px/1 var(--mono); text-transform: uppercase; color: var(--ice-1); white-space: nowrap; margin-left: 46px; padding: 4px 6px; background: rgba(27, 38, 45, 0.85); opacity: 0; transform: translateX(-8px); transition: opacity 300ms ease-out, transform 500ms cubic-bezier(0.23, 1, 0.32, 1); transition-delay: calc(var(--i) * 110ms); }
+.pn-notes span::before { content: ""; position: absolute; left: -46px; top: 50%; width: 44px; height: 1px; background: var(--gold-1); }
+.pn-notes span::after { content: ""; position: absolute; left: -49px; top: 50%; width: 7px; height: 7px; margin-top: -3px; border-radius: 50%; background: var(--gold-1); }
+.pn-portrait { position: absolute; inset: 6% 20% 0; border-radius: 140px 140px 0 0; background: var(--deep-3); opacity: 0; transform: translateY(14px); transition: opacity 500ms ease-out, transform 800ms cubic-bezier(0.23, 1, 0.32, 1); display: grid; place-items: start center; padding: 18% 14px 0; text-align: center; font: 12px/1.35 var(--mono); color: var(--ice-2); }
+.pn-years { position: absolute; left: 9%; bottom: 3%; font: 500 84px/0.8 var(--sans); letter-spacing: -0.06em; color: transparent; -webkit-text-stroke: 1px var(--gold-2); opacity: 0; transform: translateY(20px); transition: opacity 500ms ease-out, transform 800ms cubic-bezier(0.23, 1, 0.32, 1); }
+.pn-grain { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 800ms ease-out; background: radial-gradient(ellipse at 50% 45%, transparent 40%, rgba(27, 38, 45, 0.9) 100%); }
 
-/* Hero */
-.hero { position: relative; height: 100svh; padding: 0; }
-.hero .slot { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; --tone: var(--t2); clip-path: inset(calc(var(--p2, 0) * 9%) calc(var(--p2, 0) * 5%) calc(var(--p2, 0) * 4%) round calc(var(--p2, 0) * 28px)); }
-.hero .slot::after { bottom: auto; top: 68px; }
-.hero-text { position: absolute; left: var(--pad); right: var(--pad); bottom: 104px; }
-/* The headline arrives as a drawing (outline only), then is filled in. */
-.hero h1 { font-size: 74px; line-height: 0.9; letter-spacing: -0.05em; }
-.hero h1 span { display: block; opacity: 0; transform: translateY(0.4em); color: transparent; -webkit-text-stroke: 1.2px var(--chalk);
-  animation: rise 800ms cubic-bezier(0.23, 1, 0.32, 1) forwards, fill 700ms ease-out forwards; animation-delay: calc(var(--i) * 90ms + 120ms), calc(var(--i) * 260ms + 1000ms); }
-.hero h1 span:last-child { -webkit-text-stroke-color: var(--signal); }
-@keyframes rise { to { opacity: 1; transform: none; } }
-@keyframes fill { to { color: var(--chalk); -webkit-text-stroke-color: transparent; } }
-.hero h1 span:last-child { animation-name: rise, fill-signal; }
-@keyframes fill-signal { to { color: var(--signal); -webkit-text-stroke-color: transparent; } }
-@media (prefers-reduced-motion: reduce) { .hero h1 span { opacity: 1; transform: none; color: var(--chalk); -webkit-text-stroke: 0; } }
+.pn-dot { position: absolute; left: var(--x); top: var(--y); width: 44px; height: 44px; margin: -22px; border-radius: 50%; display: grid; place-items: center; scale: calc(1 / var(--z, 1)); transition: opacity 300ms ease-out; }
+.pn-dot::before { content: ""; width: 12px; height: 12px; rotate: 45deg; background: var(--gold-1); box-shadow: 0 0 0 5px rgba(230, 184, 99, 0.3); transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 220ms ease-out; }
+.pn-dot:active::before, .pn-dot[aria-pressed="true"]::before { transform: scale(1.4); box-shadow: 0 0 0 9px rgba(230, 184, 99, 0.3); }
+@media (hover: hover) { .pn-dot:hover::before { transform: scale(1.4); } }
+.pn:not([data-state="whole"]) .pn-dot[aria-pressed="false"] { opacity: 0.35; }
 
-/* Five stages: pinned sequence */
+.pn[data-state="methodology"] .pn-tiles { opacity: 0.1; }
+.pn[data-state="methodology"] .pn-lines { opacity: 1; clip-path: inset(0); }
+.pn[data-state="brides"] .pn-portrait { opacity: 1; transform: none; }
+.pn[data-state="brides"] .pn-piece { --z: 0.46; --py: 20%; }
+.pn[data-state="heritage"] .pn-piece { filter: sepia(0.95) saturate(0.8) contrast(1.12) brightness(1.08); --z: 0.9; --py: -4%; }
+.pn[data-state="heritage"] .pn-grain, .pn[data-state="heritage"] .pn-years { opacity: 1; transform: none; }
+.pn[data-state="maison"] .pn-piece { --z: 2.7; --ox: 50%; --oy: 9%; --py: 34%; }
+.pn[data-state="boutique"] .pn-piece { --z: 0.86; }
+.pn[data-state="boutique"] .pn-tiles i { transform: translate(calc((var(--c) - 1) * 12px - 4px), calc((var(--r) - 1.5) * 12px - 4px)) rotate(calc((var(--c) - 1) * (var(--r) - 1.5) * 3deg)); }
+.pn[data-state="boutique"] .pn-tiles i.b { transform: translate(calc((var(--c) - 1) * 12px + 5px), calc((var(--r) - 1.5) * 12px + 5px)) rotate(calc((var(--c) - 1) * (var(--r) - 1.5) * -2deg)); }
+.pn[data-state="journal"] .pn-piece { --z: 1.5; --ox: 50%; --oy: 74%; --py: -6%; }
+.pn[data-state="journal"] .pn-notes span { opacity: 1; transform: none; }
+.stage.small { height: 300px; }
+.stage.small .ribbon path { animation-duration: 1100ms; }
+
+.pn-cap { padding: 14px var(--pad) 0; min-height: 118px; }
+.pn-cap h2 { margin-top: 6px; }
+.pn-cap .sub { margin-top: 6px; font-size: 15.5px; }
+.pn-rail { display: flex; gap: 8px; overflow-x: auto; padding: 14px var(--pad) 2px; scrollbar-width: none; }
+.pn-rail::-webkit-scrollbar { display: none; }
+.pn-rail a { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--rule); font: 500 14px/1 var(--sans); clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%); transition: background-color 160ms ease-out, color 160ms ease-out; }
+.pn-rail a[aria-current="true"] { background: var(--deep); color: var(--stone-lit); }
+.hero-home { padding: 66px 0 22px; }
+.hero-home h1 { margin: 8px 0 12px; font-size: 38px; }
+.page-head { padding: 76px 0 18px; }
+.page-head h1 { margin: 8px 0 0; }
+.back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+
+/* Blocks */
+.rows > * { display: grid; grid-template-columns: 44px 1fr; gap: 6px 10px; padding: 16px 0; border-top: 1px solid var(--rule); }
+.rows .n { font: 500 13px/1.9 var(--mono); color: var(--gold-5); }
+.rows p { color: var(--mute); font-size: 15.5px; margin-top: 2px; }
+.empty { border: 1px solid var(--rule); padding: 26px 20px; display: grid; gap: 12px; justify-items: start; background: rgba(242, 242, 234, 0.6); clip-path: var(--cut); }
+.empty .btn { flex: none; }
+.places { display: grid; gap: 12px; }
+.place { border: 1px solid var(--rule); padding: 18px; display: grid; gap: 4px; background: rgba(242, 242, 234, 0.5); clip-path: var(--cut); }
+.place a { display: inline-flex; min-height: 44px; align-items: center; font-weight: 500; }
+.people { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px; }
+.people .slot { --ratio: 4 / 5; }
+.years li { display: grid; grid-template-columns: 1fr; gap: 6px; padding: 26px 0; border-top: 1px solid var(--rule); }
+.years b { font: 500 72px/0.86 var(--sans); letter-spacing: -0.055em; background: var(--gold); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.card { display: grid; gap: 10px; padding: 16px 0; border-top: 1px solid var(--rule); grid-template-columns: 96px 1fr; align-items: center; }
+.card .slot { --ratio: 1; }
+.card .slot::after { content: none; }
+.foot { text-align: center; padding-block: 56px 28px; }
+.foot img { height: 150px; width: auto; margin: 0 auto 18px; }
+
+/* Five stages: pinned deck */
 .stages { height: 520vh; padding: 0; position: relative; }
-.stages .pin { position: sticky; top: 0; height: 100svh; display: grid; grid-template-rows: auto 1fr auto; padding: 72px var(--pad) 100px; gap: 16px; }
+.stages .pin { position: sticky; top: 0; height: 100svh; display: grid; grid-template-rows: auto 1fr auto; padding: 76px var(--pad) 104px; gap: 14px; }
 .stage-head { display: flex; justify-content: space-between; align-items: baseline; }
-.stage-no { font: 500 15px/1 var(--mono); }
-.stage-no b { font: 500 44px/0.9 var(--sans); letter-spacing: -0.04em; color: var(--signal); margin-right: 6px; }
-/* A deck of five plates. The top card is the current stage; finished stages are dealt off the bench. */
-.stack { position: relative; min-height: 0; perspective: 900px; margin-top: 34px; }
-.stack .slot { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; border-radius: 10px; border: 1px solid rgba(233, 230, 223, 0.14); box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.25); transform-origin: 50% 100%;
-  transform: translateY(calc(var(--d, 0) * -15px)) scale(calc(1 - var(--d, 0) * 0.055)); z-index: calc(10 - var(--d, 0));
-  filter: brightness(calc(1 - var(--d, 0) * 0.12)); transition: transform 700ms cubic-bezier(0.32, 0.72, 0, 1), filter 500ms ease-out, opacity 300ms ease-out; }
-.stack .slot::after { opacity: calc(1 - var(--d, 0)); transition: opacity 300ms ease-out; }
+.ruler { height: 14px; margin-top: 10px; background: repeating-linear-gradient(90deg, var(--rule) 0 1px, transparent 1px 8px), repeating-linear-gradient(90deg, var(--gold-4) 0 1px, transparent 1px 40px); background-size: auto 6px, auto 14px; background-repeat: repeat-x; background-position: calc(var(--p, 0) * -160px) 100%, calc(var(--p, 0) * -160px) 100%; }
+.stack { position: relative; min-height: 0; margin-top: 30px; }
+.stack .slot { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; transform-origin: 50% 100%; transform: translateY(calc(var(--d, 0) * -14px)) scale(calc(1 - var(--d, 0) * 0.055)); z-index: calc(10 - var(--d, 0)); filter: brightness(calc(1 - var(--d, 0) * 0.14)); transition: transform 700ms cubic-bezier(0.32, 0.72, 0, 1), filter 500ms ease-out, opacity 300ms ease-out; }
+.stack .slot::after { opacity: calc(1 - var(--d, 0)); }
 .stack .slot[data-gone] { transform: translate(-112%, -6%) rotate(-11deg); z-index: 20; opacity: 0; }
-.stack .slot:nth-child(1) { --tone: var(--t2); }
-.stack .slot:nth-child(2) { --tone: var(--t3); }
-.stack .slot:nth-child(3) { --tone: var(--t4); }
-.stack .slot:nth-child(4) { --tone: var(--t3); }
-.stack .slot:nth-child(5) { --tone: var(--t5); }
-.stage-text { position: relative; min-height: 132px; }
+.stage-text { position: relative; min-height: 124px; }
 .stage-text > div { position: absolute; inset: 0 0 auto 0; opacity: 0; transform: translateY(14px); transition: opacity 280ms ease-out, transform 460ms cubic-bezier(0.23, 1, 0.32, 1); }
-.stage-text p { color: var(--sub); margin-top: 6px; max-width: 34ch; font-size: 15.5px; }
+.stage-text p { color: var(--mute); margin-top: 6px; max-width: 34ch; font-size: 15.5px; }
 .stages[data-step="0"] [data-s="0"], .stages[data-step="1"] [data-s="1"], .stages[data-step="2"] [data-s="2"], .stages[data-step="3"] [data-s="3"], .stages[data-step="4"] [data-s="4"] { opacity: 1; transform: none; }
 
-/* Compare */
-.compare { border-radius: 6px; overflow: hidden; color: var(--signal); }
-.compare .divider { width: 2px; margin-left: -1px; }
-.compare .divider::after { content: ""; position: absolute; top: 50%; left: 50%; width: 44px; height: 44px; margin: -22px; border-radius: 50%; background: var(--signal); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); }
-.compare .divider::before { content: "\2194"; position: absolute; z-index: 1; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #14181b; font: 500 18px/1 var(--sans); }
-.cap { display: flex; justify-content: space-between; margin-top: 10px; }
-
-/* Cards and lists */
-.empty { border: 1px dashed var(--rule); border-radius: 10px; padding: 26px 20px; display: grid; gap: 12px; justify-items: start; }
-.empty .btn { flex: none; }
-.link { display: inline-flex; align-items: center; min-height: 44px; font-weight: 500; text-decoration: underline; text-decoration-color: var(--signal); text-underline-offset: 4px; }
-.rail { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x proximity; padding: 0 var(--pad); scrollbar-width: none; }
-.rail::-webkit-scrollbar { display: none; }
-.rail > * { flex: 0 0 74%; scroll-snap-align: start; }
-.card { display: grid; gap: 12px; }
-.card .slot { border-radius: 6px; --ratio: 4 / 3; }
-.card h3 { text-wrap: balance; }
-.places { display: grid; gap: 12px; }
-.place { border: 1px solid var(--rule); border-radius: 10px; padding: 18px; display: grid; gap: 4px; }
-.place a { display: inline-flex; min-height: 44px; align-items: center; font-weight: 500; }
-
-/* Piece */
-.back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 56px; }
-.gallery .slot { border-radius: 0; }
+/* Piece page */
 .gallery-meta { display: flex; justify-content: space-between; padding-top: 10px; }
-.dots { display: flex; gap: 6px; align-items: center; }
-.dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--rule); }
-.gallery[style*="--i: 0"] .dots i:nth-child(1), .gallery:not([style]) .dots i:nth-child(1), .gallery[style*="--i: 1"] .dots i:nth-child(2), .gallery[style*="--i: 2"] .dots i:nth-child(3), .gallery[style*="--i: 3"] .dots i:nth-child(4) { background: var(--signal); }
-.banner { padding: 12px 14px; border: 1px solid var(--rule); border-left: 2px solid var(--signal); border-radius: 0 8px 8px 0; font-size: 14px; color: var(--sub); }
+.banner { padding: 12px 14px; border-left: 3px solid var(--gold-3); background: rgba(242, 242, 234, 0.7); font-size: 14px; color: var(--mute); }
 .bench { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--rule); border-left: 1px solid var(--rule); }
 .bench > div { padding: 14px 12px 16px; border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); display: grid; gap: 6px; align-content: start; }
 .bench .wide { grid-column: span 2; }
 .bench dd { font-size: 15.5px; line-height: 1.3; }
 .cert { display: grid; grid-template-columns: 104px 1fr; gap: 16px; align-items: center; }
-.cert .slot { --ratio: 3 / 4; --tone: var(--t3); border-radius: 4px; cursor: zoom-in; }
+.cert .slot { --ratio: 3 / 4; cursor: zoom-in; }
 .cert .slot::after { content: none; }
+.compare { color: var(--gold-1); clip-path: var(--cut); }
+.compare .slot { clip-path: none; }
+.compare .slot + .slot { clip-path: inset(0 0 0 var(--split)); }
+.compare .divider { width: 2px; margin-left: -1px; }
+.compare .divider::after { content: ""; position: absolute; top: 50%; left: 50%; width: 34px; height: 34px; margin: -17px; rotate: 45deg; background: var(--gold-1); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); }
 
 /* Article */
 .prose { font-size: 18px; line-height: 1.58; }
 .prose > * + * { margin-top: 1.05em; }
-.prose h2 { font-size: 27px; margin-top: 1.7em; display: grid; grid-template-columns: 36px 1fr; }
-.prose h2 .mono { color: var(--signal); padding-top: 9px; }
-.answer { border-left: 2px solid var(--signal); padding: 4px 0 4px 16px; font-size: 21px; line-height: 1.34; letter-spacing: -0.015em; font-weight: 500; }
+.prose h2 { font-size: 26px; margin-top: 1.7em; }
+.answer { border-left: 3px solid var(--gold-3); padding: 4px 0 4px 16px; font-size: 21px; line-height: 1.34; letter-spacing: -0.015em; font-weight: 500; }
 .byline { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 18px; }
 table.cmp { font-size: 15px; line-height: 1.35; }
 table.cmp th, table.cmp td { text-align: left; vertical-align: top; padding: 12px 10px 12px 0; border-top: 1px solid var(--rule); }
 table.cmp thead th { font: 500 17px/1.2 var(--sans); border-top: 0; }
-table.cmp tbody th { font: 400 12.5px/1.5 var(--mono); text-transform: uppercase; color: var(--sub); width: 27%; }
-.note { font-size: 14px; color: var(--sub); }
-sup { color: var(--signal); font: 400 12px/1 var(--mono); }
+table.cmp tbody th { font: 400 12.5px/1.5 var(--mono); text-transform: uppercase; color: var(--mute); width: 27%; }
+sup { color: var(--gold-5); font: 500 12px/1 var(--mono); }
 
-/* Dialog looks */
-dialog.menu .panel { background: var(--ground); color: var(--chalk); padding: 0 var(--pad) 28px; display: grid; grid-template-rows: 56px 1fr auto; }
+/* Page change: a facet sweeps across. */
+::view-transition-old(root) { animation: 300ms ease-out both vt-hold; }
+::view-transition-new(root) { animation: 520ms cubic-bezier(0.32, 0.72, 0, 1) both facet-in; }
+@keyframes vt-hold { to { opacity: 0.6; } }
+@keyframes facet-in { from { clip-path: polygon(100% 0, 100% 0, 100% 100%, 100% 100%); } to { clip-path: polygon(-30% 0, 100% 0, 100% 100%, 0 100%); } }
+
+/* Dialogs */
+dialog.menu .panel { background: radial-gradient(120% 60% at 50% 20%, var(--deep-3), var(--deep) 70%); color: var(--ice-1); padding: 0 var(--pad) 28px; display: grid; grid-template-rows: 64px 1fr auto; }
 .menu-top { display: flex; justify-content: space-between; align-items: center; }
 .menu-close { min-height: 44px; padding-left: 16px; font: 400 12.5px/1 var(--mono); text-transform: uppercase; }
 .menu-list { align-self: center; }
-.menu-list a { display: grid; grid-template-columns: 36px 1fr; padding: 9px 0; }
-.menu-list .n { font: 400 12.5px/3.1 var(--mono); color: var(--signal); grid-row: span 2; }
-.menu-list .t { font: 500 40px/1 var(--sans); letter-spacing: -0.035em; transition: transform 300ms cubic-bezier(0.23, 1, 0.32, 1); }
-.menu-list .d { color: var(--mute); font-size: 14px; margin-top: 2px; }
+.menu-list a { display: grid; grid-template-columns: 36px 1fr; padding: 8px 0; }
+.menu-list .n { font: 400 12.5px/3 var(--mono); color: var(--gold-1); grid-row: span 2; }
+.menu-list .t { font: 500 36px/1 var(--sans); letter-spacing: -0.035em; transition: transform 300ms cubic-bezier(0.23, 1, 0.32, 1); }
+.menu-list .d { color: var(--ice-3); font-size: 14px; margin-top: 2px; }
 .menu-list a:active .t { transform: translateX(8px); }
-.menu-note { font-size: 13px; color: var(--mute); margin-bottom: 14px; }
+.menu-list a[aria-current] .t { background: var(--gold); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .menu-actions, .sheet-alt { display: flex; gap: 8px; flex-wrap: wrap; }
-dialog.menu .btn, dialog.sheet .btn { border-color: rgba(233, 230, 223, 0.16); }
-dialog.sheet .panel { background: var(--lift); color: var(--chalk); border-radius: 20px 20px 0 0; }
+dialog.menu .btn:not(.primary) { color: var(--ice-1); border-color: rgba(222, 238, 243, 0.3); }
+dialog.sheet .panel { background: var(--stone-lit); clip-path: polygon(0 0, calc(100% - 26px) 0, 100% 26px, 100% 100%, 0 100%); }
 .sheet-body { padding: 0 var(--pad) 24px; }
-.sheet-kicker { font: 400 12.5px/1.4 var(--mono); text-transform: uppercase; color: var(--signal); margin-bottom: 6px; }
+.sheet-kicker { font: 400 12.5px/1.4 var(--mono); text-transform: uppercase; color: var(--gold-5); margin-bottom: 6px; }
 form { display: grid; gap: 14px; margin-top: 18px; }
 label span { display: block; font-size: 14px; color: var(--mute); margin-bottom: 6px; }
-input, select, textarea { width: 100%; min-height: 50px; padding: 12px 14px; border: 1px solid rgba(233, 230, 223, 0.2); border-radius: 10px; background: #14181b; color: var(--chalk); font: 400 17px/1.3 var(--sans); transition: border-color 160ms ease-out; }
-input:focus, select:focus, textarea:focus { border-color: var(--signal); outline: 2px solid var(--signal); outline-offset: 1px; }
+input, select, textarea { width: 100%; min-height: 50px; padding: 12px 14px; border: 1px solid rgba(27, 38, 45, 0.35); border-radius: 0; background: #fbfbf6; font: 400 17px/1.3 var(--sans); transition: border-color 160ms ease-out; }
+input:focus, select:focus, textarea:focus { border-color: var(--deep); outline: 2px solid var(--gold-3); outline-offset: 1px; }
 .sheet-note { font-size: 13px; color: var(--mute); }
 .sent { padding: 18px 0; display: grid; gap: 12px; justify-items: start; }
 .sent .btn { flex: none; }
-.sheet-alt { margin-top: 20px; padding-top: 16px; border-top: 1px solid rgba(233, 230, 223, 0.16); }
+.sheet-alt { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--rule); }
 .sheet-alt .btn { padding: 0 8px; font-size: 14px; }
-dialog.viewer .panel { background: #0c0f11; color: var(--chalk); --mark: rgba(255, 255, 255, 0.14); }
+dialog.viewer .panel { background: var(--deep); color: var(--ice-1); --mark: rgba(255, 255, 255, 0.14); }
 .viewer-top, .viewer-bottom { display: flex; justify-content: space-between; gap: 12px; padding: 0 var(--pad); align-items: center; min-height: 56px; font: 400 12.5px/1.4 var(--mono); text-transform: uppercase; }
 .viewer-top button { min-height: 44px; padding-left: 16px; text-transform: uppercase; }
-.viewer-hint { opacity: 0.6; text-align: right; }
+.viewer-hint { opacity: 0.7; text-align: right; }
+@media (prefers-reduced-motion: reduce) { .ribbon path { stroke-dashoffset: 0; animation: none; } .pn-piece, .pn-tiles i, .pn-lines { transition-duration: 0.01ms !important; } }
 </style>
 
-<div class="progress" aria-hidden="true"></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0.4"><stop offset="0" stop-color="#97672c"/><stop offset="0.35" stop-color="#e6b863"/><stop offset="0.6" stop-color="#bf934c"/><stop offset="1" stop-color="#e6b863"/></linearGradient>
+</defs></svg>
+<template id="piece-tpl">
+  <div class="pn-portrait">Photograph. A Kirthi bride wearing this piece, with her consent</div>
+  <p class="pn-years" aria-hidden="true">1975</p>
+  <div class="pn-piece">
+    <div class="pn-tiles" role="img" aria-label="Stand-in photograph of a diamond necklace"></div>
+    <img class="pn-lines" src="standins/necklace-lines.jpg" alt="" decoding="async">
+    <div class="pn-notes" aria-hidden="true"><span style="--x:53%;--y:82%;--i:0">Stone</span><span style="--x:28%;--y:63%;--i:1">Setting</span><span style="--x:60%;--y:57%;--i:2">Metal</span></div>
+  </div>
+  <div class="pn-grain" aria-hidden="true"></div>
+</template>
+<template id="ribbon-tpl">
+  <svg class="ribbon back" viewBox="0 0 400 520" preserveAspectRatio="none" aria-hidden="true"><path style="--i:0" pathLength="1" d="M 6 150 C 60 40, 250 -10, 394 60" stroke="url(#gold)" stroke-width="7" vector-effect="non-scaling-stroke"/></svg>
+  <svg class="ribbon front" viewBox="0 0 400 520" preserveAspectRatio="none" aria-hidden="true"><path style="--i:1" pathLength="1" d="M 4 330 C 20 470, 250 560, 396 400 C 420 370, 400 330, 372 348" stroke="url(#gold)" stroke-width="9" vector-effect="non-scaling-stroke"/></svg>
+</template>
+
+<div class="thread" aria-hidden="true"></div>
 <header class="bar top">
-  <a class="wordmark" href="#/home"><span class="mark"><img src="assets/logo.png" alt="" width="365" height="450"></span>Kirthi Diamond Jewellery</a>
+  <a class="wordmark" href="#/home"><img class="mark" src="assets/logo.png" alt="" width="507" height="640">Kirthi Diamond Jewellery</a>
   <button class="menu-btn" data-open="menu" aria-haspopup="dialog">Menu<i aria-hidden="true"></i></button>
 </header>
 
 <main>
   <!-- HOME -->
-  <div data-page="home" data-section="Home" data-title="Kirthi Diamond Jewellery. From drawing to diamond">
-    <!-- The piece as navigation. One photograph of one piece; every state is made from that same photograph. -->
-<style>
-.pn-sec { padding: 64px 0 28px; }
-.pn-sec h1 { font-size: 34px; line-height: 0.94; letter-spacing: -0.045em; margin-top: 10px; }
-.pn { position: relative; height: clamp(300px, 45svh, 540px); margin-top: 2px; overflow: hidden; touch-action: pan-y; }
-.pn-piece { position: absolute; top: 0; bottom: 0; left: 50%; aspect-ratio: 900 / 1206; translate: -50% 0; mix-blend-mode: screen; --z: 1;
-  transform: translate(var(--px, 0), var(--py, 0)) scale(var(--z)); transform-origin: var(--ox, 50%) var(--oy, 50%);
-  transition: transform 900ms cubic-bezier(0.32, 0.72, 0, 1), filter 900ms ease-out; will-change: transform; }
-.pn-tiles { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(4, 1fr); transition: opacity 500ms ease-out; }
-.pn-tiles i { background-image: url(standins/necklace.jpg); background-size: 300% 400%; background-position: calc(var(--c) * 50%) calc(var(--r) * 33.333%);
-  transition: transform 900ms cubic-bezier(0.32, 0.72, 0, 1), border-radius 600ms ease-out, box-shadow 600ms ease-out; transition-delay: calc((var(--c) + var(--r)) * 35ms); }
-.pn-lines { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; clip-path: inset(0 0 100% 0); transition: clip-path 1000ms cubic-bezier(0.32, 0.72, 0, 1), opacity 300ms ease-out; }
-.pn-notes span { position: absolute; left: var(--x); top: var(--y); font: 400 11px/1 var(--mono); text-transform: uppercase; color: var(--chalk); white-space: nowrap; margin-left: 46px; padding: 4px 6px; border-radius: 3px; background: rgba(20, 24, 27, 0.82); opacity: 0; transform: translateX(-8px); transition: opacity 300ms ease-out, transform 500ms cubic-bezier(0.23, 1, 0.32, 1); transition-delay: calc(var(--i) * 110ms); }
-.pn-notes span::before { content: ""; position: absolute; left: -46px; top: 50%; width: 44px; height: 1px; background: var(--signal); transform-origin: left; }
-.pn-notes span::after { content: ""; position: absolute; left: -49px; top: 50%; width: 7px; height: 7px; margin-top: -3px; border-radius: 50%; background: var(--signal); }
-.pn-portrait { position: absolute; inset: 0 14%; width: auto; height: 100%; aspect-ratio: auto; --tone: var(--t3); border-radius: 160px 160px 8px 8px; opacity: 0; transform: translateY(14px); transition: opacity 500ms ease-out, transform 800ms cubic-bezier(0.23, 1, 0.32, 1); }
-.pn-portrait::after { bottom: auto; top: 22%; left: 16%; right: 16%; text-align: center; }
-.pn-years { position: absolute; left: var(--pad); bottom: 2px; font: 500 96px/0.8 var(--sans); letter-spacing: -0.06em; color: transparent; -webkit-text-stroke: 1px rgba(233, 230, 223, 0.5); opacity: 0; transform: translateY(20px); transition: opacity 500ms ease-out, transform 800ms cubic-bezier(0.23, 1, 0.32, 1); }
-.pn-grain { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 800ms ease-out; background: radial-gradient(ellipse at 50% 45%, transparent 38%, rgba(20, 24, 27, 0.85) 100%), repeating-conic-gradient(rgba(233, 230, 223, 0.05) 0 0.0003%, transparent 0 0.0009%); }
-
-/* Parts you can touch */
-.pn-dot { position: absolute; left: var(--x); top: var(--y); width: 44px; height: 44px; margin: -22px; border-radius: 50%; display: grid; place-items: center; scale: calc(1 / var(--z, 1)); transition: opacity 300ms ease-out; }
-.pn-dot::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--signal); box-shadow: 0 0 0 6px rgba(232, 100, 60, 0.28); transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 220ms ease-out; }
-.pn-dot:active::before, .pn-dot[aria-pressed="true"]::before { transform: scale(1.35); box-shadow: 0 0 0 10px rgba(232, 100, 60, 0.3); }
-@media (hover: hover) { .pn-dot:hover::before { transform: scale(1.35); } }
-.pn:not([data-state="whole"]) .pn-dot[aria-pressed="false"] { opacity: 0.4; }
-
-/* States. Each one acts on the same photograph. */
-.pn[data-state="methodology"] .pn-tiles { opacity: 0.12; }
-.pn[data-state="methodology"] .pn-lines { opacity: 1; clip-path: inset(0); }
-.pn[data-state="brides"] .pn-portrait { opacity: 1; transform: none; }
-.pn[data-state="brides"] .pn-piece { --z: 0.5; --py: 16%; }
-.pn[data-state="heritage"] .pn-piece { filter: sepia(0.95) saturate(0.75) contrast(1.15) brightness(1.08); --z: 0.92; }
-.pn[data-state="heritage"] .pn-grain, .pn[data-state="heritage"] .pn-years { opacity: 1; transform: none; }
-.pn[data-state="maison"] .pn-piece { --z: 2.7; --ox: 50%; --oy: 9%; --py: 32%; }
-.pn[data-state="boutique"] .pn-piece { --z: 0.9; }
-.pn[data-state="boutique"] .pn-tiles i { transform: translate(calc((var(--c) - 1) * 13px), calc((var(--r) - 1.5) * 13px)) rotate(calc((var(--c) - 1) * (var(--r) - 1.5) * 2.4deg)); border-radius: 10px; box-shadow: 0 0 0 1px rgba(233, 230, 223, 0.5); }
-.pn[data-state="journal"] .pn-piece { --z: 1.5; --ox: 50%; --oy: 74%; --py: -6%; }
-.pn[data-state="journal"] .pn-notes span { opacity: 1; transform: none; }
-
-.pn-cap { padding: 10px var(--pad) 0; min-height: 150px; }
-.pn-cap h2 { font-size: 30px; margin-top: 6px; }
-.pn-cap .sub { margin-top: 6px; font-size: 15.5px; max-width: 36ch; }
-.pn-cap .link { margin-top: 4px; }
-.pn-rail { display: flex; gap: 8px; overflow-x: auto; padding: 8px var(--pad) 4px; scrollbar-width: none; }
-.pn-rail::-webkit-scrollbar { display: none; }
-.pn-rail button { flex: none; min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid var(--line); font: 500 14px/1 var(--sans); transition: background-color 160ms ease-out, color 160ms ease-out, border-color 160ms ease-out; }
-.pn-rail button[aria-pressed="true"] { background: var(--chalk); color: var(--ground); border-color: var(--chalk); }
-@media (prefers-reduced-motion: reduce) { .pn-piece, .pn-tiles i, .pn-lines { transition-duration: 0.01ms !important; } }
-</style>
-
-<section class="pn-sec" aria-label="The house, shown through one piece">
-  <div class="wrap">
-    <p class="mono">Bespoke diamond house. Kochi and Calicut. Est. 2006</p>
-    <h1>From drawing to diamond.</h1>
-  </div>
-  <div class="pn" data-state="whole" data-pn>
-    <div class="slot pn-portrait" data-label="Photograph. A Kirthi bride wearing this piece, with her consent"></div>
-    <p class="pn-years" aria-hidden="true">1975</p>
-    <div class="pn-piece">
-      <div class="pn-tiles" role="img" aria-label="Stand-in photograph of a diamond necklace, used as the way into each part of the site"></div>
-      <img class="pn-lines" src="standins/necklace-lines.jpg" alt="" decoding="async">
-      <div class="pn-notes" aria-hidden="true"><span style="--x:53%;--y:82%;--i:0">Stone</span><span style="--x:28%;--y:63%;--i:1">Setting</span><span style="--x:60%;--y:57%;--i:2">Metal</span></div>
-      <button class="pn-dot" data-s="maison" aria-pressed="false" style="--x:50%;--y:9%" aria-label="The clasp and its links: The Maison"></button>
-      <button class="pn-dot" data-s="heritage" aria-pressed="false" style="--x:13%;--y:34%" aria-label="The older side of the chain: The Heritage"></button>
-      <button class="pn-dot" data-s="brides" aria-pressed="false" style="--x:50%;--y:34%" aria-label="Where the piece is worn: Kirthi Brides"></button>
-      <button class="pn-dot" data-s="methodology" aria-pressed="false" style="--x:86%;--y:38%" aria-label="The frame of the piece: Our Methodology"></button>
-      <button class="pn-dot" data-s="boutique" aria-pressed="false" style="--x:22%;--y:66%" aria-label="The parts of the piece: The Boutique"></button>
-      <button class="pn-dot" data-s="journal" aria-pressed="false" style="--x:52%;--y:76%" aria-label="The details of the piece: The Journal"></button>
-    </div>
-    <div class="pn-grain" aria-hidden="true"></div>
-  </div>
-  <div class="pn-rail" role="group" aria-label="Parts of the house">
-    <button data-s="boutique" aria-pressed="false">The Boutique</button>
-    <button data-s="brides" aria-pressed="false">Kirthi Brides</button>
-    <button data-s="methodology" aria-pressed="false">Our Methodology</button>
-    <button data-s="heritage" aria-pressed="false">The Heritage</button>
-    <button data-s="maison" aria-pressed="false">The Maison</button>
-    <button data-s="journal" aria-pressed="false">The Journal</button>
-  </div>
-  <div class="pn-cap" aria-live="polite">
-    <p class="mono sig"><span data-pn-no>00</span> / 06</p>
-    <h2 data-pn-title>Touch a part of the piece.</h2>
-    <p class="sub" data-pn-text>Each part of it opens a part of the house.</p>
-    <a class="link" data-pn-open hidden href="#/home">Open</a>
-  </div>
-  <p class="wrap note" style="margin-top:14px">Stand-in necklace: Ernesto Moreira, Wikimedia Commons, CC BY 2.0. Every state above is made from this one photograph. On the real site it is a Kirthi piece, photographed in each state.</p>
-</section>
-<script>
-(() => {
-  const pn = document.querySelector('[data-pn]');
-  const tiles = pn.querySelector('.pn-tiles');
-  for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) { const i = document.createElement('i'); i.style.setProperty('--c', c); i.style.setProperty('--r', r); tiles.append(i); }
-  const S = {
-    boutique: ['01', 'The Boutique', 'The piece, taken apart. Pieces to buy or enquire about.', '#/piece', 'Open the Boutique'],
-    brides: ['02', 'Kirthi Brides', 'The piece, worn. Bridal commissions and the families behind them.', null],
-    methodology: ['03', 'Our Methodology', 'The piece as its frame. Five stages, from stone to finished work.', '#making', 'See the five stages'],
-    heritage: ['04', 'The Heritage', 'The piece in an older light. A family in diamonds since 1975.', null],
-    maison: ['05', 'The Maison', 'The links at the clasp. The people behind the work.', null],
-    journal: ['06', 'The Journal', 'The piece, annotated. Articles on diamonds and craft.', '#/article', 'Open the Journal'],
-  };
-  const sec = pn.closest('section');
-  const out = (k) => sec.querySelector(`[data-pn-${k}]`);
-  function set(state) {
-    pn.dataset.state = state;
-    sec.querySelectorAll('[data-s]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.s === state)));
-    const s = S[state];
-    out('no').textContent = s ? s[0] : '00';
-    out('title').textContent = s ? s[1] : 'Touch a part of the piece.';
-    out('text').textContent = s ? s[2] + (s[3] ? '' : ' This page is not in the prototype.') : 'Each part of it opens a part of the house.';
-    const a = out('open');
-    a.hidden = !(s && s[3]);
-    if (s && s[3]) { a.textContent = s[4]; a.setAttribute('href', s[3]); }
-  }
-  sec.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-s]');
-    if (b) return set(pn.dataset.state === b.dataset.s ? 'whole' : b.dataset.s);
-    const a = e.target.closest('[data-pn-open]');
-    if (a && a.getAttribute('href') === '#making') { e.preventDefault(); document.getElementById('making')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
-  });
-  if (matchMedia('(hover: hover) and (pointer: fine)').matches) pn.querySelectorAll('.pn-dot').forEach((d) => d.addEventListener('pointerenter', () => set(d.dataset.s)));
-})();
-</script>
-
-    <section class="wrap">
-      <p class="mono sig">How a piece is made</p>
-      <h2 style="margin-top:12px">Five stages, each done for one stone.</h2>
-      <p class="sub" style="margin-top:14px">Family diamond trade since 1975. Scroll through the bench, stage by stage.</p>
+  <div data-page="home" data-section="Home" data-title="Kirthi Diamond Jewellery. A bespoke diamond house">
+    <section class="hero-home" aria-label="The house, shown through one piece">
+      <div class="wrap">
+        <p class="mono">Bespoke diamond house. Kochi and Calicut. Est. 2006</p>
+        <h1>From drawing to diamond.</h1>
+      </div>
+      <div class="stage" data-stage>
+        <div class="stage-facet"></div>
+        <div class="pn" data-state="whole" data-pn>
+          <a class="pn-dot" href="#/maison" data-s="maison" style="--x:50%;--y:9%" aria-label="The clasp and its links: The Maison"></a>
+          <a class="pn-dot" href="#/heritage" data-s="heritage" style="--x:13%;--y:34%" aria-label="The older side of the chain: The Heritage"></a>
+          <a class="pn-dot" href="#/brides" data-s="brides" style="--x:50%;--y:34%" aria-label="Where the piece is worn: Kirthi Brides"></a>
+          <a class="pn-dot" href="#/methodology" data-s="methodology" style="--x:86%;--y:38%" aria-label="The frame of the piece: Our Methodology"></a>
+          <a class="pn-dot" href="#/boutique" data-s="boutique" style="--x:22%;--y:66%" aria-label="The parts of the piece: The Boutique"></a>
+          <a class="pn-dot" href="#/journal" data-s="journal" style="--x:52%;--y:76%" aria-label="The details of the piece: The Journal"></a>
+        </div>
+      </div>
+      <nav class="pn-rail" aria-label="Parts of the house">
+        <a href="#/boutique" data-s="boutique">The Boutique</a>
+        <a href="#/brides" data-s="brides">Kirthi Brides</a>
+        <a href="#/methodology" data-s="methodology">Our Methodology</a>
+        <a href="#/heritage" data-s="heritage">The Heritage</a>
+        <a href="#/maison" data-s="maison">The Maison</a>
+        <a href="#/journal" data-s="journal">The Journal</a>
+      </nav>
+      <div class="pn-cap" aria-live="polite">
+        <p class="gold-num"><span data-pn-no>00</span> / 06</p>
+        <h2 data-pn-title>Touch a part of the piece.</h2>
+        <p class="sub" data-pn-text>Each part of it opens a part of the house.</p>
+      </div>
     </section>
 
-    <section class="stages" id="making" data-progress="through" data-steps="5" data-step="0" aria-label="The five stages of making a piece">
+    <section class="wrap">
+      <p class="mono">What the house stands on</p>
+      <div class="rows" style="margin-top:12px">
+        <div><span class="n">01</span><div><h3>Every stone has its report</h3><p>Diamonds above 0.30 ct are certified by GIA or IGI.</p></div></div>
+        <div><span class="n">02</span><div><h3>Every piece is hallmarked</h3><p>Gold in 18kt and 22kt, BIS-hallmarked.</p></div></div>
+        <div><span class="n">03</span><div><h3>A family in diamonds since 1975</h3><p>The house was established in 2006.</p></div></div>
+      </div>
+      <p class="note" style="margin-top:12px">As published on the current site. Each line awaits confirmation.</p>
+    </section>
+
+    <section class="wrap" style="padding-top:8px">
+      <p class="mono">Visit</p>
+      <div class="places" style="margin-top:12px">
+        <div class="place"><h3>Kochi</h3><p class="sub">34/572, By Pass Road, Palarivattom</p><p class="mono">Mon to Sat, 10:00 to 19:00</p><a href="tel:+919847086990">+91 98470 86990</a></div>
+        <div class="place"><h3>Calicut</h3><p class="sub">61/11508A, Opposite Federal Bank, Puthiyara</p><p class="mono">Mon to Sat, 09:30 to 19:30</p><a href="tel:+919847086002">+91 98470 86002</a></div>
+      </div>
+    </section>
+    <section class="wrap foot">
+      <img src="assets/logo.png" alt="Kirthi Diamond Jewellery" width="507" height="640" loading="lazy">
+      <p class="note">Prototype. The necklace and photographs are stand-ins, credited in the repository. Every one will be replaced by the house's own.</p>
+    </section>
+  </div>
+
+  <!-- THE BOUTIQUE -->
+  <div data-page="boutique" data-section="The Boutique" data-title="The Boutique. Kirthi Diamond Jewellery" hidden>
+    <section class="page-head"><div class="wrap"><p class="gold-num"><b>01</b>/ 06</p><h1>The Boutique</h1><p class="sub" style="margin:12px 0 18px">The piece, taken apart. Pieces to buy online or to enquire about.</p></div><div class="stage small" data-pn-hero="boutique"></div></section>
+    <section class="wrap" style="padding-top:8px">
+      <div class="empty"><h2>No pieces are listed yet.</h2><p class="sub">Until they are, the work can be seen in person, and a commission begins with a consultation.</p><button class="btn primary" data-open="enquire" data-context="Bespoke consultation">Request a consultation</button><a class="link" href="#/piece">See a specimen piece page</a></div>
+    </section>
+    <section class="wrap" style="padding-top:0"><p class="mono">With every piece</p><div class="rows" style="margin-top:12px"><div><span class="n">01</span><div><h3>Its own grading report</h3><p>Attached to the piece, readable before you buy.</p></div></div><div><span class="n">02</span><div><h3>A BIS hallmark</h3><p>Gold in 18kt and 22kt.</p></div></div><div><span class="n">03</span><div><h3>Payment by Razorpay</h3><p>Or an enquiry, where the house prefers to speak first.</p></div></div></div></section>
+  </div>
+
+  <!-- KIRTHI BRIDES -->
+  <div data-page="brides" data-section="Kirthi Brides" data-title="Kirthi Brides. Kirthi Diamond Jewellery" hidden>
+    <section class="page-head"><div class="wrap"><p class="gold-num"><b>02</b>/ 06</p><h1>Kirthi Brides</h1><p class="sub" style="margin:12px 0 18px">The piece, worn. Bridal commissions and the families behind them.</p></div><div class="stage small" data-pn-hero="brides"></div></section>
+    <section class="wrap" style="padding-top:8px">
+      <div class="empty"><h2>Stories appear here with each family's consent.</h2><p class="sub">Each one shows the bride, the pieces she wore, the drawings and the time they took.</p><button class="btn primary" data-open="enquire" data-context="Bridal consultation">Request a bridal consultation</button></div>
+    </section>
+    <section class="wrap" style="padding-top:0"><p class="mono">A bridal commission</p><div class="rows" style="margin-top:12px"><div><span class="n">01</span><div><h3>A consultation</h3><p>The ceremony, the tradition, what will be worn with it.</p></div></div><div><span class="n">02</span><div><h3>Drawings for the family</h3><p>Designed around the stones chosen.</p></div></div><div><span class="n">03</span><div><h3>Made in time</h3><p>Lead times are agreed before work begins.</p></div></div></div><p class="note" style="margin-top:12px">Outline only. The house writes this page.</p></section>
+  </div>
+
+  <!-- OUR METHODOLOGY -->
+  <div data-page="methodology" data-section="Our Methodology" data-title="Our Methodology. Kirthi Diamond Jewellery" hidden>
+    <section class="page-head"><div class="wrap"><p class="gold-num"><b>03</b>/ 06</p><h1>Our Methodology</h1><p class="sub" style="margin:12px 0 18px">The piece as its frame. Five stages, each done for one stone.</p></div><div class="stage small" data-pn-hero="methodology"></div></section>
+    <section class="stages" data-progress="through" data-steps="5" data-step="0" aria-label="The five stages of making a piece">
       <div class="pin">
-        <div>
-          <div class="stage-head"><p class="stage-no"><b data-step-out>01</b>/ 05</p><p class="mono">Our Methodology</p></div>
-          <div class="ruler" style="margin-top:12px" aria-hidden="true"></div>
-        </div>
+        <div><div class="stage-head"><p class="gold-num"><b data-step-out>01</b>/ 05</p><p class="mono">Scroll through the bench</p></div><div class="ruler" aria-hidden="true"></div></div>
         <div class="stack" data-deck>
-          <div class="slot" data-standin data-label="Stand-in. Photograph. Stones laid out beside their reports. Fills the frame"><img src="standins/a-jeweller-s-loupe.jpg" alt="" loading="lazy" decoding="async"></div>
-          <div class="slot" data-standin data-label="Stand-in. Drawing. The design, dimensioned to the stone. Fills the frame"><img src="standins/olertis-custom-jewelry-ring-.jpg" alt="" loading="lazy" decoding="async"></div>
-          <div class="slot" data-standin data-film data-label="Stand-in. Film. Building the structure at the bench. Fills the frame"><img src="standins/handmade-gold-necklace.jpg" alt="" loading="lazy" decoding="async"></div>
-          <div class="slot" data-standin data-film data-label="Stand-in. Film. Setting under the loupe. Fills the frame"><img src="standins/diamond-cutter-amsterdam.jpg" alt="" loading="lazy" decoding="async"></div>
-          <div class="slot" data-standin data-label="Stand-in. Photograph. The finished piece beside its drawing. Fills the frame"><img src="standins/diamond-ring-by-ernst-vikne.jpg" alt="" loading="lazy" decoding="async"></div>
+          <div class="slot" data-standin data-label="Stand-in. Stones beside their reports"><img src="standins/a-jeweller-s-loupe.jpg" alt="" loading="lazy"></div>
+          <div class="slot" data-standin data-label="Stand-in. The design, dimensioned to the stone"><img src="standins/olertis-custom-jewelry-ring-.jpg" alt="" loading="lazy"></div>
+          <div class="slot" data-standin data-film data-label="Stand-in. Building the structure"><img src="standins/handmade-gold-necklace.jpg" alt="" loading="lazy"></div>
+          <div class="slot" data-standin data-film data-label="Stand-in. Setting under the loupe"><img src="standins/diamond-cutter-amsterdam.jpg" alt="" loading="lazy"></div>
+          <div class="slot" data-standin data-label="Stand-in. The finished piece"><img src="standins/diamond-ring-by-ernst-vikne.jpg" alt="" loading="lazy"></div>
         </div>
         <div class="stage-text">
           <div data-s="0"><h3>Stone selection</h3><p>Every diamond is chosen against its own GIA or IGI report: cut, fluorescence, inclusions.</p></div>
@@ -339,127 +336,97 @@ dialog.viewer .panel { background: #0c0f11; color: var(--chalk); --mark: rgba(25
         </div>
       </div>
     </section>
+  </div>
 
-    <section class="wrap">
-      <p class="mono sig">Before and after</p>
-      <h2 style="margin:12px 0 22px">The sketch, and what it became.</h2>
-      <div class="compare">
-        <div class="slot" data-standin style="--tone:var(--t4)" data-label="Stand-in. Photograph. The finished piece. 4:5"><img src="standins/diamond-ring-by-stephend9.jpg" alt="" loading="lazy" decoding="async"></div>
-        <div class="slot" data-standin style="--tone:var(--t1)" data-label="Stand-in. Drawing. The designer's sketch. 4:5"><img src="standins/carving-a-jewel.jpg" alt="" loading="lazy" decoding="async"></div>
-        <span class="divider" aria-hidden="true"></span>
-        <input type="range" min="4" max="96" value="50" aria-label="Slide between the sketch and the finished piece">
-      </div>
-      <p class="cap mono"><span>Finished piece</span><span>Sketch</span></p>
-    </section>
+  <!-- THE HERITAGE -->
+  <div data-page="heritage" data-section="The Heritage" data-title="The Heritage. Kirthi Diamond Jewellery" hidden>
+    <section class="page-head"><div class="wrap"><p class="gold-num"><b>04</b>/ 06</p><h1>The Heritage</h1><p class="sub" style="margin:12px 0 18px">The piece in an older light. A family in diamonds since 1975.</p></div><div class="stage small" data-pn-hero="heritage"></div></section>
+    <section class="wrap" style="padding-top:8px"><ol class="years">
+      <li data-reveal><b>1975</b><h3>The family enters the diamond trade.</h3><p class="sub">Three decades of buying and grading stones before the house had a name.</p></li>
+      <li data-reveal><b>2006</b><h3>Kirthi is established.</h3><p class="sub">A bespoke house: each piece designed for one client and one stone.</p></li>
+      <li data-reveal><b>Today</b><h3>Two boutiques.</h3><p class="sub">Palarivattom in Kochi and Puthiyara in Calicut.</p></li>
+    </ol><p class="note">Dates as published on the current site, awaiting confirmation. Each entry takes a photograph or film from the family's own archive.</p></section>
+  </div>
 
-    <section class="wrap">
-      <p class="mono sig">The Boutique</p>
-      <h2 style="margin:12px 0 22px">Pieces to buy or enquire about.</h2>
-      <div class="empty">
-        <h3>No pieces are listed yet.</h3>
-        <p class="sub">Until they are, the way to see the work is in person.</p>
-        <button class="btn primary" data-open="enquire" data-context="Bespoke consultation">Request a consultation</button>
-        <a class="link" href="#/piece" data-shared-from>See a specimen piece page<span class="slot" style="display:none"></span></a>
-      </div>
-    </section>
+  <!-- THE MAISON -->
+  <div data-page="maison" data-section="The Maison" data-title="The Maison. Kirthi Diamond Jewellery" hidden>
+    <section class="page-head"><div class="wrap"><p class="gold-num"><b>05</b>/ 06</p><h1>The Maison</h1><p class="sub" style="margin:12px 0 18px">The links at the clasp. The people behind the work, and where to find them.</p></div><div class="stage small" data-pn-hero="maison"></div></section>
+    <section class="wrap" style="padding-top:8px"><p class="mono">The people</p><div class="people" style="margin-top:12px">
+      <figure><div class="slot" data-label="Portrait. Name, role"></div><figcaption style="margin-top:8px"><h3>Name</h3><p class="note">Role and credentials</p></figcaption></figure>
+      <figure><div class="slot" data-label="Portrait. Name, role"></div><figcaption style="margin-top:8px"><h3>Name</h3><p class="note">Role and credentials</p></figcaption></figure>
+    </div><p class="note" style="margin-top:12px">No one is shown until the house supplies real portraits and names.</p></section>
+    <section class="wrap" style="padding-top:0"><p class="mono">The boutiques</p><div class="places" style="margin-top:12px">
+      <div class="place"><h3>Kochi</h3><p class="sub">34/572, By Pass Road, Palarivattom</p><p class="mono">Mon to Sat, 10:00 to 19:00</p><a href="tel:+919847086990">+91 98470 86990</a></div>
+      <div class="place"><h3>Calicut</h3><p class="sub">61/11508A, Opposite Federal Bank, Puthiyara</p><p class="mono">Mon to Sat, 09:30 to 19:30</p><a href="tel:+919847086002">+91 98470 86002</a></div>
+    </div></section>
+  </div>
 
-    <section>
-      <div class="wrap"><p class="mono sig">The Journal</p><h2 style="margin:12px 0 22px">Ten articles on diamonds and craft.</h2></div>
-      <div class="rail">
-        <a class="card" href="#/article" data-shared-from><div class="slot" data-standin style="--tone:var(--t2)" data-label="Stand-in. Photograph. Two reports side by side. 4:3"><img src="standins/a-jeweller-s-loupe.jpg" alt="" loading="lazy" decoding="async"></div><div><p class="mono">Certification</p><h3 style="margin-top:6px">GIA or IGI: which certificate should you choose?</h3></div></a>
-        <a class="card" href="#/article"><div class="slot" data-standin style="--tone:var(--t3)" data-label="Stand-in. Photograph. To accompany the article. 4:3"><img src="standins/cutting-silver.jpg" alt="" loading="lazy" decoding="async"></div><div><p class="mono">Investment</p><h3 style="margin-top:6px">Diamond jewellery and gold as investments in Kerala</h3></div></a>
-        <a class="card" href="#/article"><div class="slot" data-standin style="--tone:var(--t4)" data-label="Stand-in. Film still. Hand hammering. 4:3"><img src="standins/handmade-gold-necklace.jpg" alt="" loading="lazy" decoding="async"></div><div><p class="mono">Craft</p><h3 style="margin-top:6px">Hand hammering and manual stone setting</h3></div></a>
-      </div>
-      <p class="wrap note" style="margin-top:14px">All three open the same article in this prototype.</p>
-    </section>
-
-    <section class="wrap">
-      <p class="mono sig">Visit</p>
-      <h2 style="margin:12px 0 22px">Two boutiques.</h2>
-      <div class="places">
-        <div class="place"><h3>Kochi</h3><p class="sub">34/572, By Pass Road, Palarivattom</p><p class="mono">Mon to Sat, 10:00 to 19:00</p><a href="tel:+919847086990">+91 98470 86990</a></div>
-        <div class="place"><h3>Calicut</h3><p class="sub">61/11508A, Opposite Federal Bank, Puthiyara</p><p class="mono">Mon to Sat, 09:30 to 19:30</p><a href="tel:+919847086002">+91 98470 86002</a></div>
-      </div>
-      <p class="note" style="margin-top:28px">Prototype, direction B. Every dark block marks where a real photograph or film from the house will go. Facts are as published on the current site and await confirmation.</p>
+  <!-- THE JOURNAL -->
+  <div data-page="journal" data-section="The Journal" data-title="The Journal. Kirthi Diamond Jewellery" hidden>
+    <section class="page-head"><div class="wrap"><p class="gold-num"><b>06</b>/ 06</p><h1>The Journal</h1><p class="sub" style="margin:12px 0 18px">The piece, annotated. Ten articles on diamonds and craft.</p></div><div class="stage small" data-pn-hero="journal"></div></section>
+    <section class="wrap" style="padding-top:8px">
+      <a class="card" href="#/article"><div class="slot" data-standin data-label=""><img src="standins/a-jeweller-s-loupe.jpg" alt="" loading="lazy"></div><div><p class="mono">Certification</p><h3 style="margin-top:4px">GIA or IGI: which certificate should you choose?</h3></div></a>
+      <a class="card" href="#/article"><div class="slot" data-standin data-label=""><img src="standins/cutting-silver.jpg" alt="" loading="lazy"></div><div><p class="mono">Investment</p><h3 style="margin-top:4px">Diamond jewellery and gold as investments in Kerala</h3></div></a>
+      <a class="card" href="#/article"><div class="slot" data-standin data-label=""><img src="standins/handmade-gold-necklace.jpg" alt="" loading="lazy"></div><div><p class="mono">Craft</p><h3 style="margin-top:4px">Hand hammering and manual stone setting</h3></div></a>
+      <p class="note" style="margin-top:12px">All three open the same article in this prototype. Pictures are stand-ins.</p>
     </section>
   </div>
 
   <!-- PIECE -->
   <div data-page="piece" data-section="The Boutique" data-title="Specimen piece. The Boutique. Kirthi Diamond Jewellery" hidden>
-    <div class="wrap"><a class="back mono" href="#/home"><span aria-hidden="true">&larr;</span> The Boutique</a></div>
-    <div class="gallery">
+    <div class="wrap" style="padding-top:64px"><a class="back mono" href="#/boutique"><span aria-hidden="true">&larr;</span> The Boutique</a></div>
+    <div class="gallery wrap">
       <div class="gallery-track">
-        <div class="slot" data-standin data-shared style="--tone:var(--t3)" data-label="Stand-in. Photograph. Hero, the piece alone. 4:5"><img src="standins/diamond-ring-by-stephend9.jpg" alt="" loading="lazy" decoding="async"></div>
-        <div class="slot" data-standin style="--tone:var(--t2)" data-label="Stand-in. Photograph. On the body, for scale. 4:5"><img src="standins/diamond-ring-by-ernst-vikne.jpg" alt="" loading="lazy" decoding="async"></div>
-        <div class="slot" data-standin data-film style="--tone:var(--t4)" data-label="Stand-in. Film. The piece turning. 4:5"><img src="standins/diamond-ring-by-stephend9.jpg" alt="" loading="lazy" decoding="async"></div>
-        <div class="slot" data-standin style="--tone:var(--t1)" data-label="Stand-in. Photograph. Macro detail of the setting. 4:5"><img src="standins/diamond-ring-by-ernst-vikne.jpg" alt="" loading="lazy" decoding="async"></div>
+        <div class="slot" data-standin data-shared data-label="Stand-in. Hero, the piece alone. 4:5"><img src="standins/diamond-ring-by-stephend9.jpg" alt=""></div>
+        <div class="slot" data-standin data-label="Stand-in. On the body, for scale. 4:5"><img src="standins/diamond-ring-by-ernst-vikne.jpg" alt="" loading="lazy"></div>
+        <div class="slot" data-standin data-label="Stand-in. The original sketch. 4:5"><img src="standins/olertis-custom-jewelry-ring-.jpg" alt="" loading="lazy"></div>
       </div>
-      <div class="gallery-meta wrap"><span class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="mono"><span data-count>01</span> / 04. Tap to enlarge</span></div>
+      <div class="gallery-meta"><span class="mono"><span data-count>01</span> / 03</span><span class="mono">Swipe. Tap to enlarge</span></div>
     </div>
-    <section class="wrap" style="padding-top:28px">
-      <p class="mono sig">Reference number</p>
-      <h1 style="margin-top:10px;font-size:44px">Piece name</h1>
-      <p class="sub" style="margin-top:14px">A short description of the piece, written by the house.</p>
-      <p class="banner" style="margin-top:22px">Specimen layout. No real piece is shown. The owner adds every piece through the admin; the cells below are the fields he can fill in.</p>
+    <section class="wrap" style="padding-top:26px">
+      <p class="mono">Reference number</p><h1 style="margin-top:8px">Piece name</h1>
+      <p class="sub" style="margin-top:12px">A short description of the piece, written by the house.</p>
+      <p class="banner" style="margin-top:20px">Specimen layout. No real piece is shown. The owner adds every piece through the admin; the cells below are the fields he can fill in.</p>
     </section>
-    <section class="wrap" style="padding-top:0">
-      <p class="mono sig" style="margin-bottom:14px">Bench card</p>
-      <dl class="bench">
-        <div><dt class="mono">Metal</dt><dd>Metal and purity</dd></div>
-        <div><dt class="mono">Hallmark</dt><dd>BIS details</dd></div>
-        <div><dt class="mono">Weight</dt><dd>Gross and net, in grams</dd></div>
-        <div><dt class="mono">Size</dt><dd>Dimensions in mm</dd></div>
-        <div class="wide"><dt class="mono">Stones</dt><dd>One line for each stone: type, shape, carat, colour, clarity, cut, count and setting.</dd></div>
-        <div><dt class="mono">Availability</dt><dd>In the boutique, or made to order</dd></div>
-        <div><dt class="mono">Price</dt><dd>Shown when set</dd></div>
-      </dl>
-    </section>
-    <section class="wrap" style="padding-top:0">
-      <p class="mono sig">From sketch to piece</p>
-      <div class="compare" style="margin-top:14px">
-        <div class="slot" data-standin style="--tone:var(--t4);--ratio:1" data-label="Stand-in. Photograph. This piece, finished. 1:1"><img src="standins/diamond-ring-by-stephend9.jpg" alt="" loading="lazy" decoding="async"></div>
-        <div class="slot" data-standin style="--tone:var(--t1);--ratio:1" data-label="Stand-in. Drawing. The sketch for this piece. 1:1"><img src="standins/olertis-custom-jewelry-ring-.jpg" alt="" loading="lazy" decoding="async"></div>
+    <section class="wrap" style="padding-top:0"><p class="mono" style="margin-bottom:12px">Bench card</p><dl class="bench">
+      <div><dt class="mono">Metal</dt><dd>Metal and purity</dd></div><div><dt class="mono">Hallmark</dt><dd>BIS details</dd></div>
+      <div><dt class="mono">Weight</dt><dd>Gross and net, in grams</dd></div><div><dt class="mono">Size</dt><dd>Dimensions in mm</dd></div>
+      <div class="wide"><dt class="mono">Stones</dt><dd>One line for each stone: type, shape, carat, colour, clarity, cut, count and setting.</dd></div>
+      <div><dt class="mono">Availability</dt><dd>In the boutique, or made to order</dd></div><div><dt class="mono">Price</dt><dd>Shown when set</dd></div>
+    </dl></section>
+    <section class="wrap" style="padding-top:0"><p class="mono">From sketch to piece</p>
+      <div class="compare" style="margin-top:12px">
+        <div class="slot" data-standin style="--ratio:1" data-label="Stand-in. This piece, finished"><img src="standins/diamond-ring-by-stephend9.jpg" alt="" loading="lazy"></div>
+        <div class="slot" data-standin style="--ratio:1" data-label="Stand-in. The sketch for this piece"><img src="standins/carving-a-jewel.jpg" alt="" loading="lazy"></div>
         <span class="divider" aria-hidden="true"></span>
         <input type="range" min="4" max="96" value="50" aria-label="Slide between the sketch and the finished piece">
-      </div>
-    </section>
-    <section class="wrap" style="padding-top:0">
-      <p class="mono sig" style="margin-bottom:14px">Certificate</p>
-      <div class="cert">
-        <div class="gallery"><div class="gallery-track"><div class="slot" data-label="Document. The grading report for this stone. 3:4"></div></div></div>
-        <div><h3>Laboratory and report number</h3><p class="sub" style="font-size:15px;margin-top:4px">The report is attached to the piece. Tap it to read it at full size.</p></div>
-      </div>
-    </section>
+      </div></section>
+    <section class="wrap" style="padding-top:0"><p class="mono" style="margin-bottom:12px">Certificate</p>
+      <div class="cert"><div class="gallery"><div class="gallery-track"><div class="slot" data-label="Document. The grading report for this stone. 3:4"></div></div></div><div><h3>Laboratory and report number</h3><p class="sub" style="font-size:15px;margin-top:4px">The report is attached to the piece. Tap it to read it at full size.</p></div></div></section>
   </div>
 
   <!-- ARTICLE -->
   <div data-page="article" data-section="The Journal" data-title="GIA or IGI. The Journal. Kirthi Diamond Jewellery" hidden>
     <article>
-      <div class="wrap"><a class="back mono" href="#/home"><span aria-hidden="true">&larr;</span> The Journal</a></div>
-      <section class="wrap" style="padding-top:8px;padding-bottom:28px">
-        <p class="mono sig">Certification</p>
-        <h1 style="margin-top:12px;font-size:42px">GIA or IGI: which certificate should you choose when buying a diamond in India?</h1>
-        <p class="byline mono"><span>Shekar Menon</span><span>19 May 2026</span><span>3 min</span></p>
-      </section>
-      <div class="wrap"><div class="slot" data-standin data-shared style="--tone:#d4d1c9;--ratio:4/3;border-radius:6px;--slot-ink:rgba(21,25,28,0.6)" data-label="Stand-in. Photograph. A GIA report beside an IGI report. 4:3"><img src="standins/a-jeweller-s-loupe.jpg" alt="" loading="lazy" decoding="async"></div></div>
-      <section class="wrap prose" style="padding-top:32px">
+      <div class="wrap" style="padding-top:64px"><a class="back mono" href="#/journal"><span aria-hidden="true">&larr;</span> The Journal</a></div>
+      <section class="wrap" style="padding-top:6px;padding-bottom:26px"><p class="mono">Certification</p>
+        <h1 style="margin-top:10px;font-size:38px">GIA or IGI: which certificate should you choose when buying a diamond in India?</h1>
+        <p class="byline mono"><span>Shekar Menon</span><span>19 May 2026</span><span>3 min</span></p></section>
+      <div class="wrap"><div class="slot" data-standin data-shared style="--ratio:4/3" data-label="Stand-in. A GIA report beside an IGI report. 4:3"><img src="standins/a-jeweller-s-loupe.jpg" alt=""></div></div>
+      <section class="wrap prose" style="padding-top:30px">
         <p class="answer">GIA and IGI are the two most prominent grading laboratories. GIA is the global benchmark for loose solitaires, especially above 1.00 carat. IGI is the practical standard in India for finished, studded jewellery such as bridal sets, necklaces and earrings.</p>
         <p>When purchasing diamond jewellery in India, the certificate accompanying your stone is as important as the diamond itself. While both laboratories offer rigorous grading, their standards, premium structures and market focus differ.</p>
-        <h2><span class="mono">01</span>What is a GIA report best for?</h2>
+        <h2>What is a GIA report best for?</h2>
         <p>GIA is widely considered the most authoritative grading body. It is known for strict colour and clarity thresholds, and a GIA report is the global benchmark. For loose solitaires, especially those above 1.00 carat, GIA is recommended. It carries a 5% to 15% resale premium worldwide.<sup>1</sup></p>
-        <h2><span class="mono">02</span>What is an IGI report best for?</h2>
+        <h2>What is an IGI report best for?</h2>
         <p>IGI is the leader in grading finished, studded jewellery in India. Because GIA primarily grades loose stones, IGI is the practical standard for complex bridal sets, necklaces and earrings. We recommend IGI for multi-stone bridal sets.</p>
-        <h2><span class="mono">03</span>GIA and IGI compared</h2>
+        <h2>GIA and IGI compared</h2>
         <table class="cmp"><thead><tr><th scope="col"><span class="vh">Aspect</span></th><th scope="col">GIA</th><th scope="col">IGI</th></tr></thead><tbody>
           <tr><th scope="row">Mainly grades</th><td>Loose stones</td><td>Finished, studded jewellery</td></tr>
           <tr><th scope="row">Suits</th><td>Solitaires, especially above 1.00 carat</td><td>Multi-stone bridal sets, necklaces, earrings</td></tr>
           <tr><th scope="row">Known for</th><td>Strict colour and clarity thresholds</td><td>Fast turnaround on finished pieces</td></tr>
         </tbody></table>
         <p class="note"><sup>1</sup> Figure as published on the current site. A source needs to be cited before this is republished.</p>
-      </section>
-      <section class="wrap" style="padding-top:0">
-        <h2>Bring the question to a consultation.</h2>
-        <p class="sub" style="margin-top:12px">We can put a GIA report and an IGI report side by side and read them with you.</p>
       </section>
     </article>
   </div>
@@ -469,4 +436,74 @@ dialog.viewer .panel { background: #0c0f11; color: var(--chalk); --mark: rgba(25
   <button class="btn" data-open="enquire" data-context="Enquiry about this piece" data-only="piece">Enquire</button>
   <button class="btn primary" data-open="enquire" data-context="Bespoke consultation"><span class="long">Request a consultation</span><span class="short">Consultation</span></button>
 </div>
+
+<script>
+/* The piece as navigation. Hover or focus previews a part; leaving returns the piece to whole;
+   choosing a part plays its change and then opens its page. */
+(() => {
+  const tpl = document.getElementById('piece-tpl');
+  const ribbon = document.getElementById('ribbon-tpl');
+  const fill = (pn) => {
+    pn.prepend(tpl.content.cloneNode(true));
+    const tiles = pn.querySelector('.pn-tiles');
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) for (const k of ['a', 'b']) {
+      const i = document.createElement('i'); i.className = k; i.style.setProperty('--c', c); i.style.setProperty('--r', r); tiles.append(i);
+    }
+    const piece = pn.querySelector('.pn-piece');
+    pn.querySelectorAll('.pn-dot').forEach((d) => piece.append(d));
+  };
+  // Static heroes on the section pages: the same piece, held in that page's state.
+  document.querySelectorAll('[data-pn-hero]').forEach((stage) => {
+    const pn = document.createElement('div'); pn.className = 'pn'; pn.dataset.state = stage.dataset.pnHero;
+    const facet = document.createElement('div'); facet.className = 'stage-facet';
+    stage.append(facet, pn); fill(pn); stage.append(ribbon.content.cloneNode(true));
+  });
+  const pn = document.querySelector('[data-pn]');
+  fill(pn);
+  pn.closest('.stage').append(ribbon.content.cloneNode(true));
+
+  const S = {
+    boutique: ['01', 'The Boutique', 'The piece, taken apart. Pieces to buy or enquire about.'],
+    brides: ['02', 'Kirthi Brides', 'The piece, worn. Bridal commissions and the families behind them.'],
+    methodology: ['03', 'Our Methodology', 'The piece as its frame. Five stages, from stone to finished work.'],
+    heritage: ['04', 'The Heritage', 'The piece in an older light. A family in diamonds since 1975.'],
+    maison: ['05', 'The Maison', 'The links at the clasp. The people behind the work.'],
+    journal: ['06', 'The Journal', 'The piece, annotated. Articles on diamonds and craft.'],
+  };
+  const sec = pn.closest('section');
+  const out = (k) => sec.querySelector(`[data-pn-${k}]`);
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let leaving = null;
+  function set(state) {
+    pn.dataset.state = state;
+    sec.querySelectorAll('.pn-dot').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.s === state)));
+    sec.querySelectorAll('.pn-rail a').forEach((b) => b.dataset.s === state ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current'));
+    const s = S[state];
+    out('no').textContent = s ? s[0] : '00';
+    out('title').textContent = s ? s[1] : 'Touch a part of the piece.';
+    out('text').textContent = s ? s[2] : 'Each part of it opens a part of the house.';
+  }
+  // Preview on hover and keyboard focus; return to the whole piece on leaving.
+  sec.querySelectorAll('[data-s]').forEach((el) => {
+    // On movement, not on entry: a pointer left resting on a part must not re-trigger it when home reappears.
+    el.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && !leaving && pn.dataset.state !== el.dataset.s) set(el.dataset.s); });
+    el.addEventListener('focus', () => { if (!leaving && el.matches(':focus-visible')) set(el.dataset.s); });
+    el.addEventListener('blur', () => { if (!leaving) set('whole'); });
+  });
+  pn.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !leaving) set('whole'); });
+  sec.querySelector('.pn-rail').addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !leaving) set('whole'); });
+  // Choosing a part: play its change, then open its page.
+  sec.addEventListener('click', (e) => {
+    const a = e.target.closest('a[data-s]');
+    if (!a) return;
+    e.preventDefault();
+    if (leaving) return;
+    const already = pn.dataset.state === a.dataset.s;
+    set(a.dataset.s);
+    leaving = setTimeout(() => { leaving = null; location.hash = a.getAttribute('href'); }, reduce ? 0 : already ? 260 : 820);
+  });
+  // Whenever home is shown again, the piece is whole.
+  addEventListener('hashchange', () => { if ((location.hash.replace('#/', '') || 'home') === 'home') { clearTimeout(leaving); leaving = null; set('whole'); } });
+})();
+</script>
 {{menu}}{{sheet}}{{viewer}}
