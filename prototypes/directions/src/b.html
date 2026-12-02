@@ -105,10 +105,6 @@ section { padding-block: 44px; }
 .pn-cap { padding: 14px var(--pad) 0; min-height: 118px; }
 .pn-cap h2 { margin-top: 6px; }
 .pn-cap .sub { margin-top: 6px; font-size: 15.5px; }
-.pn-rail { display: flex; gap: 8px; overflow-x: auto; padding: 14px var(--pad) 2px; scrollbar-width: none; }
-.pn-rail::-webkit-scrollbar { display: none; }
-.pn-rail a { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--rule); font: 500 14px/1 var(--sans); border-radius: 999px; transition: background-color 160ms ease-out, color 160ms ease-out; }
-.pn-rail a[aria-current="true"] { background: var(--ice-1); color: var(--deep); }
 .hero-home { padding: 66px 0 22px; }
 .hero-home h1 { margin: 8px 0 12px; font-size: 38px; }
 .page-head { padding: 76px 0 18px; }
@@ -263,14 +259,6 @@ dialog.viewer .panel { background: var(--deep); color: var(--ice-1); --mark: rgb
           <a class="pn-dot" href="#/journal" data-s="journal" style="--x:52%;--y:76%" aria-label="The details of the piece: The Journal"></a>
         </div>
       </div>
-      <nav class="pn-rail" aria-label="Parts of the house">
-        <a href="#/boutique" data-s="boutique">The Boutique</a>
-        <a href="#/brides" data-s="brides">Kirthi Brides</a>
-        <a href="#/methodology" data-s="methodology">Our Methodology</a>
-        <a href="#/heritage" data-s="heritage">The Heritage</a>
-        <a href="#/maison" data-s="maison">The Maison</a>
-        <a href="#/journal" data-s="journal">The Journal</a>
-      </nav>
       <div class="pn-cap" aria-live="polite">
         <p class="gold-num"><span data-pn-no>00</span> / 06</p>
         <h2 data-pn-title>Touch a part of the piece.</h2>
@@ -495,7 +483,6 @@ dialog.viewer .panel { background: var(--deep); color: var(--ice-1); --mark: rgb
   function set(state) {
     pn.dataset.state = state;
     sec.querySelectorAll('.pn-dot').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.s === state)));
-    sec.querySelectorAll('.pn-rail a').forEach((b) => b.dataset.s === state ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current'));
     const s = S[state];
     out('no').textContent = s ? s[0] : '00';
     out('title').textContent = s ? s[1] : 'Touch a part of the piece.';
@@ -508,13 +495,12 @@ dialog.viewer .panel { background: var(--deep); color: var(--ice-1); --mark: rgb
     el.addEventListener('focus', () => { if (!leaving && el.matches(':focus-visible')) set(el.dataset.s); });
     el.addEventListener('blur', () => { if (!leaving) set('whole'); });
   });
-  // Return to the whole piece once the mouse is off the piece and off its labels. Measured by position,
+  // Return to the whole piece once the mouse is off the piece. Measured by position,
   // because a zoomed state makes the piece larger than the area it started in.
-  const rail = sec.querySelector('.pn-rail');
   const inside = (el, e) => { const r = el.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; };
   document.addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse' || leaving || pn.dataset.state === 'whole') return;
-    if (!inside(pn, e) && !inside(rail, e)) set('whole');
+    if (!inside(pn, e)) set('whole');
   }, { passive: true });
   // Choosing a part: play its change, then open its page.
   sec.addEventListener('click', (e) => {
