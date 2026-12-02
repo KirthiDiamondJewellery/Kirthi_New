@@ -1,1 +1,19 @@
-{ "buildPath": "code" }
+{
+  "buildPath": "code",
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "buried-raster",
+        "value": "*",
+        "files": [
+          "prototypes/directions/src/b.html",
+          "prototypes/directions/standins/piece-nav.html"
+        ],
+        "createdAt": "2026-12-02T09:09:56.630Z",
+        "reason": "Claude: the line-drawing image is hidden only until the Methodology state is chosen, then shown at full opacity"
+      }
+    ]
+  }
+}
