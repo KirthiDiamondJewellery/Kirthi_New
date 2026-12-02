@@ -27,6 +27,7 @@ Owner decisions, in the order given. Each entry cites where it was given.
 | 2026-12-02 | Collections, journal articles, bridal stories and boutiques all have many entries, each of which can carry film. Our Methodology has a film showing the whole process. | Owner, chat |
 | 2026-12-02 | All media and sections are optional. Removing any of them rearranges the layout; nothing leaves a gap. | Owner, chat |
 | 2026-12-02 | A desktop layout is added to the preview: the piece centred on the home screen, the consultation button in the header, inner pages on two columns, the menu in two columns, the enquiry form as a side panel. Awaiting the owner's view. | Owner asked, chat |
+| 2026-12-02 | The preview shows each list with several specimen entries (collections, pieces, commissions, bridal stories, people) and the ten real journal titles, with a switch back to the empty state. Specimen entries exist only in the preview; the real Boutique still starts empty and nothing is seeded. | Owner asked, chat |
 
 ## Still open from Gate 0
 
