@@ -23,6 +23,7 @@ Owner decisions, in the order given. Each entry cites where it was given.
 | 2026-12-02 | Pricing basis confirmed: the certified diamonds and the weight of gold, plus making charges. | Owner, chat |
 | 2026-12-02 | Home headline: "Celebrated craftsmanship." | Owner, chat |
 | 2026-12-02 | Two more ways home, without adding to the header: a "Home" line in the menu, and a "Back to the necklace" link at the foot of every page. | Owner, chat |
+| 2026-12-02 | The parts of the necklace carry no visible labels. The home screen is meant to be explored. (Screen-reader names and the menu remain.) | Owner, chat |
 
 ## Still open from Gate 0
 
