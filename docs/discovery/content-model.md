@@ -64,3 +64,10 @@ There is no third value. Deleting an original that has derivatives is blocked. F
 2. **Per-boutique enquiry routing**: each enquiry is assigned to Kochi or Calicut by the visitor's choice, with separate notification addresses.
 3. **Gold-rate and exchange-calculator content** exists on the current site (rates and percentages are stored in its CMS). Decision needed on whether the new site carries either. Not in the brief, so not planned unless the owner asks.
 4. **A "facts" global**: founding year, family-trade year, certification threshold, hallmark purities, policy name. Pages reference these instead of retyping them, so they cannot drift apart.
+5. **Custom Jewellery page, fully editable** (owner's instruction, 2026-12-02). The page is built from shared blocks, so the owner can add, remove, reorder and hide every part of it. Its details are stored as fields, not text in code:
+   - Kinds of commission: a repeatable list (title, description, optional image, show/hide).
+   - Commission steps: a repeatable list (title, description, optional image or film).
+   - Lead times: a repeatable list (what it applies to, duration, condition such as "once the design is finalised"). Held in the facts global so the same figures appear on Custom Jewellery, Kirthi Brides, FAQs and policies without retyping. Starting values from the owner: solitaires 2 weeks; bridal sets 2 to 4 weeks once the design is finalised.
+   - Pricing basis: one editable statement in the facts global. Wording not yet confirmed.
+   - Headline, introduction, call-to-action label and enquiry context, SEO title and description, FAQ group.
+6. **The same rule everywhere.** Headlines (including the home headline), navigation labels and order, the caption shown for each part of the necklace, opening hours, phone numbers and addresses are all fields in the admin. Nothing a visitor reads is fixed in code.
