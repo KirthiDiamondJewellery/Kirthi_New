@@ -1,0 +1,331 @@
+<!-- Direction B. The atelier. Axis: the making as the story. Dark bench, scroll-driven sequences, light for reading. -->
+<style>
+:root {
+  --ground: #14181b; --chalk: #e9e6df; --mute: #9ba3a8; --line: rgba(233, 230, 223, 0.16); --signal: #e8643c; --lift: #1d2327;
+  --t1: #232a2f; --t2: #2e373d; --t3: #3a454c; --t4: #4a565e; --t5: #5c6972;
+  --sans: "Bricolage Grotesque", system-ui, sans-serif; --mono: "DM Mono", ui-monospace, monospace;
+  --pad: 20px; --focus: var(--signal); --slot-font: 12px/1.35 var(--mono); --slot-ink: rgba(233, 230, 223, 0.62); --scrim: rgba(8, 10, 11, 0.6);
+  --bg: var(--ground); --fg: var(--chalk); --sub: var(--mute); --rule: var(--line);
+}
+[data-view="article"] { --bg: #eceae4; --fg: #15191c; --sub: #5a6268; --rule: rgba(21, 25, 28, 0.16); --signal: #a93612; }
+[data-view="article"] .btn.primary { color: #fff; }
+html { background: var(--bg); transition: background-color 300ms ease-out; }
+body { background: var(--bg); color: var(--fg); font: 400 16.5px/1.5 var(--sans); padding-bottom: 84px; transition: background-color 300ms ease-out, color 300ms ease-out; }
+.mono { font: 400 12.5px/1.4 var(--mono); letter-spacing: 0.01em; text-transform: uppercase; color: var(--sub); }
+.sig { color: var(--signal); }
+h1 { font: 500 52px/0.96 var(--sans); letter-spacing: -0.035em; text-wrap: balance; }
+h2 { font: 500 32px/1.02 var(--sans); letter-spacing: -0.028em; text-wrap: balance; }
+h3 { font: 500 19px/1.2 var(--sans); letter-spacing: -0.012em; }
+p { text-wrap: pretty; }
+.wrap { padding-inline: var(--pad); }
+section { padding-block: 56px; }
+.sub { color: var(--sub); max-width: 34ch; }
+
+/* Bars */
+.bar.top { position: fixed; inset: 0 0 auto 0; z-index: 10; height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 var(--pad); transition: background-color 200ms ease-out; }
+[data-scrolled] .bar.top, [data-view="article"] .bar.top, [data-view="piece"] .bar.top { background: color-mix(in srgb, var(--bg) 90%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.short { display: none; }
+[data-view="piece"] .dock .long { display: none; }
+[data-view="piece"] .dock .short { display: inline; }
+.wordmark { font: 500 16px/1 var(--sans); letter-spacing: -0.015em; padding: 14px 0; }
+.menu-btn { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: flex-end; gap: 10px; font: 400 12.5px/1 var(--mono); text-transform: uppercase; }
+.menu-btn i { display: block; width: 22px; height: 8px; border-top: 1.5px solid; border-bottom: 1.5px solid; transition: height 200ms cubic-bezier(0.23, 1, 0.32, 1); }
+.menu-btn:active i { height: 2px; }
+.dock { position: fixed; z-index: 10; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; gap: 8px; padding: 8px; border-radius: 18px; background: color-mix(in srgb, var(--lift) 86%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1px solid var(--line); }
+[data-view="article"] .dock { background: rgba(21, 25, 28, 0.92); color: #e9e6df; }
+.btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--line); font: 500 15px/1 var(--sans); letter-spacing: -0.01em; transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease-out; }
+.btn.primary { background: var(--signal); border-color: var(--signal); color: #14181b; }
+.btn:active { transform: scale(0.97); }
+@media (hover: hover) { .btn:not(.primary):hover { background: rgba(233, 230, 223, 0.08); } }
+[data-only="piece"] { display: none; }
+[data-view="piece"] [data-only="piece"] { display: inline-flex; }
+.progress { position: fixed; z-index: 11; inset: 0 0 auto 0; height: 2px; background: var(--signal); transform: scaleX(var(--page, 0)); transform-origin: left; }
+
+/* Ruler: measurement ticks, a bench motif used as interface, not as imagery. */
+.ruler { height: 14px; background: repeating-linear-gradient(90deg, var(--rule) 0 1px, transparent 1px 8px), repeating-linear-gradient(90deg, var(--fg) 0 1px, transparent 1px 40px); background-size: auto 6px, auto 14px; background-repeat: repeat-x; background-position: calc(var(--p, 0) * -160px) 100%, calc(var(--p, 0) * -160px) 100%; opacity: 0.7; }
+
+/* Hero */
+.hero { position: relative; height: 100svh; padding: 0; }
+.hero .slot { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; --tone: var(--t2); clip-path: inset(calc(var(--p2, 0) * 9%) calc(var(--p2, 0) * 5%) calc(var(--p2, 0) * 4%) round calc(var(--p2, 0) * 28px)); }
+.hero .slot::after { bottom: auto; top: 68px; }
+.hero-text { position: absolute; left: var(--pad); right: var(--pad); bottom: 104px; }
+.hero h1 span { display: block; opacity: 0; transform: translateY(0.4em); animation: rise 800ms cubic-bezier(0.23, 1, 0.32, 1) forwards; animation-delay: calc(var(--i) * 90ms + 120ms); }
+@keyframes rise { to { opacity: 1; transform: none; } }
+
+/* Five stages: pinned sequence */
+.stages { height: 520vh; padding: 0; position: relative; }
+.stages .pin { position: sticky; top: 0; height: 100svh; display: grid; grid-template-rows: auto 1fr auto; padding: 72px var(--pad) 100px; gap: 16px; }
+.stage-head { display: flex; justify-content: space-between; align-items: baseline; }
+.stage-no { font: 500 15px/1 var(--mono); }
+.stage-no b { font: 500 44px/0.9 var(--sans); letter-spacing: -0.04em; color: var(--signal); margin-right: 6px; }
+.stack { position: relative; min-height: 0; }
+.stack .slot { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; border-radius: 6px; clip-path: inset(100% 0 0 0); transition: clip-path 700ms cubic-bezier(0.32, 0.72, 0, 1); }
+.stack .slot:nth-child(1) { --tone: var(--t1); clip-path: inset(0); }
+.stack .slot:nth-child(2) { --tone: var(--t2); }
+.stack .slot:nth-child(3) { --tone: var(--t3); }
+.stack .slot:nth-child(4) { --tone: var(--t4); }
+.stack .slot:nth-child(5) { --tone: var(--t5); }
+.stages[data-step="1"] .slot:nth-child(-n+2), .stages[data-step="2"] .slot:nth-child(-n+3), .stages[data-step="3"] .slot:nth-child(-n+4), .stages[data-step="4"] .slot:nth-child(-n+5) { clip-path: inset(0); }
+.stage-text { position: relative; min-height: 132px; }
+.stage-text > div { position: absolute; inset: 0 0 auto 0; opacity: 0; transform: translateY(14px); transition: opacity 280ms ease-out, transform 460ms cubic-bezier(0.23, 1, 0.32, 1); }
+.stage-text p { color: var(--sub); margin-top: 6px; max-width: 34ch; font-size: 15.5px; }
+.stages[data-step="0"] [data-s="0"], .stages[data-step="1"] [data-s="1"], .stages[data-step="2"] [data-s="2"], .stages[data-step="3"] [data-s="3"], .stages[data-step="4"] [data-s="4"] { opacity: 1; transform: none; }
+
+/* Compare */
+.compare { border-radius: 6px; overflow: hidden; color: var(--signal); }
+.compare .divider { width: 2px; margin-left: -1px; }
+.compare .divider::after { content: ""; position: absolute; top: 50%; left: 50%; width: 44px; height: 44px; margin: -22px; border-radius: 50%; background: var(--signal); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); }
+.compare .divider::before { content: "\2194"; position: absolute; z-index: 1; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #14181b; font: 500 18px/1 var(--sans); }
+.cap { display: flex; justify-content: space-between; margin-top: 10px; }
+
+/* Cards and lists */
+.empty { border: 1px dashed var(--rule); border-radius: 10px; padding: 26px 20px; display: grid; gap: 12px; justify-items: start; }
+.empty .btn { flex: none; }
+.link { display: inline-flex; align-items: center; min-height: 44px; font-weight: 500; text-decoration: underline; text-decoration-color: var(--signal); text-underline-offset: 4px; }
+.rail { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x proximity; padding: 0 var(--pad); scrollbar-width: none; }
+.rail::-webkit-scrollbar { display: none; }
+.rail > * { flex: 0 0 74%; scroll-snap-align: start; }
+.card { display: grid; gap: 12px; }
+.card .slot { border-radius: 6px; --ratio: 4 / 3; }
+.card h3 { text-wrap: balance; }
+.places { display: grid; gap: 12px; }
+.place { border: 1px solid var(--rule); border-radius: 10px; padding: 18px; display: grid; gap: 4px; }
+.place a { display: inline-flex; min-height: 44px; align-items: center; font-weight: 500; }
+
+/* Piece */
+.back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 56px; }
+.gallery .slot { border-radius: 0; }
+.gallery-meta { display: flex; justify-content: space-between; padding-top: 10px; }
+.dots { display: flex; gap: 6px; align-items: center; }
+.dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--rule); }
+.gallery[style*="--i: 0"] .dots i:nth-child(1), .gallery:not([style]) .dots i:nth-child(1), .gallery[style*="--i: 1"] .dots i:nth-child(2), .gallery[style*="--i: 2"] .dots i:nth-child(3), .gallery[style*="--i: 3"] .dots i:nth-child(4) { background: var(--signal); }
+.banner { padding: 12px 14px; border: 1px solid var(--rule); border-left: 2px solid var(--signal); border-radius: 0 8px 8px 0; font-size: 14px; color: var(--sub); }
+.bench { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--rule); border-left: 1px solid var(--rule); }
+.bench > div { padding: 14px 12px 16px; border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); display: grid; gap: 6px; align-content: start; }
+.bench .wide { grid-column: span 2; }
+.bench dd { font-size: 15.5px; line-height: 1.3; }
+.cert { display: grid; grid-template-columns: 104px 1fr; gap: 16px; align-items: center; }
+.cert .slot { --ratio: 3 / 4; --tone: var(--t3); border-radius: 4px; cursor: zoom-in; }
+.cert .slot::after { content: none; }
+
+/* Article */
+.prose { font-size: 18px; line-height: 1.58; }
+.prose > * + * { margin-top: 1.05em; }
+.prose h2 { font-size: 27px; margin-top: 1.7em; display: grid; grid-template-columns: 36px 1fr; }
+.prose h2 .mono { color: var(--signal); padding-top: 9px; }
+.answer { border-left: 2px solid var(--signal); padding: 4px 0 4px 16px; font-size: 21px; line-height: 1.34; letter-spacing: -0.015em; font-weight: 500; }
+.byline { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 18px; }
+table.cmp { font-size: 15px; line-height: 1.35; }
+table.cmp th, table.cmp td { text-align: left; vertical-align: top; padding: 12px 10px 12px 0; border-top: 1px solid var(--rule); }
+table.cmp thead th { font: 500 17px/1.2 var(--sans); border-top: 0; }
+table.cmp tbody th { font: 400 12.5px/1.5 var(--mono); text-transform: uppercase; color: var(--sub); width: 27%; }
+.note { font-size: 14px; color: var(--sub); }
+sup { color: var(--signal); font: 400 12px/1 var(--mono); }
+
+/* Dialog looks */
+dialog.menu .panel { background: var(--ground); color: var(--chalk); padding: 0 var(--pad) 28px; display: grid; grid-template-rows: 56px 1fr auto; }
+.menu-top { display: flex; justify-content: space-between; align-items: center; }
+.menu-close { min-height: 44px; padding-left: 16px; font: 400 12.5px/1 var(--mono); text-transform: uppercase; }
+.menu-list { align-self: center; }
+.menu-list a { display: grid; grid-template-columns: 36px 1fr; padding: 9px 0; }
+.menu-list .n { font: 400 12.5px/3.1 var(--mono); color: var(--signal); grid-row: span 2; }
+.menu-list .t { font: 500 40px/1 var(--sans); letter-spacing: -0.035em; transition: transform 300ms cubic-bezier(0.23, 1, 0.32, 1); }
+.menu-list .d { color: var(--mute); font-size: 14px; margin-top: 2px; }
+.menu-list a:active .t { transform: translateX(8px); }
+.menu-note { font-size: 13px; color: var(--mute); margin-bottom: 14px; }
+.menu-actions, .sheet-alt { display: flex; gap: 8px; flex-wrap: wrap; }
+dialog.menu .btn, dialog.sheet .btn { border-color: rgba(233, 230, 223, 0.16); }
+dialog.sheet .panel { background: var(--lift); color: var(--chalk); border-radius: 20px 20px 0 0; }
+.sheet-body { padding: 0 var(--pad) 24px; }
+.sheet-kicker { font: 400 12.5px/1.4 var(--mono); text-transform: uppercase; color: var(--signal); margin-bottom: 6px; }
+form { display: grid; gap: 14px; margin-top: 18px; }
+label span { display: block; font-size: 14px; color: var(--mute); margin-bottom: 6px; }
+input, select, textarea { width: 100%; min-height: 50px; padding: 12px 14px; border: 1px solid rgba(233, 230, 223, 0.2); border-radius: 10px; background: #14181b; color: var(--chalk); font: 400 17px/1.3 var(--sans); transition: border-color 160ms ease-out; }
+input:focus, select:focus, textarea:focus { border-color: var(--signal); outline: 2px solid var(--signal); outline-offset: 1px; }
+.sheet-note { font-size: 13px; color: var(--mute); }
+.sent { padding: 18px 0; display: grid; gap: 12px; justify-items: start; }
+.sent .btn { flex: none; }
+.sheet-alt { margin-top: 20px; padding-top: 16px; border-top: 1px solid rgba(233, 230, 223, 0.16); }
+.sheet-alt .btn { padding: 0 8px; font-size: 14px; }
+dialog.viewer .panel { background: #0c0f11; color: var(--chalk); --mark: rgba(255, 255, 255, 0.14); }
+.viewer-top, .viewer-bottom { display: flex; justify-content: space-between; gap: 12px; padding: 0 var(--pad); align-items: center; min-height: 56px; font: 400 12.5px/1.4 var(--mono); text-transform: uppercase; }
+.viewer-top button { min-height: 44px; padding-left: 16px; text-transform: uppercase; }
+.viewer-hint { opacity: 0.6; text-align: right; }
+</style>
+
+<div class="progress" aria-hidden="true"></div>
+<header class="bar top">
+  <a class="wordmark" href="#/home">Kirthi Diamond Jewellery</a>
+  <button class="menu-btn" data-open="menu" aria-haspopup="dialog">Menu<i aria-hidden="true"></i></button>
+</header>
+
+<main>
+  <!-- HOME -->
+  <div data-page="home" data-section="Home" data-title="Kirthi Diamond Jewellery. From drawing to diamond">
+    <section class="hero" data-progress>
+      <div class="slot" data-film data-label="Film. A muted loop from the workshop bench. 9:16" style="--p2:clamp(0, (var(--p) - 0.5) * 2.4, 1)"></div>
+      <div class="hero-text">
+        <p class="mono">Bespoke diamond house. Kochi and Calicut. Est. 2006</p>
+        <h1 style="margin-top:14px"><span style="--i:0">From drawing</span><span style="--i:1">to diamond.</span></h1>
+      </div>
+    </section>
+
+    <section class="wrap">
+      <p class="mono sig">How a piece is made</p>
+      <h2 style="margin-top:12px">Five stages, each done for one stone.</h2>
+      <p class="sub" style="margin-top:14px">Family diamond trade since 1975. Scroll through the bench, stage by stage.</p>
+    </section>
+
+    <section class="stages" data-progress="through" data-steps="5" data-step="0" aria-label="The five stages of making a piece">
+      <div class="pin">
+        <div>
+          <div class="stage-head"><p class="stage-no"><b data-step-out>01</b>/ 05</p><p class="mono">Our Methodology</p></div>
+          <div class="ruler" style="margin-top:12px" aria-hidden="true"></div>
+        </div>
+        <div class="stack">
+          <div class="slot" data-label="Photograph. Stones laid out beside their reports. Fills the frame"></div>
+          <div class="slot" data-label="Drawing. The design, dimensioned to the stone. Fills the frame"></div>
+          <div class="slot" data-film data-label="Film. Building the structure at the bench. Fills the frame"></div>
+          <div class="slot" data-film data-label="Film. Setting under the loupe. Fills the frame"></div>
+          <div class="slot" data-label="Photograph. The finished piece beside its drawing. Fills the frame"></div>
+        </div>
+        <div class="stage-text">
+          <div data-s="0"><h3>Stone selection</h3><p>Every diamond is chosen against its own GIA or IGI report: cut, fluorescence, inclusions.</p></div>
+          <div data-s="1"><h3>Design adaptation</h3><p>The design is drawn to the exact dimensions and proportions of the stone selected.</p></div>
+          <div data-s="2"><h3>Hand fabrication</h3><p>The structure is built, by precision casting or directly in metal, depending on the design.</p></div>
+          <div data-s="3"><h3>Master setting</h3><p>The setter mounts the stone under magnification. Each prong is cut and shaped for that stone.</p></div>
+          <div data-s="4"><h3>Polish and presentation</h3><p>A final polish, then inspection against the drawing and the certificate.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap">
+      <p class="mono sig">Before and after</p>
+      <h2 style="margin:12px 0 22px">The sketch, and what it became.</h2>
+      <div class="compare">
+        <div class="slot" style="--tone:var(--t4)" data-label="Photograph. The finished piece. 4:5"></div>
+        <div class="slot" style="--tone:var(--t1)" data-label="Drawing. The designer's sketch. 4:5"></div>
+        <span class="divider" aria-hidden="true"></span>
+        <input type="range" min="4" max="96" value="50" aria-label="Slide between the sketch and the finished piece">
+      </div>
+      <p class="cap mono"><span>Finished piece</span><span>Sketch</span></p>
+    </section>
+
+    <section class="wrap">
+      <p class="mono sig">The Boutique</p>
+      <h2 style="margin:12px 0 22px">Pieces to buy or enquire about.</h2>
+      <div class="empty">
+        <h3>No pieces are listed yet.</h3>
+        <p class="sub">Until they are, the way to see the work is in person.</p>
+        <button class="btn primary" data-open="enquire" data-context="Bespoke consultation">Request a consultation</button>
+        <a class="link" href="#/piece" data-shared-from>See a specimen piece page<span class="slot" style="display:none"></span></a>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap"><p class="mono sig">The Journal</p><h2 style="margin:12px 0 22px">Ten articles on diamonds and craft.</h2></div>
+      <div class="rail">
+        <a class="card" href="#/article" data-shared-from><div class="slot" style="--tone:var(--t2)" data-label="Photograph. Two reports side by side. 4:3"></div><div><p class="mono">Certification</p><h3 style="margin-top:6px">GIA or IGI: which certificate should you choose?</h3></div></a>
+        <a class="card" href="#/article"><div class="slot" style="--tone:var(--t3)" data-label="Photograph. To accompany the article. 4:3"></div><div><p class="mono">Investment</p><h3 style="margin-top:6px">Diamond jewellery and gold as investments in Kerala</h3></div></a>
+        <a class="card" href="#/article"><div class="slot" style="--tone:var(--t4)" data-label="Film still. Hand hammering. 4:3"></div><div><p class="mono">Craft</p><h3 style="margin-top:6px">Hand hammering and manual stone setting</h3></div></a>
+      </div>
+      <p class="wrap note" style="margin-top:14px">All three open the same article in this prototype.</p>
+    </section>
+
+    <section class="wrap">
+      <p class="mono sig">Visit</p>
+      <h2 style="margin:12px 0 22px">Two boutiques.</h2>
+      <div class="places">
+        <div class="place"><h3>Kochi</h3><p class="sub">34/572, By Pass Road, Palarivattom</p><p class="mono">Mon to Sat, 10:00 to 19:00</p><a href="tel:+919847086990">+91 98470 86990</a></div>
+        <div class="place"><h3>Calicut</h3><p class="sub">61/11508A, Opposite Federal Bank, Puthiyara</p><p class="mono">Mon to Sat, 09:30 to 19:30</p><a href="tel:+919847086002">+91 98470 86002</a></div>
+      </div>
+      <p class="note" style="margin-top:28px">Prototype, direction B. Every dark block marks where a real photograph or film from the house will go. Facts are as published on the current site and await confirmation.</p>
+    </section>
+  </div>
+
+  <!-- PIECE -->
+  <div data-page="piece" data-section="The Boutique" data-title="Specimen piece. The Boutique. Kirthi Diamond Jewellery" hidden>
+    <div class="wrap"><a class="back mono" href="#/home"><span aria-hidden="true">&larr;</span> The Boutique</a></div>
+    <div class="gallery">
+      <div class="gallery-track">
+        <div class="slot" data-shared style="--tone:var(--t3)" data-label="Photograph. Hero, the piece alone. 4:5"></div>
+        <div class="slot" style="--tone:var(--t2)" data-label="Photograph. On the body, for scale. 4:5"></div>
+        <div class="slot" data-film style="--tone:var(--t4)" data-label="Film. The piece turning. 4:5"></div>
+        <div class="slot" style="--tone:var(--t1)" data-label="Photograph. Macro detail of the setting. 4:5"></div>
+      </div>
+      <div class="gallery-meta wrap"><span class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="mono"><span data-count>01</span> / 04. Tap to enlarge</span></div>
+    </div>
+    <section class="wrap" style="padding-top:28px">
+      <p class="mono sig">Reference number</p>
+      <h1 style="margin-top:10px;font-size:44px">Piece name</h1>
+      <p class="sub" style="margin-top:14px">A short description of the piece, written by the house.</p>
+      <p class="banner" style="margin-top:22px">Specimen layout. No real piece is shown. The owner adds every piece through the admin; the cells below are the fields he can fill in.</p>
+    </section>
+    <section class="wrap" style="padding-top:0">
+      <p class="mono sig" style="margin-bottom:14px">Bench card</p>
+      <dl class="bench">
+        <div><dt class="mono">Metal</dt><dd>Metal and purity</dd></div>
+        <div><dt class="mono">Hallmark</dt><dd>BIS details</dd></div>
+        <div><dt class="mono">Weight</dt><dd>Gross and net, in grams</dd></div>
+        <div><dt class="mono">Size</dt><dd>Dimensions in mm</dd></div>
+        <div class="wide"><dt class="mono">Stones</dt><dd>One line for each stone: type, shape, carat, colour, clarity, cut, count and setting.</dd></div>
+        <div><dt class="mono">Availability</dt><dd>In the boutique, or made to order</dd></div>
+        <div><dt class="mono">Price</dt><dd>Shown when set</dd></div>
+      </dl>
+    </section>
+    <section class="wrap" style="padding-top:0">
+      <p class="mono sig">From sketch to piece</p>
+      <div class="compare" style="margin-top:14px">
+        <div class="slot" style="--tone:var(--t4);--ratio:1" data-label="Photograph. This piece, finished. 1:1"></div>
+        <div class="slot" style="--tone:var(--t1);--ratio:1" data-label="Drawing. The sketch for this piece. 1:1"></div>
+        <span class="divider" aria-hidden="true"></span>
+        <input type="range" min="4" max="96" value="50" aria-label="Slide between the sketch and the finished piece">
+      </div>
+    </section>
+    <section class="wrap" style="padding-top:0">
+      <p class="mono sig" style="margin-bottom:14px">Certificate</p>
+      <div class="cert">
+        <div class="gallery"><div class="gallery-track"><div class="slot" data-label="Document. The grading report for this stone. 3:4"></div></div></div>
+        <div><h3>Laboratory and report number</h3><p class="sub" style="font-size:15px;margin-top:4px">The report is attached to the piece. Tap it to read it at full size.</p></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ARTICLE -->
+  <div data-page="article" data-section="The Journal" data-title="GIA or IGI. The Journal. Kirthi Diamond Jewellery" hidden>
+    <article>
+      <div class="wrap"><a class="back mono" href="#/home"><span aria-hidden="true">&larr;</span> The Journal</a></div>
+      <section class="wrap" style="padding-top:8px;padding-bottom:28px">
+        <p class="mono sig">Certification</p>
+        <h1 style="margin-top:12px;font-size:42px">GIA or IGI: which certificate should you choose when buying a diamond in India?</h1>
+        <p class="byline mono"><span>Shekar Menon</span><span>19 May 2026</span><span>3 min</span></p>
+      </section>
+      <div class="wrap"><div class="slot" data-shared style="--tone:#d4d1c9;--ratio:4/3;border-radius:6px;--slot-ink:rgba(21,25,28,0.6)" data-label="Photograph. A GIA report beside an IGI report. 4:3"></div></div>
+      <section class="wrap prose" style="padding-top:32px">
+        <p class="answer">GIA and IGI are the two most prominent grading laboratories. GIA is the global benchmark for loose solitaires, especially above 1.00 carat. IGI is the practical standard in India for finished, studded jewellery such as bridal sets, necklaces and earrings.</p>
+        <p>When purchasing diamond jewellery in India, the certificate accompanying your stone is as important as the diamond itself. While both laboratories offer rigorous grading, their standards, premium structures and market focus differ.</p>
+        <h2><span class="mono">01</span>What is a GIA report best for?</h2>
+        <p>GIA is widely considered the most authoritative grading body. It is known for strict colour and clarity thresholds, and a GIA report is the global benchmark. For loose solitaires, especially those above 1.00 carat, GIA is recommended. It carries a 5% to 15% resale premium worldwide.<sup>1</sup></p>
+        <h2><span class="mono">02</span>What is an IGI report best for?</h2>
+        <p>IGI is the leader in grading finished, studded jewellery in India. Because GIA primarily grades loose stones, IGI is the practical standard for complex bridal sets, necklaces and earrings. We recommend IGI for multi-stone bridal sets.</p>
+        <h2><span class="mono">03</span>GIA and IGI compared</h2>
+        <table class="cmp"><thead><tr><th scope="col"><span class="vh">Aspect</span></th><th scope="col">GIA</th><th scope="col">IGI</th></tr></thead><tbody>
+          <tr><th scope="row">Mainly grades</th><td>Loose stones</td><td>Finished, studded jewellery</td></tr>
+          <tr><th scope="row">Suits</th><td>Solitaires, especially above 1.00 carat</td><td>Multi-stone bridal sets, necklaces, earrings</td></tr>
+          <tr><th scope="row">Known for</th><td>Strict colour and clarity thresholds</td><td>Fast turnaround on finished pieces</td></tr>
+        </tbody></table>
+        <p class="note"><sup>1</sup> Figure as published on the current site. A source needs to be cited before this is republished.</p>
+      </section>
+      <section class="wrap" style="padding-top:0">
+        <h2>Bring the question to a consultation.</h2>
+        <p class="sub" style="margin-top:12px">We can put a GIA report and an IGI report side by side and read them with you.</p>
+      </section>
+    </article>
+  </div>
+</main>
+
+<div class="dock">
+  <button class="btn" data-open="enquire" data-context="Enquiry about this piece" data-only="piece">Enquire</button>
+  <button class="btn primary" data-open="enquire" data-context="Bespoke consultation"><span class="long">Request a consultation</span><span class="short">Consultation</span></button>
+</div>
+{{menu}}{{sheet}}{{viewer}}

@@ -2,3 +2,5 @@ node_modules
 .next
 .env*
 !.env.example
+prototypes/directions/[abcd].html
+prototypes/directions/index.html

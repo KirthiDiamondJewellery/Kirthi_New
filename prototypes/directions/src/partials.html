@@ -1,0 +1,65 @@
+<!--menu-->
+<dialog class="menu" id="menu" aria-label="Menu">
+  <div class="panel">
+    <div class="menu-top">
+      <a class="wordmark" href="#/home">Kirthi Diamond Jewellery</a>
+      <button class="menu-close" data-close aria-label="Close menu"><span aria-hidden="true">Close</span></button>
+    </div>
+    <nav aria-label="Main">
+      <ol class="menu-list stagger">
+        <li style="--i:0"><a href="#/home" data-nav="home"><span class="n">01</span><span class="t">The Boutique</span><span class="d">Pieces to buy or enquire about</span></a></li>
+        <li style="--i:1"><a href="#/home"><span class="n">02</span><span class="t">Kirthi Brides</span><span class="d">Bridal commissions and their stories</span></a></li>
+        <li style="--i:2"><a href="#/home"><span class="n">03</span><span class="t">Bespoke</span><span class="d">How a commission works</span></a></li>
+        <li style="--i:3"><a href="#/home"><span class="n">04</span><span class="t">The house</span><span class="d">Heritage, methodology, maison</span></a></li>
+        <li style="--i:4"><a href="#/article" data-nav="article"><span class="n">05</span><span class="t">The Journal</span><span class="d">Ten articles on diamonds and craft</span></a></li>
+        <li style="--i:5"><a href="#/home"><span class="n">06</span><span class="t">Visit</span><span class="d">Kochi and Calicut</span></a></li>
+      </ol>
+    </nav>
+    <div class="menu-foot stagger">
+      <p style="--i:7" class="menu-note">In this prototype, the Boutique and Journal entries lead to the piece and article pages. The others return home.</p>
+      <div style="--i:8" class="menu-actions">
+        <button class="btn primary" data-close data-open="enquire" data-context="Bespoke consultation">Request a consultation</button>
+        <a class="btn" href="tel:+919847086990">Call Kochi</a>
+      </div>
+    </div>
+  </div>
+</dialog>
+<!--/menu-->
+<!--sheet-->
+<dialog class="sheet" id="enquire" aria-labelledby="enquire-title">
+  <div class="panel">
+    <button class="sheet-grip" data-close aria-label="Close. Drag down or press to dismiss"></button>
+    <div class="sheet-body">
+      <p class="sheet-kicker" data-context-out data-default="Bespoke consultation"></p>
+      <h2 id="enquire-title">Request a consultation</h2>
+      <form data-proto-form>
+        <label><span>Name</span><input name="name" autocomplete="name" required></label>
+        <label><span>Phone or WhatsApp</span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" required pattern="[0-9+ \(\)\-]{8,}"></label>
+        <label><span>Boutique</span><select name="boutique"><option>Kochi, Palarivattom</option><option>Calicut, Puthiyara</option><option>Either</option></select></label>
+        <label><span>What would you like to discuss (optional)</span><textarea name="message" rows="3"></textarea></label>
+        <button class="btn primary" type="submit">Send request</button>
+        <p class="sheet-note">Prototype. Nothing is sent or stored.</p>
+      </form>
+      <div class="sent" role="status">
+        <h3>Request noted, <span data-sent-name></span>.</h3>
+        <p>On the real site the boutique you chose receives this and replies during opening hours.</p>
+        <button class="btn" data-close>Close</button>
+      </div>
+      <div class="sheet-alt">
+        <a class="btn" href="https://wa.me/919847086990">WhatsApp</a>
+        <a class="btn" href="tel:+919847086990">Call Kochi</a>
+        <a class="btn" href="tel:+919847086002">Call Calicut</a>
+      </div>
+    </div>
+  </div>
+</dialog>
+<!--/sheet-->
+<!--viewer-->
+<dialog class="viewer" id="viewer" aria-label="Image viewer">
+  <div class="panel">
+    <div class="viewer-top"><span class="viewer-zoom">100%</span><button data-close aria-label="Close viewer">Close</button></div>
+    <div class="viewer-stage"><div class="viewer-img"></div></div>
+    <p class="viewer-bottom"><span class="viewer-caption"></span><span class="viewer-hint">Pinch or double-tap to zoom. Drag to move.</span></p>
+  </div>
+</dialog>
+<!--/viewer-->
