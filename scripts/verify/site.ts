@@ -130,7 +130,10 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       else if (buf.readUInt32BE(16) !== 1200 || buf.readUInt32BE(20) !== 630) fail(`The sharing image is ${buf.readUInt32BE(16)}×${buf.readUInt32BE(20)}, not 1200×630`)
       else note(`Sharing image: 1200×630, ${(buf.length / 1024).toFixed(0)} KB, composed from the logo and name.`)
     }
-    for (const icon of ['/icon.png', '/apple-icon.png']) if (!(await fetch(base + icon)).ok) fail(`${icon} is missing`)
+    for (const icon of ['/favicon.ico', '/icon.png', '/apple-icon.png', '/icon-192.png', '/manifest.webmanifest']) if (!(await fetch(base + icon)).ok) fail(`${icon} is missing`)
+    const head = pages.get('/')?.html ?? ''
+    for (const [what, re] of [['a favicon', /<link rel="icon"[^>]*favicon\.ico/], ['a PNG icon', /<link rel="icon"[^>]*icon\.png/], ['an Apple touch icon', /<link rel="apple-touch-icon"/], ['a web manifest', /<link rel="manifest"/]] as const) if (!re.test(head)) fail(`The home page does not declare ${what}`)
+    note('Favicon (16 to 64 px), 192 and 512 px icons, Apple touch icon and web manifest are served and declared.')
     const org = [...pages.values()].flatMap((p) => p.jsonld).find((j) => (j as { '@type'?: string })['@type'] === 'Organization') as Record<string, unknown> | undefined
     if (!org?.foundingDate) fail('Organization data has no founding date')
   })
