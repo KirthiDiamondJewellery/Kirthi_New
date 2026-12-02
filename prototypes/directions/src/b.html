@@ -11,7 +11,7 @@
   --pad: 20px; --focus: var(--deep); --slot-font: 12px/1.35 var(--mono); --slot-ink: rgba(222, 238, 243, 0.8); --scrim: rgba(27, 38, 45, 0.55);
   --gold: linear-gradient(100deg, var(--gold-4), var(--gold-1) 38%, var(--gold-3) 62%, var(--gold-1));
   /* Facet shapes, taken from the diamond: an emerald-cut octagon and a single cut corner. */
-  --octagon: polygon(15% 0, 85% 0, 100% 12%, 100% 88%, 85% 100%, 15% 100%, 0 88%, 0 12%);
+  --diamond: polygon(23.75% 0, 76.25% 0, 100% 26%, 50% 100%, 0 26%);
   --cut: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 0 100%);
 }
 html { background: var(--stone); }
@@ -58,29 +58,38 @@ section { padding-block: 44px; }
 .slot[data-film]::before { z-index: 1; border-left-color: var(--ice-1); }
 
 /* ---------- The piece ---------- */
-.stage { position: relative; margin: 0 var(--pad); height: clamp(310px, 47svh, 560px); }
-.stage-facet { position: absolute; inset: 0; clip-path: var(--octagon); background: radial-gradient(90% 70% at 50% 40%, var(--deep-3), var(--deep) 70%); }
-.ribbon { position: absolute; inset: -18px -30px; width: calc(100% + 60px); height: calc(100% + 36px); pointer-events: none; overflow: visible; }
+.stage { position: relative; margin: 6px auto 0; width: min(calc(100% - 2 * var(--pad)), 52svh * 0.87); aspect-ratio: 400 / 460; }
+/* The stage is the logo's diamond, enlarged: fourteen facets that catch the light as it moves. */
+@property --light { syntax: "<number>"; inherits: true; initial-value: 0.1; }
+.facets { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; --light: 0.1; animation: drift 14s ease-in-out infinite alternate; transition: filter 900ms ease-out; }
+@keyframes drift { to { --light: 0.9; } }
+.stage[data-lit] .facets { animation: none; transition: --light 500ms ease-out, filter 900ms ease-out; }
+.facets polygon { stroke: rgba(222, 238, 243, 0.16); stroke-width: 1; vector-effect: non-scaling-stroke; transform-box: fill-box; transform-origin: center;
+  transition: transform 950ms cubic-bezier(0.32, 0.72, 0, 1), fill-opacity 600ms ease-out, stroke 600ms ease-out; transition-delay: calc(var(--k) * 28ms); }
+.facets .base polygon { fill: var(--f); }
+.facets .shine polygon { fill: var(--ice-1); stroke: none; fill-opacity: calc(0.02 + 0.2 * max(0, cos(calc((var(--n) - var(--light)) * 360deg)))); transition: transform 950ms cubic-bezier(0.32, 0.72, 0, 1); transition-delay: calc(var(--k) * 28ms); }
+.ribbon { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .ribbon path { fill: none; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1500ms cubic-bezier(0.32, 0.72, 0, 1) forwards; animation-delay: calc(var(--i, 0) * 220ms + 150ms); }
 .ribbon.back { z-index: 0; } .ribbon.front { z-index: 3; }
 @keyframes draw { to { stroke-dashoffset: 0; } }
-.pn { position: absolute; inset: 0; z-index: 1; overflow: hidden; clip-path: var(--octagon); touch-action: pan-y; background: radial-gradient(90% 70% at 50% 40%, var(--deep-3), var(--deep) 70%); }
-.pn-piece { position: absolute; top: 3%; bottom: 3%; left: 50%; aspect-ratio: 900 / 1206; translate: -50% 0; mix-blend-mode: screen; --z: 1;
+.pn { position: absolute; inset: 0; z-index: 1; touch-action: pan-y; }
+.pn-clip { position: absolute; inset: 0; clip-path: var(--diamond); }
+.pn-piece { position: absolute; top: 2%; bottom: 20%; left: 50%; aspect-ratio: 900 / 1206; translate: -50% 0; --z: 1;
   transform: translate(var(--px, 0), var(--py, 0)) scale(var(--z)); transform-origin: var(--ox, 50%) var(--oy, 50%);
   transition: transform 900ms cubic-bezier(0.32, 0.72, 0, 1), filter 900ms ease-out; will-change: transform; }
 .pn-tiles { position: absolute; inset: 0; transition: opacity 500ms ease-out; }
 /* Each cell of the photograph is two triangular facets. */
 .pn-tiles i { position: absolute; left: calc(var(--c) * 33.3334%); top: calc(var(--r) * 25%); width: 33.5%; height: 25.2%;
-  background-image: url(standins/necklace.jpg); background-size: 300% 400%; background-position: calc(var(--c) * 50%) calc(var(--r) * 33.333%);
+  background-image: url(standins/necklace.webp); background-size: 300% 400%; background-position: calc(var(--c) * 50%) calc(var(--r) * 33.333%);
   clip-path: polygon(0 0, 100% 0, 0 100%); transition: transform 950ms cubic-bezier(0.32, 0.72, 0, 1); transition-delay: calc((var(--c) + var(--r)) * 30ms); }
 .pn-tiles i.b { clip-path: polygon(100% 0, 100% 100%, 0 100%); }
 .pn-lines { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; clip-path: inset(0 0 100% 0); transition: clip-path 1000ms cubic-bezier(0.32, 0.72, 0, 1), opacity 300ms ease-out; }
 .pn-notes span { position: absolute; left: var(--x); top: var(--y); font: 400 11px/1 var(--mono); text-transform: uppercase; color: var(--ice-1); white-space: nowrap; margin-left: 46px; padding: 4px 6px; background: rgba(27, 38, 45, 0.85); opacity: 0; transform: translateX(-8px); transition: opacity 300ms ease-out, transform 500ms cubic-bezier(0.23, 1, 0.32, 1); transition-delay: calc(var(--i) * 110ms); }
 .pn-notes span::before { content: ""; position: absolute; left: -46px; top: 50%; width: 44px; height: 1px; background: var(--gold-1); }
 .pn-notes span::after { content: ""; position: absolute; left: -49px; top: 50%; width: 7px; height: 7px; margin-top: -3px; border-radius: 50%; background: var(--gold-1); }
-.pn-portrait { position: absolute; inset: 6% 20% 0; border-radius: 140px 140px 0 0; background: var(--deep-3); opacity: 0; transform: translateY(14px); transition: opacity 500ms ease-out, transform 800ms cubic-bezier(0.23, 1, 0.32, 1); display: grid; place-items: start center; padding: 18% 14px 0; text-align: center; font: 12px/1.35 var(--mono); color: var(--ice-2); }
-.pn-years { position: absolute; left: 9%; bottom: 3%; font: 500 84px/0.8 var(--sans); letter-spacing: -0.06em; color: transparent; -webkit-text-stroke: 1px var(--gold-2); opacity: 0; transform: translateY(20px); transition: opacity 500ms ease-out, transform 800ms cubic-bezier(0.23, 1, 0.32, 1); }
-.pn-grain { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 800ms ease-out; background: radial-gradient(ellipse at 50% 45%, transparent 40%, rgba(27, 38, 45, 0.9) 100%); }
+.pn-portrait { position: absolute; inset: 8% 28% 30%; border-radius: 120px 120px 8px 8px; background: var(--deep-3); opacity: 0; transform: translateY(14px); transition: opacity 500ms ease-out, transform 800ms cubic-bezier(0.23, 1, 0.32, 1); display: grid; place-items: start center; padding: 18% 14px 0; text-align: center; font: 12px/1.35 var(--mono); color: var(--ice-2); }
+.pn-years { position: absolute; left: 50%; translate: -50% 0; bottom: 30%; font: 500 64px/0.8 var(--sans); letter-spacing: -0.06em; color: transparent; -webkit-text-stroke: 1px var(--gold-2); opacity: 0; transform: translateY(20px); transition: opacity 500ms ease-out, transform 800ms cubic-bezier(0.23, 1, 0.32, 1); }
+.pn-grain { display: none; }
 
 .pn-dot { position: absolute; left: var(--x); top: var(--y); width: 44px; height: 44px; margin: -22px; border-radius: 50%; display: grid; place-items: center; scale: calc(1 / var(--z, 1)); transition: opacity 300ms ease-out; }
 .pn-dot::before { content: ""; width: 12px; height: 12px; rotate: 45deg; background: var(--gold-1); box-shadow: 0 0 0 5px rgba(230, 184, 99, 0.3); transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 220ms ease-out; }
@@ -89,18 +98,23 @@ section { padding-block: 44px; }
 .pn:not([data-state="whole"]) .pn-dot[aria-pressed="false"] { opacity: 0.35; }
 
 .pn[data-state="methodology"] .pn-tiles { opacity: 0.1; }
-.pn[data-state="methodology"] .pn-lines { opacity: 1; clip-path: inset(0); }
+.pn[data-state="methodology"] .pn-lines { opacity: 1; clip-path: inset(0); filter: invert(1) brightness(0.35); }
 .pn[data-state="brides"] .pn-portrait { opacity: 1; transform: none; }
-.pn[data-state="brides"] .pn-piece { --z: 0.46; --py: 20%; }
+.pn[data-state="brides"] .pn-piece { --z: 0.5; --py: 12%; }
 .pn[data-state="heritage"] .pn-piece { filter: sepia(0.95) saturate(0.8) contrast(1.12) brightness(1.08); --z: 0.9; --py: -4%; }
 .pn[data-state="heritage"] .pn-grain, .pn[data-state="heritage"] .pn-years { opacity: 1; transform: none; }
-.pn[data-state="maison"] .pn-piece { --z: 2.7; --ox: 50%; --oy: 9%; --py: 34%; }
+.pn[data-state="maison"] .pn-piece { --z: 2.4; --ox: 50%; --oy: 9%; --py: 22%; }
 .pn[data-state="boutique"] .pn-piece { --z: 0.86; }
 .pn[data-state="boutique"] .pn-tiles i { transform: translate(calc((var(--c) - 1) * 12px - 4px), calc((var(--r) - 1.5) * 12px - 4px)) rotate(calc((var(--c) - 1) * (var(--r) - 1.5) * 3deg)); }
 .pn[data-state="boutique"] .pn-tiles i.b { transform: translate(calc((var(--c) - 1) * 12px + 5px), calc((var(--r) - 1.5) * 12px + 5px)) rotate(calc((var(--c) - 1) * (var(--r) - 1.5) * -2deg)); }
 .pn[data-state="journal"] .pn-piece { --z: 1.5; --ox: 50%; --oy: 74%; --py: -6%; }
 .pn[data-state="journal"] .pn-notes span { opacity: 1; transform: none; }
-.stage.small { height: 300px; }
+.pn[data-state="boutique"] .facets polygon { transform: translate(calc(var(--dx) * 16px), calc(var(--dy) * 16px)) rotate(calc(var(--dx) * 5deg)); }
+.pn[data-state="methodology"] .facets .base polygon { fill-opacity: 0.12; stroke: var(--gold-1); }
+.pn[data-state="heritage"] .facets { filter: sepia(0.8) saturate(1.3); }
+.pn[data-state="maison"] .facets polygon { transform: scale(1.06); }
+.pn[data-state="journal"] .facets .base polygon { fill-opacity: 0.82; }
+.stage.small { width: min(calc(100% - 2 * var(--pad)), 300px); }
 .stage.small .ribbon path { animation-duration: 1100ms; }
 
 .pn-cap { padding: 14px var(--pad) 0; min-height: 118px; }
@@ -219,18 +233,25 @@ dialog.viewer .panel { background: var(--deep); color: var(--ice-1); --mark: rgb
   <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0.4"><stop offset="0" stop-color="#97672c"/><stop offset="0.35" stop-color="#e6b863"/><stop offset="0.6" stop-color="#bf934c"/><stop offset="1" stop-color="#e6b863"/></linearGradient>
 </defs></svg>
 <template id="piece-tpl">
-  <div class="pn-portrait">Photograph. A Kirthi bride wearing this piece, with her consent</div>
-  <p class="pn-years" aria-hidden="true">1975</p>
-  <div class="pn-piece">
-    <div class="pn-tiles" role="img" aria-label="Stand-in photograph of a diamond necklace"></div>
-    <img class="pn-lines" src="standins/necklace-lines.jpg" alt="" decoding="async">
-    <div class="pn-notes" aria-hidden="true"><span style="--x:53%;--y:82%;--i:0">Stone</span><span style="--x:28%;--y:63%;--i:1">Setting</span><span style="--x:60%;--y:57%;--i:2">Metal</span></div>
+  <svg class="facets" viewBox="0 0 400 460" aria-hidden="true">
+    <g class="base"></g><g class="shine"></g>
+  </svg>
+  <div class="pn-clip">
+    <div class="pn-portrait">Photograph. A Kirthi bride wearing this piece, with her consent</div>
+    <p class="pn-years" aria-hidden="true">1975</p>
+    <div class="pn-piece">
+      <div class="pn-tiles" role="img" aria-label="Stand-in photograph of a diamond necklace"></div>
+      <img class="pn-lines" src="standins/necklace-lines.webp" alt="" decoding="async">
+      <div class="pn-notes" aria-hidden="true"><span style="--x:53%;--y:82%;--i:0">Stone</span><span style="--x:28%;--y:63%;--i:1">Setting</span><span style="--x:60%;--y:57%;--i:2">Metal</span></div>
+    </div>
   </div>
-  <div class="pn-grain" aria-hidden="true"></div>
 </template>
 <template id="ribbon-tpl">
-  <svg class="ribbon back" viewBox="0 0 400 520" preserveAspectRatio="none" aria-hidden="true"><path style="--i:0" pathLength="1" d="M 6 150 C 60 40, 250 -10, 394 60" stroke="url(#gold)" stroke-width="7" vector-effect="non-scaling-stroke"/></svg>
-  <svg class="ribbon front" viewBox="0 0 400 520" preserveAspectRatio="none" aria-hidden="true"><path style="--i:1" pathLength="1" d="M 4 330 C 20 470, 250 560, 396 400 C 420 370, 400 330, 372 348" stroke="url(#gold)" stroke-width="9" vector-effect="non-scaling-stroke"/></svg>
+  <svg class="ribbon back" viewBox="0 0 400 460" aria-hidden="true"><path style="--i:0" pathLength="1" d="M -26 150 C -40 40, 120 -30, 300 -14" stroke="url(#gold)" stroke-width="6" vector-effect="non-scaling-stroke"/></svg>
+  <svg class="ribbon front" viewBox="0 0 400 460" aria-hidden="true">
+    <path style="--i:1" pathLength="1" d="M -26 150 C -30 300, 90 372, 196 366 C 262 362, 300 338, 296 322" stroke="url(#gold)" stroke-width="8" vector-effect="non-scaling-stroke"/>
+    <path style="--i:2" pathLength="1" d="M 128 392 C 160 418, 236 416, 262 388" stroke="url(#gold)" stroke-width="7" vector-effect="non-scaling-stroke"/>
+  </svg>
 </template>
 
 <div class="thread" aria-hidden="true"></div>
@@ -248,7 +269,6 @@ dialog.viewer .panel { background: var(--deep); color: var(--ice-1); --mark: rgb
         <h1>From drawing to diamond.</h1>
       </div>
       <div class="stage" data-stage>
-        <div class="stage-facet"></div>
         <div class="pn" data-state="whole" data-pn>
           <a class="pn-dot" href="#/maison" data-s="maison" style="--x:50%;--y:9%" aria-label="The clasp and its links: The Maison"></a>
           <a class="pn-dot" href="#/heritage" data-s="heritage" style="--x:13%;--y:34%" aria-label="The older side of the chain: The Heritage"></a>
@@ -443,24 +463,44 @@ dialog.viewer .panel { background: var(--deep); color: var(--ice-1); --mark: rgb
 (() => {
   const tpl = document.getElementById('piece-tpl');
   const ribbon = document.getElementById('ribbon-tpl');
+  // Fourteen facets of a brilliant cut seen from the side: [points, tone, drift x, drift y].
+  const FACETS = [
+    ['0,120 95,0 100,120', '#22303a', -1.4, -0.9], ['95,0 200,0 100,120', '#2c3d48', -0.6, -1.4], ['200,0 100,120 200,120', '#1f2b33', -0.2, -0.7],
+    ['200,0 200,120 300,120', '#2a3944', 0.2, -0.7], ['200,0 305,0 300,120', '#33454f', 0.6, -1.4], ['305,0 300,120 400,120', '#24323b', 1.4, -0.9],
+    ['0,120 100,120 90,270', '#2e404b', -1.5, 0.1], ['100,120 90,270 200,290', '#1d2830', -0.8, 0.5], ['100,120 200,120 200,290', '#27363f', -0.3, 0.2],
+    ['200,120 300,120 200,290', '#30424d', 0.3, 0.2], ['300,120 200,290 310,270', '#202d35', 0.8, 0.5], ['300,120 400,120 310,270', '#293842', 1.5, 0.1],
+    ['90,270 200,290 200,460', '#26353e', -0.7, 1.4], ['200,290 310,270 200,460', '#1c272e', 0.7, 1.4],
+  ];
+  const NS = 'http://www.w3.org/2000/svg';
   const fill = (pn) => {
     pn.prepend(tpl.content.cloneNode(true));
+    for (const layer of pn.querySelectorAll('.facets g')) FACETS.forEach(([pts, tone, dx, dy], k) => {
+      const poly = document.createElementNS(NS, 'polygon');
+      poly.setAttribute('points', pts);
+      poly.style.cssText = `--f:${tone};--dx:${dx};--dy:${dy};--k:${k};--n:${(k * 0.19) % 1}`;
+      layer.append(poly);
+    });
     const tiles = pn.querySelector('.pn-tiles');
     for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) for (const k of ['a', 'b']) {
       const i = document.createElement('i'); i.className = k; i.style.setProperty('--c', c); i.style.setProperty('--r', r); tiles.append(i);
     }
     const piece = pn.querySelector('.pn-piece');
-    pn.querySelectorAll('.pn-dot').forEach((d) => piece.append(d));
+    pn.querySelectorAll(':scope > .pn-dot').forEach((d) => piece.append(d));
+  };
+  // The light follows the pointer or finger across the stage; left alone, it drifts.
+  const lit = (stage) => {
+    const move = (e) => { const r = stage.getBoundingClientRect(); stage.dataset.lit = ''; stage.querySelector('.facets').style.setProperty('--light', ((e.clientX - r.left) / r.width * 0.7 + (e.clientY - r.top) / r.height * 0.3).toFixed(3)); };
+    stage.addEventListener('pointermove', move, { passive: true });
+    stage.addEventListener('pointerleave', () => { delete stage.dataset.lit; stage.querySelector('.facets').style.removeProperty('--light'); });
   };
   // Static heroes on the section pages: the same piece, held in that page's state.
   document.querySelectorAll('[data-pn-hero]').forEach((stage) => {
     const pn = document.createElement('div'); pn.className = 'pn'; pn.dataset.state = stage.dataset.pnHero;
-    const facet = document.createElement('div'); facet.className = 'stage-facet';
-    stage.append(facet, pn); fill(pn); stage.append(ribbon.content.cloneNode(true));
+    stage.append(pn); fill(pn); stage.append(ribbon.content.cloneNode(true)); lit(stage);
   });
   const pn = document.querySelector('[data-pn]');
   fill(pn);
-  pn.closest('.stage').append(ribbon.content.cloneNode(true));
+  pn.closest('.stage').append(ribbon.content.cloneNode(true)); lit(pn.closest('.stage'));
 
   const S = {
     boutique: ['01', 'The Boutique', 'The piece, taken apart. Pieces to buy or enquire about.'],

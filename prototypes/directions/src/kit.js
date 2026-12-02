@@ -40,7 +40,10 @@
       swap();
       if (origin && target) target.style.viewTransitionName = 'shared';
     });
-    t.finished.finally(() => {
+    // An interrupted transition (a resize, a second navigation) is not an error worth surfacing.
+    t.ready.catch(() => {});
+    t.updateCallbackDone.catch(() => {});
+    t.finished.catch(() => {}).finally(() => {
       if (target) target.style.viewTransitionName = '';
     });
   }
