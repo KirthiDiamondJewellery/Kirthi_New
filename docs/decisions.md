@@ -15,6 +15,9 @@ Owner decisions, in the order given. Each entry cites where it was given.
 | 2026-12-02 | No stage or panel behind the piece. Colours come from the logo. The gold swirl, drawn as a fine line, is the transition between states and pages. | Owner, chat |
 | 2026-12-02 | Buttons and controls are curved, not sharp. | Owner, chat |
 | 2026-12-02 | A button to call the Calicut boutique sits beside the one for Kochi. | Owner, chat |
+| 2026-12-02 | The row of page chips under the necklace is removed; the parts of the piece are the navigation on the home screen. | Owner, chat |
+| 2026-12-02 | A Custom Jewellery section is added as a seventh part of the house (new page, proposed URL `/custom-jewellery`, to be confirmed). Lead times and pricing basis on it come from the current site and are unconfirmed. | Owner, chat |
+| 2026-12-02 | The home headline should speak of drawing, concept or imagination, in a more whimsical voice. "From drawing to diamond" is rejected: the house makes jewellery. Wording not yet settled. | Owner, chat |
 
 ## Still open from Gate 0
 

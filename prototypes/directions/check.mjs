@@ -29,7 +29,7 @@ for (const k of todo) {
     await page.waitForTimeout(400);
     const snap = async (name) => shots && width === 390 && page.screenshot({ path: path.join(shots, `${k}-${name}.png`) });
 
-    for (const name of ['home', 'boutique', 'brides', 'methodology', 'heritage', 'maison', 'journal', 'piece', 'article']) {
+    for (const name of ['home', 'boutique', 'custom', 'brides', 'methodology', 'heritage', 'maison', 'journal', 'piece', 'article']) {
       await page.evaluate((n) => { location.hash = '#/' + n; }, name);
       await page.waitForTimeout(700);
       const info = await page.evaluate(() => ({

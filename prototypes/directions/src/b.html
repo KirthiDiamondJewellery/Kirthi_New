@@ -72,7 +72,7 @@ section { padding-block: 44px; }
 /* Each cell of the photograph is two triangular facets. */
 .pn-tiles i { position: absolute; left: calc(var(--c) * 33.3334%); top: calc(var(--r) * 25%); width: 33.5%; height: 25.2%;
   background-image: url(standins/necklace.webp); background-size: 300% 400%; background-position: calc(var(--c) * 50%) calc(var(--r) * 33.333%);
-  clip-path: polygon(0 0, 100% 0, 0 100%); transition: transform 950ms cubic-bezier(0.32, 0.72, 0, 1); transition-delay: calc((var(--c) + var(--r)) * 30ms); }
+  clip-path: polygon(0 0, 100% 0, 0 100%); transition: transform 950ms cubic-bezier(0.32, 0.72, 0, 1), opacity 600ms ease-out; transition-delay: calc((var(--c) + var(--r)) * 30ms); }
 .pn-tiles i.b { clip-path: polygon(100% 0, 100% 100%, 0 100%); }
 .pn-lines { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; clip-path: inset(0 0 100% 0); transition: clip-path 1000ms cubic-bezier(0.32, 0.72, 0, 1), opacity 300ms ease-out; }
 .pn-notes span { position: absolute; left: var(--x); top: var(--y); font: 400 11px/1 var(--mono); text-transform: uppercase; color: var(--ice-1); white-space: nowrap; margin-left: 46px; padding: 4px 6px; background: rgba(27, 38, 45, 0.85); opacity: 0; transform: translateX(-8px); transition: opacity 300ms ease-out, transform 500ms cubic-bezier(0.23, 1, 0.32, 1); transition-delay: calc(var(--i) * 110ms); }
@@ -90,6 +90,9 @@ section { padding-block: 44px; }
 
 .pn[data-state="methodology"] .pn-tiles { opacity: 0.1; }
 .pn[data-state="methodology"] .pn-lines { opacity: 1; clip-path: inset(0); }
+.pn[data-state="custom"] .pn-tiles i { opacity: calc(1.5 - var(--c)); }
+.pn[data-state="custom"] .pn-lines { opacity: 1; clip-path: inset(0 0 0 30%); }
+.pn[data-state="custom"] .pn-piece { --z: 0.94; }
 .pn[data-state="brides"] .pn-portrait { opacity: 1; transform: none; }
 .pn[data-state="brides"] .pn-piece { --z: 0.5; --py: 20%; }
 .pn[data-state="heritage"] .pn-piece { filter: sepia(0.95) saturate(0.8) contrast(1.12) brightness(1.08); --z: 0.9; --py: -4%; }
@@ -247,7 +250,7 @@ dialog.viewer .panel { background: var(--deep); color: var(--ice-1); --mark: rgb
     <section class="hero-home" aria-label="The house, shown through one piece">
       <div class="wrap">
         <p class="mono">Bespoke diamond house. Kochi and Calicut. Est. 2006</p>
-        <h1>Jewellery drawn around the diamond.</h1>
+        <h1>Every jewel begins as a daydream.</h1>
       </div>
       <div class="stage" data-stage>
         <div class="pn" data-state="whole" data-pn>
@@ -256,11 +259,12 @@ dialog.viewer .panel { background: var(--deep); color: var(--ice-1); --mark: rgb
           <a class="pn-dot" href="#/brides" data-s="brides" style="--x:50%;--y:34%" aria-label="Where the piece is worn: Kirthi Brides"></a>
           <a class="pn-dot" href="#/methodology" data-s="methodology" style="--x:86%;--y:38%" aria-label="The frame of the piece: Our Methodology"></a>
           <a class="pn-dot" href="#/boutique" data-s="boutique" style="--x:22%;--y:66%" aria-label="The parts of the piece: The Boutique"></a>
+          <a class="pn-dot" href="#/custom" data-s="custom" style="--x:80%;--y:64%" aria-label="The drawing behind the piece: Custom Jewellery"></a>
           <a class="pn-dot" href="#/journal" data-s="journal" style="--x:52%;--y:76%" aria-label="The details of the piece: The Journal"></a>
         </div>
       </div>
       <div class="pn-cap" aria-live="polite">
-        <p class="gold-num"><span data-pn-no>00</span> / 06</p>
+        <p class="gold-num"><span data-pn-no>00</span> / 07</p>
         <h2 data-pn-title>Touch a part of the piece.</h2>
         <p class="sub" data-pn-text>Each part of it opens a part of the house.</p>
       </div>
@@ -291,16 +295,42 @@ dialog.viewer .panel { background: var(--deep); color: var(--ice-1); --mark: rgb
 
   <!-- THE BOUTIQUE -->
   <div data-page="boutique" data-section="The Boutique" data-title="The Boutique. Kirthi Diamond Jewellery" hidden>
-    <section class="page-head"><div class="wrap"><p class="gold-num"><b>01</b>/ 06</p><h1>The Boutique</h1><p class="sub" style="margin:12px 0 18px">The piece, taken apart. Pieces to buy online or to enquire about.</p></div><div class="stage small" data-pn-hero="boutique"></div></section>
+    <section class="page-head"><div class="wrap"><p class="gold-num"><b>01</b>/ 07</p><h1>The Boutique</h1><p class="sub" style="margin:12px 0 18px">The piece, taken apart. Pieces to buy online or to enquire about.</p></div><div class="stage small" data-pn-hero="boutique"></div></section>
     <section class="wrap" style="padding-top:8px">
       <div class="empty"><h2>No pieces are listed yet.</h2><p class="sub">Until they are, the work can be seen in person, and a commission begins with a consultation.</p><button class="btn primary" data-open="enquire" data-context="Bespoke consultation">Request a consultation</button><a class="link" href="#/piece">See a specimen piece page</a></div>
     </section>
     <section class="wrap" style="padding-top:0"><p class="mono">With every piece</p><div class="rows" style="margin-top:12px"><div><span class="n">01</span><div><h3>Its own grading report</h3><p>Attached to the piece, readable before you buy.</p></div></div><div><span class="n">02</span><div><h3>A BIS hallmark</h3><p>Gold in 18kt and 22kt.</p></div></div><div><span class="n">03</span><div><h3>Payment by Razorpay</h3><p>Or an enquiry, where the house prefers to speak first.</p></div></div></div></section>
   </div>
 
+  <!-- CUSTOM JEWELLERY -->
+  <div data-page="custom" data-section="Custom Jewellery" data-title="Custom Jewellery. Kirthi Diamond Jewellery" hidden>
+    <section class="page-head"><div class="wrap"><p class="gold-num"><b>02</b>/ 07</p><h1>Custom Jewellery</h1><p class="sub" style="margin:12px 0 18px">The piece, half drawn. Designed with you and made for one person.</p></div><div class="stage small" data-pn-hero="custom"></div></section>
+    <section class="wrap" style="padding-top:8px"><p class="mono">What can be made</p><div class="rows" style="margin-top:12px">
+      <div><span class="n">A</span><div><h3>A new piece</h3><p>Designed in conversation with you, around a diamond chosen for it.</p></div></div>
+      <div><span class="n">B</span><div><h3>A family design, made again</h3><p>A traditional or inherited design, redrawn and remade.</p></div></div>
+      <div><span class="n">C</span><div><h3>An heirloom, restyled</h3><p>Stones you already own, set into a new piece.</p></div></div>
+    </div></section>
+    <section class="wrap" style="padding-top:0"><p class="mono">How a commission runs</p><div class="rows" style="margin-top:12px">
+      <div><span class="n">01</span><div><h3>A consultation</h3><p>At the Kochi or Calicut boutique. What the piece is for, who will wear it, what you have in mind.</p></div></div>
+      <div><span class="n">02</span><div><h3>The stone</h3><p>Diamonds are shown with their GIA or IGI reports, and one is chosen.</p></div></div>
+      <div><span class="n">03</span><div><h3>The drawing</h3><p>The design is drawn for that stone and agreed with you before any metal is worked.</p></div></div>
+      <div><span class="n">04</span><div><h3>The making</h3><p>The piece is built, set and finished. <a href="#/methodology" style="text-decoration:underline">The five stages are set out in Our Methodology.</a></p></div></div>
+      <div><span class="n">05</span><div><h3>The finished piece</h3><p>Handed over with its diamond report and its hallmark.</p></div></div>
+    </div>
+      <div class="slot" data-label="Photograph. A drawing beside its finished piece" style="aspect-ratio:4/5;margin-top:18px"></div>
+    </section>
+    <section class="wrap" style="padding-top:0"><p class="mono">Time and price</p><div class="rows" style="margin-top:12px">
+      <div><span class="n">T</span><div><h3>Solitaires and engagement rings</h3><p>3 to 4 weeks.</p></div></div>
+      <div><span class="n">T</span><div><h3>Full bridal sets</h3><p>6 to 10 weeks.</p></div></div>
+      <div><span class="n">P</span><div><h3>How a piece is priced</h3><p>The certified diamonds and the weight of gold, plus making charges.</p></div></div>
+    </div><p class="banner" style="margin-top:12px">These figures are taken from the current website and are not yet confirmed. The house confirms them before this page is published.</p>
+      <div class="empty" style="margin-top:18px"><h2>Start with a conversation.</h2><p class="sub">Bring a sketch, a photograph, an old piece, or only an idea.</p><button class="btn primary" data-open="enquire" data-context="Custom jewellery">Request a consultation</button></div>
+    </section>
+  </div>
+
   <!-- KIRTHI BRIDES -->
   <div data-page="brides" data-section="Kirthi Brides" data-title="Kirthi Brides. Kirthi Diamond Jewellery" hidden>
-    <section class="page-head"><div class="wrap"><p class="gold-num"><b>02</b>/ 06</p><h1>Kirthi Brides</h1><p class="sub" style="margin:12px 0 18px">The piece, worn. Bridal commissions and the families behind them.</p></div><div class="stage small" data-pn-hero="brides"></div></section>
+    <section class="page-head"><div class="wrap"><p class="gold-num"><b>03</b>/ 07</p><h1>Kirthi Brides</h1><p class="sub" style="margin:12px 0 18px">The piece, worn. Bridal commissions and the families behind them.</p></div><div class="stage small" data-pn-hero="brides"></div></section>
     <section class="wrap" style="padding-top:8px">
       <div class="empty"><h2>Stories appear here with each family's consent.</h2><p class="sub">Each one shows the bride, the pieces she wore, the drawings and the time they took.</p><button class="btn primary" data-open="enquire" data-context="Bridal consultation">Request a bridal consultation</button></div>
     </section>
@@ -309,7 +339,7 @@ dialog.viewer .panel { background: var(--deep); color: var(--ice-1); --mark: rgb
 
   <!-- OUR METHODOLOGY -->
   <div data-page="methodology" data-section="Our Methodology" data-title="Our Methodology. Kirthi Diamond Jewellery" hidden>
-    <section class="page-head"><div class="wrap"><p class="gold-num"><b>03</b>/ 06</p><h1>Our Methodology</h1><p class="sub" style="margin:12px 0 18px">The piece as its frame. Five stages, each done for one stone.</p></div><div class="stage small" data-pn-hero="methodology"></div></section>
+    <section class="page-head"><div class="wrap"><p class="gold-num"><b>04</b>/ 07</p><h1>Our Methodology</h1><p class="sub" style="margin:12px 0 18px">The piece as its frame. Five stages, each done for one stone.</p></div><div class="stage small" data-pn-hero="methodology"></div></section>
     <section class="stages" data-progress="through" data-steps="5" data-step="0" aria-label="The five stages of making a piece">
       <div class="pin">
         <div><div class="stage-head"><p class="gold-num"><b data-step-out>01</b>/ 05</p><p class="mono">Scroll through the bench</p></div><div class="ruler" aria-hidden="true"></div></div>
@@ -333,7 +363,7 @@ dialog.viewer .panel { background: var(--deep); color: var(--ice-1); --mark: rgb
 
   <!-- THE HERITAGE -->
   <div data-page="heritage" data-section="The Heritage" data-title="The Heritage. Kirthi Diamond Jewellery" hidden>
-    <section class="page-head"><div class="wrap"><p class="gold-num"><b>04</b>/ 06</p><h1>The Heritage</h1><p class="sub" style="margin:12px 0 18px">The piece in an older light. A family in diamonds since 1975.</p></div><div class="stage small" data-pn-hero="heritage"></div></section>
+    <section class="page-head"><div class="wrap"><p class="gold-num"><b>05</b>/ 07</p><h1>The Heritage</h1><p class="sub" style="margin:12px 0 18px">The piece in an older light. A family in diamonds since 1975.</p></div><div class="stage small" data-pn-hero="heritage"></div></section>
     <section class="wrap" style="padding-top:8px"><ol class="years">
       <li data-reveal><b>1975</b><h3>The family enters the diamond trade.</h3><p class="sub">Three decades of buying and grading stones before the house had a name.</p></li>
       <li data-reveal><b>2006</b><h3>Kirthi is established.</h3><p class="sub">A bespoke house: each piece designed for one client and one stone.</p></li>
@@ -343,7 +373,7 @@ dialog.viewer .panel { background: var(--deep); color: var(--ice-1); --mark: rgb
 
   <!-- THE MAISON -->
   <div data-page="maison" data-section="The Maison" data-title="The Maison. Kirthi Diamond Jewellery" hidden>
-    <section class="page-head"><div class="wrap"><p class="gold-num"><b>05</b>/ 06</p><h1>The Maison</h1><p class="sub" style="margin:12px 0 18px">The links at the clasp. The people behind the work, and where to find them.</p></div><div class="stage small" data-pn-hero="maison"></div></section>
+    <section class="page-head"><div class="wrap"><p class="gold-num"><b>06</b>/ 07</p><h1>The Maison</h1><p class="sub" style="margin:12px 0 18px">The links at the clasp. The people behind the work, and where to find them.</p></div><div class="stage small" data-pn-hero="maison"></div></section>
     <section class="wrap" style="padding-top:8px"><p class="mono">The people</p><div class="people" style="margin-top:12px">
       <figure><div class="slot" data-label="Portrait. Name, role"></div><figcaption style="margin-top:8px"><h3>Name</h3><p class="note">Role and credentials</p></figcaption></figure>
       <figure><div class="slot" data-label="Portrait. Name, role"></div><figcaption style="margin-top:8px"><h3>Name</h3><p class="note">Role and credentials</p></figcaption></figure>
@@ -356,7 +386,7 @@ dialog.viewer .panel { background: var(--deep); color: var(--ice-1); --mark: rgb
 
   <!-- THE JOURNAL -->
   <div data-page="journal" data-section="The Journal" data-title="The Journal. Kirthi Diamond Jewellery" hidden>
-    <section class="page-head"><div class="wrap"><p class="gold-num"><b>06</b>/ 06</p><h1>The Journal</h1><p class="sub" style="margin:12px 0 18px">The piece, annotated. Ten articles on diamonds and craft.</p></div><div class="stage small" data-pn-hero="journal"></div></section>
+    <section class="page-head"><div class="wrap"><p class="gold-num"><b>07</b>/ 07</p><h1>The Journal</h1><p class="sub" style="margin:12px 0 18px">The piece, annotated. Ten articles on diamonds and craft.</p></div><div class="stage small" data-pn-hero="journal"></div></section>
     <section class="wrap" style="padding-top:8px">
       <a class="card" href="#/article"><div class="slot" data-standin data-label=""><img src="standins/a-jeweller-s-loupe.jpg" alt="" loading="lazy"></div><div><p class="mono">Certification</p><h3 style="margin-top:4px">GIA or IGI: which certificate should you choose?</h3></div></a>
       <a class="card" href="#/article"><div class="slot" data-standin data-label=""><img src="standins/cutting-silver.jpg" alt="" loading="lazy"></div><div><p class="mono">Investment</p><h3 style="margin-top:4px">Diamond jewellery and gold as investments in Kerala</h3></div></a>
@@ -470,11 +500,12 @@ dialog.viewer .panel { background: var(--deep); color: var(--ice-1); --mark: rgb
 
   const S = {
     boutique: ['01', 'The Boutique', 'The piece, taken apart. Pieces to buy or enquire about.'],
-    brides: ['02', 'Kirthi Brides', 'The piece, worn. Bridal commissions and the families behind them.'],
-    methodology: ['03', 'Our Methodology', 'The piece as its frame. Five stages, from stone to finished work.'],
-    heritage: ['04', 'The Heritage', 'The piece in an older light. A family in diamonds since 1975.'],
-    maison: ['05', 'The Maison', 'The links at the clasp. The people behind the work.'],
-    journal: ['06', 'The Journal', 'The piece, annotated. Articles on diamonds and craft.'],
+    custom: ['02', 'Custom Jewellery', 'The piece, half drawn. Designed with you and made for one person.'],
+    brides: ['03', 'Kirthi Brides', 'The piece, worn. Bridal commissions and the families behind them.'],
+    methodology: ['04', 'Our Methodology', 'The piece as its frame. Five stages, from stone to finished work.'],
+    heritage: ['05', 'The Heritage', 'The piece in an older light. A family in diamonds since 1975.'],
+    maison: ['06', 'The Maison', 'The links at the clasp. The people behind the work.'],
+    journal: ['07', 'The Journal', 'The piece, annotated. Articles on diamonds and craft.'],
   };
   const sec = pn.closest('section');
   const out = (k) => sec.querySelector(`[data-pn-${k}]`);
