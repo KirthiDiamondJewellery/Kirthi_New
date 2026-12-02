@@ -191,6 +191,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
         if (!((await page.locator('#enquire [data-context-out]').textContent()) ?? '').includes('Full piece')) fail(`@${width}: the enquiry sheet does not name the piece`)
         await page.keyboard.press('Escape'); await page.waitForTimeout(500)
         await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(300)
+        await settle(page)
         compare(`piece-full-${width}`, await page.screenshot({ fullPage: true, animations: 'disabled' }), fail, note)
       }
 
@@ -200,6 +201,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
       for (const gone of ['bench card', 'certificate', 'from sketch', 'related pieces', 'the design', 'worn by', '₹', 'ref.', 'gst']) if (m.text.toLowerCase().includes(gone)) fail(`@${width}: the minimal piece still shows “${gone}”`)
       if (m.imgs || m.gallery) fail(`@${width}: the minimal piece shows an empty gallery or image`)
       if (m.sections !== 1) fail(`@${width}: the minimal piece has ${m.sections} sections; only its heading block should remain`)
+      await settle(page)
       if (width === 390) compare('piece-minimal-390', await page.screenshot({ fullPage: true, animations: 'disabled' }), fail, note)
       await ctx.close()
     }
