@@ -174,6 +174,46 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
     if (!org?.foundingDate) fail('Organization data has no founding date')
   })
 
+  await check('crawlers', 'Read as each crawler: Google, Bing and every AI agent gets every page, complete, without JavaScript', async ({ fail, note }) => {
+    const robots = await (await fetch(base + '/robots.txt')).text()
+    const groups = robots.split(/\n\s*\n/).map((g) => g.trim())
+    /** What robots.txt tells this agent about this path: the longest matching rule wins, as crawlers apply it. */
+    const permitted = (agent: string, path: string) => {
+      const g = groups.find((x) => new RegExp(`^User-Agent: ${agent}$`, 'im').test(x)) ?? groups.find((x) => /^User-Agent: \*$/im.test(x)) ?? ''
+      let best = { len: -1, allow: true }
+      for (const line of g.split('\n')) { const m = line.match(/^(Allow|Disallow):\s*(\S*)/i); if (m && m[2] && path.startsWith(m[2]) && m[2].length > best.len) best = { len: m[2].length, allow: m[1].toLowerCase() === 'allow' } }
+      return best.allow
+    }
+    const words = (html: string) => text(html.slice(html.indexOf('<main'), html.indexOf('</main>'))).trim().split(/\s+/).length
+    const paths = [...pages.values()].filter((p) => p.status === 200 && !p.noindex).map((p) => p.path)
+    const asBrowser = new Map(paths.map((p) => [p, words(pages.get(p)!.html)]))
+    const agents = [...AI_AGENTS.map((a) => a.agent), 'Slurp', 'YandexBot', 'facebookexternalhit', 'Twitterbot', 'LinkedInBot', 'WhatsApp']
+    let reads = 0
+    for (const agent of agents) {
+      const ua = `Mozilla/5.0 (compatible; ${agent}/1.0)`
+      for (const path of paths) {
+        if (!permitted(agent, path)) { fail(`robots.txt turns ${agent} away from ${path}`); continue }
+        const r = await fetch(base + path, { headers: { 'user-agent': ua, accept: 'text/html' }, redirect: 'manual' })
+        reads++
+        if (r.status !== 200) { fail(`${agent} gets ${r.status} for ${path}`); continue }
+        if (/noindex|none/i.test(r.headers.get('x-robots-tag') ?? '')) fail(`${path} tells ${agent} not to index it (header)`)
+        const html = await r.text()
+        if (/<meta name="robots" content="[^"]*noindex/i.test(html)) fail(`${path} tells ${agent} not to index it (meta tag)`)
+        if ((html.match(/<h1[\s>]/g) ?? []).length !== 1) fail(`${agent} does not get a heading on ${path}`)
+        const n = words(html)
+        if (n < 8) fail(`${agent} gets almost no text on ${path} (${n} words)`)
+        // Every reader gets the same page a person gets: nothing is hidden from, or shown only to, a crawler.
+        if (Math.abs(n - asBrowser.get(path)!) > 3) fail(`${agent} gets a different page from a browser on ${path} (${n} words against ${asBrowser.get(path)})`)
+        if (!new RegExp(`<link rel="canonical" href="${site}${path === '/' ? '' : path}"`).test(html)) fail(`${agent} gets no correct canonical on ${path}`)
+      }
+      for (const file of ['/sitemap.xml', '/llms.txt', '/robots.txt']) { const r = await fetch(base + file, { headers: { 'user-agent': ua } }); reads++; if (!r.ok) fail(`${agent} gets ${r.status} for ${file}`) }
+    }
+    const perPage = paths.map((p) => `${p}: ${asBrowser.get(p)} words`).join('; ')
+    note(`${agents.length} crawlers (${AI_AGENTS.length} search and AI agents, plus Yahoo, Yandex and the link-preview readers of Facebook, X, LinkedIn and WhatsApp) each read ${paths.length} pages and three files: ${reads} reads, all complete, all identical to what a browser gets, none marked noindex.`)
+    note(`Readable text without JavaScript: ${perPage}.`)
+    note('This proves the site itself admits and serves every crawler. It cannot test what a firewall or CDN in front of the live domain does.')
+  })
+
   await check('structured-data', 'Structured data: valid, and the same facts on every page', async ({ fail, note }) => {
     const need: Record<string, string[]> = { Organization: ['name', 'url'], WebSite: ['name', 'url'], BreadcrumbList: ['itemListElement'], Product: ['name', 'url'], BlogPosting: ['headline', 'datePublished', 'author'], JewelryStore: ['name', 'address', 'telephone'], FAQPage: ['mainEntity'] }
     const orgs = new Set<string>(); let n = 0

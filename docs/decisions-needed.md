@@ -49,7 +49,7 @@ Written 2026-12-02. Each has a recommendation and the reason for it. Answers are
 ## C. Things to supply or do
 
 1. **A Vercel account** (or access to yours). Needed to host the admin so you can try it on your phone, which is Gate 2.
-2. **Cloudflare:** switch off "Block AI bots" and "AI Labyrinth" on kirthidiamonds.com.
+2. **Cloudflare:** have whoever holds the login review the decoy-link ("AI Labyrinth") setting on kirthidiamonds.com. A test on 2026-12-02 found the live site is not blocking AI crawlers, so this is a review, not an emergency.
 3. **Search Console export** of indexed addresses.
 4. **Razorpay:** confirm the account exists with KYC complete; keys go in through the secure form.
 5. **Real photographs and film.** Pieces, workshop, hands and tools, drawings, certificates, both boutiques, people. One photograph of one piece on a plain ground is enough to build the home page's necklace from a real piece.
