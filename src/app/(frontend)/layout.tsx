@@ -10,11 +10,12 @@ import { OPEN } from '@/lib/meta'
 import { organization, webSite } from '@/lib/structuredData'
 import './styles.css'
 
-const sans = localFont({ src: '../../fonts/bricolage-grotesque-latin-opsz-normal.woff2', variable: '--font-sans', weight: '200 800', display: 'swap' })
-const mono = localFont({ src: [{ path: '../../fonts/dm-mono-latin-400-normal.woff2', weight: '400' }, { path: '../../fonts/dm-mono-latin-500-normal.woff2', weight: '500' }], variable: '--font-mono', display: 'swap', preload: false })
+// Two families, self-hosted: a book serif for headings and a plain sans for everything else.
+const serif = localFont({ src: [{ path: '../../fonts/newsreader-latin-400-normal.woff2', weight: '400', style: 'normal' }, { path: '../../fonts/newsreader-latin-400-italic.woff2', weight: '400', style: 'italic' }], variable: '--font-serif', display: 'swap', fallback: ['Georgia', 'Times New Roman', 'serif'], adjustFontFallback: 'Times New Roman' })
+const sans = localFont({ src: '../../fonts/instrument-sans-latin-wght-normal.woff2', variable: '--font-sans', weight: '400 700', display: 'swap', fallback: ['system-ui', 'Arial', 'sans-serif'], adjustFontFallback: 'Arial' })
 
 export const revalidate = 300
-export const viewport: Viewport = { themeColor: '#1b262d', width: 'device-width', initialScale: 1, viewportFit: 'cover' }
+export const viewport: Viewport = { themeColor: '#1a242b', width: 'device-width', initialScale: 1, viewportFit: 'cover' }
 
 export async function generateMetadata(): Promise<Metadata> {
   const s = await settings()
@@ -30,7 +31,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const [site, preview] = await Promise.all([siteInfo(), previewing()])
   return (
-    <html lang="en-IN" className={`${sans.variable} ${mono.variable}`}>
+    <html lang="en-IN" className={`${serif.variable} ${sans.variable}`}>
       <body>
         <a className="skip" href="#content">Skip to content</a>
         {preview ? <PreviewBar serverURL={SITE_URL} /> : null}
