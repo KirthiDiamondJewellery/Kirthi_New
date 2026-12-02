@@ -17,6 +17,17 @@ async function testPhoto(hue: number) {
   return sharp(noise).composite([{ input: Buffer.from(svg), blend: 'overlay' }, { input: Buffer.from(svg), blend: 'soft-light' }]).jpeg({ quality: 90 }).toBuffer()
 }
 
+/** Pictures below the fold load lazily. Walk the page so every one is asked for, wait until each has arrived, and return to the top:
+ *  a screenshot then shows the same thing on every run, not whichever pictures happened to be in time. */
+async function settle(page: Page) {
+  await page.evaluate(async () => {
+    for (let y = 0; y < document.documentElement.scrollHeight; y += innerHeight) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)) }
+    await Promise.all([...document.images].map((i) => (i.complete ? null : new Promise((r) => { i.onload = i.onerror = r; setTimeout(r, 4000) }))))
+    scrollTo(0, 0)
+  })
+  await page.waitForTimeout(250)
+}
+
 /** Compares a screenshot with its stored baseline. A missing baseline is created and reported, never silently passed. */
 function compare(name: string, shot: Buffer, fail: (m: string) => void, note: (m: string) => void) {
   fs.mkdirSync(BASELINES, { recursive: true })
@@ -315,6 +326,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
         await page.waitForTimeout(300)
         await shared(page, path, width, fail)
         if (errors.length) fail(`${path} @${width}: ${errors.slice(0, 2).join(' | ')}`)
+        await settle(page)
         if (width === 390 && ['/shop', '/journal/template-article', '/template-kochi', '/template-heritage', '/shop/collections/template-collection'].includes(path)) compare(`${path.replace(/^\//, '').replace(/\//g, '-')}-390`, await page.screenshot({ fullPage: true, animations: 'disabled' }), fail, note)
         if (width === 1440 && ['/shop', '/journal/template-article'].includes(path)) compare(`${path.replace(/^\//, '').replace(/\//g, '-')}-1440`, await page.screenshot({ fullPage: true, animations: 'disabled' }), fail, note)
       }
