@@ -20,6 +20,7 @@ Owner decisions, in the order given. Each entry cites where it was given.
 | 2026-12-02 | The home headline should speak of drawing, concept or imagination, in a more whimsical voice. "From drawing to diamond" is rejected: the house makes jewellery. Wording not yet settled. | Owner, chat |
 | 2026-12-02 | Lead times: solitaires 2 weeks; bridal sets 2 to 4 weeks once the design is finalised. These replace the figures on the current site. | Owner, chat |
 | 2026-12-02 | As many details as possible, including those on Custom Jewellery, are editable from the admin. See `docs/discovery/content-model.md`, additions 5 and 6. | Owner, chat |
+| 2026-12-02 | Pricing basis confirmed: the certified diamonds and the weight of gold, plus making charges. | Owner, chat |
 
 ## Still open from Gate 0
 

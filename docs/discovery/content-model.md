@@ -68,6 +68,6 @@ There is no third value. Deleting an original that has derivatives is blocked. F
    - Kinds of commission: a repeatable list (title, description, optional image, show/hide).
    - Commission steps: a repeatable list (title, description, optional image or film).
    - Lead times: a repeatable list (what it applies to, duration, condition such as "once the design is finalised"). Held in the facts global so the same figures appear on Custom Jewellery, Kirthi Brides, FAQs and policies without retyping. Starting values from the owner: solitaires 2 weeks; bridal sets 2 to 4 weeks once the design is finalised.
-   - Pricing basis: one editable statement in the facts global. Wording not yet confirmed.
+   - Pricing basis: one editable statement in the facts global. Confirmed by the owner: the certified diamonds and the weight of gold, plus making charges.
    - Headline, introduction, call-to-action label and enquiry context, SEO title and description, FAQ group.
 6. **The same rule everywhere.** Headlines (including the home headline), navigation labels and order, the caption shown for each part of the necklace, opening hours, phone numbers and addresses are all fields in the admin. Nothing a visitor reads is fixed in code.
