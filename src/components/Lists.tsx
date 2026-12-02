@@ -28,7 +28,6 @@ export async function BoutiqueList({ page }: { page: number }) {
   return (
     <div data-kind="boutique">
       <section className="page-head"><div className="wrap">
-        <p className="mono">The Boutique{page > 1 ? ` · Page ${page}` : ''}</p>
         <h1>The Boutique</h1>
         {list.totalDocs > 0 ? <p className="sub" style={{ margin: '12px 0 18px' }}>{list.totalDocs === 1 ? 'One piece' : `${list.totalDocs} pieces`}, each made by the house. Buy online, or enquire.</p> : null}
       </div></section>
@@ -44,20 +43,20 @@ export async function BoutiqueList({ page }: { page: number }) {
         <>
           {collections.length > 0 && (
             <section className="wrap" style={{ paddingTop: 0 }}>
-              <h2 className="mono">Collections <span className="count">{collections.length}</span></h2>
+              <h2 className="sec">Collections <span className="count">{collections.length}</span></h2>
               <div className="strip">
                 {collections.map((c, i) => (
                   <Link key={c.id} href={`/shop/collections/${c.slug}`}>
                     {asMedia(c.hero) ? <Media media={c.hero} ratio="5 / 4" sizes="(min-width: 900px) 33vw, 72vw" priority={i === firstPictured} /> : null}
                     <h3>{c.name}</h3>
-                    <p className="mono">{[c.season, (c.pieces ?? []).length ? `${(c.pieces ?? []).length} ${(c.pieces ?? []).length === 1 ? 'piece' : 'pieces'}` : null].filter(Boolean).join(' · ')}</p>
+                    <p className="meta">{[c.season, (c.pieces ?? []).length ? `${(c.pieces ?? []).length} ${(c.pieces ?? []).length === 1 ? 'piece' : 'pieces'}` : null].filter(Boolean).join(', ')}</p>
                   </Link>
                 ))}
               </div>
             </section>
           )}
           <section className="wrap" style={{ paddingTop: 0 }}>
-            <h2 className="mono">Pieces <span className="count">{list.totalDocs}</span></h2>
+            <h2 className="sec">Pieces <span className="count">{list.totalDocs}</span></h2>
             <div className="tiles">{list.docs.map((p, i) => <PieceTile key={p.id} piece={p} priority={i < 2 && firstPictured < 0} />)}</div>
             <Pager base="/shop" page={page} pages={list.totalPages} what="pieces" />
           </section>
@@ -79,7 +78,6 @@ export async function JournalList({ page }: { page: number }) {
   return (
     <div data-kind="journal">
       <section className="page-head"><div className="wrap">
-        <p className="mono">The Journal{page > 1 ? ` · Page ${page}` : ''}</p>
         <h1>The Journal</h1>
         {list.totalDocs > 0 ? <p className="sub" style={{ margin: '12px 0 18px' }}>{list.totalDocs === 1 ? 'One article' : `${list.totalDocs} articles`} on diamonds, certificates and the making of a piece.</p> : null}
       </div></section>

@@ -69,12 +69,12 @@ export default async function PiecePage({ params }: Props) {
               {images.map((i, n) => <Media key={i.id ?? n} media={i.image} zoom priority={n === 0} ratio="4 / 5" sizes="(min-width: 900px) 50vw, 100vw" />)}
               {film ? <Media media={film} ratio="4 / 5" /> : null}
             </div>
-            {images.length + (film ? 1 : 0) > 1 ? <div className="gallery-meta"><span className="mono"><span data-count>01</span> / {String(images.length + (film ? 1 : 0)).padStart(2, '0')}</span><span className="mono">Swipe. Tap to enlarge</span></div> : null}
+            {images.length + (film ? 1 : 0) > 1 ? <div className="gallery-meta"><span className="mono"><span data-count>1</span> of {images.length + (film ? 1 : 0)}</span><span className="mono">Swipe. Tap to enlarge</span></div> : null}
           </div>
         ) : null}
         <section className="wrap piece-info" style={{ paddingTop: 26 }}>
-          {piece.reference || piece.category ? <p className="mono">{[piece.category, piece.reference ? `Ref. ${piece.reference}` : null].filter(Boolean).join(' · ')}</p> : null}
-          <h1 style={{ marginTop: 8 }}>{piece.name}</h1>
+          <h1>{piece.name}</h1>
+          {piece.reference || piece.category ? <p className="meta">{[piece.category, piece.reference ? `ref. ${piece.reference}` : null].filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase())}</p> : null}
           {piece.shortDescription ? <p className="lede" style={{ marginTop: 12 }}>{piece.shortDescription}</p> : null}
           {showPrice ? (
             <div className="pricing" style={{ marginTop: 18 }}>
@@ -102,7 +102,7 @@ export default async function PiecePage({ params }: Props) {
 
       {bench.length > 1 || stones.length ? (
         <section className="wrap" style={{ paddingTop: 0 }}>
-          <h2 className="mono" style={{ marginBottom: 12 }}>Bench card</h2>
+          <h2 className="sec">Bench card</h2>
           <dl className="bench">{bench.map(([k, v, wide]) => <div key={k} className={wide ? 'wide' : undefined}><dt className="mono">{k}</dt><dd>{v}</dd></div>)}</dl>
           {stones.length ? (
             <ul className="stones" style={{ marginTop: 18 }}>
@@ -110,7 +110,7 @@ export default async function PiecePage({ params }: Props) {
                 <li key={s.id ?? i}>
                   <h3>{[s.count && s.count > 1 ? `${s.count} ×` : null, s.shape, s.type].filter(Boolean).join(' ')}</h3>
                   {s.carat ? <span className="mono">{s.carat} ct</span> : <span />}
-                  {[s.colour && `Colour ${s.colour}`, s.clarity && `Clarity ${s.clarity}`, s.cut && `Cut ${s.cut}`, s.setting && `${s.setting} setting`].some(Boolean) ? <p>{[s.colour && `Colour ${s.colour}`, s.clarity && `Clarity ${s.clarity}`, s.cut && `Cut ${s.cut}`, s.setting && `${s.setting} setting`].filter(Boolean).join(' · ')}</p> : null}
+                  {[s.colour && `Colour ${s.colour}`, s.clarity && `Clarity ${s.clarity}`, s.cut && `Cut ${s.cut}`, s.setting && `${s.setting} setting`].some(Boolean) ? <p>{[s.colour && `Colour ${s.colour}`, s.clarity && `Clarity ${s.clarity}`, s.cut && `Cut ${s.cut}`, s.setting && `${s.setting} setting`].filter(Boolean).join(', ')}</p> : null}
                 </li>
               ))}
             </ul>
@@ -120,15 +120,15 @@ export default async function PiecePage({ params }: Props) {
 
       {piece.certificateLab || piece.certificateNumber ? (
         <section className="wrap" style={{ paddingTop: 0 }}>
-          <h2 className="mono" style={{ marginBottom: 12 }}>Certificate</h2>
-          <h3>{[piece.certificateLab, piece.certificateNumber].filter(Boolean).join(' · ')}</h3>
+          <h2 className="sec">Certificate</h2>
+          <h3>{[piece.certificateLab ? `${piece.certificateLab} report` : 'Report', piece.certificateNumber].filter(Boolean).join(' ')}</h3>
           <p className="sub" style={{ fontSize: 15, marginTop: 4 }}>The grading report belongs to this piece and is shown to you at the boutique before you decide.</p>
         </section>
       ) : null}
 
       {sketch && hero ? (
         <section className="wrap" style={{ paddingTop: 0 }}>
-          <h2 className="mono">From sketch to piece</h2>
+          <h2 className="sec">From sketch to piece</h2>
           <div className="compare" style={{ marginTop: 12 }}>
             <Media media={hero.image} ratio="1" className="slot" />
             <Media media={sketch.image} ratio="1" className="slot" />
@@ -138,12 +138,12 @@ export default async function PiecePage({ params }: Props) {
         </section>
       ) : null}
 
-      {filled(piece.designStory) ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="mono">The design</h2><div className="richtext"><RichText data={piece.designStory as any} /></div></section> : null}
+      {filled(piece.designStory) ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">The design</h2><div className="richtext"><RichText data={piece.designStory as any} /></div></section> : null}
 
       <Blocks blocks={piece.layout} />
 
-      {stories.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="mono">Worn by</h2><div className="rows" style={{ marginTop: 12 }}>{stories.map((s, i) => <div key={s.id}><span className="n">{String(i + 1).padStart(2, '0')}</span><div><h3>{s.title}</h3></div></div>)}</div></section> : null}
-      {related.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="mono">Related pieces</h2><div className="tiles">{related.map((p) => <PieceTile key={p.id} piece={p} />)}</div></section> : null}
+      {stories.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Worn by</h2><div className="rows" style={{ marginTop: 12 }}>{stories.map((s) => <div key={s.id}><div><h3>{s.title}</h3></div></div>)}</div></section> : null}
+      {related.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Related pieces</h2><div className="tiles">{related.map((p) => <PieceTile key={p.id} piece={p} />)}</div></section> : null}
 
       <JsonLd data={[
         product(site, { name: piece.name, path, description: piece.shortDescription ?? undefined, images: absolute, sku: piece.reference ?? undefined, material: [piece.metal, piece.purity].filter(Boolean).join(' ') || undefined,

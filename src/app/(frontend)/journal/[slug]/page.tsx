@@ -57,10 +57,10 @@ export default async function ArticlePage({ params }: Props) {
     <article data-ground="stone" data-kind="article">
       <section className="page-head"><div className="wrap">
         <Link className="back mono" href="/journal"><span aria-hidden="true">&larr;</span> The Journal</Link>
-        {a.category ? <p className="mono" style={{ marginTop: 10 }}>{a.category}</p> : null}
         <h1>{a.title}</h1>
         {a.subtitle ? <p className="sub" style={{ marginTop: 10, fontSize: 19 }}>{a.subtitle}</p> : null}
         <p className="byline mono">
+          {a.category ? <span>{a.category}</span> : null}
           {author ? <span>{author.name}</span> : null}
           <time dateTime={published}>{day(published)}</time>
           {updated ? <span>Updated <time dateTime={updated}>{day(updated)}</time></span> : null}
@@ -72,21 +72,21 @@ export default async function ArticlePage({ params }: Props) {
         <p className="answer">{a.directAnswer}</p>
       </section>
       <Blocks blocks={a.layout} />
-      {films.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="mono">Film</h2><div style={{ marginTop: 12, display: 'grid', gap: 16 }}>{films.map((f, i) => <Figure key={f.id ?? i} media={f.item} caption={f.caption} credit={f.credit} ratio="16 / 9" />)}</div></section> : null}
-      {(a.takeaways ?? []).length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="mono">In short</h2><ol className="rows" style={{ marginTop: 12 }}>{a.takeaways!.map((t, i) => <li key={t.id ?? i}><span className="n">{String(i + 1).padStart(2, '0')}</span><div><p style={{ color: 'inherit', fontSize: 'inherit' }}>{t.text}</p></div></li>)}</ol></section> : null}
-      {faqs.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="mono">Questions</h2><div className="rows" style={{ marginTop: 12 }}>{faqs.map((f, i) => <div key={f.id}><span className="n">{String(i + 1).padStart(2, '0')}</span><div><h3>{f.question}</h3><p>{f.answer}</p></div></div>)}</div></section> : null}
-      {(a.sources ?? []).length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="mono">Sources</h2><ol className="sources">{a.sources!.map((s, i) => <li key={s.id ?? i} id={`source-${i + 1}`}>{s.url ? <a href={s.url} rel="noopener">{s.title}</a> : s.title}</li>)}</ol></section> : null}
+      {films.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Film</h2><div style={{ marginTop: 12, display: 'grid', gap: 16 }}>{films.map((f, i) => <Figure key={f.id ?? i} media={f.item} caption={f.caption} credit={f.credit} ratio="16 / 9" />)}</div></section> : null}
+      {(a.takeaways ?? []).length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">In short</h2><ol className="rows" style={{ marginTop: 12 }}>{a.takeaways!.map((t, i) => <li key={t.id ?? i}><div><p style={{ color: 'inherit', fontSize: 'inherit' }}>{t.text}</p></div></li>)}</ol></section> : null}
+      {faqs.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Questions</h2><div className="rows" style={{ marginTop: 12 }}>{faqs.map((f) => <div key={f.id}><div><h3>{f.question}</h3><p>{f.answer}</p></div></div>)}</div></section> : null}
+      {(a.sources ?? []).length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Sources</h2><ol className="sources">{a.sources!.map((s, i) => <li key={s.id ?? i} id={`source-${i + 1}`}>{s.url ? <a href={s.url} rel="noopener">{s.title}</a> : s.title}</li>)}</ol></section> : null}
       {author ? (
         <section className="wrap" style={{ paddingTop: 0 }}>
-          <h2 className="mono">Written by</h2>
+          <h2 className="sec">Written by</h2>
           <div className="author">
             {asMedia(author.portrait) ? <Figure media={author.portrait} ratio="1" sizes="96px" /> : null}
             <div><h3>{author.name}</h3><p className="sub">{author.credentials}</p>{author.biography ? <p className="sub" style={{ marginTop: 6 }}>{author.biography}</p> : null}</div>
           </div>
         </section>
       ) : null}
-      {pieces.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="mono">Pieces in this article</h2><div className="tiles">{pieces.map((p) => <PieceTile key={p.id} piece={p} />)}</div></section> : null}
-      {others.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="mono">Read next</h2><div className="journal-list">{others.map((r) => <ArticleCard key={r.id} article={r} />)}</div></section> : null}
+      {pieces.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Pieces in this article</h2><div className="tiles">{pieces.map((p) => <PieceTile key={p.id} piece={p} />)}</div></section> : null}
+      {others.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Read next</h2><div className="journal-list">{others.map((r) => <ArticleCard key={r.id} article={r} />)}</div></section> : null}
       <JsonLd data={[
         blogPosting(site, { title: a.title, path, description: a.summary, image: cover?.url && !isFilm(cover) ? absoluteUrl(site.url, cover.url) : undefined, author: author ? { name: author.name } : undefined, published, modified: a.updatedOn ?? a.updatedAt }),
         author ? person(site, { name: author.name, credentials: author.credentials, image: asMedia(author.portrait)?.url ? absoluteUrl(site.url, asMedia(author.portrait)!.url!) : undefined }) : null,

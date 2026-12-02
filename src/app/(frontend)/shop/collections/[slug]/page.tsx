@@ -34,13 +34,13 @@ export default async function CollectionPage({ params }: Props) {
     <article data-kind="collection">
       <nav className="wrap crumbs" aria-label="Breadcrumb"><Link className="back mono" href="/shop"><span aria-hidden="true">&larr;</span> The Boutique</Link></nav>
       <section className="wrap" style={{ paddingTop: 12 }}>
-        <p className="mono">{['Collection', c.season].filter(Boolean).join(' · ')}</p>
-        <h1 style={{ marginTop: 8 }}>{c.name}</h1>
+        <h1>{c.name}</h1>
+        {c.season ? <p className="meta">Collection, {c.season}</p> : null}
         {filled(c.concept) ? <div className="richtext lede" style={{ marginTop: 14 }}><RichText data={c.concept as any} /></div> : null}
       </section>
       {asMedia(c.hero) ? <section className="wrap" style={{ paddingTop: 0 }}><Media media={c.hero} priority natural={!isFilm(asMedia(c.hero))} ratio={isFilm(asMedia(c.hero)) ? '16 / 9' : undefined} sizes="100vw" zoom={!isFilm(asMedia(c.hero))} /></section> : null}
-      {films.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="mono">Film</h2><div className={films.length > 1 ? 'pair' : undefined} style={{ marginTop: 12 }}>{films.map((f, i) => <Figure key={f.id ?? i} media={f.item} caption={f.caption} credit={f.credit} ratio="16 / 9" />)}</div></section> : null}
-      {pieces.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="mono">Pieces <span className="count">{pieces.length}</span></h2><div className="tiles">{pieces.map((p) => <PieceTile key={p.id} piece={p} />)}</div></section> : null}
+      {films.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Film</h2><div className={films.length > 1 ? 'pair' : undefined} style={{ marginTop: 12 }}>{films.map((f, i) => <Figure key={f.id ?? i} media={f.item} caption={f.caption} credit={f.credit} ratio="16 / 9" />)}</div></section> : null}
+      {pieces.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Pieces <span className="count">{pieces.length}</span></h2><div className="tiles">{pieces.map((p) => <PieceTile key={p.id} piece={p} />)}</div></section> : null}
       <Blocks blocks={c.layout} />
       <JsonLd data={[
         breadcrumbList(site, [{ name: 'Home', path: '/' }, { name: 'The Boutique', path: '/shop' }, { name: c.name, path }]),

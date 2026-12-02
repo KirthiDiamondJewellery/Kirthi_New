@@ -36,7 +36,7 @@ export async function Menu() {
             <Link className="menu-home" href="/">{nav.homeLabel || 'Home'}</Link>
             <ol className="menu-list stagger">
               {menu.map((m, i) => (
-                <li key={m.link} style={{ ['--i' as string]: i }}><Link href={m.link}><span className="n">{String(i + 1).padStart(2, '0')}</span><span className="t">{m.label}</span>{m.description ? <span className="d">{m.description}</span> : null}</Link></li>
+                <li key={m.link} style={{ ['--i' as string]: i }}><Link href={m.link}><span className="t">{m.label}</span>{m.description ? <span className="d">{m.description}</span> : null}</Link></li>
               ))}
             </ol>
           </nav>

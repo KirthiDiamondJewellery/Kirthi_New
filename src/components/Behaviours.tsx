@@ -5,7 +5,7 @@ import { useEffect } from 'react'
 
 /**
  * The site's interactions, kept small and free of libraries: the menu and the enquiry sheet, the swipe
- * gallery and its zoom viewer, the compare slider, the scroll thread, and reveal on entry.
+ * gallery and its zoom viewer, the compare slider and the scroll thread.
  * Everything here improves a page that already works without it.
  */
 export function Behaviours() {
@@ -155,7 +155,7 @@ export function Behaviours() {
       const track = e.target as HTMLElement
       if (!track.classList?.contains('gallery-track')) return
       const count = track.parentElement?.querySelector('[data-count]')
-      if (count) count.textContent = String(Math.round(track.scrollLeft / track.clientWidth) + 1).padStart(2, '0')
+      if (count) count.textContent = String(Math.round(track.scrollLeft / track.clientWidth) + 1)
     }
 
     document.addEventListener('click', onClick); document.addEventListener('keydown', onKey); document.addEventListener('cancel', onCancel, true)
@@ -168,16 +168,11 @@ export function Behaviours() {
     }
   }, [])
 
-  // On every page: mark the current menu entry, deal the deck, reveal what enters the screen.
+  // On every page: mark the current menu entry and deal the deck. Nothing fades in as you scroll.
   useEffect(() => {
     document.querySelectorAll<HTMLAnchorElement>('dialog.menu a[href]').forEach((a) => a.toggleAttribute('aria-current', a.getAttribute('href') === path || (a.getAttribute('href') !== '/' && path.startsWith(a.getAttribute('href') + '/'))))
     document.querySelectorAll<HTMLElement>('[data-deck] > *').forEach((c, i) => c.style.setProperty('--d', String(i)))
     dispatchEvent(new Event('scroll'))
-    const targets = document.querySelectorAll('[data-reveal]:not(.in)')
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) { targets.forEach((el) => el.classList.add('in')); return }
-    const io = new IntersectionObserver((entries) => { for (const en of entries) if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target) } }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 })
-    targets.forEach((el) => io.observe(el))
-    return () => io.disconnect()
   }, [path])
 
   return null

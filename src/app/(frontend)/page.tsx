@@ -14,15 +14,15 @@ export default async function HomePage() {
   return (
     <>
       <section className="hero wrap" data-kind="home">
-        {h.kicker ? <p className="mono">{h.kicker}</p> : null}
         <h1>{h.headline}</h1>
+        {h.kicker ? <p className="sub" style={{ marginTop: 12 }}>{h.kicker}</p> : null}
       </section>
       {parts.length > 0 && (
         <nav className="parts wrap" aria-label="Parts of the house">
           <ol>
-            {parts.map((p, i) => (
+            {parts.map((p) => (
               <li key={p.link}>
-                <Link href={p.link}><span className="n">{String(i + 1).padStart(2, '0')}</span><span className="t">{p.label}</span>{p.caption ? <span className="d">{p.caption}</span> : null}</Link>
+                <Link href={p.link}><span className="t">{p.label}</span>{p.caption ? <span className="d">{p.caption}</span> : null}</Link>
               </li>
             ))}
           </ol>

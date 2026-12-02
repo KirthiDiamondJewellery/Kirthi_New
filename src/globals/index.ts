@@ -12,24 +12,24 @@ const editable = { read: anyone, update: isEditorOrOwner }
 
 /** The parts of the necklace on the home page. Each opens one part of the house. */
 export const NECKLACE_PARTS = [
-  { part: 'boutique', label: 'The Boutique', link: '/shop', caption: 'The piece, taken apart. Pieces to buy or enquire about.' },
-  { part: 'custom', label: 'Custom Jewellery', link: '/bespoke', caption: 'The piece, half drawn. Designed with you and made for one person.' },
-  { part: 'brides', label: 'Kirthi Brides', link: '/brides', caption: 'The piece, worn. Bridal commissions and the families behind them.' },
-  { part: 'methodology', label: 'Our Methodology', link: '/methodology', caption: 'The piece as its frame. Five stages, from stone to finished work.' },
-  { part: 'heritage', label: 'The Heritage', link: '/heritage', caption: 'The piece in an older light. A family in diamonds since 1975.' },
-  { part: 'maison', label: 'The Maison', link: '/maison', caption: 'The links at the clasp. The people behind the work.' },
-  { part: 'journal', label: 'The Journal', link: '/journal', caption: 'The piece, annotated. Articles on diamonds and craft.' },
+  { part: 'boutique', label: 'The Boutique', link: '/shop', caption: 'Pieces to buy online, or to ask about.' },
+  { part: 'custom', label: 'Custom Jewellery', link: '/bespoke', caption: 'Jewellery designed with you, and made for you alone.' },
+  { part: 'brides', label: 'Kirthi Brides', link: '/brides', caption: 'Bridal jewellery, and the families who wore it.' },
+  { part: 'methodology', label: 'Our Methodology', link: '/methodology', caption: 'How a piece is made, in five stages.' },
+  { part: 'heritage', label: 'The Heritage', link: '/heritage', caption: 'A family in diamonds since 1975.' },
+  { part: 'maison', label: 'The Maison', link: '/maison', caption: 'The people who make the jewellery.' },
+  { part: 'journal', label: 'The Journal', link: '/journal', caption: 'Writing on diamonds, certificates and craft.' },
 ]
 
 export const Home: GlobalConfig = {
   slug: 'home', label: 'Home page', admin: { group: 'Pages', description: 'Changes here go live when saved. Earlier versions are kept and can be restored.' }, access: editable, versions: { max: 50 }, hooks: { beforeChange: [globalPublishRules] },
   fields: [{ type: 'tabs', tabs: [
     { label: 'First screen', fields: [
-      { name: 'kicker', type: 'text', defaultValue: 'Bespoke diamond house. Kochi and Calicut. Est. 2006' },
+      { name: 'kicker', type: 'text', defaultValue: 'A bespoke diamond jewellery house in Kochi and Calicut, established in 2006.' },
       { name: 'headline', type: 'text', required: true, defaultValue: 'Celebrated craftsmanship.' },
       media('signaturePiece', 'The piece shown on the home page', 'A real photograph of one piece on a plain ground. Until one is uploaded, the first screen shows the headline alone.'),
       media('signatureDrawing', 'The drawing of that piece'),
-      row({ name: 'promptTitle', type: 'text', defaultValue: 'Touch a part of the piece.' }, { name: 'promptText', type: 'text', defaultValue: 'Each part of it opens a part of the house.' }),
+      row({ name: 'promptTitle', type: 'text', defaultValue: 'Choose a part of the necklace.' }, { name: 'promptText', type: 'text', defaultValue: 'Each one opens a different part of the house.' }),
       { name: 'parts', label: 'Parts of the piece', type: 'array', defaultValue: NECKLACE_PARTS, admin: { description: 'Each part opens a page. Change the names, captions and order here.', initCollapsed: true },
         fields: [row({ name: 'part', type: 'select', required: true, options: NECKLACE_PARTS.map((p) => p.part) }, { name: 'label', type: 'text', required: true }, { name: 'link', type: 'text', required: true }), { name: 'caption', type: 'text' }, row({ name: 'x', label: 'Position across (%)', type: 'number', min: 0, max: 100 }, { name: 'y', label: 'Position down (%)', type: 'number', min: 0, max: 100 })] },
     ] },

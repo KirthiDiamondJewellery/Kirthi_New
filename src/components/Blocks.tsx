@@ -13,13 +13,13 @@ const rich = (v: any) => (v?.root?.children?.length ? <div className="richtext">
 const tel = (n: string) => `tel:${n.replace(/[^\d+]/g, '')}`
 
 /** Wraps a block in its section, with its label on the left on wide screens, and its caption and credit. */
-function Section({ b, label, children, plain }: { b: Block; label?: string | null; children: ReactNode; plain?: boolean }) {
+function Section({ b, label, children }: { b: Block; label?: string | null; children: ReactNode }) {
   const cls = ['wrap', b.width === 'full' ? 'bleed' : '', b.tone && b.tone !== 'page' ? `tone-${b.tone}` : '', b.alignment && b.alignment !== 'start' ? `align-${b.alignment}` : ''].filter(Boolean).join(' ')
   return (
-    <section className={cls} data-block={b.blockType} data-reveal={plain ? undefined : ''}>
-      {label ? <h2 className="mono">{label}</h2> : null}
+    <section className={cls} data-block={b.blockType}>
+      {label ? <h2 className="sec">{label}</h2> : null}
       {children}
-      {b.caption || b.credit ? <p className="note" style={{ marginTop: 10 }}>{b.caption}{b.caption && b.credit ? ' · ' : ''}{b.credit}</p> : null}
+      {b.caption || b.credit ? <p className="note" style={{ marginTop: 10 }}>{b.caption}{b.caption && b.credit ? '. ' : ''}{b.credit}</p> : null}
     </section>
   )
 }
@@ -34,8 +34,8 @@ async function render(b: Block): Promise<ReactNode> {
   switch (b.blockType) {
     case 'hero':
       return (
-        <Section b={b} plain>
-          {b.kicker ? <p className="mono">{b.kicker}</p> : null}
+        <Section b={b}>
+          {b.kicker ? <p className="meta">{b.kicker}</p> : null}
           <h2 style={{ fontSize: 'clamp(36px, 6vw, 72px)' }}>{b.heading}</h2>
           {b.text ? <p className="lede" style={{ marginTop: 14 }}>{b.text}</p> : null}
           {asMedia(b.media) ? <div style={{ marginTop: 20 }}><Media media={b.media} sizes="100vw" loop /></div> : null}
@@ -53,7 +53,7 @@ async function render(b: Block): Promise<ReactNode> {
           <Section b={b}>
             <div className="gallery">
               <div className="gallery-track">{items.map((i, n) => <Media key={i.id ?? n} media={i.item} zoom sizes="100vw" />)}</div>
-              {items.length > 1 ? <div className="gallery-meta"><span className="mono"><span data-count>01</span> / {String(items.length).padStart(2, '0')}</span><span className="mono">Swipe. Tap to enlarge</span></div> : null}
+              {items.length > 1 ? <div className="gallery-meta"><span className="mono"><span data-count>1</span> of {items.length}</span><span className="mono">Swipe. Tap to enlarge</span></div> : null}
             </div>
           </Section>
         )
@@ -87,7 +87,7 @@ async function render(b: Block): Promise<ReactNode> {
         <Section b={b} label={b.heading}>
           {b.text ? <p className="sub">{b.text}</p> : null}
           <ol className="rows" style={{ marginTop: 12 }}>
-            {steps.map((s, i) => <li key={s.id ?? i}><span className="n">{String(i + 1).padStart(2, '0')}</span><div><h3>{s.title}</h3>{s.text ? <p>{s.text}</p> : null}{asMedia(s.media) ? <div style={{ marginTop: 12 }}><Media media={s.media} zoom /></div> : null}</div></li>)}
+            {steps.map((s, i) => <li key={s.id ?? i}><span className="n">{i + 1}</span><div><h3>{s.title}</h3>{s.text ? <p>{s.text}</p> : null}{asMedia(s.media) ? <div style={{ marginTop: 12 }}><Media media={s.media} zoom /></div> : null}</div></li>)}
           </ol>
         </Section>
       )
@@ -109,7 +109,7 @@ async function render(b: Block): Promise<ReactNode> {
     }
     case 'certificate':
       if (!b.laboratory && !b.number && !asMedia(b.image) && !b.text) return null
-      return <Section b={b} label={b.heading || 'Certificate'}><div className={asMedia(b.image) ? 'cert' : undefined}>{asMedia(b.image) ? <Media media={b.image} ratio="3 / 4" zoom /> : null}<div><h3>{[b.laboratory, b.number].filter(Boolean).join(' · ')}</h3>{b.text ? <p className="sub" style={{ fontSize: 15, marginTop: 4 }}>{b.text}</p> : null}</div></div></Section>
+      return <Section b={b} label={b.heading || 'Certificate'}><div className={asMedia(b.image) ? 'cert' : undefined}>{asMedia(b.image) ? <Media media={b.image} ratio="3 / 4" zoom /> : null}<div><h3>{[b.laboratory ? `${b.laboratory} report` : null, b.number].filter(Boolean).join(' ')}</h3>{b.text ? <p className="sub" style={{ fontSize: 15, marginTop: 4 }}>{b.text}</p> : null}</div></div></Section>
     case 'specTable': {
       const rows = ((b.rows ?? []) as any[]).filter((r) => r.label && r.value)
       return rows.length ? <Section b={b} label={b.heading}><dl className="bench">{rows.map((r, i) => <div key={r.id ?? i}><dt className="mono">{r.label}</dt><dd>{r.value}</dd></div>)}</dl></Section> : null
@@ -130,7 +130,7 @@ async function render(b: Block): Promise<ReactNode> {
     case 'bridalSelection': {
       const all = async () => (await (await cms()).find({ collection: 'bridal-stories', where: { _status: { equals: 'published' } }, sort: '-weddingDate', limit: 24, depth: 1 })).docs
       const items = await pick<any>(b, 'stories', all)
-      return items.length ? <Section b={b} label={b.heading}><div className="stories">{items.map((s) => <Link key={s.id} className="story" href={`/brides/${s.slug}`}><Media media={s.hero} /><div><p className="mono">{[s.location, s.weddingDate ? new Date(s.weddingDate).getFullYear() : null].filter(Boolean).join(', ')}</p><h3 style={{ marginTop: 4 }}>{s.title}</h3></div></Link>)}</div></Section> : null
+      return items.length ? <Section b={b} label={b.heading}><div className="stories">{items.map((s) => <Link key={s.id} className="story" href={`/brides/${s.slug}`}><Media media={s.hero} /><div><h3>{s.title}</h3><p className="meta">{[s.location, s.weddingDate ? new Date(s.weddingDate).getFullYear() : null].filter(Boolean).join(', ')}</p></div></Link>)}</div></Section> : null
     }
     case 'testimonial': {
       const t = b.testimonial && typeof b.testimonial === 'object' ? b.testimonial : null
@@ -141,7 +141,7 @@ async function render(b: Block): Promise<ReactNode> {
       if (!faqs.length) return null
       return (
         <Section b={b} label={b.heading || 'Questions'}>
-          <div className="rows" style={{ marginTop: 12 }}>{faqs.map((f, i) => <div key={f.id}><span className="n">{String(i + 1).padStart(2, '0')}</span><div><h3>{f.question}</h3><p>{f.answer}</p>{rich(f.detail)}</div></div>)}</div>
+          <div className="rows" style={{ marginTop: 12 }}>{faqs.map((f) => <div key={f.id}><div><h3>{f.question}</h3><p>{f.answer}</p>{rich(f.detail)}</div></div>)}</div>
           <JsonLd data={faqPage(faqs.map((f) => ({ question: f.question, answer: f.answer })))} />
         </Section>
       )
@@ -196,8 +196,8 @@ async function render(b: Block): Promise<ReactNode> {
       return (
         <Section b={b} label={b.heading || 'Time and price'}>
           <div className="rows" style={{ marginTop: 12 }}>
-            {times.map((t, i) => <div key={t.id ?? i}><span className="n">T</span><div><h3>{t.item}</h3><p>{t.duration}{t.condition ? `, ${t.condition}` : ''}.</p></div></div>)}
-            {price ? <div><span className="n">P</span><div><h3>How a piece is priced</h3><p>{price}</p></div></div> : null}
+            {times.map((t, i) => <div key={t.id ?? i}><div><h3>{t.item}</h3><p>{t.duration}{t.condition ? `, ${t.condition}` : ''}.</p></div></div>)}
+            {price ? <div><div><h3>How a piece is priced</h3><p>{price}</p></div></div> : null}
           </div>
         </Section>
       )
@@ -215,7 +215,7 @@ export function PieceTile({ piece, priority }: { piece: any; priority?: boolean 
     <Link className="tile" href={`/shop/${piece.slug}`}>
       {asMedia(first) ? <Media media={first} sizes="(min-width: 900px) 33vw, 50vw" priority={priority} /> : null}
       <h3>{piece.name}</h3>
-      <p className="mono">{[piece.reference ? `Ref. ${piece.reference}` : null, piece.availability === 'made-to-order' ? 'Made to order' : piece.availability === 'sold' ? 'Sold' : 'Available'].filter(Boolean).join(' · ')}</p>
+      <p className="meta">{[piece.reference ? `Ref. ${piece.reference}` : null, piece.availability === 'made-to-order' ? 'made to order' : piece.availability === 'sold' ? 'sold' : 'available'].filter(Boolean).join(', ').replace(/^./, (c: string) => c.toUpperCase())}</p>
     </Link>
   )
 }
@@ -224,7 +224,7 @@ export function ArticleCard({ article, lead, priority }: { article: any; lead?: 
   return (
     <Link className={`card${lead ? ' lead' : ''}`} href={`/journal/${article.slug}`} style={asMedia(article.cover) ? undefined : { gridTemplateColumns: '1fr' }}>
       {asMedia(article.cover) ? <Media media={article.cover} ratio={lead ? '4 / 3' : '1'} sizes={lead ? '(min-width: 900px) 50vw, 100vw' : '160px'} priority={priority} /> : null}
-      <div>{article.category ? <p className="mono">{article.category}</p> : null}<h3 style={{ marginTop: 4 }}>{article.title}</h3>{lead ? <p className="sub" style={{ marginTop: 8 }}>{article.summary}</p> : null}</div>
+      <div><h3>{article.title}</h3>{article.category ? <p className="meta">{article.category}</p> : null}{lead ? <p className="sub" style={{ marginTop: 8 }}>{article.summary}</p> : null}</div>
     </Link>
   )
 }

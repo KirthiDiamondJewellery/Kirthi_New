@@ -49,13 +49,13 @@ function PageView({ page, site, path }: { page: Page; site: Awaited<ReturnType<t
   return (
     <div data-kind="page">
       <section className="page-head"><div className="wrap">
-        {page.kicker ? <p className="mono">{page.kicker}</p> : null}
+        {page.kicker ? <p className="meta">{page.kicker}</p> : null}
         <h1>{page.title}</h1>
         {page.introduction ? <p className="sub" style={{ margin: '12px 0 18px' }}>{page.introduction}</p> : null}
       </div></section>
       {src ? (
         <section className="wrap" style={{ paddingTop: 0 }}>
-          {page.mainFilmTitle ? <h2 className="mono">{page.mainFilmTitle}</h2> : null}
+          {page.mainFilmTitle ? <h2 className="sec">{page.mainFilmTitle}</h2> : null}
           <span className="media" style={{ ['--ratio' as string]: '16 / 9', marginTop: page.mainFilmTitle ? 12 : 0 }}><video src={src} poster={poster ?? undefined} controls playsInline preload="none" aria-label={page.mainFilmTitle ?? film?.alt ?? page.title} /></span>
         </section>
       ) : null}
@@ -73,7 +73,6 @@ function PolicyView({ policy, site, path }: { policy: Policy; site: Awaited<Retu
   return (
     <article data-ground="stone" data-kind="policy">
       <section className="page-head"><div className="wrap">
-        <p className="mono">Policy</p>
         <h1>{policy.title}</h1>
         {policy.lastReviewed ? <p className="byline mono"><span>Last reviewed <time dateTime={policy.lastReviewed}>{day(policy.lastReviewed)}</time></span></p> : null}
       </div></section>
@@ -96,7 +95,6 @@ function BoutiqueView({ b, site, path }: { b: Boutique; site: Awaited<ReturnType
   return (
     <article data-kind="boutique-page">
       <section className="page-head"><div className="wrap">
-        <p className="mono">Boutique</p>
         <h1>{b.name}</h1>
         <address className="sub" style={{ margin: '12px 0 0', fontStyle: 'normal', whiteSpace: 'pre-line' }}>{b.streetAddress}{'\n'}{[b.locality, b.region].filter(Boolean).join(', ')}{b.postalCode ? ` ${b.postalCode}` : ''}</address>
         <p className="actions" style={{ margin: '18px 0' }}>
@@ -107,7 +105,7 @@ function BoutiqueView({ b, site, path }: { b: Boutique; site: Awaited<ReturnType
       </div></section>
       {first ? <section className="wrap" style={{ paddingTop: 0 }}><Media media={first} priority natural sizes="100vw" zoom /></section> : null}
       <section className="wrap" style={{ paddingTop: 0 }}>
-        <h2 className="mono">Opening hours</h2>
+        <h2 className="sec">Opening hours</h2>
         <dl className="bench" style={{ marginTop: 12 }}>
           {(b.hours ?? []).map((h, i) => <div key={h.id ?? i} className="wide"><dt className="mono">{span(h.days)}</dt><dd>{h.opens} to {h.closes}</dd></div>)}
           {exceptions.map((e, i) => <div key={e.id ?? i} className="wide"><dt className="mono">{day(e.date)}</dt><dd>{e.closed ? 'Closed' : 'Open'}{e.note ? `. ${e.note}` : ''}</dd></div>)}
@@ -115,26 +113,26 @@ function BoutiqueView({ b, site, path }: { b: Boutique; site: Awaited<ReturnType
       </section>
       {b.parking || b.landmarks || b.email ? (
         <section className="wrap" style={{ paddingTop: 0 }}>
-          <h2 className="mono">Finding us</h2>
+          <h2 className="sec">Finding us</h2>
           <div className="rows" style={{ marginTop: 12 }}>
-            {b.landmarks ? <div><span className="n">L</span><div><h3>Landmarks</h3><p>{b.landmarks}</p></div></div> : null}
-            {b.parking ? <div><span className="n">P</span><div><h3>Parking</h3><p>{b.parking}</p></div></div> : null}
-            {b.email ? <div><span className="n">@</span><div><h3>Email</h3><p><a href={`mailto:${b.email}`}>{b.email}</a></p></div></div> : null}
+            {b.landmarks ? <div><div><h3>Landmarks</h3><p>{b.landmarks}</p></div></div> : null}
+            {b.parking ? <div><div><h3>Parking</h3><p>{b.parking}</p></div></div> : null}
+            {b.email ? <div><div><h3>Email</h3><p><a href={`mailto:${b.email}`}>{b.email}</a></p></div></div> : null}
           </div>
         </section>
       ) : null}
       {(b.services ?? []).length || (b.languages ?? []).length ? (
         <section className="wrap" style={{ paddingTop: 0 }}>
-          <h2 className="mono">At this boutique</h2>
+          <h2 className="sec">At this boutique</h2>
           <dl className="bench" style={{ marginTop: 12 }}>
             {(b.services ?? []).length ? <div className="wide"><dt className="mono">Services</dt><dd>{b.services!.join(', ')}</dd></div> : null}
             {(b.languages ?? []).length ? <div className="wide"><dt className="mono">Languages</dt><dd>{b.languages!.join(', ')}</dd></div> : null}
           </dl>
         </section>
       ) : null}
-      {exterior.length + interior.length > (first ? 1 : 0) ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="mono">The boutique</h2><div className="grid-gallery" style={{ marginTop: 12 }}>{[...exterior, ...interior].filter((g) => asMedia(g.item) !== first).map((g, i) => <Figure key={g.id ?? i} media={g.item} caption={g.caption} credit={g.credit} zoom />)}</div></section> : null}
-      {films.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="mono">Film</h2><div style={{ marginTop: 12, display: 'grid', gap: 16 }}>{films.map((g, i) => <Figure key={g.id ?? i} media={g.item} caption={g.caption} credit={g.credit} ratio="16 / 9" />)}</div></section> : null}
-      {team.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="mono">The people</h2><div className="people" style={{ marginTop: 12 }}>{team.map((t) => <figure key={t.id}>{asMedia(t.portrait) ? <Media media={t.portrait} ratio="4 / 5" sizes="(min-width: 900px) 25vw, 50vw" /> : null}<figcaption style={{ marginTop: 8 }}><h3>{t.name}</h3><p className="note">{[t.role, t.credentials].filter(Boolean).join('. ')}</p></figcaption></figure>)}</div></section> : null}
+      {exterior.length + interior.length > (first ? 1 : 0) ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">The boutique</h2><div className="grid-gallery" style={{ marginTop: 12 }}>{[...exterior, ...interior].filter((g) => asMedia(g.item) !== first).map((g, i) => <Figure key={g.id ?? i} media={g.item} caption={g.caption} credit={g.credit} zoom />)}</div></section> : null}
+      {films.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Film</h2><div style={{ marginTop: 12, display: 'grid', gap: 16 }}>{films.map((g, i) => <Figure key={g.id ?? i} media={g.item} caption={g.caption} credit={g.credit} ratio="16 / 9" />)}</div></section> : null}
+      {team.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">The people</h2><div className="people" style={{ marginTop: 12 }}>{team.map((t) => <figure key={t.id}>{asMedia(t.portrait) ? <Media media={t.portrait} ratio="4 / 5" sizes="(min-width: 900px) 25vw, 50vw" /> : null}<figcaption style={{ marginTop: 8 }}><h3>{t.name}</h3><p className="note">{[t.role, t.credentials].filter(Boolean).join('. ')}</p></figcaption></figure>)}</div></section> : null}
       <Blocks blocks={b.layout} />
       <section className="wrap" style={{ paddingTop: 0 }}><div className="empty cta"><h2>Visit, or ask first.</h2><p className="actions"><a className="btn primary" href="/contact" data-open="enquire" data-context={`Consultation at ${b.name}`}>Request a consultation</a></p></div></section>
       <JsonLd data={[

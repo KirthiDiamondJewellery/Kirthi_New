@@ -45,6 +45,7 @@ Owner decisions, in the order given. Each entry cites where it was given.
 | 2026-12-02 | Both boutiques open Monday to Saturday, 10:00 to 19:00. Engagement rings take 2 weeks. The city is written "Calicut". One email, info@kirthidiamonds.com, serves both boutiques. | Owner, chat |
 | 2026-12-02 | The owner finds the design "too AI, not natural or made by a professional designer". A redrawn version is offered beside the current one (`prototypes/directions/src/c.html`): flat grounds, a book serif with a plain sans, no counters, no code-style capitals, no gradients or frosted panels, rectangular pictures, paper to read on. Awaiting his choice. | Owner, chat |
 | 2026-12-02 | The redrawn version is chosen and carried into the real site: flat grounds (a dark plate for the piece, paper for reading), Newsreader for headings with Instrument Sans for everything else, no counters, gradients, frosted panels or boxed cards, rectangular pictures, flat rounded buttons. | Owner, chat |
+| 2026-12-02 | After a review asked for by the owner, the remaining generated habits are taken out of the preview and the real site: labels above blocks, counters on non-sequences, dot-joined strings, clipped captions, hover movement everywhere, scroll reveals, and the second-long swirl on every page change (it now plays only when leaving the necklace). The ground becomes the grey-blue card jewellery designers paint on, from the logo's diamond; reading pages use its palest tint. | Owner asked, chat |
 
 ## Still open from Gate 0
 
