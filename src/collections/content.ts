@@ -54,9 +54,12 @@ export const Pieces: CollectionConfig = {
         { name: 'certificateFile', type: 'upload', relationTo: 'documents' },
         { name: 'hallmark', label: 'Hallmark details', type: 'text' },
       ] },
-      { label: 'Selling', description: 'How this piece is offered. Leave the price empty to show none.', fields: [
-        { name: 'sellingMode', type: 'radio', defaultValue: 'enquire', options: [{ label: 'By enquiry', value: 'enquire' }, { label: 'Buy online', value: 'buy' }] },
-        row({ name: 'price', label: 'Price (INR)', type: 'number', min: 0 }, { name: 'priceNote', type: 'text' }),
+      { label: 'Price', description: 'The price is worked out for you: the gold at today\'s rate, plus what you enter here for diamonds, coloured stones and labour, plus GST. It follows the gold rate by itself.', fields: [
+        row({ name: 'goldWeight', label: 'Gold weight to charge (g)', type: 'number', min: 0, admin: { description: 'Usually the net weight.' } }, { name: 'goldPurity', label: 'Gold purity', type: 'select', defaultValue: '18kt', options: ['18kt', '22kt', '24kt'] }),
+        row({ name: 'diamondValue', label: 'Diamonds (Rs)', type: 'number', min: 0 }, { name: 'colouredStoneValue', label: 'Coloured stones (Rs)', type: 'number', min: 0 }, { name: 'labour', label: 'Labour (Rs)', type: 'number', min: 0 }),
+        { name: 'pricePreview', type: 'ui', admin: { components: { Field: '@/components/admin/PricePreview#PricePreview' } } },
+        { name: 'sellingMode', label: 'How it is sold', type: 'radio', defaultValue: 'buy', options: [{ label: 'Buy online, or enquire', value: 'buy' }, { label: 'By enquiry only', value: 'enquire' }], admin: { description: 'Every piece can be bought online unless you choose otherwise here.' } },
+        row({ name: 'price', label: 'Fixed price instead (Rs, including GST)', type: 'number', min: 0, admin: { description: 'Leave empty to use the worked-out price. Fill only for a piece whose price should not follow the gold rate.' } }, { name: 'priceNote', type: 'text' }),
         { name: 'availability', type: 'select', defaultValue: 'available', options: [{ label: 'Available', value: 'available' }, { label: 'Made to order', value: 'made-to-order' }, { label: 'Sold', value: 'sold' }] },
         { name: 'leadTime', type: 'text' },
         { name: 'customisable', label: 'Made-to-order and customisable options', type: 'textarea' },

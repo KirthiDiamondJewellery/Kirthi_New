@@ -4,6 +4,7 @@ import { layout } from '@/blocks'
 import { media, seoTab } from '@/fields'
 import { globalPublishRules } from '@/hooks/publishRules'
 import { DEFAULT_BANNED } from '@/lib/bannedVocabulary'
+import { ratesFrom22 } from '@/lib/goldRate'
 
 const row = (...fields: Field[]): Field => ({ type: 'row', fields })
 const link = (extra: Field[] = []): Field[] => [row({ name: 'label', type: 'text', required: true }, { name: 'link', type: 'text', required: true }), ...extra]
@@ -53,7 +54,7 @@ export const SiteSettings: GlobalConfig = {
     { label: 'The house', fields: [
       row({ name: 'name', type: 'text', required: true, defaultValue: 'Kirthi Diamond Jewellery' }, { name: 'shortName', type: 'text', defaultValue: 'Kirthi' }),
       media('logo', 'Logo'),
-      row({ name: 'whatsapp', label: 'WhatsApp number', type: 'text' }, { name: 'email', type: 'email' }),
+      row({ name: 'whatsapp', label: 'WhatsApp number', type: 'text', admin: { description: 'Used only if a boutique has no WhatsApp number of its own.' } }, { name: 'email', type: 'email', defaultValue: 'info@kirthidiamonds.com', admin: { description: 'Receives enquiries for both boutiques.' } }),
       { name: 'social', label: 'Social links', type: 'array', fields: [row({ name: 'network', type: 'text', required: true }, { name: 'url', type: 'text', required: true })] },
     ] },
     { label: 'Search defaults', fields: [
@@ -72,9 +73,12 @@ export const Facts: GlobalConfig = {
   slug: 'facts', admin: { group: 'Settings', description: 'Stated once here and shown the same on every page.' }, access: editable, hooks: { beforeChange: [globalPublishRules] },
   fields: [
     row({ name: 'foundedYear', type: 'text', defaultValue: '2006' }, { name: 'familyTradeYear', label: 'Family in the diamond trade since', type: 'text', defaultValue: '1975' }),
-    { name: 'leadTimes', type: 'array', defaultValue: [{ item: 'Solitaires', duration: '2 weeks' }, { item: 'Bridal sets', duration: '2 to 4 weeks', condition: 'once the design is finalised' }],
+    { name: 'leadTimes', type: 'array', defaultValue: [{ item: 'Solitaires', duration: '2 weeks' }, { item: 'Engagement rings', duration: '2 weeks' }, { item: 'Bridal sets', duration: '2 to 4 weeks', condition: 'once the design is finalised' }, { item: 'Pieces bought online', duration: '2 weeks', condition: 'for delivery' }],
       fields: [row({ name: 'item', label: 'What it applies to', type: 'text', required: true }, { name: 'duration', type: 'text', required: true }, { name: 'condition', type: 'text' })] },
     { name: 'pricingBasis', label: 'How a piece is priced', type: 'textarea', defaultValue: 'The certified diamonds and the weight of gold, plus making charges.' },
+    row({ name: 'gstPercent', label: 'GST on jewellery (%)', type: 'number', defaultValue: 3, min: 0, max: 28, admin: { description: 'Added to every price. Confirm the rate with your accountant.' } }, { name: 'idThreshold', label: 'PAN or ID needed above (Rs)', type: 'number', defaultValue: 200000 }),
+    { name: 'history', label: 'The house, in a sentence', type: 'textarea', defaultValue: 'Dealing in diamonds since 1975, first as diamond cutters, with 20 years in jewellery.' },
+    { name: 'orderTerms', label: 'Terms for online orders', type: 'textarea', defaultValue: 'Prices include GST. Delivery is by insured courier, signed for, at no extra charge. Made-to-order pieces are not refundable. Ready pieces may be returned within 7 days, unworn and with their certificate.', admin: { description: 'Shown beside the price. Confirm the wording with your accountant.' } },
     row({ name: 'certification', label: 'Certification statement', type: 'textarea' }, { name: 'hallmark', label: 'Hallmark statement', type: 'textarea' }),
     { name: 'exchangePolicyName', type: 'text' },
   ],
@@ -98,5 +102,36 @@ export const Verification: GlobalConfig = {
     row({ name: 'passed', type: 'number' }, { name: 'failed', type: 'number' }, { name: 'waiting', type: 'number' }),
     { name: 'reportUrl', type: 'text' },
   ],
+}
+
+/**
+ * The day's gold rate. Read from the source each hour of the working day and applied by itself, unless it
+ * cannot be read or has moved more than 3% in one step: then prices hold and the owner is asked to confirm.
+ */
+export const GoldRate: GlobalConfig = {
+  slug: 'gold-rate', label: 'Gold rate', admin: { group: 'The Boutique', description: 'Every piece is priced from this rate. It is read from keralagold.com during the day. If a reading looks wrong, prices hold at the last good rate until you confirm.' },
+  access: { read: anyone, update: isEditorOrOwner },
+  fields: [
+    row({ name: 'rate22', label: '22kt, per gram (Rs)', type: 'number', min: 0 }, { name: 'rate18', label: '18kt, per gram (Rs)', type: 'number', min: 0, admin: { description: 'Worked out from the 22kt rate by purity (750 parts in 1000 against 916). Type a figure to use your own.' } }, { name: 'rate24', label: '24kt, per gram (Rs)', type: 'number', min: 0 }),
+    row({ name: 'rateDate', label: 'Rate for', type: 'date' }, { name: 'session', type: 'text', admin: { readOnly: true } }, { name: 'readAt', label: 'Last read', type: 'date', admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } } }),
+    { name: 'automatic', label: 'Read the rate automatically', type: 'checkbox', defaultValue: true, admin: { description: 'Turn off to enter the rate by hand.' } },
+    { name: 'own18', label: 'Use my own 18kt figure', type: 'checkbox', admin: { description: 'When ticked, the 18kt rate above is kept as typed and not worked out again.' } },
+    { type: 'collapsible', label: 'A reading waiting for you', admin: { description: 'Shown when a reading was held back. Tick "Use this rate" and save to apply it, or leave it and enter the right rate above.', condition: (d) => Boolean(d?.heldRate22) }, fields: [
+      row({ name: 'heldRate22', label: 'Held 22kt rate (Rs)', type: 'number', admin: { readOnly: true } }, { name: 'heldReason', type: 'text', admin: { readOnly: true } }),
+      { name: 'applyHeld', label: 'Use this rate', type: 'checkbox' },
+    ] },
+    { name: 'problem', label: 'Last problem reading the rate', type: 'text', admin: { readOnly: true } },
+  ],
+  hooks: {
+    beforeChange: [
+      ({ data }) => {
+        // Confirming a held reading, or typing a 22kt rate, brings the other purities with it.
+        if (data.applyHeld && data.heldRate22) { data.rate22 = data.heldRate22; data.rateDate = new Date().toISOString(); data.heldRate22 = null; data.heldReason = null }
+        data.applyHeld = false
+        if (data.rate22) { const r = ratesFrom22(data.rate22); data.rate24 = r.rate24; if (!data.own18 || !data.rate18) data.rate18 = r.rate18 }
+        return data
+      },
+    ],
+  },
 }
 

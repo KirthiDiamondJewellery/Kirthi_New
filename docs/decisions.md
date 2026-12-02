@@ -35,6 +35,14 @@ Owner decisions, in the order given. Each entry cites where it was given.
 | 2026-12-02 | History, in the owner's words: dealing in diamonds since 1975, formerly cutting diamonds, and 20 years in the jewellery field. This replaces "15+ years". | Owner, chat |
 | 2026-12-02 | "Private consultation" joins the banned words. The working name "The Bench" is dropped. The sepia treatment for The Heritage stays. | Owner, chat |
 | 2026-12-02 | An independent review found two critical and eight high findings in the foundation. All ten are fixed, each with a test that repeats the original exploit. See `docs/review-2026-12-02.md`. | Review |
+| 2026-12-02 | Gold rate: read automatically from keralagold.com and applied, with a guard. If it cannot be read or moves more than 3% in one step, prices hold at the last good rate and the owner confirms on the dashboard. The 22kt rate is converted to 18kt (and 24kt) by purity. | Owner, chat |
+| 2026-12-02 | The price is shown with its breakdown: gold, diamonds, coloured stones, labour, GST, total. | Owner, chat |
+| 2026-12-02 | Kochi PIN code is 682024. | Owner, chat |
+| 2026-12-02 | WhatsApp opens each boutique's own number. | Owner, chat |
+| 2026-12-02 | AI assistants may find and quote the site, and AI companies may train on it. | Owner, chat |
+| 2026-12-02 | The owner will make the GitHub repository private. | Owner, chat |
+| 2026-12-02 | Film conversion for phones is added when the first real film is ready, not before. | Owner, chat |
+| 2026-12-02 | Both boutiques open Monday to Saturday, 10:00 to 19:00. Engagement rings take 2 weeks. The city is written "Calicut". One email, info@kirthidiamonds.com, serves both boutiques. | Owner, chat |
 
 ## Still open from Gate 0
 

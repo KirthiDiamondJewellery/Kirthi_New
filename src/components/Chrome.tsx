@@ -71,7 +71,9 @@ export async function Dock() {
 
 export async function Sheet() {
   const [s, shops] = await Promise.all([settings(), boutiques()])
-  const whatsapp = s.whatsapp?.replace(/[^\d]/g, '')
+  const wa = (n?: string | null) => n?.replace(/[^\d]/g, '') || null
+  const own = shops.filter((b) => wa(b.whatsapp))
+  const whatsapp = own.length ? null : wa(s.whatsapp)
   return (
     <dialog className="sheet" id="enquire" aria-labelledby="enquire-title">
       <div className="panel">
@@ -86,9 +88,10 @@ export async function Sheet() {
             <p>The boutique will reply during opening hours.</p>
             <button className="btn" data-close>Close</button>
           </div>
-          {(whatsapp || shops.length > 0) && (
+          {(whatsapp || own.length > 0 || shops.length > 0) && (
             <div className="sheet-alt">
               {whatsapp ? <a className="btn" href={`https://wa.me/${whatsapp}`}>WhatsApp</a> : null}
+              {own.map((b) => <a key={'w' + b.id} className="btn" href={`https://wa.me/${wa(b.whatsapp)}`}>WhatsApp {b.locality}</a>)}
               {shops.map((b) => <a key={b.id} className="btn" href={tel(b.phone)}>Call {b.locality}</a>)}
             </div>
           )}

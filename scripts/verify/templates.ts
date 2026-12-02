@@ -82,12 +82,33 @@ export async function templateChecks(base: string, admin: { email: string; passw
       certificateLab: 'GIA', certificateNumber: '0000000000', availability: 'made-to-order', leadTime: '2 weeks', care: 'Clean with a soft brush.', sellingMode: 'enquire', price: 350000, priceNote: 'Including GST',
       relatedPieces: minimal.doc ? [minimal.doc.id] : [], _status: 'published',
     })
+    // A piece priced from the gold rate: gold at the day's rate, plus stones and labour, plus GST.
+    const setRate = (rate22: number) => fetch(base + '/api/globals/gold-rate', { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ rate22, rateDate: '2026-12-02T00:00:00.000Z', automatic: false }) })
+    await setRate(11615)
+    const priced = await post('/api/pieces', { name: 'Priced piece', slug: 'template-priced', goldWeight: 4.2, goldPurity: '18kt', diamondValue: 250000, labour: 18000, _status: 'published' })
+    if (!priced.doc) return fail('Could not create the priced test piece: ' + JSON.stringify(priced).slice(0, 300))
+    made.push(['pieces', priced.doc.id])
     for (const [n, d] of [['minimal', minimal], ['long', long], ['full', full]] as const) { if (!d.doc) return fail(`Could not create the ${n} test piece: ${JSON.stringify(d).slice(0, 300)}`); made.push(['pieces', d.doc.id]) }
     for (const id of [hero, worn, sketch]) made.push(['media', id])
     if (!(await until(async () => (await fetch(base + '/shop/template-full')).status === 200, 15000, 500))) return fail('The test piece did not appear')
 
+    {
+      const page1 = async () => (await (await fetch(base + '/shop/template-priced')).text()).replace(/<[^>]+>/g, ' ').replace(/&#x27;|&rsquo;/g, "'").replace(/\s+/g, ' ')
+      const first = await until(async () => { const x = await page1(); return x.includes('₹3,17,180') ? x : null }, 15000, 500)
+      if (!first) fail('A piece of 4.2 g of 18kt gold at Rs 9,510, Rs 2,50,000 of diamonds and Rs 18,000 labour should cost ₹3,17,180 with 3% GST; the page does not show that')
+      else {
+        for (const want of ['Gold, 4.2 g of 18kt', '₹39,942', 'Diamonds', '₹2,50,000', 'Labour', '₹18,000', 'GST at 3%', '₹9,238', 'Price for 2 December 2026', 'PAN or another ID', 'Buy or enquire']) if (!first.includes(want)) fail(`The priced piece does not show “${want}”`)
+        if (first.includes('Coloured stones')) fail('The priced piece shows a coloured stones line though it has none')
+        const html = await (await fetch(base + '/shop/template-priced')).text()
+        if (!/"offers":\{"@type":"Offer","price":317180,"priceCurrency":"INR"/.test(html)) fail('The priced piece does not offer its worked-out price in its Product data')
+      }
+      // When the gold rate moves, the price follows without anyone touching the piece.
+      await setRate(11700)
+      if (!(await until(async () => (await page1()).includes('₹3,17,483'), 20000, 500))) fail('After the gold rate moved from 11,615 to 11,700 the price did not move to ₹3,17,483 within 20 seconds')
+      else note('Priced piece: ₹3,17,180 at a 22kt rate of 11,615 (18kt 9,510), then ₹3,17,483 within seconds of the rate moving to 11,700.')
+    }
     const browser = await chromium.launch()
-    const paths = ['/shop/template-full', '/shop/template-minimal', '/shop/template-long']
+    const paths = ['/shop/template-full', '/shop/template-minimal', '/shop/template-long', '/shop/template-priced']
     for (const width of WIDTHS) {
       const ctx = await browser.newContext({ viewport: { width, height: 800 }, hasTouch: width < 1024, isMobile: width < 768 })
       const page = await ctx.newPage()
@@ -165,7 +186,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
       // The minimal piece: nothing that was left out leaves a trace.
       await page.goto(base + '/shop/template-minimal', { waitUntil: 'load' })
       const m = await page.evaluate(() => ({ text: (document.querySelector('main') as HTMLElement).innerText, imgs: document.querySelectorAll('main article img, main article video').length, gallery: Boolean(document.querySelector('.gallery')), sections: document.querySelectorAll('main article section').length }))
-      for (const gone of ['Bench card', 'Certificate', 'From sketch', 'Related pieces', 'The design', 'Worn by', '₹', 'Ref.']) if (m.text.includes(gone)) fail(`@${width}: the minimal piece still shows “${gone}”`)
+      for (const gone of ['bench card', 'certificate', 'from sketch', 'related pieces', 'the design', 'worn by', '₹', 'ref.', 'gst']) if (m.text.toLowerCase().includes(gone)) fail(`@${width}: the minimal piece still shows “${gone}”`)
       if (m.imgs || m.gallery) fail(`@${width}: the minimal piece shows an empty gallery or image`)
       if (m.sections !== 1) fail(`@${width}: the minimal piece has ${m.sections} sections; only its heading block should remain`)
       if (width === 390) compare('piece-minimal-390', await page.screenshot({ fullPage: true, animations: 'disabled' }), fail, note)

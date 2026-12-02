@@ -127,6 +127,7 @@ export interface Config {
   fallbackLocale: null;
   globals: {
     home: Home;
+    'gold-rate': GoldRate;
     navigation: Navigation;
     'site-settings': SiteSetting;
     facts: Fact;
@@ -136,6 +137,7 @@ export interface Config {
   };
   globalsSelect: {
     home: HomeSelect<false> | HomeSelect<true>;
+    'gold-rate': GoldRateSelect<false> | GoldRateSelect<true>;
     navigation: NavigationSelect<false> | NavigationSelect<true>;
     'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
     facts: FactsSelect<false> | FactsSelect<true>;
@@ -276,7 +278,21 @@ export interface Piece {
   certificateNumber?: string | null;
   certificateFile?: (number | null) | Document;
   hallmark?: string | null;
-  sellingMode?: ('enquire' | 'buy') | null;
+  /**
+   * Usually the net weight.
+   */
+  goldWeight?: number | null;
+  goldPurity?: ('18kt' | '22kt' | '24kt') | null;
+  diamondValue?: number | null;
+  colouredStoneValue?: number | null;
+  labour?: number | null;
+  /**
+   * Every piece can be bought online unless you choose otherwise here.
+   */
+  sellingMode?: ('buy' | 'enquire') | null;
+  /**
+   * Leave empty to use the worked-out price. Fill only for a piece whose price should not follow the gold rate.
+   */
   price?: number | null;
   priceNote?: string | null;
   availability?: ('available' | 'made-to-order' | 'sold') | null;
@@ -4767,6 +4783,11 @@ export interface PiecesSelect<T extends boolean = true> {
   certificateNumber?: T;
   certificateFile?: T;
   hallmark?: T;
+  goldWeight?: T;
+  goldPurity?: T;
+  diamondValue?: T;
+  colouredStoneValue?: T;
+  labour?: T;
   sellingMode?: T;
   price?: T;
   priceNote?: T;
@@ -9108,6 +9129,38 @@ export interface Home {
   createdAt?: string | null;
 }
 /**
+ * Every piece is priced from this rate. It is read from keralagold.com during the day. If a reading looks wrong, prices hold at the last good rate until you confirm.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "gold-rate".
+ */
+export interface GoldRate {
+  id: number;
+  rate22?: number | null;
+  /**
+   * Worked out from the 22kt rate by purity (750 parts in 1000 against 916). Type a figure to use your own.
+   */
+  rate18?: number | null;
+  rate24?: number | null;
+  rateDate?: string | null;
+  session?: string | null;
+  readAt?: string | null;
+  /**
+   * Turn off to enter the rate by hand.
+   */
+  automatic?: boolean | null;
+  /**
+   * When ticked, the 18kt rate above is kept as typed and not worked out again.
+   */
+  own18?: boolean | null;
+  heldRate22?: number | null;
+  heldReason?: string | null;
+  applyHeld?: boolean | null;
+  problem?: string | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "navigation".
  */
@@ -9154,7 +9207,13 @@ export interface SiteSetting {
   name: string;
   shortName?: string | null;
   logo?: (number | null) | Media;
+  /**
+   * Used only if a boutique has no WhatsApp number of its own.
+   */
   whatsapp?: string | null;
+  /**
+   * Receives enquiries for both boutiques.
+   */
   email?: string | null;
   social?:
     | {
@@ -9200,6 +9259,16 @@ export interface Fact {
       }[]
     | null;
   pricingBasis?: string | null;
+  /**
+   * Added to every price. Confirm the rate with your accountant.
+   */
+  gstPercent?: number | null;
+  idThreshold?: number | null;
+  history?: string | null;
+  /**
+   * Shown beside the price. Confirm the wording with your accountant.
+   */
+  orderTerms?: string | null;
   certification?: string | null;
   hallmark?: string | null;
   exchangePolicyName?: string | null;
@@ -9741,6 +9810,27 @@ export interface HomeSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "gold-rate_select".
+ */
+export interface GoldRateSelect<T extends boolean = true> {
+  rate22?: T;
+  rate18?: T;
+  rate24?: T;
+  rateDate?: T;
+  session?: T;
+  readAt?: T;
+  automatic?: T;
+  own18?: T;
+  heldRate22?: T;
+  heldReason?: T;
+  applyHeld?: T;
+  problem?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "navigation_select".
  */
 export interface NavigationSelect<T extends boolean = true> {
@@ -9820,6 +9910,10 @@ export interface FactsSelect<T extends boolean = true> {
         id?: T;
       };
   pricingBasis?: T;
+  gstPercent?: T;
+  idThreshold?: T;
+  history?: T;
+  orderTerms?: T;
   certification?: T;
   hallmark?: T;
   exchangePolicyName?: T;

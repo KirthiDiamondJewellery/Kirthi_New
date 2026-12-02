@@ -5,7 +5,8 @@ import { notFound } from 'next/navigation'
 import { Blocks, PieceTile } from '@/components/Blocks'
 import { JsonLd } from '@/components/JsonLd'
 import { asMedia, Media } from '@/components/Media'
-import { bySlug, siteInfo } from '@/lib/cms'
+import { bySlug, facts, goldRate, siteInfo } from '@/lib/cms'
+import { inr, priceOf } from '@/lib/pricing'
 import { pageMeta } from '@/lib/meta'
 import { breadcrumbList, product } from '@/lib/structuredData'
 import { absoluteUrl } from '@/lib/text'
@@ -16,7 +17,6 @@ export const generateStaticParams = async () => []
 type Props = { params: Promise<{ slug: string }> }
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const filled = (v: any) => Boolean(v?.root?.children?.some((c: any) => c.children?.length))
-const inr = (n: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n)
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  */
 export default async function PiecePage({ params }: Props) {
   const { slug } = await params
-  const [piece, site] = await Promise.all([bySlug('pieces', slug), siteInfo()])
+  const [piece, site, rate, f] = await Promise.all([bySlug('pieces', slug), siteInfo(), goldRate(), facts()])
   if (!piece) notFound()
   const path = `/shop/${slug}`
   const images = (piece.images ?? []).filter((i) => asMedia(i.image))
@@ -45,7 +45,13 @@ export default async function PiecePage({ params }: Props) {
   const stories = (piece.bridalStories ?? []).filter((s): s is Exclude<typeof s, number> => typeof s === 'object' && (s as any)._status !== 'draft')
   const weight = [piece.grossWeight ? `${piece.grossWeight} g gross` : null, piece.netWeight ? `${piece.netWeight} g net` : null].filter(Boolean).join(', ')
   const availability = piece.availability === 'made-to-order' ? 'Made to order' : piece.availability === 'sold' ? 'Sold' : 'Available'
-  const showPrice = piece.price != null && piece.price > 0
+  // The price: a fixed one if the house set it, otherwise worked out from today's gold rate and what the piece holds.
+  const worked = priceOf(piece, rate.rate22 ? { rate22: rate.rate22, rate18: rate.rate18 ?? 0, rate24: rate.rate24 ?? 0 } : null, f.gstPercent ?? 3)
+  const fixed = piece.price != null && piece.price > 0 ? piece.price : null
+  const total = fixed ?? worked?.total ?? null
+  const showPrice = total !== null && piece.availability !== 'sold'
+  const buyable = showPrice && piece.sellingMode !== 'enquire'
+  const rateDay = rate.rateDate ? new Date(rate.rateDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : null
   const cells: [string, string | null | undefined, boolean?][] = [
     ['Metal', [piece.metal, piece.purity].filter(Boolean).join(', ')], ['Hallmark', piece.hallmark], ['Weight', weight], ['Size', [piece.dimensions, piece.sizes].filter(Boolean).join('. ')],
     ['Availability', availability], ['Lead time', piece.leadTime], ['Made to order', piece.customisable, true], ['Care', piece.care, true],
@@ -70,10 +76,26 @@ export default async function PiecePage({ params }: Props) {
           {piece.reference || piece.category ? <p className="mono">{[piece.category, piece.reference ? `Ref. ${piece.reference}` : null].filter(Boolean).join(' · ')}</p> : null}
           <h1 style={{ marginTop: 8 }}>{piece.name}</h1>
           {piece.shortDescription ? <p className="lede" style={{ marginTop: 12 }}>{piece.shortDescription}</p> : null}
-          {showPrice ? <p className="price" style={{ marginTop: 18 }}>{inr(piece.price!)}{piece.priceNote ? <span className="note" style={{ marginLeft: 10, fontWeight: 400, letterSpacing: 0 }}>{piece.priceNote}</span> : null}</p> : null}
+          {showPrice ? (
+            <div className="pricing" style={{ marginTop: 18 }}>
+              <p className="price">{inr(total!)}<span className="note" style={{ marginLeft: 10, fontWeight: 400, letterSpacing: 0 }}>{piece.priceNote || 'including GST'}</span></p>
+              {!fixed && worked ? (
+                <table className="breakdown">
+                  <caption className="vh">How this price is made up</caption>
+                  <tbody>
+                    {worked.lines.map((l) => <tr key={l.label}><th scope="row">{l.label}</th><td>{inr(l.amount)}</td></tr>)}
+                    <tr className="sum"><th scope="row">Total</th><td>{inr(worked.total)}</td></tr>
+                  </tbody>
+                </table>
+              ) : null}
+              {!fixed && rateDay ? <p className="note">Price for {rateDay}, at that day&rsquo;s gold rate. It changes as the rate changes.</p> : null}
+              {(total ?? 0) > (f.idThreshold ?? 200000) ? <p className="note">For a purchase of this value, your PAN or another ID is taken at the time of purchase.</p> : null}
+            </div>
+          ) : null}
           <p className="actions" style={{ marginTop: 18 }}>
-            <a className="btn primary" href="/contact" data-open="enquire" data-context="piece">{piece.availability === 'sold' ? 'Ask for one like it' : 'Enquire about this piece'}</a>
+            <a className="btn primary" href="/contact" data-open="enquire" data-context="piece">{piece.availability === 'sold' ? 'Ask for one like it' : buyable ? 'Buy or enquire' : 'Enquire about this piece'}</a>
           </p>
+          {buyable && f.orderTerms ? <p className="note" style={{ marginTop: 10 }}>{f.orderTerms}</p> : null}
           {filled(piece.description) ? <div className="richtext" style={{ marginTop: 22 }}><RichText data={piece.description as any} /></div> : null}
         </section>
       </div>
@@ -125,7 +147,7 @@ export default async function PiecePage({ params }: Props) {
 
       <JsonLd data={[
         product(site, { name: piece.name, path, description: piece.shortDescription ?? undefined, images: absolute, sku: piece.reference ?? undefined, material: [piece.metal, piece.purity].filter(Boolean).join(' ') || undefined,
-          price: piece.sellingMode === 'buy' && showPrice ? piece.price : null, currency: 'INR', availability: piece.availability === 'sold' ? 'OutOfStock' : piece.availability === 'made-to-order' ? 'MadeToOrder' : 'InStock' }),
+          price: buyable ? total : null, currency: 'INR', availability: piece.availability === 'sold' ? 'OutOfStock' : piece.availability === 'made-to-order' ? 'MadeToOrder' : 'InStock' }),
         breadcrumbList(site, [{ name: 'Home', path: '/' }, { name: 'The Boutique', path: '/shop' }, { name: piece.name, path }]),
       ]} />
     </article>

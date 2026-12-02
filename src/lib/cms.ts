@@ -11,6 +11,7 @@ export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3
 export const settings = cache(async () => (await cms()).findGlobal({ slug: 'site-settings', depth: 1 }))
 export const navigation = cache(async () => (await cms()).findGlobal({ slug: 'navigation', depth: 1 }))
 export const facts = cache(async () => (await cms()).findGlobal({ slug: 'facts', depth: 0 }))
+export const goldRate = cache(async () => (await cms()).findGlobal({ slug: 'gold-rate', depth: 0 }))
 /** True only for someone who opened a preview from the admin. Everyone else sees published work. */
 export const previewing = async () => (await draftMode()).isEnabled
 export const home = cache(async () => (await cms()).findGlobal({ slug: 'home', depth: 1 }))

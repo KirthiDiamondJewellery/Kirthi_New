@@ -579,3 +579,9 @@ h1, h2, h3, .mono, dd, .lede, .sub { overflow-wrap: anywhere; }
 .tile h3 { padding-top: 4px; }
 [data-zoom] { cursor: zoom-in; }
 h2.mono { text-wrap: initial; }
+/* Price and its breakdown */
+.breakdown { margin-top: 12px; max-width: 420px; font-size: 15.5px; }
+.breakdown th { text-align: left; font-weight: 400; color: var(--mute); padding: 8px 12px 8px 0; border-top: 1px solid var(--rule); }
+.breakdown td { text-align: right; padding: 8px 0; border-top: 1px solid var(--rule); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.breakdown .sum th, .breakdown .sum td { color: var(--ink); font-weight: 500; }
+.pricing .note { margin-top: 8px; max-width: 44ch; }

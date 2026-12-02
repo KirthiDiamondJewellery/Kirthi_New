@@ -1,5 +1,9 @@
 # Decisions still needed
 
+> **Answered on 2026-12-02** (see `docs/decisions.md`): A1 to A6, A8 to A10, A12, A14 to A16, B1, B2, B3 (city name), B4, B5, B11. A6 changed: the owner wants a live gold rate that sets prices, which is now built.
+>
+> **Still open:** A7 (`/about`), A11 (mail service details), A13 (two-step sign-in), A17 (how speed is judged), B3 (official boutique names), B6 to B10, B12, B13, and everything in section C.
+
 Written 2026-12-02. Each has a recommendation and the reason for it. Answers are recorded in `docs/decisions.md` as they are given.
 
 ## A. Choices (a recommendation is enough to proceed)

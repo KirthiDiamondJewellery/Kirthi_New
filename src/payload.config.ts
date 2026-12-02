@@ -10,7 +10,7 @@ import { fileURLToPath } from 'url'
 import * as content from './collections/content'
 import { Documents, Media } from './collections/Media'
 import { Users } from './collections/Users'
-import { Announcements, BannedVocabulary, Facts, Home, Navigation, SiteSettings, Verification } from './globals'
+import { Announcements, BannedVocabulary, Facts, GoldRate, Home, Navigation, SiteSettings, Verification } from './globals'
 import { auditChange, auditDelete, auditGlobal } from './hooks/audit'
 import { revalidateGlobal, revalidateOnChange, revalidateOnDelete } from './hooks/revalidate'
 
@@ -55,7 +55,7 @@ export default buildConfig({
     content.Pages, content.Policies, content.Boutiques, content.People, content.Timeline, content.Techniques,
     Media, Documents, content.Enquiries, content.Redirects, Users, content.AuditLog,
   ].map(withHouseRules),
-  globals: [Home, Navigation, SiteSettings, Facts, Announcements, BannedVocabulary, Verification].map(withGlobalRules),
+  globals: [Home, GoldRate, Navigation, SiteSettings, Facts, Announcements, BannedVocabulary, Verification].map(withGlobalRules),
   // Nothing uses GraphQL, so it is switched off rather than left as another door.
   graphQL: { disable: true },
   // Scheduled publishing is run by a timed call from the host (see vercel.json), which proves itself with a secret.

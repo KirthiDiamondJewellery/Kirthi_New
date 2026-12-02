@@ -6,7 +6,8 @@ const DRAFTABLE = [['pieces', 'Piece', 'name'], ['journal', 'Article', 'title'],
 
 /** The first thing staff see: what needs a reply, what is waiting to be published, and what cannot be shown yet. */
 export async function Dashboard({ payload, user }: { payload: Payload; user?: { name?: string | null; email?: string } | null }) {
-  const [enquiries, media, verification] = await Promise.all([
+  const [rate, enquiries, media, verification] = await Promise.all([
+    payload.findGlobal({ slug: 'gold-rate', depth: 0 }),
     payload.find({ collection: 'enquiries', where: { status: { equals: 'new' } }, sort: '-createdAt', limit: 5, depth: 0 }),
     payload.find({ collection: 'media', where: { readyToPublish: { not_equals: true } }, sort: '-createdAt', limit: 5, depth: 0 }),
     payload.findGlobal({ slug: 'verification', depth: 0 }),
@@ -19,6 +20,13 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
     <div className="kd">
       <h2>{user?.name ? `Good day, ${user.name}.` : 'Good day.'}</h2>
       <div className="kd-grid">
+        <section className="kd-card">
+          <h3>Gold rate <b>{rate.rate22 ? `Rs ${rate.rate22.toLocaleString('en-IN')}` : 'Not set'}</b></h3>
+          {rate.rate22 ? <p>22kt per gram{rate.rateDate ? `, for ${when(rate.rateDate)}` : ''}. 18kt: Rs {(rate.rate18 ?? 0).toLocaleString('en-IN')}.</p> : <p>No rate yet, so no piece shows a worked-out price.</p>}
+          {rate.heldRate22 ? <p><strong>A reading of Rs {rate.heldRate22.toLocaleString('en-IN')} is waiting for you.</strong> {rate.heldReason} Prices are holding at the rate above.</p> : null}
+          {rate.problem ? <p><strong>The rate could not be read.</strong> {rate.problem} Prices are holding.</p> : null}
+          <Link className="kd-more" href="/admin/globals/gold-rate">Open the gold rate</Link>
+        </section>
         <section className="kd-card">
           <h3>New enquiries <b>{enquiries.totalDocs}</b></h3>
           {enquiries.docs.length ? <ul>{enquiries.docs.map((e) => <li key={e.id}><Link href={`/admin/collections/enquiries/${e.id}`}>{e.name}<span>{e.context ?? 'Enquiry'} · {when(e.createdAt)}</span></Link></li>)}</ul> : <p>Nothing waiting for a reply.</p>}
