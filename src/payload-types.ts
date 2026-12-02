@@ -132,6 +132,7 @@ export interface Config {
     facts: Fact;
     announcements: Announcement;
     'banned-vocabulary': BannedVocabulary;
+    verification: Verification;
   };
   globalsSelect: {
     home: HomeSelect<false> | HomeSelect<true>;
@@ -140,6 +141,7 @@ export interface Config {
     facts: FactsSelect<false> | FactsSelect<true>;
     announcements: AnnouncementsSelect<false> | AnnouncementsSelect<true>;
     'banned-vocabulary': BannedVocabularySelect<false> | BannedVocabularySelect<true>;
+    verification: VerificationSelect<false> | VerificationSelect<true>;
   };
   locale: null;
   widgets: {
@@ -4470,6 +4472,7 @@ export interface Enquiry {
   status?: ('new' | 'in-hand' | 'done') | null;
   assignedTo?: (number | null) | User;
   notes?: string | null;
+  sender?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -8600,6 +8603,7 @@ export interface EnquiriesSelect<T extends boolean = true> {
   status?: T;
   assignedTo?: T;
   notes?: T;
+  sender?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -9383,6 +9387,22 @@ export interface BannedVocabulary {
   createdAt?: string | null;
 }
 /**
+ * Written by the nightly check. Not edited by hand.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "verification".
+ */
+export interface Verification {
+  id: number;
+  checkedAt?: string | null;
+  passed?: number | null;
+  failed?: number | null;
+  waiting?: number | null;
+  reportUrl?: string | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "home_select".
  */
@@ -9982,6 +10002,20 @@ export interface BannedVocabularySelect<T extends boolean = true> {
         useInstead?: T;
         id?: T;
       };
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "verification_select".
+ */
+export interface VerificationSelect<T extends boolean = true> {
+  checkedAt?: T;
+  passed?: T;
+  failed?: T;
+  waiting?: T;
+  reportUrl?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

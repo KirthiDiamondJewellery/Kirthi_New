@@ -314,6 +314,7 @@ export const Enquiries: CollectionConfig = {
     { name: 'status', type: 'select', defaultValue: 'new', admin: { position: 'sidebar' }, options: [{ label: 'New', value: 'new' }, { label: 'In hand', value: 'in-hand' }, { label: 'Done', value: 'done' }] },
     { name: 'assignedTo', type: 'relationship', relationTo: 'users', admin: { position: 'sidebar' } },
     { name: 'notes', label: 'Notes for staff', type: 'textarea' },
+    { name: 'sender', type: 'text', index: true, admin: { hidden: true } },
   ],
 }
 

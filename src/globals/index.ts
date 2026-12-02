@@ -1,5 +1,5 @@
 import type { Field, GlobalConfig } from 'payload'
-import { anyone, isEditorOrOwner, isOwner } from '@/access'
+import { anyone, isEditorOrOwner, isOwner, isStaff } from '@/access'
 import { layout } from '@/blocks'
 import { media, seoTab } from '@/fields'
 import { globalPublishRules } from '@/hooks/publishRules'
@@ -89,3 +89,14 @@ export const BannedVocabulary: GlobalConfig = {
   slug: 'banned-vocabulary', label: 'Banned vocabulary', admin: { group: 'Settings', description: 'Words the house never uses. Anything containing one cannot be published.' }, access: { read: anyone, update: isOwner },
   fields: [{ name: 'terms', type: 'array', defaultValue: DEFAULT_BANNED.map((term) => ({ term })), fields: [row({ name: 'term', type: 'text', required: true }, { name: 'useInstead', type: 'text' })] }],
 }
+
+/** The result of the last full check of the live site, written by the nightly run and shown on the dashboard. */
+export const Verification: GlobalConfig = {
+  slug: 'verification', label: 'Last check of the site', admin: { group: 'Settings', description: 'Written by the nightly check. Not edited by hand.' }, access: { read: isStaff, update: isOwner },
+  fields: [
+    { name: 'checkedAt', type: 'date', admin: { date: { pickerAppearance: 'dayAndTime' } } },
+    row({ name: 'passed', type: 'number' }, { name: 'failed', type: 'number' }, { name: 'waiting', type: 'number' }),
+    { name: 'reportUrl', type: 'text' },
+  ],
+}
+

@@ -2,6 +2,7 @@ import type { CollectionConfig } from 'payload'
 import { APIError } from 'payload'
 import { anyone, isEditorOrOwner, isStaff, ownerField } from '@/access'
 import { provenanceProblems } from '@/lib/mediaRules'
+import { mediaUsage } from '@/lib/mediaUsage'
 
 const isAi = (_: unknown, s: { provenance?: string }) => s?.provenance === 'ai-extended'
 const isOriginal = (_: unknown, s: { provenance?: string }) => s?.provenance === 'original'
@@ -14,6 +15,16 @@ export const Media: CollectionConfig = {
     description: 'Real photographs and film of Kirthi’s work, people and premises. An item can appear on the site once it has alt text and complete provenance.',
   },
   access: { read: anyone, create: isStaff, update: isStaff, delete: isEditorOrOwner },
+  endpoints: [
+    {
+      // Where an item appears, for the media library's usage view.
+      path: '/:id/usage', method: 'get',
+      handler: async (req) => {
+        if (!req.user) return Response.json({ error: 'Sign in first.' }, { status: 401 })
+        return Response.json({ used: await mediaUsage(req.payload, String(req.routeParams?.id)) })
+      },
+    },
+  ],
   upload: {
     mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/tiff', 'video/mp4', 'video/quicktime', 'video/webm'],
     focalPoint: true,
@@ -40,6 +51,8 @@ export const Media: CollectionConfig = {
       async ({ id, req }) => {
         const derived = await req.payload.count({ collection: 'media', where: { sourceOriginal: { equals: id } }, req, overrideAccess: true })
         if (derived.totalDocs > 0) throw new APIError('This original has items made from it. Delete those first, or keep the original.', 400, undefined, true)
+        const used = await mediaUsage(req.payload, id)
+        if (used.length) throw new APIError(`This is in use and cannot be deleted. Remove it first from: ${used.slice(0, 8).map((u) => `${u.title} (${u.area})`).join(', ')}${used.length > 8 ? ` and ${used.length - 8} more` : ''}.`, 400, { used }, true)
       },
     ],
   },

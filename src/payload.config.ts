@@ -1,5 +1,6 @@
 import { postgresAdapter } from '@payloadcms/db-postgres'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
+import { nodemailerAdapter } from '@payloadcms/email-nodemailer'
 import { vercelBlobStorage } from '@payloadcms/storage-vercel-blob'
 import path from 'path'
 import { buildConfig, type CollectionConfig, type GlobalConfig } from 'payload'
@@ -9,11 +10,12 @@ import { fileURLToPath } from 'url'
 import * as content from './collections/content'
 import { Documents, Media } from './collections/Media'
 import { Users } from './collections/Users'
-import { Announcements, BannedVocabulary, Facts, Home, Navigation, SiteSettings } from './globals'
+import { Announcements, BannedVocabulary, Facts, Home, Navigation, SiteSettings, Verification } from './globals'
 import { auditChange, auditDelete, auditGlobal } from './hooks/audit'
 import { revalidateGlobal, revalidateOnChange, revalidateOnDelete } from './hooks/revalidate'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
+const site = (process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/$/, '')
 
 /** Every collection and global is audited, and every published change refreshes the public pages. */
 const withHouseRules = (c: CollectionConfig): CollectionConfig => ({
@@ -30,6 +32,22 @@ export default buildConfig({
   admin: {
     user: Users.slug,
     importMap: { baseDir: path.resolve(dirname) },
+    components: {
+      beforeDashboard: ['@/components/admin/Dashboard#Dashboard'],
+      graphics: { Logo: '@/components/admin/Logo#Logo', Icon: '@/components/admin/Logo#Icon' },
+    },
+    // See a draft on the real page, at phone, tablet and desktop widths, beside the editor.
+    livePreview: {
+      url: ({ data, collectionConfig, globalConfig }) => {
+        const slug = String((data as { slug?: string })?.slug ?? '')
+        const prefix: Record<string, string> = { pieces: '/shop/', journal: '/journal/', pages: '/', policies: '/', boutiques: '/' }
+        const target = globalConfig?.slug === 'home' ? '/' : collectionConfig && prefix[collectionConfig.slug] && slug ? prefix[collectionConfig.slug] + slug : '/'
+        return `${site}/preview?path=${encodeURIComponent(target)}`
+      },
+      collections: ['pieces', 'journal', 'pages', 'policies', 'boutiques'],
+      globals: ['home'],
+      breakpoints: [{ name: 'phone', label: 'Phone', width: 390, height: 844 }, { name: 'tablet', label: 'Tablet', width: 820, height: 1180 }, { name: 'desktop', label: 'Desktop', width: 1440, height: 900 }],
+    },
     meta: { titleSuffix: ' · Kirthi admin', icons: [{ rel: 'icon', type: 'image/png', url: '/icon.png' }, { rel: 'apple-touch-icon', url: '/apple-icon.png' }] },
   },
   serverURL: process.env.NEXT_PUBLIC_SITE_URL || '',
@@ -38,12 +56,15 @@ export default buildConfig({
     content.Pages, content.Policies, content.Boutiques, content.People, content.Timeline, content.Techniques,
     Media, Documents, content.Enquiries, content.Redirects, Users, content.AuditLog,
   ].map(withHouseRules),
-  globals: [Home, Navigation, SiteSettings, Facts, Announcements, BannedVocabulary].map(withGlobalRules),
+  globals: [Home, Navigation, SiteSettings, Facts, Announcements, BannedVocabulary, Verification].map(withGlobalRules),
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
   db: postgresAdapter({ pool: { connectionString: process.env.DATABASE_URL || '' } }),
   sharp,
+  // Email goes out only when a mail server is configured; without one, notifications are written to the log.
+  ...(process.env.SMTP_HOST ? { email: nodemailerAdapter({ defaultFromAddress: process.env.SMTP_FROM || 'website@kirthidiamonds.com', defaultFromName: 'Kirthi Diamond Jewellery website',
+    transportOptions: { host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT || 587), auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } } }) } : {}),
   plugins: [
     vercelBlobStorage({ enabled: Boolean(process.env.BLOB_READ_WRITE_TOKEN), collections: { media: true, documents: true }, token: process.env.BLOB_READ_WRITE_TOKEN }),
   ],

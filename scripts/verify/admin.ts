@@ -1,0 +1,145 @@
+import fs from 'node:fs'
+import { chromium } from '@playwright/test'
+import { check, until } from './lib'
+
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64')
+
+/** The journeys staff make in the admin, driven through the real screens and the same API the screens use. */
+export async function adminJourneys(base: string, admin: { email: string; password: string }, shotsDir?: string) {
+  await check('admin-journeys', 'Admin journeys: sign in, enquiry, upload, blocked publish, publish, edit, preview, restore, unpublish', async ({ fail, note }) => {
+    const browser = await chromium.launch()
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } })
+    const page = await ctx.newPage()
+    const errors: string[] = []
+    page.on('pageerror', (e) => errors.push(String(e)))
+    const text = async (path: string) => (await fetch(base + path)).text()
+
+    // 1. A visitor sends a consultation request from the public form, in a browser.
+    await page.goto(base + '/contact')
+    await page.locator('#enquire button[type="submit"]').click()
+    if (!page.url().endsWith('/contact')) fail('An empty enquiry form was sent')
+    await page.fill('#enquire [name="name"]', 'Verification Visitor')
+    await page.fill('#enquire [name="phone"]', '+91 90000 00000')
+    await page.fill('#enquire [name="message"]', 'A consultation about a ring.')
+    await page.waitForTimeout(2300) // a person takes at least this long; faster is treated as a script
+    await page.locator('#enquire button[type="submit"]').click()
+    await page.waitForURL(/sent=1/)
+    if (!(await page.locator('#enquire[role="status"]').isVisible())) fail('The visitor was not told the request arrived')
+    const bad = await fetch(base + '/enquire', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ name: '', phone: 'abc', t: 'x' }) })
+    if ((await bad.json() as { ok: boolean }).ok !== true) fail('A submission with a forged time stamp was not quietly dropped')
+
+    // 2. Staff sign in through the real sign-in screen and see it on the dashboard.
+    await page.goto(base + '/admin/login')
+    await page.fill('input[name="email"]', admin.email)
+    await page.fill('input[name="password"]', admin.password)
+    await page.locator('form button[type="submit"]').click()
+    await page.waitForURL((u) => !u.pathname.includes('/login'), { timeout: 20000 })
+    await page.goto(base + '/admin')
+    const dash = page.locator('.kd')
+    await dash.waitFor({ timeout: 20000 })
+    if (!(await dash.innerText()).includes('Verification Visitor')) fail('The new enquiry is not on the dashboard')
+    if (shotsDir) { fs.mkdirSync(shotsDir, { recursive: true }); await page.screenshot({ path: `${shotsDir}/admin-dashboard-desktop.png` }) }
+    // The same signed-in browser session the admin screens use: requests are made from inside the page.
+    type Res = { ok: boolean; status: number; body: Record<string, any> } // eslint-disable-line @typescript-eslint/no-explicit-any
+    const call = (method: string, path: string, data?: unknown): Promise<Res> =>
+      page.evaluate(async ([m, p, d]) => {
+        const r = await fetch(p as string, { method: m as string, headers: d ? { 'content-type': 'application/json' } : {}, body: d ? JSON.stringify(d) : undefined })
+        const text = await r.text()
+        let body: unknown = {}
+        try { body = JSON.parse(text) } catch { body = { text: text.slice(0, 300) } }
+        return { ok: r.ok, status: r.status, body } as never
+      }, [method, path, data] as const)
+    const upload = (name: string, b64: string): Promise<Res> =>
+      page.evaluate(async ([n, data]) => {
+        const form = new FormData()
+        form.append('file', new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], { type: 'image/png' }), n)
+        form.append('_payload', '{}')
+        const r = await fetch('/api/media', { method: 'POST', body: form })
+        return { ok: r.ok, status: r.status, body: await r.json() } as never
+      }, [name, b64] as const)
+
+    const stored = await call('GET', '/api/enquiries?limit=10')
+    const names = (stored.body.docs ?? []).map((d: { name: string }) => d.name)
+    if (names.length !== 1) fail(`Expected exactly one stored enquiry (the dropped one must not be kept), found ${names.length}`)
+
+    // 3. Upload a photograph with nothing filled in, and try to publish a piece that shows it.
+    const up = await upload('verification-ring.png', png.toString('base64'))
+    const mediaId = up.body.doc?.id
+    if (!mediaId) return fail('Upload failed: ' + JSON.stringify(up.body).slice(0, 300))
+    const blocked = await call('POST', '/api/pieces', { name: 'Journey piece', slug: 'journey-piece', images: [{ image: mediaId }], _status: 'published' })
+    const why = JSON.stringify(blocked.body)
+    if (blocked.ok) fail('A piece was published with an image that has no alt text or provenance')
+    else if (!/Alt text is missing/.test(why) || !/Provenance is not set/.test(why)) fail('The refusal did not say what was missing: ' + why.slice(0, 300))
+    await page.goto(base + '/admin')
+    await page.locator('.kd').waitFor({ timeout: 20000 })
+    if (!(await page.locator('.kd').innerText()).includes('verification-ring')) fail('The incomplete image is not listed on the dashboard')
+
+    // 4. Complete the image, publish, and see the piece live.
+    await call('PATCH', `/api/media/${mediaId}`, { alt: 'A ring on a bench', provenance: 'original', source: 'Verification', takenOn: '2026-01-01' })
+    const made = await call('POST', '/api/pieces', { name: 'Journey piece', slug: 'journey-piece', images: [{ image: mediaId }], _status: 'published' })
+    const id = made.body.doc?.id
+    if (!id) return fail('Publishing failed after the image was completed: ' + JSON.stringify(made.body).slice(0, 300))
+    if (!(await until(async () => (await text('/shop')).includes('Journey piece'), 15000, 500))) fail('The published piece did not appear on /shop within 15 seconds')
+
+    // 5. Edit it on the real edit screen and publish the change.
+    await page.goto(base + `/admin/collections/pieces/${id}`)
+    const name = page.locator('#field-name')
+    await name.waitFor({ timeout: 20000 })
+    await name.fill('Journey piece, edited')
+    await page.locator('#action-save').click()
+    const edited = await until(async () => (await text('/shop/journey-piece')).includes('Journey piece, edited'), 20000, 700)
+    if (!edited) fail('An edit published from the edit screen did not reach the live page within 20 seconds')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(base + `/admin/collections/pieces/${id}`)
+    await page.locator('#field-name').waitFor({ timeout: 20000 })
+    if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) fail('The piece edit screen scrolls sideways on a phone')
+    if (shotsDir) { await page.screenshot({ path: `${shotsDir}/admin-edit-phone.png` }); await page.goto(base + '/admin'); await page.locator('.kd').waitFor(); await page.screenshot({ path: `${shotsDir}/admin-dashboard-phone.png` }) }
+    await page.setViewportSize({ width: 1280, height: 900 })
+
+    // 6. The image is in use: it cannot be deleted, and the library says where it is used.
+    await page.goto(base + '/admin')
+    const del = await call('DELETE', `/api/media/${mediaId}`)
+    if (del.ok) fail('An image in use on a published piece was deleted')
+    const usage = await call('GET', `/api/media/${mediaId}/usage`)
+    if (!usage.body.used?.some((u: { area: string }) => u.area === 'pieces')) fail('The usage view does not list the piece that shows the image')
+    if ((await fetch(base + `/api/media/${mediaId}/usage`)).status !== 401) fail('The usage view answers people who are not signed in')
+
+    // 7. Draft and preview: a draft change is seen only in preview, and only by someone signed in.
+    await call('PATCH', `/api/pieces/${id}?draft=true`, { name: 'Journey piece, draft wording', _status: 'draft' })
+    if ((await text('/shop/journey-piece')).includes('draft wording')) fail('A draft change is visible on the live page')
+    if ((await fetch(base + '/preview?path=/shop/journey-piece', { redirect: 'manual' })).status !== 401) fail('Preview opens for people who are not signed in')
+    await page.goto(base + '/preview?path=/shop/journey-piece')
+    if (!(await page.locator('h1').innerText()).includes('draft wording')) fail('Preview does not show the draft')
+    if (!(await page.locator('.previewbar').isVisible())) fail('Preview does not say that it is a preview')
+    await page.locator('.previewbar a').click()
+    await page.waitForLoadState('load')
+    if ((await page.locator('h1').innerText()).includes('draft wording')) fail('Leaving preview still shows the draft')
+
+    // 8. Restore the first version, then unpublish.
+    await page.goto(base + '/admin')
+    const versions = await call('GET', `/api/pieces/versions?where[parent][equals]=${id}&sort=createdAt&limit=20`)
+    const first = versions.body.docs?.find((v: { version: { name: string; _status: string } }) => v.version.name === 'Journey piece' && v.version._status === 'published')
+    if (!first) fail('The version history does not hold the first published version')
+    else {
+      const restored = await call('POST', `/api/pieces/versions/${first.id}`)
+      if (!restored.ok) fail('Restoring a version failed: ' + JSON.stringify(restored.body).slice(0, 200))
+      const back = await call('GET', `/api/pieces/${id}?draft=true`)
+      if (back.body.name !== 'Journey piece') fail(`After restoring, the name is “${back.body.name}”`)
+    }
+    await call('PATCH', `/api/pieces/${id}`, { _status: 'draft' })
+    const gone = await until(async () => (await fetch(base + '/shop/journey-piece')).status === 404 && !(await text('/shop')).includes('Journey piece'), 20000, 700)
+    if (!gone) fail('An unpublished piece is still on the site after 20 seconds')
+
+    // 9. A bridal story cannot be published without consent.
+    const story = await call('POST', '/api/bridal-stories', { title: 'Journey story', _status: 'published' })
+    if (story.ok) fail('A bridal story was published without recorded consent')
+
+    await call('DELETE', `/api/pieces/${id}`)
+    await call('DELETE', `/api/media/${mediaId}`)
+    if (errors.length) fail('Script errors in the admin or site: ' + errors.slice(0, 3).join(' | '))
+    await browser.close()
+    note('Driven through the screens: the public form, sign-in, the dashboard, the piece edit screen at desktop and phone width, preview and leaving it.')
+    note('Driven through the same API the screens use: upload, blocked publish, publish, usage and delete guard, drafts, version restore, unpublish, consent.')
+    note('Not covered yet: bulk upload, film upload and transcoding, building an article with inline media, and scheduled publishing.')
+  })
+}

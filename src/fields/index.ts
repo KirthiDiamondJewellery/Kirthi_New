@@ -22,6 +22,7 @@ export const seoTab: Tab = {
   name: 'seo', label: 'Search and sharing',
   description: 'How this page appears in Google and when shared. Leave empty to use sensible defaults.',
   fields: [
+    { name: 'preview', type: 'ui', admin: { components: { Field: '@/components/admin/SeoPreview#SeoPreview' } } },
     { name: 'title', type: 'text', maxLength: 70, admin: { description: 'Up to about 60 characters.' } },
     { name: 'description', type: 'textarea', maxLength: 200, admin: { description: 'One or two sentences, up to about 155 characters.' } },
     media('image', 'Sharing image', 'A real photograph. The wordmark is added automatically.'),

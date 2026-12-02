@@ -4,7 +4,8 @@ import Image from 'next/image'
 import Link from 'next/link'
 import React from 'react'
 import { JsonLd } from '@/components/JsonLd'
-import { boutiques, isLive, navigation, settings, siteInfo, SITE_URL } from '@/lib/cms'
+import { PreviewBar } from '@/components/PreviewBar'
+import { boutiques, isLive, navigation, previewing, settings, siteInfo, SITE_URL } from '@/lib/cms'
 import { OPEN } from '@/lib/meta'
 import { organization, webSite } from '@/lib/structuredData'
 import './styles.css'
@@ -28,13 +29,14 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [s, nav, shops, site] = await Promise.all([settings(), navigation(), boutiques(), siteInfo()])
+  const [s, nav, shops, site, preview] = await Promise.all([settings(), navigation(), boutiques(), siteInfo(), previewing()])
   const menu = (await Promise.all((nav.menu ?? []).map(async (m) => ((await isLive(m.link)) ? m : null)))).filter((m) => m !== null)
   const footer = (await Promise.all((nav.footer ?? []).map(async (m) => ((await isLive(m.link)) ? m : null)))).filter((m) => m !== null)
   return (
     <html lang="en-IN" className={`${sans.variable} ${mono.variable}`}>
       <body>
         <a className="skip" href="#content">Skip to content</a>
+        {preview ? <PreviewBar serverURL={SITE_URL} /> : null}
         <header className="top">
           <Link className="wordmark" href="/"><Image src="/logo.png" alt="" width={507} height={640} priority />{s.name}</Link>
           <details className="menu">
@@ -43,9 +45,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <ol>
                 <li><Link href="/">{nav.homeLabel || 'Home'}</Link></li>
                 {menu.map((m) => (<li key={m.link}><Link href={m.link}>{m.label}</Link>{m.description ? <span>{m.description}</span> : null}</li>))}
+                <li><Link href="/contact">{nav.primaryActionLabel || 'Request a consultation'}</Link></li>
               </ol>
             </nav>
           </details>
+          <Link className="btn primary top-action" href="/contact">{nav.primaryActionLabel || 'Request a consultation'}</Link>
         </header>
         <main id="content">{children}</main>
         <footer className="foot">
