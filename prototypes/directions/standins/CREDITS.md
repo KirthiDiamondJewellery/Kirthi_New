@@ -19,3 +19,7 @@ All are from Wikimedia Commons under open licences. Each was resized to 1000 px 
 ## kirthi/
 
 Ten photographs from the house's own public Instagram page (@kirthidiamonds), posts dated 1 September to 21 November 2026, saved at the 480 by 640 size Instagram shows without signing in. Used in the preview only, to judge the look against the house's real photography. The real site needs the original files, the photographer's name, and the models' consent on record before any of them is published.
+
+## private/ (not in the repository)
+
+Twelve studio photographs of rings supplied by the owner on 2 December 2026 (Canon EOS R5 originals, 5464 by 8192), reduced to 1400 pixels for the preview. They are kept out of the repository while it is public; the preview is built with them from a local copy. Photographer's name still to be recorded.
