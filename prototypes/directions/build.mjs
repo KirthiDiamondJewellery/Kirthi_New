@@ -23,8 +23,9 @@ const fonts = {
     face('DM Mono', `${S}/dm-mono/files/dm-mono-latin-400-normal.woff2`, 400),
   ],
   c: () => [
-    face('Young Serif', `${S}/young-serif/files/young-serif-latin-400-normal.woff2`, 400),
-    face('Hanken Grotesk', `${V}/hanken-grotesk/files/hanken-grotesk-latin-wght-normal.woff2`, '100 900'),
+    face('Newsreader', `${V}/newsreader/files/newsreader-latin-opsz-normal.woff2`, '200 800'),
+    face('Newsreader', `${V}/newsreader/files/newsreader-latin-opsz-italic.woff2`, '200 800', 'italic'),
+    face('Instrument Sans', `${V}/instrument-sans/files/instrument-sans-latin-wght-normal.woff2`, '400 700'),
   ],
   d: () => [
     face('Instrument Sans', `${V}/instrument-sans/files/instrument-sans-latin-wght-normal.woff2`, '400 700'),
@@ -33,8 +34,8 @@ const fonts = {
 };
 const partials = src('partials.html');
 const part = (n) => partials.split(`<!--${n}-->`)[1].split(`<!--/${n}-->`)[0];
-const names = { a: 'The archive', b: 'The atelier', c: 'The boutique', d: 'The plate' };
-const short = { a: 'Archive', b: 'Atelier', c: 'Boutique', d: 'Plate' };
+const names = { a: 'The archive', b: 'The atelier', c: 'Redrawn', d: 'The plate' };
+const short = { a: 'Archive', b: 'Atelier', c: 'Redrawn', d: 'Plate' };
 const built = [];
 
 for (const k of Object.keys(names)) {

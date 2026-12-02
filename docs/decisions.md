@@ -43,6 +43,7 @@ Owner decisions, in the order given. Each entry cites where it was given.
 | 2026-12-02 | The owner will make the GitHub repository private. | Owner, chat |
 | 2026-12-02 | Film conversion for phones is added when the first real film is ready, not before. | Owner, chat |
 | 2026-12-02 | Both boutiques open Monday to Saturday, 10:00 to 19:00. Engagement rings take 2 weeks. The city is written "Calicut". One email, info@kirthidiamonds.com, serves both boutiques. | Owner, chat |
+| 2026-12-02 | The owner finds the design "too AI, not natural or made by a professional designer". A redrawn version is offered beside the current one (`prototypes/directions/src/c.html`): flat grounds, a book serif with a plain sans, no counters, no code-style capitals, no gradients or frosted panels, rectangular pictures, paper to read on. Awaiting his choice. | Owner, chat |
 
 ## Still open from Gate 0
 
