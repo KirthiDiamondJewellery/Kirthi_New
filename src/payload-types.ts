@@ -9305,7 +9305,14 @@ export interface SiteSetting {
   defaultTitle?: string | null;
   defaultDescription?: string | null;
   defaultImage?: (number | null) | Media;
+  /**
+   * ChatGPT, Claude, Perplexity, Gemini, Copilot, Siri, Meta AI and the rest. Turning this off removes the site from their answers.
+   */
   aiCrawlers?: boolean | null;
+  /**
+   * Separate from the setting above. Turning this off does not remove the site from answers.
+   */
+  aiTraining?: boolean | null;
   analyticsId?: string | null;
   googleVerification?: string | null;
   bingVerification?: string | null;
@@ -9912,6 +9919,7 @@ export interface SiteSettingsSelect<T extends boolean = true> {
   defaultDescription?: T;
   defaultImage?: T;
   aiCrawlers?: T;
+  aiTraining?: T;
   analyticsId?: T;
   googleVerification?: T;
   bingVerification?: T;

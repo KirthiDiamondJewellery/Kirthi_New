@@ -4,6 +4,7 @@ import { contentAccess, isEditorOrOwner, isOwner, isStaff, listAccess, nobody } 
 import { layout } from '@/blocks'
 import { consent, featured, gallery, lastReviewed, media, seoTab, slug } from '@/fields'
 import { publishRules } from '@/hooks/publishRules'
+import { indexNow } from '@/hooks/indexNow'
 import { redirectOnSlugChange, rememberPublishedSlug } from '@/hooks/slugRedirect'
 import { normalisePath, redirectProblem } from '@/lib/redirects'
 
@@ -11,7 +12,7 @@ const drafts = { drafts: { autosave: { interval: 2000 }, schedulePublish: true }
 const page = (pathFor: (slug: string) => string, opts: { consent?: boolean } = {}) => ({
   versions: drafts,
   access: contentAccess,
-  hooks: { beforeChange: [rememberPublishedSlug, publishRules(opts)], afterChange: [redirectOnSlugChange(pathFor)] },
+  hooks: { beforeChange: [rememberPublishedSlug, publishRules(opts)], afterChange: [redirectOnSlugChange(pathFor), indexNow(pathFor)] },
 })
 const tabs = (...t: { label: string; fields: Field[]; description?: string }[]): Field => ({ type: 'tabs', tabs: [...t, seoTab] })
 const row = (...fields: Field[]): Field => ({ type: 'row', fields })

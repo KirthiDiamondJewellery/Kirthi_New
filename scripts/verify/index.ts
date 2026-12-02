@@ -75,6 +75,7 @@ async function main() {
       ['admin-journeys', 'Admin journeys: upload, build an article and a bridal story, publish, restore', 'Starts with the admin in Phase 3. The publishing rules themselves are already covered by the integration tests.'],
       ['visual', 'Visual regression: baselines for every template', 'Starts with the first real template in Phase 4. Baselines of the bare shell would only have to be thrown away.'],
       ['legacy-urls', 'Every address in the old sitemap and the legacy redirect map resolves in one hop', 'The redirect map is loaded with the content in Phase 5. Until then most old addresses have no page to go to.'],
+      ['sharing-photo', 'Sharing images carry a real photograph', 'Until the owner uploads a default sharing photograph, the sharing image shows the logo and name on the brand ground.'],
       ['media-rules', 'Every published image and film has alt text and complete provenance', 'There is no media yet. The rule is enforced at publish and covered by the integration tests.'],
     ] as const) await check(id, title, ({ wait }) => wait(why))
 

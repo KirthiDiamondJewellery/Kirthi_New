@@ -8,12 +8,14 @@ export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3
 
 export const settings = cache(async () => (await cms()).findGlobal({ slug: 'site-settings', depth: 1 }))
 export const navigation = cache(async () => (await cms()).findGlobal({ slug: 'navigation', depth: 1 }))
+export const facts = cache(async () => (await cms()).findGlobal({ slug: 'facts', depth: 0 }))
 export const home = cache(async () => (await cms()).findGlobal({ slug: 'home', depth: 1 }))
 export const boutiques = cache(async () => (await (await cms()).find({ collection: 'boutiques', where: { _status: { equals: 'published' } }, sort: 'name', limit: 20, depth: 1 })).docs)
 
 export const siteInfo = cache(async (): Promise<SiteInfo> => {
-  const s = await settings()
-  return { url: SITE_URL, name: s.name, logo: `${SITE_URL}/logo.png`, sameAs: (s.social ?? []).map((x) => x.url) }
+  const [s, f, shops] = await Promise.all([settings(), facts(), boutiques()])
+  return { url: SITE_URL, name: s.name, logo: `${SITE_URL}/logo.png`, sameAs: (s.social ?? []).map((x) => x.url), description: s.defaultDescription ?? undefined,
+    foundingDate: f.foundedYear ?? undefined, email: s.email ?? undefined, phones: shops.map((b) => b.phone), boutiquePaths: shops.map((b) => '/' + b.slug) }
 })
 
 const published = { _status: { equals: 'published' } } as const

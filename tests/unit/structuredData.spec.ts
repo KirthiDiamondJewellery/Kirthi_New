@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { breadcrumbList, faqPage, jewelryStore, organization, product, webSite } from '@/lib/structuredData'
+import { breadcrumbList, collectionPage, faqPage, jewelryStore, organization, person, product, videoObject, webSite } from '@/lib/structuredData'
 
 const site = { url: 'https://kirthidiamonds.com', name: 'Kirthi Diamond Jewellery', sameAs: ['https://instagram.com/x', ''] }
 
@@ -33,5 +33,27 @@ describe('structured data', () => {
   it('builds BreadcrumbList with absolute URLs', () => {
     const b = breadcrumbList(site, [{ name: 'Home', path: '/' }, { name: 'The Journal', path: '/journal' }])
     expect(b.itemListElement[1]).toEqual({ '@type': 'ListItem', position: 2, name: 'The Journal', item: 'https://kirthidiamonds.com/journal' })
+  })
+  it('adds founding date, phones and boutiques to Organization when they exist', () => {
+    const o = organization({ ...site, foundingDate: '2006', phones: ['+919847086990'], boutiquePaths: ['/kochi'] }) as Record<string, unknown>
+    expect(o.foundingDate).toBe('2006')
+    expect(o.contactPoint).toEqual([{ '@type': 'ContactPoint', telephone: '+919847086990', contactType: 'customer service', areaServed: 'IN', availableLanguage: ['en', 'ml'] }])
+    expect(o.department).toEqual([{ '@id': 'https://kirthidiamonds.com/kochi#store' }])
+  })
+  it('lists nothing for an empty collection page', () => expect(collectionPage(site, { name: 'The Boutique', path: '/shop' }, [])).toBeNull())
+  it('lists items in order on a collection page', () => {
+    const c = collectionPage(site, { name: 'The Journal', path: '/journal' }, [{ name: 'A', path: '/journal/a' }, { name: 'B', path: '/journal/b' }])!
+    expect(c.mainEntity.numberOfItems).toBe(2)
+    expect(c.mainEntity.itemListElement[1]).toEqual({ '@type': 'ListItem', position: 2, name: 'B', url: 'https://kirthidiamonds.com/journal/b' })
+  })
+  it('builds a film with an ISO duration and absolute addresses', () => {
+    const v = videoObject(site, { name: 'The process', description: 'From stone to finished piece', thumbnail: '/media/poster.webp', uploaded: '2026-12-01', contentUrl: '/media/film.mp4', durationSeconds: 95 }) as Record<string, unknown>
+    expect(v.duration).toBe('PT1M35S')
+    expect(v.thumbnailUrl).toBe('https://kirthidiamonds.com/media/poster.webp')
+  })
+  it('builds a person tied to the house', () => {
+    const x = person(site, { name: 'A Name', role: 'Gemologist', credentials: 'GIA Graduate Gemologist' }) as Record<string, unknown>
+    expect(x.jobTitle).toBe('Gemologist')
+    expect(x.worksFor).toEqual({ '@id': 'https://kirthidiamonds.com/#organization' })
   })
 })

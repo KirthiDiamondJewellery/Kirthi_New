@@ -58,7 +58,8 @@ export const SiteSettings: GlobalConfig = {
     ] },
     { label: 'Search defaults', fields: [
       { name: 'defaultTitle', type: 'text', defaultValue: 'Kirthi Diamond Jewellery' }, { name: 'defaultDescription', type: 'textarea' }, media('defaultImage', 'Default sharing image'),
-      { name: 'aiCrawlers', label: 'AI answer engines may read the site', type: 'checkbox', defaultValue: true },
+      { name: 'aiCrawlers', label: 'AI assistants and answer engines may find and quote the site', type: 'checkbox', defaultValue: true, admin: { description: 'ChatGPT, Claude, Perplexity, Gemini, Copilot, Siri, Meta AI and the rest. Turning this off removes the site from their answers.' } },
+      { name: 'aiTraining', label: 'AI companies may use the site to train their models', type: 'checkbox', defaultValue: true, admin: { description: 'Separate from the setting above. Turning this off does not remove the site from answers.' } },
     ] },
     { label: 'Analytics and verification', fields: [
       row({ name: 'analyticsId', type: 'text' }, { name: 'googleVerification', type: 'text' }, { name: 'bingVerification', type: 'text' }),

@@ -5,6 +5,7 @@ import Link from 'next/link'
 import React from 'react'
 import { JsonLd } from '@/components/JsonLd'
 import { boutiques, isLive, navigation, settings, siteInfo, SITE_URL } from '@/lib/cms'
+import { OPEN } from '@/lib/meta'
 import { organization, webSite } from '@/lib/structuredData'
 import './styles.css'
 
@@ -20,7 +21,9 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL(SITE_URL),
     title: { default: s.defaultTitle || s.name, template: `%s. ${s.name}` },
     verification: { google: s.googleVerification || undefined, other: s.bingVerification ? { 'msvalidate.01': s.bingVerification } : undefined },
-    icons: { icon: '/logo.png' },
+    // Let search engines show full snippets and large image and film previews.
+    robots: OPEN,
+    alternates: { types: { 'application/rss+xml': [{ url: '/journal/feed.xml', title: `The Journal. ${s.name}` }] } },
   }
 }
 

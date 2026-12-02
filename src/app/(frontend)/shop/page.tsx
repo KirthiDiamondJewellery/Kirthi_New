@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { JsonLd } from '@/components/JsonLd'
 import { publishedPieces, siteInfo } from '@/lib/cms'
 import { pageMeta } from '@/lib/meta'
-import { breadcrumbList } from '@/lib/structuredData'
+import { breadcrumbList, collectionPage } from '@/lib/structuredData'
 
 export const generateMetadata = (): Promise<Metadata> => pageMeta('/shop', { title: 'The Boutique', description: 'Pieces from Kirthi Diamond Jewellery, to buy or to enquire about.' })
 
@@ -23,7 +23,7 @@ export default async function Boutique() {
           {pieces.map((p) => (<li key={p.id}><Link href={`/shop/${p.slug}`}><span className="t">{p.name}</span>{p.shortDescription ? <span className="d">{p.shortDescription}</span> : null}</Link></li>))}
         </ul>
       )}
-      <JsonLd data={breadcrumbList(site, [{ name: 'Home', path: '/' }, { name: 'The Boutique', path: '/shop' }])} />
+      <JsonLd data={[breadcrumbList(site, [{ name: 'Home', path: '/' }, { name: 'The Boutique', path: '/shop' }]), collectionPage(site, { name: 'The Boutique', path: '/shop' }, pieces.map((p) => ({ name: p.name, path: `/shop/${p.slug}` })))]} />
     </section>
   )
 }

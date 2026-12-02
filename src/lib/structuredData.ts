@@ -1,6 +1,6 @@
 /** JSON-LD builders. Every value comes from a CMS field; nothing is invented and empty values are dropped. */
 type Json = Record<string, unknown>
-export type SiteInfo = { url: string; name: string; logo?: string; sameAs?: (string | null | undefined)[] }
+export type SiteInfo = { url: string; name: string; logo?: string; sameAs?: (string | null | undefined)[]; description?: string; foundingDate?: string; email?: string; phones?: string[]; boutiquePaths?: string[] }
 
 const abs = (site: SiteInfo, path: string) => (/^https?:/.test(path) ? path : site.url.replace(/\/$/, '') + (path === '/' ? '' : path))
 
@@ -20,7 +20,9 @@ function clean<T extends Json>(o: T): T {
 }
 
 export const organization = (site: SiteInfo) =>
-  clean({ '@context': 'https://schema.org', '@type': 'Organization', '@id': abs(site, '/') + '/#organization', name: site.name, url: abs(site, '/'), logo: site.logo, sameAs: site.sameAs })
+  clean({ '@context': 'https://schema.org', '@type': 'Organization', '@id': abs(site, '/') + '/#organization', name: site.name, url: abs(site, '/'), logo: site.logo, description: site.description, foundingDate: site.foundingDate, email: site.email, sameAs: site.sameAs,
+    contactPoint: site.phones?.map((telephone) => ({ '@type': 'ContactPoint', telephone, contactType: 'customer service', areaServed: 'IN', availableLanguage: ['en', 'ml'] })),
+    department: site.boutiquePaths?.map((p) => ({ '@id': abs(site, p) + '#store' })) })
 
 export const webSite = (site: SiteInfo) =>
   clean({ '@context': 'https://schema.org', '@type': 'WebSite', '@id': abs(site, '/') + '/#website', name: site.name, url: abs(site, '/'), publisher: { '@id': abs(site, '/') + '/#organization' } })
@@ -75,3 +77,22 @@ export const breadcrumbList = (site: SiteInfo, trail: { name: string; path: stri
   '@context': 'https://schema.org', '@type': 'BreadcrumbList',
   itemListElement: trail.map((t, i) => ({ '@type': 'ListItem', position: i + 1, name: t.name, item: abs(site, t.path) || site.url })),
 })
+
+/** A list page: The Boutique, The Journal. Returns null when there is nothing to list. */
+export const collectionPage = (site: SiteInfo, page: { name: string; path: string; description?: string }, items: { name: string; path: string }[]) =>
+  items.length
+    ? { '@context': 'https://schema.org', '@type': 'CollectionPage', name: page.name, url: abs(site, page.path), description: page.description,
+        mainEntity: { '@type': 'ItemList', numberOfItems: items.length, itemListElement: items.map((it, i) => ({ '@type': 'ListItem', position: i + 1, name: it.name, url: abs(site, it.path) })) } }
+    : null
+
+export type FilmInfo = { name: string; description: string; thumbnail: string; uploaded: string; contentUrl?: string; embedUrl?: string; durationSeconds?: number }
+
+/** A film on a page. Search engines need a name, a description, a real poster frame and an upload date. */
+export const videoObject = (site: SiteInfo, v: FilmInfo) =>
+  clean({ '@context': 'https://schema.org', '@type': 'VideoObject', name: v.name, description: v.description, thumbnailUrl: abs(site, v.thumbnail), uploadDate: v.uploaded,
+    contentUrl: v.contentUrl ? abs(site, v.contentUrl) : undefined, embedUrl: v.embedUrl, duration: v.durationSeconds ? `PT${Math.floor(v.durationSeconds / 60)}M${Math.round(v.durationSeconds % 60)}S` : undefined })
+
+/** An author or a member of the house, with real credentials. */
+export const person = (site: SiteInfo, p: { name: string; path?: string; role?: string; credentials?: string; image?: string }) =>
+  clean({ '@context': 'https://schema.org', '@type': 'Person', name: p.name, url: p.path ? abs(site, p.path) : undefined, jobTitle: p.role, description: p.credentials, image: p.image, worksFor: { '@id': abs(site, '/') + '/#organization' } })
+

@@ -3,6 +3,7 @@ import http from 'node:http'
 import { gzipSync } from 'node:zlib'
 import AxeBuilder from '@axe-core/playwright'
 import { chromium, webkit, type Browser, type BrowserType } from '@playwright/test'
+import { AI_AGENTS } from '../../src/lib/aiAgents'
 import { DEFAULT_BANNED, findBanned } from '../../src/lib/bannedVocabulary'
 import { check, sleep, until } from './lib'
 
@@ -50,7 +51,7 @@ const sitemapPaths = async (base: string, site: string) =>
 export async function siteChecks(base: string, site: string, opts: { admin?: { email: string; password: string }; buildDir?: string }) {
   let pages = new Map<string, Page>()
 
-  await check('crawl', 'Crawl: every internal link from the home page', async ({ fail, note, wait }) => {
+  await check('crawl', 'Crawl: every internal link from the home page', async ({ fail, note }) => {
     pages = await crawl(base)
     const inSitemap = new Set(await sitemapPaths(base, site))
     const titles = new Map<string, string>(), descriptions = new Map<string, string>()
@@ -73,7 +74,7 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
     for (const s of inSitemap) if (!pages.has(s)) fail(`${s} is in the sitemap but nothing links to it (orphan)`)
     note(`${pages.size} pages crawled: ${[...pages.keys()].join(', ')}`)
     note(`${inSitemap.size} addresses in the sitemap`)
-    if (noImage) wait(`${noImage} page(s) have no sharing image. Sharing images are composed from a real photograph, and none has been uploaded yet.`)
+    if (noImage) fail(`${noImage} page(s) have no sharing image`)
   })
 
   await check('addresses', 'Addresses: one spelling, one hop, clean 404', async ({ fail, note }) => {
@@ -91,6 +92,47 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
     }
     const e = await hop('/shop?product=anything'); if (e.status !== 200) fail(`/shop?product=… should show the Boutique, got ${e.status}`)
     note('Checked: capitals and trailing slash, unknown address, www host, legacy /shop?product= address.')
+  })
+
+  await check('discoverability', 'Found by search engines and AI assistants: robots, llms.txt, feed, sharing image', async ({ fail, note }) => {
+    const robots = await (await fetch(base + '/robots.txt')).text()
+    const groups = robots.split(/\n\s*\n/).map((g) => g.trim())
+    const closed: string[] = []
+    for (const { agent, company } of AI_AGENTS) {
+      const g = groups.find((x) => new RegExp(`^User-Agent: ${agent}$`, 'im').test(x))
+      if (!g) fail(`robots.txt does not name ${agent} (${company})`)
+      else if (/^Disallow: \/$/m.test(g)) closed.push(agent)
+    }
+    note(`${AI_AGENTS.length} AI agents from ${new Set(AI_AGENTS.map((a) => a.company)).size} companies are named in robots.txt.${closed.length ? ` Closed by Site settings: ${closed.join(', ')}.` : ' All are admitted.'}`)
+    const general = groups.find((x) => /^User-Agent: \*$/im.test(x)) ?? ''
+    if (!/^Allow: \/$/m.test(general)) fail('robots.txt does not admit ordinary search engines')
+
+    const llms = await fetch(base + '/llms.txt'); const body = await llms.text()
+    if (!llms.ok || !/^# \S/.test(body)) fail('llms.txt is missing or has no title')
+    for (const h of ['## Facts', '## Pages', '## Contact']) if (!body.includes(h)) fail(`llms.txt has no “${h.slice(3)}” section`)
+    for (const p of pages.values()) if (p.status === 200 && !p.noindex && !body.includes(site + (p.path === '/' ? '' : p.path))) fail(`llms.txt does not list ${p.path}`)
+    note(`llms.txt: ${body.split('\n').length} lines.`)
+
+    const feed = await fetch(base + '/journal/feed.xml'); const xml = await feed.text()
+    if (!feed.ok || !xml.startsWith('<?xml') || !xml.includes('<rss')) fail('The Journal feed is missing or not valid RSS')
+    if (!/<link rel="alternate" type="application\/rss\+xml"/.test(pages.get('/')?.html ?? '')) fail('Pages do not point to the Journal feed')
+
+    for (const p of pages.values()) {
+      if (p.status !== 200) continue
+      if (!p.ogImage) { fail(`${p.path} has no sharing image`); continue }
+      if (!/<meta name="twitter:image"/.test(p.html)) fail(`${p.path} has no twitter:image`)
+      if (!/max-image-preview:large/.test(p.html)) fail(`${p.path} does not allow large image previews in search results`)
+    }
+    const img = pages.get('/')?.ogImage
+    if (img) {
+      const r = await fetch(img.replace(site, base)); const buf = Buffer.from(await r.arrayBuffer())
+      if (!r.ok || !(r.headers.get('content-type') ?? '').startsWith('image/')) fail('The sharing image does not load')
+      else if (buf.readUInt32BE(16) !== 1200 || buf.readUInt32BE(20) !== 630) fail(`The sharing image is ${buf.readUInt32BE(16)}×${buf.readUInt32BE(20)}, not 1200×630`)
+      else note(`Sharing image: 1200×630, ${(buf.length / 1024).toFixed(0)} KB, composed from the logo and name.`)
+    }
+    for (const icon of ['/icon.png', '/apple-icon.png']) if (!(await fetch(base + icon)).ok) fail(`${icon} is missing`)
+    const org = [...pages.values()].flatMap((p) => p.jsonld).find((j) => (j as { '@type'?: string })['@type'] === 'Organization') as Record<string, unknown> | undefined
+    if (!org?.foundingDate) fail('Organization data has no founding date')
   })
 
   await check('structured-data', 'Structured data: valid, and the same facts on every page', async ({ fail, note }) => {
