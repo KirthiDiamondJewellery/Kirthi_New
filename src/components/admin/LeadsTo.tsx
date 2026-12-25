@@ -6,7 +6,8 @@ import { useEffect, useState } from 'react'
 /** Beneath a box for a link: where it leads just now. A link to a page that is not there is left out of the site, and nobody would know why. */
 export function LeadsTo({ path, field }: { path?: string; field?: { admin?: { description?: unknown } } }) {
   const { value } = useField<string>({ path })
-  const typed = useDebounce(value, 400)?.trim()
+  // The window for a link in a running text begins with “https://”. Nobody has typed anything wrong by then.
+  const typed = useDebounce(value, 400)?.trim().replace(/^https?:\/\/$/i, '')
   const { config } = useConfig()
   const [note, setNote] = useState<{ link: string; ok: boolean; says: string } | null>(null)
   useEffect(() => {

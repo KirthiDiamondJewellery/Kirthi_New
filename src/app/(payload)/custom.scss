@@ -59,8 +59,13 @@ html[data-theme='dark'] .kd-card h3 b { color: #e6b863; }
 .kd-consent { margin: 8px 0 32px; }
 .kd-consent .kd-answer { margin-bottom: 0; }
 
-/* What was typed and is not saved yet */
-.kd-unsaved { margin: 0; max-width: 52ch; font-size: 13px; line-height: 1.4; }
+/* What was typed and is not saved yet. It has a line of its own above the buttons, and the bar grows with it. */
+.kd-unsaved { flex: 1 0 100%; margin: 0; font-size: 14px; line-height: 1.4; }
+.doc-controls__wrapper:has(.kd-unsaved), .doc-controls__controls-wrapper:has(.kd-unsaved) { height: auto; min-height: var(--doc-controls-height); }
+.doc-controls__controls-wrapper:has(.kd-unsaved) { align-items: flex-end; padding-block: 10px; }
+.doc-controls__controls:has(.kd-unsaved) { flex-wrap: wrap; justify-content: flex-end; }
+.doc-controls__controls:has(.kd-unsaved)::after { display: none; }
+@media (min-width: 1025px) { .doc-controls__controls:has(.kd-unsaved) { max-width: 62ch; text-align: right; } }
 
 /* The address of a page */
 .kd-address p { margin: 6px 0 0; font-size: 13px; opacity: 0.75; }
