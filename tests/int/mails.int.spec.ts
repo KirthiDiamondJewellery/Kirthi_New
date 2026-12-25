@@ -165,7 +165,7 @@ describe('a mail that did not go out is sent with one press', () => {
     const id = await make('given-up')
     mail.mockRejectedValue(Object.assign(new Error('refused for Anita Test'), { code: 'ECONNREFUSED' }))
     const r = await press(id, 'editor')
-    expect(r.status).toBe(502)
+    expect(r.status).toBe(424)
     expect(r.body.errors![0].message).toBe('The mail server did not take the mail. Try again later, or answer from here. Whoever looks after the site finds the reason in the log: ECONNREFUSED.')
     expect(await read(id)).toEqual(['given-up', null])
   })

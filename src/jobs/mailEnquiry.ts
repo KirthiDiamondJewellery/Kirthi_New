@@ -82,7 +82,8 @@ export async function mailNow(req: PayloadRequest): Promise<Response> {
     await write(payload, e, to)
   } catch (x) {
     payload.logger.error({ enquiry: e.id, ...fault(x) }, 'The email about an enquiry could not be sent from the admin.')
-    return says(`The mail server did not take the mail. Try again later, or answer from here. Whoever looks after the site finds the reason in the log: ${why(x)}.`, 502)
+    // Not 502: Cloudflare puts a page of its own in the place of such an answer, and nobody would read this sentence.
+    return says(`The mail server did not take the mail. Try again later, or answer from here. Whoever looks after the site finds the reason in the log: ${why(x)}.`, 424)
   }
   await payload.update({ collection: 'enquiries', id: e.id, data: { mail: 'sent', mailedTo: to }, req })
   return Response.json({ sentTo: to })
