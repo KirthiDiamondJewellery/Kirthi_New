@@ -1,13 +1,8 @@
 'use client'
 
-import Link from 'next/link'
+import { Broken } from '@/components/Broken'
 
-export default function ErrorPage({ reset }: { reset: () => void }) {
-  return (
-    <section className="wrap page">
-      <h1>This page could not be shown.</h1>
-      <p className="lede">The fault is ours, not yours. Try again, or return to the home page.</p>
-      <p className="actions"><button className="btn primary" onClick={() => reset()}>Try again</button><Link className="btn" href="/">Go to the home page</Link></p>
-    </section>
-  )
+// "retry" asks the server again; "reset" would only draw the same fault once more.
+export default function ErrorPage({ retry }: { retry: () => void }) {
+  return <Broken retry={retry} />
 }

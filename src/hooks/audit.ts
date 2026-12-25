@@ -1,14 +1,19 @@
-import type { CollectionAfterChangeHook, CollectionAfterDeleteHook, GlobalAfterChangeHook } from 'payload'
+import { APIError, type CollectionAfterChangeHook, type CollectionAfterDeleteHook, type GlobalAfterChangeHook } from 'payload'
 import { wasLive } from '@/lib/live'
 
 // The log is never erased, so it holds no customer's name: an enquiry is known by its number.
 const titleOf = (doc: Record<string, unknown>, area?: string) => (area === 'enquiries' ? `Enquiry ${doc.id}` : String(doc.title ?? doc.name ?? doc.question ?? doc.filename ?? doc.email ?? doc.from ?? doc.id ?? ''))
 
+/**
+ * The line belongs to the same step as the change. When it cannot be written the database drops both, so this must not
+ * be passed over in silence: somebody would be told that their work is saved, or a visitor that their request has arrived.
+ */
 async function write(req: Parameters<CollectionAfterChangeHook>[0]['req'], entry: Record<string, unknown>) {
   try {
     await req.payload.create({ collection: 'audit-log', data: { ...entry, user: req.user?.id ?? null, userEmail: req.user?.email ?? 'system', at: new Date().toISOString() } as never, req, overrideAccess: true })
   } catch (e) {
-    req.payload.logger.error({ err: e }, 'audit log write failed')
+    req.payload.logger.error({ code: (e as { cause?: { code?: string } }).cause?.code, area: entry.area }, 'The audit log could not be written, so the change was not made.')
+    throw new APIError('Nothing was saved, because this change could not be written into the log. Please try again.', 500, undefined, true)
   }
 }
 

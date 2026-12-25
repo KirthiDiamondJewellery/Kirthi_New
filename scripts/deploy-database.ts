@@ -4,6 +4,7 @@
  */
 import 'dotenv/config'
 import { spawnSync } from 'node:child_process'
+import { writeFileSync } from 'node:fs'
 import pg from 'pg'
 import { refusal } from '../src/lib/liveDatabase'
 
@@ -27,6 +28,9 @@ async function main() {
   if (why) stop(why)
   const migrated = spawnSync('pnpm', ['payload', 'migrate'], { stdio: 'inherit' })
   if (migrated.status !== 0) stop('The tables could not be brought up to date. The site that is running now stays as it is.')
+  // For the page that is shown when the database is gone: the build writes these numbers into it.
+  const { rows } = await ask((c) => c.query(`SELECT locality AS place, phone FROM boutiques WHERE _status = 'published' AND phone <> '' ORDER BY name LIMIT 5`))
+  writeFileSync('.house-numbers.json', JSON.stringify(rows))
   if (stage === 'production') await ask((c) => c.query(`COMMENT ON TABLE payload_migrations IS '${MARK}'`))
 }
 void main()

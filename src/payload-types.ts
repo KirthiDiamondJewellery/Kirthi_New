@@ -87,6 +87,7 @@ export interface Config {
     redirects: Redirect;
     users: User;
     'audit-log': AuditLog;
+    problems: Problem;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
     'payload-locked-documents': PayloadLockedDocument;
@@ -115,6 +116,7 @@ export interface Config {
     redirects: RedirectsSelect<false> | RedirectsSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'audit-log': AuditLogSelect<false> | AuditLogSelect<true>;
+    problems: ProblemsSelect<false> | ProblemsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -4495,6 +4497,25 @@ export interface AuditLog {
   createdAt: string;
 }
 /**
+ * What went wrong on the site, noted by the site itself. Show it to whoever looks after the site, and delete it once it is dealt with.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "problems".
+ */
+export interface Problem {
+  id: number;
+  page?: string | null;
+  example?: string | null;
+  times?: number | null;
+  firstAt?: string | null;
+  lastAt?: string | null;
+  kind?: string | null;
+  message?: string | null;
+  key?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
@@ -4689,6 +4710,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'audit-log';
         value: number | AuditLog;
+      } | null)
+    | ({
+        relationTo: 'problems';
+        value: number | Problem;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -8543,6 +8568,22 @@ export interface AuditLogSelect<T extends boolean = true> {
   area?: T;
   document?: T;
   title?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "problems_select".
+ */
+export interface ProblemsSelect<T extends boolean = true> {
+  page?: T;
+  example?: T;
+  times?: T;
+  firstAt?: T;
+  lastAt?: T;
+  kind?: T;
+  message?: T;
+  key?: T;
   updatedAt?: T;
   createdAt?: T;
 }

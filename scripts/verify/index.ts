@@ -12,6 +12,7 @@ import pg from 'pg'
 import { addressChecks } from './addresses'
 import { adminJourneys } from './admin'
 import { check, results, run, startServer, tail } from './lib'
+import { outageCheck } from './outage'
 import { writeReport } from './report'
 import { siteChecks } from './site'
 import { templateChecks } from './templates'
@@ -108,6 +109,7 @@ async function main() {
     if (!remote) await templateChecks(base, admin)
     await addressChecks(base, remote ? undefined : admin, env)
     if (!remote) await adminJourneys(base, admin, 'verify-report/screens')
+    if (!remote) await outageCheck(base, dbName, sql, env)
 
     for (const [id, title, why] of [
       ['visual', 'Visual regression: baselines for the templates still to be built', 'Piece, lists, collection, article, boutique and page have baselines. The home page, bridal stories and commissions get theirs as each is built.'],

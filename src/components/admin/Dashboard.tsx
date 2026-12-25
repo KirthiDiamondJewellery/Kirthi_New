@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import type { Payload } from 'payload'
+import type { CollectionSlug, Payload } from 'payload'
 import { addressesNow } from '@/lib/addresses'
 import { notTold } from '@/lib/enquiry'
 import { warningAbout } from '@/lib/goldRate'
@@ -24,6 +24,15 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
   const drafts = (await Promise.all(DRAFTABLE.map(async ([slug, label, title]) =>
     (await payload.find({ collection: slug, where: { _status: { equals: 'draft' } }, sort: '-updatedAt', limit: 5, depth: 0, draft: true })).docs.map((d) => ({ slug, label, id: d.id, title: String((d as unknown as Record<string, unknown>)[title] ?? 'Untitled'), updatedAt: d.updatedAt })),
   ))).flat().sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+
+  // What went wrong lately. The faults are for the owner; a publication that did not happen is for everybody who writes.
+  const faults = user?.role === 'owner' ? await payload.find({ collection: 'problems', sort: '-lastAt', limit: 4, depth: 0 }) : null
+  const missed = (await payload.find({ collection: 'payload-jobs', where: { and: [{ hasError: { equals: true } }, { taskSlug: { equals: 'schedulePublish' } }] }, sort: '-createdAt', limit: 5, depth: 0 })).docs
+  const late = await Promise.all(missed.map(async (job) => {
+    const { doc, type } = (job.input ?? {}) as { type?: string; doc?: { relationTo: CollectionSlug; value: string | number } }
+    const entry = doc ? ((await payload.findByID({ collection: doc.relationTo, id: doc.value, depth: 0, draft: true, disableErrors: true })) as Record<string, unknown> | null) : null
+    return { id: job.id, href: entry ? `/admin/collections/${doc!.relationTo}/${doc!.value}` : '/admin', title: String(entry?.title ?? entry?.name ?? entry?.question ?? 'An entry that is gone'), what: type === 'unpublish' ? 'taken down' : 'published' }
+  }))
 
   const warning = warningAbout(rate)
   // Old addresses whose new page is not there. Visitors who come by them find "This page is not here".
@@ -51,6 +60,16 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
           <h3>Drafts not yet published <b>{drafts.length}</b></h3>
           {drafts.length ? <ul>{drafts.slice(0, 6).map((d) => <li key={d.slug + d.id}><Link href={`/admin/collections/${d.slug}/${d.id}`}>{d.title}<span>{d.label} · {when(d.updatedAt)}</span></Link></li>)}</ul> : <p>Everything written has been published.</p>}
         </section>
+        {late.length ? <section className="kd-card">
+          <h3>Plans that did not happen <b>{late.length}</b></h3>
+          <ul>{late.map((l) => <li key={l.id}><Link href={l.href}>{l.title}<span>was not {l.what} at its time</span></Link></li>)}</ul>
+          <p>Open the entry: the reason is usually something that is still missing.</p>
+        </section> : null}
+        {faults?.totalDocs ? <section className="kd-card">
+          <h3>Faults the site noted <b>{faults.totalDocs}</b></h3>
+          <ul>{faults.docs.map((f) => <li key={f.id}><Link href={`/admin/collections/problems/${f.id}`}>{f.page}<span>{f.times === 1 ? 'once' : `${f.times} times`} · {when(f.lastAt ?? f.createdAt)}</span></Link></li>)}</ul>
+          <p>Show these to whoever looks after the site, and delete them once they are dealt with.</p>
+        </section> : null}
         <section className="kd-card">
           <h3>Media that cannot be shown yet <b>{media.totalDocs}</b></h3>
           {media.docs.length ? <ul>{media.docs.map((m) => <li key={m.id}><Link href={`/admin/collections/media/${m.id}`}>{m.filename}<span>{m.alt ? 'Provenance' : 'Alt text'} missing</span></Link></li>)}</ul> : <p>Every image and film has alt text and complete provenance.</p>}

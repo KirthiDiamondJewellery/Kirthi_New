@@ -347,3 +347,16 @@ export const AuditLog: CollectionConfig = {
     { name: 'action', type: 'text' }, { name: 'area', type: 'text' }, { name: 'document', type: 'text' }, { name: 'title', type: 'text' },
   ],
 }
+
+/** Written by the site itself (src/lib/problems.ts). It holds what went wrong and where, and nothing about who was there. */
+export const Problems: CollectionConfig = {
+  slug: 'problems',
+  labels: { singular: 'Fault', plural: 'Faults' },
+  admin: { useAsTitle: 'page', group: 'Settings', defaultColumns: ['page', 'times', 'lastAt', 'message'], description: 'What went wrong on the site, noted by the site itself. Show it to whoever looks after the site, and delete it once it is dealt with.', hidden: ({ user }) => (user as { role?: string } | null)?.role !== 'owner' },
+  access: { read: isOwner, create: nobody, update: nobody, delete: isOwner },
+  fields: [
+    { name: 'page', type: 'text' }, { name: 'example', label: 'For example at', type: 'text' }, { name: 'times', label: 'How often', type: 'number' },
+    { name: 'firstAt', label: 'First', type: 'date', admin: { date: { pickerAppearance: 'dayAndTime' } } }, { name: 'lastAt', label: 'Last', type: 'date', index: true, admin: { date: { pickerAppearance: 'dayAndTime' } } },
+    { name: 'kind', type: 'text' }, { name: 'message', type: 'text' }, { name: 'key', type: 'text', unique: true, admin: { hidden: true } },
+  ],
+}

@@ -1,5 +1,6 @@
 import { withPayload } from '@payloadcms/next/withPayload'
 import type { NextConfig } from 'next'
+import { existsSync, readFileSync } from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
@@ -20,7 +21,11 @@ const csp = ["default-src 'self'", "script-src 'self' 'unsafe-inline'", "style-s
 // The editor in the admin needs more, so its policy closes only what it never uses.
 const adminCsp = ["frame-ancestors 'self'", "base-uri 'self'", "form-action 'self'", "object-src 'none'"].join('; ')
 
+// Left by scripts/deploy-database.ts for the page that is shown when the database is gone.
+const numbers = path.join(dirname, '.house-numbers.json')
+
 const nextConfig: NextConfig = {
+  env: { HOUSE_NUMBERS: existsSync(numbers) ? readFileSync(numbers, 'utf8') : '[]' },
   poweredByHeader: false,
   // The proxy sends every spelling of an address to its one true form in a single step.
   skipTrailingSlashRedirect: true,

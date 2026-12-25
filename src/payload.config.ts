@@ -37,7 +37,7 @@ const withHouseRules = (c: CollectionConfig): CollectionConfig => ({
   ...c,
   hooks: {
     ...c.hooks,
-    afterChange: [...(c.hooks?.afterChange ?? []), auditChange, ...(['audit-log', 'enquiries', 'users'].includes(c.slug) ? [] : [revalidateOnChange])],
+    afterChange: [...(c.hooks?.afterChange ?? []), auditChange, ...(['audit-log', 'enquiries', 'problems', 'users'].includes(c.slug) ? [] : [revalidateOnChange])],
     afterDelete: [...(c.hooks?.afterDelete ?? []), auditDelete, revalidateOnDelete],
   },
 })
@@ -68,7 +68,7 @@ export default buildConfig({
   collections: [
     content.Pieces, content.Collections, content.Journal, content.Faqs, content.Authors, content.BridalStories, content.CaseStudies, content.Testimonials,
     content.Pages, content.Policies, content.Boutiques, content.People, content.Timeline, content.Techniques,
-    Media, Documents, content.Enquiries, content.Redirects, Users, content.AuditLog,
+    Media, Documents, content.Enquiries, content.Redirects, Users, content.AuditLog, content.Problems,
   ].map(withHouseRules),
   globals: [Home, GoldRate, Navigation, SiteSettings, Facts, Announcements, BannedVocabulary, Verification].map(withGlobalRules),
   // Nothing uses GraphQL, so it is switched off rather than left as another door.
@@ -84,12 +84,15 @@ export default buildConfig({
   typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
   db: postgresAdapter({
     // Few connections per instance: on serverless hosting many instances share one database. Use the host's pooled address.
-    pool: { connectionString: process.env.DATABASE_URL || '', max: Number(process.env.DATABASE_POOL_MAX || 5) },
+    // Without an answer in ten seconds the visitor is told so, instead of waiting until the host gives up.
+    pool: { connectionString: process.env.DATABASE_URL || '', max: Number(process.env.DATABASE_POOL_MAX || 5), connectionTimeoutMillis: 10_000 },
     push: isLocalDatabase(process.env.DATABASE_URL),
     // A mistyped name is an error, not a new and empty database.
     disableCreateDatabase: true,
   }),
   sharp,
+  // Database hosts close idle connections. Unless somebody listens, that ends the whole server.
+  onInit: (payload) => { (payload.db as unknown as { pool?: { on?: (event: 'error', heard: (e: { code?: string }) => void) => void } }).pool?.on?.('error', (e) => payload.logger.warn({ code: e.code }, 'The database closed a connection that was not in use.')) },
   // Email goes out only when a mail server is configured; without one, notifications are written to the log.
   ...(process.env.SMTP_HOST ? { email: nodemailerAdapter({ defaultFromAddress: process.env.SMTP_FROM || 'website@kirthidiamonds.com', defaultFromName: 'Kirthi Diamond Jewellery website',
     transportOptions: { host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT || 587), auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } } }) } : {}),

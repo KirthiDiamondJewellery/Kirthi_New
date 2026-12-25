@@ -86,6 +86,17 @@ describe('nobody is thanked for a request that is not stored', () => {
     await send({ ...person, t: minutes(60 * 24 * 9) })
     expect((await stored())[0].doubt).toMatch(/more than a week ago/)
   })
+  it('when the log cannot be written nothing is stored, so nobody is thanked for it', async () => {
+    const quiet = vi.spyOn(payload.logger, 'error').mockImplementation(() => undefined as never)
+    const real = payload.db.create.bind(payload.db)
+    // As the database does it: the line is refused, and everything else of the same step goes with it.
+    const broken = vi.spyOn(payload.db, 'create').mockImplementation((args) => real(args.collection === 'audit-log' ? { ...args, data: { ...args.data, user: 999_999 } } : args))
+    const r = await send({ ...person, t: minutes(1) })
+    broken.mockRestore(); quiet.mockRestore()
+    expect(await stored()).toHaveLength(0)
+    expect(r).toMatchObject({ status: 503, body: { ok: false } })
+    expect(r.body.errors!.form).toContain('+91 98470 86990')
+  })
   it('when the database fails, the visitor is told and given both numbers, and no name or number reaches the log', async () => {
     const log = vi.spyOn(payload.logger, 'error').mockImplementation(() => undefined as never)
     const broken = vi.spyOn(payload, 'create').mockRejectedValueOnce(Object.assign(new Error('Failed query: insert into "enquiries" params: Anita Test,+919000000001,A ring for my sister.'), { code: '53300' }))

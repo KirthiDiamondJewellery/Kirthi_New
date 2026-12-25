@@ -59,6 +59,13 @@ It never changes what that person may do.
 - Before a deployment that changes tables, take a backup in the database host's settings.
 - Only a database on the same machine is altered while developing. Every other one changes by migration.
 
+## When something breaks
+
+- **`/health`** answers 200 when the site can do its work and 503 when it cannot: the database does not answer, or the host has stopped making its timed calls for a day. Let a service outside look at it every five minutes and tell a person. The host cannot report that it is down itself.
+- **The first screen of the admin** shows the owner the faults the site noted, how often each came and on which page, without anything a visitor typed. The last figure of a fault's kind is the number to look for in the host's log. It also shows plans that did not happen and requests whose mail did not go out.
+- **The database is gone:** pages that were built stay. All others say that the fault is ours and give the numbers of the boutiques. A request that cannot be stored is not thanked for. When the database is back the site recovers without a restart.
+- Nothing is saved without its line in the audit log. When the log cannot be written, the person is told that nothing was saved.
+
 ## Safe connections (HSTS)
 
 Browsers are told to use only https for one day. After a quiet week raise it to 30 days, and a month later to a year, in `next.config.ts`. Visitors' browsers hold on to it, so a mistake cannot be taken back quickly. Add subdomains only when every subdomain, mail included, answers over https.

@@ -37,7 +37,7 @@ async function load(origin: string, maxAge: number) {
 }
 
 /** Addresses the site answers that are not documents. */
-const BUILT_IN = /^\/(site-index|page-not-found|page-removed|preview|enquire(\/stamp)?|gold-rate\/refresh)$/
+const BUILT_IN = /^\/(health|site-index|page-not-found|page-removed|preview|enquire(\/stamp)?|gold-rate\/refresh)$/
 const HOUSE = (process.env.NEXT_PUBLIC_SITE_URL || '').replace(/^https?:\/\//, '').replace(/\/.*$/, '')
 
 export async function proxy(request: NextRequest) {
@@ -49,8 +49,9 @@ export async function proxy(request: NextRequest) {
   const open = () => {
     if (www) return go(url.pathname + url.search, 301)
     const page = NextResponse.next()
-    // The host also shows the site under addresses of its own. They work, and stay out of search.
-    if (HOUSE && host !== HOUSE) page.headers.set('X-Robots-Tag', 'noindex')
+    // The host also shows the site under addresses of its own. They work, and stay out of search. That is true as well
+    // before the move, while such an address is the only one: the unfinished site must not stand beside the present one.
+    if (HOUSE && (host !== HOUSE || HOUSE.endsWith('.vercel.app'))) page.headers.set('X-Robots-Tag', 'noindex')
     return page
   }
   if (BUILT_IN.test(url.pathname)) return open()

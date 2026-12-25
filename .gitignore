@@ -15,6 +15,7 @@ next-env.d.ts
 /test-results/
 /playwright-report/
 /verify-report/
+/.house-numbers.json
 
 # Working copies used by reviewing agents. Never part of the site.
 .claude/worktrees/

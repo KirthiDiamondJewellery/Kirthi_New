@@ -61,6 +61,10 @@ describe('the same site under another name', () => {
     expect(await visit('/shop', { host: 'something.host.example' })).toMatchObject({ opens: true, robots: 'noindex' })
     expect(await visit('/shop')).toMatchObject({ opens: true, robots: null })
   })
+  it('stays out of search while the house itself lives at an address of the host, before the move', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://kirthi-new.vercel.app')
+    expect(await visit('/shop', { host: 'kirthi-new.vercel.app' })).toMatchObject({ opens: true, robots: 'noindex' })
+  })
   it('is read behind the host’s own lock with the key the host gives it', async () => {
     vi.stubEnv('VERCEL_AUTOMATION_BYPASS_SECRET', 'key-of-the-host')
     await visit('/shop')
