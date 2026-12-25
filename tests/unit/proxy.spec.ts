@@ -73,6 +73,9 @@ describe('the list of addresses', () => {
     expect(page).toMatchObject({ opens: true })
     expect(old).toMatchObject({ status: 301, to: 'http://house.test/maison' })
     expect(Math.max(page.took, old.took)).toBeLessThan(900)
+    // Whoever comes while the same one is still awaited does not wait anew.
+    for (const path of ['/', '/shop', '/about']) expect((await timed(path)).took, path).toBeLessThan(100)
+    expect(asked).toHaveLength(2)
     expect((await timed('/never')).status).toBe(404)
     // Once it has not come, it is left alone for a while, and nobody waits at all.
     const before = asked.length

@@ -12,7 +12,7 @@ import { siteOrigin } from '@/lib/site'
 type Index = { paths: Set<string>; redirects: RedirectRule[] }
 let index: Index = { paths: new Set(), redirects: [] }
 let loadedAt = 0, failedAt = 0
-let loading: Promise<void> | null = null
+let loading: Promise<void> | null = null, begunAt = 0
 
 /** A list that does not come in this time is not waited for, and for a while after that nobody asks again. */
 const LIMIT = 3_000, PAUSE = 5_000
@@ -34,10 +34,10 @@ async function read(origin: string) {
 /** The list, no older than `maxAge` if that can be had within `patience`. Otherwise the last one goes on being used while the new one is read. */
 async function load(origin: string, maxAge: number, patience: number, event?: NextFetchEvent) {
   if ((loadedAt && Date.now() - loadedAt < maxAge) || Date.now() - failedAt < PAUSE) return index
-  // Everyone who arrives while the list is being read waits for the same read.
-  loading ??= read(origin).finally(() => { loading = null })
+  // Everyone who arrives while the list is being read waits for the same read, and for what is left of the same patience.
+  if (!loading) { begunAt = Date.now(); loading = read(origin).finally(() => { loading = null }) }
   event?.waitUntil(loading)
-  await Promise.race([loading, new Promise((r) => setTimeout(r, loadedAt ? patience : LIMIT))])
+  await Promise.race([loading, new Promise((r) => setTimeout(r, begunAt + (loadedAt ? patience : LIMIT) - Date.now()))])
   return index
 }
 

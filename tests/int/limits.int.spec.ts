@@ -10,8 +10,8 @@ const { POST } = await import('@/app/(frontend)/enquire/route')
 
 let payload: Payload, n = 0
 /** A request as the form sends it, with a stamp of ours, from this address. */
-async function send(headers: Record<string, string>, script = true) {
-  const words = { name: `Visitor ${++n}`, phone: '+91 90000 00001', message: `Request ${n}`, t: signTime(process.env.PAYLOAD_SECRET || 'dev', Date.now() - 60_000) }
+async function send(headers: Record<string, string>, script = true, secret = process.env.PAYLOAD_SECRET || 'dev') {
+  const words = { name: `Visitor ${++n}`, phone: '+91 90000 00001', message: `Request ${n}`, t: signTime(secret, Date.now() - 60_000) }
   const r = await POST(new NextRequest('http://localhost/enquire', { method: 'POST', headers: { ...headers, 'content-type': script ? 'application/json' : 'application/x-www-form-urlencoded', accept: script ? 'application/json' : 'text/html' }, body: script ? JSON.stringify(words) : String(new URLSearchParams(words)) }))
   return { status: r.status, says: script ? ((await r.json()) as { errors?: { form: string } }).errors?.form : r.headers.get('location') }
 }
@@ -55,4 +55,15 @@ describe('how many requests one sender can store', () => {
     await payload.db.pool.query(`UPDATE enquiries SET created_at = created_at - interval '20 hours'`)
     expect((await send({ 'x-forwarded-for': '203.0.113.11' })).status).toBe(200)
   }, 60_000)
+})
+
+describe('a form that stood open while the key of the site was changed', () => {
+  it('is a customer’s all the same: the boutique gets its mail, and the reason stands beside the request', async () => {
+    vi.stubEnv('SMTP_HOST', '127.0.0.1')
+    try {
+      expect((await send({ 'x-forwarded-for': '203.0.113.20' }, true, 'the key of yesterday')).status).toBe(200)
+      expect((await payload.find({ collection: 'enquiries' })).docs).toMatchObject([{ mail: 'waiting', doubt: expect.stringContaining('This happens to a form that was open when the key of the site was changed.') }])
+      expect((await payload.count({ collection: 'payload-jobs', where: { taskSlug: { equals: 'mail-enquiry' } } })).totalDocs).toBe(1)
+    } finally { vi.unstubAllEnvs(); await payload.delete({ collection: 'payload-jobs', where: { id: { exists: true } } }) }
+  })
 })

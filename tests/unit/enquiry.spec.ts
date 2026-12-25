@@ -48,10 +48,10 @@ describe('spam checks that ask nothing of the visitor', () => {
   it('signs of a robot are named as such', () => {
     expect(about({ website: 'http://x' }, signTime(secret, Date.now() - 10_000))).toMatchObject({ robot: true })
     expect(about({ message: 'http://a.x http://b.x http://c.x' }, signTime(secret, Date.now() - 10_000))).toMatchObject({ robot: true })
-    expect(about({}, '123.abc')).toMatchObject({ robot: true })
   })
-  it('a missing time stamp or a very quick form is noted, and still taken for a person', () => {
+  it('a missing or strange time stamp or a very quick form is noted, and still taken for a person', () => {
     expect(about({}, '')).toMatchObject({ robot: false, reason: expect.stringMatching(/weak connection/) })
+    expect(about({}, '123.abc')).toMatchObject({ robot: false, reason: expect.stringMatching(/not one of ours/) })
     expect(about({}, signTime(secret, Date.now() - 500))).toMatchObject({ robot: false, reason: expect.stringMatching(/two seconds/) })
   })
   it('verifyTime returns the time only for a true signature', () => {
