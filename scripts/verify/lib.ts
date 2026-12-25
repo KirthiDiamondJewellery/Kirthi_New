@@ -5,12 +5,16 @@ import path from 'node:path'
 import { chromium } from '@playwright/test'
 
 export type Status = 'pass' | 'fail' | 'waiting' | 'skipped'
-export type Result = { id: string; title: string; status: Status; ms: number; notes: string[]; reason?: string }
+/** "apart" marks a check that has no place in this kind of run. It is listed like the others that did not run, but nobody has left it out. */
+export type Result = { id: string; title: string; status: Status; ms: number; notes: string[]; reason?: string; apart?: true }
 
 export const results: Result[] = []
 
-/** What this run leaves out or is limited to, and what happens after each check. Set from the command line. */
-export const plan = { skip: new Set<string>(), only: null as Set<string> | null, after: () => {} }
+/**
+ * What this run leaves out or is limited to, set from the command line; what happens after each check; and how long one may
+ * take. A check that hangs must not take the others with it. The longest takes about seven minutes.
+ */
+export const plan = { skip: new Set<string>(), only: null as Set<string> | null, after: () => {}, limit: 15 * 60_000 }
 /** The other checks stand on these, so they always run. "engine" is the run itself. */
 export const NEEDED = ['build', 'first-account', 'crawl', 'engine']
 
@@ -20,10 +24,17 @@ export const NEEDED = ['build', 'first-account', 'crawl', 'engine']
  * It also shows a page before its large photographs are drawn, which is good for a reader and wrong in a screenshot:
  * of 96 heavy photographs 10 were missing. With checker imaging switched off, none.
  */
-export const openChromium = () => chromium.launch({ args: ['--font-render-hinting=none', '--disable-checker-imaging'] })
+export const openChromium = async () => closeWithCheck(await chromium.launch({ args: ['--font-render-hinting=none', '--disable-checker-imaging'] }))
 
-/** One check that hangs must not take the others with it. The longest takes about seven minutes. */
-const LIMIT = 15 * 60_000
+/** What a check has opened is closed with it, whether it came to its end, stopped half way or ran out of time. A browser left over takes its share of the machine from every check after it. */
+const opened: (() => unknown)[] = []
+export function closeWithCheck<T extends { close: () => unknown }>(thing: T): T { opened.push(() => thing.close()); return thing }
+
+/** What a check is given. "stopped" turns true when its time is up: a loop over pages asks it, and ends there. */
+export type Say = { fail: (m: string) => void; note: (m: string) => void; wait: (m: string) => void; skip: (m: string) => void; stopped: () => boolean }
+
+/** Enters a check that has no place in this kind of run, so that the report never looks complete without it. */
+export function apart(id: string, title: string, why: string) { results.push({ id, title, status: 'skipped', ms: 0, notes: [], reason: why, apart: true }); plan.after() }
 
 /**
  * Runs one check. A check passes unless it reports a failure.
@@ -31,26 +42,32 @@ const LIMIT = 15 * 60_000
  * "skipped" that this machine lacks something, or that it was left out on the command line. Both are listed plainly
  * and never counted as a pass. On GitHub everything has to run, so there a check that cannot run has failed.
  */
-export async function check(id: string, title: string, fn: (c: { fail: (m: string) => void; note: (m: string) => void; wait: (m: string) => void; skip: (m: string) => void }) => Promise<void> | void) {
+export async function check(id: string, title: string, fn: (c: Say) => Promise<void> | void) {
   const r: Result = { id, title, status: 'pass', ms: 0, notes: [] }
   const out = plan.skip.has(id) ? 'Left out with --skip.' : plan.only && !plan.only.has(id) && !NEEDED.includes(id) ? 'Left out with --only.' : null
   if (out) { r.status = 'skipped'; r.reason = out; results.push(r); return r }
-  const t = Date.now()
+  const t = Date.now(), before = opened.length
   const failures: string[] = []
-  let clock: NodeJS.Timeout | undefined
+  let clock: NodeJS.Timeout | undefined, over = false
+  // Once the check is over, nothing more is written into its result: not by a loop that has not noticed yet.
+  const saying = (f: (m: string) => void) => (m: string) => { if (!over) f(m) }
+  const work = (async () => fn({
+    fail: saying((m) => failures.push(m)),
+    note: saying((m) => r.notes.push(m)),
+    wait: saying((m) => { if (r.status === 'pass') r.status = 'waiting'; r.reason = m }),
+    skip: saying((m) => { if (process.env.CI) failures.push('It did not run, and here everything has to: ' + m); else { r.status = 'skipped'; r.reason = m } }),
+    stopped: () => over,
+  }))()
+  work.catch(() => {}) // after the limit nobody waits for it any more
   try {
-    await Promise.race([
-      fn({
-        fail: (m) => failures.push(m),
-        note: (m) => r.notes.push(m),
-        wait: (m) => { if (r.status === 'pass') r.status = 'waiting'; r.reason = m },
-        skip: (m) => { if (process.env.CI) failures.push('It did not run, and here everything has to: ' + m); else { r.status = 'skipped'; r.reason = m } },
-      }),
-      new Promise((_, stop) => { clock = setTimeout(() => stop(new Error(`it was not finished after ${LIMIT / 60_000} minutes`)), LIMIT) }),
-    ])
+    await Promise.race([work, new Promise((_, stop) => { clock = setTimeout(() => stop(new Error(`it was not finished after ${plan.limit / 60_000} minutes`)), plan.limit) })])
   } catch (e) {
     failures.push(`The check itself stopped: ${(e as Error).stack ?? e}`)
-  } finally { clearTimeout(clock) }
+  } finally {
+    clearTimeout(clock)
+    over = true
+    for (const close of opened.splice(before).reverse()) await Promise.race([Promise.resolve().then(close).catch(() => {}), sleep(5000)])
+  }
   if (failures.length) { r.status = 'fail'; r.notes.unshift(...failures.map((f) => 'FAIL: ' + f)) }
   r.ms = Date.now() - t
   results.push(r)

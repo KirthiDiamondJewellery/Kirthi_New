@@ -1,11 +1,15 @@
-import { check, openChromium, run, sleep, until } from './lib'
+import pg from 'pg'
+import { check, openChromium, sleep, until } from './lib'
 
 /**
  * The database goes away for half a minute, on the throwaway one, while the site keeps running. Pages that were built stay,
  * the others say in plain words what is wrong, a request is not thanked for, and the site comes back without a restart.
+ * What the visitor wrote is kept nowhere: not among the faults, and not in what the server says, which others may read.
  */
-export async function outageCheck(base: string, database: string, sql: (statement: string) => Promise<void>, env: Record<string, string>) {
+export async function outageCheck(base: string, database: string, sql: (statement: string) => Promise<void>, env: Record<string, string>, log: () => string) {
   await check('outage', 'The database is gone for a moment: what was built stays, the rest says so, and the site recovers by itself', async ({ fail, note }) => {
+    // A name, a number and words that no other check uses, so that one trace of them is found.
+    const visitor = { name: 'Outage Check 4417', phone: '+919744177130', message: 'Written while the database is away 4417.' }
     const get = async (path: string, init?: RequestInit) => { const r = await fetch(base + path, { redirect: 'manual', ...init }); return { status: r.status, text: await r.text() } }
     const well = await get('/health')
     if (well.status !== 200) fail(`/health answers ${well.status} while all is well: ${well.text.slice(0, 200)}`)
@@ -15,7 +19,7 @@ export async function outageCheck(base: string, database: string, sql: (statemen
     try {
       await sql(`SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '${database}'`)
       await sleep(10_500) // the answer of /health is kept for ten seconds
-      const [home, health, sent] = await Promise.all([get('/'), get('/health'), get('/enquire', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ name: 'Outage Check', phone: '+919000000000', message: 'Written while the database is away.' }) })])
+      const [home, health, sent] = await Promise.all([get('/'), get('/health'), get('/enquire', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(visitor) })])
       if (home.status !== 200) fail(`The home page was built before and still answers ${home.status}`)
       if (health.status !== 503) fail(`/health answers ${health.status} without a database`)
       if (sent.status !== 503 || !/could not be stored/.test(sent.text)) fail(`A request that cannot be stored is answered with ${sent.status} ${sent.text.slice(0, 200)}`)
@@ -35,7 +39,13 @@ export async function outageCheck(base: string, database: string, sql: (statemen
       await sql(`ALTER DATABASE ${database} WITH ALLOW_CONNECTIONS true`)
       await browser.close()
     }
-    const noted = run('psql', [env.DATABASE_URL, '-Atc', `select count(*) from problems where message ilike '%Outage Check%' or example like '%?%'`])
-    if (noted.ok && noted.out !== '0') fail('A note about a fault holds words of a visitor')
+    await sleep(1500) // a fault is noted after the answer has gone
+    const reader = new pg.Client({ connectionString: env.DATABASE_URL })
+    await reader.connect()
+    const { rows } = await reader.query('SELECT * FROM problems').finally(() => reader.end())
+    const traces = (text: string) => ['Outage Check 4417', '97441 ?77130', 'database is away 4417'].filter((t) => new RegExp(t, 'i').test(text))
+    for (const t of traces(JSON.stringify(rows))) fail(`A note about a fault holds words of a visitor (${t})`)
+    for (const t of traces(log())) fail(`The log of the server holds words of a visitor (${t})`)
+    note(`Nothing the visitor wrote stands among the ${rows.length} faults noted so far, nor in the ${log().split('\n').length} lines the server has written.`)
   })
 }

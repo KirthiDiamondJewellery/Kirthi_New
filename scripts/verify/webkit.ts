@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import { webkit, type Page } from '@playwright/test'
+import { closeWithCheck } from './lib'
 import { WIDTHS } from './site'
 
 type Say = (m: string) => void
@@ -14,7 +15,7 @@ export const hasWebKit = () => fs.existsSync(webkit.executablePath())
 export async function templatesInWebKit(base: string, paths: string[], piece: string | null, look: (page: Page, path: string, width: number, fail: Say) => Promise<void>, fail: Say, note: Say) {
   if (!hasWebKit()) return (process.env.CI ? fail : note)('Safari’s engine is not installed on this machine, so these pages were not opened in it.')
   const say = (m: string) => fail('WebKit: ' + m)
-  const browser = await webkit.launch()
+  const browser = closeWithCheck(await webkit.launch())
   try {
     for (const width of WIDTHS) {
       const ctx = await browser.newContext({ viewport: { width, height: 800 }, hasTouch: width < 1024 })

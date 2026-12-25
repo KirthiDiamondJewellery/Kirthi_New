@@ -9,7 +9,7 @@ import { siteChecks, WIDTHS } from './site'
  * notice every one of them and name it. A check that stays quiet here would stay quiet about the real thing too.
  */
 type Answer = { status: number; headers: http.IncomingHttpHeaders; body: Buffer }
-type Fault = { what: string; at: string | RegExp; says: RegExp; change: (a: Answer, agent: string) => void }
+type Fault = { what: string; at: string | RegExp; says: RegExp; change: (a: Answer, agent: string, method: string) => void }
 
 /** A fault that finds nothing to change has gone out of date, and says so instead of pretending. */
 const swap = (from: string | RegExp, to: string) => (a: Answer) => {
@@ -23,6 +23,8 @@ const answer = (status: number) => (a: Answer) => { a.status = status }
 const script = (code: string) => add(`<script>${code}</script>`)
 const data = (json: object) => add(`<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', ...json })}</script>`)
 const ANY = /^\/(shop|journal|contact)?$/
+/** Words that stand on the home page, and so in a file of the build. They play the part of a secret there. */
+const IN_THE_BUILD = 'Celebrated craftsmanship'
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
 
 const faults = (site: string, secret: string): [string, Fault[]][] => [
@@ -37,6 +39,9 @@ const faults = (site: string, secret: string): [string, Fault[]][] => [
     { what: 'a link to a page that is gone', at: '/', says: /\/gone-for-good returned 404/, change: add('<a href="/gone-for-good">Gone</a>') },
     { what: 'a link to an address that leads elsewhere', at: '/journal', says: /\/Shop is linked internally but redirects/, change: add('<a href="/Shop">Shop</a>') },
     { what: 'a page without a sharing image', at: '/contact', says: /1 page\(s\) have no sharing image/, change: swap(/<meta property="og:image" content="[^"]*"/, '<meta') },
+    { what: 'a link to a page that is gone, written in full', at: '/shop', says: /\/gone-in-full returned 404/, change: add(`<a href="${site}/gone-in-full">Gone</a>`) },
+    { what: 'a link to a paper that is gone', at: '/journal', says: /\/journal links to the file \/papers\/gone\.pdf, which returned 404/, change: add('<a href="/papers/gone.pdf">The paper</a>') },
+    { what: 'a page older than the site', at: '/sitemap.xml', says: /last changed on “1970-01-01/, change: swap('</urlset>', `<url><loc>${site}/shop</loc><lastmod>1970-01-01T00:00:00.000Z</lastmod></url></urlset>`) },
   ]],
   ['addresses', [
     { what: 'a second copy of a page under capitals', at: '/Shop/', says: /\/Shop\/ should 301/, change: answer(200) },
@@ -50,14 +55,26 @@ const faults = (site: string, secret: string): [string, Fault[]][] => [
     { what: 'a summary for assistants that forgets a page', at: '/llms.txt', says: /llms\.txt does not list \/contact/, change: swap(/^.*\/contact\).*$/m, '') },
     { what: 'a Journal feed that is down', at: '/journal/feed.xml', says: /feed is missing/, change: answer(500) },
     { what: 'a sharing image of the wrong size', at: '/share.png', says: /sharing image is 1×1/, change: (a) => { a.body = PIXEL } },
+    { what: 'a page whose own sharing image is gone', at: '/contact', says: /sharing image of \/contact does not load \(404\)/, change: swap(/<meta property="og:image" content="[^"]*"/, `<meta property="og:image" content="${site}/gone-share.png"`) },
     { what: 'an icon that is gone', at: '/icon-192.png', says: /\/icon-192\.png is missing/, change: answer(404) },
     { what: 'a house without its founding year', at: ANY, says: /no founding date/, change: swap(/"foundingDate":"[^"]*",?/, '') },
   ]],
   ['crawlers', [
     { what: 'a page that shows an assistant less than a person', at: '/shop', says: /GPTBot gets a different page/, change: (a, agent) => { if (agent.includes('GPTBot')) swap(/<main[\s\S]*<\/main>/, '<main><h1>The Boutique</h1><p>One two three four five six seven eight.</p></main>')(a) } },
     { what: 'a page that tells Bing to stay away', at: '/journal', says: /tells Bingbot not to index it \(header\)/, change: (a, agent) => { if (agent.includes('Bingbot')) a.headers['x-robots-tag'] = 'noindex' } },
+    { what: 'a page that tells Google alone to stay away', at: '/contact', says: /\/contact tells Googlebot not to index it \(meta tag\)/, change: (a, agent) => { if (agent.includes('Googlebot')) add('<meta name="googlebot" content="none">')(a) } },
     { what: 'an assistant that is refused', at: '/contact', says: /PerplexityBot gets 403 for \/contact/, change: (a, agent) => { if (agent.includes('PerplexityBot')) a.status = 403 } },
     { what: 'a robots.txt that closes the Boutique to one assistant', at: '/robots.txt', says: /turns ClaudeBot away from \/shop/, change: swap(/(User-Agent: ClaudeBot\n)/i, '$1Disallow: /shop\n') },
+  ]],
+  ['crawlers', [
+    { what: 'a home page that asks Bing not to list it', at: '/', says: /The home page tells search engines to stay away/, change: add('<meta name="bingbot" content="noindex">') },
+  ]],
+  ['media-rules', [
+    { what: 'a photograph without words', at: '/shop', says: /\/shop: a photograph \(silent\.webp\) has no words/, change: add('<img alt="" src="/api/media/file/silent.webp">') },
+    { what: 'a film without words', at: '/journal', says: /\/journal: a film \(silent\.mp4\) has no words/, change: add('<video src="/api/media/file/silent.mp4"></video>') },
+    { what: 'a photograph that is gone, made smaller by the image service', at: '/contact', says: /\/contact shows two words\.webp, which does not open \(404\)/, change: add('<img alt="A ring" src="/_next/image?url=%2Fapi%2Fmedia%2Ffile%2Ftwo%2520words.webp&amp;w=640&amp;q=75">') },
+    { what: 'a photograph the library does not know', at: '/', says: /\/ shows stranger\.webp, which is not in the library/, change: add('<img alt="A ring" src="/api/media/file/stranger.webp">') },
+    { what: 'a photograph nobody has said where it is from', at: '/api/media?limit=0&depth=0', says: /shows silent\.webp: .*source/i, change: (a) => { a.body = Buffer.from(JSON.stringify({ docs: [{ filename: 'silent.webp', mimeType: 'image/webp', alt: 'A ring', provenance: 'original' }] })) } },
   ]],
   ['structured-data', [
     { what: 'data for search engines that cannot be read', at: '/shop', says: /\/shop: a JSON-LD block is not valid JSON/, change: swap('<script type="application/ld+json">', '<script type="application/ld+json">{') },
@@ -81,6 +98,15 @@ const faults = (site: string, secret: string): [string, Fault[]][] => [
     { what: 'an owner’s account that anybody can make', at: '/api/users/first-register', says: /write to \/api\/users\/first-register/, change: answer(200) },
     { what: 'a key inside a page', at: '/contact', says: /\/contact contains PAYLOAD_SECRET/, change: add(`<!-- ${secret} -->`) },
     { what: 'an image service that works for strangers', at: /^\/_next\/image\?url=https%3A%2F%2Fexample\.com/, says: /converts a picture from another site/, change: answer(200) },
+    { what: 'a page, not the first one, without a header', at: '/shop', says: /^FAIL: \/shop is missing the permissions-policy header/, change: (a) => { delete a.headers['permissions-policy'] } },
+    { what: 'a security policy that has lost a line', at: '/journal', says: /^FAIL: \/journal: the security policy is not the one that was decided on: /, change: (a) => { a.headers['content-security-policy'] = String(a.headers['content-security-policy']).replace("; object-src 'none'", '') } },
+    { what: 'the page for what is not there without a header', at: '/no-such-page-here', says: /\/no-such-page-here is missing the x-frame-options header/, change: (a) => { delete a.headers['x-frame-options'] } },
+    { what: 'settings that anybody can read', at: '/api/globals/navigation', says: /\/api\/globals\/navigation answers a stranger with 200/, change: answer(200) },
+    { what: 'earlier versions that anybody can read', at: '/api/pages/versions', says: /\/api\/pages\/versions answers a stranger with 200/, change: answer(200) },
+    { what: 'a list that anybody can add to', at: '/api/journal', says: /A stranger who sends POST to \/api\/journal is not turned away but answered with 201/, change: (a, _, method) => { if (method === 'POST') a.status = 201 } },
+    { what: 'a stranger who gets as far as asking whether an entry is there', at: '/api/media/999999999', says: /A stranger who sends DELETE to \/api\/media\/999999999 is not turned away but answered with 404/, change: (a, _, method) => { if (method === 'DELETE') a.status = 404 } },
+    { what: 'a key in what the site says of its health', at: '/health', says: /\/health contains PAYLOAD_SECRET/, change: (a) => { a.body = Buffer.concat([a.body, Buffer.from(secret)]) } },
+    { what: 'a key in a file of the build', at: '/shop', says: /\.next\/server\/app\/index\.html contains PLANTED_TOKEN/, change: () => {} },
   ]],
   ['bundle', [
     { what: 'too much JavaScript', at: '/', says: /^FAIL: \/ sends/, change: add('<script src="/planted/heavy.js"></script>') },
@@ -118,7 +144,7 @@ async function copyWith(origin: string, list: Fault[], trouble: Set<string>) {
       const parts: Buffer[] = []
       r.on('data', (d) => parts.push(d)).on('end', () => {
         const a: Answer = { status: r.statusCode ?? 502, headers: { ...r.headers }, body: Buffer.concat(parts) }
-        for (const f of list) if (typeof f.at === 'string' ? f.at === req.url : f.at.test(req.url ?? '')) try { f.change(a, String(req.headers['user-agent'] ?? '')) } catch (e) { trouble.add(`${f.what || f.at}: ${(e as Error).message}`) }
+        for (const f of list) if (typeof f.at === 'string' ? f.at === req.url : f.at.test(req.url ?? '')) try { f.change(a, String(req.headers['user-agent'] ?? ''), req.method ?? '') } catch (e) { trouble.add(`${f.what || f.at}: ${(e as Error).message}`) }
         delete a.headers['transfer-encoding']; delete a.headers['content-encoding']
         a.headers['content-length'] = String(a.body.length)
         res.writeHead(a.status, a.headers).end(req.method === 'HEAD' ? undefined : a.body)
@@ -131,7 +157,7 @@ async function copyWith(origin: string, list: Fault[], trouble: Set<string>) {
   return { base: `http://localhost:${(server.address() as { port: number }).port}`, stop: () => { server.closeAllConnections(); server.close() } }
 }
 
-export async function plantedFaults(base: string, site: string, secrets: Record<string, string>) {
+export async function plantedFaults(base: string, site: string, secrets: Record<string, string>, admin: { email: string; password: string }) {
   await check('planted-faults', 'The checks notice faults put into a copy of the site on purpose', async ({ fail, note }) => {
     const all = WIDTHS.splice(0, WIDTHS.length, 390), seen = new Set<string>()
     let n = 0
@@ -139,7 +165,7 @@ export async function plantedFaults(base: string, site: string, secrets: Record<
       for (const [id, list] of faults(site, secrets.PAYLOAD_SECRET)) {
         const trouble = new Set<string>(), copy = await copyWith(base, list, trouble)
         try {
-          const found = (await aside([id], () => siteChecks(copy.base, site, { build: id === 'security' ? { dir: '.next', secrets } : undefined }))).find((r) => r.id === id)
+          const found = (await aside([id], () => siteChecks(copy.base, site, { admin: id === 'media-rules' ? admin : undefined, build: id === 'security' ? { dir: '.next', secrets: { ...secrets, PLANTED_TOKEN: IN_THE_BUILD } } : undefined }))).find((r) => r.id === id)
           const said = found?.notes.filter((m) => m.startsWith('FAIL')) ?? []
           for (const f of list) if (f.what) { n++; if (!said.some((m) => f.says.test(m))) fail(`“${id}” does not notice ${f.what}. It says: ${said.slice(0, 3).join(' | ').slice(0, 300) || found?.reason || 'nothing'}`) }
           for (const t of trouble) fail(`A planted fault in “${id}” has gone out of date: ${t}`)

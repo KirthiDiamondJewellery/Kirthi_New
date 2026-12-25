@@ -14,7 +14,8 @@ import path from 'node:path'
 import pg from 'pg'
 import { addressChecks } from './addresses'
 import { adminJourneys } from './admin'
-import { check, NEEDED, plan, results, run, startServer, tail } from './lib'
+import { apart, check, NEEDED, plan, results, run, startServer, tail } from './lib'
+import { MARKERS, ONLY_HERE } from './onlyHere'
 import { plantedFaults } from './planted'
 import { outageCheck } from './outage'
 import { writeReport } from './report'
@@ -42,7 +43,7 @@ const env = { DATABASE_URL: dbUrl, TEST_DATABASE_URL: dbUrl, PAYLOAD_SECRET: 've
   // The pictures made for the run lie in a folder of their own, and go with it.
   FILES_DIR: path.join(os.tmpdir(), dbName) }
 /** The build gets a value for every secret, as on the host, so that one that reaches a browser can be found. The server runs without mail. */
-const secrets = { PAYLOAD_SECRET: env.PAYLOAD_SECRET, DATABASE_URL: dbUrl, BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_verifymarker_0123456789abcdef', SMTP_PASS: 'verify-marker-of-the-mail-password', CRON_SECRET: 'verify-marker-of-the-timed-calls' }
+const secrets = { PAYLOAD_SECRET: env.PAYLOAD_SECRET, DATABASE_URL: dbUrl, ...MARKERS }
 const admin = { email: 'verify@test.invalid', password: 'verify-' + Math.random().toString(36).slice(2) + 'A1' }
 
 async function ask(connectionString: string, statement: string) {
@@ -82,8 +83,12 @@ async function main() {
       await sql(`CREATE DATABASE ${dbName}`)
       await check('tests', 'Unit and integration tests, on a throwaway database', ({ fail, note }) => {
         const r = run('pnpm', ['exec', 'vitest', 'run', '--config', './vitest.config.mts'], { ...env, NODE_ENV: 'test' })
-        const line = r.out.split('\n').find((l) => /Tests\s/.test(l))?.replace(/\u001b\[[0-9;]*m/g, '').trim()
-        if (!r.ok) fail(tail(r.out, 40)); else note(line ?? 'passed')
+        const sum = r.out.replace(/\u001b\[[0-9;]*m/g, '').split('\n').filter((l) => /^\s*(Test Files|Tests)\s+\d/.test(l)).map((l) => l.trim())
+        if (!r.ok) return fail(tail(r.out, 40))
+        if (sum.length !== 2) return fail('The tests did not say how many of them passed: ' + tail(r.out, 5))
+        // A test that was switched off for a moment is easily forgotten, and nothing else would tell.
+        if (/skipped|todo/.test(sum.join())) fail(`Tests are switched off: ${sum.join('; ')}`)
+        note(sum.join('; '))
       })
       // The tests leave users and media behind; the site checks start from a clean, migrated database.
       await sql(`DROP DATABASE ${dbName} WITH (FORCE)`)
@@ -151,22 +156,18 @@ async function main() {
       })
     }
 
+    for (const [id, title] of remote ? ONLY_HERE : []) apart(id, title, 'Not part of a run against a site that is online.')
     const base = remote ?? local
     await siteChecks(base, remote ?? local, { admin: remote ? undefined : admin, build: remote ? undefined : { dir: '.next', secrets } })
 
-    if (!remote) await plantedFaults(base, local, secrets)
+    if (!remote) await plantedFaults(base, local, secrets, admin)
     if (!remote) await templateChecks(base, admin)
     if (!remote) await storyChecks(base, admin)
     await addressChecks(base, remote ? undefined : admin, env)
     if (!remote) await adminJourneys(base, admin, 'verify-report/screens', store?.files)
-    if (!remote) await outageCheck(base, dbName, sql, env)
+    if (!remote) await outageCheck(base, dbName, sql, env, () => server!.log())
 
-    for (const [id, title, why] of [
-      ['visual', 'Visual regression: baselines for the templates still to be built', 'Piece, lists, collection, article, boutique, page, bridal story, commission and the blocks that show the house have baselines. The home page gets its own when it is built.'],
-      ['sharing-photo', 'Sharing images carry a real photograph', 'Until the owner uploads a default sharing photograph, the sharing image shows the logo and name on the brand ground.'],
-      ['media-rules', 'Every published image and film has alt text and complete provenance', 'There is no media yet. The rule is enforced at publish and covered by the integration tests.'],
-    ] as const) await check(id, title, ({ wait }) => wait(why))
-
+    if (!remote) await check('visual', 'Visual regression: a baseline for the home page', ({ wait }) => wait('Piece, lists, collection, article, boutique, page, bridal story, commission and the blocks that show the house have baselines. The home page gets its own when the owner has chosen its motion.'))
     if (!remote) await check('audit', 'Dependency audit', ({ fail, note, skip }) => {
       const r = run('pnpm', ['audit', '--prod', '--audit-level', 'high'])
       if (/ENOTFOUND|ECONNREFUSED|ERR_PNPM_AUDIT_BAD_RESPONSE|403|fetch failed/i.test(r.out) && !/vulnerabilit/i.test(r.out)) return skip('The audit service could not be reached from this machine.')
@@ -182,6 +183,7 @@ async function main() {
   if (unknown.length) await check('engine', 'The names given with --skip and --only', ({ fail }) => fail(`There is no check called ${unknown.join(', ')} in this run.`))
   const summary = report(true)
   console.log(`\n${summary.passed} passed, ${summary.failed} failed, ${summary.waiting} waiting, ${summary.notRun} not run. Report: verify-report/index.html`)
-  process.exit(summary.ok ? 0 : 1)
+  // On GitHub a run from which something was left out is no green run either.
+  process.exit(summary.ok && !(process.env.CI && summary.leftOut) ? 0 : 1)
 }
 main()

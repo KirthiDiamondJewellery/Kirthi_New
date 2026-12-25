@@ -5,8 +5,9 @@ import { PNG } from 'pngjs'
 import sharp from 'sharp'
 import { indiaDate } from '../../src/lib/india'
 import { check, openChromium, until } from './lib'
+import { filled } from './filled'
 import { viewerByKeys } from './keys'
-import { difference } from './pictures'
+import { difference, whole } from './pictures'
 import { reading } from './reading'
 import { lighthouseBudgets, WIDTHS } from './site'
 import { templatesInWebKit } from './webkit'
@@ -39,23 +40,22 @@ export async function settle(page: Page, patience = 20000): Promise<string[]> {
   return missing
 }
 
-/** Compares a screenshot with its stored baseline. A missing baseline is created and reported, never silently passed. */
+/** Compares a screenshot with its stored baseline. Only UPDATE_BASELINES writes one: a picture that is missing would otherwise be taken from whatever the page looks like today. */
 function compare(name: string, shot: Buffer, fail: (m: string) => void, note: (m: string) => void) {
   const file = `${BASELINES}/${name}.png`
   const keep = (what: string, data: Buffer) => { fs.mkdirSync('verify-report/screens', { recursive: true }); fs.writeFileSync(`verify-report/screens/${name}.${what}.png`, data) }
-  if (process.env.UPDATE_BASELINES || (!fs.existsSync(file) && !process.env.CI)) {
+  if (process.env.UPDATE_BASELINES) {
     fs.mkdirSync(BASELINES, { recursive: true })
     fs.writeFileSync(file, shot)
-    return note(`Baseline ${process.env.UPDATE_BASELINES ? 'updated' : 'created'}: ${file}`)
+    return note(`Baseline kept: ${file}`)
   }
-  // On GitHub nobody could keep a new baseline, so there a missing one is a failure. The picture waits in the report.
-  if (!fs.existsSync(file)) { keep('now', shot); return fail(`${name}: there is no baseline in ${BASELINES}. Look at the picture in the report and, if it is right, keep it there.`) }
+  if (!fs.existsSync(file)) { keep('now', shot); return fail(`${name}: there is no baseline in ${BASELINES}. Look at verify-report/screens/${name}.now.png and, if it is right, run once more with UPDATE_BASELINES=1.`) }
   const a = PNG.sync.read(fs.readFileSync(file)), b = PNG.sync.read(shot)
   if (a.width !== b.width || a.height !== b.height) { keep('now', shot); return fail(`${name}: size changed from ${a.width}×${a.height} to ${b.width}×${b.height}`) }
   const d = difference(a, b)
   if (d.same) return
   keep('now', shot); keep('diff', PNG.sync.write(d.diff))
-  fail(`${name}: ${(d.share * 100).toFixed(2)}% of the picture differs from its baseline, most of all near ${d.where}, where ${Math.round(d.square * 100)}% of a square does (see verify-report/screens)`)
+  fail(`${name} is not as its baseline: ${d.why} (see verify-report/screens)`)
 }
 
 async function shared(page: Page, path: string, width: number, fail: (m: string) => void) {
@@ -105,7 +105,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
   const { auth, post, upload } = await workbench(base, admin)
   const made: [string, number][] = []
 
-  await check('template-piece', 'Piece page: full, minimal and stress entries at every width', async ({ fail, note }) => {
+  await check('template-piece', 'Piece page: full, minimal and stress entries at every width', async ({ fail, note, stopped }) => {
     const hero = await upload('piece-hero.jpg', 205, { alt: 'A diamond ring, seen from above' })
     const worn = await upload('piece-worn.jpg', 28, { alt: 'The ring on a hand', caption: 'Shown for scale' })
     const sketch = await upload('piece-sketch.jpg', 60, { alt: 'The pencil sketch for the ring' })
@@ -234,7 +234,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
         await page.keyboard.press('Escape'); await page.waitForTimeout(500)
         await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(300)
         for (const src of await settle(page)) fail(`@${width}: a picture on the full piece never came: ${src}`)
-        compare(`piece-full-${width}`, await page.screenshot({ fullPage: true, animations: 'disabled' }), fail, note)
+        compare(`piece-full-${width}`, await whole(page), fail, note)
         await viewerByKeys(page, base + '/shop/template-full', (m) => fail(`@${width}: ${m}`))
       }
 
@@ -244,7 +244,8 @@ export async function templateChecks(base: string, admin: { email: string; passw
       for (const gone of ['the details', 'certificate', 'from sketch', 'related pieces', 'the design', 'worn by', '₹', 'ref.', 'gst']) if (m.text.toLowerCase().includes(gone)) fail(`@${width}: the minimal piece still shows “${gone}”`)
       if (m.imgs || m.gallery) fail(`@${width}: the minimal piece shows an empty gallery or image`)
       if (m.sections !== 1) fail(`@${width}: the minimal piece has ${m.sections} sections; only its heading block should remain`)
-      if (width === 390) compare('piece-minimal-390', await page.screenshot({ fullPage: true, animations: 'disabled' }), fail, note)
+      if (width === 390) compare('piece-minimal-390', await whole(page), fail, note)
+      if (width === 390) compare('dock-390', await page.locator('.dock').screenshot({ animations: 'disabled' }), fail, note)
       await ctx.close()
     }
 
@@ -265,11 +266,11 @@ export async function templateChecks(base: string, admin: { email: string; passw
     await browser.close()
     await templatesInWebKit(base, paths, '/shop/template-full', shared, fail, note)
 
-    await lighthouseBudgets(base, ['/shop/template-full', '/shop/template-minimal'], fail, note)
+    await lighthouseBudgets(base, ['/shop/template-full', '/shop/template-minimal'], { fail, note, stopped })
     note(`Three entries (full, minimal, very long) at ${WIDTHS.join(', ')} px; viewer, compare slider and enquiry sheet at 390 and 1440; axe at 390 and 1440; no-JavaScript read; Lighthouse; visual baselines.`)
   })
 
-  await check('template-pages', 'Lists, collection, article, boutique, page and policy: full and minimal entries, paging, every width', async ({ fail, note }) => {
+  await check('template-pages', 'Lists, collection, article, boutique, page and policy: full and minimal entries, paging, every width', async ({ fail, note, stopped }) => {
     const need = async (what: string, path: string, data: unknown) => { const r = await post(path, data); if (!r.doc) throw new Error(`Could not create ${what}: ${JSON.stringify(r).slice(0, 300)}`); made.push([path.replace('/api/', ''), r.doc.id]); return r.doc.id }
     const photo = await upload('pages-photo.jpg', 190, { alt: 'The front of a boutique', caption: 'The entrance', credit: 'Verification run' })
     const second = await upload('pages-second.jpg', 30, { alt: 'A workbench with tools' })
@@ -396,8 +397,8 @@ export async function templateChecks(base: string, admin: { email: string; passw
         await shared(page, path, width, fail)
         if (errors.length) fail(`${path} @${width}: ${errors.slice(0, 2).join(' | ')}`)
         for (const src of await settle(page)) fail(`${path} @${width}: a picture never came: ${src}`)
-        if (width === 390 && ['/shop', '/journal/template-article', '/template-kochi', '/template-heritage', '/shop/collections/template-collection'].includes(path)) compare(`${path.replace(/^\//, '').replace(/\//g, '-')}-390`, await page.screenshot({ fullPage: true, animations: 'disabled' }), fail, note)
-        if (width === 1440 && ['/shop', '/journal/template-article'].includes(path)) compare(`${path.replace(/^\//, '').replace(/\//g, '-')}-1440`, await page.screenshot({ fullPage: true, animations: 'disabled' }), fail, note)
+        if (width === 390 && ['/shop', '/journal/template-article', '/template-kochi', '/template-heritage', '/shop/collections/template-collection'].includes(path)) compare(`${path.replace(/^\//, '').replace(/\//g, '-')}-390`, await whole(page), fail, note)
+        if (width === 1440 && ['/shop', '/journal/template-article'].includes(path)) compare(`${path.replace(/^\//, '').replace(/\//g, '-')}-1440`, await whole(page), fail, note)
       }
       // The pager is followed like a visitor would.
       await page.goto(base + '/shop', { waitUntil: 'load' })
@@ -456,9 +457,11 @@ export async function templateChecks(base: string, admin: { email: string; passw
     await post('/api/globals/home', { layout: homeLayout })
     await browser.close()
     await templatesInWebKit(base, paths, null, shared, fail, note)
-    await lighthouseBudgets(base, ['/shop', '/journal/template-article', '/template-kochi', '/shop/collections/template-collection'], fail, note)
+    await lighthouseBudgets(base, ['/shop', '/journal/template-article', '/template-kochi', '/shop/collections/template-collection'], { fail, note, stopped })
     note(`${paths.length} pages from 30 pieces, 15 articles, 2 collections, 2 boutiques, 2 pages and a policy, at ${WIDTHS.join(', ')} px; paging limits; sitemap; structured data; axe; no-JavaScript read; Lighthouse; visual baselines.`)
   })
+
+  await filled('filled-lists', 'Links, words, data, pictures and headers of every page once more, with entries in the lists', base, admin, made.length)
 
   // Pages first, then the media they showed.
   for (const [collection, id] of [...made.filter(([c]) => c !== 'media'), ...made.filter(([c]) => c === 'media')]) await fetch(base + `/api/${collection}/${id}`, { method: 'DELETE', headers: auth }).catch(() => {})
@@ -488,7 +491,7 @@ export async function storyChecks(base: string, admin: { email: string; password
   const trace = (text: string) => { const i = text.search(/"(consent|consentPaper|peopleShown|usageRights|aiNote)\\?"|(consent.note|consent.paper|hidden.block|not.finished|people.note).4821|2026-02-14/i); return i < 0 ? null : text.slice(Math.max(0, i - 40), i + 120) }
   const hiddenBlock = { blockType: 'richText', body: rich('HIDDEN-BLOCK-4821'), hidden: true }
 
-  await check('template-stories', 'Bridal stories, commissions and the house blocks: full, minimal, hostile and sixty photographs, at every width', async ({ fail, note }) => {
+  await check('template-stories', 'Bridal stories, commissions and the house blocks: full, minimal, hostile and sixty photographs, at every width', async ({ fail, note, stopped }) => {
     const paper = await send('/api/documents', { name: 'consent-paper-4821.png', type: 'image/png', bytes: await sharp({ create: { width: 40, height: 40, channels: 3, background: '#ffffff' } }).png().toBuffer() }, { title: 'Consent paper 4821', kind: 'Consent' })
     const consent = { confirmed: true, document: paper, notes: 'CONSENT-NOTE-4821' }
     const hero = await picture('story-hero', 28, 2400, 3000, { peopleShown: 'PEOPLE-NOTE-4821', usageRights: 'PEOPLE-NOTE-4821', consentPaper: paper }), one = await picture('story-one', 340, 2000, 3000), two = await picture('story-two', 12, 2400, 3000), lone = await picture('story-lone', 300, 1200, 1600)
@@ -687,7 +690,7 @@ export async function storyChecks(base: string, admin: { email: string; password
         if (/^\/(brides|bespoke)\/template-(story|commission)(-long|-sixty|-drawn|-blocks)?$/.test(path) && (p.eager !== 1 || p.first !== 0)) fail(`${path} @${width}: ${p.eager} pictures are loaded with priority; it should be the first one alone`)
         if (path.endsWith('sixty') && p.photos !== 60) fail(`${path} @${width}: ${p.photos} of 60 photographs are shown`)
         const shot = { '/brides/template-story': 'template-story', '/bespoke/template-commission': 'template-commission', ...(width === 390 ? { '/template-house': 'template-house-blocks' } : {}) }[path]
-        if (!dev && shot && (width === 390 || width === 1440)) compare(`${shot}-${width}`, await page.screenshot({ fullPage: true, animations: 'disabled' }), fail, note)
+        if (!dev && shot && (width === 390 || width === 1440)) compare(`${shot}-${width}`, await whole(page), fail, note)
       }
 
       if (width === 390 || width === 1440) {
@@ -741,9 +744,11 @@ export async function storyChecks(base: string, admin: { email: string; password
     await browser.close()
 
     if (!dev) await templatesInWebKit(base, paths, null, shared, fail, note)
-    if (!dev) await lighthouseBudgets(base, ['/brides/template-story', '/brides/template-story-sixty', '/bespoke/template-commission'], fail, note)
+    if (!dev) await lighthouseBudgets(base, ['/brides/template-story', '/brides/template-story-sixty', '/bespoke/template-commission'], { fail, note, stopped })
     note(`${paths.length} pages at ${WIDTHS.join(', ')} px: the order of the parts, what a minimal entry leaves out, whole photographs laid out in rows, air around coloured bands, sixty of them on one page, nothing moving while they load, one picture with priority, also when it stands in a block; the viewer and the slider by touch and by keyboard; “next” from every story; sitemap, llms.txt and structured data; axe; no-JavaScript read${dev ? '. Picture comparisons and Lighthouse left out on a development server.' : '; Lighthouse; visual baselines.'}`)
   })
+
+  if (!dev) await filled('filled-stories', 'Links, words, data, pictures and headers of every page once more, with stories and commissions', base, admin, made.length)
 
   await check('consent', 'Consent: no trace of the consent record, of a hidden block or of the day of a wedding reaches a visitor', async ({ fail, note }) => {
     const types = ['bridal-stories', 'case-studies']

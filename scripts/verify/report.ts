@@ -10,8 +10,9 @@ export function writeReport(dir: string, meta: Record<string, string>, results: 
   fs.mkdirSync(dir, { recursive: true })
   const count = (s: string) => results.filter((r) => r.status === s).length
   const [failed, notRun] = [count('fail'), count('skipped')]
-  // "ok" says that nothing failed, "complete" that nothing is missing either. What did not run is never called good.
-  const summary = { ...meta, passed: count('pass'), failed, waiting: count('waiting'), notRun, finished, ok: finished && failed === 0, complete: finished && failed === 0 && notRun === 0 }
+  // "ok" says that nothing failed, "complete" that nothing is missing either. What did not run is never called good. "leftOut"
+  // are those that belong into this run and are missing all the same.
+  const summary = { ...meta, passed: count('pass'), failed, waiting: count('waiting'), notRun, leftOut: results.filter((r) => r.status === 'skipped' && !r.apart).length, finished, ok: finished && failed === 0, complete: finished && failed === 0 && notRun === 0 }
   const verdict = !finished ? 'This run has not finished. What stands below is as far as it came.' : failed ? `${failed} check${failed === 1 ? '' : 's'} failed.` : notRun ? `Nothing failed, but ${notRun} check${notRun === 1 ? ' was' : 's were'} not run here. This is not a full verdict.` : 'Every check that can run has run, and nothing failed.'
   fs.writeFileSync(path.join(dir, 'report.json'), JSON.stringify({ summary, results }, null, 2))
   const rows = results.map((r) => `

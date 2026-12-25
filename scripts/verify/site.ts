@@ -7,30 +7,47 @@ import sharp from 'sharp'
 import { AI_AGENTS } from '../../src/lib/aiAgents'
 import { DEFAULT_BANNED, findBanned } from '../../src/lib/bannedVocabulary'
 import { backCloses, menuByKeys, noJump } from './keys'
-import { check, openChromium, sleep, until } from './lib'
+import { provenanceProblems, type MediaLike } from '../../src/lib/mediaRules'
+import { check, closeWithCheck, openChromium, sleep, until, type Say } from './lib'
 import { reading } from './reading'
 
 export const WIDTHS = [360, 390, 414, 768, 1024, 1440]
 const JS_BUDGET = 170 * 1024
-type Page = { path: string; status: number; html: string; title: string; description: string; canonical: string; ogImage: string; h1: number; links: string[]; jsonld: unknown[]; noindex: boolean }
+/** The day this site was begun. Nothing on it can be older. */
+const BEGUN = Date.parse('2026-12-02')
+type Page = { path: string; status: number; headers: Headers; html: string; title: string; description: string; canonical: string; ogImage: string; h1: number; links: string[]; files: string[]; jsonld: unknown[]; noindex: boolean }
+
+/** Whether a page tells search engines to stay away, for all of them or for Google and Bing by name. "none" says the same as "noindex". */
+const turnsAway = (html: string) => [...html.matchAll(/<meta name="(?:robots|googlebot|bingbot)" content="([^"]*)"/gi)].some((m) => /noindex|(?<![\w:-])none\b/i.test(m[1]))
+/** Where a link on a page leads on this site: written from the root or in full. Anywhere else gives nothing. */
+const onSite = (href: string, base: string, site: string) => {
+  const to = href.replace(/&amp;/g, '&').replace(/[?#].*$/, '')
+  const path = [site, base].map((s) => (to === s ? '/' : to.startsWith(s + '/') ? to.slice(s.length) : '')).find(Boolean) ?? to
+  return /^\/(?!\/)/.test(path) ? path.replace(/(?<=.)\/$/, '') : null
+}
+const isFile = (path: string) => /\.[a-z0-9]{2,5}$/i.test(path)
+/** The file of the media library behind an address on a page, whether it is loaded directly or made smaller by the image service. */
+const libraryFile = (address: string, base: string) => {
+  const at = new URL(address.replace(/&amp;/g, '&').replace(/&#x27;/g, "'"), base), source = at.pathname === '/_next/image' ? new URL(at.searchParams.get('url') ?? '/', base) : at
+  return source.pathname.startsWith('/api/media/file/') ? { name: decodeURIComponent(source.pathname.split('/').pop()!), path: source.pathname + source.search } : null
+}
 
 const attr = (html: string, re: RegExp) => (html.match(re)?.[1] ?? '').replace(/&amp;/g, '&')
 const text = (html: string) => html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/g, ' ').replace(/\s+/g, ' ')
 
-async function get(base: string, path: string): Promise<Page> {
+async function get(base: string, path: string, site = base): Promise<Page> {
   const res = await fetch(base + path, { redirect: 'manual' })
   const html = res.status === 200 ? await res.text() : ''
   const jsonld: unknown[] = []
   for (const m of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
     try { const v = JSON.parse(m[1]); jsonld.push(...(Array.isArray(v) ? v : [v])) } catch { jsonld.push({ '@invalid': m[1].slice(0, 80) }) }
   }
+  const links = [...new Set([...html.matchAll(/<a\s[^>]*?href="([^"]*)"/g)].map((m) => onSite(m[1], base, site)).filter((l): l is string => l !== null))]
   return {
-    path, status: res.status, html,
+    path, status: res.status, headers: res.headers, html, links: links.filter((l) => !isFile(l)), files: links.filter(isFile),
     title: attr(html, /<title>([^<]*)<\/title>/), description: attr(html, /<meta name="description" content="([^"]*)"/),
     canonical: attr(html, /<link rel="canonical" href="([^"]*)"/), ogImage: attr(html, /<meta property="og:image" content="([^"]*)"/),
-    h1: (html.match(/<h1[\s>]/g) ?? []).length, noindex: /<meta name="robots" content="[^"]*noindex/.test(html),
-    links: [...new Set([...html.matchAll(/<a [^>]*href="(\/[^"#?]*)/g)].map((m) => m[1].replace(/\/$/, '') || '/'))],
-    jsonld,
+    h1: (html.match(/<h1[\s>]/g) ?? []).length, noindex: turnsAway(html), jsonld,
   }
 }
 
@@ -39,48 +56,77 @@ async function get(base: string, path: string): Promise<Page> {
  * Throttling is applied for real (slow 4G, 4x slower processor). Lighthouse's default instead loads the page
  * unthrottled and estimates; that estimate is reported beside the measurement whenever it disagrees.
  */
-export async function lighthouseBudgets(base: string, paths: string[], fail: (m: string) => void, note: (m: string) => void) {
-    const { default: lighthouse } = await import('lighthouse')
-    const { launch } = await import('chrome-launcher')
-    const chrome = await launch({ chromePath: chromium.executablePath(), chromeFlags: ['--headless=new', '--no-sandbox', '--disable-gpu'] })
-    const median = (a: number[]) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)]
-    const budgets = { performance: 90, accessibility: 95, 'best-practices': 95, seo: 100 } as const
-    try {
-      for (const path of paths) {
-        const runs: { scores: Record<string, number>; lcp: number; cls: number; tbt: number }[] = []
-        for (let i = 0; i < 3; i++) {
-          // The slow phone and slow network are really applied while the page loads, rather than estimated afterwards.
-          const r = await lighthouse(base + path, { port: chrome.port, output: 'json', logLevel: 'silent', onlyCategories: Object.keys(budgets), throttlingMethod: 'devtools' })
-          const l = r!.lhr
-          runs.push({ scores: Object.fromEntries(Object.keys(budgets).map((k) => [k, Math.round((l.categories[k].score ?? 0) * 100)])), lcp: l.audits['largest-contentful-paint'].numericValue ?? 0, cls: l.audits['cumulative-layout-shift'].numericValue ?? 0, tbt: l.audits['total-blocking-time'].numericValue ?? 0 })
-        }
-        const m = { ...Object.fromEntries(Object.keys(budgets).map((k) => [k, median(runs.map((r) => r.scores[k]))])), lcp: median(runs.map((r) => r.lcp)), cls: median(runs.map((r) => r.cls)), tbt: median(runs.map((r) => r.tbt)) } as Record<string, number>
-        const est = await lighthouse(base + path, { port: chrome.port, output: 'json', logLevel: 'silent', onlyCategories: ['performance'] })
-        const estimate = est!.lhr.audits['largest-contentful-paint'].numericValue ?? 0
-        if (estimate > 2500) note(`${path}: Lighthouse's own estimate of LCP (its default method, modelled from an unthrottled load over this machine's HTTP/1.1) is ${(estimate / 1000).toFixed(2)}s, over 2.5s. With throttling really applied it is ${(m.lcp / 1000).toFixed(2)}s. To be settled on a real phone against the hosted site.`)
-        note(`${path}: performance ${m.performance}, accessibility ${m.accessibility}, best practices ${m['best-practices']}, SEO ${m.seo}, LCP ${(m.lcp / 1000).toFixed(2)}s, CLS ${m.cls.toFixed(3)}, blocking time ${Math.round(m.tbt)}ms`)
-        for (const [k, min] of Object.entries(budgets)) {
-          // Lighthouse marks down plain-http test servers and noindex on localhost; neither applies to the deployed site.
-          if (m[k] < min) fail(`${path}: ${k} scored ${m[k]}, below ${min}`)
-        }
-        if (m.lcp > 2500) fail(`${path}: LCP ${(m.lcp / 1000).toFixed(2)}s is over 2.5s`)
-        if (m.cls > 0.1) fail(`${path}: CLS ${m.cls.toFixed(3)} is over 0.1`)
-      }
-    } finally { await chrome.kill() }
+export async function lighthouseBudgets(base: string, paths: string[], { fail, note, stopped }: Pick<Say, 'fail' | 'note' | 'stopped'>, enough = () => false) {
+  const { default: lighthouse } = await import('lighthouse')
+  const { launch } = await import('chrome-launcher')
+  const chrome = await launch({ chromePath: chromium.executablePath(), chromeFlags: ['--headless=new', '--no-sandbox', '--disable-gpu'] })
+  closeWithCheck({ close: () => chrome.kill() })
+  const left = [...paths]
+  const median = (a: number[]) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)]
+  const budgets = { performance: 90, accessibility: 95, 'best-practices': 95, seo: 100 } as const
+  for (const path of paths) {
+    if (stopped() || enough()) break
+    left.shift()
+    const runs: { scores: Record<string, number>; lcp: number; cls: number; tbt: number }[] = []
+    for (let i = 0; i < 3; i++) {
+      // The slow phone and slow network are really applied while the page loads, rather than estimated afterwards.
+      const r = await lighthouse(base + path, { port: chrome.port, output: 'json', logLevel: 'silent', onlyCategories: Object.keys(budgets), throttlingMethod: 'devtools' })
+      const l = r!.lhr
+      runs.push({ scores: Object.fromEntries(Object.keys(budgets).map((k) => [k, Math.round((l.categories[k].score ?? 0) * 100)])), lcp: l.audits['largest-contentful-paint'].numericValue ?? 0, cls: l.audits['cumulative-layout-shift'].numericValue ?? 0, tbt: l.audits['total-blocking-time'].numericValue ?? 0 })
+    }
+    const m = { ...Object.fromEntries(Object.keys(budgets).map((k) => [k, median(runs.map((r) => r.scores[k]))])), lcp: median(runs.map((r) => r.lcp)), cls: median(runs.map((r) => r.cls)), tbt: median(runs.map((r) => r.tbt)) } as Record<string, number>
+    const est = await lighthouse(base + path, { port: chrome.port, output: 'json', logLevel: 'silent', onlyCategories: ['performance'] })
+    const estimate = est!.lhr.audits['largest-contentful-paint'].numericValue ?? 0
+    if (estimate > 2500) note(`${path}: Lighthouse's own estimate of LCP (its default method, modelled from an unthrottled load over this machine's HTTP/1.1) is ${(estimate / 1000).toFixed(2)}s, over 2.5s. With throttling really applied it is ${(m.lcp / 1000).toFixed(2)}s. To be settled on a real phone against the hosted site.`)
+    note(`${path}: performance ${m.performance}, accessibility ${m.accessibility}, best practices ${m['best-practices']}, SEO ${m.seo}, LCP ${(m.lcp / 1000).toFixed(2)}s, CLS ${m.cls.toFixed(3)}, blocking time ${Math.round(m.tbt)}ms`)
+    for (const [k, min] of Object.entries(budgets)) {
+      // Lighthouse marks down plain-http test servers and noindex on localhost; neither applies to the deployed site.
+      if (m[k] < min) fail(`${path}: ${k} scored ${m[k]}, below ${min}`)
+    }
+    if (m.lcp > 2500) fail(`${path}: LCP ${(m.lcp / 1000).toFixed(2)}s is over 2.5s`)
+    if (m.cls > 0.1) fail(`${path}: CLS ${m.cls.toFixed(3)} is over 0.1`)
+  }
+  return left
+}
+
+/** Of a large site a few pages of every kind: /shop/a-ring is one of the pages of the Boutique. Those right beneath the home page are all of a kind of their own. */
+export function ofEachKind(paths: string[], n: number) {
+  const seen = new Map<string, number>()
+  return paths.filter((p) => {
+    const kind = p.split('/').length > 2 ? p.split('/')[1] : null
+    if (kind === null) return true
+    seen.set(kind, (seen.get(kind) ?? 0) + 1)
+    return seen.get(kind)! <= n
+  })
 }
 
 /** Follows every internal link from the home page. */
-export async function crawl(base: string) {
+export async function crawl(base: string, site = base, stopped = () => false) {
   const pages = new Map<string, Page>()
   const queue = ['/']
-  while (queue.length && pages.size < 3000) {
+  while (queue.length && pages.size < 3000 && !stopped()) {
     const path = queue.shift()!
     if (pages.has(path)) continue
-    const p = await get(base, path)
+    const p = await get(base, path, site)
     pages.set(path, p)
-    for (const l of p.links) if (!pages.has(l) && !queue.includes(l) && !l.startsWith('/api') && !l.startsWith('/admin') && l !== '/page-not-found' && !/\.[a-z0-9]{2,5}$/.test(l)) queue.push(l)
+    for (const l of p.links) if (!pages.has(l) && !queue.includes(l) && !l.startsWith('/api') && !l.startsWith('/admin') && l !== '/page-not-found') queue.push(l)
   }
   return pages
+}
+
+/** What a public page may load: nothing from outside the site. Written out here a second time on purpose, so that it cannot be loosened in passing. */
+const POLICY = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; frame-src 'none'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'"
+
+/**
+ * The settings that are secrets, by their names in .env.example. Those of a developer's machine are not among them: no site
+ * ever has them. The key for Bing is not one either: it lies on the site for everybody to read, which is how it works.
+ */
+export const secretNames = () => fs.readFileSync('.env.example', 'utf8').split('\n').flatMap((l) => l.match(/^(\w*(?:SECRET|TOKEN|PASS|KEY|DATABASE_URL)\w*)=/)?.[1] ?? []).filter((n) => !/^(TEST|VERIFY)_|^INDEXNOW_KEY$/.test(n))
+
+/** Every list and every setting the site has, from the file that is made of the configuration: a new one is asked for without anybody remembering it. */
+export function doors(types = fs.readFileSync('src/payload-types.ts', 'utf8')) {
+  const names = (block: string) => [...(types.match(new RegExp(`\n  ${block}: \\{\n([\\s\\S]*?)\n  \\};`))?.[1] ?? '').matchAll(/^ {4}'?([\w-]+)'?:/gm)].map((m) => m[1])
+  return { lists: names('collections'), settings: names('globals') }
 }
 
 const sitemapPaths = async (base: string, site: string) =>
@@ -89,8 +135,8 @@ const sitemapPaths = async (base: string, site: string) =>
 export async function siteChecks(base: string, site: string, opts: { admin?: { email: string; password: string }; build?: { dir: string; secrets: Record<string, string> } }) {
   let pages = new Map<string, Page>()
 
-  await check('crawl', 'Crawl: every internal link from the home page', async ({ fail, note }) => {
-    pages = await crawl(base)
+  await check('crawl', 'Crawl: every internal link from the home page', async ({ fail, note, stopped }) => {
+    pages = await crawl(base, site, stopped)
     const inSitemap = new Set(await sitemapPaths(base, site))
     const titles = new Map<string, string>(), descriptions = new Map<string, string>()
     let noImage = 0
@@ -110,7 +156,12 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       if (!p.ogImage) noImage++
     }
     for (const s of inSitemap) if (!pages.has(s)) fail(`${s} is in the sitemap but nothing links to it (orphan)`)
+    const files = new Map([...pages.values()].flatMap((p) => p.files.map((f) => [f, p.path] as const)))
+    for (const [file, from] of files) { const r = await fetch(base + file, { redirect: 'manual' }); await r.body?.cancel(); if (r.status !== 200) fail(`${from} links to the file ${file}, which returned ${r.status}`) }
+    const map = await (await fetch(base + '/sitemap.xml')).text()
+    for (const [, day] of map.matchAll(/<lastmod>([^<]*)<\/lastmod>/g)) if (!(Date.parse(day) >= BEGUN && Date.parse(day) < Date.now() + 86_400_000)) { fail(`The sitemap says that a page was last changed on “${day}”, which cannot be`); break }
     note(`${pages.size} pages crawled: ${[...pages.keys()].join(', ')}`)
+    if (files.size) note(`${files.size} linked files opened: ${[...files.keys()].slice(0, 12).join(', ')}${files.size > 12 ? ' and more' : ''}`)
     note(`${inSitemap.size} addresses in the sitemap`)
     if (noImage) fail(`${noImage} page(s) have no sharing image`)
   })
@@ -162,6 +213,14 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       if (!/<meta name="twitter:image"/.test(p.html)) fail(`${p.path} has no twitter:image`)
       if (!/max-image-preview:large/.test(p.html)) fail(`${p.path} does not allow large image previews in search results`)
     }
+    // Every page's own picture is opened once. The one of the home page is looked at more closely below.
+    const pictures = new Map([...pages.values()].filter((p) => p.status === 200 && p.ogImage).map((p) => [p.ogImage, p.path]))
+    for (const [picture, path] of pictures) {
+      const r = await fetch(picture.replace(site, base)).catch(() => null)
+      await r?.body?.cancel()
+      if (!r?.ok || !(r.headers.get('content-type') ?? '').startsWith('image/')) fail(`The sharing image of ${path} does not load (${r?.status ?? 'no answer'})`)
+    }
+    note(`${pictures.size} sharing image${pictures.size === 1 ? '' : 's'} opened, for ${pages.size} pages.`)
     const img = pages.get('/')?.ogImage
     if (img) {
       const r = await fetch(img.replace(site, base)); const buf = Buffer.from(await r.arrayBuffer())
@@ -181,7 +240,7 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
     if (!org?.foundingDate) fail('Organization data has no founding date')
   })
 
-  await check('crawlers', 'Read as each crawler: Google, Bing and every AI agent gets every page, complete, without JavaScript', async ({ fail, note }) => {
+  await check('crawlers', 'Read as each crawler: Google, Bing and every AI agent gets every page, complete, without JavaScript', async ({ fail, note, stopped }) => {
     const robots = await (await fetch(base + '/robots.txt')).text()
     const groups = robots.split(/\n\s*\n/).map((g) => g.trim())
     /** What robots.txt tells this agent about this path: the longest matching rule wins, as crawlers apply it. */
@@ -193,14 +252,15 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
     }
     const words = (html: string) => text(html.slice(html.indexOf('<main'), html.indexOf('</main>'))).trim().split(/\s+/).length
     const paths = [...pages.values()].filter((p) => p.status === 200 && !p.noindex).map((p) => p.path)
+    // A page may ask not to be listed. If the home page does, the whole site is on its way out of every search.
+    if (!paths.includes('/')) fail('The home page tells search engines to stay away')
     const asBrowser = new Map(paths.map((p) => [p, words(pages.get(p)!.html)]))
     const agents = [...AI_AGENTS.map((a) => a.agent), 'Slurp', 'YandexBot', 'facebookexternalhit', 'Twitterbot', 'LinkedInBot', 'WhatsApp']
     // On a large site Google, Bing and ChatGPT read every page, and the others three of every kind.
-    const kinds = new Map<string, string[]>()
-    for (const p of paths) { const kind = p.split('/').length > 2 ? p.split('/')[1] : ''; kinds.set(kind, [...(kinds.get(kind) ?? []), p]) }
-    const some = paths.length > 40 ? [...kinds].flatMap(([kind, of]) => (kind ? of.slice(0, 3) : of)) : paths
+    const some = paths.length > 40 ? ofEachKind(paths, 3) : paths
     let reads = 0
     for (const agent of agents) {
+      if (stopped()) return
       const ua = `Mozilla/5.0 (compatible; ${agent}/1.0)`
       for (const path of ['Googlebot', 'Bingbot', 'OAI-SearchBot'].includes(agent) ? paths : some) {
         if (!permitted(agent, path)) { fail(`robots.txt turns ${agent} away from ${path}`); continue }
@@ -209,7 +269,7 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
         if (r.status !== 200) { fail(`${agent} gets ${r.status} for ${path}`); continue }
         if (/noindex|none/i.test(r.headers.get('x-robots-tag') ?? '')) fail(`${path} tells ${agent} not to index it (header)`)
         const html = await r.text()
-        if (/<meta name="robots" content="[^"]*noindex/i.test(html)) fail(`${path} tells ${agent} not to index it (meta tag)`)
+        if (turnsAway(html)) fail(`${path} tells ${agent} not to index it (meta tag)`)
         if ((html.match(/<h1[\s>]/g) ?? []).length !== 1) fail(`${agent} does not get a heading on ${path}`)
         const n = words(html)
         if (n < 8) fail(`${agent} gets almost no text on ${path} (${n} words)`)
@@ -260,7 +320,7 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       const main = p.html.slice(p.html.indexOf('<main'), p.html.indexOf('</main>'))
       for (const m of p.html.replace(main, () => main.replace(/<a\s[^>]*>/g, '')).matchAll(/(?:src|href)="(https?:\/\/[^"]+)"/g)) {
         const u = m[1]
-        if (!u.startsWith(site) && !u.startsWith(base) && !/^https:\/\/(wa\.me|www\.google\.com\/maps|maps\.app\.goo\.gl)\//.test(u)) fail(`${p.path} loads or links ${u}, which is not on the allowlist`)
+        if (!u.startsWith(site) && !u.startsWith(base) && !/^https:\/\/(wa\.me|www\.google\.com\/maps|maps\.google\.com|maps\.app\.goo\.gl)\//.test(u)) fail(`${p.path} loads or links ${u}, which is not on the allowlist`)
       }
     }
     const walk = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${dir}/${e.name}`) : [`${dir}/${e.name}`]))
@@ -272,14 +332,43 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
     note(`${pages.size} pages and ${files} source files scanned for: ${banned.join(', ')}.`)
   })
 
+  await check('media-rules', 'Every photograph and film on the site has words for those who cannot see it, a known origin, and opens', async ({ fail, note, wait }) => {
+    const shown = new Map<string, { path: string; page: string }>()
+    for (const p of pages.values()) for (const [tag, kind] of p.html.matchAll(/<(img|video)\b[^>]*>/g)) {
+      const files = [...tag.matchAll(/\s(?:src|poster)="([^"]*)"/g)].flatMap((m) => libraryFile(m[1], base) ?? [])
+      for (const f of files) if (!shown.has(f.name)) shown.set(f.name, { path: f.path, page: p.path })
+      if (files.length && !(kind === 'img' ? /\salt="[^"]*\S[^"]*"/ : /\saria-label="[^"]*\S[^"]*"/).test(tag)) fail(`${p.path}: a ${kind === 'img' ? 'photograph' : 'film'} (${files[0].name}) has no words for those who cannot see it`)
+    }
+    if (!shown.size) return wait('No page shows a photograph or film yet.')
+    // One byte is enough to know that a file is there. A film is not fetched whole for that.
+    for (const [name, { path, page }] of shown) { const r = await fetch(base + path, { headers: { range: 'bytes=0-0' } }); await r.body?.cancel(); if (!r.ok) fail(`${page} shows ${name}, which does not open (${r.status})`) }
+    if (!opts.admin) return note(`${shown.size} photographs and films on ${pages.size} pages have their words, and open. Their origin is known only inside the admin, and was not looked at.`)
+    const { token } = (await (await fetch(base + '/api/users/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(opts.admin) })).json()) as { token?: string }
+    // The rule itself is asked, not the mark “ready”: that one was worked out when the file was last saved.
+    const library = new Map(((await (await fetch(base + '/api/media?limit=0&depth=0', { headers: { authorization: `JWT ${token}` } })).json()) as { docs: (MediaLike & { filename: string })[] }).docs.map((m) => [m.filename, m]))
+    for (const [name, { page }] of shown) { const m = library.get(name); if (!m) fail(`${page} shows ${name}, which is not in the library`); else for (const why of provenanceProblems(m)) fail(`${page} shows ${name}: ${why}`) }
+    note(`${shown.size} photographs and films on ${pages.size} pages: each has its words, a complete origin, and opens.`)
+  })
+
+  await check('sharing-photo', 'The card that stands for the house in a message carries a real photograph', async ({ note, wait }) => {
+    // The upper right of the card holds no words. Without a photograph it is one flat colour.
+    const card = await fetch(base + '/share.png'), { channels } = await sharp(Buffer.from(await card.arrayBuffer())).extract({ left: 700, top: 40, width: 460, height: 340 }).removeAlpha().stats()
+    if (channels.every((c) => c.stdev < 1)) return wait('Until the owner uploads a photograph for it, the card shows the logo and the name on the ground of the house.')
+    note('The card shows a photograph behind the name.')
+  })
+
   await check('security', 'Security: headers, doors closed to strangers, no secrets shipped', async ({ fail, note }) => {
-    const h = (await fetch(base + '/')).headers
-    for (const k of ['content-security-policy', 'strict-transport-security', 'x-content-type-options', 'referrer-policy', 'x-frame-options', 'permissions-policy']) if (!h.get(k)) fail(`The home page is missing the ${k} header`)
-    if (h.get('x-powered-by')) fail('The server announces what it runs on (x-powered-by)')
-    const csp = h.get('content-security-policy') ?? ''
-    for (const want of ["default-src 'self'", "frame-src 'none'", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'self'"]) if (!csp.includes(want)) fail(`The security policy does not say ${want}`)
-    if (/https?:|\*/.test(csp)) fail(`The security policy lets something in from outside the site: ${csp}`)
-    if (!(Number((h.get('strict-transport-security') ?? '').match(/max-age=(\d+)/)?.[1]) >= 86400)) fail('Browsers are not told to use https for at least a day')
+    // Every page carries the headers, not only the first one. A page that is not there is a page as well.
+    const all = [...pages.values()].filter((p) => p.status === 200).concat({ ...(await get(base, '/no-such-page-here')), path: '/no-such-page-here' })
+    if (!all.some((p) => p.path === '/')) all.unshift(await get(base, '/'))
+    for (const { path, headers: h } of all) {
+      const where = path === '/' ? 'The home page' : path
+      for (const k of ['content-security-policy', 'strict-transport-security', 'x-content-type-options', 'referrer-policy', 'x-frame-options', 'permissions-policy']) if (!h.get(k)) fail(`${where} is missing the ${k} header`)
+      if (h.get('x-powered-by')) fail(`The server announces what it runs on (x-powered-by), on ${path}`)
+      const csp = h.get('content-security-policy') ?? ''
+      if (csp && csp !== POLICY) fail(`${where}: the security policy is not the one that was decided on${/https?:|\*/.test(csp) ? ', and lets something in from outside the site' : ''}: ${csp}`)
+      if (h.get('strict-transport-security') && !(Number(h.get('strict-transport-security')!.match(/max-age=(\d+)/)?.[1]) >= 86400)) fail(`${where} does not tell browsers to use https for at least a day`)
+    }
     const adminHeaders = (await fetch(base + '/admin')).headers
     if (!/noindex/.test(adminHeaders.get('x-robots-tag') ?? '')) fail('/admin is not marked noindex')
     for (const want of ["frame-ancestors 'self'", "base-uri 'self'", "object-src 'none'"]) if (!(adminHeaders.get('content-security-policy') ?? '').includes(want)) fail(`The admin's security policy does not say ${want}`)
@@ -287,10 +376,16 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
     if (!/Disallow: \/admin/.test(robots)) fail('robots.txt does not close /admin')
     if (!robots.includes(`Sitemap: ${site}/sitemap.xml`)) fail('robots.txt does not name the sitemap')
 
-    // A stranger: may read nothing through the data interface, write nothing, start no timed work and make no account.
-    const send = (path: string, body: object) => fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
-    const shut = ['/api/enquiries', '/api/audit-log', '/api/users', '/api/documents', '/api/media', '/api/pieces', '/api/pages', '/api/bridal-stories', '/api/testimonials', '/api/redirects', '/api/globals/gold-rate', '/api/globals/site-settings', '/api/globals/facts', '/api/globals/home', '/api/payload-preferences/x']
-    for (const p of shut) { const r = await fetch(base + p); if (![401, 403, 404].includes(r.status) && !(p.includes('preferences') && /"message"/.test(await r.text()))) fail(`${p} answers a stranger with ${r.status}`) }
+    // A stranger: may read nothing through the data interface, change nothing, start no timed work and make no account. Every
+    // list and every setting is asked, with its earlier versions. The number belongs to no entry: whoever hears "not found"
+    // instead of "not allowed" has got past the door.
+    const { lists, settings } = doors()
+    if (lists.length < 20 || settings.length < 8) fail(`Only ${lists.length} lists and ${settings.length} settings were found to ask for`)
+    const send = (path: string, body: object, method = 'POST') => fetch(base + path, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    const read = [...lists, ...settings.map((g) => `globals/${g}`)].flatMap((n) => [`/api/${n}`, `/api/${n}/versions`])
+    for (const p of read) { const r = await fetch(base + p); if (![401, 403, 404].includes(r.status)) fail(`${p} answers a stranger with ${r.status}`) }
+    const change = [...lists.flatMap((n) => [['POST', `/api/${n}`], ...['PATCH', 'DELETE'].flatMap((m) => [[m, `/api/${n}/999999999`], [m, `/api/${n}?where[id][equals]=999999999`]])]), ...settings.map((g) => ['POST', `/api/globals/${g}`])]
+    for (const [method, p] of change) { const { status } = await send(p, {}, method); if (![401, 403].includes(status)) fail(`A stranger who sends ${method} to ${p} is not turned away but answered with ${status}`) }
     // The host calls these by the clock. A stranger has to hear "not allowed". "Not found" would mean that the host finds nothing there either.
     const timed = (JSON.parse(fs.readFileSync('vercel.json', 'utf8')) as { crons: { path: string }[] }).crons.map((c) => c.path)
     for (const p of timed) { const { status } = await fetch(base + p); if (status !== 401) fail(`${p}, which the host calls by the clock, answers a stranger with ${status} instead of 401${status === 404 ? ', so the host does not reach it either' : ''}`) }
@@ -304,15 +399,18 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
     if (opts.build) {
       const { dir, secrets } = opts.build
       // Every secret the site knows must be looked for. A new one in .env.example without a value to look for fails here.
-      const named = fs.readFileSync('.env.example', 'utf8').split('\n').flatMap((l) => l.match(/^(\w*(?:SECRET|TOKEN|PASS|DATABASE_URL)\w*)=/)?.[1] ?? [])
+      const named = secretNames()
       for (const n of named) if ((secrets[n] ?? '').length < 12) fail(`The build has no value for ${n}, so nobody would notice it in what is sent to browsers`)
       const walk = (d: string): string[] => (fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}/${e.name}`) : [`${d}/${e.name}`])) : [])
       const files = [...walk(`${dir}/static`), ...walk(`${dir}/server/app`).filter((f) => /\.(html|rsc|body|txt|xml)$/.test(f))]
       if (files.length < 20) fail(`Only ${files.length} files were found to look through`)
-      for (const [where, text] of [...files.map((f) => [f, fs.readFileSync(f, 'utf8')]), ...[...pages.values()].map((p) => [p.path, p.html])]) for (const [n, value] of Object.entries(secrets)) if (text.includes(value)) fail(`${where} contains ${n}`)
-      note(`${files.length} files and ${pages.size} pages that browsers receive were searched for ${named.length} secrets: ${named.join(', ')}.`)
-    }
-    note(`A stranger was refused at ${shut.length} addresses of the data interface and at ${timed.length} calls that only the host may make, and could write nothing.`)
+      // Beside the pages, what the site answers in words of its own.
+      const said = await Promise.all(['/health', '/llms.txt', '/robots.txt', '/sitemap.xml', '/journal/feed.xml', '/manifest.webmanifest'].map(async (p) => [p, await (await fetch(base + p)).text()]))
+      for (const [where, text] of [...files.map((f) => [f, fs.readFileSync(f, 'utf8')]), ...[...pages.values()].map((p) => [p.path, p.html]), ...said]) for (const [n, value] of Object.entries(secrets)) if (text.includes(value)) fail(`${where} contains ${n}`)
+      note(`${files.length} files, ${pages.size} pages and ${said.length} other answers that browsers receive were searched for ${named.length} secrets: ${named.join(', ')}.`)
+    } else note('Not looked for: the house’s secrets in what browsers receive. That needs their values, and is done before a version goes online.')
+    note(`The headers of ${all.length} pages were compared with the ones decided on.`)
+    note(`A stranger was refused ${read.length} times when reading and ${change.length} times when adding, changing or deleting: at ${lists.length} lists and ${settings.length} settings, with their earlier versions. The same at ${timed.length} calls that only the host may make.`)
   })
 
   const publicPaths = [...pages.values()].filter((p) => p.status === 200).map((p) => p.path)
@@ -338,7 +436,7 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
   for (const [name, type] of browsers) {
     await check(`e2e-${name.toLowerCase()}`, `${name}: every page at ${WIDTHS.join(', ')} px`, async ({ fail, note, skip }) => {
       if (!fs.existsSync(type.executablePath())) return skip(`${name} is not installed on this machine. It runs in CI.`)
-      const browser: Browser = name === 'Chromium' ? await openChromium() : await type.launch()
+      const browser: Browser = name === 'Chromium' ? await openChromium() : closeWithCheck(await type.launch())
       let n = 0
       for (const width of WIDTHS) {
         const ctx = await browser.newContext({ viewport: { width, height: 800 }, hasTouch: width < 1024, isMobile: name === 'Chromium' && width < 768 })
@@ -466,8 +564,13 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
     note(`${n} axe runs with no violations allowed.`)
   })
 
-  await check('performance', 'Performance: Lighthouse, mobile, three runs per page, median', async ({ fail, note }) => {
-    await lighthouseBudgets(base, publicPaths, fail, note)
+  await check('performance', 'Performance: Lighthouse, mobile, three runs per page, median', async (c) => {
+    const { note } = c
+    // One page takes up to a hundred seconds. Of a large site one of every kind comes first, and then as many as ten minutes allow.
+    const first = publicPaths.length > 12 ? ofEachKind(publicPaths, 1) : publicPaths, rest = publicPaths.filter((p) => !first.includes(p)), end = Date.now() + 10 * 60_000
+    await lighthouseBudgets(base, first, c)
+    const left = rest.length ? await lighthouseBudgets(base, rest, c, () => Date.now() > end) : []
+    if (left.length) note(`Not measured, for want of time: ${left.length} of ${publicPaths.length} pages, among them ${left.slice(0, 5).join(', ')}. At least one page of every kind was.`)
     note('INP needs real interaction and is measured in the field after launch; total blocking time is its lab stand-in here.')
   })
 

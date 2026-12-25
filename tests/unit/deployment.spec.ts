@@ -39,7 +39,8 @@ describe('.env.example', () => {
   it('lists every setting the code reads, and no other', () => {
     const files = ['src', 'scripts'].flatMap((d) => (readdirSync(d, { recursive: true }) as string[]).filter((f) => /\.(ts|tsx|mts)$/.test(f)).map((f) => path.join(d, f))).concat('next.config.ts', 'vitest.setup.ts')
     // Set by the machine, the host or the tools themselves; nobody types them.
-    const given = /^(CI|NODE_ENV|NEXT_RUNTIME|GITHUB_STEP_SUMMARY|HOUSE_NUMBERS|VERCEL(_\w+)?)$/
+    // The key for previews is given as well, and named all the same: it is a secret, and the checks look for every secret that is named there.
+    const given = /^(CI|NODE_ENV|NEXT_RUNTIME|GITHUB_STEP_SUMMARY|HOUSE_NUMBERS|VERCEL(?!_AUTOMATION_BYPASS_SECRET$)(_\w+)?)$/
     const read = new Set(files.flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/(?:process\.env|settings|env)\.([A-Z][A-Z_0-9]+)\b/g)].map((m) => m[1])).filter((n) => !given.test(n)))
     const listed = [...readFileSync('.env.example', 'utf8').matchAll(/^#? ?([A-Z][A-Z_0-9]+)=/gm)].map((m) => m[1])
     expect(listed.sort()).toEqual([...read].sort())
