@@ -1,16 +1,21 @@
 /**
- * The first half of "pnpm build:deploy", which the host runs for every deployment: it makes sure that this is the right
- * database, and then brings its tables up to date. Nothing is changed when it stops.
+ * The first half of "pnpm build:deploy", which the host runs for every deployment (vercel.json says so): it makes sure that
+ * the settings are there and that this is the right database, and then brings its tables up to date. Nothing is changed
+ * when it stops, and the site that is running stays.
  */
 import 'dotenv/config'
 import { spawnSync } from 'node:child_process'
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import pg from 'pg'
+import { notReady, worthKnowing } from '../src/lib/deployment'
 import { refusal } from '../src/lib/liveDatabase'
 
 const MARK = 'live'
 const stop = (why: string): never => { console.error(why); process.exit(1) }
-const connectionString = process.env.DATABASE_URL || stop('DATABASE_URL is not set.')
+const gaps = notReady(process.env, { running: process.versions.node, pinned: readFileSync('.nvmrc', 'utf8') })
+if (gaps.length) stop(`This deployment is not ready:\n${gaps.map((g) => `- ${g}`).join('\n')}`)
+for (const line of worthKnowing(process.env)) console.warn(`Note: ${line}`)
+const connectionString = process.env.DATABASE_URL!
 const stage = process.env.VERCEL_ENV
 
 async function ask<T>(fn: (c: pg.Client) => Promise<T>): Promise<T> {

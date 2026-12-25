@@ -15,6 +15,10 @@ Every setting is listed in `.env.example`. Secrets are typed into the host's set
 | `CRON_SECRET` | Scheduled publishing and the daily gold rate do not run. |
 | `SMTP_…` | The site sends no mail. Enquiries are still stored in the admin. |
 | `INDEXNOW_KEY` | Bing hears of changes later. |
+| `BEHIND_CLOUDFLARE` | Right as long as the domain does not run through Cloudflare's proxy. Once it does, set it to `yes`: otherwise all visitors look like a few, and the limit on requests refuses real ones. Take it away when the proxy is switched off, because then anybody could invent an address. |
+| `DATABASE_POOL_MAX` | Five connections for each running copy of the site. Lower it when the database says it has too many. |
+
+The live site refuses to be deployed without the first five, and names every one that is missing. `vercel.json` tells the host which command to run (`pnpm build:deploy`); do not type another build command into the host's settings.
 
 ## The first deployment
 
@@ -61,10 +65,47 @@ It never changes what that person may do.
 
 ## When something breaks
 
-- **`/health`** answers 200 when the site can do its work and 503 when it cannot: the database does not answer, or the host has stopped making its timed calls for a day. Let a service outside look at it every five minutes and tell a person. The host cannot report that it is down itself.
+- **`/health`** answers 200 when the site can do its work and 503 when it cannot: the database does not answer, the host has made no timed call for a day or never made one, or something that was planned has waited for an hour past its time. Let a service outside look at it every five minutes and tell a person. The host cannot report that it is down itself.
 - **The first screen of the admin** shows the owner the faults the site noted, how often each came and on which page, without anything a visitor typed. The last figure of a fault's kind is the number to look for in the host's log. It also shows plans that did not happen and requests whose mail did not go out.
 - **The database is gone:** pages that were built stay. All others say that the fault is ours and give the numbers of the boutiques. A request that cannot be stored is not thanked for. When the database is back the site recovers without a restart.
 - Nothing is saved without its line in the audit log. When the log cannot be written, the person is told that nothing was saved.
+
+## Back to the version before
+
+When a deployment has broken something, go back first and look for the reason afterwards.
+
+1. On the host's project page, on the tile of the live deployment: **Instant Rollback**, choose the last good one, confirm. It takes a few seconds.
+2. Look at `/health`, the home page and a piece.
+3. The database is not turned back. Texts and photographs that were changed since stay changed. Settings of the host stay those of the older deployment.
+4. New versions do not go live by themselves any more. When the repair is deployed and looked at, press **Manage** on the same tile and choose it.
+
+This works because a new version only ever *adds* to the tables. What is no longer used is taken out of the tables one version later, when nobody will go back any more. A migration that removes or renames something in use has to wait for that.
+
+## Backups
+
+The database host makes one every day on its paid plan. Make one yourself before every deployment that changes tables and before the move, on a machine that has the live address:
+
+```bash
+pg_dump --format=custom --no-owner --no-privileges "$DATABASE_URL" --file kirthi-backup.dump
+```
+
+The file holds the names and phone numbers of customers. Keep it where the house keeps such papers, never in this repository, and delete it when it is no longer needed. `pg_dump` has to be at least as new as the database. Photographs and film are not in it: they lie in the host's storage, and nothing there is thrown away except by deleting it in the admin.
+
+**Bringing a backup back.** Never over the live database, always into a new, empty one beside it:
+
+```bash
+pg_restore --no-owner --no-privileges --exit-on-error --dbname "$NEW_ADDRESS" kirthi-backup.dump
+```
+
+Then give the new address to the live site as `DATABASE_URL` and deploy. The old database stays untouched until everybody is content.
+
+**A copy for a preview** carries the mark of the live database, so a preview refuses it. Say that it is a copy, and take the customers out of it:
+
+```bash
+psql "$COPY" -c "COMMENT ON TABLE payload_migrations IS NULL" -c "DELETE FROM enquiries" -c "DELETE FROM payload_jobs"
+```
+
+Rehearsed on 25 December 2026 with a small database: backup, restore into a second one, the same content on both sides, the preview refused until the mark was taken off. To be repeated with the real one before launch.
 
 ## Safe connections (HSTS)
 

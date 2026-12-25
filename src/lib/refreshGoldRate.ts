@@ -11,7 +11,8 @@ export async function refreshGoldRate(payload: Payload, fetcher: typeof fetch = 
   // A page built while the rate was good must not go on showing its price.
   if (rate.rate22 && !ratesToday(rate, now)) await refreshPrices()
   const w = warningAbout(rate, now)
-  const to = w && w.key !== rate.warned ? rate.warnTo || (await payload.findGlobal({ slug: 'site-settings', depth: 0 })).email : null
+  // Without a mail server nobody is told, so nothing is marked as told either: the warning goes out when there is one.
+  const to = w && w.key !== rate.warned && process.env.SMTP_HOST ? rate.warnTo || (await payload.findGlobal({ slug: 'site-settings', depth: 0 })).email : null
   if (w && to) {
     try {
       await payload.sendEmail({ to, subject: `Gold rate: ${w.title.charAt(0).toLowerCase()}${w.title.slice(1)}`, text: `${w.text}\n\nOpen the gold rate: ${(process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/$/, '')}/admin/globals/gold-rate` })

@@ -94,8 +94,10 @@ export default buildConfig({
   // Database hosts close idle connections. Unless somebody listens, that ends the whole server.
   onInit: (payload) => { (payload.db as unknown as { pool?: { on?: (event: 'error', heard: (e: { code?: string }) => void) => void } }).pool?.on?.('error', (e) => payload.logger.warn({ code: e.code }, 'The database closed a connection that was not in use.')) },
   // Email goes out only when a mail server is configured; without one, notifications are written to the log.
-  ...(process.env.SMTP_HOST ? { email: nodemailerAdapter({ defaultFromAddress: process.env.SMTP_FROM || 'website@kirthidiamonds.com', defaultFromName: 'Kirthi Diamond Jewellery website',
-    transportOptions: { host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT || 587), auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } } }) } : {}),
+  // The site does not ask the mail server for its health when it starts, because every visitor would wait for the answer. A
+  // server that is slow or gone is given up within seconds, and the mail is tried again later.
+  ...(process.env.SMTP_HOST ? { email: nodemailerAdapter({ skipVerify: true, defaultFromAddress: process.env.SMTP_FROM || 'website@kirthidiamonds.com', defaultFromName: 'Kirthi Diamond Jewellery website',
+    transportOptions: { host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT || 587), auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }, connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 20_000 } }) } : {}),
   plugins: [
     vercelBlobStorage({ ...storage, collections: { media: true } }),
     // Certificates and consent forms are kept under names that nobody can guess.

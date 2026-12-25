@@ -81,6 +81,29 @@ describe('the health address', () => {
     await payload.updateGlobal({ slug: 'gold-rate', data: { automatic: false, readAt: old } as never, context: { internal: true } })
     expect((await ask()).status).toBe(200)
   })
+  it('says when they have never come: a new site whose host was not given the secret', async () => {
+    const [first] = (await payload.find({ collection: 'payload-migrations', sort: 'createdAt', limit: 1 })).docs
+    const made = (createdAt: string) => payload.db.updateOne({ collection: 'payload-migrations', id: first.id, data: { createdAt } })
+    await payload.updateGlobal({ slug: 'gold-rate', data: { readAt: null } as never, context: { internal: true } })
+    try {
+      await made(new Date(Date.now() - 5 * 3600_000).toISOString())
+      expect((await ask()).status).toBe(200)
+      forget()
+      await made(new Date(Date.now() - 27 * 3600_000).toISOString())
+      expect(await ask()).toMatchObject({ status: 503, body: { timed: 'late' } })
+    } finally { await made(first.createdAt) }
+  })
+  it('says when a plan waits although its time has passed, also while the rate is kept by hand', async () => {
+    await payload.updateGlobal({ slug: 'gold-rate', data: { automatic: false } as never, context: { internal: true } })
+    const plan = (hours: number) => payload.db.create({ collection: 'payload-jobs', data: { taskSlug: 'schedulePublish', input: {}, processing: false, waitUntil: new Date(Date.now() - hours * 3600_000).toISOString() } })
+    try {
+      await plan(-3); await plan(0.2)
+      expect((await ask()).status).toBe(200)
+      forget()
+      await plan(2)
+      expect(await ask()).toMatchObject({ status: 503, body: { timed: 'late' } })
+    } finally { await payload.delete({ collection: 'payload-jobs' as never, where: { id: { exists: true } } }) }
+  })
   it('asks the database once in ten seconds, however often it is called', async () => {
     const asked = vi.spyOn(payload.db, 'findGlobal')
     await Promise.all([health(), health(), health()])

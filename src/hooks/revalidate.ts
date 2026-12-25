@@ -10,8 +10,9 @@ async function refresh(path = '/', type: 'page' | 'layout' = 'layout') {
   }
 }
 
-/** The pages on which a price follows the gold rate. */
-export const refreshPrices = () => refresh('/shop/[slug]', 'page')
+/** The pages on which a price follows the gold rate, named by their folder. A name without the group in brackets fits no page, and Next.js says nothing. */
+export const PRICED = '/(frontend)/shop/[slug]'
+export const refreshPrices = () => refresh(PRICED, 'page')
 
 export const revalidateOnChange: CollectionAfterChangeHook = async ({ doc, req }) => {
   // Saving a draft changes nothing a visitor can see, so nothing is refreshed. Anything else is published or taken down.

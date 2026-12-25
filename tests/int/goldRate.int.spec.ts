@@ -3,6 +3,7 @@ import { getPayload, type Payload } from 'payload'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import config from '@/payload.config'
 import { indiaDate } from '@/lib/goldRate'
+import { PRICED } from '@/hooks/revalidate'
 import { refreshGoldRate } from '@/lib/refreshGoldRate'
 
 const refreshed = vi.hoisted(() => vi.fn())
@@ -126,12 +127,14 @@ describe('what a reading sets off', () => {
   const start = async (data: Record<string, unknown> = {}) => {
     await payload.updateGlobal({ slug: 'gold-rate', data: { automatic: true, own18: false, rate22: 11600, rateDate: today0(), heldRate22: null, warned: null, problem: null, warnTo: 'rates@test.invalid', ...data } as never, context: { internal: true } })
     refreshed.mockClear()
+    vi.stubEnv('SMTP_HOST', 'mail.test')
   }
 
   it('refreshes the pages with prices when the rate changed, and no page at all when it did not', async () => {
     await start()
     await refreshGoldRate(payload, serve(pageWith('11,615')))
-    expect(refreshed.mock.calls).toEqual([['/shop/[slug]', 'page']])
+    expect(refreshed.mock.calls).toEqual([[PRICED, 'page']])
+    expect(fs.existsSync(`src/app${PRICED}/page.tsx`)).toBe(true)
     refreshed.mockClear()
     expect((await refreshGoldRate(payload, serve(pageWith('11,615')))).outcome).toBe('unchanged')
     expect(refreshed).not.toHaveBeenCalled()
@@ -145,6 +148,18 @@ describe('what a reading sets off', () => {
     await refreshGoldRate(payload, serve(pageWith('11,615')))
     await refreshGoldRate(payload, serve('gone', 500))
     expect(await count()).toBe(before + 1)
+  })
+  it('does not take a warning for told while there is no mail server, and sends it as soon as there is one', async () => {
+    await start()
+    vi.stubEnv('SMTP_HOST', '')
+    const mail = vi.spyOn(payload, 'sendEmail').mockResolvedValue(undefined as never)
+    await refreshGoldRate(payload, serve(pageWith('12,400')))
+    expect(mail).not.toHaveBeenCalled()
+    expect((await payload.findGlobal({ slug: 'gold-rate' })).warned).toBeFalsy()
+    vi.stubEnv('SMTP_HOST', 'mail.test')
+    await refreshGoldRate(payload, serve(pageWith('12,400')))
+    expect(mail).toHaveBeenCalledTimes(1)
+    mail.mockRestore()
   })
   it('tells the house once about a held reading, and again when another one is held', async () => {
     await start()
@@ -174,7 +189,7 @@ describe('what a reading sets off', () => {
     await refreshGoldRate(payload, serve('down', 503), new Date('2026-12-28T09:15:00+05:30'))
     expect(refreshed).not.toHaveBeenCalled()
     await refreshGoldRate(payload, serve('down', 503), new Date('2026-12-29T09:15:00+05:30'))
-    expect(refreshed).toHaveBeenCalledWith('/shop/[slug]', 'page')
+    expect(refreshed).toHaveBeenCalledWith(PRICED, 'page')
     expect(String(mail.mock.lastCall?.[0].subject)).toMatch(/not shown/)
     mail.mockRestore()
   })
