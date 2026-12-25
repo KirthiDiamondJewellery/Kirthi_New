@@ -11,8 +11,8 @@ type Id = number | string
 /** Every picture and film an entry shows or has shown before, with the still of each film and the original of each picture that was extended. */
 async function picturesOf(payload: Payload, collection: Told, id: Id): Promise<Media[]> {
   const { fields } = payload.collections[collection].config
-  const now = await payload.findByID({ collection, id, depth: 0, overrideAccess: true })
-  const { docs } = await payload.findVersions({ collection, where: { parent: { equals: id } }, depth: 0, limit: 0, pagination: false, overrideAccess: true })
+  const now = await payload.findByID({ collection, id, depth: 0, trash: true, overrideAccess: true })
+  const { docs } = await payload.findVersions({ collection, where: { parent: { equals: id } }, depth: 0, limit: 0, pagination: false, trash: true, overrideAccess: true })
   const read = async (ids: unknown[]) => (ids.length ? (await payload.find({ collection: 'media', where: { id: { in: [...new Set(ids)] } }, depth: 0, limit: 0, pagination: false, overrideAccess: true })).docs : [])
   const shown = await read([now, ...docs.map((v) => v.version)].flatMap((d) => collectUploads(fields, d as unknown as Record<string, unknown>)))
   const beneath = await read(shown.flatMap((m) => [m.poster, m.sourceOriginal]).filter((i) => i && !shown.some((m) => m.id === i)))
@@ -31,17 +31,18 @@ const says = (message: string, status: number) => Response.json({ errors: [{ mes
 /**
  * A client takes back their consent. The entry leaves the site at once, and with it every picture and film of it that
  * stands nowhere else: from then on not even its own address answers a visitor. The entry and the paper stay in the
- * admin, because the house has to be able to show what was agreed, and until when.
+ * admin, because the house has to be able to show what was agreed, and until when. An entry in the trash is off the site
+ * already, but its photographs are not, so this is heard for it as well.
  */
 export async function takeBackConsent(req: PayloadRequest, collection: Told): Promise<Response> {
   const { payload } = req, id = String(req.routeParams?.id)
   if (!isEditorOrOwner({ req })) return says('An editor or the owner does this. Tell one of them now, or call the boutique.', 403)
-  const entry = await payload.findByID({ collection, id, depth: 0, draft: true, overrideAccess: true, disableErrors: true })
+  const entry = await payload.findByID({ collection, id, depth: 0, draft: true, trash: true, overrideAccess: true, disableErrors: true })
   if (!entry) return says('This entry is not there any more.', 404)
 
   // The page goes first. Whatever fails after this, nobody can open it any more.
   req.context.takenBack = true
-  await payload.update({ collection, id, data: { consent: { ...entry.consent, takenBackOn: `${indiaDate(new Date())}T12:00:00.000Z` }, _status: 'draft' }, req, overrideAccess: true })
+  await payload.update({ collection, id, data: { consent: { ...entry.consent, takenBackOn: `${indiaDate(new Date())}T12:00:00.000Z` }, _status: 'draft' }, trash: true, req, overrideAccess: true })
   delete req.context.takenBack
 
   const failed: string[] = []

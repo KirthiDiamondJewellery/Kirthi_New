@@ -1,17 +1,17 @@
 import { isDeepStrictEqual } from 'node:util'
-import { APIError, type CollectionBeforeChangeHook, type CollectionBeforeOperationHook, type CollectionSlug, type Field } from 'payload'
+import { APIError, type CollectionBeforeChangeHook, type CollectionBeforeOperationHook, type CollectionSlug, type Field, type GlobalConfig, type PayloadRequest } from 'payload'
+import { UNSEEN } from '@/fields'
 import { newestOf } from '@/lib/draftSave'
 import { momentInWords } from '@/lib/india'
 
-const unseen = { hidden: true, disableBulkEdit: true, disableListColumn: true, disableListFilter: true, components: { Diff: '@/components/admin/Nothing#Nothing' } }
 /** Who saved an entry last, and in which window. They are kept with every version, for the rule below. */
 export const SAVER: Field[] = [
-  { name: 'savedBy', type: 'number', admin: unseen },
-  { name: 'savedFrom', type: 'text', admin: unseen },
+  { name: 'savedBy', type: 'number', admin: UNSEEN },
+  { name: 'savedFrom', type: 'text', admin: UNSEEN },
 ]
 
-/** How long an answer may be on its way, or lost with the connection, before the same person counts as sitting at another screen. */
-const ON_ITS_WAY = 30_000
+/** How long an answer may be on its way before the same person counts as sitting at another screen, where no name of a screen tells. */
+const onItsWay = (since: string) => Date.now() - Date.parse(since) < 30_000
 const plain = (v: unknown) => JSON.parse(JSON.stringify(v ?? null)) as Record<string, unknown> | null
 
 /**
@@ -22,27 +22,65 @@ const plain = (v: unknown) => JSON.parse(JSON.stringify(v ?? null)) as Record<st
 export const notOverNewer: CollectionBeforeOperationHook = async ({ args, collection, context, operation, req }) => {
   // In the middle of a save the rules look other entries up. That is none of this hook's business.
   if (operation !== 'create' && operation !== 'update') return args
-  const { id, data: sent } = args as { id?: number | string; data?: Record<string, unknown> }
+  const { id, autosave, data: sent } = args as { id?: number | string; autosave?: boolean; data?: Record<string, unknown> }
   const window = typeof sent?.savedFrom === 'string' && sent.savedFrom ? sent.savedFrom : null
   context.savedFrom = window
-  if (operation !== 'update' || !id || !req.user || typeof sent?.updatedAt !== 'string') return args
-  const newest = await newestOf(req, collection.slug, id)
-  if (!newest || Date.parse(newest.updatedAt) <= Date.parse(sent.updatedAt)) return args
+  const newest = operation === 'update' && id && req.user ? await newestOf(req, collection.slug, id) : null
+  if (!newest) return args
 
-  const own = newest.savedBy === req.user.id
-  if (own && (window && newest.savedFrom ? window === newest.savedFrom : Date.now() - Date.parse(newest.updatedAt) < ON_ITS_WAY)) return args
-  // “Revert to published” sends the entry back exactly as it is on the site, with the time of that. It is meant to go over what was saved since.
-  const live = plain(await req.payload.findByID({ collection: collection.slug as CollectionSlug, id, depth: 0, overrideAccess: false, user: req.user, req, disableErrors: true }))
-  if (live?._status === 'published' && isDeepStrictEqual(plain(sent), live)) { context.savedFrom = null; return args }
-
-  const other = !own && newest.savedBy ? await req.payload.findByID({ collection: 'users', id: Number(newest.savedBy), depth: 0, overrideAccess: true, req, disableErrors: true }) : null
-  // Without a colon in the hour: the admin would cut the sentence there (see wholeSentence.ts).
-  const when = momentInWords(newest.updatedAt).replace(':', '.')
-  const what = own ? `You changed this on ${when} on another screen` : newest.savedBy ? `${other?.name || 'Somebody else'} changed this on ${when}` : `This was changed on ${when}`
-  const message = `${what}, after it was opened here. Nothing was saved from this screen. Copy what you have typed, open the page again and put it in there.`
+  // From here on notes go to `req.context`: whenever something is looked up, Payload puts a copy in the place of `context`.
+  const own = newest.savedBy === req.user!.id
+  if (typeof sent?.updatedAt !== 'string' || Date.parse(newest.updatedAt) <= Date.parse(sent.updatedAt)) {
+    // Payload writes what saves itself over what saved itself before. When that was somebody else's, their words would be in no
+    // version any more, and the log would not say who went on from there. So theirs is kept, and this begins a version of its own.
+    req.context.takesOver = !own && Boolean(newest.savedBy) && newest._status === 'draft'
+    return autosave && !own && newest.savedItself ? { ...args, autosave: false } : args
+  }
+  // “Revert to published” sends the entry back exactly as it is on the site, with the time of that. It is meant to go over
+  // what was saved since, also over what the same person has typed. The window that published it does not count as this one.
+  const live = plain(await req.payload.findByID({ collection: collection.slug as CollectionSlug, id: id!, depth: 0, overrideAccess: false, user: req.user, req, disableErrors: true }))
+  if (live?._status === 'published' && isDeepStrictEqual(plain(sent), live)) { req.context.savedFrom = null; return args }
+  // The answer to this window's own last save may still be on its way, or be lost with the connection. What the same person did
+  // anywhere else, also in the list or by restoring a version, does not count as that.
+  if (own && (window ? window === newest.savedFrom : onItsWay(newest.updatedAt))) return args
+  const message = await tooLate(req, own, newest.savedBy, newest.updatedAt, Boolean(newest.deletedAt))
   // Noted at the name of the screen as well, so that KeepWork.tsx can leave it standing when the message has gone.
   throw new APIError(message, 409, { errors: [{ path: 'savedFrom', message }] }, true)
 }
 
-/** A person at a screen, not what the site does by itself in somebody's name, such as a plan that is carried out. */
-export const noteSaver: CollectionBeforeChangeHook = ({ data, context, req }) => ({ ...data, savedBy: req.payloadAPI === 'local' ? null : (req.user?.id ?? null), savedFrom: context.isRestoringVersion ? null : (context.savedFrom ?? null) })
+async function tooLate(req: PayloadRequest, own: boolean, savedBy: unknown, at: string, inTrash = false) {
+  const other = !own && savedBy ? await req.payload.findByID({ collection: 'users', id: Number(savedBy), depth: 0, overrideAccess: true, req, disableErrors: true }) : null
+  // Without a colon in the hour: the admin would cut the sentence there (see wholeSentence.ts).
+  const when = momentInWords(at).replace(':', '.'), did = inTrash ? 'put this in the trash' : 'changed this'
+  const what = own ? `You ${did} on ${when} on another screen` : savedBy ? `${other?.name || 'Somebody else'} ${did} on ${when}` : `This was ${inTrash ? 'put in the trash' : 'changed'} on ${when}`
+  return `${what}, after it was opened here. Nothing was saved from this screen. Copy what you have typed, ${inTrash ? 'and have the entry brought back first' : 'open the page again and put it in there'}.`
+}
+
+/**
+ * The same for settings, photographs and the short lists, which have no versions: there the log knows who saved last. What
+ * the site writes down by itself, such as the hourly reading of the gold rate, puts nobody off.
+ */
+async function notOverTheLog(req: PayloadRequest, area: string, document: number | string | undefined, sent: Record<string, unknown> | undefined) {
+  if (!req.user || !document || typeof sent?.updatedAt !== 'string') return
+  // Lines of an earlier time bear the moment they were written, which is just after the save they tell of.
+  const since = new Date(Date.parse(sent.updatedAt) + 2000).toISOString()
+  const [last] = (await req.payload.find({ collection: 'audit-log', where: { and: [{ area: { equals: area } }, { document: { equals: String(document) } }, { userEmail: { not_equals: 'system' } }, { at: { greater_than: since } }] }, sort: '-at', limit: 1, pagination: false, depth: 0, overrideAccess: true, req })).docs
+  if (!last?.at) return
+  const own = last.user === req.user.id
+  if (own && onItsWay(last.at)) return
+  throw new APIError(await tooLate(req, own, last.user, last.at), 409, undefined, true)
+}
+export const listNotOverNewer: CollectionBeforeOperationHook = async ({ args, collection, operation, req }) => {
+  if (operation === 'update') await notOverTheLog(req, collection.slug, (args as { id?: number | string }).id, (args as { data?: Record<string, unknown> }).data)
+  return args
+}
+export const settingsNotOverNewer: NonNullable<NonNullable<GlobalConfig['hooks']>['beforeOperation']>[number] = async ({ args, global, operation, req }) => {
+  if (operation === 'update') await notOverTheLog(req, global.slug, global.slug, args.data)
+  return args
+}
+
+/**
+ * A person at a screen, not what the site does by itself in somebody's name, such as a plan that is carried out. Nor the end
+ * of a consent: no form that was open before knows of it, not even their own, and each would put the consent back.
+ */
+export const noteSaver: CollectionBeforeChangeHook = ({ data, context, req }) => ({ ...data, savedBy: req.payloadAPI === 'local' || context.takenBack ? null : (req.user?.id ?? null), savedFrom: context.savedFrom ?? null })

@@ -5,7 +5,7 @@ export type Found = { area: string; id: number | string; title: string; words: s
 
 /** Lists that never reach a page: the site's own notes, and what only staff read. */
 const STAFF_ONLY = ['audit-log', 'problems', 'leftovers', 'enquiries', 'redirects', 'users', 'documents', 'payload-preferences', 'payload-migrations', 'payload-locked-documents', 'payload-jobs', 'payload-kv']
-const NOTES = ['consent', 'peopleShown', 'usageRights', 'aiNote', 'aiTool', 'source', 'album', 'tags']
+const NOTES = ['peopleShown', 'usageRights', 'aiNote', 'aiTool', 'source', 'album', 'tags']
 
 /** The texts visitors can read that hold one of these words. A word is often banned long after it was written. */
 export async function bannedInPublished(payload: Payload, words: string[]): Promise<Found[]> {

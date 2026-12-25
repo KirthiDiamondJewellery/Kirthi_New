@@ -4,6 +4,7 @@ import { GET as siteIndex } from '@/app/(frontend)/site-index/route'
 import { bySlug, livePaths, people, previewing, publishedCommissions, publishedStories, techniques, timeline, wayBack } from '@/lib/cms'
 import { shownElsewhere } from '@/lib/consent'
 import { mediaUsage } from '@/lib/mediaUsage'
+import { bannedInPublished } from '@/lib/publishedTexts'
 import config from '@/payload.config'
 
 /** Bridal stories, commissions and the lists of the house, as the site reads them and as a visitor may ask for them. */
@@ -119,6 +120,13 @@ describe('a client who takes back their consent', () => {
     expect((await bySlug(collection, told.slug))?.id).toBe(told.id)
   })
 
+  it('may be described in any words: no visitor reads the notes of the staff', async () => {
+    const told = await make('bridal-stories', { title: 'With a note', consent: { ...consent(), notes: 'Signed after a private consultation. [Ask her about the film.]' }, _status: 'published' })
+    expect((await bySlug('bridal-stories', told.slug))?.id).toBe(told.id)
+    expect((await bannedInPublished(payload, ['private consultation'])).map((f) => f.title)).toEqual([])
+    await payload.delete({ collection: 'bridal-stories', id: told.id })
+  })
+
   it.each(both)('%s: an earlier version, from when they still agreed, does not bring the page back', async (collection) => {
     const token = await signIn(`restores-${collection}@stories.invalid`, 'owner')
     const told = await make(collection, { title: 'Words only', consent: consent(), _status: 'published' })
@@ -147,9 +155,25 @@ describe('a client who takes back their consent', () => {
     const told = await make('bridal-stories', { title: 'From before a rule', consent: consent(), _status: 'published' })
     const newest = (await payload.findVersions({ collection: 'bridal-stories', where: { parent: { equals: told.id } }, sort: '-updatedAt', limit: 1, depth: 0 })).docs[0]
     await payload.db.updateVersion({ collection: 'bridal-stories', id: newest.id, versionData: { ...newest, version: { ...newest.version, title: null } } as never })
-    await expect(payload.update({ collection: 'bridal-stories', id: told.id, data: { _status: 'draft' } as never })).rejects.toThrow(/Title/)
+    await expect(payload.update({ collection: 'bridal-stories', id: told.id, data: { _status: 'published' } as never })).rejects.toThrow(/Title/)
     expect((await back('bridal-stories', told.id, token)).status).toBe(200)
     expect(await bySlug('bridal-stories', told.slug)).toBeNull()
+  })
+
+  it('is heard for an entry in the trash as well: its photographs would still answer at their own addresses', async () => {
+    const token = await signIn('from-the-trash@stories.invalid', 'owner'), photograph = await picture('of-the-day.png')
+    const told = await make('bridal-stories', { title: 'Deleted first', hero: photograph, consent: consent(), _status: 'published' })
+    expect((await ask('PATCH', `/bridal-stories/${told.id}`, token, { deletedAt: new Date().toISOString() })).status).toBe(200)
+    expect(await off(photograph)).toEqual([false, true])
+    expect(await back('bridal-stories', told.id, token)).toEqual({ status: 200, text: JSON.stringify({ off: 1 }) })
+    expect(await off(photograph)).toEqual([true, false])
+    const lies = await payload.findByID({ collection: 'bridal-stories', id: told.id, trash: true, draft: true })
+    expect([Boolean(lies.deletedAt), lies.consent?.takenBackOn]).toEqual([true, expect.stringMatching(/T12:00:00.000Z$/)])
+    // Its page in the trash still names what is left to decide.
+    expect((await shownElsewhere(payload, 'bridal-stories', told.id)).map((p) => p.picture.id)).toEqual([photograph])
+    // Brought back, it is a draft. To be on the site again it needs a new paper.
+    const bring = async (_status: string) => { const r = await ask('PATCH', `/bridal-stories/${told.id}?trash=true`, token, { deletedAt: null, _status }); return [r.status, /took back their consent/.test(r.text), await bySlug('bridal-stories', told.slug)] }
+    expect([await bring('published'), await bring('draft')]).toEqual([[400, true, null], [200, false, null]])
   })
 
   it('is heard by the owner and editors only, also when nothing was published yet', async () => {
@@ -245,8 +269,9 @@ describe('a story on the site while a change to it is waiting', () => {
     expect(await onSite()).toMatchObject({ _status: 'published', hero: main })
     expect((await onSite()).quote ?? null).toBeNull()
     expect(refreshed).not.toHaveBeenCalled()
-    // What is saved by itself every two seconds is not in the record of changes. The two drafts saved on purpose are.
-    expect(await actions()).toEqual(['created', 'updated', 'updated'])
+    // What is saved by itself while somebody types is not in the record of changes. The two drafts saved on purpose are, and
+    // that the contributor went on in the owner's draft.
+    expect(await actions()).toEqual(['created', 'updated', 'updated', 'updated'])
   })
   it('is not taken down, changed or published by a contributor', async () => {
     for (const [flags, data] of [['', { _status: 'draft' }], ['?autosave=true', { _status: 'draft' }], ['', { quote: 'Straight in.' }], ['?draft=true', { _status: 'published' }], ['', { _status: 'published' }]] as const) expect((await ask('PATCH', at(flags), token.contributor, data)).status).toBeGreaterThanOrEqual(400)

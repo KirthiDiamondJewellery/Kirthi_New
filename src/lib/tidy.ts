@@ -40,11 +40,12 @@ const untouched = (c: SanitizedCollectionConfig, d: Doc) => !d.publishedSlug && 
  */
 export async function clearAway(payload: Payload, now = new Date()) {
   const ago = (hours: number) => new Date(now.getTime() - hours * HOUR).toISOString()
-  const drop = async (collection: string, id: number | string, why: string, context = {}) => {
+  const drop = async (collection: string, id: number | string, why: string) => {
     try {
-      await payload.delete({ collection: collection as CollectionSlug, id, trash: true, overrideAccess: true, context })
+      await payload.delete({ collection: collection as CollectionSlug, id, trash: true, overrideAccess: true })
     } catch (e) {
-      payload.logger.warn({ collection, id, err: (e as Error).message }, `${why} could not be cleared away.`)
+      // The reason may name the pages that need it, and a page may be named after a client.
+      payload.logger.warn({ collection, id, status: (e as { status?: number }).status ?? (e as Error).name }, `${why} could not be cleared away.`)
     }
   }
   for (const c of payload.config.collections) {
@@ -55,7 +56,7 @@ export async function clearAway(payload: Payload, now = new Date()) {
     }
     if (typeof c.versions === 'object' && c.versions.drafts) {
       const drafts = await payload.find({ collection, where: { and: [{ _status: { equals: 'draft' } }, { createdAt: { less_than: ago(24) } }] }, draft: true, pagination: false, depth: 0, overrideAccess: true })
-      for (const d of drafts.docs) if (untouched(c, d as unknown as Doc)) await drop(c.slug, d.id, 'An empty entry', { ownNote: true })
+      for (const d of drafts.docs) if (untouched(c, d as unknown as Doc)) await drop(c.slug, d.id, 'An empty entry')
     }
   }
   await forgetSettled(payload)

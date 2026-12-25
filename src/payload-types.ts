@@ -11555,6 +11555,10 @@ export interface Home {
  */
 export interface GoldRate {
   id: number;
+  heldRate22?: number | null;
+  heldDate?: string | null;
+  heldReason?: string | null;
+  applyHeld?: boolean | null;
   rate22?: number | null;
   /**
    * Worked out from the 22kt rate by purity (750 parts in 1000 against 916). To type your own, tick “Use my own 18kt figure”.
@@ -11562,9 +11566,13 @@ export interface GoldRate {
   rate18?: number | null;
   rate24?: number | null;
   /**
-   * Asked for when a figure is more than 3% away from what was expected, because every piece is repriced at once.
+   * Asked for when the 22kt rate is more than 3% away from the last one, because every piece is repriced at once.
    */
   sure?: boolean | null;
+  /**
+   * Asked for when your own figure is more than 3% away from the one worked out from the 22kt rate, or was entered when gold cost something else.
+   */
+  sure18?: boolean | null;
   rateDate?: string | null;
   session?: string | null;
   readAt?: string | null;
@@ -11584,10 +11592,6 @@ export interface GoldRate {
    * When a reading waits for your yes, when a day passes without one, and when prices are no longer shown. Empty: the address in the site settings.
    */
   warnTo?: string | null;
-  heldRate22?: number | null;
-  heldDate?: string | null;
-  heldReason?: string | null;
-  applyHeld?: boolean | null;
   problem?: string | null;
   heldSession?: string | null;
   seen22?: number | null;
@@ -11767,7 +11771,7 @@ export interface Fact {
    */
   pricingBasis?: string | null;
   /**
-   * Added to every price. Confirm the rate with your accountant.
+   * Added to every price. Left empty, 3% is added. Confirm the rate with your accountant.
    */
   gstPercent?: number | null;
   /**
@@ -11823,7 +11827,7 @@ export interface Announcement {
   createdAt?: string | null;
 }
 /**
- * Words the house never uses. Anything containing one cannot be published.
+ * Words the house never uses. Anything containing one cannot be published. If you empty the list, the words it began with still count.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "banned-vocabulary".
@@ -12418,10 +12422,15 @@ export interface HomeSelect<T extends boolean = true> {
  * via the `definition` "gold-rate_select".
  */
 export interface GoldRateSelect<T extends boolean = true> {
+  heldRate22?: T;
+  heldDate?: T;
+  heldReason?: T;
+  applyHeld?: T;
   rate22?: T;
   rate18?: T;
   rate24?: T;
   sure?: T;
+  sure18?: T;
   rateDate?: T;
   session?: T;
   readAt?: T;
@@ -12429,10 +12438,6 @@ export interface GoldRateSelect<T extends boolean = true> {
   own18?: T;
   keepDays?: T;
   warnTo?: T;
-  heldRate22?: T;
-  heldDate?: T;
-  heldReason?: T;
-  applyHeld?: T;
   problem?: T;
   heldSession?: T;
   seen22?: T;

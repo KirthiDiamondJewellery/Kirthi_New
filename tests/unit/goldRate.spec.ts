@@ -55,6 +55,16 @@ describe('what the house is told about the rate', () => {
     expect(warningAbout({ ...rate, automatic: false }, on('23T18:00'))).toBeNull()
     expect(warningAbout({ ...rate, automatic: false }, on('24T09:00'))?.title).toMatch(/last day/)
   })
+  it('the year of a day that is not in this one, which is a slip somebody has to see', () => {
+    expect(warningAbout({ ...rate, rateDate: '2025-12-21T00:00:00.000Z' }, on('22T09:00'))!.text).toContain('for 21 December 2025, Rs 11,665')
+    expect(warningAbout(rate, on('25T09:00'))!.text).toContain('for 21 December, Rs 11,665')
+    expect(warningAbout({ ...rate, rateDate: '2026-12-30T00:00:00.000Z' }, new Date('2027-01-01T09:00:00+05:30'))!.text).toMatch(/for 30 December 2026.*after 2 January\./)
+  })
+  it('no yes is asked for to a reading that could make no price any more', () => {
+    const w = (heldDate: string) => warningAbout({ ...rate, heldRate22: 12400, heldDate }, on('28T09:00'))!.text
+    expect([w('2026-12-26T00:00:00.000Z'), w('2026-12-22T00:00:00.000Z')]).toEqual([expect.stringContaining('Say that it is right'), expect.not.stringContaining('Say that it is right')])
+    expect(w('2026-12-22T00:00:00.000Z')).toContain('Type today\'s rate')
+  })
   it('nothing about a rate that was never set', () => expect(warningAbout({}, on('24T09:00'))).toBeNull())
 })
 

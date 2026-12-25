@@ -3,7 +3,7 @@ import { APIError } from 'payload'
 import { array, text } from 'payload/shared'
 import { contentAccess, isEditorOrOwner, isOwner, isStaff, listAccess, nobody, staffField } from '@/access'
 import { layout } from '@/blocks'
-import { consent, featured, gallery, lastReviewed, media, NOT_YET, place, seoTab, slug, sortOrder } from '@/fields'
+import { consent, featured, gallery, lastReviewed, media, NOT_YET, place, seoTab, slug, sortOrder, UNSEEN } from '@/fields'
 import { webLink } from '@/fields/links'
 import { notWhileUsed } from '@/hooks/inUse'
 import { noteSeveral, publishRules } from '@/hooks/publishRules'
@@ -30,6 +30,8 @@ const tabs = (...t: { label: string; fields: Field[]; description?: string }[]):
 const row = (...fields: Field[]): Field => ({ type: 'row', fields })
 /** What a customer sent. Shown to staff, never changed by them. */
 const sent = (field: Field): Field => ({ ...field, access: { update: () => false } }) as Field
+/** A number that stands for one piece alone, and the paper that goes with it. A copy starts without them. */
+const ofOnePiece = { beforeDuplicate: [() => null] }
 
 export const Pieces: CollectionConfig = {
   slug: 'pieces',
@@ -41,7 +43,7 @@ export const Pieces: CollectionConfig = {
     ...slug('name'),
     tabs(
       { label: 'The piece', fields: [
-        row({ name: 'reference', label: 'Reference number', type: 'text' }, { name: 'category', type: 'text' }),
+        row({ name: 'reference', label: 'Reference number', type: 'text', hooks: ofOnePiece }, { name: 'category', type: 'text' }),
         { name: 'collection', type: 'relationship', relationTo: 'collections', admin: { description: 'The piece is shown on the page of this collection, after those chosen there.' } },
         { name: 'shortDescription', type: 'textarea' },
         { name: 'description', type: 'richText' },
@@ -64,14 +66,14 @@ export const Pieces: CollectionConfig = {
           row({ name: 'carat', type: 'number' }, { name: 'colour', type: 'text' }, { name: 'clarity', type: 'text' }, { name: 'cut', type: 'text' }),
           { name: 'setting', label: 'Setting style', type: 'text' },
         ] },
-        row({ name: 'certificateLab', label: 'Certificate laboratory', type: 'select', options: ['GIA', 'IGI', 'Other'] }, { name: 'certificateNumber', type: 'text' }),
-        { name: 'certificateFile', type: 'upload', relationTo: 'documents', admin: { description: NOT_YET } },
-        { name: 'hallmark', label: 'Hallmark details', type: 'text' },
+        row({ name: 'certificateLab', label: 'Certificate laboratory', type: 'select', options: ['GIA', 'IGI', 'Other'], hooks: ofOnePiece }, { name: 'certificateNumber', type: 'text', hooks: ofOnePiece }),
+        { name: 'certificateFile', type: 'upload', relationTo: 'documents', hooks: ofOnePiece, admin: { description: NOT_YET } },
+        { name: 'hallmark', label: 'Hallmark details', type: 'text', hooks: ofOnePiece },
       ] },
       { label: 'Price', description: 'The price is worked out for you: the gold at today\'s rate, plus what you enter here for diamonds, coloured stones and labour, plus GST. It follows the gold rate by itself.', fields: [
         row({ name: 'goldWeight', label: 'Gold weight to charge (g)', type: 'number', min: 0, admin: { description: 'Usually the net weight.' } }, { name: 'goldPurity', label: 'Gold purity', type: 'select', defaultValue: '18kt', options: ['18kt', '22kt', '24kt'] }),
         row({ name: 'diamondValue', label: 'Diamonds (Rs)', type: 'number', min: 0 }, { name: 'colouredStoneValue', label: 'Coloured stones (Rs)', type: 'number', min: 0 }, { name: 'labour', label: 'Labour (Rs)', type: 'number', min: 0 }),
-        { name: 'pricePreview', type: 'ui', admin: { components: { Field: '@/components/admin/PricePreview#PricePreview' } } },
+        { name: 'pricePreview', type: 'ui', admin: { disableListColumn: true, components: { Field: '@/components/admin/PricePreview#PricePreview' } } },
         { name: 'sellingMode', label: 'How it is sold', type: 'radio', defaultValue: 'buy', options: [{ label: 'Buy online, or enquire', value: 'buy' }, { label: 'By enquiry only', value: 'enquire' }], admin: { description: 'Once online buying is open, every piece can be bought unless you choose otherwise here.' } },
         row({ name: 'price', label: 'Fixed price instead (Rs, including GST)', type: 'number', min: 0, admin: { description: 'Leave empty to use the worked-out price. Fill only for a piece whose price should not follow the gold rate.' } }, { name: 'priceNote', type: 'text' }),
         { name: 'availability', type: 'select', defaultValue: 'available', options: [{ label: 'Available', value: 'available' }, { label: 'Made to order', value: 'made-to-order' }, { label: 'Sold', value: 'sold' }] },
@@ -251,7 +253,7 @@ export const Pages: CollectionConfig = {
       { name: 'kicker', type: 'text' }, { name: 'introduction', type: 'textarea' },
       { name: 'whenEmpty', label: 'While nothing is listed', type: 'group', admin: { description: 'Shown in place of the list as long as nothing is published. Left empty, the standard words are shown.', condition: (d) => d?.slug === 'shop' || d?.slug === 'journal' }, fields: [{ name: 'title', type: 'text' }, { name: 'text', type: 'textarea' }] },
       { type: 'collapsible', label: 'Main film', admin: { description: 'One film shown large at the top of the page, with controls. On Our Methodology this is the film of the whole process.' }, fields: [
-        media('mainFilm', 'Film'), { name: 'mainFilmStreamUrl', label: 'Or a streaming link', type: 'text', admin: { hidden: true } }, media('mainFilmPoster', 'Poster frame', 'A real frame from the film.'), { name: 'mainFilmTitle', label: 'Title shown with the film', type: 'text' },
+        media('mainFilm', 'Film'), { name: 'mainFilmStreamUrl', label: 'Or a streaming link', type: 'text', admin: UNSEEN }, media('mainFilmPoster', 'Poster frame', 'A real frame from the film.'), { name: 'mainFilmTitle', label: 'Title shown with the film', type: 'text' },
       ] },
       layout(),
     ] }),
@@ -349,7 +351,7 @@ export const Enquiries: CollectionConfig = {
   access: { read: isEditorOrOwner, create: nobody, update: isEditorOrOwner, delete: isOwner },
   endpoints: [{ path: '/:id/mail', method: 'post', handler: mailNow }],
   fields: [
-    { name: 'answer', type: 'ui', admin: { components: { Field: '@/components/admin/Answer#Answer' } } },
+    { name: 'answer', type: 'ui', admin: { disableListColumn: true, components: { Field: '@/components/admin/Answer#Answer' } } },
     row(sent({ name: 'name', type: 'text', required: true }), sent({ name: 'phone', type: 'text', required: true }), sent({ name: 'email', type: 'email' })),
     sent({ name: 'phoneTyped', label: 'Phone number as it was typed', type: 'text', admin: { condition: (d) => Boolean(d?.phoneTyped), description: 'The number above was made from this, so that it can be dialled from anywhere. If nobody answers there, look here.' } }),
     { name: 'doubt', label: 'May not be from a person', type: 'text', index: true, access: { update: () => false }, admin: { readOnly: true, condition: (d) => Boolean(d?.doubt), components: { Cell: '@/components/admin/Remark#Remark' }, description: 'The site found something unusual in how this was sent. Nothing is thrown away because of it: please look yourself.' } },
@@ -364,7 +366,7 @@ export const Enquiries: CollectionConfig = {
     ] }),
     sent({ name: 'mailedTo', label: 'Sent to', type: 'text', admin: { position: 'sidebar', condition: (d) => Boolean(d?.mailedTo) } }),
     { name: 'notes', label: 'Notes for staff', type: 'textarea' },
-    { name: 'sender', type: 'text', index: true, admin: { hidden: true } },
+    { name: 'sender', type: 'text', index: true, admin: UNSEEN },
   ],
 }
 
@@ -389,6 +391,6 @@ export const Problems: CollectionConfig = {
   fields: [
     { name: 'page', type: 'text' }, { name: 'example', label: 'For example at', type: 'text' }, { name: 'times', label: 'How often', type: 'number' },
     { name: 'firstAt', label: 'First', type: 'date', admin: { date: { pickerAppearance: 'dayAndTime' } } }, { name: 'lastAt', label: 'Last', type: 'date', index: true, admin: { date: { pickerAppearance: 'dayAndTime' } } },
-    { name: 'kind', type: 'text' }, { name: 'message', type: 'text' }, { name: 'key', type: 'text', unique: true, admin: { hidden: true } },
+    { name: 'kind', type: 'text' }, { name: 'message', type: 'text' }, { name: 'key', type: 'text', unique: true, admin: UNSEEN },
   ],
 }

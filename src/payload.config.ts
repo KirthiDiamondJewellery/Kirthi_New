@@ -16,9 +16,9 @@ import { houseFields } from './fields/house'
 import { Announcements, BannedVocabulary, Facts, GoldRate, Home, Navigation, SiteSettings, Verification } from './globals'
 import { auditChange, auditDelete, auditGlobal } from './hooks/audit'
 import { withoutTheGone, withoutTheGoneInSettings } from './hooks/gone'
-import { noteSaver, notOverNewer, SAVER } from './hooks/olderScreen'
+import { listNotOverNewer, noteSaver, notOverNewer, SAVER, settingsNotOverNewer } from './hooks/olderScreen'
 import { revalidateGlobal, revalidateOnChange, revalidateOnDelete } from './hooks/revalidate'
-import { wholeSentence } from './hooks/wholeSentence'
+import { nameTheRefused, UNKNOWN, wholeSentence } from './hooks/wholeSentence'
 import { mailEnquiry, mailHeldBack } from './jobs/mailEnquiry'
 import { pathOf, PREFIX } from './lib/addresses'
 import { lookAfter, pool } from './lib/database'
@@ -54,7 +54,8 @@ const withHouseRules = (c: CollectionConfig): CollectionConfig => {
     admin: { ...c.admin, hideAPIURL: true, ...(written ? { components: { ...c.admin?.components, edit: { ...c.admin?.components?.edit, beforeDocumentControls: ['@/components/admin/KeepWork#KeepWork'] } } } : {}) },
     hooks: {
       ...c.hooks,
-      beforeOperation: [...(written ? [notOverNewer] : []), ...(c.hooks?.beforeOperation ?? [])],
+      beforeOperation: [written ? notOverNewer : listNotOverNewer, ...(c.hooks?.beforeOperation ?? [])],
+      afterOperation: [...(c.hooks?.afterOperation ?? []), nameTheRefused],
       beforeValidate: [...(c.hooks?.beforeValidate ?? []), ...(written ? [withoutTheGone] : [])],
       beforeChange: [...(c.hooks?.beforeChange ?? []), ...(written ? [noteSaver] : [])],
       afterChange: [...(c.hooks?.afterChange ?? []), auditChange, ...(['audit-log', 'enquiries', 'problems', 'users'].includes(c.slug) ? [] : [revalidateOnChange])],
@@ -62,7 +63,7 @@ const withHouseRules = (c: CollectionConfig): CollectionConfig => {
     },
   }
 }
-const withGlobalRules = (g: GlobalConfig): GlobalConfig => ({ ...g, fields: houseFields(g.fields), admin: { ...g.admin, hideAPIURL: true }, hooks: { ...g.hooks, beforeValidate: [...(g.hooks?.beforeValidate ?? []), withoutTheGoneInSettings], afterChange: [...(g.hooks?.afterChange ?? []), auditGlobal, revalidateGlobal] } })
+const withGlobalRules = (g: GlobalConfig): GlobalConfig => ({ ...g, fields: houseFields(g.fields), admin: { ...g.admin, hideAPIURL: true }, hooks: { ...g.hooks, beforeOperation: [settingsNotOverNewer, ...(g.hooks?.beforeOperation ?? [])], beforeValidate: [...(g.hooks?.beforeValidate ?? []), withoutTheGoneInSettings], afterChange: [...(g.hooks?.afterChange ?? []), auditGlobal, revalidateGlobal] } })
 
 const withGuardedDoors = (config: SanitizedConfig) => {
   for (const c of config.collections) if (c.endpoints) c.endpoints = c.endpoints.map(guarded)
@@ -88,12 +89,22 @@ export default buildConfig({
       globals: ['home'],
       breakpoints: [{ name: 'phone', label: 'Phone', width: 390, height: 844 }, { name: 'tablet', label: 'Tablet', width: 820, height: 1180 }, { name: 'desktop', label: 'Desktop', width: 1440, height: 900 }],
     },
+    // Why something was refused, and what to do about it, takes a sentence or two. The admin's own four seconds are too short for that.
+    toast: { duration: 15_000 },
     meta: { titleSuffix: ' · Kirthi admin', icons: [{ rel: 'icon', type: 'image/png', url: '/icon.png' }, { rel: 'apple-touch-icon', url: '/apple-icon.png' }] },
   },
   // The site also answers at the addresses the host gives it, so the admin names none: it speaks to the one it was opened at.
   // A sign-in is taken from the site's own address, and from the one that is asked (src/lib/signIn.ts), and from no other.
   // The list is never empty: that would let in every site there is.
   csrf: [siteOrigin() || 'http://localhost:3000'],
+  // Some of the admin's own sentences leave staff without a next step, or say what is not so.
+  i18n: { translations: { en: {
+    authentication: forgotten(Boolean(process.env.SMTP_HOST)),
+    // Not “by another user”: it may have been the same person at another screen, or the hourly reading of the gold rate.
+    general: { documentModified: 'This page has changed', documentOutOfDate: 'It was saved after you opened it here. Load it again, then make your change.', reloadDocument: 'Load it again' },
+    error: { notAllowedToPerformAction: 'You are not allowed to do this, or you are no longer signed in. Sign in again in another tab, then try here once more.', unknown: UNKNOWN, unspecific: UNKNOWN },
+    version: { problemRestoringVersion: 'This version was not restored. If it was to go on the site at once, restore it as a draft instead. When you publish that, you are told what is missing.' },
+  } } },
   collections: [
     content.Pieces, content.Collections, content.Journal, content.Faqs, content.Authors, content.BridalStories, content.CaseStudies, content.Testimonials,
     content.Pages, content.Policies, content.Boutiques, content.People, content.Timeline, content.Techniques,
@@ -113,7 +124,6 @@ export default buildConfig({
     let sent; try { sent = JSON.parse(said) } catch { sent = null }
     return Response.json(await noteCheck(req.payload, sent), { headers: { 'cache-control': 'no-store' } })
   } }],
-  i18n: { translations: { en: { authentication: forgotten(Boolean(process.env.SMTP_HOST)) } } },
   // Nothing uses GraphQL, so it is switched off rather than left as another door.
   graphQL: { disable: true },
   // No page needs more than two steps from one entry to another. The default is ten.

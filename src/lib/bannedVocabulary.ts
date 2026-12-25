@@ -2,8 +2,8 @@
 export const DEFAULT_WORDS = ['concierge', 'private viewing', 'private appointment', 'private consultation'].map((term) => ({ term, useInstead: 'consultation, or bespoke consultation' }))
 export const DEFAULT_BANNED = DEFAULT_WORDS.map((w) => w.term)
 
-/** What an entry holds that nobody wrote, or that is not for reading. */
-export const NOT_TEXT = new Set(['id', '_status', 'createdAt', 'updatedAt', 'deletedAt', 'publishedSlug', 'savedBy', 'savedFrom', 'prepared', 'blockType', 'blockName', 'url', 'filename', 'mimeType', 'email', 'hash', 'salt'])
+/** What an entry holds that nobody wrote, or that no visitor reads. */
+export const NOT_TEXT = new Set(['id', '_status', 'createdAt', 'updatedAt', 'deletedAt', 'publishedSlug', 'savedBy', 'savedFrom', 'prepared', 'consent', 'blockType', 'blockName', 'url', 'filename', 'mimeType', 'email', 'hash', 'salt'])
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 

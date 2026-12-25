@@ -1,17 +1,18 @@
 import type { CollectionBeforeChangeHook, CollectionBeforeOperationHook, Field, GlobalBeforeChangeHook, GlobalConfig, PayloadRequest } from 'payload'
 import { APIError } from 'payload'
 import { roleOf } from '@/access'
-import { addressesNow, entryAt, redirectsNow } from '@/lib/addresses'
+import { addressesNow, entryAt, filesAmong, redirectsNow } from '@/lib/addresses'
 import { DEFAULT_WORDS, scanDocument } from '@/lib/bannedVocabulary'
 import { collectUploads } from '@/lib/collectUploads'
 import { newestOf, savesDraft } from '@/lib/draftSave'
+import { idOf } from '@/lib/eachBox'
 import { gapsIn } from '@/lib/gaps'
-import { headingOf } from '@/lib/heading'
 import { dayInWords } from '@/lib/india'
-import { isAddress, leadsTo, linksIn, pathOnly, tidyLink } from '@/lib/links'
+import { entriesIn, isAddress, leadsTo, linksIn, pathOnly, tidyLink } from '@/lib/links'
 import { readLive } from '@/lib/live'
 import { type MediaLike, originalProblems, provenanceProblems } from '@/lib/mediaRules'
 import { placeOf } from '@/lib/placeOf'
+import { isFile } from '@/lib/redirects'
 import { quoteProblem, testimonialsIn } from '@/lib/testimonials'
 
 type Word = { term: string; useInstead?: string | null }
@@ -42,17 +43,24 @@ export async function wordProblems(req: PayloadRequest, fields: Field[], data: R
  * of the house point at one another, and one of them has to be first. Until such a page is published its link is left out.
  */
 async function linkProblems(req: PayloadRequest, fields: Field[], data: Record<string, unknown>): Promise<string[]> {
-  const typed = linksIn(data)
-  if (!typed.length) return []
-  const ways = { live: await addressesNow(req.payload, req), rules: await redirectsNow(req.payload, req) }
-  const none = new Map<string, Set<string>>(), wrong = new Map<string, Set<string>>()
-  for (const { link, path } of typed) {
-    const to = tidyLink(link), list = !isAddress(to) ? wrong : leadsTo(to, ways) || (await entryAt(req.payload, pathOnly(to), req)) ? null : none
-    list?.set(to, (list.get(to) ?? new Set()).add(placeOf(fields, data, path)))
+  const typed = linksIn(data).map(({ link, path }) => ({ to: tidyLink(link), path })), none = new Map<string, Set<string>>(), wrong = new Map<string, Set<string>>(), lost = new Set<string>()
+  const note = (list: Map<string, Set<string>>, to: string, path: string) => list.set(to, (list.get(to) ?? new Set()).add(placeOf(fields, data, path)))
+  if (typed.length) {
+    const ways = { live: await addressesNow(req.payload, req), rules: await redirectsNow(req.payload, req), files: await filesAmong(req.payload, typed.map(({ to }) => pathOnly(to)), req) }
+    for (const { to, path } of typed) {
+      if (!isAddress(to)) note(wrong, to, path)
+      else if (!leadsTo(to, ways) && !(await entryAt(req.payload, pathOnly(to), req))) note(none, to, path)
+    }
+  }
+  // A link can be given an entry instead of an address. It follows that entry wherever it goes, but not into the trash.
+  for (const { path, doc } of entriesIn(data)) {
+    const id = idOf(doc.value), there = id !== null && (await req.payload.count({ collection: doc.relationTo as 'pages', where: { id: { equals: id } }, overrideAccess: true, req })).totalDocs
+    if (!there) lost.add(placeOf(fields, data, path))
   }
   return [
     ...[...wrong].map(([to, at]) => `“${to}” is no address, and a link has it: ${[...at].join('; ')}. Write /bespoke for a page of this site, or the full address of another website, starting with https://.`),
-    ...[...none].map(([to, at]) => `There is no page at ${pathOnly(to)}, where a link leads: ${[...at].join('; ')}. Make that page first (a draft is enough), or take the link out.`),
+    ...[...none].map(([to, at]) => `There is no ${isFile(pathOnly(to)) ? 'file' : 'page'} at ${pathOnly(to)}, where a link leads: ${[...at].join('; ')}. ${isFile(pathOnly(to)) ? 'Lead to a page of this site instead' : 'Make that page first (a draft is enough)'}, or take the link out.`),
+    ...(lost.size ? [`A link leads to an entry that has been deleted: ${[...lost].join('; ')}. Choose another entry for it, or take the link out.`] : []),
   ]
 }
 
@@ -107,7 +115,7 @@ export async function checkPublishable(req: PayloadRequest, fields: Field[], dat
 /** Several entries are changed at once from their list. Whether more than their state is changed can be told only here, from what was sent. */
 export const noteSeveral: CollectionBeforeOperationHook = ({ args, collection, context, operation }) => {
   const { id, data } = args as { id?: number | string; data?: Record<string, unknown> }
-  if (operation === 'update') context.several = id ? null : { collection: collection.slug, more: Object.keys(data ?? {}).some((k) => k !== '_status') }
+  if (operation === 'update') context.several = id ? null : { collection: collection.slug, more: Object.keys(data ?? {}).some((k) => k !== '_status' && k !== 'deletedAt') }
   return args
 }
 
@@ -120,13 +128,14 @@ export const publishRules =
     const live = originalDoc?.id && collection.versions?.drafts ? await readLive(req, collection.slug, originalDoc.id) : null
     const aside = savesDraft(req, data._status)
     // A contributor writes drafts. Anything already on the site is changed, or taken down, by an editor or the owner.
-    if (roleOf(req) === 'contributor' && live && !aside && !context.internal)
+    if (roleOf(req) === 'contributor' && live && !aside)
       throw new APIError('This is published. Contributors can save a draft of a change; an editor or the owner publishes or unpublishes it.', 403, undefined, true)
-    // From the list nobody sees that a colleague's change is waiting. One field for many would put it on the site half written; taking many down would put the old text on top of it.
-    const several = context.several as { collection: string; more: boolean } | null | undefined
-    const publishes = data._status === 'published'
-    if (live && !aside && several?.collection === collection.slug && (several.more || !publishes) && (await newestOf(req, collection.slug, live.id))?._status === 'draft')
-      throw new APIError(`“${headingOf(originalDoc)}” has a change that is not published yet. ${publishes ? 'Publish that change on its own page first.' : 'Take it down on its own page: the change is kept there.'}`, 400, undefined, true)
+    // From the list nobody sees what else would go on the site. One field for many would publish a colleague's half-written
+    // change with it, or a page that nobody has published yet; taking many down would put the old text on top of a change.
+    const several = context.several as { collection: string; more: boolean } | null | undefined, many = several?.collection === collection.slug, publishes = data._status === 'published'
+    if (many && live && !aside && (several.more || !publishes) && (await newestOf(req, collection.slug, live.id))?._status === 'draft')
+      throw new APIError(`This has a change that is not published yet. ${publishes ? 'Publish that change on its own page first.' : 'Take it down on its own page: the change is kept there.'}`, 400, undefined, true)
+    if (many && !live && publishes && several.more && collection.versions?.drafts) throw new APIError('This is not on the site yet. Choose “Save Draft” to change it here, and publish it afterwards.', 400, undefined, true)
     if (opts.always || publishes) await checkPublishable(req, collection.fields, { ...(originalDoc ?? {}), ...data }, opts)
     return data
   }

@@ -284,6 +284,64 @@ describe('what a person says about the rate stands', () => {
   })
 })
 
+describe('a slip, or a page that stood open', () => {
+  const day = (ago = 0) => indiaDate(new Date(Date.now() - ago * 86400_000)), at = (ago = 0) => `${day(ago)}T00:00:00.000Z`
+  const type = (data: Record<string, unknown>) => payload.updateGlobal({ slug: 'gold-rate', data: data as never })
+  const now = async () => { const r = await rate(); return [r.rate22, r.rateDate?.slice(0, 10), r.heldRate22 ?? null] }
+  const internal = (data: Record<string, unknown> = {}) => payload.updateGlobal({ slug: 'gold-rate', data: data as never, context: { internal: true } })
+  const start = (data: Record<string, unknown> = {}) => internal({ automatic: true, own18: false, own18For: null, rate22: 11000, rate18: 9005, rateDate: at(1), session: null, heldRate22: null, heldDate: null, heldReason: null, overruled: null, problem: null, keepDays: 3, warnTo: null, ...data })
+
+  it('a figure typed beside “Use this rate” is asked about, because only one of the two can be meant', async () => {
+    await start({ heldRate22: 11500, heldDate: at() })
+    await expect(type({ rate22: 11200, applyHeld: true, heldRate22: 11500 })).rejects.toThrow('You typed Rs 11,200 and also ticked “Use this rate” for Rs 11,500. Do one or the other.')
+    expect(await now()).toEqual([11000, day(1), 11500])
+    await type({ rate22: 11500, applyHeld: true, heldRate22: 11500 })
+    expect(await now()).toEqual([11500, day(), null])
+  })
+  it('a day that would take every price off the site is refused, and is named with its year', async () => {
+    await start()
+    const lastYear = `${Number(day().slice(0, 4)) - 1}${day(1).slice(4)}T12:00:00.000Z`, year = lastYear.slice(0, 4)
+    for (const data of [{ rate22: 11100, rateDate: lastYear }, { rateDate: lastYear }, { rateDate: at(4) }]) await expect(type(data), JSON.stringify(data)).rejects.toThrow(/longer ago than the 3 days a rate may be used/)
+    await expect(type({ rateDate: lastYear })).rejects.toThrow(new RegExp(`This rate is for \\d+ [A-Z][a-z]+ ${year},`))
+    // Three days ago still makes prices, and a rate that is old already does not keep anybody from changing something else.
+    await type({ rate22: 11100, rateDate: at(3) })
+    expect(await now()).toEqual([11100, day(3), null])
+    await start({ rateDate: at(20) })
+    await type({ warnTo: 'rates@test.invalid' })
+    // Nor can a reading be taken over that has waited for longer than a rate may be used.
+    await start({ rateDate: at(20), heldRate22: 11500, heldDate: at(8) })
+    await expect(type({ applyHeld: true })).rejects.toThrow(/type today’s rate/)
+  })
+  it('a rate read since, which nobody has looked at, stays as it was read, with its day', async () => {
+    await start({ rate22: 11100, rateDate: at(1) })
+    await type({ rate22: 11000, rateDate: at(2), seen22: 11000, rate18: 9005 })
+    expect(await now()).toEqual([11100, day(1), null])
+    // The same figure was read for the next day meanwhile: the old day does not come back with the old page.
+    await start({ rateDate: at(1) })
+    const open = await rate()
+    await internal({ rateDate: at() })
+    await type({ ...open, warnTo: 'rates@test.invalid' })
+    expect(await now()).toEqual([11000, day(), null])
+    // Opened after the last reading, an earlier day is meant.
+    await type({ ...(await rate()), rateDate: at(1) })
+    expect(await now()).toEqual([11000, day(1), null])
+  })
+  it('of two readings at once the later one counts, and neither is taken for a person', async () => {
+    await start()
+    const other = (async () => { await refreshGoldRate(payload, serve(pageWith('11,100'))); return new Response(pageWith('11,150')) }) as unknown as typeof fetch
+    expect(await refreshGoldRate(payload, other)).toMatchObject({ outcome: 'applied' })
+    expect([await now(), (await rate()).overruled ?? null]).toEqual([[11150, day(), null], null])
+  })
+  it('what went wrong is said in words for people, with the time in India', async () => {
+    await start()
+    const said = async (fetcher: () => Promise<Response>) => { await refreshGoldRate(payload, fetcher as unknown as typeof fetch, new Date('2026-12-26T13:05:00+05:30')); return (await rate()).problem }
+    expect(await said(async () => { throw new TypeError('fetch failed') })).toBe('The rate page could not be reached (26 December 2026 at 1:05 pm).')
+    expect(await said(async () => { throw new DOMException('The operation was aborted due to timeout', 'TimeoutError') })).toBe('The rate page did not answer in time (26 December 2026 at 1:05 pm).')
+    expect(await said(async () => new Response('', { status: 503 }))).toBe('The rate page answered 503 (26 December 2026 at 1:05 pm).')
+    expect(await said(async () => new Response('31-Feb-26 Rs. 11,000 45-Dec-26 Rs. 11,000 2-Xyz-26 Rs. 11,000'))).toMatch(/^The rate page could not be understood/)
+  })
+})
+
 describe('an 18kt figure of one’s own', () => {
   const type = (data: Record<string, unknown>) => payload.updateGlobal({ slug: 'gold-rate', data: data as never })
   const start = (data: Record<string, unknown> = {}) => payload.updateGlobal({ slug: 'gold-rate', data: { automatic: true, own18: false, own18For: null, rate22: 10000, rateDate: `${indiaDate(new Date())}T00:00:00.000Z`, heldRate22: null, overruled: null, keepDays: 3, warnTo: null, ...data } as never, context: { internal: true } })
@@ -302,7 +360,8 @@ describe('an 18kt figure of one’s own', () => {
   it('is asked about again when it is saved far from what it was entered for, and not when it still fits', async () => {
     await start({ own18: true, rate18: 8100, own18For: 10000, rate22: 11500 })
     await expect(type({ warnTo: 'rates@test.invalid' })).rejects.toThrow(/18kt/)
-    await type({ sure: true })
+    await expect(type({ warnTo: 'rates@test.invalid', sure: true })).rejects.toThrow(/“My 18kt figure is right”/)
+    await type({ sure18: true })
     expect([(await rate()).rate18, warningAbout(await rate())]).toEqual([8100, null])
     await type({ warnTo: 'rates@test.invalid' }) // answered, so nobody is asked twice
     await type({ rate18: 9400 })
@@ -313,6 +372,25 @@ describe('an 18kt figure of one’s own', () => {
     await type({ applyHeld: true })
     const r = await rate()
     expect([r.rate22, r.rate18, warningAbout(r)?.title]).toEqual([11500, 8180, expect.stringMatching(/18kt/)])
+  })
+  it('can be confirmed without a word about the 22kt rate: that keeps its day, and a reading goes on waiting', async () => {
+    const yesterday = `${indiaDate(new Date(Date.now() - 86400_000))}T00:00:00.000Z`, today = `${indiaDate(new Date())}T00:00:00.000Z`
+    await start({ own18: true, rate18: 8100, own18For: 10000, rate22: 11000, rateDate: yesterday, heldRate22: 11500, heldDate: today })
+    await type({ sure18: true })
+    const r = await rate()
+    expect([r.rate22, r.rateDate?.slice(0, 10), r.heldRate22, r.overruled ?? null, r.own18For, r.sure18]).toEqual([11000, yesterday.slice(0, 10), 11500, null, 11000, false])
+  })
+  it('does not vanish without a word when its tick was forgotten, and is asked about by itself', async () => {
+    await start()
+    await expect(type({ rate18: 8100 })).rejects.toThrow(/You typed an 18kt figure, Rs 8,100\. Tick “Use my own 18kt figure” to use it, or empty the box/)
+    await type({ rate18: null })
+    expect((await rate()).rate18).toBe(8190)
+    // One yes answers one question. Both are asked at once, and a slip that can be no price at all is not asked about.
+    const both = { rate22: 11500, own18: true, rate18: 4200 }
+    await expect(type(both)).rejects.toThrow(/Rs 11,500 is 15\.0% above.*“This rate is right”.*Rs 4,200, is 55\.4% below.*“My 18kt figure is right”/)
+    await expect(type({ ...both, sure: true })).rejects.toThrow(/^Your 18kt figure/)
+    await expect(type({ ...both, rate18: 942, sure: true, sure18: true })).rejects.toThrow(/Rs 942 cannot be the price of a gram of 18kt gold/)
+    expect([(await rate()).rate22, (await rate()).own18]).toEqual([10000, false])
   })
   it('goes when the tick goes, together with the memory of it', async () => {
     await start({ own18: true, rate18: 8100, own18For: 10000, rate22: 11500 })

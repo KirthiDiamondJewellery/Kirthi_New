@@ -117,7 +117,7 @@ The website works the price out from what you enter in the tab **Price**:
 
 1. The **gold weight to charge**, in grams, and the **gold purity**.
 2. The **diamonds**, the **coloured stones** and the **labour**, in rupees, without GST.
-3. The box **Price today** adds the gold at today's rate and the GST, and shows every line as visitors will see it. Read it before you publish: whatever you leave empty counts as nothing, so a stone you forgot makes the price too low.
+3. The box **Price today** adds the gold at today's rate and the GST, and shows every line as visitors will see it. Read it before you publish: whatever you leave empty counts as nothing, so a stone you forgot makes the price too low. When there is no price, it says why.
 
 Visitors see the total, its parts, and the day of the gold rate. From then on the price follows the gold rate by itself.
 
@@ -141,14 +141,14 @@ The owner or an editor is needed only when one of these happens. The first scree
 |---|---|---|
 | The new rate is more than 3% above or below the last one | It keeps the last rate | Compare the figure with another source. If it is right, open **A reading waiting for you**, tick **Use this rate** and save. If it is wrong, type the right one into **22kt, per gram (Rs)** and save |
 | The rate of the day could not be read | It keeps the last rate and tries again every hour until the evening | Type today's rate into **22kt, per gram (Rs)** and save |
-| Your own 18kt figure has grown old: 22kt has moved more than 3% since you entered it | It keeps your figure | Type a new one, or untick **Use my own 18kt figure**. If yours is still right, tick **This rate is right** and save |
+| Your own 18kt figure has grown old: 22kt has moved more than 3% since you entered it | It keeps your figure | Type a new one, or untick **Use my own 18kt figure**. If yours is still right, tick **My 18kt figure is right** and save |
 | There has been no newer rate for more than three days | Pieces priced by the gold rate show "Price on request" | Type today's rate and save. The prices are back at once |
 
 - The three days can be changed under **Days a rate may be used**.
-- When you type a rate that is more than 3% away from the last one, the admin asks whether you are sure. Tick **This rate is right** and save again.
-- A rate you typed stays until the source gives a figure it has not given before. The figure you corrected does not come back by itself.
+- When you type a rate that is more than 3% away from the last one, the admin asks whether you are sure. Tick **This rate is right** and save again. For an 18kt figure of your own it asks the same way, with a tick of its own.
+- A rate you typed stays for that day. The figure you corrected does not come back by itself, but another one from the source takes its place. The next morning the rate of the new day is read and used again, also when it is the figure you had corrected. If yours is to stay, keep the rate by hand.
 - To keep the rate by hand, take the tick away from **Read the rate automatically** and type it every day. When it has not changed, type the same figure and save: it then counts for today.
-- The rate and its day cannot be left empty, because every price that follows the gold rate would go.
+- The rate and its day cannot be left empty, and the day cannot be longer ago than a rate may be used, because every price that follows the gold rate would go.
 - To use an 18kt figure of your own, tick **Use my own 18kt figure** and type it. It then stays as you typed it, whatever the 22kt rate does.
 
 ## Writing an article for the Journal
@@ -188,7 +188,7 @@ Each story has its own address, `/brides/` followed by its name, and leads to th
 
 Within seconds the page is gone from its address, from every page that showed it, and from the lists search engines read. Every photograph and film in it goes too, unless another page shows it. The screen names those: open each one and decide. A search engine removes its own copy when it next visits.
 
-The story and the signed paper stay in the admin, so that the house can show what was agreed, and until when. To remove everything for good, delete the story first and tick **Skip trash and delete permanently**, then delete the photographs, then the paper.
+The story and the signed paper stay in the admin, so that the house can show what was agreed, and until when. If the story lies in the trash already, open it there and do the same: its page is gone, but its photographs are not. Restore it if the house is to keep what it says about the consent, because the trash is emptied after a month. To remove everything for good, delete the story first and tick **Skip trash and delete permanently**, then delete the photographs, then the paper.
 
 If the client signs a new paper later, choose it in the story and clear the day under **Taken back on**. Untick **Take it off the site** on each photograph, and publish.
 
@@ -262,14 +262,14 @@ The admin stops a page from being published and tells you why, in a sentence:
 - **An image without alt text or complete provenance.** It names the file and what is missing.
 - **A bridal story or commission without consent.** Tick the confirmation and attach the consent document. That paper is then kept as long as the story is there. If it shows a picture extended with AI, the second tick is needed as well. While a day stands under **Taken back on**, it cannot be published.
 - **A gap in square brackets.** Texts that were prepared for the house hold gaps such as [amount]. Fill them in, or take the brackets away.
-- **A link that leads nowhere.** It names the address and the place of the link. A page that is still a draft counts as there: the link waits for it.
+- **A link that leads nowhere.** It names the address and the place of the link. A page that is still a draft counts as there: the link waits for it. An entry that was deleted does not, nor does a file that is not in the media library.
 - **You are a contributor.** Save the draft and ask an editor or the owner.
 
 ## Publishing at a set time
 
 The small arrow beside **Publish changes** opens **Schedule Publish**. Choose **Publish** or **Unpublish**, then the day and the hour in Indian time, wherever you are. The page goes online within about ten minutes after that, and the same way a page can be taken down. Everything the admin asks before publishing is asked again at that moment. If something is missing then, nothing happens, and the first screen says so under **Plans that did not happen**, with the reason.
 
-The first screen lists what is to come under **Planned**. If you publish or take down the page yourself before its time, the plan for it is gone.
+The first screen lists what is to come under **Planned**. If you publish the page yourself before its time, the plan to publish it is gone; if you take it down yourself, the plan to take it down is gone. Other plans stay until you delete them there.
 
 This works once the website is hosted.
 
@@ -285,11 +285,13 @@ This works once the website is hosted.
 
 A page may stand open on two screens: yours and a colleague's, or your phone and your computer. If it was changed after you opened it, the admin saves nothing from the older screen. It says who changed the page, and when. Copy what you typed, open the page again and put it in there.
 
+The same holds for photographs, for the lists without drafts and for the settings. There the admin may notice it at your first letter, and asks you to load the page again. When you go on writing in a colleague's draft, their words stay under **Versions**.
+
 ## Changing several at once
 
-Tick the entries in a list. The buttons above the list then publish them, take them down, change one box in all of them, or delete them. An entry with a change that is still waiting stays as it is, and the admin names it. Publish it, or take it down, on its own page.
+Tick the entries in a list. The buttons that appear then publish them, take them down, change one box in all of them, or delete them. An entry with a change that is still waiting stays as it is, and the admin names it. Publish it, or take it down, on its own page. An entry that is not on the website yet does not go there together with one changed box: choose **Save Draft** for it.
 
-A copy of a story, a commission or a quote starts without the consent, because it will be about somebody else.
+A copy of a story, a commission or a quote starts without the consent, because it will be about somebody else. A copy of a piece starts without its reference number, its certificate and its hallmark, because they belong to one piece alone.
 
 ## Addresses, links and redirects
 

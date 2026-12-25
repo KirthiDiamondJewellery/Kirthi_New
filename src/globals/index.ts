@@ -93,7 +93,7 @@ export const Facts: GlobalConfig = {
     { name: 'leadTimes', type: 'array', admin: { description: IN_SECTION }, defaultValue: [{ item: 'Solitaires', duration: '2 weeks' }, { item: 'Engagement rings', duration: '2 weeks' }, { item: 'Bridal sets', duration: '2 to 4 weeks', condition: 'once the design is finalised' }],
       fields: [row({ name: 'item', label: 'What it applies to', type: 'text', required: true }, { name: 'duration', type: 'text', required: true }, { name: 'condition', type: 'text' })] },
     { name: 'pricingBasis', label: 'How a piece is priced', type: 'textarea', defaultValue: 'The certified diamonds and the weight of gold, plus making charges.', admin: { description: IN_SECTION } },
-    row({ name: 'gstPercent', label: 'GST on jewellery (%)', type: 'number', defaultValue: 3, min: 0, max: 28, admin: { description: 'Added to every price. Confirm the rate with your accountant.' } }, { name: 'idThreshold', label: 'PAN or ID needed above (Rs)', type: 'number', defaultValue: 200000, admin: { description: 'The page of a piece that costs more says so.' } }),
+    row({ name: 'gstPercent', label: 'GST on jewellery (%)', type: 'number', defaultValue: 3, min: 0, max: 28, admin: { description: 'Added to every price. Left empty, 3% is added. Confirm the rate with your accountant.' } }, { name: 'idThreshold', label: 'PAN or ID needed above (Rs)', type: 'number', defaultValue: 200000, admin: { description: 'The page of a piece that costs more says so.' } }),
     { name: 'history', label: 'The house, in a sentence', type: 'textarea', defaultValue: 'Dealing in diamonds since 1975, first as diamond cutters, and in jewellery since 2006.', admin: { description: TOLD } },
     { name: 'answerTime', label: 'When a request is answered', type: 'text', admin: { description: 'One sentence for somebody who has just sent a request, for example: The boutique answers by the next working day. Left empty, they read that the request has arrived and that they can call.' } },
     { name: 'orderTerms', label: 'Terms for online orders', type: 'textarea', defaultValue: 'Prices include GST. Delivery is by insured courier, signed for, at no extra charge. Made-to-order pieces are not refundable. Ready pieces may be returned within 7 days, unworn and with their certificate.', admin: { description: 'Not shown yet: it will stand beside the price once pieces can be bought online. Confirm the wording with your accountant.' } },
@@ -108,7 +108,7 @@ export const Announcements: GlobalConfig = {
 }
 
 export const BannedVocabulary: GlobalConfig = {
-  slug: 'banned-vocabulary', label: 'Banned vocabulary', admin: { group: 'Settings', description: 'Words the house never uses. Anything containing one cannot be published.' }, access: { read: isStaff, update: isOwner },
+  slug: 'banned-vocabulary', label: 'Banned vocabulary', admin: { group: 'Settings', description: 'Words the house never uses. Anything containing one cannot be published. If you empty the list, the words it began with still count.' }, access: { read: isStaff, update: isOwner },
   fields: [{ name: 'inUse', type: 'ui', admin: { components: { Field: '@/components/admin/WordsInUse#WordsInUse' } } }, { name: 'terms', type: 'array', defaultValue: DEFAULT_WORDS, fields: [row({ name: 'term', type: 'text', required: true }, { name: 'useInstead', type: 'text', admin: { description: 'Proposed to whoever is refused. Nothing is changed by itself.' } })] }],
 }
 
@@ -137,18 +137,21 @@ export const GoldRate: GlobalConfig = {
   slug: 'gold-rate', label: 'Gold rate', admin: { group: 'The Boutique', description: 'Every piece without a fixed price is priced from this rate. It is read from keralagold.com during the day. If a reading looks wrong, prices hold at the last good rate until you confirm, though no longer than the days set below. After that these pieces show “Price on request”.' },
   access: { read: isStaff, update: isEditorOrOwner },
   fields: [
+    // First of all, because whoever opens the page then has come for this.
+    { type: 'collapsible', label: 'A reading waiting for you', admin: { description: 'Shown when a reading was held back. Tick “Use this rate” and save to apply it, or leave it and enter the right rate below.', condition: (d) => Boolean(d?.heldRate22) }, fields: [
+      row({ name: 'heldRate22', label: 'Held 22kt rate (Rs)', type: 'number', admin: { readOnly: true } }, { name: 'heldDate', label: 'Read for', type: 'date', admin: { readOnly: true } }),
+      { name: 'heldReason', label: 'Why it waits', type: 'textarea', admin: { readOnly: true } },
+      { name: 'applyHeld', label: 'Use this rate', type: 'checkbox' },
+    ] },
     row({ name: 'rate22', label: '22kt, per gram (Rs)', type: 'number', min: 0 }, { name: 'rate18', label: '18kt, per gram (Rs)', type: 'number', min: 0, admin: { description: 'Worked out from the 22kt rate by purity (750 parts in 1000 against 916). To type your own, tick “Use my own 18kt figure”.' } }, { name: 'rate24', label: '24kt, per gram (Rs)', type: 'number', min: 0, admin: { readOnly: true } }),
-    { name: 'sure', label: 'This rate is right', type: 'checkbox', admin: { description: 'Asked for when a figure is more than 3% away from what was expected, because every piece is repriced at once.', condition: (d) => Boolean((d?.seen22 && d?.rate22 && far(d.seen22, d.rate22)) || (d?.own18 && d?.rate18 && d?.rate22 && (far(ratesFrom22(d.rate22).rate18, d.rate18) || (d?.own18For && far(d.own18For, d.rate22))))) } },
+    { name: 'sure', label: 'This rate is right', type: 'checkbox', admin: { description: 'Asked for when the 22kt rate is more than 3% away from the last one, because every piece is repriced at once.', condition: (d) => Boolean(d?.seen22 && d?.rate22 && far(d.seen22, d.rate22)) } },
+    { name: 'sure18', label: 'My 18kt figure is right', type: 'checkbox', admin: { description: 'Asked for when your own figure is more than 3% away from the one worked out from the 22kt rate, or was entered when gold cost something else.', condition: (d) => Boolean(d?.own18 && d?.rate18 && d?.rate22 && (far(ratesFrom22(d.rate22).rate18, d.rate18) || (d?.own18For && far(d.own18For, d.rate22)))) } },
     row({ name: 'rateDate', label: 'Rate for', type: 'date' }, { name: 'session', type: 'text', admin: { readOnly: true } }, { name: 'readAt', label: 'Last read', type: 'date', admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } } }),
     { name: 'automatic', label: 'Read the rate automatically', type: 'checkbox', defaultValue: true, admin: { description: 'A rate you type stays until the source gives a new one. Turn this off to enter the rate by hand, every day: type it also when it has not changed, and save.' } },
     { name: 'own18', label: 'Use my own 18kt figure', type: 'checkbox', admin: { description: 'When ticked, the 18kt rate above is kept as typed and not worked out again. When the 22kt rate has moved more than 3% since then, the first screen says so.' } },
     row({ name: 'keepDays', label: 'Days a rate may be used', type: 'number', min: 0, max: 30, defaultValue: KEEP_DAYS, admin: { description: 'If no newer rate is read or typed for longer than this, pieces priced by the gold rate show “Price on request”.' } },
       { name: 'warnTo', label: 'Send warnings to', type: 'email', admin: { description: 'When a reading waits for your yes, when a day passes without one, and when prices are no longer shown. Empty: the address in the site settings.' } }),
-    { type: 'collapsible', label: 'A reading waiting for you', admin: { description: 'Shown when a reading was held back. Tick "Use this rate" and save to apply it, or leave it and enter the right rate above.', condition: (d) => Boolean(d?.heldRate22) }, fields: [
-      row({ name: 'heldRate22', label: 'Held 22kt rate (Rs)', type: 'number', admin: { readOnly: true } }, { name: 'heldDate', label: 'Read for', type: 'date', admin: { readOnly: true } }, { name: 'heldReason', type: 'text', admin: { readOnly: true } }),
-      { name: 'applyHeld', label: 'Use this rate', type: 'checkbox' },
-    ] },
-    { name: 'problem', label: 'Last problem reading the rate', type: 'text', admin: { readOnly: true } },
+    { name: 'problem', label: 'Last problem reading the rate', type: 'textarea', admin: { readOnly: true } },
     // The time of day of a held reading, the rate as it stood when this page was opened, the last thing the house was told,
     // the reading a person has answered with another figure, and the 22kt rate for which the own 18kt figure was entered.
     { name: 'heldSession', type: 'text', ...hidden }, { name: 'seen22', type: 'number', ...hidden }, { name: 'warned', type: 'text', ...hidden }, { name: 'overruled', type: 'text', ...hidden }, { name: 'own18For', type: 'number', ...hidden },

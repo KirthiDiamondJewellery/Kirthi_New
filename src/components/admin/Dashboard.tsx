@@ -9,19 +9,23 @@ import { originalProblems, provenanceProblems } from '@/lib/mediaRules'
 import { comingPlans, missedPlans } from '@/lib/plans'
 import { isFile, normalisePath } from '@/lib/redirects'
 
-
 const when = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })
 const DRAFTABLE = [['pieces', 'Piece', 'name'], ['collections', 'Collection', 'name'], ['journal', 'Article', 'title'], ['bridal-stories', 'Bridal story', 'title'], ['case-studies', 'Commission', 'title'], ['pages', 'Page', 'title'], ['boutiques', 'Boutique', 'name'], ['policies', 'Policy', 'title'], ['faqs', 'Question', 'question']] as const
 
-/** The list of requests, narrowed to those that were counted. */
-const requests = (where: Where) => `/admin/collections/enquiries?${asQuery(where)}`
+/** A list, narrowed to the entries that were counted. */
 const asQuery = (v: unknown, at = 'where'): string => (v && typeof v === 'object' ? Object.entries(v).map(([k, x]) => asQuery(x, `${at}[${k}]`)).join('&') : `${at}=${encodeURIComponent(String(v))}`)
+const requests = (where: Where) => `/admin/collections/enquiries?${asQuery(where)}`
+
+/** A card names the next twelve of what is waiting. That there are more is said, and where they can be seen. */
+const TWELVE = 12
+const More = ({ n, href }: { n: number; href?: string }) => (n <= TWELVE ? null : href ? <Link className="kd-more" href={href}>And {n - TWELVE} more</Link> : <p>And {n - TWELVE} more.</p>)
 
 /** The first thing staff see: what needs a reply, what is waiting to be published, and what cannot be shown yet. */
 export async function Dashboard({ payload, user }: { payload: Payload; user?: { name?: string | null; email?: string; role?: string } | null }) {
   // Customers' names and numbers are for those who answer them.
   const answers = user?.role === 'owner' || user?.role === 'editor'
   const silent = notTold(), today = dayBegins(new Date()), stillShown = { withheld: { not_equals: true } } as const
+  const soon: Where = { or: [{ and: [{ rightsExpire: { greater_than_equal: today } }, { rightsExpire: { less_than: dayBegins(new Date(), 31) } }, stillShown] }] }, over: Where = { or: [{ and: [{ rightsExpire: { less_than: today } }, stillShown] }] }
   const [rate, enquiries, unsure, unsent, media, rights, ended, verification] = await Promise.all([
     payload.findGlobal({ slug: 'gold-rate', depth: 0 }),
     answers ? payload.find({ collection: 'enquiries', where: { and: [{ status: { equals: 'new' } }, { or: [{ mail: { exists: false } }, { mail: { not_in: ['doubtful', 'many'] } }] }] }, sort: '-createdAt', limit: 5, depth: 0 }) : null,
@@ -29,8 +33,8 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
     answers ? payload.count({ collection: 'enquiries', where: silent }) : null,
     // What was taken off the site on purpose is not waiting for anybody, nor what was made from it.
     payload.find({ collection: 'media', where: { and: [{ readyToPublish: { not_equals: true } }, { withheld: { not_equals: true } }, { 'sourceOriginal.withheld': { not_equals: true } }] }, sort: '-createdAt', limit: 5, depth: 1 }),
-    payload.find({ collection: 'media', where: { and: [{ rightsExpire: { greater_than_equal: today } }, { rightsExpire: { less_than: dayBegins(new Date(), 31) } }, stillShown] }, sort: 'rightsExpire', pagination: false, depth: 0 }),
-    payload.count({ collection: 'media', where: { and: [{ rightsExpire: { less_than: today } }, stillShown] } }),
+    payload.find({ collection: 'media', where: soon, sort: 'rightsExpire', limit: TWELVE, depth: 0 }),
+    payload.count({ collection: 'media', where: over }),
     payload.findGlobal({ slug: 'verification', depth: 0 }),
   ])
   // One without a name was opened and not written yet. If it stays that way, the night clears it away.
@@ -75,12 +79,14 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
         </section>
         {planned.length ? <section className="kd-card">
           <h3>Planned <b>{planned.length}</b></h3>
-          <ul>{planned.slice(0, 12).map((p) => <li key={p.id}><Link href={p.href}>{p.title}<span>{p.idle ? `planned to come off the site on ${momentInWords(p.at, 'short')}, but it is ${p.idle}` : `${p.type === 'unpublish' ? 'comes off the site' : 'goes online'} on ${momentInWords(p.at, 'short')}`}</span></Link></li>)}</ul>
+          <ul>{planned.slice(0, TWELVE).map((p) => <li key={p.id}><Link href={p.href}>{p.title}<span>{p.idle ? `planned to come off the site on ${momentInWords(p.at, 'short')}, but it is ${p.idle}` : `${p.type === 'unpublish' ? 'comes off the site' : 'goes online'} on ${momentInWords(p.at, 'short')}`}</span></Link></li>)}</ul>
+          <More n={planned.length} />
           <p>These happen by themselves, in the time of India. To change one, open the entry, press the arrow beside “Publish changes” and choose “Schedule Publish”.</p>
         </section> : null}
         {late.length ? <section className="kd-card">
           <h3>Plans that did not happen <b>{late.length}</b></h3>
-          <ul>{late.map((l) => <li key={l.id}><Link href={l.href}>{l.title}<span>was not {l.type === 'unpublish' ? 'taken down' : 'published'} at its time. {l.reason}</span></Link></li>)}</ul>
+          <ul>{late.slice(0, TWELVE).map((l) => <li key={l.id}><Link href={l.href}>{l.title}<span>was not {l.type === 'unpublish' ? 'taken down' : 'published'} at its time. {l.reason}</span></Link></li>)}</ul>
+          <More n={late.length} />
           <p>Open the entry, put right what is named here, and publish it or plan it again. This note then goes by itself.</p>
         </section> : null}
         {faults?.totalDocs ? <section className="kd-card">
@@ -99,10 +105,11 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
           <p>An item appears on the site once it has alt text and its provenance is complete.</p>
         </section>
         {rights.docs.length || ended.totalDocs ? <section className="kd-card">
-          <h3>Pictures with a last day <b>{rights.docs.length}</b></h3>
+          <h3>Pictures with a last day <b>{rights.totalDocs}</b></h3>
           {rights.docs.length ? <ul>{rights.docs.map((m) => <li key={m.id}><Link href={`/admin/collections/media/${m.id}`}>{m.filename}<span>until {when(m.rightsExpire!)}</span></Link></li>)}</ul> : <p>None ends within the next month.</p>}
+          <More n={rights.totalDocs} href={`/admin/collections/media?sort=rightsExpire&${asQuery(soon)}`} />
           {rights.docs.length ? <p>After that day a picture is gone from every page by itself. Renew the right and enter the new date, or choose another picture.</p> : null}
-          {ended.totalDocs ? <p><Link href={`/admin/collections/media?where[or][0][and][0][rightsExpire][less_than]=${encodeURIComponent(today)}&where[or][0][and][1][withheld][not_equals]=true`}>{ended.totalDocs}{rights.docs.length ? ' more' : ''} {ended.totalDocs === 1 ? 'has' : 'have'} ended</Link> and {ended.totalDocs === 1 ? 'is' : 'are'} off the site.</p> : null}
+          {ended.totalDocs ? <p><Link href={`/admin/collections/media?${asQuery(over)}`}>{ended.totalDocs}{rights.docs.length ? ' more' : ''} {ended.totalDocs === 1 ? 'has' : 'have'} ended</Link> and {ended.totalDocs === 1 ? 'is' : 'are'} off the site.</p> : null}
         </section> : null}
         {resting.length ? <section className="kd-card">
           <h3>Old addresses that lead nowhere yet <b>{resting.length}</b></h3>

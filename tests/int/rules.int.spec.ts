@@ -77,6 +77,12 @@ describe('publishing rules', () => {
     await payload.updateGlobal({ slug: 'banned-vocabulary', data: { terms } })
     await payload.delete({ collection: 'pieces', where: { name: { equals: 'With concierge' } } })
   })
+  it('the words the list began with still count when somebody empties it', async () => {
+    const { terms } = await payload.findGlobal({ slug: 'banned-vocabulary' })
+    expect((await payload.updateGlobal({ slug: 'banned-vocabulary', data: { terms: [] }, ...as('owner') })).terms).toEqual([])
+    await expect(payload.create({ collection: 'pieces', data: { name: 'Ring', shortDescription: 'Ask for a private consultation', _status: 'published' } as never, ...as('editor') })).rejects.toThrow(/does not use “private consultation”/)
+    await payload.updateGlobal({ slug: 'banned-vocabulary', data: { terms } })
+  })
   it('blocks a piece whose image has no alt text or provenance, then allows it once complete', async () => {
     const m = await payload.create({ collection: 'media', data: {}, file: file('ring.png') })
     expect(m.readyToPublish).toBe(false)

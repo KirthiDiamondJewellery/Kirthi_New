@@ -105,6 +105,17 @@ describe('a button in a page', () => {
     await ask('PATCH', `/pages/${later.id}`, 'editor', { _status: 'published' })
     expect(await drawn('buttons-three')).toEqual(['Look > /later', 'Read > /later'])
   })
+  it('that leads nowhere by now does not hold up an earlier version of the home page: it is left out there', async () => {
+    const gone = await page('Gone since', 'gone-since'), save = (layout: unknown[]) => ask('POST', '/globals/home', 'editor', { layout })
+    expect([(await save(button('/gone-since'))).status, (await save([])).status]).toEqual([200, 200])
+    await payload.delete({ collection: 'pages', id: gone.id })
+    expect((await save(button('/gone-since'))).says).toMatch(/There is no page at \/gone-since/)
+    const earlier = (await payload.findGlobalVersions({ slug: 'home', sort: '-createdAt', limit: 5, depth: 0 })).docs.find((v) => v.version.layout?.length)!
+    expect((await ask('POST', `/globals/home/versions/${earlier.id}`, 'editor')).status).toBe(200)
+    const shown = await draw(await HomePage())
+    expect([shown.includes('Come in'), shown.includes('gone-since')]).toEqual([true, false])
+    await save([])
+  })
   it('cannot be published when it leads nowhere', async () => {
     const p = await page('Buttons four', 'buttons-four', { layout: button('/nowhere'), _status: 'draft' })
     const refused = await ask('PATCH', `/pages/${p.id}`, 'editor', { _status: 'published' })
@@ -137,6 +148,33 @@ describe('a link in a text', () => {
       const refused = await ask('PATCH', `/pages/${p.id}`, 'editor', { _status: 'published' })
       expect([url, refused.status, refused.says]).toEqual([url, 400, expect.stringMatching(says)])
     }
+  })
+})
+
+describe('a link that was given an entry, or a file', () => {
+  const to = (relationTo: string, value: number) => linked('it', { linkType: 'internal', url: null, doc: { relationTo, value } })
+  it('cannot be published once that entry is deleted, or lies in the trash; a draft is on its way', async () => {
+    const [draft, live, trash, gone] = [await page('Draft to come', 'draft-to-come', { _status: 'draft' }), await page('Live one', 'live-one'), await page('Trash one', 'trash-one'), await page('Gone one', 'gone-one')]
+    const publish = async (id: number) => { const r = await ask('POST', '/pages', 'editor', { title: `Leads to ${id}`, layout: [running(text('See '), to('pages', id))], _status: 'published' }); return [r.status, r.says] }
+    // The links are written before the pages go.
+    const written = await page('Written before', 'written-before', { layout: [running(to('pages', trash.id))], _status: 'draft' })
+    await ask('PATCH', `/pages/${trash.id}`, 'editor', { deletedAt: new Date().toISOString() }); await ask('DELETE', `/pages/${gone.id}`, 'editor')
+    for (const id of [draft.id, live.id]) expect(await publish(id)).toEqual([201, ''])
+    for (const id of [trash.id, gone.id]) expect(await publish(id)).toEqual([400, expect.stringMatching(/A link leads to an entry that has been deleted: Content, section 1 \(Text\)/)])
+    expect((await ask('PATCH', `/pages/${written.id}`, 'editor', { _status: 'published' })).status).toBe(400)
+    await ask('PATCH', `/pages/${trash.id}?trash=true`, 'editor', { deletedAt: null, _status: 'draft' })
+    expect((await ask('PATCH', `/pages/${written.id}`, 'editor', { _status: 'published' })).says).toBe('')
+  })
+  it('a file has to be there: one of the site itself, or one of the media library', async () => {
+    const picture = await payload.create({ collection: 'media', data: { alt: 'A ring', provenance: 'original', source: 'House', takenOn: '2026-01-01T00:00:00.000Z' } as never, file: { data: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64'), mimetype: 'image/png', name: 'a link’s ring.png', size: 70 } })
+    const file = `/api/media/file/${encodeURIComponent(picture.filename!)}`
+    for (const [i, [link, ok]] of ([[file, true], ['/sitemap.xml', true], ['/size-guide.pdf', false], ['/api/media/file/none.webp', false]] as const).entries()) {
+      const r = await ask('POST', '/pages', 'editor', { title: `File ${i}`, slug: `file-${i}`, layout: [running(linked('it', { url: link }))], _status: 'published' })
+      expect([link, r.status, r.says]).toEqual([link, ok ? 201 : 400, ok ? '' : expect.stringContaining(`There is no file at ${link}, where a link leads: Content, section 1 (Text)`)])
+      const note = (await ask('GET', `/leads-to?link=${encodeURIComponent(link)}`, 'editor')).json
+      expect([link, note.ok, note.says]).toEqual([link, ok, ok ? `Leads to ${link}.` : `There is no file at ${link}. Lead to a page of this site instead.`])
+    }
+    await payload.delete({ collection: 'media', id: picture.id })
   })
 })
 
