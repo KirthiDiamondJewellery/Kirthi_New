@@ -2,12 +2,18 @@ import { put } from '@vercel/blob/client'
 import { readFileSync } from 'fs'
 import { getPayload, handleEndpoints, type Payload, type SanitizedConfig } from 'payload'
 import sharp from 'sharp'
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Dashboard } from '@/components/admin/Dashboard'
 import { permissionIn, storageStandIn } from '../storageStandIn'
+
+/** What the site puts off until its answer is given. Outside Next.js nothing can be put off, unless a test collects it here. */
+const later: { work: (() => Promise<void>)[] | null } = { work: null }
+vi.mock('next/server', async (original) => ({ ...(await original<object>()), after: (w: () => Promise<void>) => { if (!later.work) throw new Error('outside a request'); later.work.push(w) } }))
 
 /** An upload with storage switched on, step by step as the browser in the admin does it. */
 let payload: Payload, config: Promise<SanitizedConfig>, store: Awaited<ReturnType<typeof storageStandIn>>
-let editor: Record<string, string>, contributor: Record<string, string>
+let owner: Record<string, string>, editor: Record<string, string>, contributor: Record<string, string>
 const PASSWORD = 'a long enough pass phrase', MB = 1024 * 1024
 const call = async (path: string, init: RequestInit = {}) => handleEndpoints({ config, request: new Request(`http://localhost${path}`, init) })
 const post = (path: string, body: unknown, headers: Record<string, string> = {}) => call(path, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) })
@@ -36,14 +42,15 @@ afterEach(() => { store.files.clear(); for (const k of ['put', 'delete', 'get'] 
 
 beforeAll(async () => {
   store = await storageStandIn()
-  Object.assign(process.env, store.env)
+  // One connection to the database is all a small one may have to give: nothing here may need a second while it holds the first.
+  Object.assign(process.env, store.env, { DATABASE_POOL_MAX: '1' })
   config = (await import('@/payload.config')).default as Promise<SanitizedConfig>
   payload = await getPayload({ config: await config })
   for (const role of ['owner', 'editor', 'contributor'] as const) await payload.create({ collection: 'users', data: { email: `${role}@test.invalid`, password: PASSWORD, role } })
   const signIn = async (email: string) => ({ authorization: `JWT ${((await (await post('/api/users/login', { email, password: PASSWORD })).json()) as { token: string }).token}` })
-  editor = await signIn('editor@test.invalid'); contributor = await signIn('contributor@test.invalid')
+  owner = await signIn('owner@test.invalid'); editor = await signIn('editor@test.invalid'); contributor = await signIn('contributor@test.invalid')
 }, 120_000)
-afterAll(async () => { await payload?.db.destroy?.(); await store?.close(); for (const k of Object.keys(store?.env ?? {})) delete process.env[k] })
+afterAll(async () => { await payload?.db.destroy?.(); await store?.close(); for (const k of [...Object.keys(store?.env ?? {}), 'DATABASE_POOL_MAX']) delete process.env[k] })
 
 describe('a photograph sent straight to storage', () => {
   it('is made ready, shown from the site’s own address, and leaves nothing behind when it is exchanged or deleted', async () => {
@@ -194,6 +201,121 @@ describe('a paper sent straight to storage', () => {
     const r = await upload('documents', 'consent2.png', 'image/png', await sharp(await photograph()).png().toBuffer(), { title: 'Consent', kind: 'Consent' }, contributor)
     expect(r.body.errors![0].message).toMatch(/Contributors can add certificates/)
     expect(kept()).toEqual([])
+  })
+})
+
+describe('while storage is busy', () => {
+  const remove = (c: string, id: number) => call(`/api/${c}/${id}`, { method: 'DELETE', headers: owner })
+  const night = async (days = 0) => (await import('@/lib/housekeeping')).keepHouse(payload, new Date(Date.now() + days * 864e5))
+  const left = async () => (await payload.db.find<{ path: string; library: string; tries: number }>({ collection: 'leftovers', pagination: false, sort: 'path' })).docs.map((d) => `${d.library} ${d.path.replace(/^([0-9a-f]{8}-[0-9a-f-]{27}\/)+/, '')} ${d.tries}`).sort()
+  const paper = async () => (await upload('documents', 'consent.png', 'image/png', await sharp(await photograph()).png().toBuffer(), { title: 'Consent', kind: 'Consent' }, editor)).body.doc!
+  const seen = async (name: string) => (await call(`/api/media/file/${encodeURIComponent(name)}`)).status
+  beforeEach(async () => { await payload.db.deleteMany({ collection: 'leftovers', where: {} }) })
+
+  it('a deleted paper or photograph is remembered, shown to the owner, and tried again every night until it is gone', async () => {
+    const doc = (await upload('media', 'ring six.jpg', 'image/jpeg', await photograph(), ready, editor)).body.doc!, consent = await paper(), files = kept()
+    store.busy.delete = /./
+    expect([(await remove('media', doc.id)).status, (await remove('documents', consent.id)).status]).toEqual([200, 200])
+    expect(kept()).toEqual(files)
+    const names = [doc.filename, doc.sizes!.thumb.filename, doc.sizes!.blur.filename].map((n) => `media ${n}`).concat('documents consent.png').sort()
+    expect(await left()).toEqual(names.map((n) => `${n} 1`))
+    // It is the owner's to see, and nobody writes in it.
+    const list = (await (await call('/api/leftovers', { headers: owner })).json()) as { totalDocs: number }
+    expect([list.totalDocs, (await call('/api/leftovers', { headers: editor })).status, (await call('/api/leftovers')).status, (await post('/api/leftovers', { path: 'x' }, owner)).status]).toEqual([4, 403, 403, 403])
+    const first = async (role: string) => renderToStaticMarkup(await Dashboard({ payload, user: { role } }))
+    expect(await first('owner')).toMatch(/Files that could not be deleted <b>4<\/b>.*1 paper.*3 files of photographs and film/)
+    expect(await first('editor')).not.toContain('could not be deleted')
+    expect((await night()).filesLeft).toBe(4)
+    expect(await left()).toEqual(names.map((n) => `${n} 2`))
+    delete store.busy.delete
+    expect((await night()).filesLeft).toBe(0)
+    expect([kept(), await left()]).toEqual([[], []])
+    expect(await first('owner')).not.toContain('could not be deleted')
+  })
+  it('several deleted at once from the list are remembered as well', async () => {
+    const two = []
+    for (const n of ['ring sixteen.jpg', 'ring seventeen.jpg']) two.push((await upload('media', n, 'image/jpeg', await photograph(), ready, editor)).body.doc!.id)
+    // As the list in the admin asks for it, and as somebody could who wants only one box of each in the answer.
+    for (const [id, only] of [[two[0], ''], [two[1], '&select[alt]=true']] as const) {
+      const gone = await call(`/api/media?limit=0&where[and][0][id][in][0]=${id}${only}`, { method: 'DELETE', headers: owner })
+      expect([gone.status, ((await gone.json()) as { docs: unknown[] }).docs.length]).toEqual([200, 1])
+    }
+    expect([kept(), await left()]).toEqual([[], []])
+  })
+  it('an exchanged photograph is exchanged, and what is left of the old one is remembered', async () => {
+    const doc = (await upload('media', 'ring seven.jpg', 'image/jpeg', await photograph(), ready, editor)).body.doc!
+    store.busy.delete = /seven-24x/
+    const now = await upload('media', 'ring eight.jpg', 'image/jpeg', await photograph(600, 700, 200), {}, editor, doc.id)
+    expect([now.status, now.body.doc?.filename, await seen('ring eight.webp')]).toEqual([200, 'ring eight.webp', 200])
+    expect([kept().filter((k) => k.includes('seven')), await left()]).toEqual([['<key>/ring seven-24x29.webp'], ['media ring seven-24x29.webp 1']])
+    delete store.busy.delete
+    await night()
+    expect(kept().filter((k) => !k.startsWith('<key>/ring eight'))).toEqual([])
+    await remove('media', doc.id)
+    expect(kept()).toEqual([])
+  })
+  it('an upload that is refused half way leaves the old photograph in its place and nothing of the new one, and says why', async () => {
+    const doc = (await upload('media', 'ring nine.jpg', 'image/jpeg', await photograph(), ready, editor)).body.doc!, before = kept()
+    store.busy.put = /-24x/
+    const again = await upload('media', 'ring ten.jpg', 'image/jpeg', await photograph(600, 700, 200), {}, editor, doc.id), fresh = await upload('media', 'ring eleven.jpg', 'image/jpeg', await photograph(), ready, editor)
+    for (const r of [again, fresh]) expect([r.status, r.body.errors?.[0].message]).toEqual([503, 'Nothing was saved, because the file store did not take the file. Please try again in a few minutes.'])
+    expect([await seen('ring nine.webp'), kept()]).toEqual([200, before])
+    // The three files of a photograph travel at the same time. One that arrives after the refusal is found a day later.
+    const late = (await payload.db.find<{ path: string }>({ collection: 'leftovers', where: { path: { like: 'ring ten.webp' } } })).docs[0].path
+    store.files.set(late, store.files.values().next().value!)
+    await night(2)
+    expect([kept(), await left()]).toEqual([before, []])
+    await remove('media', doc.id)
+  })
+  it('a file that a browser sent, and for which no form ever came, is gone after a day', async () => {
+    store.busy.get = /./
+    const type = 'application/pdf', issued = await (await post(`${route.documents}?issue-client-upload=1`, { collectionSlug: 'documents', filename: 'Consent of a client.pdf', mimeType: type }, editor)).json()
+    store.files.set(issued.pathname, { data: Buffer.from('%PDF-1.4'), type, at: new Date().toISOString() })
+    expect([(await night()).filesLeft, kept()]).toEqual([0, ['<key>/Consent of a client.pdf']])
+    await night(2)
+    expect([kept(), await left()]).toEqual([[], []])
+  })
+  it('a file that has found its entry is on no list', async () => {
+    const all = [['media', 'ring eighteen.jpg', 'image/jpeg', await photograph()], ['media', 'ring nineteen.webp', 'image/webp', await sharp(await photograph()).webp().toBuffer()], ['media', 'walk.mp4', 'video/mp4', readFileSync('tests/film.mp4')], ['documents', 'consent3.png', 'image/png', await sharp(await photograph()).png().toBuffer()]] as const
+    for (const [c, name, type, data] of all) {
+      const { doc } = (await upload(c, name, type, data, c === 'media' ? ready : { kind: 'Consent' }, editor)).body
+      expect(await left(), name).toEqual([])
+      await remove(c, doc!.id)
+    }
+    expect([kept(), await left()]).toEqual([[], []])
+  })
+  it('nothing is taken out of storage before the change itself is stored', async () => {
+    const doc = (await upload('media', 'ring twelve.jpg', 'image/jpeg', await photograph(), ready, editor)).body.doc!, before = kept()
+    later.work = []
+    try {
+      expect((await upload('media', 'ring thirteen.jpg', 'image/jpeg', await photograph(600, 700, 200), {}, editor, doc.id)).status).toBe(200)
+      expect(kept()).toEqual(expect.arrayContaining(before))
+      expect((await left()).length).toBeGreaterThanOrEqual(3)
+      for (const work of later.work) await work()
+    } finally { later.work = null }
+    expect([kept().filter((k) => !k.startsWith('<key>/ring thirteen')), await left()]).toEqual([[], []])
+    await remove('media', doc.id)
+  })
+  it('a file that an entry uses is never taken away, whatever is written in that list', async () => {
+    const doc = (await upload('media', 'ring fourteen.jpg', 'image/jpeg', await photograph(), ready, editor)).body.doc!
+    for (const path of store.files.keys()) await payload.db.create({ collection: 'leftovers', data: { path, library: 'media', tries: 1 } })
+    await night()
+    expect([await seen(doc.filename), await left()]).toEqual([200, []])
+    await remove('media', doc.id)
+    expect(kept()).toEqual([])
+  })
+})
+
+describe('a photograph on a page, with one connection to the database', () => {
+  it('cannot lose its details or be deleted, and the reason is said at once', async () => {
+    const doc = (await upload('media', 'ring fifteen.jpg', 'image/jpeg', await photograph(), ready, editor)).body.doc!
+    const piece = await post('/api/pieces', { name: 'Ring fifteen', images: [{ image: doc.id }], _status: 'published' }, editor)
+    expect(piece.status).toBe(201)
+    const says = async (init: RequestInit) => { const from = Date.now(), r = await call(`/api/media/${doc.id}`, init); return [r.status, ((await r.json()) as { errors?: { message: string }[] }).errors?.[0].message, Date.now() - from < 8000] }
+    expect(await says({ method: 'PATCH', headers: { 'content-type': 'application/json', ...editor }, body: JSON.stringify({ alt: '' }) })).toEqual([400, expect.stringMatching(/shown on the site \(Ring fifteen\)/), true])
+    expect(await says({ method: 'DELETE', headers: editor })).toEqual([400, expect.stringMatching(/in use and cannot be deleted.*Ring fifteen/), true])
+    await call(`/api/pieces/${((await piece.json()) as { doc: { id: number } }).doc.id}`, { method: 'DELETE', headers: editor })
+    expect((await call(`/api/media/${doc.id}`, { method: 'DELETE', headers: editor })).status).toBe(200)
   })
 })
 

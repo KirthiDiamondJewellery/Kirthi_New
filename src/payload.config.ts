@@ -8,7 +8,7 @@ import { fileURLToPath } from 'url'
 
 import { roleOf } from './access'
 import * as content from './collections/content'
-import { Documents, Media } from './collections/Media'
+import { Documents, Leftovers, Media } from './collections/Media'
 import { Users } from './collections/Users'
 import { editor } from './fields/editor'
 import { houseFields } from './fields/house'
@@ -17,6 +17,7 @@ import { auditChange, auditDelete, auditGlobal } from './hooks/audit'
 import { revalidateGlobal, revalidateOnChange, revalidateOnDelete } from './hooks/revalidate'
 import { mailEnquiry } from './jobs/mailEnquiry'
 import { pathOf, PREFIX } from './lib/addresses'
+import { keepTrack } from './lib/leftovers'
 import { isLocalDatabase } from './lib/liveDatabase'
 import { LIMITS, limitUploads, MB } from './lib/storage'
 import { isTimedCall } from './lib/timedCall'
@@ -67,7 +68,7 @@ export default buildConfig({
   collections: [
     content.Pieces, content.Collections, content.Journal, content.Faqs, content.Authors, content.BridalStories, content.CaseStudies, content.Testimonials,
     content.Pages, content.Policies, content.Boutiques, content.People, content.Timeline, content.Techniques,
-    Media, Documents, content.Enquiries, content.Redirects, Users, content.AuditLog, content.Problems,
+    Media, Documents, content.Enquiries, content.Redirects, Users, content.AuditLog, content.Problems, Leftovers,
   ].map(withHouseRules),
   globals: [Home, GoldRate, Navigation, SiteSettings, Facts, Announcements, BannedVocabulary, Verification].map(withGlobalRules),
   // Nothing uses GraphQL, so it is switched off rather than left as another door.
@@ -103,5 +104,6 @@ export default buildConfig({
     // Certificates and consent forms are kept under names that nobody can guess.
     vercelBlobStorage({ ...storage, collections: { documents: true }, addRandomSuffix: true }),
     limitUploads('papers'),
+    keepTrack,
   ],
 })

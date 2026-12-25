@@ -208,7 +208,7 @@ describe('the copies the host keeps of a photograph', () => {
     const [ended, last, long] = [await until('2026-03-09'), await until('2026-03-10'), await until('2026-01-10')]
     hostSays(async () => {})
     // Ten past midnight in India on 10 March: the 9th is over, the 10th has just begun.
-    expect(await keepHouse(payload, new Date('2026-03-09T18:40:00Z'))).toEqual({ rightsEnded: 1 })
+    expect(await keepHouse(payload, new Date('2026-03-09T18:40:00Z'))).toEqual({ rightsEnded: 1, filesLeft: 0 })
     expect(asked).toEqual([[onPage(ended)]])
     await keepHouse(payload, new Date('2026-03-10T18:40:00Z'))
     expect(asked.at(-1)!.sort()).toEqual([onPage(ended), onPage(last)].sort())

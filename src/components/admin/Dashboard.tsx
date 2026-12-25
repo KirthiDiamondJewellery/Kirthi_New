@@ -31,6 +31,9 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
 
   // What went wrong lately. The faults are for the owner; a publication that did not happen is for everybody who writes.
   const faults = user?.role === 'owner' ? await payload.find({ collection: 'problems', sort: '-lastAt', limit: 4, depth: 0 }) : null
+  // Files that nothing uses any more, while storage still has them. A paper can carry a client's name and signature.
+  const undeleted = user?.role === 'owner' ? (await payload.find({ collection: 'leftovers', where: { tries: { greater_than: 0 } }, limit: 0, pagination: false, depth: 0 })).docs : []
+  const papers = undeleted.filter((f) => f.library === 'documents').length, pictures = undeleted.length - papers
   const missed = (await payload.find({ collection: 'payload-jobs', where: { and: [{ hasError: { equals: true } }, { taskSlug: { equals: 'schedulePublish' } }] }, sort: '-createdAt', limit: 5, depth: 0 })).docs
   const late = await Promise.all(missed.map(async (job) => {
     const { doc, type } = (job.input ?? {}) as { type?: string; doc?: { relationTo: CollectionSlug; value: string | number } }
@@ -73,6 +76,11 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
           <h3>Faults the site noted <b>{faults.totalDocs}</b></h3>
           <ul>{faults.docs.map((f) => <li key={f.id}><Link href={`/admin/collections/problems/${f.id}`}>{f.page}<span>{f.times === 1 ? 'once' : `${f.times} times`} · {when(f.lastAt ?? f.createdAt)}</span></Link></li>)}</ul>
           <p>Show these to whoever looks after the site, and delete them once they are dealt with.</p>
+        </section> : null}
+        {undeleted.length ? <section className="kd-card">
+          <h3>Files that could not be deleted <b>{undeleted.length}</b></h3>
+          <p>{[papers && `${papers} ${papers === 1 ? 'paper' : 'papers'}`, pictures && `${pictures} ${pictures === 1 ? 'file' : 'files'} of photographs and film`].filter(Boolean).join(' and ')} of deleted or exchanged entries. The file store did not answer. The site asks again every night, and this note goes by itself.</p>
+          <Link className="kd-more" href="/admin/collections/leftovers">See the files</Link>
         </section> : null}
         <section className="kd-card">
           <h3>Media that cannot be shown yet <b>{media.totalDocs}</b></h3>

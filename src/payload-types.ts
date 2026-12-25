@@ -88,6 +88,7 @@ export interface Config {
     users: User;
     'audit-log': AuditLog;
     problems: Problem;
+    leftovers: Leftover;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
     'payload-locked-documents': PayloadLockedDocument;
@@ -117,6 +118,7 @@ export interface Config {
     users: UsersSelect<false> | UsersSelect<true>;
     'audit-log': AuditLogSelect<false> | AuditLogSelect<true>;
     problems: ProblemsSelect<false> | ProblemsSelect<true>;
+    leftovers: LeftoversSelect<false> | LeftoversSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -5271,6 +5273,20 @@ export interface Problem {
   createdAt: string;
 }
 /**
+ * Files that nothing uses any more and that the file store did not delete when it was asked. The site asks again every night. A file leaves this list when it is gone.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "leftovers".
+ */
+export interface Leftover {
+  id: number;
+  path: string;
+  library: 'documents' | 'media';
+  tries?: number | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
@@ -5469,6 +5485,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'problems';
         value: number | Problem;
+      } | null)
+    | ({
+        relationTo: 'leftovers';
+        value: number | Leftover;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -9782,6 +9802,17 @@ export interface ProblemsSelect<T extends boolean = true> {
   kind?: T;
   message?: T;
   key?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "leftovers_select".
+ */
+export interface LeftoversSelect<T extends boolean = true> {
+  path?: T;
+  library?: T;
+  tries?: T;
   updatedAt?: T;
   createdAt?: T;
 }

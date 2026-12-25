@@ -1,6 +1,6 @@
 import type { CollectionBeforeChangeHook, CollectionConfig } from 'payload'
 import { APIError } from 'payload'
-import { editorField, fileOrStaff, isEditorOrOwner, isStaff, ownerField, papersFor, roleOf, staffField } from '@/access'
+import { editorField, fileOrStaff, isEditorOrOwner, isStaff, nobody, ownerField, papersFor, roleOf, staffField } from '@/access'
 import { wordProblems } from '@/hooks/publishRules'
 import { detailProblems, provenanceProblems } from '@/lib/mediaRules'
 import { mediaUsage, paperUsage, restingOn, type Usage } from '@/lib/mediaUsage'
@@ -21,7 +21,7 @@ const approval: CollectionBeforeChangeHook = async ({ data, originalDoc: before,
   const now = { ...(before ?? {}), ...data }
   const newFile = operation === 'update' && (Boolean(req.file) || ['filename', 'filesize', 'width', 'height'].some((k) => (now[k] ?? null) !== (before?.[k] ?? null)))
   if (newFile && before?.id) {
-    const from = (await restingOn(req.payload, before.id)).filter((r) => r.as === 'original')
+    const from = (await restingOn(req.payload, before.id, req)).filter((r) => r.as === 'original')
     if (from.length) throw new APIError(`This is the original of “${from[0].filename}”, so its file stays as it is. Upload the new photograph as an item of its own.`, 400, undefined, true)
   }
   if (now.provenance !== 'ai-extended') return { ...data, approved: false, approvedBy: null, approvedOn: null }
@@ -84,7 +84,7 @@ export const Media: CollectionConfig = {
         if (words.length) throw new APIError(words.join(' '), 400, undefined, true)
         const contributor = roleOf(req) === 'contributor'
         if (operation === 'update' && originalDoc && (contributor || (missing.length && !detailProblems(originalDoc).length))) {
-          const used = (await mediaUsage(req.payload, originalDoc.id)).filter((u) => u.published)
+          const used = (await mediaUsage(req.payload, originalDoc.id, req)).filter((u) => u.published)
           if (used.length && contributor) throw new APIError('This is shown on the site. An editor or the owner changes it.', 403, undefined, true)
           if (used.length) throw new APIError(`This is shown on the site (${titles(used)}), so it must stay complete. ${missing.join(' ')}${merged.provenance === 'ai-extended' && !merged.approved ? ' Upload a new version as an item of its own, have it approved, and then exchange it on the page.' : ''}`, 400, { used }, true)
         }
@@ -95,11 +95,11 @@ export const Media: CollectionConfig = {
     afterDelete: [forgetDeleted],
     beforeDelete: [
       async ({ id, req }) => {
-        const resting = await restingOn(req.payload, id)
+        const resting = await restingOn(req.payload, id, req)
         const made = resting.filter((r) => r.as === 'original'), film = resting.find((r) => r.as === 'poster')
         if (made.length) throw new APIError(`This original has items made from it (${made.map((r) => r.filename).join(', ')}). Delete those first, or keep the original.`, 400, undefined, true)
         if (film) throw new APIError(`This is the poster frame of the film “${film.filename}”. Choose another frame there first.`, 400, undefined, true)
-        const used = await mediaUsage(req.payload, id)
+        const used = await mediaUsage(req.payload, id, req)
         if (used.length) throw new APIError(`This is in use and cannot be deleted. Remove it first from: ${used.slice(0, 8).map((u) => `${u.title} (${u.area})`).join(', ')}${used.length > 8 ? ` and ${used.length - 8} more` : ''}.`, 400, { used }, true)
       },
     ],
@@ -153,10 +153,23 @@ export const Documents: CollectionConfig = {
       return data
     }],
     beforeDelete: [async ({ id, req }) => {
-      const used = await paperUsage(req.payload, id)
+      const used = await paperUsage(req.payload, id, req)
       if (used.length) throw new APIError(`This paper belongs to ${titles(used)}, so it is kept as long as that is there. Delete that first, or choose another paper in it.`, 400, { used }, true)
     }],
   },
   upload: { mimeTypes: PAPER_TYPES, staticDir: folder('documents'), pasteURL: false },
   fields: [{ name: 'title', type: 'text' }, { name: 'kind', type: 'select', options: ['Consent', 'Certificate', 'Other'], admin: { description: 'Say what it is. A consent form stays between the owner and the editors.' } }],
+}
+
+/** Written by the site itself (src/lib/leftovers.ts). The owner sees what storage would not delete; the rest is gone within a day. */
+export const Leftovers: CollectionConfig = {
+  slug: 'leftovers',
+  labels: { singular: 'File to be deleted', plural: 'Files to be deleted' },
+  admin: { useAsTitle: 'path', group: 'Settings', defaultColumns: ['path', 'library', 'tries', 'updatedAt'], description: 'Files that nothing uses any more and that the file store did not delete when it was asked. The site asks again every night. A file leaves this list when it is gone.', hidden: ({ user }) => (user as { role?: string } | null)?.role !== 'owner' },
+  access: { read: ({ req }) => roleOf(req) === 'owner' && { tries: { greater_than: 0 } }, create: nobody, update: nobody, delete: nobody },
+  fields: [
+    { name: 'path', label: 'Address in the file store', type: 'text', required: true, index: true },
+    { name: 'library', label: 'What it was', type: 'select', required: true, options: [{ label: 'A paper', value: 'documents' }, { label: 'A photograph or film', value: 'media' }] },
+    { name: 'tries', label: 'How often it was asked', type: 'number', index: true },
+  ],
 }

@@ -25,7 +25,8 @@ const adminCsp = ["frame-ancestors 'self'", "base-uri 'self'", "form-action 'sel
 const numbers = path.join(dirname, '.house-numbers.json')
 
 const nextConfig: NextConfig = {
-  env: { HOUSE_NUMBERS: existsSync(numbers) ? readFileSync(numbers, 'utf8') : '[]' },
+  // The file store is asked three times within a few seconds. Left alone, its package goes on for half an hour, while somebody waits.
+  env: { HOUSE_NUMBERS: existsSync(numbers) ? readFileSync(numbers, 'utf8') : '[]', VERCEL_BLOB_RETRIES: '2' },
   poweredByHeader: false,
   // The proxy sends every spelling of an address to its one true form in a single step.
   skipTrailingSlashRedirect: true,

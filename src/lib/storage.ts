@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import { del } from '@vercel/blob'
 import { generateClientTokenFromReadWriteToken, getPayloadFromClientToken } from '@vercel/blob/client'
 import type { CollectionAfterErrorHook, CollectionAfterOperationHook, CollectionBeforeOperationHook, Config, Endpoint, PayloadRequest } from 'payload'
 import { APIError, Forbidden, isolateObjectProperty } from 'payload'
+import { remember, sentIn, type Shelf, takeOut } from './leftovers'
 
 /** Where files are kept on a machine without storage. Tests name a folder of their own, so that nothing of theirs stays behind. */
 export const folder = (name: string) => (process.env.FILES_DIR ? `${process.env.FILES_DIR}/${name}` : name)
@@ -73,21 +73,21 @@ export const uploadRules = (library: Library): CollectionBeforeOperationHook => 
   return args
 }
 
-async function takeOutOfStorage(req: Partial<PayloadRequest>, inUse?: string | null) {
-  const fresh = req.context?.[FRESH] as Fresh | undefined, token = process.env.BLOB_READ_WRITE_TOKEN
-  if (!fresh || !token) return
-  delete req.context![FRESH]
-  if (fresh.name !== inUse) await del(fresh.path, { token }).catch((err: Error) => req.payload?.logger.error({ err: err.message, path: fresh.path }, 'A file that nothing needs could not be removed from storage.'))
+const freshIn = (req: PayloadRequest) => req.context[FRESH] as Fresh | undefined
+/** The form was refused, so nothing in the library points to its files. They must not lie in storage for ever, least of all a paper. */
+export const forgetUpload: CollectionAfterErrorHook = async ({ collection, req }) => {
+  const fresh = freshIn(req)
+  try {
+    await takeOut(req, collection.slug as Shelf, [...(fresh ? [fresh.path] : []), ...sentIn(req)], true)
+  } catch (e) { req.payload.logger.error({ err: (e as Error).message }, 'The files of an upload that was refused could not be taken out of storage.') }
 }
-/** The form was refused, so nothing in the library points to the file. It must not lie in storage for ever, least of all a paper. */
-export const forgetUpload: CollectionAfterErrorHook = async ({ req }) => { if (req) await takeOutOfStorage(req) }
 /**
  * A photograph is kept as the version made for the site, under its own name. What the camera wrote, often with the place
  * and the hour in it, goes. A film is kept as it came, so nothing of it is removed.
  */
-export const keepOnlyOurs: CollectionAfterOperationHook = async ({ operation, req, result }) => {
-  const kept = result as { filename?: string | null; mimeType?: string | null } | null
-  if ((operation === 'create' || operation === 'updateByID') && kept?.filename && kept.mimeType?.startsWith('image/')) await takeOutOfStorage(req, kept.filename)
+export const keepOnlyOurs: CollectionAfterOperationHook = async ({ collection, operation, req, result }) => {
+  const kept = result as { filename?: string | null; mimeType?: string | null } | null, fresh = freshIn(req)
+  if ((operation === 'create' || operation === 'updateByID') && fresh && !req.context.skipCloudStorage && kept?.mimeType?.startsWith('image/') && kept.filename !== fresh.name) await takeOut(req, collection.slug as Shelf, [fresh.path])
   return result
 }
 
@@ -110,7 +110,10 @@ export const limitUploads = (library: Library) => (config: Config): Config => ({
         const own = isolateObjectProperty(req, 'json')
         const named = typeof asked?.filename === 'string' ? { filename: plainName(asked.filename, kindOf(library, String(asked.mimeType))) } : {}
         own.json = async () => ({ ...asked, ...named, docPrefix: randomUUID() })
-        return e.handler(own)
+        const answer = await e.handler(own), { pathname } = (await answer.clone().json()) as { pathname: string }
+        // From here on a file can arrive for which no form ever comes: a line breaks, somebody closes the window.
+        await remember(req, library === 'papers' ? 'documents' : 'media', [pathname])
+        return answer
       }
       const answer = await e.handler(req)
       const given = (await answer.clone().json().catch(() => null)) as { clientToken?: string } | null
