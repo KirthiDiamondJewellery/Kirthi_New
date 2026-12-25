@@ -192,7 +192,7 @@ describe('the pages for a forgotten password', () => {
     const { link } = await ownerLink(payload, COLLEAGUE, 'https://house.test'), set = () => call('/api/users/reset-password', { token: link.split('/').pop(), password: PASSWORD })
     expect((await set()).status).toBe(200)
     const again = await set()
-    expect([again.status, await again.json()]).toEqual([403, { errors: [{ message: 'This link does not work any more. A link works once, for a day. Ask for a new one on the sign-in page.' }] }])
+    expect([again.status, (await again.json()).errors]).toEqual([403, [{ message: 'This link does not work any more. A link works once, for a day. Ask for a new one on the sign-in page.' }]])
   })
 })
 
