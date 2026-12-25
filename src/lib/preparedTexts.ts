@@ -1,272 +1,220 @@
 import { createHash } from 'node:crypto'
-import { readdir, readFile } from 'node:fs/promises'
-import path from 'node:path'
-import { convertMarkdownToLexical, editorConfigFactory } from '@payloadcms/richtext-lexical'
-import { APIError, type CollectionSlug, createLocalReq, type Field, type Payload } from 'payload'
-import { editor } from '@/fields/editor'
+import { sql } from '@payloadcms/db-postgres'
+import { APIError, beforeChangeTraverseFields, type CollectionSlug, commitTransaction, createLocalReq, type Field, initTransaction, killTransaction, type Payload, type ValidationFieldError, type Where } from 'payload'
 import { checkPublishable } from '@/hooks/publishRules'
-import { entryAt, PREFIX } from './addresses'
+import { PREFIX } from './addresses'
+import { placeOf } from './placeOf'
+import { asQuestion, AT_ONCE, type AtOnce, formsOf, type PageText, type Row, type Texts } from './preparedFiles'
 
-/**
- * Texts that were prepared outside the admin are put into it as drafts. There the house reads them, changes them and
- * publishes them. They lie in a folder that is never part of this repository:
- *
- *   pages/*.json     one page each: { path, title, kicker, introduction, seo: { title, description },
- *                    blocks: [{ block, … }], next: { label, action, link } }, and for /shop and /journal
- *                    whenEmpty: { title, text }, shown in place of the list as long as nothing is in it
- *   journal/*.json   one article each: { slug, title, summary, directAnswer, body, takeaways, faqs: [{ question, answer }],
- *                    sources: [{ title, url }], category, tags, related, publishedOn }
- *   policies/*.json  one policy each: { slug, title, summary, body }
- *   questions.json   { questions: [{ id, category, question, answer, detail }] }: a page names them by their id
- *   boutiques.json   { kochi: { name, streetAddress, …, hours } }: a page with that address is the text of that boutique
- *
- * Running texts are written in Markdown. A picture is named by the beginning of its file's name, “heritage-1” for
- * heritage-1.jpg. Until it is in the library its box stays empty, and the next run fills it.
- *
- * Nothing goes on the site by this, and nobody's work is written over: whatever somebody in the house has written,
- * changed, published or put into the trash is left as it is.
- */
-type Row = Record<string, unknown>
-type Section = Row & { block: string }
-type PageText = { path: string; title: string; kicker?: string; introduction?: string; whenEmpty?: { title?: string; text?: string }; seo?: Row; blocks: Section[]; next?: { label: string; action: string; link?: string } }
-type ArticleText = { slug: string; title: string; summary: string; directAnswer: string; body: string; takeaways?: string[]; faqs?: { question: string; answer: string }[]; sources?: Row[]; category?: string; tags?: string[]; related?: string[]; publishedOn?: string }
-type PolicyText = { slug: string; title: string; summary: string; body: string }
-type QuestionText = { id: string; category?: string; question: string; answer: string; detail?: string; heldBack?: string }
-export type Texts = { pages: PageText[]; articles: ArticleText[]; policies: PolicyText[]; questions: QuestionText[]; boutiques: Record<string, Row> }
-
-/** The boxes a prepared section may fill, by the name of the section. */
-const BOXES: Record<string, string[]> = {
-  richText: ['body'], imageText: ['heading', 'body', 'media', 'mediaSide'], image: ['media'], imagePair: ['first', 'second'], gallery: ['style', 'items'], film: ['film', 'poster', 'loop'],
-  scrollSequence: ['heading', 'steps'], processSteps: ['heading', 'text', 'steps'], beforeAfter: ['heading', 'before', 'beforeLabel', 'after', 'afterLabel'], specTable: ['heading', 'rows'],
-  comparisonTable: ['heading', 'corner', 'columns', 'rows'], facts: ['heading', 'show'], faqGroup: ['heading', 'questions'], timeline: ['heading', 'entries'], people: ['heading'], techniques: ['heading', 'entries'],
-  pieceSelection: ['heading', 'mode'], journalSelection: ['heading', 'mode', 'ids'], bridalSelection: ['heading', 'mode'], commissionSelection: ['heading', 'mode'], boutiqueCard: [], map: [],
-  callToAction: ['heading', 'text', 'action', 'label', 'link'], enquiryForm: ['heading', 'text', 'context'], pullQuote: ['quote', 'attribution'], divider: [],
-}
-const EVERYWHERE = ['block', 'caption', 'credit', 'width', 'alignment', 'tone']
-/** Boxes that hold the name of a picture. */
-const PICTURES = ['media', 'first', 'second', 'film', 'poster', 'before', 'after']
-/** Lists with drafts, and two without: what is entered there is there at once. */
-const DRAFTS = ['faqs', 'journal', 'pages', 'policies', 'boutiques'] as const, AT_ONCE = ['timeline', 'techniques'] as const
+/** Lists with drafts. What is entered in the two others, the dates and the techniques, is there at once. */
+const DRAFTS = ['faqs', 'journal', 'pages', 'policies', 'boutiques'] as const
 type Drafted = (typeof DRAFTS)[number]
-type AtOnce = (typeof AT_ONCE)[number]
+type List = Drafted | AtOnce
+type Entry = Row & { id: number }
+const drafted = (list: List): list is Drafted => (DRAFTS as readonly string[]).includes(list)
+/** What the report calls an entry: its address, or its words. */
+const nameOf = (list: List, d: Row) => (list === 'faqs' ? `Question: ${d.question}` : list === 'timeline' ? `Date: ${d.year}, ${d.title}` : list === 'techniques' ? `Technique: ${d.name}` : PREFIX[list] + d.slug)
 
-export async function readTexts(folder: string): Promise<Texts> {
-  const json = async (name: string) => { try { return JSON.parse(await readFile(path.join(folder, name), 'utf8')) } catch (e) { throw new Error(`${name}: ${(e as Error).message}`) } }
-  const there = new Set(await readdir(folder))
-  const all = async (sub: string) => (there.has(sub) ? Promise.all((await readdir(path.join(folder, sub))).filter((f) => f.endsWith('.json')).sort().map((f) => json(`${sub}/${f}`))) : [])
-  const texts = { pages: await all('pages'), articles: await all('journal'), policies: await all('policies'), questions: there.has('questions.json') ? (await json('questions.json')).questions : [], boutiques: there.has('boutiques.json') ? await json('boutiques.json') : {} }
-  if (!texts.pages.length && !texts.articles.length && !texts.policies.length && !texts.questions.length) throw new Error(`There are no texts in ${folder}.`)
-  return texts
-}
-
-/** What is wrong with the files themselves. As long as there is anything, nothing is loaded. */
-export function mistakesIn({ pages, articles, policies, questions, boutiques }: Texts): string[] {
-  const out: string[] = [], known = new Set(questions.map((q) => q.id)), written = new Set(articles.map((a) => a.slug))
-  const twice = (what: string, names: string[]) => { for (const n of new Set(names.filter((x, i) => names.indexOf(x) !== i))) out.push(`${what} ${n} is there twice.`) }
-  twice('The address', [...pages.map((p) => p.path), ...policies.map((p) => `/${p.slug}`), ...articles.map((a) => `/journal/${a.slug}`)])
-  twice('The question', questions.map((q) => q.id))
-  for (const p of pages) {
-    if (!p.title || !/^\/[a-z0-9/-]*$/.test(p.path ?? '')) out.push(`${p.path ?? 'A page'}: it needs a title and an address.`)
-    if (String(p.seo?.title ?? '').length > 70 || String(p.seo?.description ?? '').length > 200) out.push(`${p.path}: the text for search engines is too long.`)
-    if (p.whenEmpty && p.path !== '/shop' && p.path !== '/journal') out.push(`${p.path}: only the Boutique and the Journal have words for an empty list.`)
-    else for (const k of Object.keys(p.whenEmpty ?? {})) if (k !== 'title' && k !== 'text') out.push(`${p.path}: the words for an empty list have no box “${k}”.`)
-    for (const [i, b] of (p.blocks ?? []).entries()) {
-      const at = `${p.path}, section ${i + 1} (${b.block})`
-      if (!BOXES[b.block]) { out.push(`${at}: there is no such section.`); continue }
-      for (const k of Object.keys(b)) if (![...EVERYWHERE, ...BOXES[b.block]].includes(k)) out.push(`${at}: it has no box “${k}”.`)
-      for (const q of (b.block === 'faqGroup' ? (b.questions ?? []) : []) as string[]) if (!known.has(q)) out.push(`${at}: there is no question “${q}”.`)
-      for (const a of (b.ids ?? []) as string[]) if (!written.has(a)) out.push(`${at}: there is no article “${a}”.`)
-    }
-  }
-  for (const p of policies) {
-    for (const k of ['slug', 'title', 'summary', 'body'] as const) if (!p[k]) out.push(`policies/${p.slug}: “${k}” is empty.`)
-    if (sectionsOf(p.body ?? '').some((s) => s.block !== 'richText')) out.push(`policies/${p.slug}: a policy has no room for a table.`)
-  }
-  for (const q of questions) if (!q.id || !q.question || !q.answer) out.push(`questions.json, ${q.id ?? 'a question without an id'}: it needs a question and an answer.`)
-  for (const a of articles) {
-    for (const k of ['slug', 'title', 'summary', 'directAnswer', 'body'] as const) if (!a[k]) out.push(`journal/${a.slug}: “${k}” is empty.`)
-    for (const r of a.related ?? []) if (!written.has(r)) out.push(`journal/${a.slug}: there is no article “${r}”.`)
-  }
-  for (const b of Object.keys(boutiques)) if (!pages.some((p) => p.path === `/${b}`)) out.push(`boutiques.json: there is no page /${b}.`)
-  return out
-}
-
-const cells = (line: string) => line.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim())
-/** A cell holds plain words: the words of a link stay, and the marks for bold and italic go. */
-const plain = (s: string) => s.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\*\*?|`/g, '')
-/** A long text as sections. Its tables stand between its texts, because the text editor has none. */
-export function sectionsOf(markdown: string): Section[] {
-  const out: Section[] = [], lines = markdown.split('\n')
-  let text: string[] = []
-  const close = () => { const body = text.join('\n').trim(); if (body) out.push({ block: 'richText', body }); text = [] }
-  for (let i = 0; i < lines.length; i++) {
-    if (!lines[i].startsWith('|') || !/^\|[\s:|-]+\|\s*$/.test(lines[i + 1] ?? '')) { text.push(lines[i]); continue }
-    close()
-    const [corner, ...columns] = cells(plain(lines[i])), rows: string[][] = []
-    for (i += 2; lines[i]?.startsWith('|'); i++) rows.push(cells(plain(lines[i])))
-    i--
-    out.push({ block: 'comparisonTable', corner, columns: columns.map((label) => ({ label })), rows: rows.map(([label, ...rest]) => ({ label, cells: rest.map((value) => ({ value })) })) })
-  }
-  close()
-  return out
-}
-
-/** A running text. It takes the form of the editor only when it is written, because that form has a new number in it every time. */
-class Running { constructor(readonly markdown: string) {} }
 const markOf = (value: unknown) => createHash('sha256').update(JSON.stringify([1, value])).digest('hex').slice(0, 12)
-/** What stands in an entry of the two lists without drafts. They do not note who saved them, so their words have to tell whether somebody has. */
-const inside = (kind: AtOnce, d: Row) => (kind === 'timeline' ? [d.year, d.title, d.text, d.media] : [d.name, d.explanation, ((d.photographs ?? []) as Row[]).map((p) => p.item), d.film]).map((v) => v ?? null)
+/** The mark of an article that is only there so that the others can point at it. */
+const STUB = 'new'
+/** What stands in a date or a technique. Their lists do not note who saved them, so the words have to tell whether somebody has. */
+const inside = (list: AtOnce, d: Row) => (list === 'timeline' ? [d.year, d.title, d.text || null, d.media] : [d.name, d.explanation, ((d.photographs ?? []) as Row[]).map((p) => [p.item, p.caption || null, p.credit || null]), d.film])
+/** The words of a question, a date or a technique, without what changes nothing in them. */
+const plainly = (s: string) => s.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim()
+/** The name of a file as it is compared: without its ending, and however somebody has written its capitals, spaces and accents. */
+const fileOf = (name: string) => name.normalize('NFC').toLowerCase().replace(/\.(jpe?g|png|webp|avif|gif|heic|tiff?|mp4|mov|webm)$/, '').replace(/[\s_]+/g, '-')
+const isFilm = (name: string) => /\.(mp4|mov|webm)$/i.test(name)
+/** What a rule of the house finds wrong, one sentence for each. */
+const problemsOf = (ask: Promise<unknown>): Promise<string[]> => ask.then(() => [], (e) => { if (e instanceof APIError) return (e.data as { problems: string[] }).problems; throw e })
 
-export type Report = { made: string[]; renewed: string[]; same: string[]; left: { what: string; why: string }[]; waits: { what: string; for: string[] }[] }
-type Known = { id: number; mark: string; byHand: boolean; live: boolean; trashed: boolean }
+/** An entry as the texts find it. `why` says why it is left alone, and `out` that no page can show it. */
+type Known = { id: number; mark: string; what?: string; why?: string; out?: boolean }
+const GONE = 'it has been deleted for good', ONLINE = 'it is on the site, or has been', NEWER = 'What is prepared for it has changed since: put that in by hand'
+export type Report = { made: string[]; renewed: string[]; same: string[]; left: { what: string; why: string }[]; waits: { what: string; for: string[] }[]; over: string[] }
 
 /**
- * Puts the texts into the admin, or only says what it would do as long as `write` is not set. It can be run again: what has
- * not changed is not written a second time.
+ * Puts texts that were prepared outside the admin into it as drafts, or only says what it would do as long as `write` is
+ * not set. There the house reads them, changes them and publishes them.
+ *
+ * Nothing goes on the site by this, and nobody's work is written over: what somebody in the house has written, changed,
+ * planned, published or thrown away is left as it is, however often the texts are loaded. It can also be run again after it
+ * was stopped in the middle, and what has not changed is not written a second time. What was deleted for good is made again
+ * only when it is named in `again`.
  */
-export async function loadTexts(payload: Payload, texts: Texts, { write = false } = {}): Promise<Report> {
-  const mistakes = mistakesIn(texts)
-  if (mistakes.length) throw new Error(`Nothing was loaded.\n${mistakes.join('\n')}`)
-  const report: Report = { made: [], renewed: [], same: [], left: [], waits: [] }
+export async function loadTexts(payload: Payload, texts: Texts, { write = false, again = [] as string[] } = {}): Promise<Report> {
+  const report: Report = { made: [], renewed: [], same: [], left: [], waits: [], over: [] }
   const req = await createLocalReq({}, payload)
-  const editorConfig = await editorConfigFactory.fromEditor({ config: payload.config, editor })
-  const words = (markdown: unknown) => (markdown ? new Running(String(markdown)) : undefined)
-  const finished = (v: unknown): unknown => (v instanceof Running ? convertMarkdownToLexical({ editorConfig, markdown: v.markdown })
-    : Array.isArray(v) ? v.map(finished) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, finished(x)])) : v)
+  const find = async (collection: CollectionSlug, where: Where, more: { draft?: boolean; limit?: number; select?: Record<string, true> } = {}) => (await payload.find({ collection: collection as 'pages', where, pagination: false, depth: 0, sort: 'id', trash: true, req, ...more })).docs as unknown as Entry[]
 
-  // What an earlier run has made, and whether somebody in the house has had it in hand since.
-  const known = new Map<string, Known>()
-  const made = async (collection: Drafted | AtOnce, draft: boolean) => (await payload.find({ collection: collection as 'pages', draft, where: { prepared: { exists: true } }, pagination: false, depth: 0, trash: true })).docs as unknown as (Row & { id: number })[]
-  for (const collection of DRAFTS) {
-    const live = new Set((await made(collection, false)).filter((d) => d._status === 'published').map((d) => d.id))
-    for (const d of await made(collection, true)) {
-      const [key, mark] = String(d.prepared).split(' ')
-      known.set(`${collection}/${key}`, { id: d.id, mark, byHand: Boolean(d.savedBy), live: live.has(d.id), trashed: Boolean(d.deletedAt) })
+  /** Entries of an earlier run as they stand now, with the reason to leave one alone: somebody in the house has had it in hand. */
+  const standing = async (list: List, where: Where) => {
+    const docs = await find(list, where, { draft: drafted(list) }), online = new Set<unknown>(), byHand = new Set<unknown>(), planned = new Set<string>()
+    if (drafted(list) && docs.length) {
+      const { docs: versions } = await payload.findVersions({ collection: list, where: { and: [{ parent: { in: docs.map((d) => d.id) } }, { or: [{ 'version._status': { equals: 'published' } }, { 'version.savedBy': { exists: true } }] }] }, select: { parent: true, version: { _status: true } }, pagination: false, depth: 0, trash: true, req })
+      for (const v of versions) (v.version._status === 'published' ? online : byHand).add(v.parent)
+      for (const j of await find('payload-jobs', { and: [{ taskSlug: { equals: 'schedulePublish' } }, { completedAt: { exists: false } }] })) { const { doc } = (j.input ?? {}) as { doc?: { relationTo: string; value: unknown } }; if (doc?.relationTo === list) planned.add(String(doc.value)) }
+    }
+    return new Map(docs.map((d): [string, Known] => {
+      const prepared = String(d.prepared), cut = prepared.lastIndexOf(' '), mark = prepared.slice(cut + 1)
+      const why = d.deletedAt ? 'it is in the trash' : online.has(d.id) ? ONLINE : planned.has(String(d.id)) ? 'a day is planned for it' : (drafted(list) ? byHand.has(d.id) : markOf(inside(list, d)) !== mark) ? 'somebody in the house has written or changed it' : undefined
+      return [`${list}/${prepared.slice(0, cut)}`, { id: d.id, mark, what: nameOf(list, d), why, out: Boolean(d.deletedAt) }]
+    }))
+  }
+  // Whatever was once made is noted beside the lists. What is not there any more has been thrown away, and the trash has been emptied since.
+  const noted = new Set((await find('payload-kv', { key: { like: 'prepared/' } })).map((d) => String(d.key).slice('prepared/'.length)))
+  const known = new Map([...noted].map((name): [string, Known] => [name, { id: 0, mark: '', why: GONE, out: true }]))
+  for (const list of [...DRAFTS, ...AT_ONCE]) for (const [name, k] of await standing(list, { prepared: { exists: true } })) known.set(name, k)
+
+  /** Questions, dates and techniques that somebody has entered by hand. The pages show those, and not a second one in the same words. */
+  const typed = new Map<string, Known>()
+  for (const list of ['faqs', ...AT_ONCE] as const) for (const d of await find(list, { prepared: { exists: false } }, { draft: drafted(list) })) typed.set(plainly(nameOf(list, d)), { id: d.id, mark: '', why: d.deletedAt ? 'one that somebody has entered by hand is in the trash' : 'somebody in the house has entered it by hand', out: Boolean(d.deletedAt) })
+  /** Another entry with this address: on the site, waiting as a draft, or in the trash. */
+  const holder = async (list: List, slug: unknown): Promise<Known | undefined> => {
+    for (const c of list === 'journal' ? (['journal'] as const) : (['pages', 'policies', 'boutiques'] as const)) for (const draft of [true, false]) {
+      const [d] = await find(c, { slug: { equals: slug } }, { draft, limit: 1 })
+      if (d) return { id: d.id, mark: '', why: d.deletedAt ? 'an entry in the trash has this address' : 'there is already an entry with this address', out: Boolean(d.deletedAt) }
     }
   }
-  for (const kind of AT_ONCE) for (const d of await made(kind, false)) {
-    const [key, mark] = String(d.prepared).split(' ')
-    known.set(`${kind}/${key}`, { id: d.id, mark, byHand: markOf(inside(kind, d)) !== mark, live: false, trashed: Boolean(d.deletedAt) })
+  /** Whether a page of the site shows this list, or this one entry of it. */
+  const onSite = async (list: AtOnce, id?: number) => {
+    const pages = [(await payload.findGlobal({ slug: 'home', depth: 0, req })) as unknown as Row]
+    for (const c of Object.keys(PREFIX) as CollectionSlug[]) pages.push(...(await find(c, { _status: { equals: 'published' } }, { select: { layout: true, deletedAt: true } })))
+    return pages.some((d) => !d.deletedAt && ((d.layout ?? []) as Row[]).some((b) => b.blockType === list && !b.hidden && (b.mode !== 'manual' || ((b[list === 'timeline' ? 'entries' : 'techniques'] ?? []) as unknown[]).includes(id))))
   }
-  const pictures = (await payload.find({ collection: 'media', pagination: false, depth: 0, select: { filename: true } })).docs
-  /** The picture whose file has this name, with nothing but a number and its ending after it. */
-  const picture = (name: unknown) => (name ? pictures.find((m) => new RegExp(`^${String(name).replace(/[^\w-]/g, '')}(-\\d+)?\\.[a-z0-9]+$`, 'i').test(m.filename ?? '')) : undefined)
-  const lacking = (value: unknown) => { const names = [...new Set(namesIn(value))].filter((n) => !picture(n)); return names.length ? [`Not in the library yet: ${names.join(', ')}.`] : [] }
-  const ids = (collection: Drafted, keys: unknown) => ((keys ?? []) as string[]).map((k) => known.get(`${collection}/${k}`)).filter((k) => k && !k.trashed).map((k) => k!.id)
 
-  /** What is written and what would keep it from being published, to be asked for once everything is there. */
-  const asked: { collection: Drafted; key: string; what: string; data: Row; wants: string[] }[] = []
-  /** Writes one entry, or notes why it is left alone. One that is refused does not keep the others from being written. */
-  const put = async (collection: Drafted | AtOnce, key: string, what: string, mark: string, data: Row, hold?: string) => {
-    const had = known.get(`${collection}/${key}`)
-    const why = had?.trashed ? 'it is in the trash' : had?.live ? 'it is on the site' : had?.byHand ? 'somebody in the house has written or changed it' : had?.mark === mark ? null : hold
-    if (why) { report.left.push({ what, why }); return false }
-    if (had?.mark === mark) { report.same.push(what); return true }
-    const all = { ...(finished(data) as Row), prepared: `${key} ${mark}` } as never, draft = (DRAFTS as readonly string[]).includes(collection)
-    try {
-      const id = !write ? (had?.id ?? 0) : had ? (await payload.update({ collection: collection as 'pages', id: had.id, data: all, draft, req })).id : (await payload.create({ collection: collection as 'pages', data: all, draft, req })).id
-      known.set(`${collection}/${key}`, { id: id as number, mark, byHand: false, live: false, trashed: false })
+  const pictures = (await payload.find({ collection: 'media', pagination: false, depth: 0, sort: 'id', select: { filename: true }, req })).docs.map((m) => ({ id: m.id, film: isFilm(m.filename ?? ''), file: fileOf(m.filename ?? '') }))
+  const first = await formsOf(payload.config, { picture: () => undefined, entry: () => null })
+  for (const p of texts.pages) { first.page(p, texts.boutiques[p.path.slice(1)]); first.entries(p) }
+  for (const a of texts.articles) first.article(a, '')
+  const wanted = new Set(first.away.map(fileOf))
+  /**
+   * The picture whose file has this name. A film and a photograph can have the same one. The library puts a number behind a
+   * name that it has already, which is not to be taken for another picture of the texts.
+   */
+  const picture = (name: string, film: boolean) => {
+    const file = fileOf(name), all = [...pictures.filter((m) => m.file === file), ...pictures.filter((m) => !wanted.has(m.file) && m.file.replace(/-\d+$/, '') === file)]
+    return all.find((m) => m.film === (film || isFilm(name))) ?? all[0]
+  }
+  const held = new Set(texts.questions.filter((q) => q.heldBack).map((q) => `faqs/${q.id}`))
+  const idOf = (name: string) => { const k = known.get(name); return !k || k.out || held.has(name) ? null : k.id }
+  const form = await formsOf(payload.config, { picture, entry: (list, key) => idOf(`${list}/${key}`) })
+  /** The pictures the last form had to do without. */
+  const lacking = () => { const away = [...new Set(form.away.splice(0))]; return [...(away.length ? [`Not in the library yet: ${away.join(', ')}.`] : []), ...new Set(form.unfit.splice(0))] }
+
+  const seen = new Set<string>()
+  /**
+   * Writes one entry, unless there is a reason to leave it alone. It is looked at once more right before, while nobody else
+   * who loads texts can write: somebody may have opened it, or have changed it, since this began.
+   */
+  const save = async (list: List, key: string, mark: string, data: Row): Promise<'made' | 'renewed' | 'same' | { why: string }> => {
+    const name = `${list}/${key}`, what = nameOf(list, data)
+    const judge = async (e?: Known) => {
+      if (e?.why === GONE) { if (!again.includes(what)) return { why: `${GONE}. It is made again when “${what}” is written behind “write”` } }
+      else if (e?.why) return { why: e.mark && e.mark !== mark && !e.out ? `${e.why}. ${NEWER}` : e.why }
+      else if (e && (e.mark === mark || mark === STUB)) return 'same' as const
+      return !drafted(list) && (await onSite(list, e?.id)) ? { why: 'a page of the site shows this list, and it would be seen there at once' } : null
+    }
+    const now = async () => (await standing(list, { prepared: { contains: key.replaceAll('\\', '\\\\') } })).get(name)
+    /** What somebody has entered in its place, unless somebody else who loads these texts has just made it. */
+    const inItsPlace = async () => { const other = data.slug ? await holder(list, data.slug) : typed.get(plainly(what)); return other && ((await now()) ?? other) }
+    seen.add(name)
+    let had = known.get(name) ?? (await inItsPlace()), done: Awaited<ReturnType<typeof judge>> = await judge(had)
+    if (!done && write) try {
+      await initTransaction(req)
+      const db = payload.db.sessions![String(await req.transactionID)].db as { execute: (q: unknown) => Promise<unknown> }
+      await db.execute(sql`SELECT pg_advisory_xact_lock(hashtext('prepared texts'))`)
+      // Somebody who saves this date or technique from here on waits until it is written, and has the last word.
+      if (had?.id && !drafted(list)) await db.execute(sql`SELECT 1 FROM ${sql.identifier(list)} WHERE id = ${had.id} FOR UPDATE`)
+      had = (await now()) ?? (had && !had.out ? { id: 0, mark: '', why: GONE, out: true } : await inItsPlace())
+      done = await judge(had)
+      if (!done) {
+        const all = { ...(form.finished(data) as Row), prepared: `${key} ${mark}` } as never, draft = drafted(list)
+        const saved = (had?.id ? await payload.update({ collection: list as 'pages', id: had.id, data: all, draft, overrideLock: false, req }) : await payload.create({ collection: list as 'pages', data: all, draft, req })) as unknown as Entry
+        if (data.slug && saved.slug !== data.slug) throw new APIError('there is already an entry with this address')
+        // When somebody has saved this draft in the meantime, their words stay, and what was just written is taken back.
+        const { why } = (await standing(list, { id: { equals: saved.id } })).get(name) ?? {}
+        if (why) throw new APIError(`${why}. ${NEWER}`)
+        if (!noted.has(name)) await payload.db.upsert({ collection: 'payload-kv', data: { key: `prepared/${name}`, data: {} }, where: { key: { equals: `prepared/${name}` } }, select: {}, req })
+        known.set(name, { id: saved.id, mark })
+      }
+      await commitTransaction(req)
     } catch (e) {
-      if (!(e instanceof APIError)) throw e
-      report.left.push({ what, why: e.message })
-      return false
+      await killTransaction(req)
+      if (!(e instanceof APIError)) throw new Error(`It stopped at “${what}”`, { cause: e })
+      done = { why: e.status === 423 ? 'somebody has it open in the admin. Load the texts again later' : ((e.data as { errors?: ValidationFieldError[] } | null)?.errors?.map((x) => `${x.label ?? x.path}: ${x.message}`).join(' ') ?? e.message) }
     }
-    report[had && had.mark !== 'new' ? 'renewed' : 'made'].push(what)
-    return true
+    if (done ? had : !write) known.set(name, done ? had! : { id: had?.id || -1, mark })
+    return done ?? (had?.id && had.mark !== STUB ? 'renewed' : 'made')
   }
-  const draft = async (collection: Drafted, key: string, what: string, data: Row, wants: string[] = []) => {
-    const all = { ...data, _status: 'draft' }
-    if (await put(collection, key, what, markOf(all), all)) asked.push({ collection, key, what, data, wants })
+  const put = async (list: List, key: string, mark: string, data: Row) => {
+    const done = await save(list, key, mark, data)
+    if (typeof done === 'string') report[done].push(nameOf(list, data))
+    else report.left.push({ what: nameOf(list, data), why: done.why })
+    return typeof done === 'string'
+  }
+  /** What is written as a draft, to be asked once everything is there what would keep it from being published. */
+  const asked: { list: Drafted; key: string; data: Row; wants: string[] }[] = []
+  const draft = async (list: Drafted, key: string, boxes: Row) => {
+    const data = { ...boxes, _status: 'draft' }, wants = lacking()
+    // Two days that only the house knows, and that the admin does not ask for.
+    if (list === 'journal' && !boxes.updatedOn) wants.unshift('Write under “Updated on” the day on which its new words go online.')
+    if (list === 'policies' && !boxes.lastReviewed) wants.unshift('Write under “Last reviewed” the day on which its wording was last checked.')
+    if (await put(list, key, markOf(data), data)) asked.push({ list, key, data, wants })
   }
 
   // 1. Questions. Pages and articles name them.
-  for (const q of texts.questions.filter((x) => x.heldBack)) report.left.push({ what: `Question: ${q.question}`, why: `it is held back. ${q.heldBack}` })
-  const questions = [
-    ...texts.questions.filter((q) => !q.heldBack).map((q, i) => ({ ...q, sortOrder: i + 1 })),
-    ...texts.articles.flatMap((a) => (a.faqs ?? []).map((q, i) => ({ ...q, id: `${a.slug}/${i + 1}`, category: `Journal: ${a.title}`, detail: undefined, sortOrder: undefined }))),
-  ]
-  const typed = new Map((await payload.find({ collection: 'faqs', draft: true, pagination: false, depth: 0, select: { question: true, prepared: true } })).docs.filter((d) => !d.prepared).map((d) => [d.question, d.id]))
-  for (const { id, question, answer, detail, category, sortOrder } of questions) {
-    // Somebody has entered the same question by hand: theirs is the one the pages show.
-    if (!known.has(`faqs/${id}`) && typed.has(question)) known.set(`faqs/${id}`, { id: typed.get(question)!, mark: '', byHand: true, live: false, trashed: false })
-    await draft('faqs', id, `Question: ${question}`, { question, answer, detail: words(detail), category, sortOrder })
+  for (const [i, q] of texts.questions.entries()) {
+    if (q.heldBack) report.left.push({ what: nameOf('faqs', q), why: `it is held back. ${q.heldBack}` })
+    else await draft('faqs', q.id, { ...form.question(asQuestion(q), ''), sortOrder: i + 1 })
   }
+  const ofArticle = (a: { slug: string }, q: { question: string }) => `journal/${a.slug}/${q.question}`
+  for (const a of texts.articles) for (const q of a.faqs ?? []) await draft('faqs', ofArticle(a, q), form.question({ ...q, category: `Journal: ${a.title}` }, ''))
 
-  // 2. Dates and techniques. A page of the site that shows the list would show a new one at once, so then they are entered by hand.
-  const live = async (collection: CollectionSlug) => (await payload.find({ collection: collection as 'pages', where: { _status: { equals: 'published' } }, pagination: false, depth: 0, select: { layout: true } })).docs
-  const layouts = [await payload.findGlobal({ slug: 'home', depth: 0 }), ...(await Promise.all((Object.keys(PREFIX) as CollectionSlug[]).map(live))).flat()].map((d) => (d.layout ?? []) as unknown as Row[])
-  const shown = (kind: AtOnce, id?: number) => layouts.some((l) => l.some((b) => b.blockType === kind && !b.hidden && (b.mode !== 'manual' || ((b[kind === 'timeline' ? 'entries' : 'techniques'] ?? []) as unknown[]).includes(id))))
-  for (const { page, block } of texts.pages.flatMap((page) => (page.blocks ?? []).map((block) => ({ page, block })))) {
-    const kind = AT_ONCE.find((k) => k === block.block)
-    if (!kind) continue
-    for (const e of (block.entries ?? []) as Row[]) {
-      const what = kind === 'timeline' ? `Date: ${e.year}, ${e.title}` : `Technique: ${e.name}`, key = String(kind === 'timeline' ? `${e.year}/${e.title}` : e.name).toLowerCase().replace(/[^a-z0-9/]+/g, '-')
-      const file = picture(e.media), film = file && /\.(mp4|mov|webm)$/i.test(file.filename ?? '') ? file.id : undefined
-      const data: Row = kind === 'timeline' ? { year: e.year, title: e.title, text: e.text, media: file?.id } : { name: e.name, explanation: e.text, photographs: file && !film ? [{ item: file.id }] : [], film }
-      try { await checkPublishable(req, payload.collections[kind].config.fields as Field[], data) } catch (x) {
-        if (!(x instanceof APIError)) throw x
-        report.waits.push({ what: `${page.path}: ${what}`, for: ['It is entered as soon as this is settled in the prepared text.', ...(x.data as { problems: string[] }).problems] })
-        continue
-      }
-      await put(kind, key, what, markOf(inside(kind, data)), data, shown(kind, known.get(`${kind}/${key}`)?.id) ? 'a page of the site shows this list, and it would be seen there at once' : undefined)
-    }
+  // 2. Dates and techniques. A page of the site that shows their list would show a new one at once, so then they are entered by hand.
+  for (const p of texts.pages) for (const { list, key, data } of form.entries(p)) {
+    if (seen.has(`${list}/${key}`)) continue
+    seen.add(`${list}/${key}`)
+    const problems = await problemsOf(checkPublishable(req, payload.collections[list].config.fields as Field[], data))
+    if (problems.length) report.waits.push({ what: `${p.path}: ${nameOf(list, data)}`, for: ['It is not written until this is settled, in the prepared text or at its picture.', ...problems] })
+    else await put(list, key, markOf(inside(list, data)), data)
   }
+  // Which pictures they lack is said with their page.
+  lacking()
 
   // 3. Articles. They point at one another, so each has to be there before the first one is written in full.
-  for (const a of texts.articles) {
-    if (known.has(`journal/${a.slug}`)) continue
-    const own = await entryAt(payload, `/journal/${a.slug}`, req)
-    if (own) { known.set(`journal/${a.slug}`, { id: own.id as number, mark: '', byHand: true, live: false, trashed: false }); continue }
-    try {
-      const id = write ? (await payload.create({ collection: 'journal', data: { title: a.title, slug: a.slug, prepared: `${a.slug} new`, _status: 'draft' } as never, draft: true, req })).id : 0
-      known.set(`journal/${a.slug}`, { id: id as number, mark: 'new', byHand: false, live: false, trashed: false })
-    } catch (e) { if (!(e instanceof APIError)) throw e } // The reason is noted when it is written in full.
-  }
-  const section = ({ block, body, questions: named, entries, ids: articles, items, steps, ...rest }: Section): Row => {
-    const out: Row = { blockType: block, ...rest }
-    for (const k of PICTURES) if (typeof out[k] === 'string') out[k] = picture(out[k])?.id
-    if (body !== undefined) out.body = words(body)
-    if (named) out.faqs = ids('faqs', named)
-    if (articles) out.articles = ids('journal', articles)
-    if (items) out.items = (items as string[]).map((i) => ({ item: picture(i)?.id })).filter((i) => i.item)
-    if (steps) out.steps = (steps as Row[]).map((x) => ({ ...x, media: picture(x.media)?.id }))
-    if (entries || block === 'people') out.mode = 'all'
-    return out
-  }
-  for (const a of texts.articles) await draft('journal', a.slug, `/journal/${a.slug}`, {
-    title: a.title, slug: a.slug, summary: a.summary, directAnswer: a.directAnswer, layout: sectionsOf(a.body).map(section), takeaways: (a.takeaways ?? []).map((text) => ({ text })), sources: a.sources ?? [],
-    category: a.category, tags: a.tags ?? [], publishedOn: a.publishedOn ? `${a.publishedOn}T12:00:00.000Z` : undefined, faqs: ids('faqs', (a.faqs ?? []).map((_, i) => `${a.slug}/${i + 1}`)), relatedArticles: ids('journal', a.related),
-  }, ['It needs an author, and under “Updated on” the day on which its new words go online.'])
+  for (const { slug, title } of texts.articles) if (!idOf(`journal/${slug}`)) await save('journal', slug, STUB, { title, slug, _status: 'draft' })
+  for (const a of texts.articles) await draft('journal', a.slug, { ...form.article(a, ''), faqs: (a.faqs ?? []).flatMap((q) => idOf(`faqs/${ofArticle(a, q)}`) ?? []) })
 
-  // 4. Pages, boutiques and policies.
-  const taken = async (collection: Drafted, slug: string) => {
-    if (known.has(`${collection}/${slug}`) || !(await entryAt(payload, `/${slug}`, req))) return false
-    report.left.push({ what: `/${slug}`, why: 'there is already an entry with this address' })
-    return true
-  }
-  for (const { slug, title, summary, body } of texts.policies) if (!(await taken('policies', slug))) await draft('policies', slug, `/${slug}`, { title, slug, summary, body: words(body) }, ['It needs, under “Last reviewed”, the day on which its wording was last checked.'])
+  // 4. Policies, pages and boutiques.
+  for (const p of texts.policies) await draft('policies', p.slug, form.policy(p, ''))
   for (const p of texts.pages) {
-    const slug = p.path.slice(1), boutique = texts.boutiques[slug], collection = boutique ? 'boutiques' : 'pages'
+    const slug = p.path.slice(1), boutique = texts.boutiques[slug]
     if (!slug) { report.left.push({ what: 'Home', why: 'the home page has no drafts, and its words would be on the site at once. They are put in by hand' }); continue }
-    if (await taken(collection, slug)) continue
-    // A page that asks its visitor nothing ends with its next step. A boutique has its own invitation, and the card with both boutiques has their numbers already.
+    // A page that asks its visitor nothing ends with its next step. A boutique has its own invitation, and the cards of the boutiques have their numbers and the way there.
     const asks = boutique || !p.next || p.blocks.some((b) => ['callToAction', 'enquiryForm'].includes(b.block)) || (p.blocks.at(-1)?.block === 'boutiqueCard' && ['call', 'whatsapp', 'directions'].includes(p.next.action))
-    const layout = [...p.blocks, ...(asks ? [] : [{ block: 'callToAction', ...p.next!, link: p.next!.link || undefined }])].map(section)
-    await draft(collection, slug, p.path, { ...(boutique ?? { title: p.title, kicker: p.kicker, whenEmpty: p.whenEmpty }), slug, introduction: p.introduction, seo: p.seo, layout }, lacking(p.blocks))
+    form.entries(p)
+    await draft(boutique ? 'boutiques' : 'pages', slug, form.page(asks ? p : ({ ...p, blocks: [...p.blocks, { block: 'callToAction', ...p.next }] } as PageText), boutique))
   }
 
-  // 5. What the rules for publishing would say now, when everything the texts point to is there.
-  for (const { collection, key, what, data, wants } of asked) {
-    const doc = write ? ((await payload.findByID({ collection, id: known.get(`${collection}/${key}`)!.id, draft: true, depth: 0, req })) as unknown as Row) : (finished(data) as Row)
-    const wrong = await checkPublishable(req, payload.collections[collection].config.fields as Field[], doc, { restored: !write }).then(() => [], (e) => { if (e instanceof APIError) return (e.data as { problems: string[] }).problems; throw e })
-    if (wants.length || wrong.length) report.waits.push({ what, for: [...wants, ...wrong] })
+  // 5. What would keep each from being published now, when everything the texts point to is there: the rules of the house, and what its boxes ask for.
+  const own = new Set([...texts.pages.map((p) => p.path), ...texts.policies.map((p) => PREFIX.policies + p.slug), ...texts.articles.map((a) => PREFIX.journal + a.slug)])
+  for (const { list, key, data, wants } of asked) {
+    const { config } = payload.collections[list], fields = config.fields as Field[]
+    const doc = write ? ((await find(list, { id: { equals: idOf(`${list}/${key}`) } }, { draft: true }))[0] as Row | undefined) : (form.finished(data) as Row)
+    if (!doc) continue
+    const errors: ValidationFieldError[] = [], copy = structuredClone(doc)
+    await beforeChangeTraverseFields({ collection: config, context: {}, data: copy, doc, docWithLocales: doc, errors, fieldLabelPath: '', fields, global: null, mergeLocaleActions: [], operation: 'update', overrideAccess: true, parentIndexPath: '', parentPath: '', parentSchemaPath: list, req, siblingData: copy, siblingDoc: doc, siblingDocWithLocales: doc })
+    // As long as nothing is written, the pages these texts make are not there yet.
+    const rules = (await problemsOf(checkPublishable(req, fields, doc))).filter((p) => write || !own.has(/^There is no page at (\S+), where/.exec(p)?.[1] ?? ''))
+    // The rules have named a wrong address already. The editor says it once more, in words of its own.
+    const problems = [...wants, ...rules, ...errors.filter((e) => !/^(auto)?link node/.test(e.message)).map((e) => `${placeOf(fields, doc, e.path)}: ${e.message}`)]
+    if (problems.length) report.waits.push({ what: nameOf(list, data), for: problems })
   }
+
+  // 6. What an earlier run made for the same lists, and what somebody wanted back that was never away.
+  const has = (name: string) => (/^(faqs\/)?journal\//.test(name) ? texts.articles : name.startsWith('faqs/') ? texts.questions : name.startsWith('policies/') ? texts.policies : texts.pages).length > 0
+  for (const [name, k] of known) if (!seen.has(name) && !k.out && k.why !== ONLINE && has(name)) report.over.push(k.why ? `${k.what} (${k.why})` : k.what!)
+  for (const what of again) if (![...report.made, ...report.left.map((l) => l.what)].includes(what)) report.left.push({ what, why: 'nothing in this folder with this name has been deleted' })
   return report
-}
-
-/** The names of the pictures in prepared sections. */
-function namesIn(value: unknown): string[] {
-  if (Array.isArray(value)) return value.flatMap(namesIn)
-  if (!value || typeof value !== 'object') return []
-  return Object.entries(value).flatMap(([k, v]) => (PICTURES.includes(k) && typeof v === 'string' ? [v] : k === 'items' && Array.isArray(v) ? (v as string[]) : namesIn(v)))
 }

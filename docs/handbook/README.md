@@ -249,6 +249,7 @@ The name in the menu does not follow. Change it under Settings, **Navigation**.
 
 Address, phone and hours are written once, under The house, **Boutiques**, and every page shows them from there. Choose **Publish changes** when you are done: a change that is only saved is not on the website.
 
+- **Introduction:** two or three sentences that stand after the address on the page of the boutique, for example how to find the door.
 - **Opening hours:** one line for all days with the same hours. A day with a break has two lines. A day on no line is shown as closed.
 - **Holidays and special days:** enter the date and tick **Closed**, or enter the hours of that day. A note can name the holiday. The page of the boutique shows it until the day has passed, and other pages from two weeks before.
 - **Google does not hear of a holiday from here** for its map. Enter it there too.
@@ -280,6 +281,7 @@ This works once the website is hosted.
 - **Unpublish.** Open the three dots at the top right and choose **Unpublish**. The page is off the website and stays as a draft.
 - **Deleted by mistake.** What you delete is off the website at once and lies in the **Trash** of its list for a month. Open the list, choose **Trash**, open the entry and choose **Restore**. After a month it is gone for good. Photographs, films and papers have no trash: they are gone at once.
 - **Not everything has drafts.** The home page, Navigation, Facts, the gold rate and the site settings are on the website as soon as you save them. So are authors, people and quotes.
+- **Prepared texts.** The pages, articles and answers that were prepared for the house come in as drafts. Such a text is yours as soon as you have changed it, published it or thrown it away: when the prepared texts are loaded again, it stays as you left it.
 
 ## When a page is open twice
 
