@@ -1,6 +1,6 @@
 import type { Field, Tab } from 'payload'
 import { APIError } from 'payload'
-import { staffField } from '@/access'
+import { editorField, staffField } from '@/access'
 import { codedSlug, LIST_RESERVED, madeFrom, reservedProblem, rootSlug, slugify, TYPED_MAX } from '@/lib/slug'
 
 export const media = (name: string, label: string, description?: string, extra: Partial<Field> = {}): Field =>
@@ -63,8 +63,8 @@ export const slug = (from = 'title', opts: { root?: boolean } = {}): Field[] => 
       ],
     },
   },
-  // The address visitors last knew. A copy has none.
-  { name: 'publishedSlug', type: 'text', admin: { hidden: true }, hooks: { beforeDuplicate: [() => null] } },
+  // The address visitors last knew. A copy has none, and an earlier version may only know an older one.
+  { name: 'publishedSlug', type: 'text', admin: { hidden: true }, hooks: { beforeDuplicate: [() => null], beforeValidate: [({ value, originalDoc, context }) => (context.isRestoringVersion ? (originalDoc?.publishedSlug ?? value) : value)] } },
 ]
 
 export const seoTab: Tab = {
@@ -97,7 +97,18 @@ export const consent: Field = {
   fields: [
     { name: 'confirmed', type: 'checkbox', label: 'The client has agreed in writing to this being published' },
     { name: 'document', type: 'upload', relationTo: 'documents', label: 'Consent document' },
+    { name: 'coversAi', type: 'checkbox', label: 'The paper also covers pictures extended with AI', admin: { description: 'Needed only when this entry shows such a picture.' } },
+    { type: 'row', fields: [
+      { name: 'signedOn', type: 'date', admin: { description: 'For your own records, as it stands on the paper.' } },
+      {
+        name: 'takenBackOn', type: 'date', access: { create: editorField, update: editorField },
+        admin: { description: 'While a day stands here, this cannot be published.', condition: (_, s) => Boolean(s?.takenBackOn) },
+        // An earlier version knows nothing of the day. Bringing one back must not bring back the consent.
+        hooks: { beforeValidate: [({ value, originalDoc, context }) => (context.isRestoringVersion ? (originalDoc?.consent?.takenBackOn ?? value) : value)] },
+      },
+    ] },
     { name: 'notes', type: 'textarea' },
+    { name: 'taking', type: 'ui', admin: { components: { Field: '@/components/admin/Consent#Consent' } } },
   ],
 }
 

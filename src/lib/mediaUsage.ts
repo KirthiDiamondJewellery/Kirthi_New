@@ -6,28 +6,34 @@ type Id = number | string
 
 const LISTS = ['media', 'documents', 'audit-log', 'problems', 'enquiries', 'redirects', 'users', 'payload-preferences', 'payload-migrations', 'payload-locked-documents', 'payload-jobs', 'payload-kv']
 
-/** Every entry and settings page that refers to one of these files. The site is small, so each is simply read and searched. */
-async function referring(payload: Payload, library: Library, ids: Id[]): Promise<Usage[]> {
-  const out: Usage[] = [], wanted = new Set(ids.map(String))
-  const hit = (found: Id[]) => found.some((i) => wanted.has(String(i)))
+/** One line for each entry, under the name it has now. */
+function together(all: Usage[]): Usage[] {
+  const out = new Map<string, Usage>()
+  for (const u of all) { const key = `${u.area}:${u.id}`; out.set(key, { ...u, published: u.published || Boolean(out.get(key)?.published) }) }
+  return [...out.values()]
+}
+
+/** For each of these files, every entry and settings page that refers to it. The site is small, so each is simply read and searched. */
+async function referring(payload: Payload, library: Library, ids: Id[]): Promise<Map<string, Usage[]>> {
+  const out = new Map<string, Usage[]>(ids.map((i) => [String(i), []]))
+  const note = (found: Id[], usage: Usage) => { for (const i of found) out.get(String(i))?.push(usage) }
   for (const c of payload.config.collections) {
-    if (LISTS.includes(c.slug)) continue
+    // A photograph can carry the paper in which the people shown agree.
+    if (LISTS.includes(c.slug) && !(library === 'documents' && c.slug === 'media')) continue
     // Both what is on the site and the newest draft: either may show the item when the other no longer does.
-    const found = new Map<unknown, Usage>()
     for (const draft of c.versions?.drafts ? [false, true] : [false])
       for (let page = 1; ; page++) {
         const res = await payload.find({ collection: c.slug, depth: 0, limit: 200, page, draft, overrideAccess: true })
         for (const d of res.docs as unknown as Record<string, unknown>[])
-          if (hit(collectUploads(c.fields, d, library))) found.set(d.id, { area: c.slug, id: d.id as number, title: String(d.title ?? d.name ?? d.question ?? d.source ?? d.id), published: found.get(d.id)?.published || !d._status || d._status === 'published' })
+          note(collectUploads(c.fields, d, library), { area: c.slug, id: d.id as number, title: String(d.title ?? d.name ?? d.question ?? d.source ?? d.filename ?? d.id), published: !d._status || d._status === 'published' })
         if (!res.hasNextPage) break
       }
-    out.push(...found.values())
   }
   for (const g of payload.config.globals) {
     const d = (await payload.findGlobal({ slug: g.slug, depth: 0, draft: Boolean(g.versions?.drafts), overrideAccess: true })) as unknown as Record<string, unknown>
-    if (hit(collectUploads(g.fields, d, library))) out.push({ area: g.slug, id: g.slug, title: String(g.label ?? g.slug), published: true })
+    note(collectUploads(g.fields, d, library), { area: g.slug, id: g.slug, title: String(g.label ?? g.slug), published: true })
   }
-  return out
+  return new Map([...out].map(([i, all]) => [i, together(all)]))
 }
 
 /** What rests on an item in the library itself: a film whose poster frame it is, a picture that was made from it, and what rests on those. */
@@ -42,8 +48,12 @@ export async function restingOn(payload: Payload, id: Id) {
   return [...all.values()]
 }
 
-/** Every entry and settings page that shows an item, or shows a film or picture that rests on it. */
-export async function mediaUsage(payload: Payload, id: Id): Promise<Usage[]> {
-  return referring(payload, 'media', [id, ...(await restingOn(payload, id)).map((r) => r.id)])
+/** For each of these items, every entry and settings page that shows it, or shows a film or picture that rests on it. The entries are read once, however many items are asked about. */
+export async function mediaUsages(payload: Payload, ids: Id[]): Promise<Map<string, Usage[]>> {
+  const families = new Map<string, Id[]>()
+  for (const id of ids) families.set(String(id), [id, ...(await restingOn(payload, id)).map((r) => r.id)])
+  const used = await referring(payload, 'media', [...families.values()].flat())
+  return new Map([...families].map(([id, all]) => [id, together(all.flatMap((i) => used.get(String(i)) ?? []))]))
 }
-export const paperUsage = (payload: Payload, id: Id) => referring(payload, 'documents', [id])
+export const mediaUsage = async (payload: Payload, id: Id) => (await mediaUsages(payload, [id])).get(String(id)) ?? []
+export const paperUsage = async (payload: Payload, id: Id) => (await referring(payload, 'documents', [id])).get(String(id)) ?? []

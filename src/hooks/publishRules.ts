@@ -4,6 +4,7 @@ import { roleOf } from '@/access'
 import { DEFAULT_WORDS, scanDocument } from '@/lib/bannedVocabulary'
 import { collectUploads } from '@/lib/collectUploads'
 import { savesDraft } from '@/lib/draftSave'
+import { dayInWords } from '@/lib/india'
 import { readLive } from '@/lib/live'
 import { type MediaLike, originProblems, provenanceProblems } from '@/lib/mediaRules'
 import { placeOf } from '@/lib/placeOf'
@@ -39,13 +40,14 @@ export async function checkPublishable(req: PayloadRequest, fields: Field[], dat
 
   problems.push(...(await wordProblems(req, fields, data)))
 
-  const ids = collectUploads(fields, data)
+  const ids = collectUploads(fields, data), extended: string[] = []
   if (ids.length) {
     // The pictures themselves, the poster frame of each film, and the original of each picture that was extended.
     const read = async (wanted: unknown[]) => (await req.payload.find({ collection: 'media', where: { id: { in: [...new Set(wanted.filter(Boolean))] } }, limit: 0, pagination: false, depth: 0, req, overrideAccess: true })).docs as MediaLike[]
     const items = await read(ids), beneath = await read(items.flatMap((m) => [m.poster, m.sourceOriginal]))
     const name = (m: MediaLike) => `“${m.filename ?? m.id}”`
     for (const m of items) {
+      if (m.provenance === 'ai-extended') extended.push(name(m))
       const issues = provenanceProblems(m)
       if (issues.length) problems.push(`${name(m)} cannot be shown yet: ${issues.join(' ')}`)
       const poster = beneath.find((b) => b.id === m.poster), original = beneath.find((b) => b.id === m.sourceOriginal)
@@ -62,8 +64,10 @@ export async function checkPublishable(req: PayloadRequest, fields: Field[], dat
   }
 
   if (opts.consent) {
-    const c = data.consent as { confirmed?: boolean; document?: unknown } | undefined
-    if (!c?.confirmed || !c.document) problems.push('Consent to publish must be confirmed, with the consent document attached.')
+    const c = data.consent as { confirmed?: boolean; document?: unknown; coversAi?: boolean; takenBackOn?: string | null } | undefined
+    if (c?.takenBackOn) problems.push(`The client took back their consent on ${dayInWords(c.takenBackOn)}. If they have signed a new paper, choose it and clear that date.`)
+    else if (!c?.confirmed || !c.document) problems.push('Consent to publish must be confirmed, with the consent document attached.')
+    if (extended.length && !c?.coversAi) problems.push(`${extended.join(', ')}: extended with AI, and the consent does not say that it covers this. Show the original instead, or ask the client and tick it there.`)
   }
 
   if (problems.length) throw new APIError(`This cannot be published yet. ${problems.join(' ')}`, 400, { problems }, true)

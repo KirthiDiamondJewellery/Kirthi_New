@@ -55,7 +55,7 @@ What the customer sent cannot be changed. Only the owner can delete a request.
 2. Write the **alt text**: what the picture shows, for someone who cannot see it.
 3. Choose its **provenance**:
    - **Original**: a real photograph or film of Kirthi's work, people or premises. Give the photographer or source, and the date.
-   - **AI-extended from an original**: link the original it was made from, name the tool, say what was done. The owner then compares the two and ticks **Approved by the owner**. The site writes down who ticked it and when.
+   - **AI-extended from an original**: link the original it was made from, name the tool, say what was done. The owner then compares the two and ticks **Approved by the owner**. The site writes down who ticked it and when. When people are shown, they must have agreed in writing to work of this kind.
 4. Save. When the item is complete, "Ready to appear on the site" is ticked.
 
 There is no option for material made from nothing. It is never used.
@@ -67,6 +67,10 @@ An original that other items were made from cannot be deleted, and nothing in us
 **How large a file may be:** a photograph 60 MB, a film 200 MB, a certificate or another paper 15 MB. A larger file is refused.
 
 **What the library keeps:** the version made for the site, up to 2,880 pixels long, without the place and the hour a phone writes into its pictures. It does not keep the camera's own file. Keep the photographer's files where the house keeps them. A film is kept as it came, with the place and the hour if they are in it.
+
+### When people can be recognised
+
+Open **Details**, write who is shown, and choose **the paper in which they agree**. Both stay in the admin. The paper is then kept as long as the photograph is there.
 
 ### Taking a picture off the site
 
@@ -139,7 +143,7 @@ The owner or an editor is needed only when one of these happens. The first scree
 
 1. Open **Bridal stories** and choose **Create new**.
 2. Give it a **title**. The address is made from it. If the title is in Malayalam, choose **Write my own** under **Address** and type a short one in Latin letters, for example `wedding-in-thrissur`. Otherwise the address is a code.
-3. Under **Consent to publish**, tick the confirmation and attach the signed document. A story cannot be published without both. The tick, the document and your notes stay in the admin: they are never sent to the website. The document cannot be deleted while a story or a commission names it.
+3. Under **Consent to publish**, tick the confirmation and attach the signed document. A story cannot be published without both. If the story shows a picture extended with AI, the paper has to cover that as well, and there is a second tick for it. The ticks, the document and your notes stay in the admin: they are never sent to the website. The document cannot be deleted while a story, a commission or a photograph names it.
 4. Write the bride's name exactly as she permits it, or leave it empty. Write the date of the wedding with the day first: `15/08/2026`. The page shows the month and the year, never the day. Look at the month under the title before you publish.
 5. **Hero image or film** is the picture at the top of the page, and the one shown wherever the story is listed or shared. A story without one is listed by its title alone.
 6. Under **Photographs and film**, add the photographs in the order they should be seen. The page lays them out by itself and never crops them: a wide one has a row to itself, two upright ones stand side by side, a single upright one on its own. In a long run of one shape the page changes between one and two. To make a pair, put two upright photographs one after the other.
@@ -152,7 +156,20 @@ Anyone can read the address of a story and the names of the files you upload. Le
 
 Each story has its own address, `/brides/` followed by its name, and leads to the next one. To show stories on a page, add the section **Selection of bridal stories** to it. Choose them by hand, or set it to **Latest**: the newest wedding comes first, and stories without a date come last. The section shows six unless you set another number.
 
-If the family changes its mind, open the story and choose **Unpublish**. Within seconds it is gone from its address, from every page that showed it, and from the lists search engines read. A search engine removes its own copy when it next visits. The photographs stay in the Media library, and someone who kept the address of one can still open it. If the family wants them gone too, open each photograph and tick **Take it off the site**. To remove them for good, delete the story first, then the photographs.
+### When the client no longer agrees
+
+1. Open the story and choose **The client no longer agrees**, beneath the consent. An editor or the owner does this.
+2. Read what will happen, and choose **Take it off the site**.
+
+Within seconds the page is gone from its address, from every page that showed it, and from the lists search engines read. Every photograph and film in it goes too, unless another page shows it. The screen names those: open each one and decide. A search engine removes its own copy when it next visits.
+
+The story and the signed paper stay in the admin, so that the house can show what was agreed, and until when. To remove everything for good, delete the story first, then the photographs, then the paper.
+
+If the client signs a new paper later, choose it in the story and clear the day under **Taken back on**. Untick **Take it off the site** on each photograph, and publish.
+
+**Unpublish**, in the menu with the three dots, only takes the page down, for example to correct it. The photographs stay in the library, and someone who kept the address of one can still open it.
+
+### Addresses of stories
 
 If you changed the address of a story, the old address leads to the new one only while the story is on the website. It stays in the list under Settings, Redirects, until you delete the story.
 
@@ -165,7 +182,7 @@ If you changed the address of a story, the old address leads to the new one only
 
 With at least one sketch and one photograph of the finished piece, the page shows the first of each together. One lies over the other, with a handle to slide between them. Choose two that show the piece from the same side and have the same shape. If their shapes differ, they stand side by side.
 
-Each commission has its own address, `/bespoke/` followed by its name, and leads to the next one. To show commissions on a page, add the section **Selection of commissions** to it. Addresses, order and taking down work as for a bridal story.
+Each commission has its own address, `/bespoke/` followed by its name, and leads to the next one. To show commissions on a page, add the section **Selection of commissions** to it. Addresses, order, taking down and **The client no longer agrees** work as for a bridal story.
 
 ## People, dates and techniques
 
@@ -206,7 +223,7 @@ The admin stops a page from being published and tells you why, in a sentence:
 
 - **A word the house does not use.** It names the word, the box it stands in and what to write instead. Nothing is changed by itself. The owner keeps the list, under Settings, Banned vocabulary.
 - **An image without alt text or complete provenance.** It names the file and what is missing.
-- **A bridal story or commission without consent.** Tick the confirmation and attach the consent document. That paper is then kept as long as the story is there.
+- **A bridal story or commission without consent.** Tick the confirmation and attach the consent document. That paper is then kept as long as the story is there. If it shows a picture extended with AI, the second tick is needed as well. While a day stands under **Taken back on**, it cannot be published.
 - **You are a contributor.** Save the draft and ask an editor or the owner.
 
 ## Publishing at a set time
@@ -218,7 +235,7 @@ This works once the website is hosted.
 ## Changing your mind
 
 - **Drafts.** Your work saves by itself as you type. Nothing reaches the website until you publish.
-- **Versions.** The last 50 versions are kept. Open **Versions** on any page and restore an earlier one. The same rules are asked again: a version with a picture that was taken off the site, or a word the house has stopped using, is not brought back until that is put right.
+- **Versions.** The last 50 versions are kept. Open **Versions** on any page and restore an earlier one. The same rules are asked again: a version with a picture that was taken off the site, or a word the house has stopped using, is not brought back until that is put right. To read an earlier version first, open the arrow beside the button and choose **Restore as draft**: nothing changes on the website until you publish.
 - **Unpublish.** Open the three dots at the top right and choose **Unpublish**. The page is off the website and stays as a draft.
 - **Not everything has drafts.** The home page, Navigation, Facts, the gold rate and the site settings are on the website as soon as you save them. So are authors, people and quotes.
 
@@ -231,7 +248,7 @@ Each page's address is made from its title and follows it until you publish. Aft
 - **Facts** (Settings): lead times and how a piece is priced stand wherever a page has the section **Lead times and pricing**. The GST counts for every price. Some facts are not on a page and are told to search engines and AI assistants only. Below each box it says where it appears.
 - **Boutiques** (The house): address, phone, hours.
 - **Home page** (Pages): the headline, the line below it, the list of the parts of the house with their captions, and any sections below that.
-- **Navigation** (Settings): the menu, its order and its wording.
+- **Navigation** (Settings): the menu, its order and its wording. Under **How a page ends** stands the invitation at the foot of every bridal story, every commission and every boutique.
 
 ## Search and sharing
 

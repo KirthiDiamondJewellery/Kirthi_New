@@ -10,6 +10,11 @@ import { far, KEEP_DAYS, ratesFrom22 } from '@/lib/goldRate'
 
 const row = (...fields: Field[]): Field => ({ type: 'row', fields })
 const link = (extra: Field[] = []): Field[] => [row({ name: 'label', type: 'text', required: true }, { name: 'link', type: 'text', required: true }), ...extra]
+/** The invitation with which a page of one kind ends. */
+const ending = (name: string, label: string, title: string, text?: string, button?: string): Field => ({ name, label, type: 'group', fields: [
+  row({ name: 'title', type: 'text', defaultValue: title }, { name: 'button', label: 'Words on the button', type: 'text', defaultValue: button, admin: { description: 'Empty: the primary action label above.' } }),
+  { name: 'text', type: 'text', defaultValue: text },
+] })
 const editable = { read: isStaff, update: isEditorOrOwner }
 /** Where a fact goes that staff could take for something visitors see. */
 const TOLD = 'Not on a page: told to search engines and AI assistants.'
@@ -50,6 +55,11 @@ export const Navigation: GlobalConfig = {
       fields: link([{ name: 'description', type: 'text' }, media('featuredMedia', 'Featured image', NOT_YET), { name: 'children', label: 'Links beneath it', type: 'array', admin: { description: NOT_YET }, fields: link() }]) },
     { name: 'footer', label: 'Footer links', type: 'array', defaultValue: [{ label: 'Contact', link: '/contact' }], fields: link() },
     row({ name: 'primaryActionLabel', type: 'text', defaultValue: 'Request a consultation' }, { name: 'homeLabel', type: 'text', defaultValue: 'Home' }, { name: 'backHomeLabel', type: 'text', defaultValue: 'Back to the home page' }),
+    { type: 'collapsible', label: 'How a page ends', admin: { description: 'The invitation at the foot of a story, a commission and a boutique. The button is always there.' }, fields: [
+      ending('endOfStory', 'A bridal story', 'Start with a conversation.', 'The ceremony, the tradition, what will be worn with it.', 'Request a bridal consultation'),
+      ending('endOfCommission', 'A custom commission', 'Start with a conversation.', 'Bring a sketch, a photograph, an old piece, or only an idea.'),
+      ending('endOfBoutique', 'A boutique', 'Visit, or ask first.'),
+    ] },
   ],
 }
 

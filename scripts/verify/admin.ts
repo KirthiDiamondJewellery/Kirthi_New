@@ -6,7 +6,7 @@ const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
 /** The journeys staff make in the admin, driven through the real screens and the same API the screens use. */
 export async function adminJourneys(base: string, admin: { email: string; password: string }, shotsDir?: string, stored?: Map<string, unknown>) {
-  await check('admin-journeys', 'Admin journeys: sign in, enquiry, upload, blocked publish, publish, edit, preview, restore, unpublish', async ({ fail, note }) => {
+  await check('admin-journeys', 'Admin journeys: sign in, enquiry, upload, blocked publish, publish, edit, preview, restore, unpublish, consent', async ({ fail, note }) => {
     const browser = await openChromium()
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } })
     const page = await ctx.newPage()
@@ -56,14 +56,14 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
         try { body = JSON.parse(text) } catch { body = { text: text.slice(0, 300) } }
         return { ok: r.ok, status: r.status, body } as never
       }, [method, path, data] as const)
-    const upload = (name: string, b64: string): Promise<Res> =>
-      page.evaluate(async ([n, data]) => {
+    const upload = (name: string, b64: string, to = 'media', data: unknown = {}): Promise<Res> =>
+      page.evaluate(async ([n, file, list, fields]) => {
         const form = new FormData()
-        form.append('file', new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], { type: 'image/png' }), n)
-        form.append('_payload', '{}')
-        const r = await fetch('/api/media', { method: 'POST', body: form })
+        form.append('file', new Blob([Uint8Array.from(atob(file), (c) => c.charCodeAt(0))], { type: 'image/png' }), n)
+        form.append('_payload', fields)
+        const r = await fetch('/api/' + list, { method: 'POST', body: form })
         return { ok: r.ok, status: r.status, body: await r.json() } as never
-      }, [name, b64] as const)
+      }, [name, b64, to, JSON.stringify(data)] as const)
 
     const requests = await call('GET', '/api/enquiries?limit=10')
     const names = (requests.body.docs ?? []).map((d: { name: string }) => d.name)
@@ -182,16 +182,38 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
     const gone = await until(async () => (await fetch(base + '/shop/journey-piece')).status === 404 && !(await text('/shop')).includes('Journey piece'), 20000, 700)
     if (!gone) fail('An unpublished piece is still on the site after 20 seconds')
 
-    // 9. A bridal story cannot be published without consent.
+    // 9. A bridal story cannot be published without consent. When the client takes it back, one button on a phone takes the page and its photograph off the site.
     const story = await call('POST', '/api/bridal-stories', { title: 'Journey story', _status: 'published' })
     if (story.ok) fail('A bridal story was published without recorded consent')
+    const paper = await upload('verification-consent.png', png.toString('base64'), 'documents', { title: 'Verification consent', kind: 'Consent' })
+    const hero = await upload('verification-bride.png', png.toString('base64'), 'media', { alt: 'A bracelet', provenance: 'original', source: 'Verification', takenOn: '2026-01-01' })
+    const told = await call('POST', '/api/bridal-stories', { title: 'Journey story', hero: hero.body.doc?.id, consent: { confirmed: true, document: paper.body.doc?.id }, _status: 'published' })
+    if (!told.ok) fail('A story with its consent could not be published: ' + JSON.stringify(told.body).slice(0, 300))
+    else {
+      const address = '/brides/' + told.body.doc.slug, file = new URL(hero.body.doc.url, base).pathname
+      const there = async () => [(await fetch(base + address)).status, (await fetch(base + file)).status].join(' ')
+      if (!(await until(async () => (await there()) === '200 200' && (await text('/brides')).includes(address), 20000, 700))) fail(`The story or its photograph is not on the site (${await there()})`)
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.goto(base + `/admin/collections/bridal-stories/${told.body.doc.id}`)
+      await page.getByRole('button', { name: 'The client no longer agrees' }).click({ timeout: 20000 })
+      const card = page.locator('.kd-consent')
+      if (!(await card.innerText()).includes('Take it off the site?')) fail('The button that takes a story off the site does not ask first')
+      if (shotsDir) { await card.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${shotsDir}/admin-consent-phone.png` }) }
+      if ((await there()) !== '200 200') fail('The story was taken off the site before anybody said yes')
+      await card.getByRole('button', { name: 'Take it off the site' }).click()
+      await page.getByText('This may no longer be shown').waitFor({ timeout: 30000 }).catch(() => fail('After a story was taken off the site, its screen does not say so'))
+      if (shotsDir) { await card.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${shotsDir}/admin-consent-gone-phone.png` }) }
+      if (!(await until(async () => !/200/.test(await there()) && !(await text('/brides')).includes(address), 20000, 700))) fail(`The client took back their consent, and the story or its photograph is still there (${await there()})`)
+      await page.setViewportSize({ width: 1280, height: 900 })
+    }
 
     await call('DELETE', `/api/pieces/${id}`)
     await call('DELETE', `/api/media/${mediaId}`)
     if (errors.length) fail('Script errors in the admin or site: ' + errors.slice(0, 3).join(' | '))
     await browser.close()
     note('Driven through the screens: the public form, sign-in, the dashboard, the piece edit screen at desktop and phone width, preview and leaving it.')
-    note('Driven through the same API the screens use: upload, blocked publish, publish, usage and delete guard, drafts, version restore, unpublish, consent.')
+    note('Driven through the same API the screens use: upload, blocked publish, publish, usage and delete guard, drafts, version restore, unpublish.')
+    note('A bridal story: refused without consent, published with it, and taken off the site with its photograph by the button for a client who no longer agrees, on a phone.')
     note('Not covered yet: bulk upload, film upload and transcoding, building an article with inline media, and scheduled publishing.')
   })
 }

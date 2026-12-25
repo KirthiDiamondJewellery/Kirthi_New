@@ -40,6 +40,8 @@ export const Media: CollectionConfig = {
     description: 'Real photographs and film of Kirthi’s work, people and premises. An item can appear on the site once it has alt text and complete provenance.',
   },
   access: { read: fileOrStaff, create: isStaff, update: isStaff, delete: isEditorOrOwner },
+  // What the house notes down about a picture does not travel with it to the pages that show it.
+  defaultPopulate: { peopleShown: false, consentPaper: false, usageRights: false, approvedBy: false, aiNote: false },
   endpoints: [
     {
       // Where an item appears, for the media library's usage view.
@@ -114,7 +116,7 @@ export const Media: CollectionConfig = {
     { name: 'sourceOriginal', label: 'The original it was made from', type: 'upload', relationTo: 'media', admin: { condition: isAi }, filterOptions: { provenance: { equals: 'original' } } },
     { type: 'row', admin: { condition: isAi }, fields: [{ name: 'aiTool', label: 'Tool used', type: 'text' }, { name: 'aiNote', label: 'What was done', type: 'textarea', access: { read: staffField } }] },
     { type: 'row', admin: { condition: isAi }, fields: [
-      { name: 'approved', label: 'Approved by the owner', type: 'checkbox', access: { create: ownerField, update: ownerField }, admin: { description: 'Tick this only after comparing it with the original: the piece and the people in it are unchanged. The approval falls when the file, the original, the tool or the note is changed.' } },
+      { name: 'approved', label: 'Approved by the owner', type: 'checkbox', access: { create: ownerField, update: ownerField }, admin: { description: 'Tick this only after comparing it with the original: the piece and the people in it are unchanged, and everyone shown has agreed in writing to work of this kind. The approval falls when the file, the original, the tool or the note is changed.' } },
       { name: 'approvedBy', label: 'Approved by', type: 'text', admin: { readOnly: true } },
       { name: 'approvedOn', label: 'Approved on', type: 'date', admin: { readOnly: true } },
     ] },
@@ -125,6 +127,7 @@ export const Media: CollectionConfig = {
     { type: 'collapsible', label: 'Details', admin: { initCollapsed: true, description: 'The caption and the credit stand below the picture where a page shows them. Everything else here is for your own records.' }, fields: [
       { name: 'title', type: 'text' }, { name: 'caption', type: 'text' }, { name: 'credit', type: 'text' },
       { type: 'row', fields: [{ name: 'location', type: 'text' }, { name: 'peopleShown', type: 'text', access: { read: staffField } }] },
+      { name: 'consentPaper', label: 'The paper in which they agree', type: 'upload', relationTo: 'documents', access: { read: editorField }, filterOptions: { kind: { equals: 'Consent' } }, admin: { description: 'For your own records, when people can be recognised. The paper is kept as long as the photograph is there.' } },
       { name: 'piecesShown', type: 'relationship', relationTo: 'pieces', hasMany: true },
       { name: 'album', type: 'text', index: true, admin: { description: 'A folder name, to keep a large library tidy.' } },
       { name: 'tags', type: 'text', hasMany: true },

@@ -1,11 +1,12 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { Blocks } from '@/components/Blocks'
+import { Invitation } from '@/components/Invitation'
 import { JsonLd } from '@/components/JsonLd'
 import { asMedia, Figure, isFilm, Media } from '@/components/Media'
 import { MainFilm, mainFilmData, PageHead } from '@/components/PageHead'
 import { Rich } from '@/components/Rich'
-import { bySlug, siteInfo } from '@/lib/cms'
+import { bySlug, navigation, siteInfo } from '@/lib/cms'
 import { tel, whatsapp } from '@/lib/contact'
 import { longDay, specialDays, specialTimes, weekLines } from '@/lib/hours'
 import { dayInWords } from '@/lib/india'
@@ -65,7 +66,8 @@ function PolicyView({ policy, site, path }: { policy: Policy; site: Awaited<Retu
 }
 
 /** A boutique: where it is, when it is open, how to reach it, and what it looks like. */
-function BoutiqueView({ b, site, path }: { b: Boutique; site: Awaited<ReturnType<typeof siteInfo>>; path: string }) {
+async function BoutiqueView({ b, site, path }: { b: Boutique; site: Awaited<ReturnType<typeof siteInfo>>; path: string }) {
+  const nav = await navigation()
   const exterior = (b.exterior ?? []).filter((g) => asMedia(g.item)), interior = (b.interior ?? []).filter((g) => asMedia(g.item)), films = (b.films ?? []).filter((g) => asMedia(g.item))
   const team = (b.team ?? []).filter((t): t is Exclude<typeof t, number> => typeof t === 'object')
   const chat = whatsapp(b.whatsapp)
@@ -114,7 +116,7 @@ function BoutiqueView({ b, site, path }: { b: Boutique; site: Awaited<ReturnType
       {films.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Film</h2><div style={{ marginTop: 12, display: 'grid', gap: 16 }}>{films.map((g, i) => <Figure key={g.id ?? i} media={g.item} caption={g.caption} credit={g.credit} ratio="16 / 9" />)}</div></section> : null}
       {team.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">The people</h2><div className="people" style={{ marginTop: 12 }}>{team.map((t) => <figure key={t.id}>{asMedia(t.portrait) ? <Media media={t.portrait} ratio="4 / 5" sizes="(min-width: 900px) 25vw, 50vw" /> : null}<figcaption style={{ marginTop: 8 }}><h3>{t.name}</h3><p className="note">{[t.role, t.credentials].filter(Boolean).join('. ')}</p></figcaption></figure>)}</div></section> : null}
       <Blocks blocks={b.layout} />
-      <section className="wrap" style={{ paddingTop: 0 }}><div className="empty cta"><h2>Visit, or ask first.</h2><p className="actions"><a className="btn primary" href="/contact" data-open="enquire" data-context={`Consultation at ${b.name}`}>Request a consultation</a></p></div></section>
+      <Invitation words={nav.endOfBoutique} context={`Consultation at ${b.name}`} label={nav.primaryActionLabel} />
       <JsonLd data={[
         jewelryStore(site, { name: b.name, path, streetAddress: b.streetAddress.replace(/\s+/g, ' '), locality: b.locality, region: b.region ?? undefined, postalCode: b.postalCode ?? undefined, country: 'IN', phone: b.phone,
           latitude: b.latitude ?? undefined, longitude: b.longitude ?? undefined, mapUrl: b.mapUrl ?? undefined, image: first?.url ? absoluteUrl(site.url, first.url) : undefined, hours: b.hours, special }),

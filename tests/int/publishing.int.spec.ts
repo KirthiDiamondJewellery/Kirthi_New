@@ -117,6 +117,21 @@ describe('a live page with a newer draft waiting', () => {
     const log = await payload.find({ collection: 'audit-log', where: { and: [{ area: { equals: 'pieces' } }, { document: { equals: String(p.id) } }] }, sort: '-at', limit: 1 })
     expect(log.docs[0].action).toBe('unpublished')
   })
+  it('is taken down although the draft is half finished: by hand, on the date set for it, and never published that way', async () => {
+    const half = { name: '', stones: [{ type: '' }] }
+    const [byHand, onDate] = [await withDraft('Half finished one', {}, half), await withDraft('Half finished two', {}, half)]
+    await payload.update({ collection: 'pieces', id: byHand.id, data: { _status: 'draft' } as never, ...as('editor') })
+    const job = await payload.jobs.queue({ task: 'schedulePublish', input: { type: 'unpublish', doc: { relationTo: 'pieces', value: onDate.id }, user: { relationTo: 'users', value: users.editor.id } } as never })
+    await payload.jobs.runByID({ id: job.id })
+    for (const p of [byHand, onDate]) {
+      expect((await live(p.id))._status).toBe('draft')
+      // What was being written is still there, and so is the version that was on the site.
+      expect(await payload.findByID({ collection: 'pieces', id: p.id, draft: true })).toMatchObject({ name: '', stones: [{ type: '' }] })
+      const kept = (await payload.findVersions({ collection: 'pieces', where: { parent: { equals: p.id } }, limit: 0 })).docs
+      expect(kept.some((v) => v.version._status === 'published' && v.version.name === p.name)).toBe(true)
+      await expect(change(p.id, { _status: 'published' })).rejects.toThrow(/Name/)
+    }
+  })
   it('still guards the picture it shows, even when the draft has dropped it', async () => {
     const m = await payload.create({ collection: 'media', data: { alt: 'A ring', provenance: 'original', source: 'House', takenOn: '2026-01-01T00:00:00.000Z' } as never, file: { data: png, mimetype: 'image/png', name: 'shown.png', size: png.length } })
     const p = await withDraft('With a picture', { images: [{ image: m.id }] }, { images: [] })

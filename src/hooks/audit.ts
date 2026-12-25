@@ -33,7 +33,7 @@ export const auditChange: CollectionAfterChangeHook = async ({ doc, operation, c
   // Autosaves are not decisions, nor is what the site or its storage notes down for itself; only deliberate saves are recorded.
   if (collection.slug === 'audit-log' || String(req.query?.autosave) === 'true' || context.ownNote || context.skipCloudStorage) return doc
   const takenDown = operation === 'update' && doc._status === 'draft' && !savesDraft(req, doc._status) && wasLive(req, collection.slug, doc.id)
-  const action = operation === 'create' ? 'created' : context.isRestoringVersion ? 'restored' : doc._status === 'published' ? 'published' : takenDown ? 'unpublished' : 'updated'
+  const action = context.takenBack ? 'consent taken back' : operation === 'create' ? 'created' : context.isRestoringVersion ? 'restored' : doc._status === 'published' ? 'published' : takenDown ? 'unpublished' : 'updated'
   await write(req, { action, area: collection.slug, document: String(doc.id), title: titleOf(doc, collection.slug) })
   return doc
 }

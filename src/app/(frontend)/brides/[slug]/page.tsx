@@ -2,10 +2,11 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Blocks, hasPicture, PieceTile, StoryCard } from '@/components/Blocks'
+import { Invitation } from '@/components/Invitation'
 import { JsonLd } from '@/components/JsonLd'
 import { asMedia, Figure, firstStill } from '@/components/Media'
 import { Photographs } from '@/components/Photographs'
-import { bySlug, publishedStories, siteInfo, wayBack } from '@/lib/cms'
+import { bySlug, navigation, publishedStories, siteInfo, wayBack } from '@/lib/cms'
 import { filmsIn } from '@/lib/films'
 import { pageMeta } from '@/lib/meta'
 import { nextAfter, storyFacts, storyGist } from '@/lib/stories'
@@ -30,7 +31,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  */
 export default async function StoryPage({ params }: Props) {
   const { slug } = await params
-  const [story, site, back, stories] = await Promise.all([bySlug('bridal-stories', slug), siteInfo(), wayBack('brides'), publishedStories()])
+  const [story, site, back, stories, nav] = await Promise.all([bySlug('bridal-stories', slug), siteInfo(), wayBack('brides'), publishedStories(), navigation()])
   if (!story) notFound()
   const path = `/brides/${slug}`
   const facts = storyFacts(story)
@@ -77,7 +78,7 @@ export default async function StoryPage({ params }: Props) {
         </section>
       ) : null}
       {next ? <section className="wrap"><h2 className="sec">Next story</h2><div className="next"><StoryCard story={next} /></div></section> : null}
-      <section className="wrap"><div className="empty cta"><h2>Start with a conversation.</h2><p className="sub">The ceremony, the tradition, what will be worn with it.</p><p className="actions"><a className="btn primary" href="/contact" data-open="enquire" data-context="Bridal consultation">Request a bridal consultation</a></p></div></section>
+      <Invitation words={nav.endOfStory} context="Bridal consultation" label={nav.primaryActionLabel} />
       <JsonLd data={[
         article(site, { title: story.title, path, description: storyGist(story, site.name), image: firstStill([{ item: hero }, ...photographs])?.url ?? undefined, modified: story.updatedAt }),
         ...filmsIn([main, story.layout, photographs, films, sketches], story).map((f) => videoObject(site, f)),

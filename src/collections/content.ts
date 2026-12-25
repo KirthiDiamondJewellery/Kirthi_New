@@ -8,7 +8,9 @@ import { publishRules } from '@/hooks/publishRules'
 import { indexNow } from '@/hooks/indexNow'
 import { clearRedirectAt, forgetAddresses, redirectOnSlugChange, rememberPublishedSlug } from '@/hooks/slugRedirect'
 import { addressesNow } from '@/lib/addresses'
+import { takeBackConsent } from '@/lib/consent'
 import { numberProblem } from '@/lib/contact'
+import { comesDown, restoredAsDraft } from '@/lib/draftSave'
 import { doubledDay, isTime, WEEK, type Opening } from '@/lib/hours'
 import { indiaDate } from '@/lib/india'
 import { normalisePath, redirectProblem } from '@/lib/redirects'
@@ -17,7 +19,7 @@ const drafts = { drafts: { autosave: { interval: 2000 }, schedulePublish: true }
 const page = (pathFor: (slug: string) => string, opts: { consent?: boolean } = {}) => ({
   versions: drafts,
   access: contentAccess,
-  hooks: { beforeChange: [rememberPublishedSlug, publishRules(opts)], afterChange: [redirectOnSlugChange(pathFor), clearRedirectAt(pathFor), indexNow(pathFor)], afterDelete: opts.consent ? [forgetAddresses(pathFor)] : [] },
+  hooks: { beforeOperation: [comesDown], beforeValidate: [restoredAsDraft], beforeChange: [rememberPublishedSlug, publishRules(opts)], afterChange: [redirectOnSlugChange(pathFor), clearRedirectAt(pathFor), indexNow(pathFor)], afterDelete: opts.consent ? [forgetAddresses(pathFor)] : [] },
 })
 const tabs = (...t: { label: string; fields: Field[]; description?: string }[]): Field => ({ type: 'tabs', tabs: [...t, seoTab] })
 const row = (...fields: Field[]): Field => ({ type: 'row', fields })
@@ -139,6 +141,7 @@ export const BridalStories: CollectionConfig = {
   // What travels with a story when something else points to it. The consent record never does.
   defaultPopulate: { title: true, slug: true, _status: true },
   ...page((s) => `/brides/${s}`, { consent: true }),
+  endpoints: [{ path: '/:id/consent-taken-back', method: 'post', handler: (req) => takeBackConsent(req, 'bridal-stories') }],
   fields: [
     { name: 'title', type: 'text', required: true },
     ...slug(),
@@ -170,6 +173,7 @@ export const CaseStudies: CollectionConfig = {
   admin: { useAsTitle: 'title', group: 'Stories', description: 'A commission told from brief to finished piece. Needs the client’s consent.' },
   defaultPopulate: { title: true, slug: true, _status: true },
   ...page((s) => `/bespoke/${s}`, { consent: true }),
+  endpoints: [{ path: '/:id/consent-taken-back', method: 'post', handler: (req) => takeBackConsent(req, 'case-studies') }],
   fields: [
     { name: 'title', type: 'text', required: true },
     ...slug(),
@@ -262,7 +266,7 @@ export const Faqs: CollectionConfig = {
   slug: 'faqs',
   labels: { singular: 'Question', plural: 'Questions and answers' },
   admin: { useAsTitle: 'question', group: 'Writing', defaultColumns: ['question', 'category', 'lastReviewed', '_status'] },
-  versions: drafts, access: contentAccess, hooks: { beforeChange: [publishRules()] },
+  versions: drafts, access: contentAccess, hooks: { beforeOperation: [comesDown], beforeValidate: [restoredAsDraft], beforeChange: [publishRules()] },
   fields: [
     { name: 'question', type: 'text', required: true },
     { name: 'answer', label: 'Direct answer', type: 'textarea', required: true, admin: { description: '40 to 60 words that answer the question on their own.' } },

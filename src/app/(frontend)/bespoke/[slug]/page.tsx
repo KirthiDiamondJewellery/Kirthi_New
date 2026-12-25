@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Blocks, CommissionCard, commissionPicture, Compare } from '@/components/Blocks'
+import { Invitation } from '@/components/Invitation'
 import { JsonLd } from '@/components/JsonLd'
 import { asMedia, Caption, isFilm, Media, shapeOf } from '@/components/Media'
 import { Photographs, Row } from '@/components/Photographs'
@@ -88,7 +89,7 @@ export default async function CommissionPage({ params }: Props) {
       {commission.clientQuote ? <section className="wrap"><blockquote lang={langOf(commission.clientQuote)}><p className="quote">{commission.clientQuote}</p></blockquote></section> : null}
       <Blocks blocks={commission.layout} here={path} priority={!lead} />
       {next ? <section className="wrap"><h2 className="sec">Next commission</h2><div className="next"><CommissionCard commission={next} /></div></section> : null}
-      <section className="wrap"><div className="empty cta"><h2>Start with a conversation.</h2><p className="sub">Bring a sketch, a photograph, an old piece, or only an idea.</p><p className="actions"><a className="btn primary" href="/contact" data-open="enquire" data-context="Custom jewellery">{nav.primaryActionLabel || 'Request a consultation'}</a></p></div></section>
+      <Invitation words={nav.endOfCommission} context="Custom jewellery" label={nav.primaryActionLabel} />
       <JsonLd data={[
         article(site, { title: commission.title, path, description: commissionGist(commission, site.name), image: commissionPicture(commission)?.url ?? undefined, modified: commission.updatedAt }),
         ...filmsIn([sketches, cad, making, finished, commission.layout], commission).map((f) => videoObject(site, f)),

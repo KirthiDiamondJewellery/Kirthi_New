@@ -281,6 +281,16 @@ export async function templateChecks(base: string, admin: { email: string; passw
     const author = await need('an author', '/api/authors', { name: 'Verification Author', credentials: 'Graduate gemologist (test entry)', biography: 'Writes for the verification run.' })
     const faq = await need('a question', '/api/faqs', { question: 'Is GIA stricter than IGI?', answer: 'Both grade to published standards; a stone is judged by its own report.', _status: 'published' })
     for (let i = 1; i <= 13; i++) await need('a list article', '/api/journal', { title: `List article ${String(i).padStart(2, '0')}`, slug: `list-article-${i}`, summary: `Summary of list article ${i}.`, directAnswer: `Direct answer of list article ${i}.`, author, category: i % 2 ? 'Craft' : 'Guide', publishedOn: `2026-0${(i % 9) + 1}-10T00:00:00.000Z`, _status: 'published' })
+    // Entries that are not published, chosen in others that are. Neither their names nor their number may be seen anywhere.
+    const hiddenPiece = await need('a piece that is not published', '/api/pieces', { name: 'Not ready 7713 piece', slug: 'not-ready-7713-piece', _status: 'draft' })
+    const hiddenArticle = await need('an article that is not published', '/api/journal', { title: 'Not ready 7713 article', slug: 'not-ready-7713-article', summary: 'Not ready 7713 summary.', directAnswer: 'Not ready 7713 answer.', author, _status: 'draft' })
+    const hiddenCollection = await need('a collection that is not published', '/api/collections', { name: 'Not ready 7713 collection', slug: 'not-ready-7713-collection', pieces: [pieceIds[0]], _status: 'draft' })
+    const hiddenBoutique = await need('a boutique that is not published', '/api/boutiques', { name: 'Not ready 7713 boutique', slug: 'not-ready-7713-boutique', streetAddress: 'Not ready 7713 road', locality: 'Not ready 7713 town', phone: '+91 98470 77130', hours: [{ days: ['Monday'], opens: '10:00', closes: '19:00' }], _status: 'draft' })
+    const refers = await fetch(`${base}/api/pieces/${pieceIds[0]}`, { method: 'PATCH', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ collection: hiddenCollection, relatedPieces: [hiddenPiece], _status: 'published' }) })
+    if (!refers.ok) throw new Error(`Could not let a piece refer to hidden entries: ${(await refers.text()).slice(0, 300)}`)
+    await need('a page that refers to them', '/api/pages', { title: 'Page with hidden entries', slug: 'template-refers', layout: [
+      { blockType: 'boutiqueCard', boutiques: [hiddenBoutique] }, { blockType: 'map', boutique: hiddenBoutique }, { blockType: 'pieceSelection', heading: 'Chosen pieces', mode: 'manual', pieces: [hiddenPiece, pieceIds[1]] }, { blockType: 'journalSelection', heading: 'Chosen articles', mode: 'manual', articles: [hiddenArticle] },
+    ], _status: 'published' })
     await need('the full article', '/api/journal', {
       title: 'GIA or IGI: which report should you choose?', slug: 'template-article', subtitle: 'What each laboratory grades, and how to read the report.', summary: 'How GIA and IGI reports differ and how to read either.',
       directAnswer: 'Choose the report that comes with the stone you prefer, and read it: both laboratories grade cut, colour, clarity and carat to published standards.', author, category: 'Certification', cover: photo,
@@ -294,8 +304,8 @@ export async function templateChecks(base: string, admin: { email: string; passw
         { blockType: 'pullQuote', quote: 'Compare stones, not laboratories.' },
       ], _status: 'published',
     })
-    await need('the minimal article', '/api/journal', { title: 'Minimal article', slug: 'template-article-minimal', summary: 'Only what is required.', directAnswer: 'The shortest possible answer.', author, publishedOn: '2020-01-01T00:00:00.000Z', _status: 'published' })
-    await need('the full collection', '/api/collections', { name: 'Full collection', slug: 'template-collection', season: '2026', concept: rich('The idea behind the collection, in a sentence.'), hero: photo, pieces: pieceIds.slice(0, 5), layout: [{ blockType: 'pullQuote', quote: 'A quote inside the collection.' }], _status: 'published' })
+    await need('the minimal article', '/api/journal', { title: 'Minimal article', slug: 'template-article-minimal', summary: 'Only what is required.', directAnswer: 'The shortest possible answer.', author, relatedArticles: [hiddenArticle], relatedPieces: [hiddenPiece], publishedOn: '2020-01-01T00:00:00.000Z', _status: 'published' })
+    await need('the full collection', '/api/collections', { name: 'Full collection', slug: 'template-collection', season: '2026', concept: rich('The idea behind the collection, in a sentence.'), hero: photo, pieces: [hiddenPiece, ...pieceIds.slice(0, 5)], layout: [{ blockType: 'pullQuote', quote: 'A quote inside the collection.' }], _status: 'published' })
     await need('the minimal collection', '/api/collections', { name: 'Minimal collection', slug: 'template-collection-minimal', _status: 'published' })
     const personId = await need('a person', '/api/people', { name: 'Verification Person', role: 'Boutique manager (test entry)' })
     await need('the full boutique', '/api/boutiques', {
@@ -315,7 +325,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
     // What each page must show, and what a minimal entry must not.
     const expect: [string, string[], string[]][] = [
       // Newest first: the last pieces added are on page one, the first on page two.
-      ['/shop', ['the boutique', 'pieces', 'list piece 26', 'page 1 of 2', 'more pieces', 'collections', 'full collection', 'minimal collection', 'pieces. ask us about any piece.'], ['list piece 01', 'nothing is listed']],
+      ['/shop', ['the boutique', 'pieces', 'list piece 26', 'page 1 of 2', 'more pieces', 'collections', 'full collection', '2026, 5 pieces', 'minimal collection', 'pieces. ask us about any piece.'], ['list piece 01', 'nothing is listed']],
       ['/shop/page/2', ['list piece 01', 'page 2 of 2', 'earlier pieces'], ['collections', 'list piece 26', 'nothing is listed']],
       ['/shop/collections/template-collection', ['full collection', '2026', 'the idea behind the collection', 'pieces', 'list piece 01', 'a quote inside the collection'], []],
       ['/shop/collections/template-collection-minimal', ['minimal collection', 'no piece of this collection is listed today', 'ask about this collection'], ['pieces', 'film', 'undefined']],
@@ -327,6 +337,8 @@ export async function templateChecks(base: string, admin: { email: string; passw
       ['/template-boutique-minimal', ['minimal boutique', '1 test road', 'calicut', 'call +91 98470 86002', 'opening hours', 'monday, wednesday and friday', '10:00 to 19:00', 'tuesday, thursday, saturday and sunday', 'closed'], ['monday to friday', 'whatsapp', 'directions', 'finding us', 'at this boutique', 'the people', 'film', 'the boutique\n']],
       ['/template-heritage', ['since 1975', 'the heritage', 'dealing in diamonds since 1975', 'three dates', 'nineteen seventy-five', 'the family enters the trade', 'solitaires', '2 weeks', 'how a piece is priced', 'start with a conversation'], []],
       ['/template-page-minimal', ['minimal page'], ['undefined']],
+      ['/template-refers', ['page with hidden entries', 'visit', 'find us', 'chosen pieces', 'list piece 02'], ['chosen articles', 'articles\n']],
+      ['/shop/list-piece-1', ['list piece 01', 'available'], ['related pieces', 'collection']],
       ['/contact', ['request a consultation', 'send request', 'the boutiques', 'kirthi, kochi', 'mon to sat, 10:00 to 19:00', 'whatsapp', 'directions', 'open the map', 'minimal boutique', 'mon, wed and fri, 10:00 to 19:00'], ['request has reached us', 'will reply']],
       ['/pages/template-policy', ['exchange policy', 'last reviewed', '15 november 2026', 'what can be exchanged', 'the first clause of the policy', 'the second clause'], []],
     ]
@@ -339,6 +351,10 @@ export async function templateChecks(base: string, admin: { email: string; passw
       if (/\bundefined\b|\[object object\]|\bnan\b/.test(t)) fail(`${path} prints junk text`)
       if ((r.html.match(/<h1[\s>]/g) ?? []).length !== 1) fail(`${path} does not have exactly one h1`)
     }
+    // An entry that is not published leaves no trace: not on the pages, not in their data, not in the lists for search engines.
+    const lists = ['/', '/llms.txt', '/sitemap.xml', '/site-index', '/journal/feed.xml', '/robots.txt']
+    for (const path of [...expect.map(([p]) => p), ...lists]) { const at = (await read(path)).html.search(/not[ -]ready[ -]7713|98470 ?77130/i); if (at >= 0) fail(`${path} names an entry that is not published: ${(await read(path)).html.slice(Math.max(0, at - 60), at + 60)}`) }
+    for (const path of ['/shop/not-ready-7713-piece', '/journal/not-ready-7713-article', '/shop/collections/not-ready-7713-collection', '/not-ready-7713-boutique']) if ((await read(path)).status !== 404) fail(`${path} is not published and answers ${(await read(path)).status}`)
     // Paging: the pages that exist, and no more.
     if ((await read('/shop/page/3')).status !== 404) fail('/shop/page/3 should not exist with 30 pieces')
     if ((await read('/shop/page/1')).status !== 404) fail('/shop/page/1 should not exist: page one is /shop')
@@ -467,14 +483,14 @@ export async function storyChecks(base: string, admin: { email: string; password
   const read = async (path: string, headers = {}) => { const r = await fetch(base + path, { redirect: 'manual', headers }); return { status: r.status, text: await r.text() } }
   const names = (text: string, path: string) => new RegExp(`${path}(?![\\w-])`).test(text)
   const word = 'Supercalifragilisticexpialidocious'
-  // The consent record and the blocks hidden by the house hold words that are used nowhere else, and one wedding has a known day, so one trace of them anywhere is found.
-  const trace = (text: string) => { const i = text.search(/"consent\\?"|(consent.note|consent.paper|hidden.block|not.finished).4821|2026-02-14/i); return i < 0 ? null : text.slice(Math.max(0, i - 40), i + 120) }
+  // The consent record, what the house notes about a photograph and the blocks hidden by the house hold words that are used nowhere else, and one wedding has a known day, so one trace of them anywhere is found.
+  const trace = (text: string) => { const i = text.search(/"(consent|consentPaper|peopleShown|usageRights|aiNote)\\?"|(consent.note|consent.paper|hidden.block|not.finished|people.note).4821|2026-02-14/i); return i < 0 ? null : text.slice(Math.max(0, i - 40), i + 120) }
   const hiddenBlock = { blockType: 'richText', body: rich('HIDDEN-BLOCK-4821'), hidden: true }
 
   await check('template-stories', 'Bridal stories, commissions and the house blocks: full, minimal, hostile and sixty photographs, at every width', async ({ fail, note }) => {
-    const paper = await send('/api/documents', { name: 'consent-paper-4821.png', type: 'image/png', bytes: await sharp({ create: { width: 40, height: 40, channels: 3, background: '#ffffff' } }).png().toBuffer() }, { title: 'Consent paper 4821' })
+    const paper = await send('/api/documents', { name: 'consent-paper-4821.png', type: 'image/png', bytes: await sharp({ create: { width: 40, height: 40, channels: 3, background: '#ffffff' } }).png().toBuffer() }, { title: 'Consent paper 4821', kind: 'Consent' })
     const consent = { confirmed: true, document: paper, notes: 'CONSENT-NOTE-4821' }
-    const hero = await picture('story-hero', 28, 2400, 3000), one = await picture('story-one', 340, 2000, 3000), two = await picture('story-two', 12, 2400, 3000), lone = await picture('story-lone', 300, 1200, 1600)
+    const hero = await picture('story-hero', 28, 2400, 3000, { peopleShown: 'PEOPLE-NOTE-4821', usageRights: 'PEOPLE-NOTE-4821', consentPaper: paper }), one = await picture('story-one', 340, 2000, 3000), two = await picture('story-two', 12, 2400, 3000), lone = await picture('story-lone', 300, 1200, 1600)
     const wide = await picture('story-wide', 200, 3000, 2000, { caption: 'From the library' }), sketch = await picture('story-sketch', 60, 2000, 2600), still = await picture('story-still', 220, 1920, 1080)
     const film = await send('/api/media', { name: 'story-film.webm', type: 'video/webm', bytes: fs.readFileSync('scripts/verify/film.webm') }, { alt: 'A short film of the bench', caption: 'At the bench', poster: still, provenance: 'original', source: 'Verification run', takenOn: '2026-01-01' })
     made.push(['media', film], ['documents', paper])
@@ -558,7 +574,8 @@ export async function storyChecks(base: string, admin: { email: string; password
       ['/bespoke/template-commission-blocks', ['told only in blocks', 'the brief', 'one ring, for every day', 'words on a coloured ground', 'from the library', 'next commission'], ['sketches', 'the making', 'the finished piece']],
       ['/bespoke/template-commission-long', ['a commission with a title far longer', 'the brief', 'from sketch to piece', 'the choice of stone', 'the making', 'stage 12', 'how long it took', 'a long quotation', 'next commission'], ['the computer model', 'the finished piece']],
       ['/brides', ['kirthi brides', 'stories', 'full story', 'thrissur, 2026', 'hidden story', 'a story with a title far longer', 'minimal story'], ['draft story']],
-      ['/bespoke', ['custom jewellery', 'commissions', 'full commission', 'four weeks from the agreed drawing', 'still on paper'], ['draft commission']],
+      // “Latest” is the newest first, whatever number an entry has in its own list.
+      ['/bespoke', ['custom jewellery', 'commissions', 'still on paper', 'full commission', 'four weeks from the agreed drawing'], ['draft commission']],
       ['/template-house', ['the four blocks', 'commissions', 'still on paper', 'full commission', 'dates', '1975', 'the family enters the trade', '2006', 'the first year of the house', 'today', 'two boutiques', 'the people', 'first person', 'setter. thirty years at the bench', 'sets every stone', 'second person', 'polisher', 'how it is done', 'hand setting', 'each prong is cut', 'under the loupe', 'granulation', 'joined with heat alone'], ['draft commission']],
       ['/template-house-chosen', ['chosen by hand', 'commissions', 'full commission', 'timeline', 'today', '1975', 'people', 'first person', 'craft techniques', 'granulation'], ['still on paper', '2006', 'second person', 'hand setting']],
       ['/template-house-empty', ['nothing chosen'], ['commissions', 'dates', 'the people', 'how it is done']],
@@ -746,9 +763,12 @@ export async function storyChecks(base: string, admin: { email: string; password
     for (const path of guesses) { const r = await read(encodeURI(path)); if (r.status === 200) fail(`${path} is answered, so what the record says can be guessed`) }
     // Staff see a draft in preview, on the page as it will be. The record is not part of that page either.
     const enter = await fetch(base + '/preview?path=/brides/template-story-draft', { headers: auth, redirect: 'manual' })
-    const draft = await read('/brides/template-story-draft', { cookie: enter.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ') })
+    const kept = enter.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ')
+    const draft = await read('/brides/template-story-draft', { ...auth, cookie: kept })
     if (draft.status !== 200 || !draft.text.includes('Only for the house.')) fail(`Staff cannot preview a draft story (${draft.status})`)
     if (trace(draft.text)) fail(`The preview of a story carries its consent record: ${trace(draft.text)}`)
+    const out = await read('/brides/template-story-draft', { cookie: kept })
+    if (out.status !== 404) fail(`Somebody who once opened a preview and has signed out since still sees drafts (${out.status})`)
     note(`${asked.length} pages, lists and API requests, ${guesses.length} attempts to guess, and the preview: the tick, the document, the notes, the hidden blocks and the day appear in none, and the API answers no visitor.`)
   })
 

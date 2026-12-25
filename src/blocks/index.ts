@@ -12,7 +12,7 @@ const layoutOptions: Field = {
     ] },
     { name: 'caption', type: 'text' },
     { name: 'credit', type: 'text' },
-    { name: 'hidden', type: 'checkbox', label: 'Hide this block' },
+    { name: 'hidden', type: 'checkbox', label: 'Hide this section' },
   ],
 }
 
@@ -71,4 +71,4 @@ export const blocks: Block[] = [
   block('divider', 'Divider', 'Dividers', []),
 ]
 
-export const layout = (description = 'Add, reorder or hide the parts of this page.'): Field => ({ name: 'layout', label: 'Content', type: 'blocks', blocks, admin: { description, initCollapsed: true } })
+export const layout = (description = 'Add, reorder or hide the parts of this page.'): Field => ({ name: 'layout', label: 'Content', type: 'blocks', labels: { singular: 'section', plural: 'sections' }, blocks, admin: { description, initCollapsed: true } })

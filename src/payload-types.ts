@@ -1545,7 +1545,7 @@ export interface Media {
   aiTool?: string | null;
   aiNote?: string | null;
   /**
-   * Tick this only after comparing it with the original: the piece and the people in it are unchanged. The approval falls when the file, the original, the tool or the note is changed.
+   * Tick this only after comparing it with the original: the piece and the people in it are unchanged, and everyone shown has agreed in writing to work of this kind. The approval falls when the file, the original, the tool or the note is changed.
    */
   approved?: boolean | null;
   approvedBy?: string | null;
@@ -1568,6 +1568,10 @@ export interface Media {
   credit?: string | null;
   location?: string | null;
   peopleShown?: string | null;
+  /**
+   * For your own records, when people can be recognised. The paper is kept as long as the photograph is there.
+   */
+  consentPaper?: (number | null) | Document;
   piecesShown?: (number | Piece)[] | null;
   /**
    * A folder name, to keep a large library tidy.
@@ -2309,6 +2313,18 @@ export interface BridalStory {
   consent?: {
     confirmed?: boolean | null;
     document?: (number | null) | Document;
+    /**
+     * Needed only when this entry shows such a picture.
+     */
+    coversAi?: boolean | null;
+    /**
+     * For your own records, as it stands on the paper.
+     */
+    signedOn?: string | null;
+    /**
+     * While a day stands here, this cannot be published.
+     */
+    takenBackOn?: string | null;
     notes?: string | null;
   };
   /**
@@ -2979,6 +2995,18 @@ export interface CaseStudy {
   consent?: {
     confirmed?: boolean | null;
     document?: (number | null) | Document;
+    /**
+     * Needed only when this entry shows such a picture.
+     */
+    coversAi?: boolean | null;
+    /**
+     * For your own records, as it stands on the paper.
+     */
+    signedOn?: string | null;
+    /**
+     * While a day stands here, this cannot be published.
+     */
+    takenBackOn?: string | null;
     notes?: string | null;
   };
   brief?: {
@@ -7216,6 +7244,9 @@ export interface BridalStoriesSelect<T extends boolean = true> {
     | {
         confirmed?: T;
         document?: T;
+        coversAi?: T;
+        signedOn?: T;
+        takenBackOn?: T;
         notes?: T;
       };
   weddingDate?: T;
@@ -7800,6 +7831,9 @@ export interface CaseStudiesSelect<T extends boolean = true> {
     | {
         confirmed?: T;
         document?: T;
+        coversAi?: T;
+        signedOn?: T;
+        takenBackOn?: T;
         notes?: T;
       };
   brief?: T;
@@ -9593,6 +9627,7 @@ export interface MediaSelect<T extends boolean = true> {
   credit?: T;
   location?: T;
   peopleShown?: T;
+  consentPaper?: T;
   piecesShown?: T;
   album?: T;
   tags?: T;
@@ -10523,6 +10558,30 @@ export interface Navigation {
   primaryActionLabel?: string | null;
   homeLabel?: string | null;
   backHomeLabel?: string | null;
+  endOfStory?: {
+    title?: string | null;
+    /**
+     * Empty: the primary action label above.
+     */
+    button?: string | null;
+    text?: string | null;
+  };
+  endOfCommission?: {
+    title?: string | null;
+    /**
+     * Empty: the primary action label above.
+     */
+    button?: string | null;
+    text?: string | null;
+  };
+  endOfBoutique?: {
+    title?: string | null;
+    /**
+     * Empty: the primary action label above.
+     */
+    button?: string | null;
+    text?: string | null;
+  };
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -11307,6 +11366,27 @@ export interface NavigationSelect<T extends boolean = true> {
   primaryActionLabel?: T;
   homeLabel?: T;
   backHomeLabel?: T;
+  endOfStory?:
+    | T
+    | {
+        title?: T;
+        button?: T;
+        text?: T;
+      };
+  endOfCommission?:
+    | T
+    | {
+        title?: T;
+        button?: T;
+        text?: T;
+      };
+  endOfBoutique?:
+    | T
+    | {
+        title?: T;
+        button?: T;
+        text?: T;
+      };
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

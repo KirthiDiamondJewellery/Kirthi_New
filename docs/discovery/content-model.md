@@ -54,7 +54,7 @@ There is no third value. Deleting an original that has derivatives is blocked. F
 
 - Banned vocabulary check blocks publish and names the word and field.
 - Alt text and complete provenance required on every referenced media item.
-- Bridal stories and case studies require consent confirmation.
+- Bridal stories and case studies require consent confirmation, with its paper, and a second tick when they show a picture extended with AI. When a client takes it back, one step takes the page down with every photograph no other page shows, and it cannot be published while that day stands in it.
 - Slug locks after first publish; changing it creates a redirect.
 - Publish triggers revalidation of every page that shows the document, sitemap update and IndexNow.
 

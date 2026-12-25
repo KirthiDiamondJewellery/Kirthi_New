@@ -2,6 +2,7 @@ import { getPayload, handleEndpoints, type Field, type Payload } from 'payload'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GET as siteIndex } from '@/app/(frontend)/site-index/route'
 import { bySlug, livePaths, people, previewing, publishedCommissions, publishedStories, techniques, timeline, wayBack } from '@/lib/cms'
+import { shownElsewhere } from '@/lib/consent'
 import { mediaUsage } from '@/lib/mediaUsage'
 import config from '@/payload.config'
 
@@ -40,7 +41,7 @@ const clean = (value: unknown) => { const t = JSON.stringify(value); expect(t).n
 beforeAll(async () => {
   payload = await getPayload({ config: await config })
   await empty()
-  paper = (await payload.create({ collection: 'documents', data: { title: 'Private paper' }, file: file('private-paper.png') })).id as number
+  paper = (await payload.create({ collection: 'documents', data: { title: 'Private paper', kind: 'Consent' }, file: file('private-paper.png') })).id as number
 }, 120_000)
 afterAll(async () => { await empty(); await payload.db.destroy?.() })
 
@@ -55,10 +56,12 @@ describe('consent to publish', () => {
   })
 
   it('what the site reads for a page never holds the record', async () => {
-    const story = await make('bridal-stories', { title: 'Read by the site', consent: consent(), _status: 'published' })
-    const commission = await make('case-studies', { title: 'Also read by the site', consent: consent(), _status: 'published' })
+    // Nor does a photograph bring along who is in it and the paper in which they agree.
+    const of = await picture('of-somebody.png', { consentPaper: paper, peopleShown: 'PRIVATE-NOTE: a guest', usageRights: 'PRIVATE-NOTE: until the summer' })
+    const story = await make('bridal-stories', { title: 'Read by the site', hero: of, gallery: [{ item: of }], consent: consent(), _status: 'published' })
+    const commission = await make('case-studies', { title: 'Also read by the site', finished: [{ item: of }], consent: consent(), _status: 'published' })
     const piece = await make('pieces', { name: 'Worn that day', bridalStories: [story.id], _status: 'published' })
-    const page = await make('pages', { title: 'A page of stories', layout: [{ blockType: 'bridalSelection', mode: 'manual', stories: [story.id] }, { blockType: 'commissionSelection', mode: 'manual', commissions: [commission.id] }], _status: 'published' })
+    const page = await make('pages', { title: 'A page of stories', layout: [{ blockType: 'image', media: of }, { blockType: 'bridalSelection', mode: 'manual', stories: [story.id] }, { blockType: 'commissionSelection', mode: 'manual', commissions: [commission.id] }], _status: 'published' })
     // As a visitor, and as somebody signed in who looks at a preview.
     for (const as of ['', await signIn('previews@stories.invalid', 'owner')]) {
       Object.assign(preview, { on: Boolean(as), as })
@@ -82,6 +85,105 @@ describe('consent to publish', () => {
   it('the document itself is closed to visitors', async () => {
     await expect(payload.find({ collection: 'documents', ...visitor })).rejects.toThrow()
     await expect(payload.findByID({ collection: 'documents', id: paper, ...visitor })).rejects.toThrow()
+  })
+})
+
+describe('a client who takes back their consent', () => {
+  const back = (collection: string, id: number, token: string) => ask('POST', `/${collection}/${id}/consent-taken-back`, token)
+  const off = async (id: number) => { const m = await payload.findByID({ collection: 'media', id }); return [Boolean(m.withheld), m.readyToPublish] }
+  it.each(both)('%s: the page, and the pictures no other page shows, are off the site with one step', async (collection) => {
+    const token = await signIn(`takes-back-${collection}@stories.invalid`, 'owner')
+    const [main, before, shared, still] = [await picture('main-one.png'), await picture('shown-before.png'), await picture('also-elsewhere.png'), await picture('still-of-film.png')]
+    const film = await picture('film-of-day.png', { alt: 'A film', poster: still })
+    await payload.db.updateOne({ collection: 'media', id: film, data: { mimeType: 'video/mp4' } })
+    const pictures = (...ids: number[]) => (collection === 'bridal-stories' ? { gallery: ids.map((item) => ({ item })) } : { finished: ids.map((item) => ({ item })) })
+    const told = await make(collection, { title: 'Told for a while', ...pictures(main, before), consent: consent(), _status: 'published' })
+    await payload.update({ collection, id: told.id, data: { ...pictures(main, shared, film), _status: 'published' } as never })
+    await make('pages', { title: 'Another page', layout: [{ blockType: 'image', media: shared }], _status: 'published' })
+    refreshed.mockClear()
+
+    expect(await back(collection, told.id, token)).toEqual({ status: 200, text: JSON.stringify({ off: 4 }) })
+    expect(await bySlug(collection, told.slug)).toBeNull()
+    expect((await livePaths()).has((collection === 'bridal-stories' ? '/brides/' : '/bespoke/') + told.slug)).toBe(false)
+    expect(refreshed).toHaveBeenCalledWith('/', 'layout')
+    for (const id of [main, before, film, still]) expect([id, await off(id)]).toEqual([id, [true, false]])
+    // What another page shows stays, and the admin names it: a person decides.
+    expect(await off(shared)).toEqual([false, true])
+    expect((await shownElsewhere(payload, collection, told.id)).filter((p) => p.places.length).map((p) => [p.picture.id, p.places.map((u) => u.title)])).toEqual([[shared, ['Another page']]])
+    const log = (await payload.find({ collection: 'audit-log', where: { and: [{ area: { equals: collection } }, { document: { equals: String(told.id) } }] }, sort: '-id', limit: 1 })).docs[0]
+    expect(log).toMatchObject({ action: 'consent taken back', userEmail: `takes-back-${collection}@stories.invalid` })
+
+    // It cannot come back by mistake. With a new paper, and once the day is cleared, it can.
+    await expect(payload.update({ collection, id: told.id, data: { _status: 'published' } as never })).rejects.toThrow(/took back their consent on \d+ \w+ \d{4}\./)
+    await payload.update({ collection, id: told.id, data: { ...pictures(shared), consent: { ...consent(), takenBackOn: null }, _status: 'published' } as never })
+    expect((await bySlug(collection, told.slug))?.id).toBe(told.id)
+  })
+
+  it.each(both)('%s: an earlier version, from when they still agreed, does not bring the page back', async (collection) => {
+    const token = await signIn(`restores-${collection}@stories.invalid`, 'owner')
+    const told = await make(collection, { title: 'Words only', consent: consent(), _status: 'published' })
+    await payload.update({ collection, id: told.id, data: { title: 'Words only, changed', _status: 'published' } as never })
+    expect((await back(collection, told.id, token)).status).toBe(200)
+    const agreed = (await payload.findVersions({ collection: collection as 'bridal-stories', where: { and: [{ parent: { equals: told.id } }, { 'version._status': { equals: 'published' } }] } })).docs[0]
+    const again = await ask('POST', `/${collection}/versions/${agreed.id}`, token)
+    expect([again.status, again.text]).toEqual([400, expect.stringContaining('took back their consent')])
+    expect(await bySlug(collection, told.slug)).toBeNull()
+    // As a draft it may come back, to be read again. The day stays with it.
+    expect((await ask('POST', `/${collection}/versions/${agreed.id}?draft=true`, token)).status).toBe(200)
+    expect((await payload.findByID({ collection: collection as 'bridal-stories', id: told.id, draft: true })).consent?.takenBackOn).toMatch(/T12:00:00.000Z$/)
+    expect(await bySlug(collection, told.slug)).toBeNull()
+  })
+
+  it.each(both)('%s: the page comes down although a change to it is half finished', async (collection) => {
+    const token = await signIn(`half-${collection}@stories.invalid`, 'owner')
+    const told = await make(collection, { title: 'Being changed', consent: consent(), _status: 'published' })
+    expect((await ask('PATCH', `/${collection}/${told.id}?draft=true&autosave=true`, token, { title: '', layout: [{ blockType: 'pullQuote' }], _status: 'draft' })).status).toBe(200)
+    expect(await back(collection, told.id, token)).toEqual({ status: 200, text: JSON.stringify({ off: 0 }) })
+    expect(await bySlug(collection, told.slug)).toBeNull()
+  })
+
+  it('is heard whatever the entry holds, also something that a later rule would no longer allow', async () => {
+    const token = await signIn('old-rules@stories.invalid', 'owner')
+    const told = await make('bridal-stories', { title: 'From before a rule', consent: consent(), _status: 'published' })
+    const newest = (await payload.findVersions({ collection: 'bridal-stories', where: { parent: { equals: told.id } }, sort: '-updatedAt', limit: 1, depth: 0 })).docs[0]
+    await payload.db.updateVersion({ collection: 'bridal-stories', id: newest.id, versionData: { ...newest, version: { ...newest.version, title: null } } as never })
+    await expect(payload.update({ collection: 'bridal-stories', id: told.id, data: { _status: 'draft' } as never })).rejects.toThrow(/Title/)
+    expect((await back('bridal-stories', told.id, token)).status).toBe(200)
+    expect(await bySlug('bridal-stories', told.slug)).toBeNull()
+  })
+
+  it('is heard by the owner and editors only, also when nothing was published yet', async () => {
+    const [owner, contributor] = [await signIn('owner-hears@stories.invalid', 'owner'), await signIn('contributor-hears@stories.invalid', 'contributor')]
+    const draft = await make('bridal-stories', { title: 'Not published yet', _status: 'draft' })
+    expect((await back('bridal-stories', draft.id, '')).status).toBe(403)
+    expect((await back('bridal-stories', draft.id, contributor)).status).toBe(403)
+    // Nor can a contributor write or clear the day by hand.
+    await ask('PATCH', `/bridal-stories/${draft.id}?draft=true`, contributor, { consent: { takenBackOn: '2026-01-05T12:00:00.000Z' }, _status: 'draft' })
+    const day = async () => (await payload.findByID({ collection: 'bridal-stories', id: draft.id, draft: true })).consent?.takenBackOn
+    expect(await day()).toBeFalsy()
+    expect((await back('bridal-stories', draft.id, owner)).status).toBe(200)
+    expect(await day()).toMatch(/T12:00:00.000Z$/)
+    expect((await back('bridal-stories', 999_999, owner)).status).toBe(404)
+  })
+})
+
+describe('pictures extended with AI in the story of a client', () => {
+  it('are shown only when the consent says that it covers them', async () => {
+    const original = await picture('as-taken.png'), wider = await picture('wider.png', { provenance: 'ai-extended', sourceOriginal: original, aiTool: 'A tool', aiNote: 'The ground was made wider.', approved: true })
+    await payload.db.updateOne({ collection: 'media', id: wider, data: { approvedBy: 'The owner', approvedOn: '2026-01-02T12:00:00.000Z', readyToPublish: true } })
+    const told = { title: 'With a wider picture', hero: wider, _status: 'published' }
+    await expect(make('bridal-stories', { ...told, consent: consent() })).rejects.toThrow(/“wider[^”]*”: extended with AI, and the consent does not say that it covers this/)
+    const story = await make('bridal-stories', { ...told, consent: { ...consent(), coversAi: true } })
+    expect((await bySlug('bridal-stories', story.slug))?.id).toBe(story.id)
+    // Taking the consent back takes the original with it, which the page never showed itself.
+    const token = await signIn('ai-owner@stories.invalid', 'owner')
+    expect((await ask('POST', `/bridal-stories/${story.id}/consent-taken-back`, token)).text).toBe(JSON.stringify({ off: 2 }))
+  })
+  it('need no such word where no client is shown', async () => {
+    const extended = (await payload.find({ collection: 'media', where: { provenance: { equals: 'ai-extended' } }, limit: 1 })).docs[0]
+    await payload.update({ collection: 'media', id: extended.id, data: { withheld: false } })
+    await payload.update({ collection: 'media', id: (extended.sourceOriginal as { id: number }).id, data: { withheld: false } })
+    expect((await make('pages', { title: 'A page of the house', layout: [{ blockType: 'image', media: extended.id }], _status: 'published' })).id).toBeTruthy()
   })
 })
 
