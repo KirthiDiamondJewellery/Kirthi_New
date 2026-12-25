@@ -229,7 +229,7 @@ The admin stops a page from being published and tells you why, in a sentence:
 - **An image without alt text or complete provenance.** It names the file and what is missing.
 - **A bridal story or commission without consent.** Tick the confirmation and attach the consent document. That paper is then kept as long as the story is there. If it shows a picture extended with AI, the second tick is needed as well. While a day stands under **Taken back on**, it cannot be published.
 - **A gap in square brackets.** Texts that were prepared for the house hold gaps such as [amount]. Fill them in, or take the brackets away.
-- **A link that leads nowhere.** It names the address and the place of the link. A page that is still a draft counts as there: the link waits for it.
+- **A link that leads nowhere.** It names the address and the place of the link. A page that is still a draft counts as there: the link waits for it. An entry that was deleted does not, nor does a file that is not in the media library.
 - **You are a contributor.** Save the draft and ask an editor or the owner.
 
 ## Publishing at a set time

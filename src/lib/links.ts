@@ -31,22 +31,24 @@ const isOurs = (to: string) => /^\/(?!\/)\S*$/.test(to)
 export const isAddress = (to: string) => isOurs(to) || isWeb(to) || /^(mailto:\S+@\S+|tel:\+?\d+|#\S+)$/i.test(to)
 export const NO_ADDRESS = 'This is no address. Write /bespoke for a page of this site, or the full address of another website, starting with https://.'
 
-/** What a visitor can be led to just now: the pages that are there, and the redirects of the house. */
-export type Ways = { live: ReadonlySet<string>; rules: RedirectRule[] }
+/** What a visitor can be led to just now: the pages that are there, and the redirects of the house. Whoever asks for a person also says which files are there. */
+export type Ways = { live: ReadonlySet<string>; rules: RedirectRule[]; files?: ReadonlySet<string> }
 
 /** Where a link leads now: past the redirects to the page itself, or nowhere while that page is not there. */
-export function leadsTo(link: string | null | undefined, { live, rules }: Ways): string | null {
+export function leadsTo(link: string | null | undefined, { live, rules, files }: Ways): string | null {
   const to = tidyLink(link)
   if (!isAddress(to)) return null
   if (!isOurs(to)) return to
   const { path, rest } = halves(to)
-  if (live.has(path) || isFile(path)) return to
+  if (live.has(path) || (files ? files.has(path) : isFile(path))) return to
   const on = resolveRedirect(path, rules, live)?.to
   return on ? on + (isWeb(on) ? '' : rest) : null
 }
 
 type Doc = Record<string, unknown>
 const isLink = (o: Doc) => (o.type === 'link' || o.type === 'autolink') && o.fields && (o.fields as Doc).linkType !== 'internal'
+/** The entry that a link in a text was given instead of an address. */
+const entryOf = (o: Doc) => { const f = o.type === 'link' ? (o.fields as Doc | undefined) : null; return f?.linkType === 'internal' ? (f.doc as LinkedEntry['doc'] | null) : null }
 /** The box of a section that holds the address of its button. */
 const button = (o: Doc) => (o.blockType === 'hero' && o.actionLabel ? 'actionLink' : o.blockType === 'callToAction' && o.action === 'link' ? 'link' : null)
 
@@ -57,6 +59,16 @@ export function linksIn(value: unknown, path = ''): { path: string; link: string
   if (!value || typeof value !== 'object' || value instanceof Date) return []
   const o = value as Doc, box = button(o), own = isLink(o) ? (o.fields as Doc).url : box ? o[box] : null
   return [...(typeof own === 'string' && own.trim() ? [{ path: box ? at(box) : path, link: own }] : []), ...Object.entries(o).flatMap(([k, v]) => linksIn(v, at(k)))]
+}
+
+export type LinkedEntry = { path: string; doc: { relationTo: string; value: unknown } }
+/** Every entry that a link in a running text was given, with the place of the link. */
+export function entriesIn(value: unknown, path = ''): LinkedEntry[] {
+  const at = (k: string | number) => (path ? `${path}.${k}` : String(k))
+  if (Array.isArray(value)) return value.flatMap((v, i) => entriesIn(v, at(i)))
+  if (!value || typeof value !== 'object' || value instanceof Date) return []
+  const doc = entryOf(value as Doc)
+  return [...(doc ? [{ path, doc }] : []), ...Object.entries(value).flatMap(([k, v]) => entriesIn(v, at(k)))]
 }
 
 /** The same text or entry, with every address in it as `turn` writes it. */

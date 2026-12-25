@@ -377,3 +377,11 @@ describe('before something is published', () => {
     expect([r.status, r.says]).toEqual([400, expect.stringMatching(/the-wedding-ring is already in use/)])
   })
 })
+  it('an address typed by hand is kept, also when it looks like one the site would make', async () => {
+    const ring = (await ask('POST', '/pieces?draft=true', 'editor', { name: 'Third ring', slug: 'third-ring-3', _status: 'draft' })).json.doc as Entry
+    expect(ring.slug).toBe('third-ring-3')
+    const save = async (data: object, path = '?draft=true') => (await ask('PATCH', `/pieces/${ring.id}${path}`, 'editor', { ...(await open(ring.id)), _status: 'draft', ...data })).json.doc.slug
+    // Sent back as it was given, it stays as long as the title does.
+    expect([await save({ shortDescription: 'x' }), await save({ slug: 'third-ring-7' })]).toEqual(['third-ring-3', 'third-ring-7'])
+    expect([await save({ _status: 'published' }, ''), await save({ slug: 'third-ring-9', _status: 'published' }, '')]).toEqual(['third-ring-7', 'third-ring-9'])
+  })

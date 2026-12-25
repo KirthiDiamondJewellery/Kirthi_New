@@ -46,13 +46,15 @@ export const slug = (from = 'title', opts: { root?: boolean } = {}): Field[] => 
           const before = String(originalDoc?.slug ?? '')
           // Whatever goes into the trash keeps its address there, so that it can be brought back as it was.
           if (data?.deletedAt && before) return before
-          const title = fromTitle({ ...originalDoc, ...data })
+          const title = fromTitle({ ...originalDoc, ...data }), titleBefore = fromTitle(originalDoc)
           const typed = tidy(String(value ?? ''), TYPED_MAX)
           const published = Boolean(originalDoc?.publishedSlug)
-          // The screen sends back the address it was given. It is somebody's own only when it is not one the site made.
-          const byHand = typed !== '' && (typed === before ? published || !madeFrom(before, fromTitle(originalDoc), kind) : !(title && madeFrom(typed, title, kind)))
+          // The screen sends back the address it was given. It is somebody's own only when it is not one the site made. Any
+          // other was typed, also one that looks like a numbered title: “ring-3” for the third ring.
+          const byHand = typed !== '' && (published || (typed === before ? !madeFrom(before, titleBefore, kind) : typed !== title && !madeFrom(typed, '', kind)))
           if (published && !typed) return before
-          const base = byHand ? typed : title || (madeFrom(before, '', kind) ? before : codedSlug(kind))
+          const kept = typed !== '' && typed === before && title === titleBefore
+          const base = byHand || kept ? typed : title || (madeFrom(before, '', kind) ? before : codedSlug(kind))
           if (!req?.payload || !collection) return base
 
           // Asked only of a new address: a page that has had such an address for years can still be saved and taken down.
@@ -71,8 +73,9 @@ export const slug = (from = 'title', opts: { root?: boolean } = {}): Field[] => 
           // Someone wrote an address that cannot be used: say so, at the latest when it is published. One made from a title is numbered quietly.
           if (byHand && (typed !== before || data?._status === 'published')) throw new APIError(problem, 400, undefined, true)
           if (byHand && savesDraft(req, data?._status)) return base
-          for (let n = 2; n < 200; n++) if (!refusal(`${base}-${n}`) && !(await taken(`${base}-${n}`))) return `${base}-${n}`
-          return codedSlug(base)
+          const stem = byHand ? base : title || base
+          for (let n = 2; n < 200; n++) if (!refusal(`${stem}-${n}`) && !(await taken(`${stem}-${n}`))) return `${stem}-${n}`
+          return codedSlug(stem)
         },
       ],
     },

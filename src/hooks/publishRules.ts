@@ -1,16 +1,18 @@
 import type { CollectionBeforeChangeHook, CollectionBeforeOperationHook, Field, GlobalBeforeChangeHook, GlobalConfig, PayloadRequest } from 'payload'
 import { APIError } from 'payload'
 import { roleOf } from '@/access'
-import { addressesNow, entryAt, redirectsNow } from '@/lib/addresses'
+import { addressesNow, entryAt, filesAmong, redirectsNow } from '@/lib/addresses'
 import { DEFAULT_WORDS, scanDocument } from '@/lib/bannedVocabulary'
 import { collectUploads } from '@/lib/collectUploads'
 import { newestOf, savesDraft } from '@/lib/draftSave'
+import { idOf } from '@/lib/eachBox'
 import { gapsIn } from '@/lib/gaps'
 import { headingOf } from '@/lib/heading'
 import { dayInWords } from '@/lib/india'
-import { isAddress, leadsTo, linksIn, pathOnly, tidyLink } from '@/lib/links'
+import { entriesIn, isAddress, leadsTo, linksIn, pathOnly, tidyLink } from '@/lib/links'
 import { readLive } from '@/lib/live'
 import { type MediaLike, originProblems, provenanceProblems } from '@/lib/mediaRules'
+import { isFile } from '@/lib/redirects'
 import { placeOf } from '@/lib/placeOf'
 import { quoteProblem, testimonialsIn } from '@/lib/testimonials'
 
@@ -42,17 +44,24 @@ export async function wordProblems(req: PayloadRequest, fields: Field[], data: R
  * of the house point at one another, and one of them has to be first. Until such a page is published its link is left out.
  */
 async function linkProblems(req: PayloadRequest, fields: Field[], data: Record<string, unknown>): Promise<string[]> {
-  const typed = linksIn(data)
-  if (!typed.length) return []
-  const ways = { live: await addressesNow(req.payload, req), rules: await redirectsNow(req.payload, req) }
-  const none = new Map<string, Set<string>>(), wrong = new Map<string, Set<string>>()
-  for (const { link, path } of typed) {
-    const to = tidyLink(link), list = !isAddress(to) ? wrong : leadsTo(to, ways) || (await entryAt(req.payload, pathOnly(to), req)) ? null : none
-    list?.set(to, (list.get(to) ?? new Set()).add(placeOf(fields, data, path)))
+  const typed = linksIn(data).map(({ link, path }) => ({ to: tidyLink(link), path })), none = new Map<string, Set<string>>(), wrong = new Map<string, Set<string>>(), lost = new Set<string>()
+  const note = (list: Map<string, Set<string>>, to: string, path: string) => list.set(to, (list.get(to) ?? new Set()).add(placeOf(fields, data, path)))
+  if (typed.length) {
+    const ways = { live: await addressesNow(req.payload, req), rules: await redirectsNow(req.payload, req), files: await filesAmong(req.payload, typed.map(({ to }) => pathOnly(to)), req) }
+    for (const { to, path } of typed) {
+      if (!isAddress(to)) note(wrong, to, path)
+      else if (!leadsTo(to, ways) && !(await entryAt(req.payload, pathOnly(to), req))) note(none, to, path)
+    }
+  }
+  // A link can be given an entry instead of an address. It follows that entry wherever it goes, but not into the trash.
+  for (const { path, doc } of entriesIn(data)) {
+    const id = idOf(doc.value), there = id !== null && (await req.payload.count({ collection: doc.relationTo as 'pages', where: { id: { equals: id } }, overrideAccess: true, req })).totalDocs
+    if (!there) lost.add(placeOf(fields, data, path))
   }
   return [
     ...[...wrong].map(([to, at]) => `“${to}” is no address, and a link has it: ${[...at].join('; ')}. Write /bespoke for a page of this site, or the full address of another website, starting with https://.`),
-    ...[...none].map(([to, at]) => `There is no page at ${pathOnly(to)}, where a link leads: ${[...at].join('; ')}. Make that page first (a draft is enough), or take the link out.`),
+    ...[...none].map(([to, at]) => `There is no ${isFile(pathOnly(to)) ? 'file' : 'page'} at ${pathOnly(to)}, where a link leads: ${[...at].join('; ')}. ${isFile(pathOnly(to)) ? 'Lead to a page of this site instead' : 'Make that page first (a draft is enough)'}, or take the link out.`),
+    ...(lost.size ? [`A link leads to an entry that has been deleted: ${[...lost].join('; ')}. Choose another entry for it, or take the link out.`] : []),
   ]
 }
 

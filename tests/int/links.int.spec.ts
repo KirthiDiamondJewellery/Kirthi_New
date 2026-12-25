@@ -140,6 +140,33 @@ describe('a link in a text', () => {
   })
 })
 
+describe('a link that was given an entry, or a file', () => {
+  const to = (relationTo: string, value: number) => linked('it', { linkType: 'internal', url: null, doc: { relationTo, value } })
+  it('cannot be published once that entry is deleted, or lies in the trash; a draft is on its way', async () => {
+    const [draft, live, trash, gone] = [await page('Draft to come', 'draft-to-come', { _status: 'draft' }), await page('Live one', 'live-one'), await page('Trash one', 'trash-one'), await page('Gone one', 'gone-one')]
+    const publish = async (id: number) => { const r = await ask('POST', '/pages', 'editor', { title: `Leads to ${id}`, layout: [running(text('See '), to('pages', id))], _status: 'published' }); return [r.status, r.says] }
+    // The links are written before the pages go.
+    const written = await page('Written before', 'written-before', { layout: [running(to('pages', trash.id))], _status: 'draft' })
+    await ask('PATCH', `/pages/${trash.id}`, 'editor', { deletedAt: new Date().toISOString() }); await ask('DELETE', `/pages/${gone.id}`, 'editor')
+    for (const id of [draft.id, live.id]) expect(await publish(id)).toEqual([201, ''])
+    for (const id of [trash.id, gone.id]) expect(await publish(id)).toEqual([400, expect.stringMatching(/A link leads to an entry that has been deleted: Content, section 1 \(Text\)/)])
+    expect((await ask('PATCH', `/pages/${written.id}`, 'editor', { _status: 'published' })).status).toBe(400)
+    await ask('PATCH', `/pages/${trash.id}?trash=true`, 'editor', { deletedAt: null, _status: 'draft' })
+    expect((await ask('PATCH', `/pages/${written.id}`, 'editor', { _status: 'published' })).says).toBe('')
+  })
+  it('a file has to be there: one of the site itself, or one of the media library', async () => {
+    const picture = await payload.create({ collection: 'media', data: { alt: 'A ring', provenance: 'original', source: 'House', takenOn: '2026-01-01T00:00:00.000Z' } as never, file: { data: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64'), mimetype: 'image/png', name: 'a link’s ring.png', size: 70 } })
+    const file = `/api/media/file/${encodeURIComponent(picture.filename!)}`
+    for (const [i, [link, ok]] of ([[file, true], ['/sitemap.xml', true], ['/size-guide.pdf', false], ['/api/media/file/none.webp', false]] as const).entries()) {
+      const r = await ask('POST', '/pages', 'editor', { title: `File ${i}`, slug: `file-${i}`, layout: [running(linked('it', { url: link }))], _status: 'published' })
+      expect([link, r.status, r.says]).toEqual([link, ok ? 201 : 400, ok ? '' : expect.stringContaining(`There is no file at ${link}, where a link leads: Content, section 1 (Text)`)])
+      const note = (await ask('GET', `/leads-to?link=${encodeURIComponent(link)}`, 'editor')).json
+      expect([link, note.ok, note.says]).toEqual([link, ok, ok ? `Leads to ${link}.` : `There is no file at ${link}. Lead to a page of this site instead.`])
+    }
+    await payload.delete({ collection: 'media', id: picture.id })
+  })
+})
+
 describe('a box for the address of another website', () => {
   it('makes a map link, a press mention and a social link complete, and takes nothing else', async () => {
     const at = { name: 'Boutique', slug: 'boutique-of-links', streetAddress: 'Road', locality: 'Kochi', phone: '+91 484 123 4567', hours: [{ days: ['Monday'], opens: '10:00', closes: '19:00' }] }

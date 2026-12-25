@@ -24,6 +24,17 @@ export async function addressesNow(payload: Payload, req?: PayloadRequest): Prom
   return out
 }
 
+/** Files the site itself has, which a text may lead to. */
+const OWN_FILES = ['/sitemap.xml', '/robots.txt', '/llms.txt', '/journal/feed.xml', '/logo.png', '/share.png']
+const IN_LIBRARY = /^\/api\/media\/file\/([^/]+)$/
+/** Which of these addresses lead to a file that is there: one of the site itself, or one of the media library. */
+export async function filesAmong(payload: Payload, paths: string[], req?: PayloadRequest): Promise<Set<string>> {
+  const nameIn = (path: string) => { try { return decodeURIComponent(IN_LIBRARY.exec(path)?.[1] ?? '') } catch { return '' } }
+  const names = paths.map(nameIn).filter(Boolean)
+  const there = names.length ? (await payload.find({ collection: 'media', where: { filename: { in: names } }, pagination: false, depth: 0, select: { filename: true }, overrideAccess: true, req })).docs.map((m) => m.filename) : []
+  return new Set(paths.filter((p) => OWN_FILES.includes(p) || there.includes(nameIn(p))))
+}
+
 /** Every old address the house keeps, and where it leads. */
 export const redirectsNow = async (payload: Payload, req?: PayloadRequest) =>
   (await payload.find({ collection: 'redirects', limit: 0, pagination: false, depth: 0, select: { from: true, to: true, permanent: true, gone: true }, overrideAccess: true, req })).docs as RedirectRule[]
