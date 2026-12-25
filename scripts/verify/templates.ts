@@ -7,7 +7,7 @@ import { indiaDate } from '../../src/lib/india'
 import { check, openChromium, until } from './lib'
 import { viewerByKeys } from './keys'
 import { difference } from './pictures'
-import { reading } from './reading'
+import { namedButGone, reading } from './reading'
 import { lighthouseBudgets, WIDTHS } from './site'
 import { templatesInWebKit } from './webkit'
 
@@ -61,6 +61,7 @@ function compare(name: string, shot: Buffer, fail: (m: string) => void, note: (m
 async function shared(page: Page, path: string, width: number, fail: (m: string) => void) {
   const { cut } = await reading(page)
   if (cut.length) fail(`${path} @${width}: words are cut off: ${cut.slice(0, 3).join('; ')}`)
+  if (width === 390) for (const gone of await namedButGone(new URL(page.url()).origin, await page.content())) fail(`${path} names a picture or a film that is not there: ${gone}`)
   const info = await page.evaluate(() => ({
     h1: document.querySelectorAll('h1').length,
     small: [...document.querySelectorAll('main a, main button, main input:not([type=hidden]):not([type=range]), .dock a, header a')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.height < 44 && !e.closest('p:not(.actions), .richtext, li p') }).map((e) => `${(e.textContent ?? '').trim().slice(0, 24)} (${Math.round(e.getBoundingClientRect().height)}px)`),
@@ -80,7 +81,7 @@ const rich = (...paras: string[]) => ({ root: { type: 'root', format: '', indent
 const words = (html: string) => html.slice(html.indexOf('<main'), html.indexOf('</main>')).replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/&#x27;|&rsquo;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').toLowerCase()
 
 /** Signs in, and gives what a check needs to fill the throwaway database. */
-async function workbench(base: string, admin: { email: string; password: string }) {
+export async function workbench(base: string, admin: { email: string; password: string }) {
   const login = (await (await fetch(base + '/api/users/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(admin) })).json()) as { token?: string }
   const auth = { authorization: `JWT ${login.token}` }
   const post = async (path: string, data: unknown) => (await (await fetch(base + path, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify(data) })).json()) as { doc?: { id: number }; errors?: unknown }

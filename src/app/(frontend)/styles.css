@@ -882,7 +882,16 @@ section > .compare { margin-top: 12px; }
 .photos .alone { max-width: calc(var(--across) * min(700px, 84svh)); }
 .photos figcaption { margin-bottom: 8px; }
 figcaption > span, .byline > span { min-width: 0; }
-.photos video { object-fit: contain; }
+/* A film is shown whole, in its own proportions, and never taller than the screen. In a row of photographs the row says how wide it is. In a gallery to swipe it stands in the shape of the pictures. */
+.film { max-width: calc(var(--ratio) * 84svh); max-height: 84svh; }
+.film video { object-fit: contain; }
+.photos .film, .gallery-track > .film { max-width: none; max-height: none; }
+.gallery-track > .film { aspect-ratio: 4 / 5; cursor: auto; }
+.align-center .film { margin-inline: auto; }
+.align-end .film { margin-left: auto; }
+.fig:has(> .film) figcaption { justify-content: flex-start; }
+.loop { width: 100%; }
+.loop button { min-height: 44px; font: 500 15px/1.4 var(--sans); color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .making > * { align-content: start; }
 .making .media { grid-column: 1 / -1; margin-top: 6px; }
 .story { display: block; }

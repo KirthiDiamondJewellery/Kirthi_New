@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Blocks, PieceTile } from '@/components/Blocks'
 import { JsonLd } from '@/components/JsonLd'
-import { asMedia, Figure, isFilm, Media } from '@/components/Media'
+import { asMedia, Figure, isFilm, Media, stillOf } from '@/components/Media'
 import { Rich } from '@/components/Rich'
 import { bySlug, settings, shopTitle, siteInfo } from '@/lib/cms'
 import { pageMeta } from '@/lib/meta'
@@ -17,8 +17,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
   const c = await bySlug('collections', slug)
   if (!c) return {}
-  const hero = asMedia(c.hero)
-  return pageMeta(`/shop/collections/${slug}`, { title: c.name, description: `${c.name}, a collection by ${(await settings()).name}${c.season ? `, ${c.season}` : ''}.`, image: hero?.url && !isFilm(hero) ? { url: hero.url, alt: hero.alt ?? c.name } : undefined }, c.seo)
+  const hero = stillOf(c.hero)
+  return pageMeta(`/shop/collections/${slug}`, { title: c.name, description: `${c.name}, a collection by ${(await settings()).name}${c.season ? `, ${c.season}` : ''}.`, image: hero?.url ? { url: hero.url, alt: hero.alt ?? c.name } : undefined }, c.seo)
 }
 
 /** A collection: its idea, its film and photographs, and its pieces in the order the house chose. */

@@ -409,6 +409,9 @@ export interface Piece {
              * A real frame from the film. Left empty, the one from the media library is used.
              */
             poster?: (number | null) | Media;
+            /**
+             * A button beneath it stops the film. On a device set to show less movement it waits for that button.
+             */
             loop?: boolean | null;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1041,6 +1044,9 @@ export interface Collection {
              * A real frame from the film. Left empty, the one from the media library is used.
              */
             poster?: (number | null) | Media;
+            /**
+             * A button beneath it stops the film. On a device set to show less movement it waits for that button.
+             */
             loop?: boolean | null;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1563,7 +1569,7 @@ export interface Media {
    */
   poster?: (number | null) | Media;
   /**
-   * Not shown on the site yet.
+   * What is said in the film, for whoever cannot hear it. Choose the file that your film programme or a transcriber saves (.vtt or .srt), or paste its text. It is shown on the film. A film in which somebody speaks needs it.
    */
   captions?: string | null;
   title?: string | null;
@@ -1778,6 +1784,9 @@ export interface Journal {
              * A real frame from the film. Left empty, the one from the media library is used.
              */
             poster?: (number | null) | Media;
+            /**
+             * A button beneath it stops the film. On a device set to show less movement it waits for that button.
+             */
             loop?: boolean | null;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2441,6 +2450,9 @@ export interface BridalStory {
              * A real frame from the film. Left empty, the one from the media library is used.
              */
             poster?: (number | null) | Media;
+            /**
+             * A button beneath it stops the film. On a device set to show less movement it waits for that button.
+             */
             loop?: boolean | null;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3188,6 +3200,9 @@ export interface CaseStudy {
              * A real frame from the film. Left empty, the one from the media library is used.
              */
             poster?: (number | null) | Media;
+            /**
+             * A button beneath it stops the film. On a device set to show less movement it waits for that button.
+             */
             loop?: boolean | null;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -4002,6 +4017,9 @@ export interface Boutique {
              * A real frame from the film. Left empty, the one from the media library is used.
              */
             poster?: (number | null) | Media;
+            /**
+             * A button beneath it stops the film. On a device set to show less movement it waits for that button.
+             */
             loop?: boolean | null;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -4625,6 +4643,9 @@ export interface Page {
              * A real frame from the film. Left empty, the one from the media library is used.
              */
             poster?: (number | null) | Media;
+            /**
+             * A button beneath it stops the film. On a device set to show less movement it waits for that button.
+             */
             loop?: boolean | null;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -10023,6 +10044,9 @@ export interface Home {
              * A real frame from the film. Left empty, the one from the media library is used.
              */
             poster?: (number | null) | Media;
+            /**
+             * A button beneath it stops the film. On a device set to show less movement it waits for that button.
+             */
             loop?: boolean | null;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;

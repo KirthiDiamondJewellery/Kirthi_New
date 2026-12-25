@@ -17,7 +17,7 @@ export const editorField: FieldAccess = ({ req }) => ['owner', 'editor'].include
 /** Notes meant for staff. */
 export const staffField: FieldAccess = ({ req }) => Boolean(req.user)
 /** A visitor may load the file of a finished photograph or film while the right to use it, and its original, lasts, never the record about it. */
-const openFiles = (): Where => ({ and: [
+export const openFiles = (): Where => ({ and: [
   { readyToPublish: { equals: true } },
   ...['rightsExpire', 'originalExpires'].map((day) => ({ or: [{ [day]: { exists: false } }, { [day]: { greater_than_equal: dayBegins(new Date()) } }] })),
 ] })

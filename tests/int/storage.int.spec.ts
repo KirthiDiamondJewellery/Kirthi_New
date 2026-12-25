@@ -273,6 +273,24 @@ describe('a film sent straight to storage', () => {
     await call(`/api/media/${r.body.doc!.id}`, { method: 'DELETE', headers: editor })
     expect(kept()).toEqual([])
   })
+  it('gives what is said in it to whoever may see it, and takes no captions that a browser could not show', async () => {
+    const still = (await upload('media', 'talk still.jpg', 'image/jpeg', await photograph(), ready, editor)).body.doc!
+    const doc = (await upload('media', 'talk.mp4', 'video/mp4', readFileSync(new URL('../film.mp4', import.meta.url)), { ...ready, alt: 'A talk', poster: still.id }, editor)).body.doc!
+    const write = async (data: object) => { const r = await call(`/api/media/${doc.id}`, { method: 'PATCH', headers: { 'content-type': 'application/json', ...editor }, body: JSON.stringify(data) }); return `${r.status} ${await r.text()}` }
+    const read = async (id: number | string = doc.id, headers = {}) => { const r = await call(`/api/media/captions/${id}?of=1`, { headers }); return [r.status, r.headers.get('cache-control'), await r.text()] }
+    const none = [404, 'private, no-store', '']
+    expect(await read()).toEqual(none)
+    expect(await write({ captions: '1\n00:00:01,000 --> 0:4\nThe wax is cut.' })).toMatch(/^400 .*Line 2 of the captions should have two times/)
+    expect(await write({ captions: '1\r\n00:00:00,100 --> 00:00:00,900\r\nThe wax is cut.\r\n' })).toMatch(/^200 /)
+    const words = 'WEBVTT\n\n1\n00:00:00.100 --> 00:00:00.900\nThe wax is cut.\n'
+    expect(await read()).toEqual([200, 'public, max-age=14400', words])
+    expect((await call(`/api/media/captions/${doc.id}`)).headers.get('content-type')).toBe('text/vtt; charset=utf-8')
+    // Off the site is off the site, for the words as for the film. Staff still read them, and nobody keeps them.
+    expect(await write({ withheld: true })).toMatch(/^200 /)
+    expect([await read(), await read(doc.id, editor)]).toEqual([none, [200, 'private, no-store', words]])
+    for (const id of [still.id, 'x', '0', '99999999999', '1 or 1']) expect(await read(id, editor), String(id)).toEqual(none)
+    await remove('media', doc, still)
+  })
 })
 
 describe('a second file with the same name', () => {

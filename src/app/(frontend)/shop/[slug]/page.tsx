@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Blocks, Compare, PieceTile } from '@/components/Blocks'
 import { JsonLd } from '@/components/JsonLd'
-import { asMedia, Media } from '@/components/Media'
+import { asMedia, Media, piecePicture, stillOf } from '@/components/Media'
 import { hasText, Rich } from '@/components/Rich'
 import { boutiques, bySlug, facts, goldRate, settings, shopTitle, siteInfo } from '@/lib/cms'
 import { askAbout, atTheBoutiques, chats } from '@/lib/contact'
@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const piece = await bySlug('pieces', slug)
   if (!piece) return {}
   const [s, shops] = await Promise.all([settings(), boutiques()])
-  const first = (piece.images ?? []).map((i) => asMedia(i.image)).find((m) => m?.url)
+  const first = piecePicture(piece)
   return pageMeta(`/shop/${slug}`, { title: piece.name, description: piece.shortDescription || `${piece.name}${piece.category ? `, ${piece.category.toLowerCase()}` : ''}, from ${s.name}.${shops.length ? ` Enquire ${atTheBoutiques(shops)}.` : ''}`, image: first ? { url: first.url!, alt: first.alt ?? piece.name } : undefined, type: 'product' }, piece.seo)
 }
 
@@ -65,7 +65,7 @@ export default async function PiecePage({ params }: Props) {
   const bench = cells.filter(([, v]) => v)
   // What a chat about this piece begins with, here and in the enquiry sheet.
   const ask = askAbout(piece.name, site.url + path)
-  const absolute = images.map((i) => absoluteUrl(site.url, asMedia(i.image)!.url!))
+  const absolute = images.flatMap((i) => stillOf(i.image)?.url ?? []).map((url) => absoluteUrl(site.url, url))
 
   return (
     <article data-kind="piece" data-piece-name={piece.name} data-piece-id={piece.id} data-ask={ask}>

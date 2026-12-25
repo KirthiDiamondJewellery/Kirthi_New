@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GET as nightly } from '@/app/(frontend)/housekeeping/route'
 import { Dashboard } from '@/components/admin/Dashboard'
-import { Media } from '@/components/Media'
+import { Media, stillOf } from '@/components/Media'
 import { keepHouse } from '@/lib/housekeeping'
 import { mayBeShown } from '@/lib/mediaRules'
 import { sourceOf } from '@/lib/pictures'
@@ -197,6 +197,16 @@ describe('a picture made from an original', () => {
 })
 
 describe('the still picture of a film', () => {
+  it('comes with the film into every list, where a film stands for itself in no other way', async () => {
+    const poster = await picture(), cover = (await picture({ poster: poster.id }, movie())).id
+    const author = (await payload.create({ collection: 'authors', data: { name: 'A writer', credentials: 'Test' } })).id
+    await payload.create({ collection: 'journal', data: { title: 'Told in a film', slug: 'told-in-a-film', summary: 'A film.', directAnswer: 'A film.', author, cover, _status: 'published' } as never })
+    await payload.create({ collection: 'collections', data: { name: 'Shown in a film', slug: 'shown-in-a-film', hero: cover, _status: 'published' } as never })
+    const { articlesPage, publishedArticles, publishedCollections } = await import('@/lib/cms')
+    for (const [what, film] of [['a page of the journal', (await articlesPage(1)).docs[0].cover], ['the articles', (await publishedArticles())[0].cover], ['the collections', (await publishedCollections()).find((c) => c.slug === 'shown-in-a-film')!.hero]] as const) expect(stillOf(film)?.filename, what).toBe(poster.filename)
+    for (const collection of ['journal', 'collections'] as const) await payload.delete({ collection, where: { slug: { in: ['told-in-a-film', 'shown-in-a-film'] } } })
+    await payload.delete({ collection: 'authors', id: author })
+  })
   it('needs the same details as every picture, and is kept as long as the film uses it', async () => {
     const poster = await picture({ alt: '' })
     const m = await picture({ poster: poster.id }, movie())

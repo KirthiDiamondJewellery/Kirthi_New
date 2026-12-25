@@ -2,6 +2,7 @@ import type { CollectionAfterChangeHook, CollectionBeforeChangeHook, CollectionC
 import { APIError } from 'payload'
 import { editorField, fileOrStaff, isEditorOrOwner, isStaff, nobody, ownerField, papersFor, roleOf, staffField } from '@/access'
 import { wordProblems } from '@/hooks/publishRules'
+import { captions, captionsDoor } from '@/lib/captions'
 import { copyHere, edges, LONGEST } from '@/lib/edits'
 import { MEDIA_TYPES, PAPER_TYPES } from '@/lib/fileKinds'
 import { detailProblems, mayBeShown, standing } from '@/lib/mediaRules'
@@ -52,10 +53,10 @@ export const Media: CollectionConfig = {
     description: 'Real photographs and film of Kirthi’s work, people and premises. An item can appear on the site once it has alt text and complete provenance.',
   },
   access: { read: fileOrStaff, create: isStaff, update: isStaff, delete: isEditorOrOwner },
-  // What the house notes down about a picture does not travel with it to the pages that show it.
-  defaultPopulate: { peopleShown: false, consentPaper: false, usageRights: false, approvedBy: false, aiNote: false },
+  // What the house notes down about a picture does not travel with it to the pages that show it, nor do the entries it names.
+  defaultPopulate: { peopleShown: false, consentPaper: false, usageRights: false, approvedBy: false, aiNote: false, sourceOriginal: false, piecesShown: false },
   endpoints: [
-    fileDoor('media'),
+    fileDoor('media'), captionsDoor,
     {
       // Where an item appears, for the media library's usage view.
       path: '/:id/usage', method: 'get',
@@ -140,7 +141,15 @@ export const Media: CollectionConfig = {
     { name: 'withheld', label: 'Take it off the site', type: 'checkbox', access: { create: editorField, update: editorField }, admin: { position: 'sidebar', description: 'At once and everywhere, whatever pages use it, and with it every picture that was made from it. For example when somebody no longer wants to be shown.' } },
     { name: 'originalExpires', type: 'date', admin: { hidden: true } },
     { name: 'poster', label: 'Poster frame (film only)', type: 'upload', relationTo: 'media', filterOptions: { mimeType: { contains: 'image/' } }, admin: { description: 'A real frame from the film, with its own alt text and provenance.', condition: (d) => String(d?.mimeType ?? '').startsWith('video/') } },
-    { name: 'captions', label: 'Captions file text (film only)', type: 'textarea', admin: { description: 'Not shown on the site yet.', condition: (d) => String(d?.mimeType ?? '').startsWith('video/') } },
+    {
+      name: 'captions', label: 'Captions (film only)', type: 'textarea',
+      hooks: { beforeValidate: [({ value }) => (value && captions(value).words) || value] },
+      validate: (value: string | null | undefined) => (value && captions(value).problem) || true,
+      admin: {
+        description: 'What is said in the film, for whoever cannot hear it. Choose the file that your film programme or a transcriber saves (.vtt or .srt), or paste its text. It is shown on the film. A film in which somebody speaks needs it.',
+        condition: (d) => String(d?.mimeType ?? '').startsWith('video/'), components: { beforeInput: ['@/components/admin/CaptionsFile#CaptionsFile'] },
+      },
+    },
     { type: 'collapsible', label: 'Details', admin: { initCollapsed: true, description: 'The caption and the credit stand below the picture where a page shows them. Everything else here is for your own records.' }, fields: [
       { name: 'title', type: 'text' }, { name: 'caption', type: 'text' }, { name: 'credit', type: 'text' },
       { type: 'row', fields: [{ name: 'location', type: 'text' }, { name: 'peopleShown', type: 'text', access: { read: staffField } }] },

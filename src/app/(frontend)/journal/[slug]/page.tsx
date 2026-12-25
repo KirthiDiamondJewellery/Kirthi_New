@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ArticleCard, Blocks, PieceTile } from '@/components/Blocks'
 import { JsonLd } from '@/components/JsonLd'
-import { asMedia, Figure, isFilm } from '@/components/Media'
+import { asMedia, Figure, isFilm, stillOf } from '@/components/Media'
 import { bySlug, journalTitle, publishedArticles, siteInfo } from '@/lib/cms'
 import { dayInWords } from '@/lib/india'
 import { pageMeta } from '@/lib/meta'
@@ -35,8 +35,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
   const a = await bySlug('journal', slug)
   if (!a) return {}
-  const cover = asMedia(a.cover), { published, modified } = dates(a)
-  return pageMeta(`/journal/${slug}`, { title: a.title, description: a.summary, image: cover?.url && !isFilm(cover) ? { url: cover.url, alt: cover.alt ?? a.title } : undefined, type: 'article', published, modified }, a.seo)
+  const cover = stillOf(a.cover), { published, modified } = dates(a)
+  return pageMeta(`/journal/${slug}`, { title: a.title, description: a.summary, image: cover?.url ? { url: cover.url, alt: cover.alt ?? a.title } : undefined, type: 'article', published, modified }, a.seo)
 }
 
 /**
@@ -57,7 +57,7 @@ export default async function ArticlePage({ params }: Props) {
   const pieces = (a.relatedPieces ?? []).filter((p): p is Exclude<typeof p, number> => typeof p === 'object' && (p as any)._status !== 'draft')
   const chosen = (a.relatedArticles ?? []).filter((r): r is Exclude<typeof r, number> => typeof r === 'object' && (r as any)._status !== 'draft')
   // Related articles are chosen by hand, or else are the most recent in the same category, then the most recent of all.
-  const others = chosen.length ? chosen : (await publishedArticles()).filter((x) => x.id !== a.id).sort((x, y) => Number(y.category === a.category) - Number(x.category === a.category)).slice(0, 3)
+  const all = await publishedArticles(), others = chosen.length ? chosen.flatMap((c) => all.find((x) => x.id === c.id) ?? []) : all.filter((x) => x.id !== a.id).sort((x, y) => Number(y.category === a.category) - Number(x.category === a.category)).slice(0, 3)
 
   return (
     <article data-ground="stone" data-kind="article">
@@ -94,7 +94,7 @@ export default async function ArticlePage({ params }: Props) {
       {pieces.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Pieces in this article</h2><div className="tiles">{pieces.map((p) => <PieceTile key={p.id} piece={p} />)}</div></section> : null}
       {others.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Read next</h2><div className="journal-list">{others.map((r) => <ArticleCard key={r.id} article={r} />)}</div></section> : null}
       <JsonLd data={[
-        blogPosting(site, { title: a.title, path, description: a.summary, image: cover?.url && !isFilm(cover) ? absoluteUrl(site.url, cover.url) : undefined, author: author ? { name: author.name } : undefined, published, modified }),
+        blogPosting(site, { title: a.title, path, description: a.summary, image: stillOf(cover)?.url ? absoluteUrl(site.url, stillOf(cover)!.url!) : undefined, author: author ? { name: author.name } : undefined, published, modified }),
         author ? person(site, { name: author.name, credentials: author.credentials, image: asMedia(author.portrait)?.url ? absoluteUrl(site.url, asMedia(author.portrait)!.url!) : undefined }) : null,
         faqPage(faqs.map((f) => ({ question: f.question, answer: f.answer }))),
         breadcrumbList(site, [{ name: 'Home', path: '/' }, { name: journal, path: '/journal' }, { name: a.title, path }]),
