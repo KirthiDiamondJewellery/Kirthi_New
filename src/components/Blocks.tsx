@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { JsonLd } from '@/components/JsonLd'
-import { asMedia, Figure, Film, firstStill, Media, piecePicture, stillOf } from '@/components/Media'
+import { asMedia, Figure, Film, firstStill, Media, piecePicture, shapeOf, stillOf } from '@/components/Media'
 import { Photographs } from '@/components/Photographs'
 import { Places } from '@/components/Places'
 import { hasText, Rich } from '@/components/Rich'
@@ -9,11 +9,13 @@ import { boutiques as allBoutiques, facts, navigation, people, publishedArticles
 import { chats, tel } from '@/lib/contact'
 import { filmsIn } from '@/lib/films'
 import { dayInWords } from '@/lib/india'
+import { ratioOf } from '@/lib/photoLayout'
 import { entries } from '@/lib/shown'
+import { slugify } from '@/lib/slug'
 import { faqPage, person, videoObject } from '@/lib/structuredData'
 import { inOrder, newestFirst } from '@/lib/stories'
 import { maySpeak } from '@/lib/testimonials'
-import { langOf, sentences, together } from '@/lib/text'
+import { langOf, sentences, tie } from '@/lib/text'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Block = Record<string, any> & { blockType: string; id?: string | null }
@@ -24,10 +26,10 @@ const rich = (v: unknown) => (hasText(v) ? <Rich data={v} /> : null)
  * Wraps a block in its section, with its heading on the left on wide screens, and its caption and credit.
  * A list whose heading was left empty still has a name for screen readers, so the headings inside it follow on.
  */
-function Section({ b, label, name, children }: { b: Block; label?: string | null; name?: string; children: ReactNode }) {
+function Section({ b, id, label, name, children }: { b: Block; id?: string; label?: string | null; name?: string; children: ReactNode }) {
   const cls = ['wrap', b.width === 'wide' ? 'bleed' : b.width === 'full' ? 'bleed full' : '', b.tone && b.tone !== 'page' ? `tone-${b.tone}` : '', b.alignment && b.alignment !== 'start' ? `align-${b.alignment}` : ''].filter(Boolean).join(' ')
   return (
-    <section className={cls} data-block={b.blockType}>
+    <section className={cls} id={id} data-block={b.blockType}>
       {label ? <h2 className="sec">{label}</h2> : name ? <h2 className="vh">{name}</h2> : null}
       {children}
       {b.caption || b.credit ? <p className="note" style={{ marginTop: 10 }}>{sentences(b.caption, b.credit)}</p> : null}
@@ -54,6 +56,13 @@ function byHand<T extends { id: number }>(chosen: unknown, all: T[]): T[] {
 }
 const listed = <T extends { id: number }>(b: Block, key: string, all: T[]) => (b.mode === 'manual' ? byHand(b[key], all) : all)
 
+/** How wide a photograph by itself is drawn: as wide as was asked for, else its column, and then no taller than the window (styles.css). */
+const alone = (b: Block, m: unknown) => (b.width === 'full' ? '100vw' : `(min-width: 900px) ${b.width === 'wide' ? '88vw' : `min(70vw, ${Math.round(86 * ratioOf(shapeOf(m)))}vh)`}, 100vw`)
+
+/** The questions of a group that are on the site, and the name its heading has as the target of a link. */
+const asked = (b: Block) => (b.blockType === 'faqGroup' ? entries(b.faqs as any[]) : [])
+const placeOf = (b: Block) => (b.heading ? `questions-${slugify(b.heading) || b.id}` : undefined)
+
 /** Whether any of these blocks shows a photograph or film of its own. The entries a block lists do not count. */
 const pictured = (b: Block) => !b.hidden && [b.media, b.first, b.second, b.film, b.image, b.before, b.after, ...(b.items ?? []).map((i: any) => i.item), ...(b.steps ?? []).map((s: any) => s.media)].some((m) => asMedia(m)?.url)
 export const hasPicture = (blocks: unknown) => ((blocks ?? []) as Block[]).some(pictured)
@@ -67,13 +76,13 @@ async function render(b: Block, { here, priority, form, folded }: Place): Promis
         <Section b={b}>
           {b.kicker ? <p className="meta">{b.kicker}</p> : null}
           <h2 style={{ fontSize: 'clamp(36px, 6vw, 72px)' }}>{b.heading}</h2>
-          {b.text ? <p className="lede" style={{ marginTop: 14 }}>{together(b.text)}</p> : null}
+          {b.text ? <p className="lede" style={{ marginTop: 14 }}>{b.text}</p> : null}
           {asMedia(b.media) ? <div style={{ marginTop: 20 }}><Media media={b.media} sizes="100vw" loop priority={priority} /></div> : null}
           {b.actionLabel && b.actionLink ? <p className="actions" style={{ marginTop: 18 }}><Link className="btn primary" href={b.actionLink}>{b.actionLabel}</Link></p> : null}
         </Section>
       )
     case 'richText': { const body = rich(b.body); return body ? <Section b={b}>{body}</Section> : null }
-    case 'image': return asMedia(b.media) ? <Section b={b}><Figure media={b.media} natural zoom sizes={b.width === 'full' ? '100vw' : '(min-width: 900px) 70vw, 100vw'} priority={priority} /></Section> : null
+    case 'image': return asMedia(b.media) ? <Section b={b}><Figure media={b.media} natural zoom sizes={alone(b, b.media)} priority={priority} /></Section> : null
     case 'imagePair': return asMedia(b.first) || asMedia(b.second) ? <Section b={b}><div className={asMedia(b.first) && asMedia(b.second) ? 'pair' : undefined}><Figure media={b.first} zoom priority={priority} /><Figure media={b.second} zoom priority={priority && !asMedia(b.first)} /></div></Section> : null
     case 'gallery': {
       const items = ((b.items ?? []) as any[]).filter((i) => asMedia(i.item))
@@ -87,7 +96,7 @@ async function render(b: Block, { here, priority, form, folded }: Place): Promis
             </div>
           </Section>
         )
-      return <Section b={b}><div className={b.style === 'sequence' ? 'sequence' : items.length > 1 ? 'grid-gallery' : undefined}>{items.map((i, n) => <Figure key={i.id ?? n} media={i.item} caption={i.caption} credit={i.credit} zoom natural={b.style === 'sequence'} priority={priority && n === 0} />)}</div></Section>
+      return <Section b={b}><div className={b.style === 'sequence' ? 'sequence' : items.length > 1 ? 'grid-gallery' : undefined}>{items.map((i, n) => <Figure key={i.id ?? n} media={i.item} caption={i.caption} credit={i.credit} zoom natural={b.style === 'sequence'} sizes={b.style === 'sequence' ? alone(b, i.item) : undefined} priority={priority && n === 0} />)}</div></Section>
     }
     case 'film': {
       const film = asMedia(b.film) ?? (b.streamUrl ? { url: b.streamUrl as string, alt: null } : null)
@@ -105,9 +114,9 @@ async function render(b: Block, { here, priority, form, folded }: Place): Promis
       if (!steps.length) return null
       return (
         <Section b={b} label={b.heading}>
-          {b.text ? <p className="sub">{together(b.text)}</p> : null}
+          {b.text ? <p className="sub">{b.text}</p> : null}
           <ol className="rows" style={{ marginTop: 12 }}>
-            {steps.map((s, i) => <li key={s.id ?? i}><span className="n">{i + 1}</span><div><h3>{s.title}</h3>{s.text ? <p>{together(s.text)}</p> : null}{asMedia(s.media) ? <div style={{ marginTop: 12 }}><Media media={s.media} zoom priority={priority && s === steps.find((x) => asMedia(x.media))} /></div> : null}</div></li>)}
+            {steps.map((s, i) => <li key={s.id ?? i}><span className="n">{i + 1}</span><div><h3>{s.title}</h3>{s.text ? <p>{s.text}</p> : null}{asMedia(s.media) ? <div style={{ marginTop: 12 }}><Media media={s.media} zoom priority={priority && s === steps.find((x) => asMedia(x.media))} /></div> : null}</div></li>)}
           </ol>
         </Section>
       )
@@ -132,7 +141,7 @@ async function render(b: Block, { here, priority, form, folded }: Place): Promis
     case 'comparisonTable': {
       const cols = (b.columns ?? []) as any[], rows = (b.rows ?? []) as any[]
       if (!cols.length || !rows.length) return null
-      return <Section b={b} label={b.heading}><div className="cmp-frame" tabIndex={0} role="group" aria-label={b.heading || 'Comparison'}><table className="cmp"><thead><tr><th scope="col">{b.corner || <span className="vh">Compared</span>}</th>{cols.map((c, i) => <th key={c.id ?? i} scope="col">{c.label}</th>)}</tr></thead><tbody>{rows.map((r, i) => <tr key={r.id ?? i}><th scope="row">{r.label}</th>{cols.map((_, n) => <td key={n}>{together(r.cells?.[n]?.value ?? '')}</td>)}</tr>)}</tbody></table></div></Section>
+      return <Section b={b} label={b.heading}><div className="cmp-frame" tabIndex={0} role="group" aria-label={b.heading || 'Comparison'}><table className="cmp"><thead><tr><th scope="col">{b.corner || <span className="vh">Compared</span>}</th>{cols.map((c, i) => <th key={c.id ?? i} scope="col">{c.label}</th>)}</tr></thead><tbody>{rows.map((r, i) => <tr key={r.id ?? i}><th scope="row">{r.label}</th>{cols.map((_, n) => <td key={n}>{r.cells?.[n]?.value ?? ''}</td>)}</tr>)}</tbody></table></div></Section>
     }
     case 'pieceSelection': {
       const items = await pick(b, 'pieces', publishedPieces, '/shop', here)
@@ -152,13 +161,13 @@ async function render(b: Block, { here, priority, form, folded }: Place): Promis
       return (
         <Section b={b} label={b.heading} name="Commissions">
           <div className="strip commissions">
-            {items.map((c) => <Link key={c.id} href={`/bespoke/${c.slug}`}><Media media={commissionPicture(c)} sizes="(min-width: 900px) 22vw, 72vw" /><div><h3 lang={langOf(c.title)}>{c.title}</h3>{c.timeTaken ? <p className="meta">{c.timeTaken}</p> : null}</div></Link>)}
+            {items.map((c) => <Link key={c.id} href={`/bespoke/${c.slug}`}><Media media={commissionPicture(c)} sizes="(min-width: 900px) 22vw, 72vw" /><div><h3 lang={langOf(c.title)}>{tie(c.title)}</h3>{c.timeTaken ? <p className="meta">{tie(c.timeTaken)}</p> : null}</div></Link>)}
           </div>
         </Section>
       )
     }
     case 'people': {
-      const all = listed(b, 'people', await people())
+      const all = tie(listed(b, 'people', await people()))
       if (!all.length) return null
       const site = await siteInfo()
       return (
@@ -178,11 +187,11 @@ async function render(b: Block, { here, priority, form, folded }: Place): Promis
       )
     }
     case 'timeline': {
-      const all = listed(b, 'entries', await timeline())
-      return all.length ? <Section b={b} label={b.heading} name="Timeline"><ol className="years">{all.map((e) => <li key={e.id}><b className={e.year.length > 7 ? 'long' : undefined}>{e.year}</b><h3>{e.title}</h3>{e.text ? <p className="sub">{e.text}</p> : null}<Media media={e.media} zoom sizes="(min-width: 900px) 25vw, 100vw" /></li>)}</ol><Films parts={all.map((e) => ({ title: e.title, media: e.media }))} /></Section> : null
+      const all = tie(listed(b, 'entries', await timeline()))
+      return all.length ? <Section b={b} label={b.heading} name="Timeline"><ol className="years">{all.map((e) => <li key={e.id}><b className={e.year.length > 5 ? 'words' : undefined}>{e.year}</b><h3>{e.title}</h3>{e.text ? <p className="sub">{e.text}</p> : null}<Media media={e.media} zoom sizes="(min-width: 900px) 25vw, 100vw" /></li>)}</ol><Films parts={all.map((e) => ({ title: e.title, media: e.media }))} /></Section> : null
     }
     case 'techniques': {
-      const all = listed(b, 'techniques', await techniques())
+      const all = tie(listed(b, 'techniques', await techniques()))
       if (!all.length) return null
       return (
         <Section b={b} label={b.heading} name="Craft techniques">
@@ -198,13 +207,11 @@ async function render(b: Block, { here, priority, form, folded }: Place): Promis
       return t && maySpeak(t) ? <Section b={b}><blockquote><p className="quote">{t.text}</p><p className="mono">{t.link ? <a href={t.link}>{t.source}</a> : t.source}{t.date ? `, ${dayInWords(t.date)}` : null}</p></blockquote></Section> : null
     }
     case 'faqGroup': {
-      const faqs = entries(b.faqs as any[])
+      const faqs = asked(b)
       if (!faqs.length) return null
       return (
-        <Section b={b} label={b.heading || 'Questions'}>
-          {folded
-            ? <div className="folds" style={{ marginTop: 12 }}>{faqs.map((f, i) => <details key={f.id} open={i === 0}><summary><h3>{f.question}</h3></summary><p>{together(f.answer)}</p>{rich(f.detail)}</details>)}</div>
-            : <div className="rows" style={{ marginTop: 12 }}>{faqs.map((f) => <div key={f.id}><div><h3>{f.question}</h3><p>{together(f.answer)}</p>{rich(f.detail)}</div></div>)}</div>}
+        <Section b={b} id={placeOf(b)} label={b.heading || 'Questions'}>
+          <Questions faqs={faqs} />
           <JsonLd data={faqPage(faqs.map((f) => ({ question: f.question, answer: f.answer })))} />
         </Section>
       )
@@ -230,7 +237,7 @@ async function render(b: Block, { here, priority, form, folded }: Place): Promis
         <Section b={b}>
           <div className="empty cta">
             {b.heading ? <h2>{b.heading}</h2> : null}
-            {b.text ? <p className="sub">{together(b.text)}</p> : null}
+            {b.text ? <p className="sub">{b.text}</p> : null}
             {waits ? null : <p className="actions">
               {b.action === 'consultation' ? <a className="btn primary" href="/contact" data-open="enquire" data-context={b.context || 'Consultation request'}>{label}</a> : null}
               {b.action === 'link' && b.link ? <Link className="btn primary" href={b.link}>{label}</Link> : null}
@@ -243,9 +250,9 @@ async function render(b: Block, { here, priority, form, folded }: Place): Promis
       )
     }
     case 'enquiryForm':
-      return <Section b={b} label={b.heading}>{b.text ? <p className="sub">{together(b.text)}</p> : null}{form ?? <p className="actions" style={{ marginTop: 14 }}><a className="btn primary" href="/contact" data-open="enquire" data-context={b.context || 'Consultation request'}>{(await navigation()).primaryActionLabel || 'Request a consultation'}</a></p>}</Section>
+      return <Section b={b} label={b.heading}>{b.text ? <p className="sub">{b.text}</p> : null}{form ?? <p className="actions" style={{ marginTop: 14 }}><a className="btn primary" href="/contact" data-open="enquire" data-context={b.context || 'Consultation request'}>{(await navigation()).primaryActionLabel || 'Request a consultation'}</a></p>}</Section>
     case 'facts': {
-      const f = await facts()
+      const f = tie(await facts())
       const show = (b.show ?? ['leadTimes', 'pricing']) as string[]
       const times = show.includes('leadTimes') ? (f.leadTimes ?? []) : []
       const price = show.includes('pricing') ? f.pricingBasis : null
@@ -253,7 +260,7 @@ async function render(b: Block, { here, priority, form, folded }: Place): Promis
       return (
         <Section b={b} label={b.heading || 'Time and price'}>
           <div className="rows" style={{ marginTop: 12 }}>
-            {times.map((t, i) => <div key={t.id ?? i}><div><h3>{t.item}</h3><p>{together(t.duration)}{t.condition ? `, ${t.condition}` : ''}.</p></div></div>)}
+            {times.map((t, i) => <div key={t.id ?? i}><div><h3>{t.item}</h3><p>{t.duration}{t.condition ? `, ${t.condition}` : ''}.</p></div></div>)}
             {price ? <div><div><h3>How a piece is priced</h3><p>{price}</p></div></div> : null}
           </div>
         </Section>
@@ -271,6 +278,11 @@ async function Films({ parts }: { parts: { title: string; media: unknown }[] }) 
   const site = await siteInfo()
   return <JsonLd data={filmsIn(parts, { title: site.name, createdAt: '' }).map((f) => videoObject(site, f))} />
 }
+
+/** Questions, each with its answer beneath it once it is pressed. The first is open, so that nobody has to guess what a press does. */
+export const Questions = ({ faqs }: { faqs: any[] }) => (
+  <div className="questions">{faqs.map((f, i) => <details key={f.id} open={i === 0}><summary><h3>{tie(f.question)}</h3></summary><p>{tie(f.answer)}</p>{rich(f.detail)}</details>)}</div>
+)
 
 /** Beneath a gallery: which picture this is, and the way to the others. A finger swipes; a mouse or a keyboard has two buttons. */
 export const GalleryMeta = ({ count }: { count: number }) => (count > 1 ? (
@@ -301,7 +313,7 @@ export const commissionPicture = (c: any) => firstStill([...(c.finished ?? []), 
 
 /** One entry among others of its kind, large: its picture, its title and a quiet line. */
 const Entry = ({ href, picture, title, line }: { href: string; picture: unknown; title: string; line?: string | null }) => (
-  <Link className="story" href={href}><Media media={picture} /><div><h3 lang={langOf(title)}>{title}</h3>{line ? <p className="meta">{line}</p> : null}</div></Link>
+  <Link className="story" href={href}><Media media={picture} /><div><h3 lang={langOf(title)}>{tie(title)}</h3>{line ? <p className="meta">{tie(line)}</p> : null}</div></Link>
 )
 export const StoryCard = ({ story: s }: { story: any }) =>
   <Entry href={`/brides/${s.slug}`} picture={stillOf(s.hero)} title={s.title} line={[s.location, s.weddingDate ? new Date(s.weddingDate).getUTCFullYear() : null].filter(Boolean).join(', ')} />
@@ -312,7 +324,7 @@ export function PieceTile({ piece, priority }: { piece: any; priority?: boolean 
   return (
     <Link className="tile" href={`/shop/${piece.slug}`}>
       {first ? <Media media={first} sizes="(min-width: 900px) 33vw, 50vw" priority={priority} /> : null}
-      <h3>{piece.name}</h3>
+      <h3>{tie(piece.name)}</h3>
       <p className="meta">{[piece.reference ? `Ref. ${piece.reference}` : null, piece.availability === 'made-to-order' ? 'made to order' : piece.availability === 'sold' ? 'sold' : 'available'].filter(Boolean).join(', ').replace(/^./, (c: string) => c.toUpperCase())}</p>
     </Link>
   )
@@ -323,7 +335,7 @@ export function ArticleCard({ article, lead, priority }: { article: any; lead?: 
   return (
     <Link className={`card${lead ? ' lead' : ''}`} href={`/journal/${article.slug}`} style={cover ? undefined : { gridTemplateColumns: '1fr' }}>
       {cover ? <Media media={cover} ratio={lead ? '4 / 3' : '1'} sizes={lead ? '(min-width: 900px) 50vw, 100vw' : '160px'} priority={priority} /> : null}
-      <div><h3>{article.title}</h3>{article.category ? <p className="meta">{article.category}</p> : null}{lead ? <p className="sub" style={{ marginTop: 8 }}>{article.summary}</p> : null}</div>
+      <div><h3>{tie(article.title)}</h3>{article.category ? <p className="meta">{article.category}</p> : null}{lead ? <p className="sub" style={{ marginTop: 8 }}>{tie(article.summary)}</p> : null}</div>
     </Link>
   )
 }
@@ -335,11 +347,20 @@ export const visible = (blocks: unknown) => ((blocks ?? []) as Block[]).filter((
  * Renders a page's content blocks in order. Hidden blocks, and blocks with nothing in them, leave no trace.
  * With "priority", the first picture among them is fetched before anything else: for a page with no picture above its blocks.
  * With "form", the first enquiry form stands in the page itself instead of opening from a button.
- * On a page of more than eight questions the answers are folded, so that a reader sees all the questions within a few screens.
+ * Three groups of questions and more begin with links to their headings: on a phone one group fills the screen.
  */
 export async function Blocks({ blocks, here, priority, form }: Place & { blocks: unknown }) {
-  const list = visible(blocks), first = priority ? list.find(pictured) : null, asked = form ? list.find((b) => b.blockType === 'enquiryForm') : null
-  const folded = list.reduce((n, b) => n + (b.blockType === 'faqGroup' ? (b.faqs ?? []).length : 0), 0) > 8
-  const out = await Promise.all(list.map(async (b, i) => ({ key: b.id ?? i, node: await render(b, { here, priority: b === first, form: b === asked ? form : undefined, folded }) })))
-  return <>{out.filter((o) => has(o.node)).map((o) => <div key={o.key} style={{ display: 'contents' }}>{o.node}</div>)}</>
+  const list = tie(visible(blocks)), first = priority ? list.find(pictured) : null, place = form ? list.find((b) => b.blockType === 'enquiryForm') : null
+  const groups = list.filter((b) => b.heading && asked(b).length), begin = groups.length > 2 ? groups[0] : null
+  const out = await Promise.all(list.map(async (b, i) => ({ key: b.id ?? i, begins: b === begin, node: await render(b, { here, priority: b === first, form: b === place ? form : undefined }) })))
+  return (
+    <>
+      {out.filter((o) => has(o.node)).map((o) => (
+        <div key={o.key} style={{ display: 'contents' }}>
+          {o.begins ? <section className="wrap" data-block="jumps"><nav aria-label="Groups of questions"><ul className="foot-links">{groups.map((g, i) => <li key={g.id ?? i}><a href={`#${placeOf(g)}`}>{g.heading}</a></li>)}</ul></nav></section> : null}
+          {o.node}
+        </div>
+      ))}
+    </>
+  )
 }

@@ -21,19 +21,22 @@ export const andList = (parts: string[]) => (parts.length > 1 ? `${parts.slice(0
 /** Parts that were typed one by one, read as sentences: a full stop between them, unless one ends with a mark of its own. */
 export const sentences = (...parts: (string | null | undefined)[]) =>
   parts.map((p) => p?.trim()).filter(Boolean).reduce<string>((said, next) => (said ? `${said}${/[.?!…]["”’)]?$/.test(said) ? '' : '.'} ${next}` : next!), '')
-const BELONGS = new RegExp([
-  String.raw`\+\d[\d ]{6,16}\d`,
-  String.raw`\d{1,2}:\d{2} to \d{1,2}:\d{2}`,
-  String.raw`₹ (?=\d)`,
-  String.raw`\b(?:\d[\d.,]* to )?\d[\d.,]* (?:g|kg|mg|ct|kt|mm|cm|m|km|grams?|carats?|cents?|crore|lakh|minutes?|hours?|days?|weeks?|months?|years?)\b`,
-  String.raw`\b\d{1,2} (?:January|February|March|April|May|June|July|August|September|October|November|December)\b`,
-  String.raw`\p{Lu}\p{L}+ \d{6}\b`,
-].join('|'), 'gu')
-/** Running text in which a line does not end between a number and what belongs to it: a telephone number, opening hours, a weight, a length of time, a day, a town and its PIN code. */
-export const together = (s: string) => s.replace(BELONGS, (m) => m.replaceAll(' ', '\u00a0'))
 /** The street of a boutique, typed in several lines, on one. */
 export const street = (s: string) => oneLine(s.replace(/[\s,]*\n[\s,]*/g, ', ')).replace(/^[\s,]+|[\s,]+$/g, '')
 export const addressLine = (b: { streetAddress: string; locality: string; postalCode?: string | null }) => `${street(b.streetAddress)}, ${b.locality}${b.postalCode ? ` ${b.postalCode}` : ''}`
+
+/**
+ * What belongs to a number stays on its line: "2 to 4 weeks", "4.2 g", "10:00 to 19:00", a phone number, a town and its code.
+ * For words that are about to be drawn, never for what is kept or sent. Given an entry, it ties every text in it, and leaves its addresses alone.
+ */
+export function tie<T>(x: T): T {
+  if (typeof x === 'string') return (/^(\/|[a-z]+:\S)/i.test(x) ? x : x
+    .replace(/(\b\d{1,4}(?:[.:,]\d+)*(?:\s?[ap]m)?) (to|or|and|x|×|–) (?=\d{1,4}(?!\d))/g, '$1\u00a0$2\u00a0')
+    .replace(/(\d|₹|\b(?:Rs\.?|INR|No\.)|\S(?= [1-9]\d{5}(?!\d))) (?=\d)/g, '$1\u00a0')
+    .replace(/(?<![\d.,:])(\d{1,3}(?:[.,]\d+)*) (?=[\p{L}%×])/gu, '$1\u00a0')) as T
+  if (Array.isArray(x)) return x.map((y) => tie(y)) as T
+  return x && typeof x === 'object' && !(x instanceof Date) ? (Object.fromEntries(Object.entries(x).map(([k, v]) => [k, tie(v)])) as T) : x
+}
 
 /** The first words of a longer text, on one line and cut after a whole word. */
 export function gist(s: string, max = 160): string {

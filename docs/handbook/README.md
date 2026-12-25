@@ -217,7 +217,7 @@ Each commission has its own address, `/bespoke/` followed by its name, and leads
 2. Open the page it belongs on, and add the section with the same name as the list.
 3. The section shows the whole list. To show only some of it, set **Show** to **Chosen by hand** and pick them, in the order you want.
 
-People and techniques follow their **Sort order**, lowest number first. Dates follow the year, and one without a year, such as "Today", comes last.
+People and techniques follow their **Sort order**, lowest number first. Dates follow the year, and one without a year, such as "Today", comes last. A longer one in words, such as "20 years ago", is shown in smaller letters.
 
 ## Pages, and the words of The Boutique, The Journal and Contact
 
@@ -225,9 +225,15 @@ A page has a title, a line above it (**Kicker**), an introduction and as many se
 
 Under **Layout** each section has settings of its own:
 
-- **Width** is for pictures, films and tables. On a large screen "Wide" gives them the whole width of the page. "Full bleed" takes pictures and films to the edges of every screen. Leave long text at "Text width".
+- **Width** is for pictures, films and tables. On a large screen "Wide" gives them the whole width of the page. "Full bleed" takes pictures and films to the edges of every screen. Leave long text at "Text width". An upright photograph at "Text width" is no taller than a large screen, so that it is seen whole.
 - **Background** lays the section on a dark or a pale ground. "Deep" is the dark one, "Stone" the pale one.
 - **Hide this section** takes it off the page and keeps it here.
+
+Three sections with boxes that need a word:
+
+- **Questions and answers** shows each question as a line, and a press opens its answer. The first of a group is open. Give every group a **Heading**: from three groups on, the page puts links to the headings above the first of them. The questions themselves are written once, under Writing, **Questions and answers**.
+- **Before and after** lays two pictures over each other, with a handle to push. Write under **Before Label** and **After Label** what they are, for example "Drawing" and "Finished piece". The words stand beneath the pictures.
+- **Call to action** is a button. With "Request a consultation" and "A link" you choose the words on it. With WhatsApp, Call and Directions the website makes a button for each boutique and writes the words itself.
 
 The website makes three pages itself: The Boutique, The Journal and Contact. Their lists and the form are always there. To give one of them words of your own:
 

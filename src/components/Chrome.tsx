@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { EnquiryForm } from '@/components/EnquiryForm'
 import { boutiques, linked, navigation, settings } from '@/lib/cms'
 import { chats, tel } from '@/lib/contact'
-import { addressLine, together } from '@/lib/text'
+import { addressLine, tie } from '@/lib/text'
 
 /** What the button that leads to the house is called, everywhere. */
 const STANDARD_ACTION = 'Request a consultation'
@@ -133,8 +133,8 @@ export async function Footer() {
           {shops.map((b) => (
             <address key={b.id}>
               <strong>{b.name}</strong>
-              <span>{together(addressLine(b))}</span>
-              <a href={tel(b.phone)}>{together(b.phone)}</a>
+              <span>{tie(addressLine(b))}</span>
+              <a href={tel(b.phone)}>{tie(b.phone)}</a>
             </address>
           ))}
         </div>

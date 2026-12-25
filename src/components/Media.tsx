@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react'
 import { Loop } from '@/components/Loop'
 import { sized } from '@/lib/pictures'
-import { langOf } from '@/lib/text'
+import { langOf, tie } from '@/lib/text'
 import type { Media as MediaDoc } from '@/payload-types'
 
 type Size = { url?: string | null; width?: number | null; height?: number | null }
@@ -66,7 +66,7 @@ type Credited = { media: unknown; caption?: string | null; credit?: string | nul
 export function Caption({ media, caption, credit }: Credited) {
   const m = asMedia(media)
   const cap = caption ?? m?.caption, by = credit ?? m?.credit
-  return cap || by ? <figcaption>{cap ? <span>{cap}</span> : null}{by ? <span>{by}</span> : null}</figcaption> : null
+  return cap || by ? <figcaption>{cap ? <span>{tie(cap)}</span> : null}{by ? <span>{by}</span> : null}</figcaption> : null
 }
 
 /** A photograph or film with its caption and credit, when it has them. */

@@ -6,6 +6,7 @@ import { MainFilm, mainFilmData, PageHead } from '@/components/PageHead'
 import { articlesPage, boutiques, frame, journalTitle, navigation, piecesPage, publishedCollections, shopTitle, siteInfo } from '@/lib/cms'
 import { atTheBoutiques } from '@/lib/contact'
 import { breadcrumbList, collectionPage } from '@/lib/structuredData'
+import { tie } from '@/lib/text'
 import type { Page } from '@/payload-types'
 
 /** The pages before and after this one of a long list. Plain links, so every page can be reached and read. A list may be put in order by hand, so nothing here speaks of older or newer. */
@@ -27,8 +28,8 @@ async function Empty({ list, words, title, text }: { list: 'boutique' | 'journal
   return (
     <section className="wrap" style={{ paddingTop: 8 }}>
       <div className="empty" data-empty={list}>
-        <h2>{words?.title || title}</h2>
-        <p className="sub">{words?.text || text}</p>
+        <h2>{tie(words?.title || title)}</h2>
+        <p className="sub">{tie(words?.text || text)}</p>
         <p className="actions">
           <a className="btn primary" href="/contact" data-open="enquire" data-context="Consultation request">{nav.primaryActionLabel || 'Request a consultation'}</a>
           <Link className="btn" href="/contact">Contact</Link>
@@ -65,8 +66,8 @@ export async function BoutiqueList({ page }: { page: number }) {
                 {collections.map((c, i) => (
                   <Link key={c.id} href={`/shop/collections/${c.slug}`}>
                     {stillOf(c.hero) ? <Media media={stillOf(c.hero)} ratio="5 / 4" sizes="(min-width: 900px) 33vw, 72vw" priority={i === firstPictured} /> : null}
-                    <h3>{c.name}</h3>
-                    <p className="meta">{[c.season, c.count ? `${c.count} ${c.count === 1 ? 'piece' : 'pieces'}` : null].filter(Boolean).join(', ')}</p>
+                    <h3>{tie(c.name)}</h3>
+                    <p className="meta">{tie([c.season, c.count ? `${c.count} ${c.count === 1 ? 'piece' : 'pieces'}` : null].filter(Boolean).join(', '))}</p>
                   </Link>
                 ))}
               </div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addressLine, sentences, street, together } from '@/lib/text'
+import { addressLine, sentences, street, tie } from '@/lib/text'
 
 describe('words that are put together from several boxes', () => {
   it('are sentences, each with one mark at its end', () => {
@@ -9,19 +9,35 @@ describe('words that are put together from several boxes', () => {
     expect(sentences('Said and done.', null, ' ', 'More')).toBe('Said and done. More')
     expect([sentences('Alone'), sentences(null, 'Alone'), sentences(undefined, '')]).toEqual(['Alone', 'Alone', ''])
   })
-  it('keep what belongs to a number beside it at the end of a line', () => {
-    const tied = (s: string) => together(s).replaceAll('\u00a0', '_')
-    expect(['Phone and WhatsApp are +91 98470 86990 in Kochi and +91 98470 86002 in Calicut.', 'Monday to Saturday, 10:00 to 19:00, and closed on Sunday', 'A solitaire takes 2 weeks, a bridal set 2 to 4 weeks.',
-      'Under 2 g, above 0.30 carat, about 30 km away, and ₹ 1,20,000', 'By Pass Road, Palarivattom, Kochi 682024', 'Reports dated after 1 July 2010, read on 25 December 2026'].map(tied)).toEqual([
-      'Phone and WhatsApp are +91_98470_86990 in Kochi and +91_98470_86002 in Calicut.', 'Monday to Saturday, 10:00_to_19:00, and closed on Sunday', 'A solitaire takes 2_weeks, a bridal set 2_to_4_weeks.',
-      'Under 2_g, above 0.30_carat, about 30_km away, and ₹_1,20,000', 'By Pass Road, Palarivattom, Kochi_682024', 'Reports dated after 1_July 2010, read on 25_December 2026'])
-    // Everything else stays as it was typed.
-    for (const s of ['', 'In 1975 we had 2 grand doors and 12 lamps.', 'The Indian Standard IS 19469:2025', 'Between 2 and 4 of them, 7 mayflies']) expect(together(s)).toBe(s)
-  })
   it('keep the lines of an address apart', () => {
     expect(street('61/11508A, Opposite Federal Bank\nPuthiyara')).toBe('61/11508A, Opposite Federal Bank, Puthiyara')
     expect(street(' 1 Test Road, \r\n\n Second floor ,\n')).toBe('1 Test Road, Second floor')
     expect(addressLine({ streetAddress: 'By Pass Road\nPalarivattom', locality: 'Kochi', postalCode: '682024' })).toBe('By Pass Road, Palarivattom, Kochi 682024')
     expect(addressLine({ streetAddress: '1 Test Road', locality: 'Kochi' })).toBe('1 Test Road, Kochi')
+  })
+})
+
+describe('a number in a text', () => {
+  // Written with ~ where a line may not break, so that the difference can be seen here.
+  const held = (s: string) => tie(s).replaceAll('\u00a0', '~')
+  it('stays on one line with what belongs to it', () => {
+    expect(held('A bridal set takes 2 to 4 weeks, a solitaire 2 weeks.')).toBe('A bridal set takes 2~to~4~weeks, a solitaire 2~weeks.')
+    expect(held('It weighs 4.2 g, in 18 karat gold, with 0.30 ct and 12 rubies.')).toBe('It weighs 4.2~g, in 18~karat gold, with 0.30~ct and 12~rubies.')
+    expect(held('Open 10:00 to 19:00, on Sunday 10 am to 1.30 pm.')).toBe('Open 10:00~to~19:00, on Sunday 10~am~to~1.30~pm.')
+    expect(held('Call +91 98470 00001 or 0484 234 5678.')).toBe('Call +91~98470~00001 or 0484~234~5678.')
+    expect(held('Kochi 682024, Calicut, Kerala 673004')).toBe('Kochi~682024, Calicut, Kerala~673004')
+    expect(held('Rs 1,20,000, or ₹ 50,000 to 1,00,000, plus 3 %')).toBe('Rs~1,20,000, or ₹~50,000~to~1,00,000, plus 3~%')
+    expect(held('On 12 November 2026, in a box of 5 x 7 cm, with 2 × round')).toBe('On 12~November 2026, in a box of 5~x~7~cm, with 2~× round')
+  })
+  it('leaves every other line to break where it will', () => {
+    for (const s of ['In 1975 the family entered the trade.', 'The report GIA 2141234567 names it.', 'Four weeks from the drawing.', 'At 10:00 the door opens.', 'https://example.com/a 2 b', '/files/ring 12 mm.jpg', 'tel:+91 98470 00001', 'mailto:name@test.invalid?subject=2 weeks', '']) expect(held(s)).toBe(s)
+  })
+  it('is tied in every text of an entry, and the entry itself is left as it was', () => {
+    const day = new Date(0), entry = { id: 7, title: '2 weeks', at: day, link: '/a 2 b', none: null, rows: [{ value: '4 g' }], body: { root: { children: [{ type: 'text', text: '10:00 to 19:00', format: 1 }] } } }
+    const was = JSON.stringify(entry), out = tie(entry)
+    expect([out.id, out.title, out.link, out.none, out.rows[0].value, out.body.root.children[0]]).toEqual([7, '2\u00a0weeks', '/a 2 b', null, '4\u00a0g', { type: 'text', text: '10:00\u00a0to\u00a019:00', format: 1 }])
+    expect(out.at).toBe(day)
+    expect(JSON.stringify(entry)).toBe(was)
+    expect(tie(out)).toEqual(out)
   })
 })

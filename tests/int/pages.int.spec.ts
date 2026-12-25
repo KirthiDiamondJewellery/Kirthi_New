@@ -77,15 +77,19 @@ describe('a list', () => {
 })
 
 describe('questions', () => {
-  it('that are many have their answers folded, the first of each group open; a few stand open', async () => {
+  it('are lines to press, the first of each group open, and from three groups on their headings stand above them as links', async () => {
     const asked: number[] = []
-    for (let i = 1; i <= 9; i++) asked.push((await make('faqs', { question: `Question ${i}?`, answer: `Answer ${i}.` })).id)
+    for (let i = 1; i <= 6; i++) asked.push((await make('faqs', { question: `Question ${i}?`, answer: `Answer ${i}.` })).id)
     const group = (heading: string, faqs: number[]) => ({ blockType: 'faqGroup', heading, faqs })
-    await make('pages', { title: 'Questions', slug: 'faq', layout: [group('Visiting', asked.slice(0, 5)), group('Price', asked.slice(5))] }); await make('pages', { title: 'A few', slug: 'a-few', layout: [group('Price', asked.slice(0, 8))] })
+    await make('pages', { title: 'Questions', slug: 'faq', layout: [group('Visiting', asked.slice(0, 3)), group('Price and GST', asked.slice(3, 5)), group('Reports', asked.slice(5))] })
+    await make('pages', { title: 'A few', slug: 'a-few', layout: [group('Visiting', asked.slice(0, 3)), group('Price and GST', asked.slice(3, 5))] })
     const [many, few] = [await draw(AnyPage(page('faq'))), await draw(AnyPage(page('a-few')))]
-    expect([...many.matchAll(/<details( open="")?>/g)].map((m) => Boolean(m[1]))).toEqual([true, false, false, false, false, true, false, false, false])
-    for (const html of [many, few]) expect(words(html)).toMatch(/Question 1\? Answer 1\. .*Question 8\? Answer 8\./)
-    expect(few).not.toContain('<details')
+    expect([...many.matchAll(/<details( open="")?>/g)].map((m) => Boolean(m[1]))).toEqual([true, false, false, true, false, true])
+    for (const html of [many, few]) expect(words(html)).toMatch(/Question 1\? Answer 1\. .*Question 5\? Answer 5\./)
+    const ways = [...many.matchAll(/<a href="#([^"]+)">([^<]*)<\/a>/g)].map((m) => [m[1], m[2]])
+    expect(ways).toEqual([['questions-visiting', 'Visiting'], ['questions-price-and-gst', 'Price and GST'], ['questions-reports', 'Reports']])
+    for (const [place, heading] of ways) expect(many).toMatch(new RegExp(`<section class="wrap" id="${place}"[^>]*><h2 class="sec">${heading}</h2>`))
+    expect(few).not.toContain('href="#')
   })
 })
 

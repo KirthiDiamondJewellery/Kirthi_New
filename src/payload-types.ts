@@ -832,6 +832,9 @@ export interface Piece {
         | {
             heading?: string | null;
             text?: string | null;
+            /**
+             * With WhatsApp, Call and Directions the site makes a button for each boutique and writes the words itself.
+             */
             action?: ('consultation' | 'whatsapp' | 'call' | 'directions' | 'link') | null;
             /**
              * Empty: the words set for it under Navigation, or “Read more” for a link.
@@ -1588,6 +1591,9 @@ export interface Collection {
         | {
             heading?: string | null;
             text?: string | null;
+            /**
+             * With WhatsApp, Call and Directions the site makes a button for each boutique and writes the words itself.
+             */
             action?: ('consultation' | 'whatsapp' | 'call' | 'directions' | 'link') | null;
             /**
              * Empty: the words set for it under Navigation, or “Read more” for a link.
@@ -2446,6 +2452,9 @@ export interface Journal {
         | {
             heading?: string | null;
             text?: string | null;
+            /**
+             * With WhatsApp, Call and Directions the site makes a button for each boutique and writes the words itself.
+             */
             action?: ('consultation' | 'whatsapp' | 'call' | 'directions' | 'link') | null;
             /**
              * Empty: the words set for it under Navigation, or “Read more” for a link.
@@ -3228,6 +3237,9 @@ export interface BridalStory {
         | {
             heading?: string | null;
             text?: string | null;
+            /**
+             * With WhatsApp, Call and Directions the site makes a button for each boutique and writes the words itself.
+             */
             action?: ('consultation' | 'whatsapp' | 'call' | 'directions' | 'link') | null;
             /**
              * Empty: the words set for it under Navigation, or “Read more” for a link.
@@ -4111,6 +4123,9 @@ export interface CaseStudy {
         | {
             heading?: string | null;
             text?: string | null;
+            /**
+             * With WhatsApp, Call and Directions the site makes a button for each boutique and writes the words itself.
+             */
             action?: ('consultation' | 'whatsapp' | 'call' | 'directions' | 'link') | null;
             /**
              * Empty: the words set for it under Navigation, or “Read more” for a link.
@@ -5073,6 +5088,9 @@ export interface Boutique {
         | {
             heading?: string | null;
             text?: string | null;
+            /**
+             * With WhatsApp, Call and Directions the site makes a button for each boutique and writes the words itself.
+             */
             action?: ('consultation' | 'whatsapp' | 'call' | 'directions' | 'link') | null;
             /**
              * Empty: the words set for it under Navigation, or “Read more” for a link.
@@ -5816,6 +5834,9 @@ export interface Page {
         | {
             heading?: string | null;
             text?: string | null;
+            /**
+             * With WhatsApp, Call and Directions the site makes a button for each boutique and writes the words itself.
+             */
             action?: ('consultation' | 'whatsapp' | 'call' | 'directions' | 'link') | null;
             /**
              * Empty: the words set for it under Navigation, or “Read more” for a link.
@@ -11392,6 +11413,9 @@ export interface Home {
         | {
             heading?: string | null;
             text?: string | null;
+            /**
+             * With WhatsApp, Call and Directions the site makes a button for each boutique and writes the words itself.
+             */
             action?: ('consultation' | 'whatsapp' | 'call' | 'directions' | 'link') | null;
             /**
              * Empty: the words set for it under Navigation, or “Read more” for a link.

@@ -7,7 +7,7 @@ import { indiaDate } from '../../src/lib/india'
 import { check, openChromium, until } from './lib'
 import { filled } from './filled'
 import { viewerByFingers, viewerByKeys, viewerWhole } from './keys'
-import { beneathHead, besidePictures, bigLetters, oneFace, oneMainButton, onPaper, standsOut, stopsInSight, wholeWords, widthSettings } from './look'
+import { beneathBar, beneathHead, besidePictures, bigLetters, bothEnds, keptTogether, linesToPress, oneFace, oneMainButton, onOneLevel, onPaper, seenWhole, standsOut, stopsInSight, toldClosely, wholeWords, widthSettings, yearsWhole } from './look'
 import { difference, whole } from './pictures'
 import { namedButGone, reading, tooSmall } from './reading'
 import { lighthouseBudgets, WIDTHS } from './site'
@@ -461,11 +461,22 @@ export async function templateChecks(base: string, admin: { email: string; passw
       ...['page', 'stone', 'deep'].map((tone) => ({ blockType: 'callToAction', heading: 'Come and see', label: 'Ask about the setting, the stone and the time', action: 'consultation', tone })),
       ...['wide', 'full'].flatMap((width) => [{ blockType: 'image', media: photo }, { blockType: 'imagePair', first: photo, second }, { blockType: 'gallery', style: 'swipe', items: [{ item: photo }, { item: second }] }, { blockType: 'gallery', style: 'grid', items: [{ item: photo }, { item: second }] }, { blockType: 'richText', body: rich('Words keep their measure.') }, { blockType: 'comparisonTable', columns: [{ label: 'GIA' }, { label: 'IGI' }], rows: [{ label: 'Founded', cells: [{ value: '1931' }, { value: '1975' }] }] }].map((b) => ({ ...b, width }))),
     ]
-    await need('a page with every ground and width', '/api/pages', { title: 'Every ground and width', slug: 'template-looks', layout: looks, _status: 'published' })
-    await need('an article with every ground and width', '/api/journal', { title: 'Every ground and width', slug: 'template-article-looks', summary: 'A test of the looks.', directAnswer: 'A test of the looks.', author, publishedOn: '2020-01-01T00:00:00.000Z', layout: looks, _status: 'published' })
+    // With them what a reader meets inside a text: numbers, an upright photograph, a comparison, a date in words, three groups of questions, a source of several lines.
+    const upright = await upload('pages-upright.jpg', 260, { alt: 'An upright picture' }, 900, 1200)
+    made.push(['media', upright])
+    const long = await need('a question with more to read', '/api/faqs', { question: 'How long does a ring take?', answer: 'A solitaire takes 2 weeks, a bridal set 2 to 4 weeks.', detail: rich('A repair takes 3 to 5 days.'), _status: 'published' })
+    const ago = await need('a date in words', '/api/timeline', { year: '20 years ago', title: 'The second boutique opens.' })
+    const inText = [
+      { blockType: 'richText', body: rich('It weighs 4.2 g and took 2 weeks. The next weighed 12 g and took 3 weeks, open from 10:00 to 19:00, and the third had 24 stones of 1.2 mm, seen in Kochi 682024 within 2 to 4 weeks of the first, or asked about on +91 98470 00001 in 3 days.') },
+      { blockType: 'image', media: upright }, { blockType: 'beforeAfter', heading: 'From paper to gold', before: photo, after: second, beforeLabel: 'Drawing', afterLabel: 'Finished piece' }, { blockType: 'timeline', mode: 'manual', entries: [ago] },
+      ...['Visiting', 'Price', 'Certificates'].map((heading) => ({ blockType: 'faqGroup', heading, faqs: [faq, long] })),
+    ]
+    await need('a page with every ground and width', '/api/pages', { title: 'Every ground and width', slug: 'template-looks', layout: [...looks, ...inText], _status: 'published' })
+    await need('an article with every ground and width', '/api/journal', { title: 'Every ground and width', slug: 'template-article-looks', summary: 'A test of the looks.', directAnswer: 'A test of the looks.', author, publishedOn: '2020-01-01T00:00:00.000Z', layout: [...looks, ...inText], sources: [{ title: 'A source whose title is so long that it takes more than one line of an article, on a wide screen as well as on a phone', url: 'https://example.com/report' }, { title: 'A short source' }], _status: 'published' })
     if (!(await until(async () => (await read('/template-looks')).status === 200 && (await read('/journal/template-article-looks')).status === 200, 20000, 500))) return fail('The pages with every ground and width did not appear')
     const eye = await browser.newPage()
-    for (const [look, at] of [[standsOut, ['/template-looks', '/journal/template-article-looks']], [widthSettings, ['/template-looks', '/journal/template-article-looks']], [beneathHead, ['/shop', '/journal', '/contact', '/template-heritage']], [stopsInSight, ['/template-kochi']], [oneMainButton, ['/template-heritage']], [wholeWords, ['/shop']]] as const)
+    for (const [look, at] of [[standsOut, ['/template-looks', '/journal/template-article-looks']], [widthSettings, ['/template-looks', '/journal/template-article-looks']], [beneathHead, ['/shop', '/journal', '/contact', '/template-heritage', '/template-boutique-minimal']], [beneathBar, ['/pages/template-policy']], [stopsInSight, ['/template-kochi']], [oneMainButton, ['/template-heritage']], [wholeWords, ['/shop']],
+      [keptTogether, ['/template-looks', '/journal/template-article-looks', '/template-kochi', '/contact']], [toldClosely, ['/journal/template-article-looks']], [linesToPress, ['/template-looks']], [bothEnds, ['/template-looks']], [seenWhole, ['/template-looks']], [yearsWhole, ['/template-looks']], [onOneLevel, ['/contact']]] as const)
       for (const path of at) await look(eye, base + path, (m) => fail(`${path}: ${m}`))
     for (const width of [320, 360, 412]) for (const path of ['/template-table', '/template-looks', '/journal/template-article-looks']) {
       await eye.setViewportSize({ width, height: 800 }); await eye.goto(base + path, { waitUntil: 'load' })
