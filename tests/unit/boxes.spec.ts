@@ -44,6 +44,17 @@ describe('a box in the admin that has no effect on the site', () => {
   it('would be noticed', () => expect(silent('try', [{ type: 'row', fields: [{ name: 'quiteUnheardOf', type: 'text' }] }])).toEqual(['try.quiteUnheardOf']))
 })
 
+describe('a call to action', () => {
+  it('asks only for what the chosen button uses', () => {
+    const { fields } = blocks.find((b) => b.slug === 'callToAction')!
+    const asked = (action: string) => fields.flatMap((f) => ('name' in f && (!f.admin?.condition || f.admin.condition({}, { action }, {} as never)) ? [f.name] : []))
+    const always = ['heading', 'text', 'action']
+    expect(asked('consultation')).toEqual([...always, 'label', 'context'])
+    expect(asked('link')).toEqual([...always, 'label', 'link'])
+    for (const action of ['whatsapp', 'call', 'directions']) expect(asked(action)).toEqual(always)
+  })
+})
+
 describe('where something stands in a form', () => {
   const pages = content.Pages.fields
   it('is said in the words staff see there', () => {
