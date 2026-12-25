@@ -34,7 +34,9 @@ Below that is everything you can edit, in groups: The Boutique, Writing, Stories
 
 On the live website the owner's account is made with a link that works once, for a day. Whoever looks after the site sends it. Only the owner adds people or changes roles.
 
-If you have lost your password, choose **Forgot password?** on the sign-in page. The link comes by mail.
+If you have lost your password, choose **Forgot password?** on the sign-in page. A link comes by mail. It works once, for a day. If none has come after ten minutes, ask the owner, who can give you a new password under Settings, Users.
+
+Five wrong passwords close an account for a quarter of an hour. On a phone or computer where you have signed in before, the right one still lets you in. The owner can end the wait at once: Settings, Users, the person, **Force Unlock**.
 
 ## Requests from the website
 
@@ -241,7 +243,7 @@ This works once the website is hosted.
 
 ## Addresses and redirects
 
-Each page's address is made from its title and follows it until you publish. After that it stays as it is, unless you choose **Change the address**. The old address is then sent on to the new one automatically. To send any other old address somewhere, add it under Settings, Redirects.
+Each page's address is made from its title and follows it until you publish. After that it stays as it is, unless you choose **Change the address**. The old address is then sent on to the new one automatically. To send any other old address somewhere, add it under Settings, Redirects. You can paste it whole, with the name of the website in front.
 
 ## Words and facts used in many places
 

@@ -66,3 +66,20 @@ describe('.env.example', () => {
     expect([...listed].sort()).toEqual([...read].sort())
   })
 })
+
+describe('the runbook', () => {
+  const runbook = readFileSync('docs/runbook.md', 'utf8'), says = (word: string) => expect(runbook).toContain(`\`${word}\``)
+  it('explains every setting', () => listed.forEach(says))
+  it('explains every word with which /health says that something is wrong', () => {
+    const answers = readFileSync('src/lib/health.ts', 'utf8').match(/^export type Health = .*$/m)![0]
+    const words = [...answers.matchAll(/(\w+)\??: ('[^;}]+)/g)].flatMap(([, part, all]) => all.match(/[\w-]+/g)!.filter((w) => w !== 'ok').map((w) => `${part}: ${w}`))
+    expect(words.length).toBeGreaterThan(5)
+    words.forEach(says)
+  })
+  it('points to chapters and commands that exist', () => {
+    const chapters = [...runbook.matchAll(/^## (.+)$/gm)].map((m) => `#${m[1].toLowerCase().replace(/[^\w -]/g, '').replaceAll(' ', '-')}`)
+    for (const [, to] of runbook.matchAll(/\]\((#[^)]+)\)/g)) expect(chapters).toContain(to)
+    const { scripts } = JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> }
+    for (const [, command] of runbook.matchAll(/pnpm ([a-z]+(?::[a-z]+)?)/g)) expect(['install', ...Object.keys(scripts)]).toContain(command)
+  })
+})
