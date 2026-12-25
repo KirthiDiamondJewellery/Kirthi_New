@@ -69,6 +69,18 @@ describe('an entry is a draft or published, and nothing between the two', () => 
   })
 })
 
+describe('what the site has to say about a save', () => {
+  it('arrives as it was written, and boxes at fault are still marked', async () => {
+    // The admin cuts a message at its first colon and at every comma after that. One named for the whole answer it shows as it is.
+    const paper = await ask('POST', '/documents', 'contributor', { title: 'A paper', kind: 'Consent' })
+    const refused = await ask('PATCH', `/pieces/${(await piece({ name: 'Published already' })).id}`, 'contributor', { shortDescription: 'x' })
+    for (const r of [paper, refused]) { expect(r.status).toBeGreaterThanOrEqual(400); expect(r.json.message, r.text).toBe(r.says) }
+    const empty = await ask('POST', '/pieces', 'editor', { name: '', _status: 'published' })
+    expect([empty.status, empty.json.message]).toEqual([400, undefined])
+    expect(empty.json.errors[0].data.errors.map((e: { path: string }) => e.path)).toContain('name')
+  })
+})
+
 describe('a page that stands open in two places', () => {
   it('does not write over what was saved since on another screen, and says who saved it and when', async () => {
     const ring = await piece({ name: 'Two desks', shortDescription: 'Morning.' })
@@ -122,6 +134,14 @@ describe('a page that stands open in two places', () => {
     // The same words sent from an old form are no such thing.
     await ask('PATCH', `/pieces/${ring.id}${TYPING}`, 'anna', { ...(await open(ring.id)), savedFrom: 'one', shortDescription: 'Anna again.', _status: 'draft' })
     expect((await ask('PATCH', `/pieces/${ring.id}`, 'editor', { ...live, shortDescription: 'On the site, nearly.' })).status).toBe(409)
+  })
+  it('leaves the reason at the name of the screen, in words the admin does not cut up', async () => {
+    const ring = await piece({ name: 'Kept in one piece' }), form = await open(ring.id)
+    await ask('PATCH', `/pieces/${ring.id}${TYPING}`, 'anna', { ...form, savedFrom: 'desk', shortDescription: 'Newer.', _status: 'draft' })
+    const late = await ask('PATCH', `/pieces/${ring.id}${TYPING}`, 'editor', { ...form, savedFrom: 'phone', shortDescription: 'Older.', _status: 'draft' })
+    expect(late.json.errors[0].data.errors).toEqual([{ path: 'savedFrom', message: late.says }])
+    expect([late.says.includes(':'), late.json.message]).toEqual([false, undefined])
+    expect(late.says).toMatch(/ at \d{1,2}\.\d\d [ap]m, after it was opened here/)
   })
   it('asks nothing of the buttons that change only the state', async () => {
     const ring = await piece({ name: 'Only the state' })

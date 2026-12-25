@@ -36,9 +36,12 @@ export const notOverNewer: CollectionBeforeOperationHook = async ({ args, collec
   if (live?._status === 'published' && isDeepStrictEqual(plain(sent), live)) { context.savedFrom = null; return args }
 
   const other = !own && newest.savedBy ? await req.payload.findByID({ collection: 'users', id: Number(newest.savedBy), depth: 0, overrideAccess: true, req, disableErrors: true }) : null
-  const when = momentInWords(newest.updatedAt)
+  // Without a colon in the hour: the admin would cut the sentence there (see wholeSentence.ts).
+  const when = momentInWords(newest.updatedAt).replace(':', '.')
   const what = own ? `You changed this on ${when} on another screen` : newest.savedBy ? `${other?.name || 'Somebody else'} changed this on ${when}` : `This was changed on ${when}`
-  throw new APIError(`${what}, after it was opened here. Nothing was saved from this screen. Copy what you have typed, open the page again and put it in there.`, 409, undefined, true)
+  const message = `${what}, after it was opened here. Nothing was saved from this screen. Copy what you have typed, open the page again and put it in there.`
+  // Noted at the name of the screen as well, so that KeepWork.tsx can leave it standing when the message has gone.
+  throw new APIError(message, 409, { errors: [{ path: 'savedFrom', message }] }, true)
 }
 
 /** A person at a screen, not what the site does by itself in somebody's name, such as a plan that is carried out. */

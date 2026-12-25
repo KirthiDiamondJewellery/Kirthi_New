@@ -17,6 +17,7 @@ import { auditChange, auditDelete, auditGlobal } from './hooks/audit'
 import { withoutTheGone, withoutTheGoneInSettings } from './hooks/gone'
 import { noteSaver, notOverNewer, SAVER } from './hooks/olderScreen'
 import { revalidateGlobal, revalidateOnChange, revalidateOnDelete } from './hooks/revalidate'
+import { wholeSentence } from './hooks/wholeSentence'
 import { mailEnquiry } from './jobs/mailEnquiry'
 import { pathOf, PREFIX } from './lib/addresses'
 import { noteOn } from './lib/leadsToNote'
@@ -83,6 +84,7 @@ export default buildConfig({
     Media, Documents, content.Enquiries, content.Redirects, Users, content.AuditLog, content.Problems,
   ].map(withHouseRules),
   globals: [Home, GoldRate, Navigation, SiteSettings, Facts, Announcements, BannedVocabulary, Verification].map(withGlobalRules),
+  hooks: { afterError: [wholeSentence] },
   // Beside every box for a link stands where it leads just now.
   endpoints: [{ path: '/leads-to', method: 'get', handler: async (req) => {
     if (!roleOf(req)) throw new APIError('Please sign in.', 403, undefined, true)

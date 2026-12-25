@@ -38,8 +38,13 @@ export function KeepWork() {
   const [name] = useState(() => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`)
   const [filled, setFilled] = useState(false)
   useEffect(() => { const soon = setTimeout(() => setFilled(true)); return () => clearTimeout(soon) }, [])
-  const { value: sent, setValue } = useField<string>({ path: 'savedFrom' })
+  const { errorMessage, value: sent, setValue } = useField<string>({ path: 'savedFrom' })
   useEffect(() => { if (filled && sent !== name) setValue(name, true) }, [filled, modified, name, sent, setValue])
+
+  // Once a save was refused because another screen was newer, every further one will be. The reason stays until this page is opened again.
+  const [refused, setRefused] = useState('')
+  if (errorMessage && errorMessage !== refused) setRefused(errorMessage)
+  else if (refused && !errorMessage && !modified) setRefused('')
 
   // What has never been on the site is still to be published. The admin counts nothing there, and the window for a plan would
   // begin with “Unpublish”: whoever only sets the day would find nothing on the site when it comes.
@@ -102,7 +107,8 @@ export function KeepWork() {
   const late = useLate(modified && !saving)
   return (
     <>
-      {late ? <p className="kd-unsaved" role="status">{late === 'offline' ? 'No connection. What you typed is saved as soon as it is back. Leave this page open.' : 'The last change is not saved yet. Try “Save Draft”.'}</p> : null}
+      {refused ? <p className="kd-unsaved" role="alert">{refused}</p>
+        : late ? <p className="kd-unsaved" role="status">{late === 'offline' ? 'No connection. What you typed is saved as soon as it is back. Leave this page open.' : 'The last change is not saved yet. Try “Save Draft”.'}</p> : null}
       <ConfirmationModal
         modalSlug={asking} heading="Leave without saving?" body="What you typed last could not be saved. Stay on this page to try again, or to copy it."
         cancelLabel="Stay on this page" confirmLabel="Leave without it" onConfirm={() => go(leaving.current)}
