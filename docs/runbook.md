@@ -12,7 +12,7 @@ Every setting is listed in `.env.example`. Secrets are typed into the host's set
 | `PAYLOAD_SECRET` | Nobody can sign in. A long random value. Changing it signs everybody out. |
 | `NEXT_PUBLIC_SITE_URL` | Addresses in the sitemap, in shared links and in e-mails are wrong. |
 | `BLOB_READ_WRITE_TOKEN` | Photographs cannot be uploaded. |
-| `CRON_SECRET` | Scheduled publishing and the daily gold rate do not run. |
+| `CRON_SECRET` | Scheduled publishing, the daily gold rate and the nightly round do not run. |
 | `SMTP_…` | The site sends no mail. Enquiries are still stored in the admin. |
 | `INDEXNOW_KEY` | Bing hears of changes later. |
 | `BEHIND_CLOUDFLARE` | Right as long as the domain does not run through Cloudflare's proxy. Once it does, set it to `yes`: otherwise all visitors look like a few, and the limit on requests refuses real ones. Take it away when the proxy is switched off, because then anybody could invent an address. |
@@ -68,6 +68,8 @@ It never changes what that person may do.
 - **`/health`** answers 200 when the site can do its work and 503 when it cannot: the database does not answer, the host has made no timed call for a day or never made one, or something that was planned has waited for an hour past its time. Let a service outside look at it every five minutes and tell a person. The host cannot report that it is down itself.
 - **The first screen of the admin** shows the owner the faults the site noted, how often each came and on which page, without anything a visitor typed. The last figure of a fault's kind is the number to look for in the host's log. It also shows plans that did not happen and requests whose mail did not go out.
 - **The database is gone:** pages that were built stay. All others say that the fault is ours and give the numbers of the boutiques. A request that cannot be stored is not thanked for. When the database is back the site recovers without a restart.
+- **A photograph that must not be seen any more** is taken off in the admin (**Take it off the site**). The site then tells the host to throw away the sizes it has made of it. If the first screen of the admin says that this did not work, remove them by hand: in the host's project open **CDN**, then **Caches**, press **Purge**, choose **Delete** and **Source Image**, and enter the address `/api/media/file/` with the file's name as the admin shows it (a space is written `%20`). After the first deployment, try once whether it works: open a photograph on a page, copy the address of the picture (it begins with `/_next/image`), take it off, and open that address again. It must not show anything.
+- Every night, ten minutes past midnight in India, the host calls `/housekeeping`. All pages are made new, so that nothing that follows the calendar stays behind on a page that is seldom opened, and photographs whose right has ended are forgotten.
 - Nothing is saved without its line in the audit log. When the log cannot be written, the person is told that nothing was saved.
 
 ## Back to the version before

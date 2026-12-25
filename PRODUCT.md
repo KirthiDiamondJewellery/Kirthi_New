@@ -2,7 +2,7 @@
 
 <!-- impeccable:product-schema 1 -->
 
-Written from the owner's build brief of 2026-12-02 and his decisions in chat, without a separate interview, because the brief states it is the spec. Items the owner has not yet confirmed are marked "Open".
+Written from the owner's build brief of 2026-12-02 and their decisions in chat, without a separate interview, because the brief states it is the spec. Items the owner has not yet confirmed are marked "Open".
 
 ## Platform
 
@@ -27,7 +27,7 @@ The website of Kirthi Diamond Jewellery, a designer-led bespoke diamond house wi
 2. Sell pieces online through the Boutique, with payment by Razorpay.
 3. Be found and quoted, by search engines and by AI answer engines, for diamond, bridal and bespoke jewellery questions in Kerala.
 
-Success: a visitor on a mid-range phone sees a fast, calm, distinctive site; the owner can change any word or picture from his phone; one command says whether the site is fit to ship.
+Success: a visitor on a mid-range phone sees a fast, calm, distinctive site; the owner can change any word or picture from a phone; one command says whether the site is fit to ship.
 
 ## Positioning
 
