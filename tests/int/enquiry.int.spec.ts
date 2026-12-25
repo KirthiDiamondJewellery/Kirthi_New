@@ -94,16 +94,14 @@ describe('nobody is thanked for a request that is not stored', () => {
     expect(all[30].body.errors!.form).toContain('+91 98470 86990')
   })
   it('a sender cannot pretend to be somebody new each time', async () => {
-    // Anybody can write this line into a request. It counts only when the house says that Cloudflare stands in front.
+    // Anybody can write this line into a request. It counts only when the request comes through Cloudflare.
     for (let i = 0; i < 6; i++) await send({ ...person, name: `Invented ${i}`, t: minutes(1) }, '10.2.2.2', { 'cf-connecting-ip': `10.3.3.${i}` })
     // One household has a whole range of the new addresses to itself.
     for (let i = 0; i < 6; i++) await send({ ...person, name: `Range ${i}`, t: minutes(1) }, `2001:db8:1:2:${i}::${i}`)
     const marked = (await stored()).filter((d) => d.doubt).map((d) => d.name)
     expect(marked).toEqual(['Invented 5', 'Range 5'])
-    vi.stubEnv('BEHIND_CLOUDFLARE', 'yes')
-    for (let i = 0; i < 3; i++) await send({ ...person, name: `Through Cloudflare ${i}`, t: minutes(1) }, '10.2.2.2', { 'cf-connecting-ip': `10.4.4.${i}` })
-    vi.unstubAllEnvs()
-    expect((await stored()).filter((d) => d.name.startsWith('Through') && !d.doubt)).toHaveLength(3)
+    for (let i = 0; i < 8; i++) await send({ ...person, name: `Through Cloudflare ${i}`, t: minutes(1) }, i % 2 ? '104.23.9.9' : '2606:4700:3035::1', { 'cf-connecting-ip': `10.4.4.${i}` })
+    expect((await stored()).filter((d) => d.name.startsWith('Through') && !d.doubt)).toHaveLength(8)
   })
   it('a time stamp from weeks ago is stored with a remark', async () => {
     await send({ ...person, t: minutes(60 * 24 * 9) })

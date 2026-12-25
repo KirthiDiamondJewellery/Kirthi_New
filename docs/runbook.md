@@ -15,7 +15,6 @@ Every setting is listed in `.env.example`. Secrets are typed into the host's set
 | `CRON_SECRET` | Scheduled publishing, the daily gold rate and the nightly round do not run. |
 | `SMTP_…` | The site sends no mail. Enquiries are still stored in the admin. |
 | `INDEXNOW_KEY` | Bing hears of changes later. |
-| `BEHIND_CLOUDFLARE` | Right as long as the domain does not run through Cloudflare's proxy. Once it does, set it to `yes`: otherwise all visitors look like a few, and the limit on requests refuses real ones. Take it away when the proxy is switched off, because then anybody could invent an address. |
 | `DATABASE_POOL_MAX` | Five connections for each running copy of the site. Lower it when the database says it has too many. |
 
 The live site refuses to be deployed without the first five, and names every one that is missing. `vercel.json` tells the host which command to run (`pnpm build:deploy`); do not type another build command into the host's settings.

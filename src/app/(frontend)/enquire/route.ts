@@ -1,11 +1,10 @@
-import { createHash } from 'node:crypto'
 import { NextResponse, after, type NextRequest } from 'next/server'
 import type { Payload, Where } from 'payload'
 import { fault } from '@/jobs/mailEnquiry'
 import { cms } from '@/lib/cms'
 import { doubtAbout, signTime, validateEnquiry, type EnquiryInput } from '@/lib/enquiry'
 import { noteLostRequest } from '@/lib/failed'
-import { visitorLine } from '@/lib/visitor'
+import { senderOf, tooMany } from '@/lib/visitor'
 
 export const dynamic = 'force-dynamic'
 const secret = () => process.env.PAYLOAD_SECRET || 'dev'
@@ -57,7 +56,8 @@ export async function POST(request: NextRequest) {
     const same = await payload.count({ collection: 'enquiries', where: { and: [{ phone: { equals: data.phone } }, { name: { equals: data.name } }, { createdAt: ago(HOUR / 6) }, data.message ? { message: { equals: data.message } } : { message: { exists: false } }, data.context ? { context: { equals: data.context } } : { context: { exists: false } }] } })
     if (same.totalDocs) return thanks()
 
-    const sender = createHash('sha256').update(`${secret()}:${visitorLine(request.headers)}`).digest('hex').slice(0, 32)
+    const sender = senderOf(request.headers, secret()), crowd = await tooMany(payload, sender)
+    if (crowd) return reply(429, { ok: false, errors: { form: `${crowd[1]} ${await numbersToCall(payload)}` } }, `error=${crowd[0]}`)
     const recent = (await payload.count({ collection: 'enquiries', where: { and: [{ sender: { equals: sender } }, { createdAt: ago(HOUR) }] } })).totalDocs
     const flood = recent >= PER_HOUR.refused || (doubt && (await payload.count({ collection: 'enquiries', where: { and: [{ doubt: { exists: true } }, { createdAt: ago(24 * HOUR) }] } })).totalDocs >= DOUBTFUL_PER_DAY)
     if (flood) return reply(429, { ok: false, errors: { form: `Too many requests have come from this connection. ${await numbersToCall(payload)}` } }, 'error=many')
