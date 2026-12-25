@@ -17,6 +17,8 @@ try {
   console.log(`${made ? 'The owner’s account has been made.' : 'The account is known.'} This link sets its password. It works once, for a day:\n${link}`)
   process.exit(0)
 } catch (e) {
-  console.error((e as Error).message)
+  // A database gives its reason in the cause, behind the question that failed.
+  const { message, cause } = e as Error & { cause?: Error }
+  console.error(cause?.message ?? message)
   process.exit(1)
 }

@@ -8,7 +8,7 @@ import 'dotenv/config'
 import { spawnSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import pg from 'pg'
-import { notReady, worthKnowing } from '../src/lib/deployment'
+import { notReached, notReady, worthKnowing } from '../src/lib/deployment'
 import { markAsLive, refusal, whose } from '../src/lib/liveDatabase'
 import { lookAtStore } from '../src/lib/liveStore'
 
@@ -25,7 +25,7 @@ async function ask<T>(fn: (c: pg.Client) => Promise<T>): Promise<T> {
 }
 
 async function main() {
-  const { empty, owner } = await ask(whose).catch((e: Error) => stop(`The database cannot be reached: ${e.message}${/certificate/.test(e.message) ? '. In DATABASE_URL, write ?sslmode=require&uselibpqcompat=true behind the address.' : ''}`))
+  const { empty, owner } = await ask(whose).catch((e: Error) => stop(notReached(e)))
   const why = refusal({ stage, owner, empty, isNew: process.env.NEW_DATABASE === 'yes' })
   if (why) stop(why)
   const token = process.env.BLOB_READ_WRITE_TOKEN, store = token ? await lookAtStore(stage, token) : {}

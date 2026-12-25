@@ -33,6 +33,8 @@ const paper = async (n: string, kind: string) => (await make('documents', { titl
 const text = (...children: object[]) => ({ root: { type: 'root', format: '', indent: 0, version: 1, direction: null, children } })
 const upload = (value: number) => ({ type: 'upload', version: 3, format: '', id: `u${value}`, fields: null, relationTo: 'media', value })
 const said = (words: string) => ({ type: 'paragraph', version: 1, format: '', indent: 0, direction: null, textFormat: 0, children: [{ type: 'text', version: 1, text: words, format: 0, style: '', mode: 'normal', detail: 0 }] })
+/** Deletes an entry as the admin does it: into the trash, where the site has one. */
+const throwAway = async (collection: 'bridal-stories' | 'testimonials' | 'people', id: number) => ((await config).collections.find((c) => c.slug === collection)?.trash ? payload.update({ collection, id, data: { deletedAt: new Date().toISOString() } as never }) : payload.delete({ collection, id }))
 /** Words that stand only where a visitor never sees them. */
 const PRIVATE = 'anita|900000000|colleague@|SECRET'
 
@@ -66,6 +68,10 @@ beforeAll(async () => {
   await make('bridal-stories', { title: 'Anita', brideName: 'Anita', hero: await picture('anita'), consent: { document: await paper('anita', 'Consent'), notes: 'Anita' }, _status: 'draft' }, { draft: true })
   await make('case-studies', { title: 'A ring for Anita', finished: [{ item: await picture('anita-ring') }], _status: 'draft' }, { draft: true })
   await make('testimonials', { kind: 'testimonial', source: 'Anita', text: 'Not agreed yet.' })
+  // What the house showed once, and has deleted.
+  await throwAway('bridal-stories', (await make('bridal-stories', { title: 'Anita and her sister', consent: agreed, _status: 'published' })).id)
+  await throwAway('testimonials', (await make('testimonials', { kind: 'testimonial', source: 'Anita', text: 'Agreed once.', consentConfirmed: true })).id)
+  await throwAway('people', (await make('people', { name: 'Anita, who has left', role: 'Setter' })).id)
   await paper('anita-old-ring', 'Certificate')
   await picture('anita-at-home', { alt: 'Anita at home' })
   const request = await make('enquiries', { name: 'Anita Test', phone: '+919000000001', message: 'For Anita', boutique: boutique.id, assignedTo: user.id, notes: 'SECRET' })
@@ -109,7 +115,8 @@ describe('pnpm clean:copy', () => {
     // Every table is as it was in the live database, apart from those that held somebody.
     const now = await tables(copyUrl, (t) => `SELECT md5(string_agg(${t}::text, '|' ORDER BY ${t}::text)) FROM ${t}`), live = await tables(url, (t) => `SELECT md5(string_agg(${t}::text, '|' ORDER BY ${t}::text)) FROM ${t}`)
     const changed = now.filter((r, i) => r.answer !== live[i].answer).map((r) => r.t)
-    expect(changed).toEqual(['_boutiques_v', '_bridal_stories_v', '_bridal_stories_v_version_gallery', '_case_studies_v', '_case_studies_v_version_finished', 'audit_log', 'boutiques', 'bridal_stories', 'bridal_stories_gallery', 'case_studies', 'case_studies_finished',
+    // Among the people of the house only somebody in the trash goes, where there is one.
+    expect(changed.filter((t) => t !== 'people')).toEqual(['_boutiques_v', '_bridal_stories_v', '_bridal_stories_v_version_gallery', '_case_studies_v', '_case_studies_v_version_finished', 'audit_log', 'boutiques', 'bridal_stories', 'bridal_stories_gallery', 'case_studies', 'case_studies_finished',
       'documents', 'enquiries', 'media', 'media_texts', 'payload_jobs', 'payload_kv', 'payload_preferences', 'payload_preferences_rels', 'problems', 'testimonials', 'users', 'users_sessions'])
     const left = await on(copyUrl, async (c) => ({
       pictures: (await c.query('SELECT filename FROM media ORDER BY filename')).rows.map((r) => r.filename),

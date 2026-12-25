@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { notReady, worthKnowing } from '@/lib/deployment'
+import { notReached, notReady, worthKnowing } from '@/lib/deployment'
 
 const node = { running: '22.30.1', pinned: '22.23.5\n' }
 const live = { VERCEL_ENV: 'production', DATABASE_URL: 'postgres://house:word@db.example.com:6543/postgres?sslmode=require&uselibpqcompat=true', PAYLOAD_SECRET: 'x'.repeat(32), NEXT_PUBLIC_SITE_URL: 'https://kirthidiamonds.com', CRON_SECRET: 'y'.repeat(16), BLOB_READ_WRITE_TOKEN: 'z' }
@@ -11,6 +11,11 @@ describe('a deployment', () => {
   it('goes ahead when everything is there, on any smaller version of the same Node', () => { expect(notReady(live, node)).toEqual([]) })
   it('names everything the live site lacks, at once', () => {
     expect(named({ VERCEL_ENV: 'production' })).toEqual(['DATABASE_URL', 'PAYLOAD_SECRET', 'NEXT_PUBLIC_SITE_URL', 'CRON_SECRET', 'BLOB_READ_WRITE_TOKEN'])
+  })
+  it('says what to do with the address the host has made, which has another name than the site reads', () => {
+    const [gap] = notReady({ ...live, DATABASE_URL: undefined, POSTGRES_URL: 'postgres://house:word@db.example.com:6543/postgres' }, node)
+    expect(gap).toMatch(/^DATABASE_URL is not set.*POSTGRES_URL.*Copy its value into a setting called DATABASE_URL/)
+    expect(gap).not.toMatch(/word|db\.example/)
   })
   it('asks a preview only for what it cannot do without', () => { expect(named({ VERCEL_ENV: 'preview' })).toEqual(['DATABASE_URL', 'PAYLOAD_SECRET']) })
   it('stops on another Node, which has already left this house with an empty page once', () => { expect(notReady(live, { ...node, running: '24.1.0' })).toEqual([expect.stringMatching(/Node 24\.1\.0.*Choose 22\.x/)]) })
@@ -27,6 +32,10 @@ describe('a deployment', () => {
     for (const end of ['?sslmode=require', '?sslmode=no-verify', '?sslmode=verify-full&sslrootcert=ca.crt', '?ssl=true']) expect(at(`postgres://a:b@db.example.com:5432/x${end}`), end).toEqual([])
     expect(at('postgres://a:b@127.0.0.1:5432/x')).toEqual([])
     expect(at('db.example.com')).toEqual(['DATABASE_URL'])
+  })
+  it('says how the address has to end when the database signs for itself', () => {
+    expect(notReached(new Error('self-signed certificate in certificate chain'))).toBe('The database cannot be reached: self-signed certificate in certificate chain. Write ?sslmode=require&uselibpqcompat=true behind its address.')
+    expect(notReached(new Error('timeout expired'))).toBe('The database cannot be reached: timeout expired')
   })
   it('says what will be missing without stopping for it', () => {
     expect(worthKnowing(live)).toHaveLength(2)
@@ -46,13 +55,14 @@ describe('what the host is told', () => {
   })
 })
 
+const listed = [...readFileSync('.env.example', 'utf8').matchAll(/^#? ?([A-Z][A-Z_0-9]+)=/gm)].map((m) => m[1])
+
 describe('.env.example', () => {
   it('lists every setting the code reads, and no other', () => {
     const files = ['src', 'scripts'].flatMap((d) => (readdirSync(d, { recursive: true }) as string[]).filter((f) => /\.(ts|tsx|mts)$/.test(f)).map((f) => path.join(d, f))).concat('next.config.ts', 'vitest.setup.ts')
     // Set by the machine, the host or the tools themselves; nobody types them.
-    const given = /^(CI|NODE_ENV|NEXT_RUNTIME|NEXT_PHASE|GITHUB_STEP_SUMMARY|HOUSE_NUMBERS|VERCEL(_\w+)?)$/
+    const given = /^(CI|NODE_ENV|NEXT_RUNTIME|NEXT_PHASE|GITHUB_STEP_SUMMARY|HOUSE_NUMBERS|POSTGRES_URL|VERCEL(_\w+)?)$/
     const read = new Set(files.flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/(?:process\.env|settings|env)\.([A-Z][A-Z_0-9]+)\b/g)].map((m) => m[1])).filter((n) => !given.test(n)))
-    const listed = [...readFileSync('.env.example', 'utf8').matchAll(/^#? ?([A-Z][A-Z_0-9]+)=/gm)].map((m) => m[1])
-    expect(listed.sort()).toEqual([...read].sort())
+    expect([...listed].sort()).toEqual([...read].sort())
   })
 })

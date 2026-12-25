@@ -10,6 +10,7 @@ import { mkdir, readdir, rename, stat, utimes, writeFile } from 'node:fs/promise
 import path from 'node:path'
 import { BlobNotFoundError, head, list, put } from '@vercel/blob'
 import pg from 'pg'
+import { notReached } from '../src/lib/deployment'
 
 const [verb, given] = process.argv.slice(2), token = process.env.BLOB_READ_WRITE_TOKEN
 const failed: string[] = []
@@ -54,7 +55,7 @@ const filesOf = (e: Entry) => ['', ...Object.keys(e).flatMap((k) => k.match(/^(s
 
 async function bring(folder: string) {
   const db = new pg.Client({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 15_000 })
-  await db.connect()
+  await db.connect().catch((e: Error) => { throw new Error(notReached(e)) })
   let brought = 0, already = 0
   const missing: string[] = []
   try {

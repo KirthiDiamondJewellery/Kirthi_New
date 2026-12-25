@@ -9,6 +9,9 @@ const isAddress = (v?: string) => { try { const u = new URL(v ?? ''); return u.p
 /** Over a network the database is spoken to in code. The words are those of its address, which pg_dump reads as well. */
 const isEncrypted = (url: string) => { try { const q = new URL(url).searchParams; return /^(require|no-verify|verify-ca|verify-full)$/.test(q.get('sslmode') ?? '') || /^(true|1)$/.test(q.get('ssl') ?? '') } catch { return false } }
 
+/** Why a database could not be opened. Most hosts of databases sign for themselves, and then the ending of the address decides. */
+export const notReached = (e: Error) => `The database cannot be reached: ${e.message}${/certificate/.test(e.message) ? '. Write ?sslmode=require&uselibpqcompat=true behind its address.' : ''}`
+
 /**
  * What is not ready for a deployment, in words for the person who makes it. Everything is said at once: nobody should
  * have to deploy five times to learn of five gaps. The live site asks for more than a preview, because there each of
@@ -18,7 +21,7 @@ export function notReady(settings: Settings, node: { running: string; pinned: st
   const out: string[] = []
   const live = settings.VERCEL_ENV === 'production'
   if (main(node.running) !== main(node.pinned)) out.push(`This runs on Node ${node.running}, and the site is made for Node ${main(node.pinned)}. Choose ${main(node.pinned)}.x in the host’s settings.`)
-  if (!settings.DATABASE_URL) out.push('DATABASE_URL is not set. Nothing works without a database.')
+  if (!settings.DATABASE_URL) out.push(`DATABASE_URL is not set. Nothing works without a database.${settings.POSTGRES_URL ? ' The host has set POSTGRES_URL, a name that the site does not read. Copy its value into a setting called DATABASE_URL.' : ''}`)
   else if (!isLocalDatabase(settings.DATABASE_URL) && !isEncrypted(settings.DATABASE_URL)) out.push('DATABASE_URL does not ask for an encrypted connection, so names and telephone numbers would be readable on their way to the database. Write ?sslmode=require&uselibpqcompat=true behind the address.')
   if ((settings.PAYLOAD_SECRET ?? '').length < 32) out.push('PAYLOAD_SECRET is missing or shorter than 32 characters. It protects every sign-in, so it has to be long and random.')
   if ((live || settings.NEXT_PUBLIC_SITE_URL) && !isAddress(settings.NEXT_PUBLIC_SITE_URL)) out.push(`NEXT_PUBLIC_SITE_URL has to be the address of the site and nothing more: with https, in small letters, without www and without a slash at the end, such as https://kirthidiamonds.com. It is ${settings.NEXT_PUBLIC_SITE_URL ? `“${settings.NEXT_PUBLIC_SITE_URL}”` : 'not set'}. The sitemap, shared links and e-mails are made from it.`)

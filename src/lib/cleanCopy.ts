@@ -56,6 +56,13 @@ export async function cleanCopy(db: Db, config: SanitizedConfig): Promise<{ refu
   await db.query('BEGIN')
   try {
     for (const slug of EMPTIED) n[slug] = await take(table(slug))
+    // The house has deleted what lies in the trash. The database only keeps it for a while.
+    n.trash = 0
+    for (const { slug, trash, versions } of config.collections) if (trash) {
+      const now = table(slug), gone = 'deleted_at IS NOT NULL'
+      if (versions) await take(`_${now}_v`, `parent_id IN (SELECT id FROM ${now} WHERE ${gone})`)
+      n.trash += await take(now, gone)
+    }
     for (const slug of TOLD) {
       const now = table(slug), before = `_${now}_v`
       n[slug] = await take(now, `_status IS DISTINCT FROM 'published'`)
@@ -83,7 +90,8 @@ export async function cleanCopy(db: Db, config: SanitizedConfig): Promise<{ refu
     throw e
   }
   return { taken: [
-    ...counted(n.enquiries, 'request'), ...counted(n['bridal-stories'] + n['case-studies'], 'story or commission that is not published', 'stories and commissions that are not published'),
+    ...counted(n.enquiries, 'request'), ...counted(n.trash, 'entry that lay in the trash', 'entries that lay in the trash'),
+    ...counted(n['bridal-stories'] + n['case-studies'], 'story or commission that is not published', 'stories and commissions that are not published'),
     ...counted(n.testimonials, 'testimonial without consent', 'testimonials without consent'), ...counted(n.documents, 'paper'), ...counted(n.media, 'photograph or film that nothing shows now', 'photographs and films that nothing shows now'),
     ...counted(n.users, 'account'), ...counted(n['audit-log'], 'line in the record of changes', 'lines in the record of changes'),
   ] }
