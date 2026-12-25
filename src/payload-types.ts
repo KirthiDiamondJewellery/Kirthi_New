@@ -10653,6 +10653,9 @@ export interface SiteSetting {
     | null;
   defaultTitle?: string | null;
   defaultDescription?: string | null;
+  /**
+   * A photograph. It stands behind the name of the house on the card that people see when a page without a picture of its own is shared.
+   */
   defaultImage?: (number | null) | Media;
   /**
    * ChatGPT, Claude, Perplexity, Meta AI and others. Turning this off asks their readers to stay away, though ChatGPT and Perplexity may still open a page when a person asks for it. Google, Bing, Copilot and Siri read the site as ordinary search engines do and are not affected.

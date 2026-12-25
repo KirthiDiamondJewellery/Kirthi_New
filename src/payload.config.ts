@@ -20,7 +20,7 @@ import { pathOf, PREFIX } from './lib/addresses'
 import { LIMITS, MB } from './lib/fileKinds'
 import { keepTrack } from './lib/leftovers'
 import { isLocalDatabase } from './lib/liveDatabase'
-import { limitUploads } from './lib/storage'
+import { fileAddress, limitUploads } from './lib/storage'
 import { isTimedCall } from './lib/timedCall'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -101,10 +101,10 @@ export default buildConfig({
   ...(process.env.SMTP_HOST ? { email: nodemailerAdapter({ skipVerify: true, defaultFromAddress: process.env.SMTP_FROM || 'website@kirthidiamonds.com', defaultFromName: 'Kirthi Diamond Jewellery website',
     transportOptions: { host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT || 587), auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }, connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 20_000 } }) } : {}),
   plugins: [
-    vercelBlobStorage({ ...storage, collections: { media: true } }),
+    vercelBlobStorage({ ...storage, collections: { media: { generateFileURL: fileAddress } } }),
     limitUploads('media'),
     // Certificates and consent forms are kept under names that nobody can guess.
-    vercelBlobStorage({ ...storage, collections: { documents: true }, addRandomSuffix: true }),
+    vercelBlobStorage({ ...storage, collections: { documents: { generateFileURL: fileAddress } }, addRandomSuffix: true }),
     limitUploads('papers'),
     keepTrack,
   ],

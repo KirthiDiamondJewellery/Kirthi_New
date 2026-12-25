@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
+import { stillOf } from '@/components/Media'
 import { journalTitle, settings, SITE_URL } from './cms'
-import { absoluteUrl, clip, oneLine, safeCanonical } from './text'
+import { sized } from './pictures'
+import { clip, oneLine, safeCanonical } from './text'
 
 /** Search engines may show full snippets and large image and film previews. */
 export const OPEN = { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1, 'max-video-preview': -1, googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1, 'max-video-preview': -1 } } as const
@@ -18,8 +20,9 @@ export async function pageMeta(path: string, fallback: Fallback, seo?: Seo): Pro
   const self = SITE_URL + (path === '/' ? '' : path)
   // A canonical is honoured only when it stays on this site.
   const url = safeCanonical(SITE_URL, seo?.canonical) ?? self
-  const own = seo?.image && typeof seo.image === 'object' && 'url' in seo.image && (seo.image as { url?: string }).url ? { url: (seo.image as { url: string }).url, alt: (seo.image as { alt?: string }).alt ?? title } : fallback.image
-  const image = own ? { url: absoluteUrl(SITE_URL, own.url), alt: own.alt } : SHARE
+  const chosen = stillOf(seo?.image), own = chosen?.url ? { url: chosen.url, alt: chosen.alt ?? title } : fallback.image
+  // WhatsApp leaves out a picture that is heavier than 600 KB, and the stored one can be. This is the copy that the pages show.
+  const image = own ? { url: SITE_URL + sized(own.url, 1200), alt: own.alt } : SHARE
   return {
     title, description, alternates: { canonical: url, types: { 'application/rss+xml': [{ url: '/journal/feed.xml', title: `${journal}. ${s.name}` }] } }, robots: seo?.noindex ? { index: false, follow: true } : OPEN,
     openGraph: fallback.type === 'article'

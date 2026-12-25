@@ -50,6 +50,7 @@ const faults = (site: string, secret: string): [string, Fault[]][] => [
     { what: 'a summary for assistants that forgets a page', at: '/llms.txt', says: /llms\.txt does not list \/contact/, change: swap(/^.*\/contact\).*$/m, '') },
     { what: 'a Journal feed that is down', at: '/journal/feed.xml', says: /feed is missing/, change: answer(500) },
     { what: 'a sharing image of the wrong size', at: '/share.png', says: /sharing image is 1×1/, change: (a) => { a.body = PIXEL } },
+    { what: 'a sharing image too heavy for a message', at: '/share.png', says: /is shared with a picture of \d+ KB, and WhatsApp takes 600/, change: (a) => { a.body = Buffer.concat([a.body, randomBytes(700_000)]) } },
     { what: 'an icon that is gone', at: '/icon-192.png', says: /\/icon-192\.png is missing/, change: answer(404) },
     { what: 'a house without its founding year', at: ANY, says: /no founding date/, change: swap(/"foundingDate":"[^"]*",?/, '') },
   ]],

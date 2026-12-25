@@ -9,6 +9,8 @@ import { remember, sentIn, type Shelf, takeOut } from './leftovers'
 export const folder = (name: string) => (process.env.FILES_DIR ? `${process.env.FILES_DIR}/${name}` : name)
 
 const DOOR = '/file/:filename'
+/** The storage plugin would hang the folder in storage behind this address, after a question mark. The image service takes none such, so no page would show the photograph. The name alone finds the file. */
+export const fileAddress = ({ collection, filename }: { collection: { slug: string }; filename: string }) => `${(process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/$/, '')}/api/${collection.slug}/file/${encodeURIComponent(filename)}`
 /** Payload's own way of handing out a file, from a folder or from storage. It stands behind the door below. */
 const give = (req: PayloadRequest) => (req.payload.collections[req.routeParams!.collection as Shelf].config.endpoints || []).filter((e) => e.path === DOOR && e.method === 'get').at(-1)!.handler(req)
 /**
@@ -50,11 +52,12 @@ export async function storedFile(req: PayloadRequest, collection: Shelf, filenam
 
 /**
  * Storage writes the name of a file into its answer, where only Latin letters can stand: with others it answers nothing at
- * all. So those stay, with figures and spaces, and a name that has none becomes the kind of thing it is.
+ * all. So those stay, with figures and spaces, and a name that has none becomes the kind of thing it is. A name that ends
+ * as those of the smaller sizes do ("ring-320x400") is changed, so that it is never taken for the smaller size of another.
  */
 export function plainName(name: string, kind: string) {
   const dot = name.lastIndexOf('.'), stem = dot > 0 ? name.slice(0, dot) : name
-  const plain = stem.normalize('NFKD').replace(/[\u0300-\u036f'‘’"“”]/g, '').replace(/[^A-Za-z0-9._()-]+/g, ' ').trim()
+  const plain = stem.normalize('NFKD').replace(/[\u0300-\u036f'‘’"“”]/g, '').replace(/[^A-Za-z0-9._()-]+/g, ' ').replace(/-(\d+x\d+)$/, ' $1').trim()
   return (/[A-Za-z0-9]/.test(plain) ? plain : kind) + (dot > 0 ? name.slice(dot).replace(/[^.A-Za-z0-9]/g, '') : '')
 }
 

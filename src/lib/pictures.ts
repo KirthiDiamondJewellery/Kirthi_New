@@ -4,6 +4,8 @@ import { mayBeShown, type MediaLike } from './mediaRules'
 const SITE = (process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/$/, '')
 /** The address under which a page asks the image service for a photograph. */
 export const sourceOf = (url: string) => (SITE && url.startsWith(SITE + '/') ? url.slice(SITE.length) : url)
+/** The image service makes each width on first request, in AVIF or WebP as the browser prefers and as JPEG for whoever asks for neither, and keeps it. */
+export const sized = (url: string, w: number) => `/_next/image?url=${encodeURIComponent(sourceOf(url))}&w=${w}&q=75`
 
 type Purge = { dangerouslyDeleteBySrcImage: (source: string[]) => Promise<void> }
 /** What the host offers a running function. Its own package for this, @vercel/functions, reads the same place and brings 17 others with it. */
@@ -17,7 +19,7 @@ async function emptyOwn() {
 }
 
 /**
- * Whoever makes the smaller sizes of a photograph keeps them, the host for up to a month, and hands them to anybody with
+ * Whoever makes the smaller sizes of a photograph keeps them, the host for four hours, and hands them to anybody with
  * the address, also when the page no longer shows it. This takes those copies away, once the change is stored: a moment
  * earlier a visitor could still have the photograph fetched anew.
  */

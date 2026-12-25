@@ -214,6 +214,12 @@ export async function templateChecks(base: string, admin: { email: string; passw
         if (!img) fail('Product data has no image address'); else { const r = await fetch(img.replace(/^https?:\/\/[^/]+/, base)); if (!r.ok) fail(`The Product image address does not load (${r.status})`); if (/noindex/.test(r.headers.get('x-robots-tag') ?? '')) fail('Product images are marked noindex, so image search cannot keep them') }
         const og = await page.locator('meta[property="og:image"]').getAttribute('content')
         if (!og || og.endsWith('/share.png')) fail('The piece is shared with the generic image instead of its own photograph')
+        else {
+          // Whoever draws the message asks for no modern format, and WhatsApp takes no more than 600 KB.
+          const r = await fetch(og.replace(/^https?:\/\/[^/]+/, base), { headers: { accept: '*/*' } }), bytes = Buffer.from(await r.arrayBuffer()), { format, width } = r.ok ? await sharp(bytes).metadata() : {}
+          if (format !== 'jpeg' || width !== 1200 || bytes.length > 600 * 1024) fail(`The piece is shared with a picture of ${Math.round(bytes.length / 1024)} KB, ${width} wide, ${format} (${r.status})`)
+          else note(`The piece is shared with its photograph as a JPEG of ${Math.round(bytes.length / 1024)} KB, 1200 wide.`)
+        }
       }
       if (/"offers"/.test(f.ld)) fail(`@${width}: a piece sold by enquiry emits an offer`)
 

@@ -1,5 +1,5 @@
 import { preload } from 'react-dom'
-import { sourceOf } from '@/lib/pictures'
+import { sized } from '@/lib/pictures'
 import type { Media as MediaDoc } from '@/payload-types'
 
 type Size = { url?: string | null; width?: number | null; height?: number | null }
@@ -13,8 +13,6 @@ export const firstStill = (items: { item?: unknown }[] | null | undefined) => (i
 /** The proportions of a photograph. A film has those of its poster frame, which is a real frame of it. */
 export const shapeOf = (m: unknown): Size | null => stillOf(m) ?? (isFilm(asMedia(m)) ? { width: 16, height: 9 } : null)
 
-/** The image service makes each width on first request, in AVIF or WebP as the browser prefers, and keeps it. */
-const sized = (url: string, w: number) => `/_next/image?url=${encodeURIComponent(sourceOf(url))}&w=${w}&q=75`
 const srcset = (m: MediaDoc) => WIDTHS.filter((w, i) => i === 0 || !m.width || w <= m.width * 1.5).map((w) => `${sized(m.url!, w)} ${w}w`).join(', ')
 
 /**

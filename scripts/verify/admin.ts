@@ -114,6 +114,9 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
       if (!String(own.takenOn).startsWith('2026-03-05')) fail(`A day typed as 05/03/2026 was kept as ${own.takenOn}`)
       if (!(own.height > own.width) || own.mimeType !== 'image/webp') fail(`The photograph was kept as ${own.width} × ${own.height}, ${own.mimeType}, and not upright in the format of the site`)
       if (!own.readyToPublish) fail('A photograph with all its details is not ready to appear')
+      // A page shows it through the image service, which refuses an address that is not exactly as it expects.
+      const at = new URL(own.url, base), drawn = await fetch(`${base}/_next/image?url=${encodeURIComponent(at.pathname + at.search)}&w=640&q=75`)
+      if (!drawn.ok) fail(`A photograph from the upload screen cannot be shown on a page: the image service answers ${drawn.status} for ${at.pathname}${at.search}`)
       if (stored) {
         const left = [...stored.keys()].filter((name) => name.includes('IMG'))
         if (!left.length) fail('The photograph did not reach the storage')

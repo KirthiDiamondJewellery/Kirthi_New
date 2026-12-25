@@ -5,9 +5,11 @@ import sharp from 'sharp'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Dashboard } from '@/components/admin/Dashboard'
+import { hasLocalMatch } from 'next/dist/shared/lib/match-local-pattern'
 import { type Send, sending } from '@/lib/fileKinds'
 import { permissionIn, storageStandIn } from '../storageStandIn'
 
+vi.mock('next/headers', () => ({ draftMode: async () => ({ isEnabled: false }), headers: async () => new Headers() }))
 /** What the site puts off until its answer is given. Outside Next.js nothing can be put off, unless a test collects it here. */
 const later: { work: (() => Promise<void>)[] | null } = { work: null }
 vi.mock('next/server', async (original) => ({ ...(await original<object>()), after: (w: () => Promise<void>) => { if (!later.work) throw new Error('outside a request'); later.work.push(w) } }))
@@ -39,6 +41,7 @@ async function upload(collection: keyof typeof route, name: string, type: string
   return { status: r.status, body: (await r.json()) as { doc?: { id: number; filename: string; url: string; sizes?: Record<string, { filename?: string }> }; errors?: { message: string }[] } }
 }
 const kept = () => [...store.files.keys()].map((k) => k.replace(/^([0-9a-f]{8}-[0-9a-f-]{27}\/)+/, '<key>/')).sort()
+const remove = async (c: string, ...docs: ({ id: number } | undefined)[]) => { for (const d of docs) if (d) await call(`/api/${c}/${d.id}`, { method: 'DELETE', headers: editor }) }
 afterEach(() => { store.files.clear(); for (const k of ['put', 'delete', 'get'] as const) delete store.busy[k] })
 
 beforeAll(async () => {
@@ -64,6 +67,10 @@ describe('a photograph sent straight to storage', () => {
     const seen = await call('/api/media/file/ring%20one.webp')
     expect([seen.status, seen.headers.get('content-type')]).toEqual([200, 'image/webp'])
     expect((await sharp(Buffer.from(await seen.arrayBuffer())).metadata()).width).toBe(900)
+    // A page asks the image service for it, which takes no address with a question mark.
+    const { images } = (await import('../../next.config')).default, { sourceOf } = await import('@/lib/pictures')
+    expect(sourceOf(doc.url)).toBe('/api/media/file/ring%20one.webp')
+    expect(hasLocalMatch(images!.localPatterns, sourceOf(doc.url))).toBe(true)
 
     expect((await upload('media', 'ring two.jpg', 'image/jpeg', await photograph(600, 700, 200), {}, editor, doc.id)).body.errors).toBeUndefined()
     expect(kept().filter((k) => !k.startsWith('<key>/ring two'))).toEqual([])
@@ -131,6 +138,11 @@ describe('the address of a file in storage', () => {
     delete store.busy.get
     expect(await asked(doc.filename)).toBe(`404 ${nobody}`)
     for (const d of [doc, hidden]) await call(`/api/media/${d.id}`, { method: 'DELETE', headers: editor })
+  })
+  it('is never that of a smaller size of another', async () => {
+    const other = (await upload('media', 'pendant-320x391.jpg', 'image/jpeg', await photograph(400, 400), ready, editor)).body.doc!, doc = (await upload('media', 'pendant.jpg', 'image/jpeg', await photograph(), ready, editor)).body.doc!
+    expect([other.filename, doc.sizes!.thumb.filename]).toEqual(['pendant 320x391.webp', 'pendant-320x391.webp'])
+    for (const d of [doc, other]) await call(`/api/media/${d.id}`, { method: 'DELETE', headers: editor })
   })
   it('is made of plain letters, whatever the file was called, so that storage can hand it out', async () => {
     const name = async (n: string, c: keyof typeof route = 'media', type = 'image/jpeg') => {
@@ -264,7 +276,6 @@ describe('a film sent straight to storage', () => {
 describe('a second file with the same name', () => {
   const film = readFileSync(new URL('../film.mp4', import.meta.url))
   const open = async (c: string, name: string) => (await call(`/api/${c}/file/${encodeURIComponent(name)}`, { headers: editor })).status
-  const remove = async (c: string, ...docs: ({ id: number } | undefined)[]) => { for (const d of docs) if (d) await call(`/api/${c}/${d.id}`, { method: 'DELETE', headers: editor }) }
 
   it('takes the place of a film, and plays', async () => {
     const first = (await upload('media', 'loop.mp4', 'video/mp4', film, { ...ready, alt: 'A film' }, editor)).body.doc!
@@ -461,6 +472,54 @@ describe('a file that does not arrive', () => {
     expect(await saveWith('media', 'late.jpg', 'image/jpeg', await photograph(), ready, {} as typeof editor)).toEqual([401, 'Nothing was saved, because you are no longer signed in. Please sign in, then upload the file again.', []])
     expect(asked).toBe(5)
     expect(await count()).toBe(before)
+  })
+})
+
+describe('the picture a page is shared with', () => {
+  const film = () => readFileSync(new URL('../film.mp4', import.meta.url))
+  it('is the copy of 1200 points that the site makes anyway, and of a film its poster frame', async () => {
+    const { pageMeta } = await import('@/lib/meta')
+    const shared = async (image: unknown, own?: { url: string; alt: string }) => {
+      const { openGraph, twitter } = await pageMeta('/x', { title: 'X', image: own }, { image })
+      expect(twitter!.images).toEqual(openGraph!.images)
+      return (openGraph!.images as { url: string; alt: string }[]).map((i) => [i.url, i.alt])[0]
+    }
+    const copy = (name: string) => `http://localhost/_next/image?url=${encodeURIComponent(`/api/media/file/${encodeURIComponent(name)}`)}&w=1200&q=75`
+    const still = (await upload('media', 'still (1).jpg', 'image/jpeg', await photograph(), ready, editor)).body.doc!, moving = (await upload('media', 'still.mp4', 'video/mp4', film(), { ...ready, alt: 'A film', poster: still.id }, editor)).body.doc!
+    const [photo, played] = await Promise.all([still, moving].map((d) => payload.findByID({ collection: 'media', id: d.id, depth: 1 })))
+    expect(await shared(null, { url: photo.url!, alt: 'On the page' })).toEqual([copy('still (1).webp'), 'On the page'])
+    expect(await shared(photo, { url: '/another.webp', alt: 'On the page' })).toEqual([copy('still (1).webp'), 'A ring'])
+    expect(await shared(played)).toEqual([copy('still (1).webp'), 'A ring'])
+    expect(await shared({ ...played, poster: null })).toEqual(['/share.png', 'Kirthi Diamond Jewellery'])
+    await remove('media', moving, still)
+  })
+  it('is otherwise the card of the house, drawn over what the owner chose, and light enough for a message', async () => {
+    const { GET } = await import('@/app/(frontend)/share.png/route')
+    const choose = async (image: number | null) => (await post('/api/globals/site-settings', { defaultImage: image }, owner)).status
+    const card = async (image: number | null) => {
+      expect(await choose(image)).toBe(200)
+      const r = await GET(), b = Buffer.from(await r.arrayBuffer()), { data, info } = await sharp(b).removeAlpha().raw().toBuffer({ resolveWithObject: true })
+      const at = (x: number, y: number) => [...data.subarray((y * info.width + x) * 3, (y * info.width + x) * 3 + 3)]
+      return { is: [r.status, r.headers.get('content-type'), info.width, info.height], middle: at(600, 315), edge: at(1190, 315), kb: b.length / 1024 }
+    }
+    const plain = await card(null)
+    expect(plain.is).toEqual([200, 'image/png', 1200, 630])
+    // Wide, light on the left and dark on the right, with the grain of a real photograph. Its middle was set to the left.
+    const grain = await sharp({ create: { width: 2800, height: 700, channels: 3, noise: { type: 'gaussian', mean: 128, sigma: 24 }, background: '#000' } }).png().toBuffer()
+    const wide = await sharp(grain).composite([{ input: await sharp({ create: { width: 1400, height: 700, channels: 3, background: '#111' } }).png().toBuffer(), left: 1400, top: 0 }]).jpeg().toBuffer()
+    const still = (await upload('media', 'default.jpg', 'image/jpeg', wide, ready, editor)).body.doc!, moving = (await upload('media', 'default.mp4', 'video/mp4', film(), { ...ready, alt: 'A film', poster: still.id }, editor)).body.doc!
+    expect((await call(`/api/media/${still.id}?uploadEdits[focalPoint][x]=0&uploadEdits[focalPoint][y]=50`, { method: 'PATCH', headers: { ...editor, 'content-type': 'application/json' }, body: '{}' })).status).toBe(200)
+    const over = await card(still.id)
+    expect(over.is).toEqual([200, 'image/jpeg', 1200, 630])
+    for (const at of ['middle', 'edge'] as const) expect(Math.min(...over[at]), at).toBeGreaterThan(Math.max(...plain[at]) + 20)
+    expect(over.kb).toBeLessThan(600)
+    expect(await choose(moving.id)).toBe(400)
+    // While storage does not answer there is a card, only without the photograph.
+    store.busy.get = /default/
+    expect((await card(still.id)).is).toEqual([200, 'image/png', 1200, 630])
+    delete store.busy.get
+    await card(null)
+    await remove('media', moving, still)
   })
 })
 

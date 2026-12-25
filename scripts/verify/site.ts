@@ -162,12 +162,18 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       if (!/<meta name="twitter:image"/.test(p.html)) fail(`${p.path} has no twitter:image`)
       if (!/max-image-preview:large/.test(p.html)) fail(`${p.path} does not allow large image previews in search results`)
     }
+    // A message shows the picture of a page only when it is light enough: WhatsApp takes 600 KB, and asks for no modern format.
+    for (const [src, path] of new Map([...pages.values()].filter((p) => p.status === 200 && p.ogImage).map((p) => [p.ogImage, p.path]))) {
+      const r = await fetch(src.replace(site, base), { headers: { accept: '*/*' } }), kb = (await r.arrayBuffer()).byteLength / 1024, kind = r.headers.get('content-type') ?? ''
+      if (!r.ok || !/^image\/(jpeg|png)$/.test(kind)) fail(`${path} is shared with a picture that does not load as a JPEG or PNG (${r.status}, ${kind})`)
+      if (kb > 600) fail(`${path} is shared with a picture of ${Math.round(kb)} KB, and WhatsApp takes 600`)
+    }
     const img = pages.get('/')?.ogImage
     if (img) {
       const r = await fetch(img.replace(site, base)); const buf = Buffer.from(await r.arrayBuffer())
       if (!r.ok || !(r.headers.get('content-type') ?? '').startsWith('image/')) fail('The sharing image does not load')
       else {
-        // Drawn by the site it is exactly 1200×630. A photograph the owner chose may be larger, in nearly the same shape.
+        // Drawn by the site it is exactly 1200×630. A photograph the owner chose is as wide, in nearly the same shape.
         const { width = 0, height = 1 } = await sharp(buf).metadata()
         if (img.endsWith('/share.png') ? width !== 1200 || height !== 630 : width < 1200 || Math.abs(width / height - 1200 / 630) > 0.1) fail(`The sharing image is ${width}×${height}, not 1200×630`)
         else note(`Sharing image: ${width}×${height}, ${(buf.length / 1024).toFixed(0)} KB${img.endsWith('/share.png') ? ', composed from the logo and name' : ''}.`)
