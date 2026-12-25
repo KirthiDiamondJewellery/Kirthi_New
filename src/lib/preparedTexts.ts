@@ -139,7 +139,6 @@ export async function loadTexts(payload: Payload, texts: Texts, { write = false,
         known.set(name, { id: saved.id, mark })
       }
       await commitTransaction(req)
-      if (!done) noted.add(name)
     } catch (e) {
       await killTransaction(req)
       if (!(e instanceof APIError)) throw new Error(`It stopped at “${what}”`, { cause: e })
