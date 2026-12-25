@@ -274,20 +274,22 @@ describe('telling the boutique', () => {
     await send({ ...person, name: 'Robot', website: 'http://spam.test', t: minutes(1) })
     // Links to pictures are what people send who want something made.
     await send({ ...person, name: 'Three Links', message: 'A ring like one of these: https://a.test/1 https://a.test/2 https://b.test/3', t: minutes(1) })
+    // The form stood open while the key of the site was changed.
+    await send({ ...person, name: 'Old Key', t: signTime('the key of yesterday', Date.now() - 60_000) })
     await settle()
-    expect(mail.mock.calls.map(([m]) => m.subject)).toEqual(['Consultation request: Anita Test', 'Consultation request: No Stamp', 'Consultation request: Three Links'])
+    expect(mail.mock.calls.map(([m]) => m.subject)).toEqual(['Consultation request: Anita Test', 'Consultation request: No Stamp', 'Consultation request: Three Links', 'Consultation request: Old Key'])
     expect(mail.mock.calls[0][0]).toMatchObject({ to: 'house@house.test', replyTo: { address: 'anita@visitor.test' } })
     const docs = await stored()
     // The link leads to the site itself, whatever name the host gave the machine that answered.
     expect(mail.mock.calls[0][0].text).toContain(`https://house.test/admin/collections/enquiries/${docs[0].id}`)
     expect(mail.mock.calls[1][0].text).toMatch(/time stamp/)
     expect(mail.mock.calls[2][0].text).toMatch(/Note: The message holds more than two links/)
-    expect(docs.map((d) => [d.name, d.mail, d.mailedTo ?? null])).toEqual([['Anita Test', 'sent', 'house@house.test'], ['No Stamp', 'sent', 'house@house.test'], ['Robot', 'doubtful', null], ['Three Links', 'sent', 'house@house.test']])
+    expect(docs.map((d) => [d.name, d.mail, d.mailedTo ?? null])).toEqual([['Anita Test', 'sent', 'house@house.test'], ['No Stamp', 'sent', 'house@house.test'], ['Robot', 'doubtful', null], ['Three Links', 'sent', 'house@house.test'], ['Old Key', 'sent', 'house@house.test']])
     // What was mailed like every other request is named on the first screen like every other request.
     const first = await seen()
     expect(first).not.toMatch(/did not go out by mail/)
-    expect(first).toMatch(/New enquiries <b>3<\/b>/)
-    for (const name of ['Anita Test', 'No Stamp', 'Three Links']) expect(first).toContain(name)
+    expect(first).toMatch(/New enquiries <b>4<\/b>/)
+    for (const name of ['Anita Test', 'No Stamp', 'Three Links', 'Old Key']) expect(first).toContain(name)
     expect(first).not.toContain('Robot')
     expect(first).toMatch(/1 more may not be from a person/)
   })

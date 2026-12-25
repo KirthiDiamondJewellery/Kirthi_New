@@ -56,7 +56,7 @@ export function doubtAbout(input: { website?: string; message?: string }, stamp:
   if ((input.message?.match(/https?:\/\//gi) ?? []).length > 2) return { reason: 'The message holds more than two links. People also send them to show what they like.', robot: false }
   if (!stamp) return { reason: 'The form came without its time stamp. This can happen on a weak connection.', robot: false }
   const at = verifyTime(secret, stamp)
-  if (at === null) return { reason: 'The time stamp of the form is not one of ours.', robot: true }
+  if (at === null) return { reason: 'The time stamp of the form is not one of ours. This happens to a form that was open when the key of the site was changed.', robot: false }
   if (now - at > 7 * 86_400_000) return { reason: 'The form was opened more than a week ago.', robot: false }
   if (now - at < 2000) return { reason: 'Sent within two seconds of getting its time stamp. A phone that fills in the form by itself can do that, and so can a weak connection.', robot: false }
   return null

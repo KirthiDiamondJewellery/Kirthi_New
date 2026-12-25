@@ -31,7 +31,7 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
     if (thanked(await text('/contact?sent=1')) || thanked(await text(`/contact?sent=${Date.now()}.${'0'.repeat(32)}`))) fail('An address anybody can type thanks a visitor for a request that was never sent')
     const send = (data: Record<string, string>) => fetch(base + '/enquire', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(data) })
     if ((await send({ name: '', phone: 'abc' })).status !== 400) fail('A request without a name was not sent back')
-    if ((await send({ name: 'Forged Stamp', phone: '+91 90000 00001', t: 'x' })).status !== 200) fail('A request with a forged time stamp was turned away; it should be stored, with a note for staff')
+    if ((await send({ name: 'Hidden Field', phone: '+91 90000 00001', website: 'x' })).status !== 200) fail('A request with the hidden field filled in was turned away; it should be stored, with a note for staff')
 
     // 2. Staff sign in through the real sign-in screen and see it on the dashboard.
     await page.goto(base + '/admin/login')
@@ -44,7 +44,7 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
     await dash.waitFor({ timeout: 20000 })
     const seen = await dash.innerText()
     if (!seen.includes('Verification Visitor')) fail('The new enquiry is not on the dashboard')
-    if (seen.includes('Forged Stamp') || !/1 more may not be from a person/.test(seen)) fail('The dashboard does not keep the doubtful request apart')
+    if (seen.includes('Hidden Field') || !/1 more may not be from a person/.test(seen)) fail('The dashboard does not keep the doubtful request apart')
     if (shotsDir) { fs.mkdirSync(shotsDir, { recursive: true }); await page.screenshot({ path: `${shotsDir}/admin-dashboard-desktop.png` }) }
     // The same signed-in browser session the admin screens use: requests are made from inside the page.
     type Res = { ok: boolean; status: number; body: Record<string, any> } // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -69,7 +69,7 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
     const names = (requests.body.docs ?? []).map((d: { name: string }) => d.name)
     if (!names.includes('Verification Visitor')) fail('The request sent from the contact page was not stored')
     if (names.some((n: string) => !n)) fail('A request without a name was stored')
-    if (!(requests.body.docs ?? []).find((d: { name: string; doubt?: string }) => d.name === 'Forged Stamp' && d.doubt)) fail('The request with a forged time stamp was not stored with a note for staff')
+    if (!(requests.body.docs ?? []).find((d: { name: string; doubt?: string }) => d.name === 'Hidden Field' && d.doubt)) fail('The request with the hidden field filled in was not stored with a note for staff')
 
     // On a phone the request itself offers the ways to answer it.
     const asked = (requests.body.docs ?? []).find((d: { name: string }) => d.name === 'Verification Visitor')
