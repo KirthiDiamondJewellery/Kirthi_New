@@ -14,6 +14,12 @@ describe('validateEnquiry', () => {
     expect(r.ok).toBe(false)
     if (!r.ok) expect(r.errors).toEqual({ name: 'Please give your name.', phone: 'Please give a phone or WhatsApp number.' })
   })
+  it('takes no name that nobody can see, and keeps the invisible signs that belong to a name', () => {
+    for (const name of ['   ', '\u200b', '\u00a0\u200e', '\u3164', '\u2060 \u00ad']) expect(validateEnquiry({ ...good, name }), JSON.stringify(name)).toEqual({ ok: false, errors: { name: 'Please give your name.' } })
+    // Malayalam writes some letters with one.
+    const r = validateEnquiry({ ...good, name: 'അവന്\u200d' })
+    expect(r.ok && r.data.name).toBe('അവന്\u200d')
+  })
   it('keeps a number that can be dialled from anywhere, and what was typed when that is not the same', () => {
     const kept = (phone: string) => { const r = validateEnquiry({ ...good, phone }); return r.ok ? [r.data.phone, r.data.phoneTyped ?? null] : r.errors.phone }
     expect(kept('+91 98470 86990')).toEqual(['+919847086990', null])

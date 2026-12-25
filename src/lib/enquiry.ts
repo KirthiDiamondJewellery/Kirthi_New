@@ -22,7 +22,8 @@ export function validateEnquiry(input: EnquiryInput): Result {
   const typed = clean(input.phone, 120).replace(/\p{Cf}/gu, '')
   const email = clean(input.email, 160)
   const message = readable(input.message)
-  if (!name) errors.name = 'Please give your name.'
+  // The name is what staff press in the list to open a request, so there has to be something to see.
+  if (!name.replace(/\p{DI}/gu, '').trim()) errors.name = 'Please give your name.'
   else if (name.length > 120) errors.name = 'That name is too long.'
   const number = fullNumber(typed), phone = `+${number}`
   if (!typed) errors.phone = 'Please give a phone or WhatsApp number.'
