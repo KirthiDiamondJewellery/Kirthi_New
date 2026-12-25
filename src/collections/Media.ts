@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload'
 import { APIError } from 'payload'
-import { isEditorOrOwner, isStaff, ownerField, readyOrStaff, roleOf, staffField } from '@/access'
+import { isEditorOrOwner, isStaff, ownerField, papersFor, readyOrStaff, roleOf, staffField } from '@/access'
 import { DEFAULT_BANNED, scanDocument } from '@/lib/bannedVocabulary'
 import { provenanceProblems } from '@/lib/mediaRules'
 import { mediaUsage } from '@/lib/mediaUsage'
@@ -99,12 +99,18 @@ export const Media: CollectionConfig = {
   ],
 }
 
-/** Certificates, consent forms and other files. Never public: staff only. */
+/** Certificates, consent forms and other files. Never public. */
 export const Documents: CollectionConfig = {
   slug: 'documents',
   labels: { singular: 'Document', plural: 'Documents' },
-  admin: { useAsTitle: 'filename', group: 'Library', description: 'Consent forms and certificate files. Not visible to the public unless placed on a page.' },
-  access: { read: isStaff, create: isStaff, update: isStaff, delete: isEditorOrOwner },
+  admin: { useAsTitle: 'filename', group: 'Library', defaultColumns: ['filename', 'title', 'kind', 'createdAt'], description: 'Consent forms and certificate files. Visitors never see them. Contributors see and add certificates only.' },
+  access: { read: papersFor, create: isStaff, update: papersFor, delete: isEditorOrOwner },
+  hooks: {
+    beforeValidate: [({ data, req }) => {
+      if (roleOf(req) === 'contributor' && data?.kind !== 'Certificate') throw new APIError('Contributors can add certificates: choose “Certificate” as the kind. Consent forms are added by an editor or the owner.', 403, undefined, true)
+      return data
+    }],
+  },
   upload: { mimeTypes: ['application/pdf', 'image/jpeg', 'image/png'] },
-  fields: [{ name: 'title', type: 'text' }, { name: 'kind', type: 'select', options: ['Consent', 'Certificate', 'Other'] }],
+  fields: [{ name: 'title', type: 'text' }, { name: 'kind', type: 'select', options: ['Consent', 'Certificate', 'Other'], admin: { description: 'Say what it is. A consent form stays between the owner and the editors.' } }],
 }

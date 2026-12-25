@@ -345,7 +345,8 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
         else {
           await page.locator('#enquire button[type="submit"]').click()
           if (await page.evaluate(() => document.getElementById('enquire')!.dataset.sent !== undefined)) fail(`@${width}: the sheet accepted an empty form`)
-          if (width === 390 || width === 1440) {
+          // Never against a live site: staff would receive a request from nobody.
+          if (opts.admin && (width === 390 || width === 1440)) {
             await page.fill('#enquire [name="name"]', `Sheet at ${width}`)
             await page.fill('#enquire [name="phone"]', '+91 90000 00000')
             await page.waitForTimeout(2200)

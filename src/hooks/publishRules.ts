@@ -4,6 +4,7 @@ import { roleOf } from '@/access'
 import { DEFAULT_BANNED, scanDocument } from '@/lib/bannedVocabulary'
 import { collectUploads } from '@/lib/collectUploads'
 import { provenanceProblems } from '@/lib/mediaRules'
+import { quoteProblem, testimonialsIn } from '@/lib/testimonials'
 
 async function bannedList(req: PayloadRequest): Promise<string[]> {
   try {
@@ -29,6 +30,12 @@ export async function checkPublishable(req: PayloadRequest, fields: Field[], dat
       const issues = provenanceProblems(m as never)
       if (issues.length) problems.push(`“${(m as { filename?: string }).filename ?? m.id}” cannot be shown yet: ${issues.join(' ')}`)
     }
+  }
+
+  const quoted = testimonialsIn(data)
+  if (quoted.length) {
+    const found = await req.payload.find({ collection: 'testimonials', where: { id: { in: quoted } }, limit: quoted.length, depth: 0, req, overrideAccess: true })
+    for (const q of found.docs) { const p = quoteProblem(q); if (p) problems.push(p) }
   }
 
   if (opts.consent) {

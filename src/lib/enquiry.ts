@@ -33,15 +33,19 @@ export function verifyTime(secret: string, stamp?: string | null): number | null
   return sig.length === want.length && timingSafeEqual(Buffer.from(sig), Buffer.from(want)) ? Number(at) : null
 }
 
-/** Returns why a submission looks automated, or null. Spam is dropped quietly: the sender sees the same thanks. */
-export function looksLikeSpam(input: { website?: string; message?: string }, stamp: string | undefined | null, secret: string): string | null {
-  if (input.website) return 'hidden field filled'
-  if (!stamp) return 'no time stamp'
+/** Something unusual about a request, in words for staff. `robot` means that it is almost certainly not a person. */
+export type Doubt = { reason: string; robot: boolean }
+
+/**
+ * Looks at how a form was sent. Nothing is thrown away because of it: a weak connection, a slow phone or a helpful
+ * browser extension can each make a real request look unusual, so the request is stored with the reason beside it.
+ */
+export function doubtAbout(input: { website?: string; message?: string }, stamp: string | undefined | null, secret: string, now = Date.now()): Doubt | null {
+  if (input.website) return { reason: 'A field that people cannot see was filled in.', robot: true }
+  if ((input.message?.match(/https?:\/\//gi) ?? []).length > 2) return { reason: 'The message holds more than two links.', robot: true }
+  if (!stamp) return { reason: 'The form came without its time stamp. This can happen on a weak connection.', robot: false }
   const at = verifyTime(secret, stamp)
-  if (at === null) return 'bad time stamp'
-  const age = Date.now() - at
-  if (age < 2000) return 'sent too quickly'
-  if (age > 24 * 3600_000) return 'form too old'
-  if ((input.message?.match(/https?:\/\//gi) ?? []).length > 2) return 'too many links'
+  if (at === null) return { reason: 'The time stamp of the form is not one of ours.', robot: true }
+  if (now - at < 2000) return { reason: 'Sent within two seconds of opening the form.', robot: false }
   return null
 }

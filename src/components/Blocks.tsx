@@ -5,6 +5,7 @@ import { JsonLd } from '@/components/JsonLd'
 import { asMedia, Figure, Media } from '@/components/Media'
 import { boutiques as allBoutiques, cms, facts, publishedArticles, publishedPieces } from '@/lib/cms'
 import { faqPage } from '@/lib/structuredData'
+import { maySpeak } from '@/lib/testimonials'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Block = Record<string, any> & { blockType: string; id?: string | null }
@@ -134,7 +135,7 @@ async function render(b: Block): Promise<ReactNode> {
     }
     case 'testimonial': {
       const t = b.testimonial && typeof b.testimonial === 'object' ? b.testimonial : null
-      return t ? <Section b={b}><blockquote><p className="quote">{t.text}</p><p className="mono">{t.link ? <a href={t.link}>{t.source}</a> : t.source}</p></blockquote></Section> : null
+      return t && maySpeak(t) ? <Section b={b}><blockquote><p className="quote">{t.text}</p><p className="mono">{t.link ? <a href={t.link}>{t.source}</a> : t.source}</p></blockquote></Section> : null
     }
     case 'faqGroup': {
       const faqs = ((b.faqs ?? []) as any[]).filter((f) => f && typeof f === 'object' && f._status !== 'draft')

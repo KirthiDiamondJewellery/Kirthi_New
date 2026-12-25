@@ -28,6 +28,9 @@ export function Behaviours() {
       setTimeout(() => d.dataset.closing !== undefined && done(), 400)
     }
 
+    // The signed time a form carries. Asked for when the sheet opens, and once more on sending if it never came.
+    const stamp = (form: HTMLFormElement) => fetch('/enquire/stamp', { signal: AbortSignal.timeout(4000) }).then((r) => (r.ok ? r.text() : '')).then((s) => { if (s) (form.elements.namedItem('t') as HTMLInputElement).value = s }).catch(() => {})
+
     const onClick = (e: MouseEvent) => {
       const t = e.target as HTMLElement
       const opener = t.closest<HTMLElement>('[data-open]')
@@ -45,7 +48,7 @@ export function Behaviours() {
           ;(form.elements.namedItem('piece') as HTMLInputElement).value = opener.dataset.context === 'piece' ? ($('[data-piece-id]')?.dataset.pieceId ?? '') : ''
           const out = $('[data-context-out]', d)
           if (out) out.textContent = context ?? ''
-          fetch('/enquire/stamp').then((r) => r.text()).then((s) => ((form.elements.namedItem('t') as HTMLInputElement).value = s)).catch(() => {})
+          void stamp(form)
         }
         return d.showModal()
       }
@@ -73,6 +76,7 @@ export function Behaviours() {
       button.disabled = true
       errors.textContent = ''
       try {
+        if (!(form.elements.namedItem('t') as HTMLInputElement).value) await stamp(form)
         const r = await fetch('/enquire', { method: 'POST', headers: { accept: 'application/json', 'content-type': 'application/json' }, body: JSON.stringify(Object.fromEntries(new FormData(form))) })
         const j = (await r.json()) as { ok: boolean; errors?: Record<string, string> }
         if (j.ok) { d.dataset.sent = ''; form.reset() } else errors.textContent = Object.values(j.errors ?? { form: 'Please check the form.' }).join(' ')

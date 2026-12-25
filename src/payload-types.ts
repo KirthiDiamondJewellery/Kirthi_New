@@ -1408,7 +1408,7 @@ export interface Media {
   };
 }
 /**
- * Consent forms and certificate files. Not visible to the public unless placed on a page.
+ * Consent forms and certificate files. Visitors never see them. Contributors see and add certificates only.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "documents".
@@ -1416,6 +1416,9 @@ export interface Media {
 export interface Document {
   id: number;
   title?: string | null;
+  /**
+   * Say what it is. A consent form stays between the owner and the editors.
+   */
   kind?: ('Consent' | 'Certificate' | 'Other') | null;
   updatedAt: string;
   createdAt: string;
@@ -2568,8 +2571,14 @@ export interface Testimonial {
   source: string;
   text: string;
   date?: string | null;
+  /**
+   * For a press mention: the address where it was printed. Required before it can appear.
+   */
   link?: string | null;
   logo?: (number | null) | Media;
+  /**
+   * Until this is ticked, the words appear nowhere on the site.
+   */
   consentConfirmed?: boolean | null;
   updatedAt: string;
   createdAt: string;
@@ -4415,6 +4424,10 @@ export interface Enquiry {
   name: string;
   phone: string;
   email?: string | null;
+  /**
+   * The site found something unusual in how this was sent. Nothing is thrown away because of it: please look yourself.
+   */
+  doubt?: string | null;
   boutique?: (number | null) | Boutique;
   boutiqueChoice?: string | null;
   message?: string | null;
@@ -8471,6 +8484,7 @@ export interface EnquiriesSelect<T extends boolean = true> {
   name?: T;
   phone?: T;
   email?: T;
+  doubt?: T;
   boutique?: T;
   boutiqueChoice?: T;
   message?: T;

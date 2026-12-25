@@ -20,12 +20,13 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
     await page.fill('#enquire-form [name="name"]', 'Verification Visitor')
     await page.fill('#enquire-form [name="phone"]', '+91 90000 00000')
     await page.fill('#enquire-form [name="message"]', 'A consultation about a ring.')
-    await page.waitForTimeout(2300) // a person takes at least this long; faster is treated as a script
+    await page.waitForTimeout(2300) // a person takes at least this long; faster is stored with a note
     await page.locator('#enquire-form button[type="submit"]').click()
     await page.waitForURL(/sent=1/)
     if (!(await page.locator('#enquire-form[role="status"]').isVisible())) fail('The visitor was not told the request arrived')
-    const bad = await fetch(base + '/enquire', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ name: '', phone: 'abc', t: 'x' }) })
-    if ((await bad.json() as { ok: boolean }).ok !== true) fail('A submission with a forged time stamp was not quietly dropped')
+    const send = (data: Record<string, string>) => fetch(base + '/enquire', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(data) })
+    if ((await send({ name: '', phone: 'abc' })).status !== 400) fail('A request without a name was not sent back')
+    if ((await send({ name: 'Forged Stamp', phone: '+91 90000 00001', t: 'x' })).status !== 200) fail('A request with a forged time stamp was turned away; it should be stored, with a note for staff')
 
     // 2. Staff sign in through the real sign-in screen and see it on the dashboard.
     await page.goto(base + '/admin/login')
@@ -36,7 +37,9 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
     await page.goto(base + '/admin')
     const dash = page.locator('.kd')
     await dash.waitFor({ timeout: 20000 })
-    if (!(await dash.innerText()).includes('Verification Visitor')) fail('The new enquiry is not on the dashboard')
+    const seen = await dash.innerText()
+    if (!seen.includes('Verification Visitor')) fail('The new enquiry is not on the dashboard')
+    if (seen.includes('Forged Stamp') || !/1 more may not be from a person/.test(seen)) fail('The dashboard does not keep the doubtful request apart')
     if (shotsDir) { fs.mkdirSync(shotsDir, { recursive: true }); await page.screenshot({ path: `${shotsDir}/admin-dashboard-desktop.png` }) }
     // The same signed-in browser session the admin screens use: requests are made from inside the page.
     type Res = { ok: boolean; status: number; body: Record<string, any> } // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -60,7 +63,8 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
     const stored = await call('GET', '/api/enquiries?limit=10')
     const names = (stored.body.docs ?? []).map((d: { name: string }) => d.name)
     if (!names.includes('Verification Visitor')) fail('The request sent from the contact page was not stored')
-    if (names.some((n: string) => !n)) fail('A dropped submission was stored')
+    if (names.some((n: string) => !n)) fail('A request without a name was stored')
+    if (!(stored.body.docs ?? []).find((d: { name: string; doubt?: string }) => d.name === 'Forged Stamp' && d.doubt)) fail('The request with a forged time stamp was not stored with a note for staff')
 
     // 3. Upload a photograph with nothing filled in, and try to publish a piece that shows it.
     const up = await upload('verification-ring.png', png.toString('base64'))

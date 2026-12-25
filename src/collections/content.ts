@@ -1,6 +1,6 @@
 import type { CollectionConfig, Field } from 'payload'
 import { APIError } from 'payload'
-import { contentAccess, isEditorOrOwner, isOwner, isStaff, listAccess, nobody, staffField } from '@/access'
+import { contentAccess, isEditorOrOwner, isOwner, listAccess, nobody, quotedOrStaff, staffField } from '@/access'
 import { layout } from '@/blocks'
 import { consent, featured, gallery, lastReviewed, media, seoTab, slug } from '@/fields'
 import { publishRules } from '@/hooks/publishRules'
@@ -16,6 +16,8 @@ const page = (pathFor: (slug: string) => string, opts: { consent?: boolean } = {
 })
 const tabs = (...t: { label: string; fields: Field[]; description?: string }[]): Field => ({ type: 'tabs', tabs: [...t, seoTab] })
 const row = (...fields: Field[]): Field => ({ type: 'row', fields })
+/** What a customer sent. Shown to staff, never changed by them. */
+const sent = (field: Field): Field => ({ ...field, access: { update: () => false } }) as Field
 
 export const Pieces: CollectionConfig = {
   slug: 'pieces',
@@ -253,8 +255,8 @@ export const Faqs: CollectionConfig = {
   ],
 }
 
-const list = (slug: string, singular: string, plural: string, group: string, useAsTitle: string, fields: Field[]): CollectionConfig => ({
-  slug, labels: { singular, plural }, admin: { useAsTitle, group }, access: listAccess, hooks: { beforeChange: [publishRules({ always: true })] }, fields,
+const list = (slug: string, singular: string, plural: string, group: string, useAsTitle: string, fields: Field[], access: Partial<typeof listAccess> = {}): CollectionConfig => ({
+  slug, labels: { singular, plural }, admin: { useAsTitle, group }, access: { ...listAccess, ...access }, hooks: { beforeChange: [publishRules({ always: true })] }, fields,
 })
 
 export const Authors = list('authors', 'Author', 'Authors', 'Writing', 'name', [
@@ -272,9 +274,9 @@ export const Techniques = list('techniques', 'Craft technique', 'Craft technique
 export const Testimonials = list('testimonials', 'Testimonial or press mention', 'Testimonials and press', 'Stories', 'source', [
   { name: 'kind', type: 'select', defaultValue: 'testimonial', options: [{ label: 'Testimonial', value: 'testimonial' }, { label: 'Press mention', value: 'press' }] },
   { name: 'source', label: 'Who said it, or the publication', type: 'text', required: true }, { name: 'text', label: 'Text or excerpt', type: 'textarea', required: true },
-  row({ name: 'date', type: 'date' }, { name: 'link', type: 'text' }), media('logo', 'Publication logo'),
-  { name: 'consentConfirmed', label: 'The person has agreed to be quoted', type: 'checkbox' },
-])
+  row({ name: 'date', type: 'date' }, { name: 'link', type: 'text', admin: { description: 'For a press mention: the address where it was printed. Required before it can appear.' } }), media('logo', 'Publication logo'),
+  { name: 'consentConfirmed', label: 'The person has agreed to be quoted', type: 'checkbox', admin: { condition: (_, s) => s?.kind !== 'press', description: 'Until this is ticked, the words appear nowhere on the site.' } },
+], { read: quotedOrStaff })
 
 export const Redirects: CollectionConfig = {
   slug: 'redirects',
@@ -307,13 +309,15 @@ export const Redirects: CollectionConfig = {
 export const Enquiries: CollectionConfig = {
   slug: 'enquiries',
   labels: { singular: 'Enquiry', plural: 'Enquiries' },
-  admin: { useAsTitle: 'name', group: 'Enquiries', defaultColumns: ['name', 'phone', 'boutique', 'status', 'createdAt'], description: 'Consultation requests and piece enquiries sent from the site.' },
-  access: { read: isStaff, create: nobody, update: isStaff, delete: isOwner },
+  admin: { useAsTitle: 'name', group: 'Enquiries', defaultColumns: ['name', 'phone', 'boutique', 'status', 'doubt', 'createdAt'], description: 'Consultation requests and piece enquiries sent from the site.', hidden: ({ user }) => (user as { role?: string } | null)?.role === 'contributor' },
+  // Customers' names and numbers are for those who answer them. What the customer sent is a record: staff write beside it, not over it.
+  access: { read: isEditorOrOwner, create: nobody, update: isEditorOrOwner, delete: isOwner },
   fields: [
-    row({ name: 'name', type: 'text', required: true }, { name: 'phone', type: 'text', required: true }, { name: 'email', type: 'email' }),
-    row({ name: 'boutique', type: 'relationship', relationTo: 'boutiques' }, { name: 'boutiqueChoice', type: 'text', admin: { readOnly: true } }),
-    { name: 'message', type: 'textarea' },
-    row({ name: 'context', label: 'What it is about', type: 'text' }, { name: 'piece', type: 'relationship', relationTo: 'pieces' }, { name: 'page', label: 'Sent from', type: 'text' }),
+    row(sent({ name: 'name', type: 'text', required: true }), sent({ name: 'phone', type: 'text', required: true }), sent({ name: 'email', type: 'email' })),
+    { name: 'doubt', label: 'May not be from a person', type: 'text', index: true, access: { update: () => false }, admin: { readOnly: true, condition: (d) => Boolean(d?.doubt), description: 'The site found something unusual in how this was sent. Nothing is thrown away because of it: please look yourself.' } },
+    row({ name: 'boutique', type: 'relationship', relationTo: 'boutiques' }, sent({ name: 'boutiqueChoice', label: 'Boutique asked for', type: 'text' })),
+    sent({ name: 'message', type: 'textarea' }),
+    row(sent({ name: 'context', label: 'What it is about', type: 'text' }), sent({ name: 'piece', type: 'relationship', relationTo: 'pieces' }), sent({ name: 'page', label: 'Sent from', type: 'text' })),
     { name: 'status', type: 'select', defaultValue: 'new', admin: { position: 'sidebar' }, options: [{ label: 'New', value: 'new' }, { label: 'In hand', value: 'in-hand' }, { label: 'Done', value: 'done' }] },
     { name: 'assignedTo', type: 'relationship', relationTo: 'users', admin: { position: 'sidebar' } },
     { name: 'notes', label: 'Notes for staff', type: 'textarea' },

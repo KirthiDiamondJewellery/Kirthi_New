@@ -5,10 +5,14 @@ const when = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: '
 const DRAFTABLE = [['pieces', 'Piece', 'name'], ['journal', 'Article', 'title'], ['bridal-stories', 'Bridal story', 'title'], ['case-studies', 'Commission', 'title'], ['pages', 'Page', 'title'], ['boutiques', 'Boutique', 'name'], ['policies', 'Policy', 'title'], ['faqs', 'Question', 'question']] as const
 
 /** The first thing staff see: what needs a reply, what is waiting to be published, and what cannot be shown yet. */
-export async function Dashboard({ payload, user }: { payload: Payload; user?: { name?: string | null; email?: string } | null }) {
-  const [rate, enquiries, media, verification] = await Promise.all([
+export async function Dashboard({ payload, user }: { payload: Payload; user?: { name?: string | null; email?: string; role?: string } | null }) {
+  // Customers' names and numbers are for those who answer them.
+  const answers = user?.role === 'owner' || user?.role === 'editor'
+  const fresh = { status: { equals: 'new' } } as const
+  const [rate, enquiries, unsure, media, verification] = await Promise.all([
     payload.findGlobal({ slug: 'gold-rate', depth: 0 }),
-    payload.find({ collection: 'enquiries', where: { status: { equals: 'new' } }, sort: '-createdAt', limit: 5, depth: 0 }),
+    answers ? payload.find({ collection: 'enquiries', where: { and: [fresh, { doubt: { exists: false } }] }, sort: '-createdAt', limit: 5, depth: 0 }) : null,
+    answers ? payload.count({ collection: 'enquiries', where: { and: [fresh, { doubt: { exists: true } }] } }) : null,
     payload.find({ collection: 'media', where: { readyToPublish: { not_equals: true } }, sort: '-createdAt', limit: 5, depth: 0 }),
     payload.findGlobal({ slug: 'verification', depth: 0 }),
   ])
@@ -27,11 +31,12 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
           {rate.problem ? <p><strong>The rate could not be read.</strong> {rate.problem} Prices are holding.</p> : null}
           <Link className="kd-more" href="/admin/globals/gold-rate">Open the gold rate</Link>
         </section>
-        <section className="kd-card">
+        {enquiries ? <section className="kd-card">
           <h3>New enquiries <b>{enquiries.totalDocs}</b></h3>
           {enquiries.docs.length ? <ul>{enquiries.docs.map((e) => <li key={e.id}><Link href={`/admin/collections/enquiries/${e.id}`}>{e.name}<span>{e.context ?? 'Enquiry'} · {when(e.createdAt)}</span></Link></li>)}</ul> : <p>Nothing waiting for a reply.</p>}
+          {unsure?.totalDocs ? <p><Link href="/admin/collections/enquiries?where[or][0][and][0][doubt][exists]=true">{unsure.totalDocs} more may not be from a person</Link>. Please look: nothing is thrown away.</p> : null}
           <Link className="kd-more" href="/admin/collections/enquiries">All enquiries</Link>
-        </section>
+        </section> : null}
         <section className="kd-card">
           <h3>Drafts not yet published <b>{drafts.length}</b></h3>
           {drafts.length ? <ul>{drafts.slice(0, 6).map((d) => <li key={d.slug + d.id}><Link href={`/admin/collections/${d.slug}/${d.id}`}>{d.title}<span>{d.label} · {when(d.updatedAt)}</span></Link></li>)}</ul> : <p>Everything written has been published.</p>}

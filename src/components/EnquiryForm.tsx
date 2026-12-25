@@ -1,7 +1,7 @@
 import { boutiques } from '@/lib/cms'
 import { signTime } from '@/lib/enquiry'
 
-const MESSAGES: Record<string, string> = { name: 'Please give your name.', phone: 'Please check the phone or WhatsApp number.', email: 'Please check the email address.', message: 'Please keep the message shorter.', form: 'Too many requests from this connection. Please call the boutique.' }
+const MESSAGES: Record<string, string> = { name: 'Please give your name.', phone: 'Please check the phone or WhatsApp number.', email: 'Please check the email address.', message: 'Please keep the message shorter.', many: 'Too many requests have come from this connection.', down: 'Your request could not be stored just now.' }
 
 /**
  * The consultation request form. It posts to the server and works with JavaScript switched off.
@@ -10,6 +10,7 @@ const MESSAGES: Record<string, string> = { name: 'Please give your name.', phone
  */
 export async function EnquiryForm({ page, context, sent, errors = [], inSheet }: { page: string; context: string; sent?: boolean; errors?: string[]; inSheet?: boolean }) {
   const shops = await boutiques()
+  const call = shops.length ? `Please call ${shops.map((b) => `${b.locality} ${b.phone}`).join(' or ')}.` : 'Please call the boutique.'
   if (sent)
     return (
       <div className="empty" id="enquire-form" role="status">
@@ -22,7 +23,7 @@ export async function EnquiryForm({ page, context, sent, errors = [], inSheet }:
       {errors.length > 0 && (
         <div className="errors" role="alert">
           <p>Please check the following.</p>
-          <ul>{errors.map((e) => <li key={e}>{MESSAGES[e] ?? 'Please check the form.'}</li>)}</ul>
+          <ul>{errors.map((e) => <li key={e}>{MESSAGES[e] ?? 'Please check the form.'}{e === 'many' || e === 'down' ? ` ${call}` : null}</li>)}</ul>
         </div>
       )}
       <label><span>Name</span><input name="name" autoComplete="name" required maxLength={120} aria-invalid={errors.includes('name') || undefined} /></label>
