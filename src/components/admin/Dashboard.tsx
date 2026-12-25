@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import type { Payload } from 'payload'
 import { addressesNow } from '@/lib/addresses'
+import { notTold } from '@/lib/enquiry'
 import { warningAbout } from '@/lib/goldRate'
 import { isFile, normalisePath } from '@/lib/redirects'
 
@@ -12,10 +13,11 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
   // Customers' names and numbers are for those who answer them.
   const answers = user?.role === 'owner' || user?.role === 'editor'
   const fresh = { status: { equals: 'new' } } as const
-  const [rate, enquiries, unsure, media, verification] = await Promise.all([
+  const [rate, enquiries, unsure, unsent, media, verification] = await Promise.all([
     payload.findGlobal({ slug: 'gold-rate', depth: 0 }),
     answers ? payload.find({ collection: 'enquiries', where: { and: [fresh, { doubt: { exists: false } }] }, sort: '-createdAt', limit: 5, depth: 0 }) : null,
     answers ? payload.count({ collection: 'enquiries', where: { and: [fresh, { doubt: { exists: true } }] } }) : null,
+    answers ? payload.count({ collection: 'enquiries', where: { and: [fresh, notTold()] } }) : null,
     payload.find({ collection: 'media', where: { readyToPublish: { not_equals: true } }, sort: '-createdAt', limit: 5, depth: 0 }),
     payload.findGlobal({ slug: 'verification', depth: 0 }),
   ])
@@ -42,6 +44,7 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
           <h3>New enquiries <b>{enquiries.totalDocs}</b></h3>
           {enquiries.docs.length ? <ul>{enquiries.docs.map((e) => <li key={e.id}><Link href={`/admin/collections/enquiries/${e.id}`}>{e.name}<span>{e.context ?? 'Enquiry'} · {when(e.createdAt)}</span></Link></li>)}</ul> : <p>Nothing waiting for a reply.</p>}
           {unsure?.totalDocs ? <p><Link href="/admin/collections/enquiries?where[or][0][and][0][doubt][exists]=true">{unsure.totalDocs} more may not be from a person</Link>. Please look: nothing is thrown away.</p> : null}
+          {unsent?.totalDocs ? <p><strong>{unsent.totalDocs} of them did not go out by mail.</strong> <Link href="/admin/collections/enquiries?sort=mail">Please look at them here</Link>.</p> : null}
           <Link className="kd-more" href="/admin/collections/enquiries">All enquiries</Link>
         </section> : null}
         <section className="kd-card">

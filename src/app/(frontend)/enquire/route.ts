@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto'
 import { NextResponse, after, type NextRequest } from 'next/server'
-import type { Payload } from 'payload'
+import type { Payload, Where } from 'payload'
+import { fault } from '@/jobs/mailEnquiry'
 import { cms } from '@/lib/cms'
 import { doubtAbout, validateEnquiry, type EnquiryInput } from '@/lib/enquiry'
+import { visitorLine } from '@/lib/visitor'
 
 export const dynamic = 'force-dynamic'
 const secret = () => process.env.PAYLOAD_SECRET || 'dev'
@@ -12,12 +14,8 @@ const HOUR = 3600_000
 const PER_HOUR = { marked: 5, refused: 30 }
 /** Requests that look automated, from anywhere, in a day. Above this they are refused, so nobody can fill the database. */
 const DOUBTFUL_PER_DAY = 500
-
-/** What went wrong, for the log: the kind of fault, never the visitor's words. A database error repeats the whole request in its message. */
-const fault = (e: unknown) => {
-  const x = (e ?? {}) as { name?: string; code?: string; cause?: { code?: string; constraint?: string; table?: string } }
-  return { kind: x.name, code: x.code ?? x.cause?.code, constraint: x.cause?.constraint, table: x.cause?.table }
-}
+/** From everywhere together in an hour. Above this they are stored and marked, and one mail says that very many are coming in. */
+const MANY_PER_HOUR = 60
 
 /** The numbers to call when a request cannot be taken. Kept from the last time they were read, in case the database is what failed. */
 let numbers = ''
@@ -58,33 +56,32 @@ export async function POST(request: NextRequest) {
     const same = await payload.count({ collection: 'enquiries', where: { and: [{ phone: { equals: data.phone } }, { name: { equals: data.name } }, { createdAt: ago(HOUR / 6) }, data.message ? { message: { equals: data.message } } : { message: { exists: false } }, data.context ? { context: { equals: data.context } } : { context: { exists: false } }] } })
     if (same.totalDocs) return thanks()
 
-    const ip = request.headers.get('cf-connecting-ip') || request.headers.get('x-real-ip') || (request.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || 'unknown'
-    const sender = createHash('sha256').update(`${secret()}:${ip}`).digest('hex').slice(0, 32)
+    const sender = createHash('sha256').update(`${secret()}:${visitorLine(request.headers)}`).digest('hex').slice(0, 32)
     const recent = (await payload.count({ collection: 'enquiries', where: { and: [{ sender: { equals: sender } }, { createdAt: ago(HOUR) }] } })).totalDocs
     const flood = recent >= PER_HOUR.refused || (doubt && (await payload.count({ collection: 'enquiries', where: { and: [{ doubt: { exists: true } }, { createdAt: ago(24 * HOUR) }] } })).totalDocs >= DOUBTFUL_PER_DAY)
     if (flood) return reply(429, { ok: false, errors: { form: `Too many requests have come from this connection. ${await numbersToCall(payload)}` } }, 'error=many')
     if (!doubt && recent >= PER_HOUR.marked) doubt = { reason: `Request number ${recent + 1} from this connection within an hour.`, robot: false }
+    // From everywhere together. Robots are left out, or they could stop the mails about everybody else.
+    const lately = (where: Where) => payload!.count({ collection: 'enquiries', where: { and: [{ createdAt: ago(HOUR) }, where] } }).then((r) => r.totalDocs)
+    const many = !doubt?.robot && (await lately({ mail: { not_equals: 'doubtful' } })) >= MANY_PER_HOUR
+    if (many) doubt = { reason: `${doubt ? doubt.reason + ' ' : ''}Very many requests came in within this hour.`, robot: false }
+    const mail = doubt?.robot ? 'doubtful' : !process.env.SMTP_HOST ? 'off' : many ? 'many' : 'waiting'
+    const tellThatMany = mail === 'many' && !(await lately({ mail: { equals: 'many' } }))
 
     const boutique = boutiqueChoice ? (await payload.find({ collection: 'boutiques', where: { and: [{ slug: { equals: boutiqueChoice } }, { _status: { equals: 'published' } }] }, limit: 1, depth: 0 })).docs[0] : null
     // A piece that has been taken away since the page was opened must not stop the request.
     const piece = raw.piece && /^\d{1,9}$/.test(raw.piece) ? (await payload.find({ collection: 'pieces', where: { id: { equals: Number(raw.piece) } }, limit: 1, depth: 0, select: { name: true } })).docs[0]?.id : undefined
-    const doc = await payload.create({ collection: 'enquiries', data: { ...data, boutiqueChoice, boutique: boutique?.id, piece, sender, doubt: doubt?.reason, status: 'new' } })
+    const doc = await payload.create({ collection: 'enquiries', data: { ...data, boutiqueChoice, boutique: boutique?.id, piece, sender, doubt: doubt?.reason, status: 'new', mail } })
 
-    // Tell the boutique, once the visitor has their answer. A failed email never loses the request: it is already stored.
-    if (process.env.SMTP_HOST && !doubt?.robot) {
-      const to = boutique?.enquiryEmail || boutique?.email || (await payload.findGlobal({ slug: 'site-settings', depth: 0 })).email
+    // Tell the boutique, once the visitor has their answer. The request is stored by now, whatever happens to the mail.
+    if (mail === 'waiting' || tellThatMany) {
       const p = payload
-      if (to) after(async () => {
-        try {
-          await p.sendEmail({
-            to, subject: `${data.context || 'Consultation request'}: ${data.name}`,
-            text: [`Name: ${data.name}`, `Phone: ${data.phone}`, data.email ? `Email: ${data.email}` : null, boutique ? `Boutique: ${boutique.name}` : boutiqueChoice ? `Boutique: ${boutiqueChoice}` : null,
-              data.page ? `Sent from: ${data.page}` : null, doubt ? `Note: ${doubt.reason}` : null, '', data.message ?? '', '', `Open in the admin: ${request.nextUrl.origin}/admin/collections/enquiries/${doc.id}`].filter((l) => l !== null).join('\n'),
-          })
-        } catch (e) {
-          p.logger.error({ enquiry: doc.id, ...fault(e) }, 'The email about an enquiry could not be sent. The enquiry is stored.')
-        }
-      })
+      try {
+        const job = await p.jobs.queue({ task: 'mail-enquiry', input: { enquiry: doc.id, many: tellThatMany } })
+        after(() => p.jobs.runByID({ id: job.id, silent: true }).catch((e) => p.logger.error({ enquiry: doc.id, ...fault(e) }, 'The email about an enquiry waits for the timed call.')))
+      } catch (e) {
+        p.logger.error({ enquiry: doc.id, ...fault(e) }, 'The email about an enquiry could not be queued. The enquiry is stored.')
+      }
     }
     return thanks()
   } catch (e) {

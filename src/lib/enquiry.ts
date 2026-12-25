@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
+import type { Where } from 'payload'
 
 export type EnquiryInput = Partial<Record<'name' | 'phone' | 'email' | 'boutique' | 'message' | 'context' | 'page' | 'piece', string>>
 export type EnquiryData = { name: string; phone: string; email?: string; boutiqueChoice?: string; message?: string; context?: string; page?: string }
@@ -46,6 +47,12 @@ export function doubtAbout(input: { website?: string; message?: string }, stamp:
   if (!stamp) return { reason: 'The form came without its time stamp. This can happen on a weak connection.', robot: false }
   const at = verifyTime(secret, stamp)
   if (at === null) return { reason: 'The time stamp of the form is not one of ours.', robot: true }
+  if (now - at > 7 * 86_400_000) return { reason: 'The form was opened more than a week ago.', robot: false }
   if (now - at < 2000) return { reason: 'Sent within two seconds of opening the form.', robot: false }
   return null
 }
+
+/** Requests nobody was told about by mail, so the admin has to say it. A mail that is on its way for half an hour did not arrive either. */
+export const notTold = (now = Date.now()): Where => ({
+  or: [{ mail: { in: ['failed', 'many', 'off'] } }, { and: [{ mail: { equals: 'waiting' } }, { createdAt: { less_than: new Date(now - 30 * 60_000).toISOString() } }] }],
+})

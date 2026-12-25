@@ -315,7 +315,7 @@ export const Redirects: CollectionConfig = {
 export const Enquiries: CollectionConfig = {
   slug: 'enquiries',
   labels: { singular: 'Enquiry', plural: 'Enquiries' },
-  admin: { useAsTitle: 'name', group: 'Enquiries', defaultColumns: ['name', 'phone', 'boutique', 'status', 'doubt', 'createdAt'], description: 'Consultation requests and piece enquiries sent from the site.', hidden: ({ user }) => (user as { role?: string } | null)?.role === 'contributor' },
+  admin: { useAsTitle: 'name', group: 'Enquiries', defaultColumns: ['name', 'phone', 'boutique', 'status', 'mail', 'doubt', 'createdAt'], description: 'Consultation requests and piece enquiries sent from the site.', hidden: ({ user }) => (user as { role?: string } | null)?.role === 'contributor' },
   // Customers' names and numbers are for those who answer them. What the customer sent is a record: staff write beside it, not over it.
   access: { read: isEditorOrOwner, create: nobody, update: isEditorOrOwner, delete: isOwner },
   fields: [
@@ -326,6 +326,11 @@ export const Enquiries: CollectionConfig = {
     row(sent({ name: 'context', label: 'What it is about', type: 'text' }), sent({ name: 'piece', type: 'relationship', relationTo: 'pieces' }), sent({ name: 'page', label: 'Sent from', type: 'text' })),
     { name: 'status', type: 'select', defaultValue: 'new', admin: { position: 'sidebar' }, options: [{ label: 'New', value: 'new' }, { label: 'In hand', value: 'in-hand' }, { label: 'Done', value: 'done' }] },
     { name: 'assignedTo', type: 'relationship', relationTo: 'users', admin: { position: 'sidebar' } },
+    sent({ name: 'mail', label: 'Mail to the boutique', type: 'select', index: true, admin: { position: 'sidebar' }, options: [
+      { label: 'On its way', value: 'waiting' }, { label: 'Sent', value: 'sent' }, { label: 'Could not be sent yet', value: 'failed' }, { label: 'Not sent: very many came at once', value: 'many' },
+      { label: 'Not sent: it may not be from a person', value: 'doubtful' }, { label: 'Not sent: no mail server or address is set', value: 'off' },
+    ] }),
+    sent({ name: 'mailedTo', label: 'Sent to', type: 'text', admin: { position: 'sidebar', condition: (d) => Boolean(d?.mailedTo) } }),
     { name: 'notes', label: 'Notes for staff', type: 'textarea' },
     { name: 'sender', type: 'text', index: true, admin: { hidden: true } },
   ],

@@ -152,6 +152,7 @@ export interface Config {
   user: User;
   jobs: {
     tasks: {
+      'mail-enquiry': TaskMailEnquiry;
       schedulePublish: TaskSchedulePublish;
       inline: {
         input: unknown;
@@ -4419,6 +4420,8 @@ export interface Enquiry {
   page?: string | null;
   status?: ('new' | 'in-hand' | 'done') | null;
   assignedTo?: (number | null) | User;
+  mail?: ('waiting' | 'sent' | 'failed' | 'many' | 'doubtful' | 'off') | null;
+  mailedTo?: string | null;
   notes?: string | null;
   sender?: string | null;
   updatedAt: string;
@@ -4560,7 +4563,7 @@ export interface PayloadJob {
     | {
         executedAt: string;
         completedAt: string;
-        taskSlug: 'inline' | 'schedulePublish';
+        taskSlug: 'inline' | 'mail-enquiry' | 'schedulePublish';
         taskID: string;
         input?:
           | {
@@ -4593,7 +4596,7 @@ export interface PayloadJob {
         id?: string | null;
       }[]
     | null;
-  taskSlug?: ('inline' | 'schedulePublish') | null;
+  taskSlug?: ('inline' | 'mail-enquiry' | 'schedulePublish') | null;
   queue?: string | null;
   waitUntil?: string | null;
   processing?: boolean | null;
@@ -8483,6 +8486,8 @@ export interface EnquiriesSelect<T extends boolean = true> {
   page?: T;
   status?: T;
   assignedTo?: T;
+  mail?: T;
+  mailedTo?: T;
   notes?: T;
   sender?: T;
   updatedAt?: T;
@@ -10006,6 +10011,17 @@ export interface CollectionsWidget {
     [k: string]: unknown;
   };
   width: 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskMail-enquiry".
+ */
+export interface TaskMailEnquiry {
+  input: {
+    enquiry: number;
+    many?: boolean | null;
+  };
+  output?: unknown;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

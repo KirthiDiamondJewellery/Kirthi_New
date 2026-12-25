@@ -26,7 +26,9 @@ const adminDb = process.env.VERIFY_ADMIN_DATABASE_URL || 'postgres://postgres:po
 const dbName = `kirthi_verify_${Date.now()}`
 const dbUrl = adminDb.replace(/\/[^/]*$/, '/' + dbName)
 const local = `http://localhost:${PORT}`
-const env = { DATABASE_URL: dbUrl, TEST_DATABASE_URL: dbUrl, PAYLOAD_SECRET: 'verify-' + dbName, NEXT_PUBLIC_SITE_URL: local, INTERNAL_ORIGIN: local, NODE_ENV: 'production' }
+const env = { DATABASE_URL: dbUrl, TEST_DATABASE_URL: dbUrl, PAYLOAD_SECRET: 'verify-' + dbName, NEXT_PUBLIC_SITE_URL: local, INTERNAL_ORIGIN: local, NODE_ENV: 'production',
+  // Whatever this machine has: a check never writes to the real storage, sends a real mail or tells Bing of a test page.
+  BLOB_READ_WRITE_TOKEN: '', SMTP_HOST: '', SMTP_PASS: '', INDEXNOW_KEY: '', CRON_SECRET: '' }
 /** The build gets a value for every secret, as on the host, so that one that reaches a browser can be found. The server runs without storage and mail. */
 const secrets = { PAYLOAD_SECRET: env.PAYLOAD_SECRET, DATABASE_URL: dbUrl, BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_verifymarker_0123456789abcdef', SMTP_PASS: 'verify-marker-of-the-mail-password', CRON_SECRET: 'verify-marker-of-the-timed-calls' }
 const admin = { email: 'verify@test.invalid', password: 'verify-' + Math.random().toString(36).slice(2) + 'A1' }

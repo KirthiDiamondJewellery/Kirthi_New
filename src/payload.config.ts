@@ -15,6 +15,7 @@ import { Announcements, BannedVocabulary, Facts, GoldRate, Home, Navigation, Sit
 import { auditChange, auditDelete, auditGlobal } from './hooks/audit'
 import { revalidateGlobal, revalidateOnChange, revalidateOnDelete } from './hooks/revalidate'
 import { LIMITS, MB } from './hooks/uploadLimit'
+import { mailEnquiry } from './jobs/mailEnquiry'
 import { isLocalDatabase } from './lib/liveDatabase'
 import { isTimedCall } from './lib/timedCall'
 
@@ -74,8 +75,8 @@ export default buildConfig({
   graphQL: { disable: true },
   // No page needs more than two steps from one entry to another. The default is ten.
   maxDepth: 3,
-  // Scheduled publishing is run by a timed call from the host (see vercel.json), which proves itself with a secret.
-  jobs: { access: { run: ({ req }) => roleOf(req) === 'owner' || isTimedCall(req.headers) }, tasks: [] },
+  // Scheduled publishing and mails that did not get through are run by a timed call from the host (see vercel.json), which proves itself with a secret.
+  jobs: { access: { run: ({ req }) => roleOf(req) === 'owner' || isTimedCall(req.headers) }, tasks: [mailEnquiry] },
   // No request may bring more than the largest film. Each kind of file has its own, smaller limit.
   upload: { limits: { fileSize: LIMITS.film * MB }, abortOnLimit: true, responseOnLimit: `The largest file that can be uploaded has ${LIMITS.film} MB.` },
   editor: lexicalEditor(),
