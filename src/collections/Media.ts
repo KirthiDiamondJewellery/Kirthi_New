@@ -162,7 +162,7 @@ export const Media: CollectionConfig = {
   ],
 }
 
-/** Certificates, consent forms and other files. Never public. */
+/** Certificates, consent forms and other files. No page leads to them. But whoever has the exact address of one can open it, as long as the file store is an open one. */
 export const Documents: CollectionConfig = {
   slug: 'documents',
   labels: { singular: 'Document', plural: 'Documents' },

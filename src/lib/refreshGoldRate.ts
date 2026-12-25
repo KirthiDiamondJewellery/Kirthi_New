@@ -30,7 +30,8 @@ export async function refreshGoldRate(payload: Payload, fetcher: typeof fetch = 
 
 /**
  * Reads the day's rate and applies it, holds it, or records why it could not be read.
- * Prices never move on a reading that failed or looks wrong: they stay at the last good rate.
+ * Prices never move on a reading that failed or looks wrong: they stay at the last good rate, for as many days as the house allows.
+ * After that no price is shown.
  */
 async function readTheRate(payload: Payload, fetcher: typeof fetch, now: Date): Promise<Outcome> {
   const stored = () => payload.findGlobal({ slug: 'gold-rate', depth: 0 })

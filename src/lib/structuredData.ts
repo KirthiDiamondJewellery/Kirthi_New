@@ -1,7 +1,7 @@
 import { fullNumber } from './contact'
 import { openingHours, type Opening, type SpecialDay } from './hours'
 
-/** JSON-LD builders. Every value comes from a CMS field; nothing is invented and empty values are dropped. */
+/** JSON-LD builders. The values come from the admin, except the logo, the country and the kind of contact a telephone number is for. Empty ones are dropped. */
 type Json = Record<string, unknown>
 export type SiteInfo = { url: string; name: string; logo?: string; sameAs?: (string | null | undefined)[]; description?: string; foundingDate?: string; email?: string; phones?: { number: string; languages?: string[] | null }[]; boutiquePaths?: string[] }
 

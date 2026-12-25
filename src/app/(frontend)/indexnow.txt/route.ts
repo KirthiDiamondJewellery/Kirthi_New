@@ -1,4 +1,4 @@
-/** The key that proves to IndexNow (Bing, and through it ChatGPT search and Copilot) that this site sent the update. */
+/** The key that proves to IndexNow (Bing, and through it Copilot) that this site sent the update. */
 export const dynamic = 'force-dynamic'
 export function GET() {
   const key = process.env.INDEXNOW_KEY

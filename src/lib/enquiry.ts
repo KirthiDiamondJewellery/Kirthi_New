@@ -50,6 +50,7 @@ export type Doubt = { reason: string; robot: boolean }
 /**
  * Looks at how a form was sent. Nothing is thrown away because of it: a weak connection, a slow phone or a helpful
  * browser extension can each make a real request look unusual, so the request is stored with the reason beside it.
+ * Only when very many requests from machines have come within a day is the next one of them refused, with the numbers to call.
  */
 export function doubtAbout(input: { website?: string; message?: string }, stamp: string | undefined | null, secret: string, now = Date.now()): Doubt | null {
   if (input.website) return { reason: 'A field that people cannot see was filled in.', robot: true }

@@ -31,7 +31,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /**
  * A piece. Only its name is certain to exist: every other part appears when the house has filled it in,
- * and the page closes up around whatever is left out.
+ * and the page closes up around whatever is left out. Not shown yet: the file of the certificate and the 360-degree frames.
  */
 export default async function PiecePage({ params }: Props) {
   const { slug } = await params

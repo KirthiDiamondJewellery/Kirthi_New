@@ -3,7 +3,7 @@ import type { Rates } from './goldRate'
 export type Priced = { goldWeight?: number | null; goldPurity?: string | null; diamondValue?: number | null; colouredStoneValue?: number | null; labour?: number | null }
 export type Price = { gold: number; subtotal: number; gst: number; total: number; needsId: boolean; lines: { label: string; amount: number }[] }
 
-/** Purchases above this value need the buyer's PAN or other ID recorded. */
+/** Purchases above this value need the buyer's PAN or other ID recorded. The page of a piece reads the figure from the facts of the house (`idThreshold`). */
 export const ID_THRESHOLD = 200000
 const rupees = (n: number) => Math.round(n)
 

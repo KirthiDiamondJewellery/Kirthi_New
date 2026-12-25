@@ -91,7 +91,7 @@ export const wayBack = cache(async (slug: 'brides' | 'bespoke') => {
   return page ? { name: page.title, path: `/${slug}` } : { name: (await navigation()).homeLabel || 'Home', path: '/' }
 })
 
-/** Addresses that exist right now. Links to anything else are left out, so nothing ever leads to an empty page. */
+/** Addresses that exist right now. Links to anything else are left out, in the menu, the foot, the sections and the texts. */
 export const livePaths = cache(async () => addressesNow(await cms()))
 export const redirects = cache(async () => redirectsNow(await cms()))
 const ways = cache(async (): Promise<Ways> => { const [live, rules] = await Promise.all([livePaths(), redirects()]); return { live, rules } })

@@ -2,7 +2,8 @@
  * The automated readers that feed AI assistants and answer engines, by company.
  * "search" agents decide whether the site can be found and quoted in answers.
  * "user" agents fetch a page when a person asks an assistant about it.
- * "training" agents collect text to train models; blocking them does not remove the site from answers.
+ * "training" agents collect text to train models; blocking them does not remove the site from answers,
+ * except for Google-Extended: without it the Gemini app no longer looks the site up.
  * robots.txt already admits every agent through its general rule. Naming each one states the policy
  * outright, and lets the owner close training on its own from Site settings.
  */

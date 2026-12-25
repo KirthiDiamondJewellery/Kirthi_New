@@ -15,7 +15,7 @@ import { templatesInWebKit } from './webkit'
 
 const BASELINES = 'tests/visual'
 
-/** A large, detailed test photograph, so image sizes and load times are measured on something realistic. */
+/** A large, detailed test photograph. It is softer than a real one, so on the page it is lighter: real pages will be somewhat slower than measured. */
 async function testPhoto(hue: number, w = 2400, h = 3000) {
   const noise = await sharp({ create: { width: w, height: h, channels: 3, background: '#808080', noise: { type: 'gaussian', mean: 128, sigma: 28 } } }).blur(1.2).png().toBuffer()
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><defs><radialGradient id="g" cx="50%" cy="42%" r="60%"><stop offset="0" stop-color="hsl(${hue},25%,78%)"/><stop offset="1" stop-color="hsl(${hue},30%,16%)"/></radialGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><circle cx="${w / 2}" cy="${h * 0.42}" r="${w * 0.2}" fill="none" stroke="#f4f1e8" stroke-width="26"/><path d="M${w * 0.4} ${h * 0.56} L${w / 2} ${h * 0.7} L${w * 0.6} ${h * 0.56} Z" fill="#fff" opacity="0.9"/></svg>`
@@ -113,7 +113,7 @@ export async function workbench(base: string, admin: { email: string; password: 
 
 /**
  * Checks each real page template against content made only for this run, in the throwaway database:
- * one entry with everything filled in, one with only what is required, and one with hostile lengths.
+ * one entry with everything filled in, one with only what is required, and for the piece one with hostile lengths.
  */
 export async function templateChecks(base: string, admin: { email: string; password: string }) {
   const { auth, post, upload } = await workbench(base, admin)

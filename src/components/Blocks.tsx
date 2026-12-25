@@ -21,7 +21,7 @@ const has = (v: unknown) => (Array.isArray(v) ? v.length > 0 : v !== null && v !
 const rich = (v: unknown) => (hasText(v) ? <Rich data={v} /> : null)
 
 /**
- * Wraps a block in its section, with its label on the left on wide screens, and its caption and credit.
+ * Wraps a block in its section, with its heading on the left on wide screens, and its caption and credit.
  * A list whose heading was left empty still has a name for screen readers, so the headings inside it follow on.
  */
 function Section({ b, label, name, children }: { b: Block; label?: string | null; name?: string; children: ReactNode }) {

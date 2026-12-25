@@ -21,7 +21,7 @@ const editable = { read: isStaff, update: isEditorOrOwner }
 const TOLD = 'Not on a page: told to search engines and AI assistants.'
 const IN_SECTION = 'Shown wherever a page has the section “Lead times and pricing”, and told to AI assistants.'
 
-/** The parts of the necklace on the home page. Each opens one part of the house. */
+/** The parts of the house, listed on the home page and in the menu. They are the seven parts of the necklace, once the house has a photograph of one. */
 export const NECKLACE_PARTS = [
   { part: 'boutique', label: 'The Boutique', link: '/shop', caption: 'Finished pieces, with their prices.' },
   { part: 'custom', label: 'Custom Jewellery', link: '/bespoke', caption: 'Jewellery designed with you, and made for you alone.' },

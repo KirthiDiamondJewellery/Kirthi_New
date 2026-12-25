@@ -28,7 +28,7 @@ async function ground(chosen: unknown) {
 }
 
 /**
- * The picture shown when a page is shared. It is composed here from the house's own material:
+ * The picture shown when a page without a photograph of its own is shared. It is composed here from the house's own material:
  * the logo and the name on the dark plate of the site, over the default sharing photograph once the owner has uploaded one.
  * The plate shows through enough for the name to be read over a white photograph too. Nothing in it is generated artwork.
  */

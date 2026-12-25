@@ -3,7 +3,8 @@
 The file has two artboards carrying the same logo on two slightly different ground
 tints. Rendered at the same size, the logo's own pixels are identical on both and the
 ground's are not, so the difference between the two renders separates logo from ground
-exactly. The logo's soft drop shadow belongs to the ground and is left out.
+exactly. The logo's soft drop shadow belongs to the ground and is left out, except for a faint,
+ragged rest at the right of the K's stem.
 
 Usage:
   pdftoppm -r 300 -png KIRTHI_Logo.ai hi        # writes hi-1.png and hi-2.png

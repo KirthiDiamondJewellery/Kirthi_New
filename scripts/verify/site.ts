@@ -568,7 +568,7 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
         }
         await ctx.close()
       }
-      // Keyboard: the first Tab lands on the skip link, and focus is always visible.
+      // Keyboard: the first Tab lands on the skip link, and what the keyboard reaches is in sight ("stopsInSight" below).
       const ctx = await browser.newContext({ viewport: { width: 1024, height: 800 } })
       const page = await ctx.newPage()
       await page.goto(base + '/')
