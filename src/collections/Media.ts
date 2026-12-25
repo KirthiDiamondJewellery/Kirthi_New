@@ -137,9 +137,9 @@ export const Media: CollectionConfig = {
       { name: 'approvedOn', label: 'Approved on', type: 'date', admin: { readOnly: true } },
     ] },
     { name: 'readyToPublish', label: 'Ready to appear on the site', type: 'checkbox', admin: { readOnly: true, position: 'sidebar' } },
-    { name: 'whyNot', type: 'ui', admin: { position: 'sidebar', components: { Field: '@/components/admin/WhyNot#WhyNot' } } },
+    { name: 'whyNot', type: 'ui', admin: { position: 'sidebar', disableListColumn: true, components: { Field: '@/components/admin/WhyNot#WhyNot' } } },
     { name: 'withheld', label: 'Take it off the site', type: 'checkbox', access: { create: editorField, update: editorField }, admin: { position: 'sidebar', description: 'At once and everywhere, whatever pages use it, and with it every picture that was made from it. For example when somebody no longer wants to be shown.' } },
-    { name: 'originalExpires', type: 'date', admin: { hidden: true } },
+    { name: 'originalExpires', type: 'date', admin: UNSEEN },
     { name: 'poster', label: 'Poster frame (film only)', type: 'upload', relationTo: 'media', filterOptions: { mimeType: { contains: 'image/' } }, admin: { description: 'A real frame from the film, with its own alt text and provenance.', condition: (d) => String(d?.mimeType ?? '').startsWith('video/') } },
     {
       name: 'captions', label: 'Captions (film only)', type: 'textarea',

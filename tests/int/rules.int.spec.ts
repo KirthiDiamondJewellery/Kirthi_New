@@ -36,6 +36,8 @@ describe('roles', () => {
   it('a contributor can draft but not publish', async () => {
     const d = await payload.create({ collection: 'pieces', data: { name: 'By contributor', _status: 'draft' } as never, draft: true, ...as('contributor') })
     await expect(payload.update({ collection: 'pieces', id: d.id, data: { _status: 'published' } as never, ...as('contributor') })).rejects.toThrow()
+    // The rights refuse it at the door. The rule itself says why, should a call of the site ever go past them.
+    await expect(payload.update({ collection: 'pieces', id: d.id, data: { _status: 'published' } as never, ...as('contributor'), overrideAccess: true })).rejects.toThrow(/Contributors can save drafts/)
     expect((await payload.findByID({ collection: 'pieces', id: d.id }))._status).toBe('draft')
   })
   it('a contributor cannot delete, an editor can', async () => {

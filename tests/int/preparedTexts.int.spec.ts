@@ -132,15 +132,24 @@ describe('texts that were prepared outside the admin', () => {
     expect((await ask('PATCH', `/journal/${await id('journal', 'second')}`, { _status: 'published' })).status).toBe(200)
     expect((await ask('PATCH', `/faqs/${await id('faqs', 'Where are you?')}`, { deletedAt: new Date().toISOString() })).status).toBe(200)
     expect((await ask('PATCH', `/timeline/${await id('timeline', 'The first stone')}`, { text: 'It was cut.' })).status).toBe(200)
+    // Changed by a person, then published and taken down by the site itself, because that was planned.
+    const planned = await id('faqs', 'When are you open?')
+    expect((await ask('PATCH', `/faqs/${planned}?draft=true`, { answer: 'As the house says it.', _status: 'draft' })).status).toBe(200)
+    for (const type of ['publish', 'unpublish'] as const) {
+      await payload.jobs.queue({ task: 'schedulePublish', waitUntil: new Date(Date.now() - 1000), input: { type, doc: { relationTo: 'faqs', value: String(planned) }, user: { relationTo: 'users', value: (await payload.find({ collection: 'users' })).docs[0].id } } as never })
+      await payload.jobs.run()
+      expect((await payload.findByID({ collection: 'faqs', id: planned }))._status).toBe(type === 'publish' ? 'published' : 'draft')
+    }
+    await changed('questions.json', (d) => { d.questions[1].answer = 'Newer words of ours.' })
     await changed('pages/faq.json', (d) => { d.introduction = 'Newer words of ours.' })
     await changed('journal/second.json', (d) => { d.summary = 'Shorter.' })
     await changed('pages/heritage.json', (d) => { d.blocks[1].entries[0].text = 'Somebody cuts it.' })
     const { left, made } = await loadTexts(payload, await read(), { write: true })
     expect(Object.fromEntries(left.map((l) => [l.what, l.why]))).toMatchObject({
-      '/faq': `somebody in the house has written or changed it. ${NEWER}`, '/journal/second': `it is on the site, or has been. ${NEWER}`, 'Question: Where are you?': 'it is in the trash', 'Date: 1975, The first stone': `somebody in the house has written or changed it. ${NEWER}`,
+      '/faq': `somebody in the house has written or changed it. ${NEWER}`, '/journal/second': `it is on the site, or has been. ${NEWER}`, 'Question: Where are you?': 'it is in the trash', 'Date: 1975, The first stone': `somebody in the house has written or changed it. ${NEWER}`, 'Question: When are you open?': `it is on the site, or has been. ${NEWER}`,
     })
     expect(made).toEqual([])
-    expect([(await one('pages', 'faq')).introduction, (await one('journal', 'second')).summary, (await one('timeline', 'The first stone')).text]).toEqual(['Words of the house.', 'In short.', 'It was cut.'])
+    expect([(await one('pages', 'faq')).introduction, (await one('journal', 'second')).summary, (await one('timeline', 'The first stone')).text, (await one('faqs', 'When are you open?')).answer]).toEqual(['Words of the house.', 'In short.', 'It was cut.', 'As the house says it.'])
   }, 60_000)
 
   it('do not make an entry a second time that somebody has written by hand', async () => {

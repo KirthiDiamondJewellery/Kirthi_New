@@ -350,6 +350,9 @@ describe('several entries changed from the list', () => {
     // Above the list, where nothing but the state is sent, the admin puts the reasons beneath the number by itself.
     const down = await ask('PATCH', `/pieces${several(waits.map((p) => p.id))}`, 'editor', { _status: 'draft' })
     expect([down.json.message, down.json.errors.length, down.says.match(/Take it down on its own page/g)?.length]).toEqual(['Unable to update 3 out of 3 Pieces.', 1, 1])
+    // A script of the house is told of each entry by itself.
+    const own = await payload.update({ collection: 'pieces', where: { id: { in: waits.map((p) => p.id) } }, data: { _status: 'draft' }, user: { ...person.editor, collection: 'users', role: 'editor' } as never, overrideAccess: false })
+    expect(own.errors.map((e) => [e.id, e.message.slice(0, 17)]).sort()).toEqual(waits.map((p) => [p.id, 'This has a change']).sort())
   })
   it('a refusal names the entry it is about, in every list and also when several are deleted', async () => {
     const [good, bad] = [await piece({ name: 'Good words', _status: 'draft' }), await piece({ name: 'Bad words', shortDescription: 'A private consultation.', _status: 'draft' })]
@@ -431,18 +434,21 @@ describe('plans to publish and to take down', () => {
   it('a plan that failed is named with its reason, and forgotten once it is as planned or the entry is gone', async () => {
     const unnamed = async () => (await payload.create({ collection: 'pieces', data: { _status: 'draft' } as never, draft: true })) as unknown as Entry
     const [missing, repaired, gone, left] = [await unnamed(), await unnamed(), await unnamed(), await piece({ name: 'By somebody who left', _status: 'draft' })]
+    // Nothing is missing where the entry was as planned all along.
+    const [there, never] = [await piece({ name: 'There already' }), await piece({ name: 'Never there', _status: 'draft' })]
     const guest = (await payload.create({ collection: 'users', data: { email: `left-${Date.now()}@staff.invalid`, password: 'a long enough pass phrase', role: 'editor' } })) as { id: number; email: string }
     person.guest = guest
-    const jobs = [await plan('publish', missing.id, -0.01), await plan('publish', repaired.id, -0.01), await plan('publish', gone.id, -0.01), await plan('publish', left.id, -0.01, 'guest')]
+    const jobs = [await plan('publish', missing.id, -0.01), await plan('publish', repaired.id, -0.01), await plan('publish', gone.id, -0.01), await plan('publish', left.id, -0.01, 'guest'), await plan('publish', there.id, -0.01, 'guest'), await plan('unpublish', never.id, -0.01, 'guest')]
     await payload.delete({ collection: 'users', id: guest.id })
     for (const j of jobs) await payload.jobs.runByID({ id: j.id, silent: true }).catch(() => null)
+    expect((await payload.count({ collection: 'payload-jobs', where: { hasError: { equals: true } } })).totalDocs).toBe(jobs.length)
     await payload.update({ collection: 'pieces', id: repaired.id, data: { name: 'Repaired', _status: 'published' } })
     await payload.delete({ collection: 'pieces', id: gone.id })
     const missed = await card('Plans that did not happen')
     expect(missed).toMatch(/Plans that did not happen 2 /)
     expect(missed).toMatch(/Name/)
     expect(missed).toMatch(/By somebody who left .*account .* is gone.*[Pp]lan it again/)
-    expect(missed).not.toMatch(/Repaired|entry that is gone/)
+    expect(missed).not.toMatch(/Repaired|entry that is gone|There already|Never there/)
     await keepHouse(payload)
     expect((await payload.find({ collection: 'payload-jobs', where: { hasError: { equals: true } }, pagination: false })).docs.map((j) => (j.input as { doc: { value: string } }).doc.value).sort()).toEqual([missing.id, left.id].map(String).sort())
   })
@@ -527,6 +533,18 @@ describe('what was deleted', () => {
     const typed = await ask('POST', '/pieces', 'editor', { name: 'Third', slug: 'old-wording', _status: 'draft' })
     expect([typed.status, typed.says]).toEqual([400, expect.stringMatching(/trash/)])
   })
+  it('goes into the trash as well when a page of another list has the same address, and comes back only with one of its own', async () => {
+    // Two such entries can only be from a time before the lists were compared with one another.
+    const [page, policy] = [await payload.create({ collection: 'pages', data: { title: 'House rules', _status: 'published' } as never }), await payload.create({ collection: 'policies', data: { title: 'Rules', body: text(words('As they are.')), _status: 'published' } as never })]
+    const same = { slug: page.slug, publishedSlug: page.slug }
+    await payload.db.updateOne({ collection: 'policies', id: policy.id, data: same as never })
+    for (const v of (await payload.findVersions({ collection: 'policies', where: { parent: { equals: policy.id } }, depth: 0 })).docs) await payload.db.updateVersion({ collection: 'policies', id: v.id, versionData: { ...v, version: { ...v.version, ...same } } as never })
+    expect((await ask('PATCH', `/policies/${policy.id}`, 'editor', trash)).status).toBe(200)
+    expect((await payload.findByID({ collection: 'policies', id: policy.id, trash: true })).slug).toBe(page.slug)
+    const back = await ask('PATCH', `/policies/${policy.id}?trash=true`, 'editor', { deletedAt: null, _status: 'published' })
+    expect([back.status, back.says]).toEqual([400, expect.stringMatching(/already in use/)])
+    expect((await ask('PATCH', `/policies/${policy.id}?trash=true`, 'editor', { deletedAt: null, slug: 'rules-of-old', _status: 'published' })).status).toBe(200)
+  })
   it('an author or a testimonial that a page needs cannot be deleted, and the page is named', async () => {
     const author = await payload.create({ collection: 'authors', data: { name: 'Needed', credentials: 'Writer' } })
     const article = await payload.create({ collection: 'journal', data: { title: 'Signed article', summary: 'S.', directAnswer: 'A.', author: author.id, _status: 'published' } as never })
@@ -557,6 +575,24 @@ describe('what was deleted', () => {
     expect([await there(empty.id), await there(begun.id)]).toEqual([1, 1])
     await keepHouse(payload, new Date(Date.now() + 25 * 3600_000))
     expect([await there(empty.id), await there(begun.id)]).toEqual([0, 1])
+  })
+  it('of what somebody has begun nothing is cleared away, whichever box it stands in', async () => {
+    const make = async (list: string, data = {}) => ({ list, id: (await payload.create({ collection: list as 'pieces', data: { ...data, _status: 'draft' } as never, draft: true })).id, data: JSON.stringify(data).slice(0, 60) })
+    const picture = { type: 'upload', version: 3, format: '', id: 'one', relationTo: 'media', value: (await photo()).id, fields: null }
+    const begun = [
+      await make('boutiques', { email: 'calicut@staff.invalid' }), await make('pieces', { description: text(words('Only this.')) }), await make('pieces', { images: [{ image: (await photo()).id }] }), await make('pieces', { sellingMode: 'enquire' }),
+      await make('pages', { slug: 'an-address-somebody-typed' }), await make('pages', { layout: [{ blockType: 'divider' }] }), await make('policies', { body: { root: { ...text().root, children: [picture] } } }), await make('journal', { seo: { title: 'For search engines' } }),
+    ]
+    // Lists in which the form fills some boxes by itself, and an address the site has made.
+    const empty: Awaited<ReturnType<typeof make>>[] = []
+    for (const list of CONTENT) empty.push({ list, id: (await ask('POST', `/${list}?draft=true&depth=0`, 'editor', { _status: 'draft' })).json.doc.id, data: '{}' })
+    const left = async (all: typeof empty) => (await Promise.all(all.map(async (e) => ((await payload.count({ collection: e.list as 'pieces', where: { id: { equals: e.id } }, trash: true })).totalDocs ? `${e.list} ${e.data}` : null)))).filter(Boolean)
+    // One that cannot go today holds up none of the others.
+    const remove = payload.delete.bind(payload), stuck = vi.spyOn(payload, 'delete').mockImplementation(((a: { collection: string; id?: number }) => (a.collection === empty[1].list && a.id === empty[1].id ? Promise.reject(new Error('It is needed.')) : remove(a as never))) as never)
+    await keepHouse(payload, new Date(Date.now() + 25 * 3600_000))
+    stuck.mockRestore()
+    expect(await left(begun)).toEqual(begun.map((e) => `${e.list} ${e.data}`))
+    expect(await left(empty)).toEqual([`${empty[1].list} {}`])
   })
 })
 
