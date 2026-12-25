@@ -17,7 +17,7 @@ export const redirectOnSlugChange =
   async ({ doc, previousDoc, collection, req }) => {
     const before = previousDoc?.publishedSlug as string | undefined
     const after = doc.slug as string | undefined
-    if (!before || !after || before === after || doc._status !== 'published') return doc
+    if (!before || !after || before === after || doc._status !== 'published' || doc.deletedAt) return doc
     // The Boutique, The Journal and Contact stay where they are, and go on with their standard words.
     if (collection.slug === 'pages' && isFrame(before)) return doc
     const from = normalisePath(pathFor(before))
@@ -38,7 +38,7 @@ export const redirectOnSlugChange =
 export const clearRedirectAt =
   (pathFor: (slug: string) => string): CollectionAfterChangeHook =>
   async ({ doc, req }) => {
-    if (doc._status === 'published' && doc.slug) await req.payload.delete({ collection: 'redirects', where: { from: { equals: normalisePath(pathFor(doc.slug)) } }, req, overrideAccess: true })
+    if (doc._status === 'published' && !doc.deletedAt && doc.slug) await req.payload.delete({ collection: 'redirects', where: { from: { equals: normalisePath(pathFor(doc.slug)) } }, req, overrideAccess: true })
     return doc
   }
 

@@ -2,6 +2,7 @@ import type { Field, GlobalConfig } from 'payload'
 import { isEditorOrOwner, isOwner, isStaff } from '@/access'
 import { layout } from '@/blocks'
 import { media, NOT_YET, seoTab } from '@/fields'
+import { linkTo, webLink } from '@/fields/links'
 import { guardRate } from '@/hooks/goldRate'
 import { globalPublishRules, globalRestoreRules } from '@/hooks/publishRules'
 import { DEFAULT_WORDS } from '@/lib/bannedVocabulary'
@@ -9,7 +10,7 @@ import { numberProblem } from '@/lib/contact'
 import { far, KEEP_DAYS, ratesFrom22 } from '@/lib/goldRate'
 
 const row = (...fields: Field[]): Field => ({ type: 'row', fields })
-const link = (extra: Field[] = []): Field[] => [row({ name: 'label', type: 'text', required: true }, { name: 'link', type: 'text', required: true }), ...extra]
+const link = (extra: Field[] = []): Field[] => [row({ name: 'label', type: 'text', required: true }, linkTo('link', { required: true })), ...extra]
 /** The invitation with which a page of one kind ends. */
 const ending = (name: string, label: string, title: string, text?: string, button?: string): Field => ({ name, label, type: 'group', fields: [
   row({ name: 'title', type: 'text', defaultValue: title }, { name: 'button', label: 'Words on the button', type: 'text', defaultValue: button, admin: { description: 'Empty: the primary action label above.' } }),
@@ -41,7 +42,7 @@ export const Home: GlobalConfig = {
       media('signatureDrawing', 'The drawing of that piece'),
       row({ name: 'promptTitle', type: 'text', defaultValue: 'Choose a part of the necklace.' }, { name: 'promptText', type: 'text', defaultValue: 'Each one opens a different part of the house.' }),
       { name: 'parts', label: 'Parts of the piece', type: 'array', defaultValue: NECKLACE_PARTS, admin: { description: 'Each part opens a page. Change the names, captions and order here.', initCollapsed: true },
-        fields: [row({ name: 'part', type: 'select', required: true, options: NECKLACE_PARTS.map((p) => p.part) }, { name: 'label', type: 'text', required: true }, { name: 'link', type: 'text', required: true }), { name: 'caption', type: 'text' }, row({ name: 'x', label: 'Position across (%)', type: 'number', min: 0, max: 100 }, { name: 'y', label: 'Position down (%)', type: 'number', min: 0, max: 100 })] },
+        fields: [row({ name: 'part', type: 'select', required: true, options: NECKLACE_PARTS.map((p) => p.part) }, { name: 'label', type: 'text', required: true }, linkTo('link', { required: true })), { name: 'caption', type: 'text' }, row({ name: 'x', label: 'Position across (%)', type: 'number', min: 0, max: 100 }, { name: 'y', label: 'Position down (%)', type: 'number', min: 0, max: 100 })] },
     ] },
     { label: 'Sections', fields: [layout('What stands below the parts of the house. Add, reorder or hide sections.')] },
     seoTab,
@@ -70,7 +71,7 @@ export const SiteSettings: GlobalConfig = {
       row({ name: 'name', type: 'text', required: true, defaultValue: 'Kirthi Diamond Jewellery' }, { name: 'shortName', type: 'text', defaultValue: 'Kirthi', admin: { description: NOT_YET } }),
       media('logo', 'Logo', 'Not used yet: the site shows the logo it was built with.'),
       row({ name: 'whatsapp', label: 'WhatsApp number', type: 'text', validate: numberProblem, admin: { description: 'Used only if no boutique has a WhatsApp number of its own.' } }, { name: 'email', type: 'email', defaultValue: 'info@kirthidiamonds.com', admin: { description: 'Receives a request when no boutique was chosen, or when the boutique has no address of its own.' } }),
-      { name: 'social', label: 'Social links', type: 'array', admin: { description: TOLD }, fields: [row({ name: 'network', type: 'text', required: true }, { name: 'url', type: 'text', required: true })] },
+      { name: 'social', label: 'Social links', type: 'array', admin: { description: TOLD }, fields: [row({ name: 'network', type: 'text', required: true }, webLink('url', { required: true }))] },
     ] },
     { label: 'Search defaults', fields: [
       { name: 'defaultTitle', type: 'text', defaultValue: 'Kirthi Diamond Jewellery' }, { name: 'defaultDescription', type: 'textarea' }, media('defaultImage', 'Default sharing image'),
@@ -102,7 +103,7 @@ export const Facts: GlobalConfig = {
 
 export const Announcements: GlobalConfig = {
   slug: 'announcements', admin: { group: 'Settings', description: NOT_YET }, access: editable, hooks: { beforeChange: [globalPublishRules] },
-  fields: [{ name: 'items', type: 'array', fields: [{ name: 'text', type: 'text', required: true }, row({ name: 'link', type: 'text' }, { name: 'from', type: 'date' }, { name: 'until', type: 'date' }), { name: 'hidden', type: 'checkbox' }] }],
+  fields: [{ name: 'items', type: 'array', fields: [{ name: 'text', type: 'text', required: true }, row(linkTo('link'), { name: 'from', type: 'date' }, { name: 'until', type: 'date' }), { name: 'hidden', type: 'checkbox' }] }],
 }
 
 export const BannedVocabulary: GlobalConfig = {

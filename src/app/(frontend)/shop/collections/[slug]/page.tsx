@@ -7,11 +7,11 @@ import { asMedia, Figure, isFilm, Media } from '@/components/Media'
 import { Rich } from '@/components/Rich'
 import { bySlug, settings, shopTitle, siteInfo } from '@/lib/cms'
 import { pageMeta } from '@/lib/meta'
+import { entries } from '@/lib/shown'
 import { breadcrumbList, collectionPage } from '@/lib/structuredData'
 
 export const generateStaticParams = async () => []
 type Props = { params: Promise<{ slug: string }> }
-/* eslint-disable @typescript-eslint/no-explicit-any */
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
@@ -27,7 +27,7 @@ export default async function CollectionPage({ params }: Props) {
   const [c, site, shop] = await Promise.all([bySlug('collections', slug), siteInfo(), shopTitle()])
   if (!c) notFound()
   const path = `/shop/collections/${slug}`
-  const pieces = (c.pieces ?? []).filter((p): p is Exclude<typeof p, number> => typeof p === 'object' && (p as any)._status !== 'draft')
+  const pieces = entries(c.pieces)
   const films = (c.films ?? []).filter((f) => asMedia(f.item))
   return (
     <article data-kind="collection">

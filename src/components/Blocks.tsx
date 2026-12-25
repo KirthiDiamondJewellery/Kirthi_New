@@ -10,6 +10,7 @@ import { boutiques as allBoutiques, facts, navigation, people, publishedArticles
 import { chats, tel } from '@/lib/contact'
 import { filmsIn } from '@/lib/films'
 import { dayInWords } from '@/lib/india'
+import { entries } from '@/lib/shown'
 import { faqPage, person, videoObject } from '@/lib/structuredData'
 import { inOrder, newestFirst } from '@/lib/stories'
 import { maySpeak } from '@/lib/testimonials'
@@ -37,7 +38,7 @@ function Section({ b, label, name, children }: { b: Block; label?: string | null
 
 /** "Latest" goes by the day alone. The featured ones keep the order of their list, where a number set by hand comes first. */
 async function pick<T>(b: Block, key: string, all: () => Promise<T[]>, day?: string): Promise<T[]> {
-  if (b.mode === 'manual') return ((b[key] ?? []) as any[]).filter((x) => x && typeof x === 'object' && x._status !== 'draft')
+  if (b.mode === 'manual') return entries(b[key] as any[])
   const docs = (await all()) as any[], dayOf = (d: any) => (day ? d[day] : null)
   return (b.mode === 'featured' ? inOrder(docs.filter((d) => d.featured), dayOf) : newestFirst(docs, dayOf)).slice(0, b.limit ?? 6)
 }
@@ -206,7 +207,7 @@ async function render(b: Block, { here, priority, form }: Place): Promise<ReactN
       return t && maySpeak(t) ? <Section b={b}><blockquote><p className="quote">{t.text}</p><p className="mono">{t.link ? <a href={t.link}>{t.source}</a> : t.source}{t.date ? `, ${dayInWords(t.date)}` : null}</p></blockquote></Section> : null
     }
     case 'faqGroup': {
-      const faqs = ((b.faqs ?? []) as any[]).filter((f) => f && typeof f === 'object' && f._status !== 'draft')
+      const faqs = entries(b.faqs as any[])
       if (!faqs.length) return null
       return (
         <Section b={b} label={b.heading || 'Questions'}>
@@ -229,18 +230,21 @@ async function render(b: Block, { here, priority, form }: Place): Promise<ReactN
     case 'callToAction': {
       const [shops, s, nav] = await Promise.all([allBoutiques(), settings(), navigation()])
       const label = b.label || (b.action === 'consultation' ? nav.primaryActionLabel || 'Request a consultation' : 'Read more')
+      // A button whose page is not there yet is left out, and with it an invitation that says nothing else.
+      const waits = b.action === 'link' && !b.link
+      if (waits && !b.heading && !b.text) return null
       return (
         <Section b={b}>
           <div className="empty cta">
             {b.heading ? <h2>{b.heading}</h2> : null}
             {b.text ? <p className="sub">{b.text}</p> : null}
-            <p className="actions">
+            {waits ? null : <p className="actions">
               {b.action === 'consultation' ? <a className="btn primary" href="/contact" data-open="enquire" data-context={b.context || 'Consultation request'}>{label}</a> : null}
               {b.action === 'link' && b.link ? <Link className="btn primary" href={b.link}>{label}</Link> : null}
               {b.action === 'whatsapp' ? chats(shops, s.whatsapp).map((c) => <a key={c.key} className="btn" href={c.href}>{c.label}</a>) : null}
               {b.action === 'call' ? shops.map((s) => <a key={s.id} className="btn" href={tel(s.phone)}>Call {s.locality}</a>) : null}
               {b.action === 'directions' ? shops.filter((s) => s.directionsUrl).map((s) => <a key={s.id} className="btn" href={s.directionsUrl!}>Directions to {s.locality}</a>) : null}
-            </p>
+            </p>}
           </div>
         </Section>
       )

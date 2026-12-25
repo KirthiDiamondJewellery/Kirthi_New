@@ -15,7 +15,8 @@ The first screen shows what is waiting for somebody. Some of its cards appear on
 | **Gold rate** | The rate prices are worked out from today. When it needs you, it says so. See [The gold rate](#the-gold-rate). |
 | **New enquiries** | Requests from the website. The owner and editors see them. See [Requests from the website](#requests-from-the-website). |
 | **Drafts not yet published** | Written, but not on the website. |
-| **Plans that did not happen** | Something was to be published or taken down at a set time, and was not. Open it: the reason is usually something that is still missing. |
+| **Planned** | What goes online or comes off the site by itself, and when. |
+| **Plans that did not happen** | Something was to be published or taken down at a set time, and was not. The card says why. |
 | **Faults the site noted** | Only the owner sees these. Show them to whoever looks after the site. |
 | **Media that cannot be shown yet** | Photographs and films without their alt text or complete provenance. |
 | **Pictures with a last day** | The right to show them ends within a month, or has ended. |
@@ -166,7 +167,7 @@ Each story has its own address, `/brides/` followed by its name, and leads to th
 
 Within seconds the page is gone from its address, from every page that showed it, and from the lists search engines read. Every photograph and film in it goes too, unless another page shows it. The screen names those: open each one and decide. A search engine removes its own copy when it next visits.
 
-The story and the signed paper stay in the admin, so that the house can show what was agreed, and until when. To remove everything for good, delete the story first, then the photographs, then the paper.
+The story and the signed paper stay in the admin, so that the house can show what was agreed, and until when. To remove everything for good, delete the story first and tick **Skip trash and delete permanently**, then delete the photographs, then the paper.
 
 If the client signs a new paper later, choose it in the story and clear the day under **Taken back on**. Untick **Take it off the site** on each photograph, and publish.
 
@@ -227,24 +228,41 @@ The admin stops a page from being published and tells you why, in a sentence:
 - **A word the house does not use.** It names the word, the box it stands in and what to write instead. Nothing is changed by itself. The owner keeps the list, under Settings, Banned vocabulary.
 - **An image without alt text or complete provenance.** It names the file and what is missing.
 - **A bridal story or commission without consent.** Tick the confirmation and attach the consent document. That paper is then kept as long as the story is there. If it shows a picture extended with AI, the second tick is needed as well. While a day stands under **Taken back on**, it cannot be published.
+- **A gap in square brackets.** Texts that were prepared for the house hold gaps such as [amount]. Fill them in, or take the brackets away.
+- **A link that leads nowhere.** It names the address and the place of the link. A page that is still a draft counts as there: the link waits for it.
 - **You are a contributor.** Save the draft and ask an editor or the owner.
 
 ## Publishing at a set time
 
-The small arrow beside **Publish changes** opens **Schedule Publish**. Choose the day and the hour, by the clock of your phone or computer. The page goes online within about ten minutes after that, and the same way a page can be taken down. Everything the admin asks before publishing is asked again at that moment. If something is missing then, nothing happens, and the first screen says so under **Plans that did not happen**.
+The small arrow beside **Publish changes** opens **Schedule Publish**. Choose the day and the hour, by the clock of your phone or computer. The page goes online within about ten minutes after that, and the same way a page can be taken down. Everything the admin asks before publishing is asked again at that moment. If something is missing then, nothing happens, and the first screen says so under **Plans that did not happen**, with the reason.
+
+The first screen lists what is to come under **Planned**. If you publish or take down the page yourself before its time, the plan for it is gone.
 
 This works once the website is hosted.
 
 ## Changing your mind
 
-- **Drafts.** Your work saves by itself as you type. Nothing reaches the website until you publish.
+- **Drafts.** Your work saves by itself when you stop typing for a moment, and when you leave the page. Without a connection the admin says so, and saves as soon as the connection is back: leave the page open until then. Nothing reaches the website until you publish.
 - **Versions.** The last 50 versions are kept. Open **Versions** on any page and restore an earlier one. The same rules are asked again: a version with a picture that was taken off the site, or a word the house has stopped using, is not brought back until that is put right. To read an earlier version first, open the arrow beside the button and choose **Restore as draft**: nothing changes on the website until you publish.
 - **Unpublish.** Open the three dots at the top right and choose **Unpublish**. The page is off the website and stays as a draft.
+- **Deleted by mistake.** What you delete is off the website at once and lies in the **Trash** of its list for a month. Open the list, choose **Trash**, open the entry and choose **Restore**. After a month it is gone for good. Photographs, films and papers have no trash: they are gone at once.
 - **Not everything has drafts.** The home page, Navigation, Facts, the gold rate and the site settings are on the website as soon as you save them. So are authors, people and quotes.
 
-## Addresses and redirects
+## When a page is open twice
+
+A page may stand open on two screens: yours and a colleague's, or your phone and your computer. If it was changed after you opened it, the admin saves nothing from the older screen. It says who changed the page, and when. Copy what you typed, open the page again and put it in there.
+
+## Changing several at once
+
+Tick the entries in a list. The buttons above the list then publish them, take them down, change one box in all of them, or delete them. An entry with a change that is still waiting stays as it is, and the admin names it. Publish it, or take it down, on its own page.
+
+A copy of a story, a commission or a quote starts without the consent, because it will be about somebody else.
+
+## Addresses, links and redirects
 
 Each page's address is made from its title and follows it until you publish. After that it stays as it is, unless you choose **Change the address**. The old address is then sent on to the new one automatically. To send any other old address somewhere, add it under Settings, Redirects.
+
+Links in the menu, in texts and on buttons find a page at its new address by themselves. Beneath every box for a link the admin says where it leads. As long as there is no page there, the website leaves the link out. In a text its words stay, and in the menu the whole entry waits.
 
 ## Words and facts used in many places
 
@@ -255,7 +273,7 @@ Each page's address is made from its title and follows it until you publish. Aft
 
 ## Search and sharing
 
-Every page has a **Search and sharing** tab. It shows how the page will look in a search result and counts the characters as you type. Leave it empty and sensible defaults are used.
+Every page has a **Search and sharing** tab. It shows how the page will look in a search result and counts the characters as you type. The website adds the name of the house to every title, so about 35 characters of your own can be read in full. Leave it empty and sensible defaults are used.
 
 ## Not here yet
 

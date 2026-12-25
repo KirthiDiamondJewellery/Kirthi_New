@@ -1,42 +1,43 @@
 import Link from 'next/link'
-import type { CollectionSlug, Payload } from 'payload'
+import type { Payload } from 'payload'
 import { addressesNow } from '@/lib/addresses'
 import { notTold } from '@/lib/enquiry'
 import { warningAbout } from '@/lib/goldRate'
-import { dayBegins } from '@/lib/india'
-import { detailProblems, rightsEnded } from '@/lib/mediaRules'
+import { dayBegins, momentInWords } from '@/lib/india'
+import { detailProblems } from '@/lib/mediaRules'
+import { comingPlans, missedPlans } from '@/lib/plans'
 import { isFile, normalisePath } from '@/lib/redirects'
 
-const when = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
-const DRAFTABLE = [['pieces', 'Piece', 'name'], ['journal', 'Article', 'title'], ['bridal-stories', 'Bridal story', 'title'], ['case-studies', 'Commission', 'title'], ['pages', 'Page', 'title'], ['boutiques', 'Boutique', 'name'], ['policies', 'Policy', 'title'], ['faqs', 'Question', 'question']] as const
+const when = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })
+const DRAFTABLE = [['pieces', 'Piece', 'name'], ['collections', 'Collection', 'name'], ['journal', 'Article', 'title'], ['bridal-stories', 'Bridal story', 'title'], ['case-studies', 'Commission', 'title'], ['pages', 'Page', 'title'], ['boutiques', 'Boutique', 'name'], ['policies', 'Policy', 'title'], ['faqs', 'Question', 'question']] as const
 
 /** The first thing staff see: what needs a reply, what is waiting to be published, and what cannot be shown yet. */
 export async function Dashboard({ payload, user }: { payload: Payload; user?: { name?: string | null; email?: string; role?: string } | null }) {
   // Customers' names and numbers are for those who answer them.
   const answers = user?.role === 'owner' || user?.role === 'editor'
   const fresh = { status: { equals: 'new' } } as const
-  const [rate, enquiries, unsure, unsent, media, rights, verification] = await Promise.all([
+  const today = dayBegins(new Date()), stillShown = { withheld: { not_equals: true } } as const
+  const [rate, enquiries, unsure, unsent, media, rights, ended, verification] = await Promise.all([
     payload.findGlobal({ slug: 'gold-rate', depth: 0 }),
     answers ? payload.find({ collection: 'enquiries', where: { and: [fresh, { doubt: { exists: false } }] }, sort: '-createdAt', limit: 5, depth: 0 }) : null,
     answers ? payload.count({ collection: 'enquiries', where: { and: [fresh, { doubt: { exists: true } }] } }) : null,
     answers ? payload.count({ collection: 'enquiries', where: { and: [fresh, notTold()] } }) : null,
     // What was taken off the site on purpose is not waiting for anybody.
     payload.find({ collection: 'media', where: { and: [{ readyToPublish: { not_equals: true } }, { withheld: { not_equals: true } }] }, sort: '-createdAt', limit: 5, depth: 0 }),
-    payload.find({ collection: 'media', where: { and: [{ rightsExpire: { less_than: dayBegins(new Date(), 31) } }, { withheld: { not_equals: true } }] }, sort: 'rightsExpire', limit: 5, depth: 0 }),
+    payload.find({ collection: 'media', where: { and: [{ rightsExpire: { greater_than_equal: today } }, { rightsExpire: { less_than: dayBegins(new Date(), 31) } }, stillShown] }, sort: 'rightsExpire', pagination: false, depth: 0 }),
+    payload.count({ collection: 'media', where: { and: [{ rightsExpire: { less_than: today } }, stillShown] } }),
     payload.findGlobal({ slug: 'verification', depth: 0 }),
   ])
-  const drafts = (await Promise.all(DRAFTABLE.map(async ([slug, label, title]) =>
-    (await payload.find({ collection: slug, where: { _status: { equals: 'draft' } }, sort: '-updatedAt', limit: 5, depth: 0, draft: true })).docs.map((d) => ({ slug, label, id: d.id, title: String((d as unknown as Record<string, unknown>)[title] ?? 'Untitled'), updatedAt: d.updatedAt })),
-  ))).flat().sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  // One without a name was opened and not written yet. If it stays that way, the night clears it away.
+  const kinds = await Promise.all(DRAFTABLE.map(async ([slug, label, title]) => {
+    const { docs, totalDocs } = await payload.find({ collection: slug, where: { and: [{ _status: { equals: 'draft' } }, { [title]: { exists: true } }, { [title]: { not_equals: '' } }] }, sort: '-updatedAt', limit: 6, depth: 0, draft: true })
+    return { totalDocs, docs: docs.map((d) => ({ slug, label, id: d.id, title: String((d as unknown as Record<string, unknown>)[title]), updatedAt: d.updatedAt })) }
+  }))
+  const drafts = kinds.flatMap((k) => k.docs).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 6), waiting = kinds.reduce((n, k) => n + k.totalDocs, 0)
 
   // What went wrong lately. The faults are for the owner; a publication that did not happen is for everybody who writes.
   const faults = user?.role === 'owner' ? await payload.find({ collection: 'problems', sort: '-lastAt', limit: 4, depth: 0 }) : null
-  const missed = (await payload.find({ collection: 'payload-jobs', where: { and: [{ hasError: { equals: true } }, { taskSlug: { equals: 'schedulePublish' } }] }, sort: '-createdAt', limit: 5, depth: 0 })).docs
-  const late = await Promise.all(missed.map(async (job) => {
-    const { doc, type } = (job.input ?? {}) as { type?: string; doc?: { relationTo: CollectionSlug; value: string | number } }
-    const entry = doc ? ((await payload.findByID({ collection: doc.relationTo, id: doc.value, depth: 0, draft: true, disableErrors: true })) as Record<string, unknown> | null) : null
-    return { id: job.id, href: entry ? `/admin/collections/${doc!.relationTo}/${doc!.value}` : '/admin', title: String(entry?.title ?? entry?.name ?? entry?.question ?? 'An entry that is gone'), what: type === 'unpublish' ? 'taken down' : 'published' }
-  }))
+  const [planned, late] = [await comingPlans(payload), await missedPlans(payload)]
 
   const warning = warningAbout(rate)
   // Old addresses whose new page is not there. Visitors who come by them find "This page is not here".
@@ -61,13 +62,18 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
           <Link className="kd-more" href="/admin/collections/enquiries">All enquiries</Link>
         </section> : null}
         <section className="kd-card">
-          <h3>Drafts not yet published <b>{drafts.length}</b></h3>
-          {drafts.length ? <ul>{drafts.slice(0, 6).map((d) => <li key={d.slug + d.id}><Link href={`/admin/collections/${d.slug}/${d.id}`}>{d.title}<span>{d.label} · {when(d.updatedAt)}</span></Link></li>)}</ul> : <p>Everything written has been published.</p>}
+          <h3>Drafts not yet published <b>{waiting}</b></h3>
+          {drafts.length ? <ul>{drafts.map((d) => <li key={d.slug + d.id}><Link href={`/admin/collections/${d.slug}/${d.id}`}>{d.title}<span>{d.label} · {when(d.updatedAt)}</span></Link></li>)}</ul> : <p>Everything written has been published.</p>}
         </section>
+        {planned.length ? <section className="kd-card">
+          <h3>Planned <b>{planned.length}</b></h3>
+          <ul>{planned.slice(0, 12).map((p) => <li key={p.id}><Link href={p.href}>{p.title}<span>{p.idle ? `planned to come off the site on ${momentInWords(p.at, 'short')}, but it is ${p.idle}` : `${p.type === 'unpublish' ? 'comes off the site' : 'goes online'} on ${momentInWords(p.at, 'short')}`}</span></Link></li>)}</ul>
+          <p>These happen by themselves, in the time of India. To change one, open the entry, press the arrow beside “Publish changes” and choose “Schedule Publish”.</p>
+        </section> : null}
         {late.length ? <section className="kd-card">
           <h3>Plans that did not happen <b>{late.length}</b></h3>
-          <ul>{late.map((l) => <li key={l.id}><Link href={l.href}>{l.title}<span>was not {l.what} at its time</span></Link></li>)}</ul>
-          <p>Open the entry: the reason is usually something that is still missing.</p>
+          <ul>{late.map((l) => <li key={l.id}><Link href={l.href}>{l.title}<span>was not {l.type === 'unpublish' ? 'taken down' : 'published'} at its time. {l.reason}</span></Link></li>)}</ul>
+          <p>Open the entry, put right what is named here, and publish it or plan it again. This note then goes by itself.</p>
         </section> : null}
         {faults?.totalDocs ? <section className="kd-card">
           <h3>Faults the site noted <b>{faults.totalDocs}</b></h3>
@@ -79,10 +85,11 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
           {media.docs.length ? <ul>{media.docs.map((m) => <li key={m.id}><Link href={`/admin/collections/media/${m.id}`}>{m.filename}<span>{(detailProblems(m)[0] ?? 'Open it and save it once.').replace(/\.$/, '')}</span></Link></li>)}</ul> : <p>Every image and film has alt text and complete provenance.</p>}
           <p>An item appears on the site once it has alt text and its provenance is complete.</p>
         </section>
-        {rights.totalDocs ? <section className="kd-card">
-          <h3>Pictures with a last day <b>{rights.totalDocs}</b></h3>
-          <ul>{rights.docs.map((m) => <li key={m.id}><Link href={`/admin/collections/media/${m.id}`}>{m.filename}<span>{rightsEnded(m) ? 'ended' : 'until'} {when(m.rightsExpire!)}</span></Link></li>)}</ul>
-          <p>After that day a picture is gone from every page by itself. Renew the right and enter the new date, or choose another picture.</p>
+        {rights.docs.length || ended.totalDocs ? <section className="kd-card">
+          <h3>Pictures with a last day <b>{rights.docs.length}</b></h3>
+          {rights.docs.length ? <ul>{rights.docs.map((m) => <li key={m.id}><Link href={`/admin/collections/media/${m.id}`}>{m.filename}<span>until {when(m.rightsExpire!)}</span></Link></li>)}</ul> : <p>None ends within the next month.</p>}
+          {rights.docs.length ? <p>After that day a picture is gone from every page by itself. Renew the right and enter the new date, or choose another picture.</p> : null}
+          {ended.totalDocs ? <p><Link href={`/admin/collections/media?where[or][0][and][0][rightsExpire][less_than]=${encodeURIComponent(today)}&where[or][0][and][1][withheld][not_equals]=true`}>{ended.totalDocs}{rights.docs.length ? ' more' : ''} {ended.totalDocs === 1 ? 'has' : 'have'} ended</Link> and {ended.totalDocs === 1 ? 'is' : 'are'} off the site.</p> : null}
         </section> : null}
         {resting.length ? <section className="kd-card">
           <h3>Old addresses that lead nowhere yet <b>{resting.length}</b></h3>

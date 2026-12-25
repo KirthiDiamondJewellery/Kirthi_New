@@ -11,6 +11,7 @@ import { dayInWords } from '@/lib/india'
 import { ratesToday } from '@/lib/goldRate'
 import { inr, priceOf } from '@/lib/pricing'
 import { pageMeta } from '@/lib/meta'
+import { entries } from '@/lib/shown'
 import { breadcrumbList, product } from '@/lib/structuredData'
 import { absoluteUrl } from '@/lib/text'
 
@@ -18,7 +19,6 @@ import { absoluteUrl } from '@/lib/text'
 export const generateStaticParams = async () => []
 
 type Props = { params: Promise<{ slug: string }> }
-/* eslint-disable @typescript-eslint/no-explicit-any */
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
@@ -44,8 +44,7 @@ export default async function PiecePage({ params }: Props) {
   const film = asMedia(piece.film)
   const stones = piece.stones ?? []
   const collection = typeof piece.collection === 'object' ? piece.collection : null
-  const related = (piece.relatedPieces ?? []).filter((p): p is Exclude<typeof p, number> => typeof p === 'object' && (p as any)._status !== 'draft')
-  const stories = (piece.bridalStories ?? []).filter((s): s is Exclude<typeof s, number> => typeof s === 'object' && (s as any)._status !== 'draft')
+  const related = entries(piece.relatedPieces), stories = entries(piece.bridalStories)
   const weight = [piece.grossWeight ? `${piece.grossWeight} g gross` : null, piece.netWeight ? `${piece.netWeight} g net` : null].filter(Boolean).join(', ')
   const availability = piece.availability === 'made-to-order' ? 'Made to order' : piece.availability === 'sold' ? 'Sold' : 'Available'
   // The price: a fixed one if the house set it, otherwise worked out from the gold rate and what the piece holds.

@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react'
 import { asMedia, Figure, shapeOf } from '@/components/Media'
 import { isWide, photoRows, ratioOf, type PhotoRow } from '@/lib/photoLayout'
 
-type Item = { id?: string | null; item: unknown; caption?: string | null; credit?: string | null }
+type Item = { id?: string | null; item?: unknown; caption?: string | null; credit?: string | null }
 
 /** One row, inside an element of the class "photos": a picture by itself, or two side by side at the same height. Each is whole. */
 export function Row({ items, wide, priority }: PhotoRow<Item> & { priority?: boolean }) {

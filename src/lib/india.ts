@@ -7,3 +7,5 @@ export const indiaHour = (now: Date) => inIndia(now).getUTCHours()
 export const dayBegins = (now: Date, days = 0) => new Date(Date.parse(`${indiaDate(now)}T00:00:00+05:30`) + days * 24 * 3600_000).toISOString()
 /** A date for reading, as 25 December 2026, whether somebody typed it or the site wrote it down. */
 export const dayInWords = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' })
+/** The same with the time of day: 25 December 2026 at 10:42 am. */
+export const momentInWords = (iso: string, month: 'long' | 'short' = 'long') => `${new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month, year: 'numeric', timeZone: 'Asia/Kolkata' })} at ${new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' })}`

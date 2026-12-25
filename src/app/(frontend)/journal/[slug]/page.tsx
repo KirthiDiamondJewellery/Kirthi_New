@@ -7,6 +7,7 @@ import { asMedia, Figure, isFilm } from '@/components/Media'
 import { bySlug, journalTitle, publishedArticles, siteInfo } from '@/lib/cms'
 import { dayInWords } from '@/lib/india'
 import { pageMeta } from '@/lib/meta'
+import { entries } from '@/lib/shown'
 import { blogPosting, breadcrumbList, faqPage, person } from '@/lib/structuredData'
 import { absoluteUrl } from '@/lib/text'
 
@@ -14,7 +15,6 @@ import { absoluteUrl } from '@/lib/text'
 export const generateStaticParams = async () => []
 
 type Props = { params: Promise<{ slug: string }> }
-/* eslint-disable @typescript-eslint/no-explicit-any */
 
 /** The dates a reader sees are the ones search engines are told. A correction counts from the day somebody enters as "Updated", not from every save. */
 function dates(a: { publishedOn?: string | null; createdAt: string; updatedOn?: string | null }) {
@@ -53,9 +53,7 @@ export default async function ArticlePage({ params }: Props) {
   const films = (a.films ?? []).filter((f) => asMedia(f.item))
   const { published, updated, modified } = dates(a)
   const minutes = a.readingTime || Math.max(1, Math.round((countWords(a.layout) + countWords(a.directAnswer)) / 220))
-  const faqs = (a.faqs ?? []).filter((f): f is Exclude<typeof f, number> => typeof f === 'object' && (f as any)._status !== 'draft')
-  const pieces = (a.relatedPieces ?? []).filter((p): p is Exclude<typeof p, number> => typeof p === 'object' && (p as any)._status !== 'draft')
-  const chosen = (a.relatedArticles ?? []).filter((r): r is Exclude<typeof r, number> => typeof r === 'object' && (r as any)._status !== 'draft')
+  const faqs = entries(a.faqs), pieces = entries(a.relatedPieces), chosen = entries(a.relatedArticles)
   // Related articles are chosen by hand, or else are the most recent in the same category, then the most recent of all.
   const others = chosen.length ? chosen : (await publishedArticles()).filter((x) => x.id !== a.id).sort((x, y) => Number(y.category === a.category) - Number(x.category === a.category)).slice(0, 3)
 

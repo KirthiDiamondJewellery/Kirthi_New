@@ -2,7 +2,8 @@
 export const DEFAULT_WORDS = ['concierge', 'private viewing', 'private appointment', 'private consultation'].map((term) => ({ term, useInstead: 'consultation, or bespoke consultation' }))
 export const DEFAULT_BANNED = DEFAULT_WORDS.map((w) => w.term)
 
-const SKIP = new Set(['id', '_status', 'createdAt', 'updatedAt', 'publishedSlug', 'blockType', 'blockName', 'url', 'filename', 'mimeType', 'email', 'hash', 'salt'])
+/** What an entry holds that nobody wrote, or that is not for reading. */
+export const NOT_TEXT = new Set(['id', '_status', 'createdAt', 'updatedAt', 'deletedAt', 'publishedSlug', 'savedBy', 'savedFrom', 'blockType', 'blockName', 'url', 'filename', 'mimeType', 'email', 'hash', 'salt'])
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
@@ -39,7 +40,7 @@ export function scanDocument(value: unknown, list: string[], path = ''): BannedH
   if (Array.isArray(value)) return value.flatMap((v, i) => scanDocument(v, list, path ? `${path}.${i}` : String(i)))
   if (value && typeof value === 'object') {
     return Object.entries(value as Record<string, unknown>).flatMap(([k, v]) =>
-      SKIP.has(k) ? [] : scanDocument(v, list, path ? `${path}.${k}` : k),
+      NOT_TEXT.has(k) ? [] : scanDocument(v, list, path ? `${path}.${k}` : k),
     )
   }
   return []

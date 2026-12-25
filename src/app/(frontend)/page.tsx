@@ -1,17 +1,17 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Blocks } from '@/components/Blocks'
-import { home, isLive } from '@/lib/cms'
+import { home, linked } from '@/lib/cms'
 import { pageMeta } from '@/lib/meta'
 
 export async function generateMetadata(): Promise<Metadata> {
   const h = await home()
-  return { ...(await pageMeta('/', { title: h.headline, description: h.kicker }, h.seo)), title: { absolute: h.seo?.title || `${h.headline.replace(/\.$/, '')}. Kirthi Diamond Jewellery` } }
+  return pageMeta('/', { title: h.headline, description: h.kicker }, h.seo)
 }
 
 export default async function HomePage() {
   const h = await home()
-  const parts = (await Promise.all((h.parts ?? []).map(async (p) => ((await isLive(p.link)) ? p : null)))).filter((p) => p !== null)
+  const parts = await linked(h.parts)
   return (
     <>
       <section className="hero wrap" data-kind="home">

@@ -52,6 +52,15 @@ describe('the words of The Boutique, The Journal and Contact', () => {
   })
 })
 
+describe('the title of a page', () => {
+  it('reads in a search result as the preview in the admin shows it', async () => {
+    const { pageMeta } = await import('@/lib/meta')
+    const title = async (path: string, own: string, typed?: string) => (await pageMeta(path, { title: own }, { title: typed })).title
+    expect([await title('/journal/x', 'Which one should you choose?'), await title('/bespoke', 'Custom Jewellery', 'Diamonds in Kochi'), await title('/', 'Celebrated craftsmanship.'), await title('/', 'Celebrated craftsmanship.', 'Diamonds in Kochi')])
+      .toEqual(['Which one should you choose? Kirthi Diamond Jewellery', 'Diamonds in Kochi. Kirthi Diamond Jewellery', 'Celebrated craftsmanship. Kirthi Diamond Jewellery', 'Diamonds in Kochi'].map((absolute) => ({ absolute })))
+  })
+})
+
 describe('the order of the articles', () => {
   it('is the newest first, after those that carry a number', async () => {
     const author = await payload.create({ collection: 'authors', data: { name: 'A writer', credentials: 'Test' } })

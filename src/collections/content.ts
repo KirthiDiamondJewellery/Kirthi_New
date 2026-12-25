@@ -1,25 +1,29 @@
-import type { ArrayFieldValidation, CollectionConfig, Field, TextFieldSingleValidation } from 'payload'
+import type { ArrayFieldValidation, CollectionBeforeChangeHook, CollectionBeforeDeleteHook, CollectionConfig, Field, TextFieldSingleValidation } from 'payload'
 import { APIError } from 'payload'
 import { array } from 'payload/shared'
 import { contentAccess, isEditorOrOwner, isOwner, isStaff, listAccess, nobody, staffField } from '@/access'
 import { layout } from '@/blocks'
 import { consent, featured, gallery, lastReviewed, media, NOT_YET, place, seoTab, slug, sortOrder } from '@/fields'
-import { publishRules } from '@/hooks/publishRules'
+import { webLink } from '@/fields/links'
+import { notWhileUsed } from '@/hooks/inUse'
+import { noteSeveral, publishRules } from '@/hooks/publishRules'
 import { indexNow } from '@/hooks/indexNow'
 import { clearRedirectAt, forgetAddresses, redirectOnSlugChange, rememberPublishedSlug } from '@/hooks/slugRedirect'
 import { addressesNow } from '@/lib/addresses'
 import { takeBackConsent } from '@/lib/consent'
 import { numberProblem } from '@/lib/contact'
-import { comesDown, restoredAsDraft } from '@/lib/draftSave'
+import { plansCarriedOut } from '@/lib/plans'
+import { comesDown, knownState, restoredAsDraft } from '@/lib/draftSave'
 import { doubledDay, isTime, WEEK, type Opening } from '@/lib/hours'
 import { indiaDate } from '@/lib/india'
 import { normalisePath, redirectProblem } from '@/lib/redirects'
 
-const drafts = { drafts: { autosave: { interval: 2000 }, schedulePublish: true }, maxPerDoc: 50 }
+/** What is typed is saved as soon as the hands rest for a moment. What is deleted can be brought back for a month (see src/lib/tidy.ts). */
+const drafts = { drafts: { autosave: { interval: 800, showSaveDraftButton: true }, schedulePublish: true }, maxPerDoc: 50 }
 const page = (pathFor: (slug: string) => string, opts: { consent?: boolean } = {}) => ({
-  versions: drafts,
+  versions: drafts, trash: true,
   access: contentAccess,
-  hooks: { beforeOperation: [comesDown], beforeValidate: [restoredAsDraft], beforeChange: [rememberPublishedSlug, publishRules(opts)], afterChange: [redirectOnSlugChange(pathFor), clearRedirectAt(pathFor), indexNow(pathFor)], afterDelete: opts.consent ? [forgetAddresses(pathFor)] : [] },
+  hooks: { beforeOperation: [noteSeveral, comesDown], beforeValidate: [restoredAsDraft, knownState], beforeChange: [rememberPublishedSlug, publishRules(opts)], afterChange: [redirectOnSlugChange(pathFor), clearRedirectAt(pathFor), indexNow(pathFor), plansCarriedOut], afterDelete: opts.consent ? [forgetAddresses(pathFor)] : [] },
 })
 const tabs = (...t: { label: string; fields: Field[]; description?: string }[]): Field => ({ type: 'tabs', tabs: [...t, seoTab] })
 const row = (...fields: Field[]): Field => ({ type: 'row', fields })
@@ -118,7 +122,7 @@ export const Journal: CollectionConfig = {
         gallery('films', 'Films', 'Films for this article. They can also be placed anywhere in the text below.'),
         layout('The article itself. Text, images, galleries and film in any order.'),
         { name: 'takeaways', label: 'Key takeaways', type: 'array', fields: [{ name: 'text', type: 'text', required: true }] },
-        { name: 'sources', label: 'Sources and citations', type: 'array', fields: [row({ name: 'title', type: 'text', required: true }, { name: 'url', type: 'text' })] },
+        { name: 'sources', label: 'Sources and citations', type: 'array', fields: [row({ name: 'title', type: 'text', required: true }, webLink('url'))] },
       ] },
       { label: 'Details', fields: [
         { name: 'author', type: 'relationship', relationTo: 'authors', required: true },
@@ -139,7 +143,7 @@ export const BridalStories: CollectionConfig = {
   labels: { singular: 'Bridal story', plural: 'Bridal stories' },
   admin: { useAsTitle: 'title', group: 'Stories' },
   // What travels with a story when something else points to it. The consent record never does.
-  defaultPopulate: { title: true, slug: true, _status: true },
+  defaultPopulate: { title: true, slug: true, _status: true, deletedAt: true },
   ...page((s) => `/brides/${s}`, { consent: true }),
   endpoints: [{ path: '/:id/consent-taken-back', method: 'post', handler: (req) => takeBackConsent(req, 'bridal-stories') }],
   fields: [
@@ -160,7 +164,7 @@ export const BridalStories: CollectionConfig = {
         { name: 'pieces', label: 'Pieces worn', type: 'relationship', relationTo: 'pieces', hasMany: true },
         { name: 'piecesDescribed', label: 'Or describe them', type: 'array', fields: [{ name: 'name', type: 'text', required: true }, { name: 'description', type: 'textarea' }, media('image', 'Photograph')] },
         { name: 'timeTaken', label: 'How long it took', type: 'text' },
-        { name: 'credits', type: 'array', fields: [row({ name: 'role', type: 'text', required: true }, { name: 'name', type: 'text', required: true }, { name: 'link', type: 'text' })] },
+        { name: 'credits', type: 'array', fields: [row({ name: 'role', type: 'text', required: true }, { name: 'name', type: 'text', required: true }, webLink('link'))] },
       ] },
     ),
     ...featured,
@@ -171,7 +175,7 @@ export const CaseStudies: CollectionConfig = {
   slug: 'case-studies',
   labels: { singular: 'Custom commission', plural: 'Custom commissions' },
   admin: { useAsTitle: 'title', group: 'Stories', description: 'A commission told from brief to finished piece. Needs the client’s consent.' },
-  defaultPopulate: { title: true, slug: true, _status: true },
+  defaultPopulate: { title: true, slug: true, _status: true, deletedAt: true },
   ...page((s) => `/bespoke/${s}`, { consent: true }),
   endpoints: [{ path: '/:id/consent-taken-back', method: 'post', handler: (req) => takeBackConsent(req, 'case-studies') }],
   fields: [
@@ -211,7 +215,7 @@ export const Boutiques: CollectionConfig = {
         row({ name: 'locality', label: 'City', type: 'text', required: true }, { name: 'region', label: 'State', type: 'text' }, { name: 'postalCode', label: 'PIN code', type: 'text' }),
         row({ name: 'latitude', type: 'number', min: -90, max: 90 }, { name: 'longitude', type: 'number', min: -180, max: 180 }),
         row({ name: 'phone', type: 'text', required: true }, { name: 'whatsapp', type: 'text', validate: numberProblem }, { name: 'email', type: 'email' }),
-        row({ name: 'mapUrl', label: 'Map link', type: 'text' }, { name: 'directionsUrl', label: 'Directions link', type: 'text' }),
+        row(webLink('mapUrl', { label: 'Map link' }), webLink('directionsUrl', { label: 'Directions link' })),
         row({ name: 'parking', type: 'textarea' }, { name: 'landmarks', type: 'textarea' }),
       ] },
       { label: 'Hours', fields: [
@@ -266,7 +270,7 @@ export const Faqs: CollectionConfig = {
   slug: 'faqs',
   labels: { singular: 'Question', plural: 'Questions and answers' },
   admin: { useAsTitle: 'question', group: 'Writing', defaultColumns: ['question', 'category', 'lastReviewed', '_status'] },
-  versions: drafts, access: contentAccess, hooks: { beforeOperation: [comesDown], beforeValidate: [restoredAsDraft], beforeChange: [publishRules()] },
+  versions: drafts, trash: true, access: contentAccess, hooks: { beforeOperation: [noteSeveral, comesDown], beforeValidate: [restoredAsDraft, knownState], beforeChange: [publishRules()], afterChange: [plansCarriedOut] },
   fields: [
     { name: 'question', type: 'text', required: true },
     { name: 'answer', label: 'Direct answer', type: 'textarea', required: true, admin: { description: '40 to 60 words that answer the question on their own.' } },
@@ -276,13 +280,13 @@ export const Faqs: CollectionConfig = {
   ],
 }
 
-const list = (slug: string, singular: string, plural: string, group: string, useAsTitle: string, fields: Field[], access: Partial<typeof listAccess> = {}): CollectionConfig => ({
-  slug, labels: { singular, plural }, admin: { useAsTitle, group }, access: { ...listAccess, ...access }, hooks: { beforeChange: [publishRules({ always: true })] }, fields,
+const list = (slug: string, singular: string, plural: string, group: string, useAsTitle: string, fields: Field[], hooks: { beforeChange?: CollectionBeforeChangeHook[]; beforeDelete?: CollectionBeforeDeleteHook[] } = {}): CollectionConfig => ({
+  slug, labels: { singular, plural }, trash: true, admin: { useAsTitle, group }, access: listAccess, hooks: { ...hooks, beforeChange: [...(hooks.beforeChange ?? []), publishRules({ always: true })] }, fields,
 })
 
 export const Authors = list('authors', 'Author', 'Authors', 'Writing', 'name', [
   { name: 'name', type: 'text', required: true }, { name: 'credentials', type: 'text', required: true }, media('portrait', 'Portrait'), { name: 'biography', type: 'textarea' },
-])
+], notWhileUsed('authors'))
 export const People = list('people', 'Person', 'People', 'The house', 'name', [
   { name: 'name', type: 'text', required: true }, { name: 'role', type: 'text', required: true }, media('portrait', 'Portrait'), { name: 'biography', type: 'textarea' }, { name: 'credentials', type: 'text' }, place,
 ])
@@ -295,9 +299,10 @@ export const Techniques = list('techniques', 'Craft technique', 'Craft technique
 export const Testimonials = list('testimonials', 'Testimonial or press mention', 'Testimonials and press', 'Stories', 'source', [
   { name: 'kind', type: 'select', defaultValue: 'testimonial', options: [{ label: 'Testimonial', value: 'testimonial' }, { label: 'Press mention', value: 'press' }] },
   { name: 'source', label: 'Who said it, or the publication', type: 'text', required: true }, { name: 'text', label: 'Text or excerpt', type: 'textarea', required: true },
-  row({ name: 'date', type: 'date', admin: { description: 'Shown after the name, if filled in.' } }, { name: 'link', type: 'text', admin: { description: 'For a press mention: the address where it was printed. Required before it can appear.' } }), media('logo', 'Publication logo', NOT_YET),
-  { name: 'consentConfirmed', label: 'The person has agreed to be quoted', type: 'checkbox', admin: { condition: (_, s) => s?.kind !== 'press', description: 'Until this is ticked, the words appear nowhere on the site.' } },
-])
+  row({ name: 'date', type: 'date', admin: { description: 'Shown after the name, if filled in.' } }, webLink('link', { description: 'For a press mention: the address where it was printed. Required before it can appear.' })), media('logo', 'Publication logo', NOT_YET),
+  // A copy is about somebody else, who has not been asked yet.
+  { name: 'consentConfirmed', label: 'The person has agreed to be quoted', type: 'checkbox', hooks: { beforeDuplicate: [() => false] }, admin: { condition: (_, s) => s?.kind !== 'press', description: 'Until this is ticked, the words appear nowhere on the site.' } },
+], notWhileUsed('testimonials'))
 
 export const Redirects: CollectionConfig = {
   slug: 'redirects',

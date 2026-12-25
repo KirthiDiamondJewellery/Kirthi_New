@@ -1,0 +1,118 @@
+'use client'
+
+import { ConfirmationModal, useConfig, useDocumentInfo, useField, useForm, useFormBackgroundProcessing, useFormModified, useModal, useRouteTransition } from '@payloadcms/ui'
+import { useRouter } from 'next/navigation'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
+
+const pause = (ms: number) => new Promise((done) => setTimeout(done, ms))
+/** The link behind a click that would leave the page, or nothing: another tab, a download, a place on this page, a link in a text that is being written. */
+const leavingBy = (e: MouseEvent) => {
+  const a = (e.target as Element | null)?.closest?.('a')
+  if (!a?.href || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target === '_blank' || a.hasAttribute('download') || a.isContentEditable) return null
+  const to = new URL(a.href, window.location.href), here = window.location
+  return !/^https?:$/.test(to.protocol) || (to.origin === here.origin && to.pathname === here.pathname && to.search === here.search) ? null : to.href
+}
+
+/**
+ * The admin saves what is typed as soon as the hands rest. Two things can still go wrong, and this looks after both.
+ *
+ * Whoever types the last word and at once presses a link, goes back, or turns to another app on the phone would lose that
+ * word without a sign. Here it is saved first, and only when that fails is the person asked.
+ *
+ * And the same entry may stand open on a second screen. Each screen gives itself a name and sends it with every save, so
+ * that the house rule in src/hooks/olderScreen.ts can tell a slow answer to this one from work done on the other.
+ */
+export function KeepWork() {
+  const { id, collectionSlug, mostRecentVersionIsAutosaved, setMostRecentVersionIsAutosaved, setUnpublishedVersionCount } = useDocumentInfo()
+  const { config } = useConfig()
+  const { setBackgroundProcessing, submit } = useForm()
+  const modified = useFormModified(), saving = useFormBackgroundProcessing()
+  const { openModal } = useModal()
+  const { startRouteTransition } = useRouteTransition()
+  const router = useRouter()
+  const asking = `kd-leave-${useId()}`
+
+  // This screen's own name. After “Unpublish” and “Revert to published” the form is filled anew and has lost it.
+  const [name] = useState(() => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`)
+  const { value: sent, setValue } = useField<string>({ path: 'savedFrom' })
+  useEffect(() => { if (sent !== name) setValue(name, true) }, [name, sent, setValue])
+
+  const save = async () => {
+    // One after the other, so that an older save never lands last.
+    for (let i = 0; i < 150 && now.current.saving; i++) await pause(100)
+    if (!now.current.modified) return true
+    setBackgroundProcessing(true)
+    try {
+      // The same as the admin's own saving in between.
+      const answer = await submit({
+        acceptValues: { overrideLocalChanges: false }, action: `${config.routes.api}/${collectionSlug}/${id}?autosave=true&depth=0&draft=true&fallback-locale=null`, method: 'PATCH',
+        context: { getDocPermissions: false, incrementVersionCount: !mostRecentVersionIsAutosaved }, disableFormWhileProcessing: false, disableSuccessStatus: true, overrides: { _status: 'draft' }, skipValidation: true,
+      })
+      const arrived = Boolean((answer as { res?: Response } | undefined)?.res?.ok)
+      if (arrived && !mostRecentVersionIsAutosaved) { setMostRecentVersionIsAutosaved(true); setUnpublishedVersionCount((n) => n + 1) }
+      return arrived
+    } finally {
+      setBackgroundProcessing(false)
+    }
+  }
+  // What the listeners below need to know at the moment something happens, not at the moment they were set up.
+  const now = useRef({ modified, saving, save, asking }), leaving = useRef(''), givenUp = useRef(false)
+  useEffect(() => { now.current = { modified, saving, save, asking } })
+
+  const go = useCallback((href: string) => { givenUp.current = true; startRouteTransition(() => router.push(href)) }, [router, startRouteTransition])
+
+  useEffect(() => {
+    const open = () => !givenUp.current && (now.current.modified || now.current.saving)
+    const onClick = async (e: MouseEvent) => {
+      const href = open() ? leavingBy(e) : null
+      if (!href) return
+      e.preventDefault()
+      e.stopPropagation()
+      if (await now.current.save()) return go(href)
+      leaving.current = href
+      openModal(now.current.asking)
+    }
+    const onUnload = (e: BeforeUnloadEvent) => { if (open()) e.preventDefault() }
+    const saveNow = () => { if (now.current.modified && !now.current.saving && !givenUp.current) void now.current.save() }
+    const onHidden = () => { if (document.visibilityState === 'hidden') saveNow() }
+    document.addEventListener('click', onClick, true)
+    document.addEventListener('visibilitychange', onHidden)
+    window.addEventListener('beforeunload', onUnload)
+    window.addEventListener('online', saveNow)
+    return () => {
+      document.removeEventListener('click', onClick, true)
+      document.removeEventListener('visibilitychange', onHidden)
+      window.removeEventListener('beforeunload', onUnload)
+      window.removeEventListener('online', saveNow)
+      // The page goes in a way that was not a link: back, or a panel that is closed.
+      saveNow()
+    }
+  }, [go, openModal])
+
+  const late = useLate(modified && !saving)
+  return (
+    <>
+      {late ? <p className="kd-unsaved" role="status">{late === 'offline' ? 'No connection. What you typed is saved as soon as it is back. Leave this page open.' : 'The last change is not saved yet. Try “Save Draft”.'}</p> : null}
+      <ConfirmationModal
+        modalSlug={asking} heading="Leave without saving?" body="What you typed last could not be saved. Stay on this page to try again, or to copy it."
+        cancelLabel="Stay on this page" confirmLabel="Leave without it" onConfirm={() => go(leaving.current)}
+      />
+    </>
+  )
+}
+
+/** Whether something has been waiting to be saved for a while although nobody is typing, and whether that is for want of a connection. */
+function useLate(waiting: boolean): 'offline' | 'late' | null {
+  const [late, setLate] = useState<'offline' | 'late' | null>(null)
+  const typed = useRef(0)
+  useEffect(() => {
+    if (!waiting) return
+    typed.current = Date.now()
+    const onKey = () => { typed.current = Date.now() }
+    document.addEventListener('input', onKey, true)
+    const clock = setInterval(() => setLate(Date.now() - typed.current < 4000 ? null : navigator.onLine ? 'late' : 'offline'), 1000)
+    return () => { document.removeEventListener('input', onKey, true); clearInterval(clock); setLate(null) }
+  }, [waiting])
+  return waiting ? late : null
+}
+export default KeepWork

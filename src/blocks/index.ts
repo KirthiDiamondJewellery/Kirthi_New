@@ -1,5 +1,6 @@
 import type { Block, Field } from 'payload'
-import { gallery, media, NOT_YET } from '@/fields'
+import { gallery, media, NEEDED, neededEntry, neededMedia, NOT_YET } from '@/fields'
+import { linkTo } from '@/fields/links'
 
 /** Options every block carries: how wide it sits, its ground, a caption and credit, and a switch to hide it. */
 const layoutOptions: Field = {
@@ -38,10 +39,10 @@ const listed = (name: string, relationTo: string, label: string, order: string, 
 ]
 
 export const blocks: Block[] = [
-  block('hero', 'Hero', 'Heroes', [{ name: 'kicker', type: 'text' }, { name: 'heading', type: 'text', required: true }, text, media('media', 'Image or film'), { name: 'actionLabel', type: 'text' }, { name: 'actionLink', type: 'text' }]),
+  block('hero', 'Hero', 'Heroes', [{ name: 'kicker', type: 'text' }, { name: 'heading', type: 'text', required: true }, text, media('media', 'Image or film'), { name: 'actionLabel', label: 'Words on the button', type: 'text' }, linkTo('actionLink', { label: 'Where the button leads' })]),
   block('richText', 'Text', 'Text blocks', [body]),
-  block('image', 'Image', 'Images', [media('media', 'Image', undefined, { required: true })]),
-  block('imagePair', 'Image pair', 'Image pairs', [media('first', 'First image', undefined, { required: true }), media('second', 'Second image', undefined, { required: true })]),
+  block('image', 'Image', 'Images', [neededMedia('media', 'Image')]),
+  block('imagePair', 'Image pair', 'Image pairs', [neededMedia('first', 'First image'), neededMedia('second', 'Second image')]),
   block('gallery', 'Gallery', 'Galleries', [{ name: 'style', type: 'select', defaultValue: 'grid', options: [{ label: 'Grid', value: 'grid' }, { label: 'Swipe', value: 'swipe' }, { label: 'Full-bleed sequence', value: 'sequence' }] }, gallery('items', 'Images and films')]),
   block('film', 'Film', 'Films', [media('film', 'Uploaded film'), { name: 'streamUrl', type: 'text', label: 'Or a streaming link', admin: { hidden: true } }, media('poster', 'Poster frame', 'A real frame from the film. Left empty, the one from the media library is used.'), { name: 'loop', type: 'checkbox', label: 'Play silently in a loop' }]),
   block('imageText', 'Image and text', 'Image and text blocks', [heading, body, media('media', 'Image or film'), { name: 'mediaSide', type: 'select', defaultValue: 'start', options: [{ label: 'Media first', value: 'start' }, { label: 'Text first', value: 'end' }] }]),
@@ -56,14 +57,14 @@ export const blocks: Block[] = [
   block('journalSelection', 'Selection of articles', 'Selections of articles', pick('articles', 'journal', 'Articles', 'the day they were published')),
   block('bridalSelection', 'Selection of bridal stories', 'Selections of bridal stories', pick('stories', 'bridal-stories', 'Stories', 'the date of the wedding')),
   block('commissionSelection', 'Selection of commissions', 'Selections of commissions', pick('commissions', 'case-studies', 'Commissions', 'the day they were entered', 'Shows custom commissions, each with a picture and its title. A tap opens the commission’s own page. ')),
-  block('testimonial', 'Testimonial', 'Testimonials', [{ name: 'testimonial', type: 'relationship', relationTo: 'testimonials', required: true }]),
+  block('testimonial', 'Testimonial', 'Testimonials', [{ name: 'testimonial', type: 'relationship', relationTo: 'testimonials', validate: neededEntry, admin: { description: NEEDED } }]),
   block('faqGroup', 'Questions and answers', 'Question groups', [heading, { name: 'faqs', type: 'relationship', relationTo: 'faqs', hasMany: true }]),
   block('people', 'People', 'People blocks', listed('people', 'people', 'People', 'in their order', 'Shows the people of the house: portrait, name, role and a few words. Add or change a person under The house, People.')),
   block('timeline', 'Timeline', 'Timelines', listed('entries', 'timeline', 'Entries', 'in order of year', 'Shows the dates of the house: the year, what happened, and a photograph or film. Write the entries under The house, Timeline.')),
   block('techniques', 'Craft techniques', 'Craft technique blocks', listed('techniques', 'techniques', 'Techniques', 'in their order', 'Shows how the work is done: each technique with its explanation, photographs and film. Write them under The house, Craft techniques.')),
   block('boutiqueCard', 'Boutique card', 'Boutique cards', [{ name: 'boutiques', type: 'relationship', relationTo: 'boutiques', hasMany: true, admin: { description: 'Leave empty to show every boutique.' } }]),
   block('map', 'Map', 'Maps', [{ name: 'boutique', type: 'relationship', relationTo: 'boutiques' }]),
-  block('callToAction', 'Call to action', 'Calls to action', [heading, text, { name: 'action', type: 'select', defaultValue: 'consultation', options: [{ label: 'Request a consultation', value: 'consultation' }, { label: 'WhatsApp', value: 'whatsapp' }, { label: 'Call', value: 'call' }, { label: 'Directions', value: 'directions' }, { label: 'A link', value: 'link' }] }, { name: 'label', type: 'text' }, { name: 'link', type: 'text', admin: { condition: (_, s) => s?.action === 'link' } }, { name: 'context', type: 'text', admin: { description: 'Sent with the request so the boutique knows what it is about.' } }]),
+  block('callToAction', 'Call to action', 'Calls to action', [heading, text, { name: 'action', type: 'select', defaultValue: 'consultation', options: [{ label: 'Request a consultation', value: 'consultation' }, { label: 'WhatsApp', value: 'whatsapp' }, { label: 'Call', value: 'call' }, { label: 'Directions', value: 'directions' }, { label: 'A link', value: 'link' }] }, { name: 'label', type: 'text' }, linkTo('link', { condition: (_, s) => s?.action === 'link' }), { name: 'context', type: 'text', admin: { description: 'Sent with the request so the boutique knows what it is about.' } }]),
   block('enquiryForm', 'Enquiry form', 'Enquiry forms', [heading, text, { name: 'context', type: 'text' }]),
   block('facts', 'Lead times and pricing', 'Lead time and pricing blocks', [heading, { name: 'show', type: 'select', hasMany: true, defaultValue: ['leadTimes', 'pricing'], options: [{ label: 'Lead times', value: 'leadTimes' }, { label: 'How a piece is priced', value: 'pricing' }], admin: { description: 'The figures come from Facts, so they read the same on every page.' } }]),
   block('embed', 'Embed', 'Embeds', [{ name: 'url', type: 'text', required: true, admin: { description: 'Nothing from another website is shown yet.' } }, { name: 'title', type: 'text', required: true }]),

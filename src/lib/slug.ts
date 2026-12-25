@@ -29,6 +29,9 @@ export function codedSlug(kind: string) {
   while (!/\d/.test(at.toString(36))) at++ // a code holds a figure, so that no word is ever taken for one
   return `${kind}-${at.toString(36)}`
 }
+/** What an entry is called in the address the site makes for it, where that is not the name of its list. */
+const KIND: Record<string, string> = { 'bridal-stories': 'story', 'case-studies': 'commission', policies: 'policy' }
+export const kindOf = (collection?: string) => KIND[collection ?? ''] ?? (collection ?? 'item').replace(/s$/, '')
 const isCoded = (slug: string, kind: string) => slug.startsWith(`${kind}-`) && /^(?=.*\d)[m-z][a-z0-9]{7}$/.test(slug.slice(kind.length + 1))
 
 /** Whether an address was made from this title by the site, numbered perhaps, and not by a person. */

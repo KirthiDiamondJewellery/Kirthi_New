@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { journalTitle, settings, SITE_URL } from './cms'
+import { searchTitle } from './searchTitle'
 import { absoluteUrl, clip, oneLine, safeCanonical } from './text'
 
 /** Search engines may show full snippets and large image and film previews. */
@@ -21,7 +22,7 @@ export async function pageMeta(path: string, fallback: Fallback, seo?: Seo): Pro
   const own = seo?.image && typeof seo.image === 'object' && 'url' in seo.image && (seo.image as { url?: string }).url ? { url: (seo.image as { url: string }).url, alt: (seo.image as { alt?: string }).alt ?? title } : fallback.image
   const image = own ? { url: absoluteUrl(SITE_URL, own.url), alt: own.alt } : SHARE
   return {
-    title, description, alternates: { canonical: url, types: { 'application/rss+xml': [{ url: '/journal/feed.xml', title: `${journal}. ${s.name}` }] } }, robots: seo?.noindex ? { index: false, follow: true } : OPEN,
+    title: { absolute: searchTitle(title, s.name, path === '/' && Boolean(seo?.title?.trim())) }, description, alternates: { canonical: url, types: { 'application/rss+xml': [{ url: '/journal/feed.xml', title: `${journal}. ${s.name}` }] } }, robots: seo?.noindex ? { index: false, follow: true } : OPEN,
     openGraph: fallback.type === 'article'
       ? { title, description, url, siteName: s.name, locale: 'en_IN', images: [image], type: 'article', publishedTime: fallback.published, modifiedTime: fallback.modified }
       : { title, description, url, siteName: s.name, locale: 'en_IN', images: [image], type: 'website' },

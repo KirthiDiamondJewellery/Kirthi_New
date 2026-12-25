@@ -1,12 +1,11 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { Afterwards, EnquiryForm } from '@/components/EnquiryForm'
-import { boutiques, isLive, navigation, settings } from '@/lib/cms'
+import { boutiques, linked, navigation, settings } from '@/lib/cms'
 import { chats, tel } from '@/lib/contact'
 
 /** What the button that leads to the house is called, everywhere. */
 const STANDARD_ACTION = 'Request a consultation'
-const live = async <T extends { link: string }>(items: T[] | null | undefined) => (await Promise.all((items ?? []).map(async (m) => ((await isLive(m.link)) ? m : null)))).filter((m): m is Awaited<T> => m !== null)
 
 /** Everything that frames a page: header, menu, the action dock, the enquiry sheet, the image viewer and the footer. */
 export async function Header() {
@@ -24,7 +23,7 @@ export async function Header() {
 
 export async function Menu() {
   const [s, nav, shops] = await Promise.all([settings(), navigation(), boutiques()])
-  const menu = await live(nav.menu)
+  const menu = await linked(nav.menu)
   const action = nav.primaryActionLabel || STANDARD_ACTION
   return (
     <>
@@ -124,7 +123,7 @@ export async function BackHome() {
 
 export async function Footer() {
   const [s, nav, shops] = await Promise.all([settings(), navigation(), boutiques()])
-  const footer = await live(nav.footer)
+  const footer = await linked(nav.footer)
   return (
     <footer className="wrap foot">
       {shops.length > 0 && (

@@ -28,8 +28,9 @@ html[data-theme='dark'] .nav__link.active, html[data-theme='dark'] .nav__link:ho
 .kd-card h3 b { font-variant-numeric: tabular-nums; color: var(--kirthi-gold-deep); }
 html[data-theme='dark'] .kd-card h3 b { color: #e6b863; }
 .kd-card ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px; }
-.kd-card li a { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; min-height: 44px; align-items: center; border-top: 1px solid var(--theme-elevation-100); text-decoration: none; }
-.kd-card li span { opacity: 0.7; font-size: 13px; white-space: nowrap; }
+/* A short remark stands at the end of the line. A long one, such as the reason why a plan failed, gets lines of its own. */
+.kd-card li a { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 10px 0; min-height: 44px; align-items: center; border-top: 1px solid var(--theme-elevation-100); text-decoration: none; overflow-wrap: anywhere; }
+.kd-card li span { opacity: 0.7; font-size: 13px; min-width: 0; }
 .kd-card p { margin: 0; opacity: 0.75; font-size: 14px; }
 .kd-card .kd-more { font-size: 14px; text-decoration: underline; min-height: 44px; display: inline-flex; align-items: center; }
 
@@ -44,6 +45,12 @@ html[data-theme='dark'] .kd-card h3 b { color: #e6b863; }
 /* The ways to answer a request */
 .kd-answer { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 22px; }
 .kd-answer .btn { margin: 0; min-height: 44px; padding: 0 18px; display: inline-flex; align-items: center; font-size: 15px; text-decoration: none; }
+
+.kd-consent { margin: 8px 0 32px; }
+.kd-consent .kd-answer { margin-bottom: 0; }
+
+/* What was typed and is not saved yet */
+.kd-unsaved { margin: 0; max-width: 52ch; font-size: 13px; line-height: 1.4; }
 
 /* The address of a page */
 .kd-address p { margin: 6px 0 0; font-size: 13px; opacity: 0.75; }

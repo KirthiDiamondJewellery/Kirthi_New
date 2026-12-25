@@ -243,7 +243,10 @@ export interface Piece {
    */
   spin?:
     | {
-        item: number | Media;
+        /**
+         * Needed: this cannot be published without it.
+         */
+        item?: (number | null) | Media;
         caption?: string | null;
         /**
          * Photographer or videographer.
@@ -353,7 +356,10 @@ export interface Piece {
             blockType: 'richText';
           }
         | {
-            media: number | Media;
+            /**
+             * Needed: this cannot be published without it.
+             */
+            media?: (number | null) | Media;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
             tone?: ('page' | 'deep' | 'stone') | null;
@@ -365,8 +371,14 @@ export interface Piece {
             blockType: 'image';
           }
         | {
-            first: number | Media;
-            second: number | Media;
+            /**
+             * Needed: this cannot be published without it.
+             */
+            first?: (number | null) | Media;
+            /**
+             * Needed: this cannot be published without it.
+             */
+            second?: (number | null) | Media;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
             tone?: ('page' | 'deep' | 'stone') | null;
@@ -381,7 +393,10 @@ export interface Piece {
             style?: ('grid' | 'swipe' | 'sequence') | null;
             items?:
               | {
-                  item: number | Media;
+                  /**
+                   * Needed: this cannot be published without it.
+                   */
+                  item?: (number | null) | Media;
                   caption?: string | null;
                   /**
                    * Photographer or videographer.
@@ -671,7 +686,10 @@ export interface Piece {
             blockType: 'commissionSelection';
           }
         | {
-            testimonial: number | Testimonial;
+            /**
+             * Needed: this cannot be published without it.
+             */
+            testimonial?: (number | null) | Testimonial;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
             tone?: ('page' | 'deep' | 'stone') | null;
@@ -891,8 +909,11 @@ export interface Piece {
    * Lower numbers come first in the list. Those without a number follow, the newest first.
    */
   sortOrder?: number | null;
+  savedBy?: number | null;
+  savedFrom?: string | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
   _status?: ('draft' | 'published') | null;
 }
 /**
@@ -926,7 +947,10 @@ export interface Collection {
    */
   films?:
     | {
-        item: number | Media;
+        /**
+         * Needed: this cannot be published without it.
+         */
+        item?: (number | null) | Media;
         caption?: string | null;
         /**
          * Photographer or videographer.
@@ -985,7 +1009,10 @@ export interface Collection {
             blockType: 'richText';
           }
         | {
-            media: number | Media;
+            /**
+             * Needed: this cannot be published without it.
+             */
+            media?: (number | null) | Media;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
             tone?: ('page' | 'deep' | 'stone') | null;
@@ -997,8 +1024,14 @@ export interface Collection {
             blockType: 'image';
           }
         | {
-            first: number | Media;
-            second: number | Media;
+            /**
+             * Needed: this cannot be published without it.
+             */
+            first?: (number | null) | Media;
+            /**
+             * Needed: this cannot be published without it.
+             */
+            second?: (number | null) | Media;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
             tone?: ('page' | 'deep' | 'stone') | null;
@@ -1013,7 +1046,10 @@ export interface Collection {
             style?: ('grid' | 'swipe' | 'sequence') | null;
             items?:
               | {
-                  item: number | Media;
+                  /**
+                   * Needed: this cannot be published without it.
+                   */
+                  item?: (number | null) | Media;
                   caption?: string | null;
                   /**
                    * Photographer or videographer.
@@ -1303,7 +1339,10 @@ export interface Collection {
             blockType: 'commissionSelection';
           }
         | {
-            testimonial: number | Testimonial;
+            /**
+             * Needed: this cannot be published without it.
+             */
+            testimonial?: (number | null) | Testimonial;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
             tone?: ('page' | 'deep' | 'stone') | null;
@@ -1519,8 +1558,11 @@ export interface Collection {
    * Lower numbers come first in the list. Those without a number follow, the newest first.
    */
   sortOrder?: number | null;
+  savedBy?: number | null;
+  savedFrom?: string | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
   _status?: ('draft' | 'published') | null;
 }
 /**
@@ -1663,7 +1705,10 @@ export interface Journal {
    */
   films?:
     | {
-        item: number | Media;
+        /**
+         * Needed: this cannot be published without it.
+         */
+        item?: (number | null) | Media;
         caption?: string | null;
         /**
          * Photographer or videographer.
@@ -1721,7 +1766,10 @@ export interface Journal {
             blockType: 'richText';
           }
         | {
-            media: number | Media;
+            /**
+             * Needed: this cannot be published without it.
+             */
+            media?: (number | null) | Media;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
             tone?: ('page' | 'deep' | 'stone') | null;
@@ -1733,8 +1781,14 @@ export interface Journal {
             blockType: 'image';
           }
         | {
-            first: number | Media;
-            second: number | Media;
+            /**
+             * Needed: this cannot be published without it.
+             */
+            first?: (number | null) | Media;
+            /**
+             * Needed: this cannot be published without it.
+             */
+            second?: (number | null) | Media;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
             tone?: ('page' | 'deep' | 'stone') | null;
@@ -1749,7 +1803,10 @@ export interface Journal {
             style?: ('grid' | 'swipe' | 'sequence') | null;
             items?:
               | {
-                  item: number | Media;
+                  /**
+                   * Needed: this cannot be published without it.
+                   */
+                  item?: (number | null) | Media;
                   caption?: string | null;
                   /**
                    * Photographer or videographer.
@@ -2039,7 +2096,10 @@ export interface Journal {
             blockType: 'commissionSelection';
           }
         | {
-            testimonial: number | Testimonial;
+            /**
+             * Needed: this cannot be published without it.
+             */
+            testimonial?: (number | null) | Testimonial;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
             tone?: ('page' | 'deep' | 'stone') | null;
@@ -2293,8 +2353,11 @@ export interface Journal {
    * Lower numbers come first in the list. Those without a number follow, the newest first.
    */
   sortOrder?: number | null;
+  savedBy?: number | null;
+  savedFrom?: string | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
   _status?: ('draft' | 'published') | null;
 }
 /**
@@ -2384,7 +2447,10 @@ export interface BridalStory {
             blockType: 'richText';
           }
         | {
-            media: number | Media;
+            /**
+             * Needed: this cannot be published without it.
+             */
+            media?: (number | null) | Media;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
             tone?: ('page' | 'deep' | 'stone') | null;
@@ -2396,8 +2462,14 @@ export interface BridalStory {
             blockType: 'image';
           }
         | {
-            first: number | Media;
-            second: number | Media;
+            /**
+             * Needed: this cannot be published without it.
+             */
+            first?: (number | null) | Media;
+            /**
+             * Needed: this cannot be published without it.
+             */
+            second?: (number | null) | Media;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
             tone?: ('page' | 'deep' | 'stone') | null;
@@ -2412,7 +2484,10 @@ export interface BridalStory {
             style?: ('grid' | 'swipe' | 'sequence') | null;
             items?:
               | {
-                  item: number | Media;
+                  /**
+                   * Needed: this cannot be published without it.
+                   */
+                  item?: (number | null) | Media;
                   caption?: string | null;
                   /**
                    * Photographer or videographer.
@@ -2702,7 +2777,10 @@ export interface BridalStory {
             blockType: 'commissionSelection';
           }
         | {
-            testimonial: number | Testimonial;
+            /**
+             * Needed: this cannot be published without it.
+             */
+            testimonial?: (number | null) | Testimonial;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
             tone?: ('page' | 'deep' | 'stone') | null;
@@ -2898,7 +2976,10 @@ export interface BridalStory {
   quote?: string | null;
   gallery?:
     | {
-        item: number | Media;
+        /**
+         * Needed: this cannot be published without it.
+         */
+        item?: (number | null) | Media;
         caption?: string | null;
         /**
          * Photographer or videographer.
@@ -2909,7 +2990,10 @@ export interface BridalStory {
     | null;
   films?:
     | {
-        item: number | Media;
+        /**
+         * Needed: this cannot be published without it.
+         */
+        item?: (number | null) | Media;
         caption?: string | null;
         /**
          * Photographer or videographer.
@@ -2920,7 +3004,10 @@ export interface BridalStory {
     | null;
   sketches?:
     | {
-        item: number | Media;
+        /**
+         * Needed: this cannot be published without it.
+         */
+        item?: (number | null) | Media;
         caption?: string | null;
         /**
          * Photographer or videographer.
@@ -2974,8 +3061,11 @@ export interface BridalStory {
    * Lower numbers come first in the list. Those without a number follow, the newest first.
    */
   sortOrder?: number | null;
+  savedBy?: number | null;
+  savedFrom?: string | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
   _status?: ('draft' | 'published') | null;
 }
 /**
@@ -3026,7 +3116,10 @@ export interface CaseStudy {
   } | null;
   sketches?:
     | {
-        item: number | Media;
+        /**
+         * Needed: this cannot be published without it.
+         */
+        item?: (number | null) | Media;
         caption?: string | null;
         /**
          * Photographer or videographer.
@@ -3037,7 +3130,10 @@ export interface CaseStudy {
     | null;
   cad?:
     | {
-        item: number | Media;
+        /**
+         * Needed: this cannot be published without it.
+         */
+        item?: (number | null) | Media;
         caption?: string | null;
         /**
          * Photographer or videographer.
@@ -3071,7 +3167,10 @@ export interface CaseStudy {
     | null;
   finished?:
     | {
-        item: number | Media;
+        /**
+         * Needed: this cannot be published without it.
+         */
+        item?: (number | null) | Media;
         caption?: string | null;
         /**
          * Photographer or videographer.
@@ -3131,7 +3230,10 @@ export interface CaseStudy {
             blockType: 'richText';
           }
         | {
-            media: number | Media;
+            /**
+             * Needed: this cannot be published without it.
+             */
+            media?: (number | null) | Media;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
             tone?: ('page' | 'deep' | 'stone') | null;
@@ -3143,8 +3245,14 @@ export interface CaseStudy {
             blockType: 'image';
           }
         | {
-            first: number | Media;
-            second: number | Media;
+            /**
+             * Needed: this cannot be published without it.
+             */
+            first?: (number | null) | Media;
+            /**
+             * Needed: this cannot be published without it.
+             */
+            second?: (number | null) | Media;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
             tone?: ('page' | 'deep' | 'stone') | null;
@@ -3159,7 +3267,10 @@ export interface CaseStudy {
             style?: ('grid' | 'swipe' | 'sequence') | null;
             items?:
               | {
-                  item: number | Media;
+                  /**
+                   * Needed: this cannot be published without it.
+                   */
+                  item?: (number | null) | Media;
                   caption?: string | null;
                   /**
                    * Photographer or videographer.
@@ -3449,7 +3560,10 @@ export interface CaseStudy {
             blockType: 'commissionSelection';
           }
         | {
-            testimonial: number | Testimonial;
+            /**
+             * Needed: this cannot be published without it.
+             */
+            testimonial?: (number | null) | Testimonial;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
             tone?: ('page' | 'deep' | 'stone') | null;
@@ -3669,8 +3783,11 @@ export interface CaseStudy {
    * Lower numbers come first in the list. Those without a number follow, the newest first.
    */
   sortOrder?: number | null;
+  savedBy?: number | null;
+  savedFrom?: string | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
   _status?: ('draft' | 'published') | null;
 }
 /**
@@ -3700,6 +3817,7 @@ export interface Testimonial {
   consentConfirmed?: boolean | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -3739,8 +3857,11 @@ export interface Faq {
    * Shown on policies. Update it whenever the wording is checked.
    */
   lastReviewed?: string | null;
+  savedBy?: number | null;
+  savedFrom?: string | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
   _status?: ('draft' | 'published') | null;
 }
 /**
@@ -3760,6 +3881,7 @@ export interface Person {
   sortOrder?: number | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -3776,6 +3898,7 @@ export interface Timeline {
   media?: (number | null) | Media;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -3787,7 +3910,10 @@ export interface Technique {
   explanation: string;
   photographs?:
     | {
-        item: number | Media;
+        /**
+         * Needed: this cannot be published without it.
+         */
+        item?: (number | null) | Media;
         caption?: string | null;
         /**
          * Photographer or videographer.
@@ -3803,6 +3929,7 @@ export interface Technique {
   sortOrder?: number | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
 }
 /**
  * Name, address and phone are written once here and shown the same everywhere.
@@ -3855,7 +3982,10 @@ export interface Boutique {
     | null;
   interior?:
     | {
-        item: number | Media;
+        /**
+         * Needed: this cannot be published without it.
+         */
+        item?: (number | null) | Media;
         caption?: string | null;
         /**
          * Photographer or videographer.
@@ -3866,7 +3996,10 @@ export interface Boutique {
     | null;
   exterior?:
     | {
-        item: number | Media;
+        /**
+         * Needed: this cannot be published without it.
+         */
+        item?: (number | null) | Media;
         caption?: string | null;
         /**
          * Photographer or videographer.
@@ -3880,7 +4013,10 @@ export interface Boutique {
    */
   films?:
     | {
-        item: number | Media;
+        /**
+         * Needed: this cannot be published without it.
+         */
+        item?: (number | null) | Media;
         caption?: string | null;
         /**
          * Photographer or videographer.
@@ -3945,7 +4081,10 @@ export interface Boutique {
             blockType: 'richText';
           }
         | {
-            media: number | Media;
+            /**
+             * Needed: this cannot be published without it.
+             */
+            media?: (number | null) | Media;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
             tone?: ('page' | 'deep' | 'stone') | null;
@@ -3957,8 +4096,14 @@ export interface Boutique {
             blockType: 'image';
           }
         | {
-            first: number | Media;
-            second: number | Media;
+            /**
+             * Needed: this cannot be published without it.
+             */
+            first?: (number | null) | Media;
+            /**
+             * Needed: this cannot be published without it.
+             */
+            second?: (number | null) | Media;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
             tone?: ('page' | 'deep' | 'stone') | null;
@@ -3973,7 +4118,10 @@ export interface Boutique {
             style?: ('grid' | 'swipe' | 'sequence') | null;
             items?:
               | {
-                  item: number | Media;
+                  /**
+                   * Needed: this cannot be published without it.
+                   */
+                  item?: (number | null) | Media;
                   caption?: string | null;
                   /**
                    * Photographer or videographer.
@@ -4263,7 +4411,10 @@ export interface Boutique {
             blockType: 'commissionSelection';
           }
         | {
-            testimonial: number | Testimonial;
+            /**
+             * Needed: this cannot be published without it.
+             */
+            testimonial?: (number | null) | Testimonial;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
             tone?: ('page' | 'deep' | 'stone') | null;
@@ -4475,8 +4626,11 @@ export interface Boutique {
     canonical?: string | null;
     noindex?: boolean | null;
   };
+  savedBy?: number | null;
+  savedFrom?: string | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
   _status?: ('draft' | 'published') | null;
 }
 /**
@@ -4491,6 +4645,7 @@ export interface Author {
   biography?: string | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
 }
 /**
  * Heritage, Methodology, Maison, Custom Jewellery, Brides and the rest, each built from blocks. An entry with the address shop, journal or contact holds the words of The Boutique, The Journal or Contact.
@@ -4568,7 +4723,10 @@ export interface Page {
             blockType: 'richText';
           }
         | {
-            media: number | Media;
+            /**
+             * Needed: this cannot be published without it.
+             */
+            media?: (number | null) | Media;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
             tone?: ('page' | 'deep' | 'stone') | null;
@@ -4580,8 +4738,14 @@ export interface Page {
             blockType: 'image';
           }
         | {
-            first: number | Media;
-            second: number | Media;
+            /**
+             * Needed: this cannot be published without it.
+             */
+            first?: (number | null) | Media;
+            /**
+             * Needed: this cannot be published without it.
+             */
+            second?: (number | null) | Media;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
             tone?: ('page' | 'deep' | 'stone') | null;
@@ -4596,7 +4760,10 @@ export interface Page {
             style?: ('grid' | 'swipe' | 'sequence') | null;
             items?:
               | {
-                  item: number | Media;
+                  /**
+                   * Needed: this cannot be published without it.
+                   */
+                  item?: (number | null) | Media;
                   caption?: string | null;
                   /**
                    * Photographer or videographer.
@@ -4886,7 +5053,10 @@ export interface Page {
             blockType: 'commissionSelection';
           }
         | {
-            testimonial: number | Testimonial;
+            /**
+             * Needed: this cannot be published without it.
+             */
+            testimonial?: (number | null) | Testimonial;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
             tone?: ('page' | 'deep' | 'stone') | null;
@@ -5098,8 +5268,11 @@ export interface Page {
     canonical?: string | null;
     noindex?: boolean | null;
   };
+  savedBy?: number | null;
+  savedFrom?: string | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
   _status?: ('draft' | 'published') | null;
 }
 /**
@@ -5150,8 +5323,11 @@ export interface Policy {
     canonical?: string | null;
     noindex?: boolean | null;
   };
+  savedBy?: number | null;
+  savedFrom?: string | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
   _status?: ('draft' | 'published') | null;
 }
 /**
@@ -6096,8 +6272,11 @@ export interface PiecesSelect<T extends boolean = true> {
       };
   featured?: T;
   sortOrder?: T;
+  savedBy?: T;
+  savedFrom?: T;
   updatedAt?: T;
   createdAt?: T;
+  deletedAt?: T;
   _status?: T;
 }
 /**
@@ -6636,8 +6815,11 @@ export interface CollectionsSelect<T extends boolean = true> {
         noindex?: T;
       };
   sortOrder?: T;
+  savedBy?: T;
+  savedFrom?: T;
   updatedAt?: T;
   createdAt?: T;
+  deletedAt?: T;
   _status?: T;
 }
 /**
@@ -7199,8 +7381,11 @@ export interface JournalSelect<T extends boolean = true> {
       };
   featured?: T;
   sortOrder?: T;
+  savedBy?: T;
+  savedFrom?: T;
   updatedAt?: T;
   createdAt?: T;
+  deletedAt?: T;
   _status?: T;
 }
 /**
@@ -7214,8 +7399,11 @@ export interface FaqsSelect<T extends boolean = true> {
   category?: T;
   sortOrder?: T;
   lastReviewed?: T;
+  savedBy?: T;
+  savedFrom?: T;
   updatedAt?: T;
   createdAt?: T;
+  deletedAt?: T;
   _status?: T;
 }
 /**
@@ -7229,6 +7417,7 @@ export interface AuthorsSelect<T extends boolean = true> {
   biography?: T;
   updatedAt?: T;
   createdAt?: T;
+  deletedAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -7814,8 +8003,11 @@ export interface BridalStoriesSelect<T extends boolean = true> {
       };
   featured?: T;
   sortOrder?: T;
+  savedBy?: T;
+  savedFrom?: T;
   updatedAt?: T;
   createdAt?: T;
+  deletedAt?: T;
   _status?: T;
 }
 /**
@@ -8389,8 +8581,11 @@ export interface CaseStudiesSelect<T extends boolean = true> {
       };
   featured?: T;
   sortOrder?: T;
+  savedBy?: T;
+  savedFrom?: T;
   updatedAt?: T;
   createdAt?: T;
+  deletedAt?: T;
   _status?: T;
 }
 /**
@@ -8407,6 +8602,7 @@ export interface TestimonialsSelect<T extends boolean = true> {
   consentConfirmed?: T;
   updatedAt?: T;
   createdAt?: T;
+  deletedAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -8943,8 +9139,11 @@ export interface PagesSelect<T extends boolean = true> {
         canonical?: T;
         noindex?: T;
       };
+  savedBy?: T;
+  savedFrom?: T;
   updatedAt?: T;
   createdAt?: T;
+  deletedAt?: T;
   _status?: T;
 }
 /**
@@ -8967,8 +9166,11 @@ export interface PoliciesSelect<T extends boolean = true> {
         canonical?: T;
         noindex?: T;
       };
+  savedBy?: T;
+  savedFrom?: T;
   updatedAt?: T;
   createdAt?: T;
+  deletedAt?: T;
   _status?: T;
 }
 /**
@@ -9553,8 +9755,11 @@ export interface BoutiquesSelect<T extends boolean = true> {
         canonical?: T;
         noindex?: T;
       };
+  savedBy?: T;
+  savedFrom?: T;
   updatedAt?: T;
   createdAt?: T;
+  deletedAt?: T;
   _status?: T;
 }
 /**
@@ -9570,6 +9775,7 @@ export interface PeopleSelect<T extends boolean = true> {
   sortOrder?: T;
   updatedAt?: T;
   createdAt?: T;
+  deletedAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -9582,6 +9788,7 @@ export interface TimelineSelect<T extends boolean = true> {
   media?: T;
   updatedAt?: T;
   createdAt?: T;
+  deletedAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -9602,6 +9809,7 @@ export interface TechniquesSelect<T extends boolean = true> {
   sortOrder?: T;
   updatedAt?: T;
   createdAt?: T;
+  deletedAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -9936,7 +10144,10 @@ export interface Home {
             blockType: 'richText';
           }
         | {
-            media: number | Media;
+            /**
+             * Needed: this cannot be published without it.
+             */
+            media?: (number | null) | Media;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
             tone?: ('page' | 'deep' | 'stone') | null;
@@ -9948,8 +10159,14 @@ export interface Home {
             blockType: 'image';
           }
         | {
-            first: number | Media;
-            second: number | Media;
+            /**
+             * Needed: this cannot be published without it.
+             */
+            first?: (number | null) | Media;
+            /**
+             * Needed: this cannot be published without it.
+             */
+            second?: (number | null) | Media;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
             tone?: ('page' | 'deep' | 'stone') | null;
@@ -9964,7 +10181,10 @@ export interface Home {
             style?: ('grid' | 'swipe' | 'sequence') | null;
             items?:
               | {
-                  item: number | Media;
+                  /**
+                   * Needed: this cannot be published without it.
+                   */
+                  item?: (number | null) | Media;
                   caption?: string | null;
                   /**
                    * Photographer or videographer.
@@ -10254,7 +10474,10 @@ export interface Home {
             blockType: 'commissionSelection';
           }
         | {
-            testimonial: number | Testimonial;
+            /**
+             * Needed: this cannot be published without it.
+             */
+            testimonial?: (number | null) | Testimonial;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
             tone?: ('page' | 'deep' | 'stone') | null;

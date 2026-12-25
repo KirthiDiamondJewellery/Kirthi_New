@@ -1,4 +1,5 @@
 import type { Payload, PayloadRequest } from 'payload'
+import type { RedirectRule } from './redirects'
 
 /** How many entries a list page shows before it continues on the next page. */
 export const PER_PAGE = { pieces: 24, journal: 12 } as const
@@ -21,4 +22,18 @@ export async function addressesNow(payload: Payload, req?: PayloadRequest): Prom
     if (collection === 'journal') for (let n = 2; n <= Math.ceil(docs.length / PER_PAGE.journal); n++) out.add(`/journal/page/${n}`)
   }))
   return out
+}
+
+/** Every old address the house keeps, and where it leads. */
+export const redirectsNow = async (payload: Payload, req?: PayloadRequest) =>
+  (await payload.find({ collection: 'redirects', limit: 0, pagination: false, depth: 0, select: { from: true, to: true, permanent: true, gone: true }, overrideAccess: true, req })).docs as RedirectRule[]
+
+/** The entry behind an address of the site as it was saved last, published or not. */
+export async function entryAt(payload: Payload, path: string, req?: PayloadRequest): Promise<Record<string, unknown> | null> {
+  const lists = Object.entries(PREFIX).filter(([, before]) => path.startsWith(before)), longest = Math.max(0, ...lists.map(([, before]) => before.length))
+  for (const [collection, before] of lists.filter(([, b]) => b.length === longest)) {
+    const { docs } = await payload.find({ collection: collection as keyof typeof PREFIX, where: { slug: { equals: path.slice(before.length) } }, draft: true, limit: 1, depth: 0, overrideAccess: true, req })
+    if (docs[0]) return docs[0] as unknown as Record<string, unknown>
+  }
+  return null
 }

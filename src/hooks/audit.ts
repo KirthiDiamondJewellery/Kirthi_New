@@ -30,11 +30,12 @@ async function write(req: Parameters<CollectionAfterChangeHook>[0]['req'], entry
   }
 }
 
-export const auditChange: CollectionAfterChangeHook = async ({ doc, operation, collection, req, context }) => {
+export const auditChange: CollectionAfterChangeHook = async ({ doc, previousDoc, operation, collection, req, context }) => {
   // Autosaves are not decisions, nor is what the site or its storage notes down for itself; only deliberate saves are recorded.
   if (collection.slug === 'audit-log' || String(req.query?.autosave) === 'true' || context.ownNote || context.skipCloudStorage) return doc
   const takenDown = operation === 'update' && doc._status === 'draft' && !savesDraft(req, doc._status) && wasLive(req, collection.slug, doc.id)
-  const action = context.takenBack ? 'consent taken back' : operation === 'create' ? 'created' : context.isRestoringVersion ? 'restored' : doc._status === 'published' ? 'published' : takenDown ? 'unpublished' : 'updated'
+  const trash = operation === 'update' && Boolean(doc.deletedAt) !== Boolean(previousDoc?.deletedAt) ? (doc.deletedAt ? 'put in the trash' : 'brought back from the trash') : null
+  const action = context.takenBack ? 'consent taken back' : operation === 'create' ? 'created' : trash ?? (context.isRestoringVersion ? 'restored' : doc._status === 'published' ? 'published' : takenDown ? 'unpublished' : 'updated')
   await write(req, { action, area: collection.slug, document: String(doc.id), title: titleOf(doc, collection.slug) })
   return doc
 }

@@ -25,8 +25,11 @@ export const fileOrStaff: Access = ({ req, isReadingStaticFile }) => (req.user ?
 /** Consent forms carry names, addresses and signatures: for the owner and editors. Contributors work with certificates. */
 export const papersFor: Access = ({ req }) => (['owner', 'editor'].includes(roleOf(req) ?? '') ? true : req.user ? { kind: { equals: 'Certificate' } } : false)
 
-/** Contributors write drafts. Asked whether they may publish, the answer is no, so the admin does not offer them the buttons. */
-const draftsOrMore: Access = ({ req, data }) => Boolean(req.user) && !(roleOf(req) === 'contributor' && (data as { _status?: string } | undefined)?._status === 'published')
+/**
+ * Contributors write drafts. Asked whether they may publish, the answer is no, so the admin does not offer them the
+ * buttons. An entry is a draft when it is called one, or when nothing is said about it: any other word is refused too.
+ */
+const draftsOrMore: Access = ({ req, data }) => Boolean(req.user) && (roleOf(req) !== 'contributor' || [undefined, 'draft'].includes((data as { _status?: string } | undefined)?._status))
 /** Standard rules for a content type with drafts. */
 export const contentAccess = { read: isStaff, create: draftsOrMore, update: draftsOrMore, delete: isEditorOrOwner, readVersions: isStaff }
 /** Standard rules for small reference lists that have no drafts. */

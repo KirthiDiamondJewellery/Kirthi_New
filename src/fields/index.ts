@@ -1,19 +1,28 @@
-import type { Field, Tab } from 'payload'
+import type { Field, RelationshipFieldSingleValidation, Tab, UploadFieldSingleValidation } from 'payload'
 import { APIError } from 'payload'
+import { relationship, upload } from 'payload/shared'
 import { editorField, staffField } from '@/access'
-import { codedSlug, LIST_RESERVED, madeFrom, reservedProblem, rootSlug, slugify, TYPED_MAX } from '@/lib/slug'
+import { savesDraft } from '@/lib/draftSave'
+import { codedSlug, kindOf, LIST_RESERVED, madeFrom, reservedProblem, rootSlug, slugify, TYPED_MAX } from '@/lib/slug'
 
 export const media = (name: string, label: string, description?: string, extra: Partial<Field> = {}): Field =>
   ({ name, label, type: 'upload', relationTo: 'media', admin: { description }, ...extra }) as Field
 
+/**
+ * A picture, or an entry, that a section cannot do without. It is asked for like every other box that is required, but the
+ * database may keep the place empty. Pages keep their earlier versions, and where a place may never be empty, nothing that
+ * once stood in it could ever be deleted from the library.
+ */
+export const NEEDED = 'Needed: this cannot be published without it.'
+export const neededMedia = (name: string, label: string): Field => media(name, label, NEEDED, { validate: ((v, options) => upload(v, { ...options, required: true })) as UploadFieldSingleValidation } as Partial<Field>)
+export const neededEntry: RelationshipFieldSingleValidation = (v, options) => relationship(v, { ...options, required: true })
+
 export const gallery = (name: string, label: string, description?: string): Field => ({
   name, label, type: 'array', labels: { singular: 'Image or film', plural: 'Images and films' }, admin: { description, initCollapsed: true },
-  fields: [media('item', 'Image or film', undefined, { required: true }), { name: 'caption', type: 'text' }, { name: 'credit', type: 'text', admin: { description: 'Photographer or videographer.' } }],
+  fields: [neededMedia('item', 'Image or film'), { name: 'caption', type: 'text' }, { name: 'credit', type: 'text', admin: { description: 'Photographer or videographer.' } }],
 })
 
 const ROOT = ['pages', 'policies', 'boutiques'] as const
-/** What an entry is called in the address the site makes for it, where that is not the name of its list. */
-const KIND: Record<string, string> = { 'bridal-stories': 'story', 'case-studies': 'commission', policies: 'policy' }
 
 /**
  * The address of a document. It follows the title until the first publish, or until someone writes their own;
@@ -31,10 +40,12 @@ export const slug = (from = 'title', opts: { root?: boolean } = {}): Field[] => 
       beforeDuplicate: [() => ''],
       beforeValidate: [
         async ({ value, data, req, originalDoc, collection }) => {
-          const kind = KIND[collection?.slug ?? ''] ?? (collection?.slug ?? 'item').replace(/s$/, '')
+          const kind = kindOf(collection?.slug)
           const tidy = opts.root ? rootSlug : slugify
           const fromTitle = (doc: Record<string, unknown> | undefined) => tidy(String(doc?.[from] ?? ''))
           const before = String(originalDoc?.slug ?? '')
+          // Whatever goes into the trash keeps its address there, so that it can be brought back as it was.
+          if (data?.deletedAt && before) return before
           const title = fromTitle({ ...originalDoc, ...data })
           const typed = tidy(String(value ?? ''), TYPED_MAX)
           const published = Boolean(originalDoc?.publishedSlug)
@@ -49,14 +60,17 @@ export const slug = (from = 'title', opts: { root?: boolean } = {}): Field[] => 
             candidate === before ? null
               : opts.root ? reservedProblem(candidate, collection.slug) : ['pieces', 'journal'].includes(collection.slug) && LIST_RESERVED.includes(candidate) ? `The address “${candidate}” is used by the site itself. Choose another.` : null
           const taken = async (candidate: string) => {
-            for (const c of opts.root ? ROOT : [collection.slug as 'pieces'])
-              if ((await req.payload.count({ collection: c, where: { and: [{ slug: { equals: candidate } }, ...(c === collection.slug && originalDoc?.id ? [{ id: { not_equals: originalDoc.id } }] : [])] }, req, overrideAccess: true })).totalDocs > 0) return true
-            return false
+            for (const c of opts.root ? ROOT : [collection.slug as 'pieces']) {
+              const by = (await req.payload.find({ collection: c, where: { and: [{ slug: { equals: candidate } }, ...(c === collection.slug && originalDoc?.id ? [{ id: { not_equals: originalDoc.id } }] : [])] }, limit: 1, depth: 0, trash: true, req, overrideAccess: true })).docs[0]
+              if (by) return by.deletedAt ? `The address /${candidate} belongs to an entry in the trash. Choose another, or delete that entry for good.` : `The address /${candidate} is already in use. Choose another.`
+            }
+            return null
           }
-          const problem = refusal(base)
-          if (!problem && !(await taken(base))) return base
-          // Someone wrote an address that cannot be used: say so. One made from a title is numbered quietly.
-          if (byHand && typed !== before) throw new APIError(problem ?? `The address /${base} is already in use. Choose another.`, 400, undefined, true)
+          const problem = refusal(base) ?? (await taken(base))
+          if (!problem) return base
+          // Someone wrote an address that cannot be used: say so, at the latest when it is published. One made from a title is numbered quietly.
+          if (byHand && (typed !== before || data?._status === 'published')) throw new APIError(problem, 400, undefined, true)
+          if (byHand && savesDraft(req, data?._status)) return base
           for (let n = 2; n < 200; n++) if (!refusal(`${base}-${n}`) && !(await taken(`${base}-${n}`))) return `${base}-${n}`
           return codedSlug(base)
         },
@@ -72,7 +86,7 @@ export const seoTab: Tab = {
   description: 'How this page appears in Google and when shared. Leave empty to use sensible defaults.',
   fields: [
     { name: 'preview', type: 'ui', admin: { components: { Field: '@/components/admin/SeoPreview#SeoPreview' } } },
-    { name: 'title', type: 'text', maxLength: 70, admin: { description: 'Up to about 60 characters.' } },
+    { name: 'title', type: 'text', maxLength: 70, admin: { description: 'The site adds the name of the house, so about 35 characters of your own can be read in full. Only the home page shows its title as it stands.' } },
     { name: 'description', type: 'textarea', maxLength: 200, admin: { description: 'One or two sentences, up to about 155 characters.' } },
     media('image', 'Sharing image', 'A real photograph, used as it is.'),
     { name: 'canonical', type: 'text', admin: { description: 'Only if this page duplicates another. Normally leave empty.' } },
@@ -91,23 +105,26 @@ export const featured: Field[] = [
   sortOrder,
 ]
 
+/** A copy is about somebody else. What one client has signed says nothing about another. */
+const ANOTHER_CLIENT = { beforeDuplicate: [() => null] }
+
 export const consent: Field = {
   name: 'consent', type: 'group', label: 'Consent to publish', access: { read: staffField },
   admin: { description: 'Nothing about a client is published without their written consent.' },
   fields: [
-    { name: 'confirmed', type: 'checkbox', label: 'The client has agreed in writing to this being published' },
-    { name: 'document', type: 'upload', relationTo: 'documents', label: 'Consent document' },
-    { name: 'coversAi', type: 'checkbox', label: 'The paper also covers pictures extended with AI', admin: { description: 'Needed only when this entry shows such a picture.' } },
+    { name: 'confirmed', type: 'checkbox', label: 'The client has agreed in writing to this being published', hooks: { beforeDuplicate: [() => false] } },
+    { name: 'document', type: 'upload', relationTo: 'documents', label: 'Consent document', hooks: ANOTHER_CLIENT },
+    { name: 'coversAi', type: 'checkbox', label: 'The paper also covers pictures extended with AI', hooks: { beforeDuplicate: [() => false] }, admin: { description: 'Needed only when this entry shows such a picture.' } },
     { type: 'row', fields: [
-      { name: 'signedOn', type: 'date', admin: { description: 'For your own records, as it stands on the paper.' } },
+      { name: 'signedOn', type: 'date', hooks: ANOTHER_CLIENT, admin: { description: 'For your own records, as it stands on the paper.' } },
       {
         name: 'takenBackOn', type: 'date', access: { create: editorField, update: editorField },
         admin: { description: 'While a day stands here, this cannot be published.', condition: (_, s) => Boolean(s?.takenBackOn) },
         // An earlier version knows nothing of the day. Bringing one back must not bring back the consent.
-        hooks: { beforeValidate: [({ value, originalDoc, context }) => (context.isRestoringVersion ? (originalDoc?.consent?.takenBackOn ?? value) : value)] },
+        hooks: { ...ANOTHER_CLIENT, beforeValidate: [({ value, originalDoc, context }) => (context.isRestoringVersion ? (originalDoc?.consent?.takenBackOn ?? value) : value)] },
       },
     ] },
-    { name: 'notes', type: 'textarea' },
+    { name: 'notes', type: 'textarea', hooks: ANOTHER_CLIENT },
     { name: 'taking', type: 'ui', admin: { components: { Field: '@/components/admin/Consent#Consent' } } },
   ],
 }

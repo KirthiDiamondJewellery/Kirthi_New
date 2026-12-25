@@ -1,5 +1,6 @@
-import type { Payload } from 'payload'
+import type { Payload, PayloadRequest } from 'payload'
 import { collectUploads, type Library } from './collectUploads'
+import { headingOf } from './heading'
 
 export type Usage = { area: string; id: number | string; title: string; published: boolean }
 type Id = number | string
@@ -13,8 +14,13 @@ function together(all: Usage[]): Usage[] {
   return [...out.values()]
 }
 
-/** For each of these files, every entry and settings page that refers to it. The site is small, so each is simply read and searched. */
-async function referring(payload: Payload, library: Library, ids: Id[]): Promise<Map<string, Usage[]>> {
+/**
+ * For each of these files, every entry and settings page that refers to it. The site is small, so each is simply read and
+ * searched. An entry in the trash still needs its pictures and papers, so that it can be brought back whole; another
+ * author can be chosen for it then.
+ */
+async function referring(payload: Payload, library: Library, ids: Id[], req?: PayloadRequest): Promise<Map<string, Usage[]>> {
+  const trash = library === 'media' || library === 'documents'
   const out = new Map<string, Usage[]>(ids.map((i) => [String(i), []]))
   const note = (found: Id[], usage: Usage) => { for (const i of found) out.get(String(i))?.push(usage) }
   for (const c of payload.config.collections) {
@@ -23,14 +29,14 @@ async function referring(payload: Payload, library: Library, ids: Id[]): Promise
     // Both what is on the site and the newest draft: either may show the item when the other no longer does.
     for (const draft of c.versions?.drafts ? [false, true] : [false])
       for (let page = 1; ; page++) {
-        const res = await payload.find({ collection: c.slug, depth: 0, limit: 200, page, draft, overrideAccess: true })
+        const res = await payload.find({ collection: c.slug, depth: 0, limit: 200, page, draft, trash, overrideAccess: true, req })
         for (const d of res.docs as unknown as Record<string, unknown>[])
-          note(collectUploads(c.fields, d, library), { area: c.slug, id: d.id as number, title: String(d.title ?? d.name ?? d.question ?? d.source ?? d.filename ?? d.id), published: !d._status || d._status === 'published' })
+          note(collectUploads(c.fields, d, library), { area: c.slug, id: d.id as number, title: `${headingOf(d)}${d.deletedAt ? ', in the trash' : ''}`, published: !d.deletedAt && (!d._status || d._status === 'published') })
         if (!res.hasNextPage) break
       }
   }
   for (const g of payload.config.globals) {
-    const d = (await payload.findGlobal({ slug: g.slug, depth: 0, draft: Boolean(g.versions?.drafts), overrideAccess: true })) as unknown as Record<string, unknown>
+    const d = (await payload.findGlobal({ slug: g.slug, depth: 0, draft: Boolean(g.versions?.drafts), overrideAccess: true, req })) as unknown as Record<string, unknown>
     note(collectUploads(g.fields, d, library), { area: g.slug, id: g.slug, title: String(g.label ?? g.slug), published: true })
   }
   return new Map([...out].map(([i, all]) => [i, together(all)]))
@@ -57,3 +63,5 @@ export async function mediaUsages(payload: Payload, ids: Id[]): Promise<Map<stri
 }
 export const mediaUsage = async (payload: Payload, id: Id) => (await mediaUsages(payload, [id])).get(String(id)) ?? []
 export const paperUsage = async (payload: Payload, id: Id) => (await referring(payload, 'documents', [id])).get(String(id)) ?? []
+/** The entries and settings pages that need an author, or show a testimonial. */
+export const usageOf = async (payload: Payload, library: 'authors' | 'testimonials', id: Id, req?: PayloadRequest) => (await referring(payload, library, [id], req)).get(String(id)) ?? []

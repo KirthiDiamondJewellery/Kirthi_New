@@ -1,8 +1,8 @@
 import type { Field } from 'payload'
 
 type Id = number | string
-/** The two libraries files are kept in: pictures and film for the site, and papers for the house. */
-export type Library = 'media' | 'documents'
+/** The two libraries files are kept in, pictures and film for the site and papers for the house, and the two lists other entries rest on in the same way. */
+export type Library = 'media' | 'documents' | 'authors' | 'testimonials'
 const idOf = (v: unknown): Id | null =>
   typeof v === 'number' || typeof v === 'string' ? v : v && typeof v === 'object' && 'id' in v ? ((v as { id: Id }).id ?? null) : null
 
@@ -33,7 +33,7 @@ function walk(fields: Field[], data: Record<string, unknown> | null | undefined,
         const block = f.blocks.find((b) => b.slug === row.blockType)
         if (block) walk(block.fields, row, out, library)
       }
-    } else if (f.type === 'upload' && f.relationTo === library) {
+    } else if ((f.type === 'upload' || f.type === 'relationship') && f.relationTo === library) {
       const v = data[f.name]
       for (const item of Array.isArray(v) ? v : [v]) {
         const id = idOf(item)
@@ -45,7 +45,7 @@ function walk(fields: Field[], data: Record<string, unknown> | null | undefined,
   }
 }
 
-/** Every media item (or paper) a document refers to, wherever it sits: fields, arrays, blocks, tabs and rich text. */
+/** Every media item (or paper, author or testimonial) a document refers to, wherever it sits: fields, arrays, blocks, tabs and rich text. */
 export function collectUploads(fields: Field[], data: Record<string, unknown>, library: Library = 'media'): Id[] {
   const out = new Set<Id>()
   walk(fields, data, out, library)

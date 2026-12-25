@@ -14,12 +14,21 @@ export const savesDraft = (req: PayloadRequest, status: unknown) => status === '
  * consent, nothing is asked at all.
  */
 export const comesDown: CollectionBeforeOperationHook = async ({ args, collection, context, operation, req }) => {
-  const a = args as { id?: number | string; data?: { _status?: unknown }; draft?: boolean; unpublishAllLocales?: boolean }
-  if (operation !== 'update' || !a.id || a.draft || a.data?._status !== 'draft') return args
-  if (context.takenBack) return { ...args, unpublishAllLocales: true }
-  const { docs } = await req.payload.findVersions({ collection: collection.slug as CollectionSlug, where: { parent: { equals: a.id } }, sort: '-updatedAt', limit: 1, depth: 0, overrideAccess: true, req })
-  const newest = docs[0]?.version as { _status?: string } | undefined
-  return newest?._status === 'draft' ? { ...args, unpublishAllLocales: true } : args
+  const a = args as { id?: number | string; data?: { _status?: unknown; deletedAt?: unknown }; draft?: boolean }
+  // What goes into the trash or comes out of it keeps its state, or is given one there.
+  if (operation !== 'update' || !a.id || a.draft || !a.data || !('_status' in a.data) || a.data._status === 'published' || 'deletedAt' in a.data) return args
+  return context.takenBack || (await newestOf(req, collection.slug, a.id))?._status === 'draft' ? { ...args, unpublishAllLocales: true } : args
+}
+
+export type Version = Record<string, unknown> & { _status?: string | null; updatedAt: string }
+/** An entry as it was saved last, whether that is on the site or only a draft. */
+export const newestOf = async (req: PayloadRequest, collection: string, id: number | string) =>
+  (await req.payload.findVersions({ collection: collection as CollectionSlug, where: { parent: { equals: id } }, sort: '-updatedAt', limit: 1, depth: 0, trash: true, overrideAccess: true, req })).docs[0]?.version as unknown as Version | undefined
+
+/** An entry is a draft or it is published. Whatever else is sent as its state would be neither, and no rule would know what to do with it. */
+export const knownState: CollectionBeforeValidateHook = ({ data }) => {
+  if (data && data._status !== undefined && data._status !== 'published') data._status = 'draft'
+  return data
 }
 
 /**

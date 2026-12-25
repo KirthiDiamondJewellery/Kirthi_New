@@ -2,8 +2,9 @@ import config from '@payload-config'
 import { getPayload } from 'payload'
 import { draftMode, headers } from 'next/headers'
 import { cache } from 'react'
-import { addressesNow, PER_PAGE } from './addresses'
+import { addressesNow, PER_PAGE, redirectsNow } from './addresses'
 import type { Config } from '@/payload-types'
+import { followLinks, leadsTo, type Ways } from './links'
 import { shown } from './shown'
 import { type FRAMES } from './slug'
 import { byYear, inOrder } from './stories'
@@ -19,7 +20,7 @@ export const goldRate = cache(async () => (await cms()).findGlobal({ slug: 'gold
 /** Drafts are for somebody who opened a preview from the admin and is still signed in. Everyone else sees published work. */
 export const previewing = cache(async () => (await draftMode()).isEnabled && Boolean((await (await cms()).auth({ headers: await headers() })).user))
 // Two steps deep like every page: the pieces chosen for it come with their pictures.
-export const home = cache(async () => shown(await (await cms()).findGlobal({ slug: 'home', depth: 2 })))
+export const home = cache(async () => followLinks(shown(await (await cms()).findGlobal({ slug: 'home', depth: 2 })), await ways()))
 export const boutiques = cache(async () => shown((await (await cms()).find({ collection: 'boutiques', where: { _status: { equals: 'published' } }, sort: 'name', limit: 20, depth: 1 })).docs))
 
 export const siteInfo = cache(async (): Promise<SiteInfo> => {
@@ -55,7 +56,7 @@ const lookup = cache(async (collection: Sluggable, slug: string, draft: boolean)
   // A client's consent is a record for the house. It is not even read for a page, so no page can give it away.
   const select = collection === 'bridal-stories' || collection === 'case-studies' ? { consent: false } : undefined
   const res = await (await cms()).find({ collection, where: draft ? { slug: { equals: slug } } : { and: [{ slug: { equals: slug } }, published] }, limit: 1, depth: 2, draft, select: select as never })
-  return res.docs[0] ? shown(res.docs[0], { drafts: draft }) : null
+  return res.docs[0] ? followLinks(shown(res.docs[0], { drafts: draft }), await ways()) : null
 })
 export async function bySlug<T extends Sluggable>(collection: T, slug: string) {
   return (await lookup(collection, slug, await previewing())) as Omit<Config['collections'][T], 'consent'> | null
@@ -74,4 +75,10 @@ export const wayBack = cache(async (slug: 'brides' | 'bespoke') => {
 
 /** Addresses that exist right now. Links to anything else are left out, so nothing ever leads to an empty page. */
 export const livePaths = cache(async () => addressesNow(await cms()))
-export const isLive = async (link: string) => /^(https?:|tel:|mailto:)/.test(link) || (await livePaths()).has(link.replace(/\/$/, '') || '/')
+export const redirects = cache(async () => redirectsNow(await cms()))
+const ways = cache(async (): Promise<Ways> => { const [live, rules] = await Promise.all([livePaths(), redirects()]); return { live, rules } })
+/** A list of links as it can be shown just now: each leads to where its page is, and one whose page is not there is left out. */
+export const linked = async <T extends { link: string }>(items: T[] | null | undefined): Promise<T[]> => {
+  const now = await ways()
+  return (items ?? []).flatMap((item) => { const link = leadsTo(item.link, now); return link ? [{ ...item, link }] : [] })
+}

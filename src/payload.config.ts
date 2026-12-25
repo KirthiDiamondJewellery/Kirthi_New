@@ -2,7 +2,7 @@ import { postgresAdapter } from '@payloadcms/db-postgres'
 import { nodemailerAdapter } from '@payloadcms/email-nodemailer'
 import { vercelBlobStorage } from '@payloadcms/storage-vercel-blob'
 import path from 'path'
-import { buildConfig, type CollectionConfig, type GlobalConfig } from 'payload'
+import { APIError, buildConfig, type CollectionConfig, type GlobalConfig } from 'payload'
 import sharp from 'sharp'
 import { fileURLToPath } from 'url'
 
@@ -14,9 +14,11 @@ import { editor } from './fields/editor'
 import { houseFields } from './fields/house'
 import { Announcements, BannedVocabulary, Facts, GoldRate, Home, Navigation, SiteSettings, Verification } from './globals'
 import { auditChange, auditDelete, auditGlobal } from './hooks/audit'
+import { noteSaver, notOverNewer, SAVER } from './hooks/olderScreen'
 import { revalidateGlobal, revalidateOnChange, revalidateOnDelete } from './hooks/revalidate'
 import { mailEnquiry } from './jobs/mailEnquiry'
 import { pathOf, PREFIX } from './lib/addresses'
+import { noteOn } from './lib/leadsToNote'
 import { isLocalDatabase } from './lib/liveDatabase'
 import { LIMITS, limitUploads, MB } from './lib/storage'
 import { isTimedCall } from './lib/timedCall'
@@ -35,14 +37,21 @@ const storage = {
 }
 
 /** Every collection and global is audited, and every published change refreshes the public pages. Staff see no technical tab. */
-const withHouseRules = (c: CollectionConfig): CollectionConfig => ({
-  ...c, fields: houseFields(c.fields), admin: { ...c.admin, hideAPIURL: true },
-  hooks: {
-    ...c.hooks,
-    afterChange: [...(c.hooks?.afterChange ?? []), auditChange, ...(['audit-log', 'enquiries', 'problems', 'users'].includes(c.slug) ? [] : [revalidateOnChange])],
-    afterDelete: [...(c.hooks?.afterDelete ?? []), auditDelete, revalidateOnDelete],
-  },
-})
+const withHouseRules = (c: CollectionConfig): CollectionConfig => {
+  // What is written over hours, by more than one person: nobody's work is lost, by them or by another screen.
+  const written = typeof c.versions === 'object' && Boolean(c.versions.drafts)
+  return {
+    ...c, fields: houseFields([...c.fields, ...(written ? SAVER : [])]),
+    admin: { ...c.admin, hideAPIURL: true, ...(written ? { components: { ...c.admin?.components, edit: { ...c.admin?.components?.edit, beforeDocumentControls: ['@/components/admin/KeepWork#KeepWork'] } } } : {}) },
+    hooks: {
+      ...c.hooks,
+      beforeOperation: [...(written ? [notOverNewer] : []), ...(c.hooks?.beforeOperation ?? [])],
+      beforeChange: [...(c.hooks?.beforeChange ?? []), ...(written ? [noteSaver] : [])],
+      afterChange: [...(c.hooks?.afterChange ?? []), auditChange, ...(['audit-log', 'enquiries', 'problems', 'users'].includes(c.slug) ? [] : [revalidateOnChange])],
+      afterDelete: [...(c.hooks?.afterDelete ?? []), auditDelete, revalidateOnDelete],
+    },
+  }
+}
 const withGlobalRules = (g: GlobalConfig): GlobalConfig => ({ ...g, fields: houseFields(g.fields), admin: { ...g.admin, hideAPIURL: true }, hooks: { ...g.hooks, afterChange: [...(g.hooks?.afterChange ?? []), auditGlobal, revalidateGlobal] } })
 
 export default buildConfig({
@@ -70,6 +79,11 @@ export default buildConfig({
     Media, Documents, content.Enquiries, content.Redirects, Users, content.AuditLog, content.Problems,
   ].map(withHouseRules),
   globals: [Home, GoldRate, Navigation, SiteSettings, Facts, Announcements, BannedVocabulary, Verification].map(withGlobalRules),
+  // Beside every box for a link stands where it leads just now.
+  endpoints: [{ path: '/leads-to', method: 'get', handler: async (req) => {
+    if (!roleOf(req)) throw new APIError('Please sign in.', 403, undefined, true)
+    return Response.json(await noteOn(req.payload, String(req.query?.link ?? '').slice(0, 2000)), { headers: { 'cache-control': 'no-store' } })
+  } }],
   // Nothing uses GraphQL, so it is switched off rather than left as another door.
   graphQL: { disable: true },
   // No page needs more than two steps from one entry to another. The default is ten.

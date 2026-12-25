@@ -1,10 +1,14 @@
-import type { CollectionBeforeChangeHook, Field, GlobalBeforeChangeHook, GlobalConfig, PayloadRequest } from 'payload'
+import type { CollectionBeforeChangeHook, CollectionBeforeOperationHook, Field, GlobalBeforeChangeHook, GlobalConfig, PayloadRequest } from 'payload'
 import { APIError } from 'payload'
 import { roleOf } from '@/access'
+import { addressesNow, entryAt, redirectsNow } from '@/lib/addresses'
 import { DEFAULT_WORDS, scanDocument } from '@/lib/bannedVocabulary'
 import { collectUploads } from '@/lib/collectUploads'
-import { savesDraft } from '@/lib/draftSave'
+import { newestOf, savesDraft } from '@/lib/draftSave'
+import { gapsIn } from '@/lib/gaps'
+import { headingOf } from '@/lib/heading'
 import { dayInWords } from '@/lib/india'
+import { isAddress, leadsTo, linksIn, pathOnly, tidyLink } from '@/lib/links'
 import { readLive } from '@/lib/live'
 import { type MediaLike, originProblems, provenanceProblems } from '@/lib/mediaRules'
 import { placeOf } from '@/lib/placeOf'
@@ -33,12 +37,37 @@ export async function wordProblems(req: PayloadRequest, fields: Field[], data: R
   })
 }
 
+/**
+ * Links in the text and buttons that would lead nobody anywhere. A page that is still a draft counts as there: the articles
+ * of the house point at one another, and one of them has to be first. Until such a page is published its link is left out.
+ */
+async function linkProblems(req: PayloadRequest, fields: Field[], data: Record<string, unknown>): Promise<string[]> {
+  const typed = linksIn(data)
+  if (!typed.length) return []
+  const ways = { live: await addressesNow(req.payload, req), rules: await redirectsNow(req.payload, req) }
+  const none = new Map<string, Set<string>>(), wrong = new Map<string, Set<string>>()
+  for (const { link, path } of typed) {
+    const to = tidyLink(link), list = !isAddress(to) ? wrong : leadsTo(to, ways) || (await entryAt(req.payload, pathOnly(to), req)) ? null : none
+    list?.set(to, (list.get(to) ?? new Set()).add(placeOf(fields, data, path)))
+  }
+  return [
+    ...[...wrong].map(([to, at]) => `“${to}” is no address, and a link has it: ${[...at].join('; ')}. Write /bespoke for a page of this site, or the full address of another website, starting with https://.`),
+    ...[...none].map(([to, at]) => `There is no page at ${pathOnly(to)}, where a link leads: ${[...at].join('; ')}. Make that page first (a draft is enough), or take the link out.`),
+  ]
+}
+
 /** Runs every rule that guards publishing. Throws one message that lists everything to fix, in plain words. */
-export async function checkPublishable(req: PayloadRequest, fields: Field[], data: Record<string, unknown>, opts: { consent?: boolean } = {}) {
+export async function checkPublishable(req: PayloadRequest, fields: Field[], data: Record<string, unknown>, opts: { consent?: boolean; restored?: boolean } = {}) {
   const problems: string[] = []
   if (roleOf(req) === 'contributor') problems.push('Contributors can save drafts. Ask an editor or the owner to publish.')
 
   problems.push(...(await wordProblems(req, fields, data)))
+
+  const gaps = [...new Set(gapsIn(data).map((g) => `${g.gap} (${placeOf(fields, data, g.path)})`))]
+  if (gaps.length) problems.push(`There is still a gap in square brackets: ${gaps.join('; ')}. Fill it in, or take the brackets away.`)
+
+  // An earlier version cannot be changed before it is brought back, and a link that leads nowhere is left out by itself.
+  if (!opts.restored) problems.push(...(await linkProblems(req, fields, data)))
 
   const ids = collectUploads(fields, data), extended: string[] = []
   if (ids.length) {
@@ -73,14 +102,30 @@ export async function checkPublishable(req: PayloadRequest, fields: Field[], dat
   if (problems.length) throw new APIError(`This cannot be published yet. ${problems.join(' ')}`, 400, { problems }, true)
 }
 
+/** Several entries are changed at once from their list. Whether more than their state is changed can be told only here, from what was sent. */
+export const noteSeveral: CollectionBeforeOperationHook = ({ args, collection, context, operation }) => {
+  const { id, data } = args as { id?: number | string; data?: Record<string, unknown> }
+  if (operation === 'update') context.several = id ? null : { collection: collection.slug, more: Object.keys(data ?? {}).some((k) => k !== '_status') }
+  return args
+}
+
 export const publishRules =
   (opts: { consent?: boolean; always?: boolean } = {}): CollectionBeforeChangeHook =>
-  async ({ data, req, collection, originalDoc }) => {
+  async ({ data, req, collection, originalDoc, context }) => {
+    if (originalDoc?.deletedAt && roleOf(req) === 'contributor') throw new APIError('This is in the trash. An editor or the owner can bring it back.', 403, undefined, true)
+    // Anything goes into the trash, whatever the rules would say about its words by now.
+    if (data.deletedAt) return data
     const live = originalDoc?.id && collection.versions?.drafts ? await readLive(req, collection.slug, originalDoc.id) : null
+    const aside = savesDraft(req, data._status)
     // A contributor writes drafts. Anything already on the site is changed, or taken down, by an editor or the owner.
-    if (roleOf(req) === 'contributor' && live && !savesDraft(req, data._status) && !req.context?.internal)
+    if (roleOf(req) === 'contributor' && live && !aside && !context.internal)
       throw new APIError('This is published. Contributors can save a draft of a change; an editor or the owner publishes or unpublishes it.', 403, undefined, true)
-    if (opts.always || data._status === 'published') await checkPublishable(req, collection.fields, { ...(originalDoc ?? {}), ...data }, opts)
+    // From the list nobody sees that a colleague's change is waiting. One field for many would put it on the site half written; taking many down would put the old text on top of it.
+    const several = context.several as { collection: string; more: boolean } | null | undefined
+    const publishes = data._status === 'published'
+    if (live && !aside && several?.collection === collection.slug && (several.more || !publishes) && (await newestOf(req, collection.slug, live.id))?._status === 'draft')
+      throw new APIError(`“${headingOf(originalDoc)}” has a change that is not published yet. ${publishes ? 'Publish that change on its own page first.' : 'Take it down on its own page: the change is kept there.'}`, 400, undefined, true)
+    if (opts.always || publishes) await checkPublishable(req, collection.fields, { ...(originalDoc ?? {}), ...data }, opts)
     return data
   }
 
@@ -94,7 +139,7 @@ export const globalPublishRules: GlobalBeforeChangeHook = async ({ data, req, gl
 export const globalRestoreRules: NonNullable<NonNullable<GlobalConfig['hooks']>['beforeOperation']>[number] = async ({ args, global, operation, req }) => {
   if (operation === 'restoreVersion') {
     const { version } = await req.payload.findGlobalVersionByID({ slug: global.slug as 'home', id: args.id, depth: 0, req, overrideAccess: true })
-    await checkPublishable(req, global.fields, version as unknown as Record<string, unknown>)
+    await checkPublishable(req, global.fields, version as unknown as Record<string, unknown>, { restored: true })
   }
   return args
 }

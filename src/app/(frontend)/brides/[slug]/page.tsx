@@ -9,6 +9,7 @@ import { Photographs } from '@/components/Photographs'
 import { bySlug, navigation, publishedStories, siteInfo, wayBack } from '@/lib/cms'
 import { filmsIn } from '@/lib/films'
 import { pageMeta } from '@/lib/meta'
+import { entries } from '@/lib/shown'
 import { nextAfter, storyFacts, storyGist } from '@/lib/stories'
 import { article, breadcrumbList, videoObject } from '@/lib/structuredData'
 import { langOf, webAddress } from '@/lib/text'
@@ -42,7 +43,7 @@ export default async function StoryPage({ params }: Props) {
   const isMain = (i: { item?: unknown }) => asMedia(i.item)?.id === hero?.id
   const main = hero ? ([...shown(story.gallery), ...shown(story.films)].find(isMain) ?? { item: hero }) : null
   const [photographs, films] = [story.gallery, story.films].map((items) => shown(items).filter((i) => !isMain(i))) as [typeof sketches, typeof sketches]
-  const pieces = (story.pieces ?? []).filter((p) => typeof p === 'object' && p._status !== 'draft')
+  const pieces = entries(story.pieces)
   const described = [...(story.piecesDescribed ?? [])].sort((a, b) => Number(!asMedia(a.image)) - Number(!asMedia(b.image)))
   const credits = story.credits ?? []
   const next = nextAfter(stories, story.id)
