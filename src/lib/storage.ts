@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { del } from '@vercel/blob'
 import { generateClientTokenFromReadWriteToken, getPayloadFromClientToken } from '@vercel/blob/client'
-import type { CollectionAfterErrorHook, CollectionAfterOperationHook, CollectionBeforeOperationHook, Config, PayloadRequest } from 'payload'
-import { APIError, isolateObjectProperty } from 'payload'
+import type { CollectionAfterErrorHook, CollectionAfterOperationHook, CollectionBeforeOperationHook, Config, Endpoint, PayloadRequest } from 'payload'
+import { APIError, Forbidden, isolateObjectProperty } from 'payload'
 
 /** Where files are kept on a machine without storage. Tests name a folder of their own, so that nothing of theirs stays behind. */
 export const folder = (name: string) => (process.env.FILES_DIR ? `${process.env.FILES_DIR}/${name}` : name)
@@ -15,6 +15,47 @@ export const PAPER_TYPES = ['application/pdf', 'image/jpeg', 'image/png']
 type Library = 'media' | 'papers'
 const kindOf = (library: Library, type: string): keyof typeof LIMITS => (library === 'papers' ? 'paper' : type.startsWith('video/') ? 'film' : 'photograph')
 
+const DOOR = '/file/:filename'
+/**
+ * The address of a file. What a stranger may see at this moment, a browser may keep for four hours, and so may the copies
+ * made of it for each width of screen: that long a deleted picture may still be seen. Nobody keeps anything else: a
+ * refusal, a fault, a paper, or a picture that only staff can open. So a file is first asked for as a stranger would.
+ */
+export const fileDoor = (library: Library): Endpoint => ({ path: DOOR, method: 'get', handler: async (req) => {
+  const headers = (req.responseHeaders ??= new Headers())
+  headers.set('Cache-Control', 'private, no-store')
+  // No file has such a name, and the database would stumble over it.
+  if (/[\x00-\x1f\x7f]/.test(String(req.routeParams?.filename))) return new Response(null, { status: 404 })
+  const { endpoints } = req.payload.collections[req.routeParams!.collection as 'media'].config
+  const give = (endpoints || []).filter((e) => e.path === DOOR && e.method === 'get').at(-1)!.handler
+  let answer: Response | undefined
+  if (library === 'media') {
+    const stranger = isolateObjectProperty(req, 'user')
+    stranger.user = null
+    try {
+      answer = await give(stranger)
+      // A film is asked for in pieces, and a browser asks whether what it kept is still good.
+      if ([200, 206, 304].includes(answer.status)) headers.set('Cache-Control', 'public, max-age=14400')
+    } catch (e) {
+      if (!req.user || !(e instanceof Forbidden)) throw e
+    }
+  }
+  answer ??= await give(req)
+  // Storage writes a year of its own into the answer.
+  answer.headers.delete('Cache-Control')
+  return answer
+} })
+
+/**
+ * Storage writes the name of a file into its answer, where only Latin letters can stand: with others it answers nothing at
+ * all. So those stay, with figures and spaces, and a name that has none becomes the kind of thing it is.
+ */
+export function plainName(name: string, kind: string) {
+  const dot = name.lastIndexOf('.'), stem = dot > 0 ? name.slice(0, dot) : name
+  const plain = stem.normalize('NFKD').replace(/[\u0300-\u036f'‘’"“”]/g, '').replace(/[^A-Za-z0-9._()-]+/g, ' ').trim()
+  return (/[A-Za-z0-9]/.test(plain) ? plain : kind) + (dot > 0 ? name.slice(dot).replace(/[^.A-Za-z0-9]/g, '') : '')
+}
+
 const FRESH = 'freshUpload'
 type Fresh = { path: string; name: string }
 
@@ -22,9 +63,11 @@ type Fresh = { path: string; name: string }
 export const uploadRules = (library: Library): CollectionBeforeOperationHook => ({ args, operation, req }) => {
   if (req.file && ['create', 'update', 'updateByID'].includes(operation)) {
     const sent = (req.file as { clientUploadContext?: { prefix?: string; _objectKey?: string } }).clientUploadContext
+    const kind = kindOf(library, req.file.mimetype)
+    // What a browser has sent ahead already lies in storage under a plain name (see limitUploads).
+    if (!sent) req.file.name = plainName(req.file.name, kind)
     // Only a file under a new key of its own: one that takes the place of another is still in use.
     if (sent?._objectKey) req.context[FRESH] = { path: [sent.prefix, sent._objectKey, req.file.name].filter(Boolean).join('/'), name: req.file.name } satisfies Fresh
-    const kind = kindOf(library, req.file.mimetype)
     if (req.file.size > LIMITS[kind] * MB) throw new APIError(`This ${kind} has ${Math.ceil(req.file.size / MB)} MB. The largest that can be uploaded has ${LIMITS[kind]} MB.`, 413, undefined, true)
   }
   return args
@@ -50,8 +93,9 @@ export const keepOnlyOurs: CollectionAfterOperationHook = async ({ operation, re
 
 const ROUTE = '/vercel-blob-client-upload-route'
 /**
- * Two things the storage plugin leaves open, put right in the permission it gives a browser. It stands after the plugin
+ * Three things the storage plugin leaves open, put right in the permission it gives a browser. It stands after the plugin
  * whose uploads it limits.
+ * A file may be called anything. So it gets a name that storage can hand out again.
  * A file whose name is already known would be written over the old one, under an address that can be guessed and at which
  * the site does not look for it. So every upload gets a folder of its own, whatever it is called.
  * A file could have any size and nearly any kind. So both are written into the permission, and storage itself refuses more.
@@ -62,9 +106,10 @@ export const limitUploads = (library: Library) => (config: Config): Config => ({
     if (!e.path.startsWith(ROUTE) || e.custom?.limited) return e
     return { ...e, custom: { ...e.custom, limited: true }, handler: async (req) => {
       if (req.searchParams.has('issue-client-upload')) {
-        const asked = (await req.json?.().catch(() => null)) as object | null
+        const asked = (await req.json?.().catch(() => null)) as { filename?: unknown; mimeType?: unknown } | null
         const own = isolateObjectProperty(req, 'json')
-        own.json = async () => ({ ...asked, docPrefix: randomUUID() })
+        const named = typeof asked?.filename === 'string' ? { filename: plainName(asked.filename, kindOf(library, String(asked.mimeType))) } : {}
+        own.json = async () => ({ ...asked, ...named, docPrefix: randomUUID() })
         return e.handler(own)
       }
       const answer = await e.handler(req)

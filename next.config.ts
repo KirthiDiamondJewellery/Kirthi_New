@@ -37,9 +37,8 @@ const nextConfig: NextConfig = {
       { source: '/((?!admin|api).*)', headers: [{ key: 'Content-Security-Policy', value: csp }] },
       { source: '/admin/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }, { key: 'Content-Security-Policy', value: adminCsp }] },
       // The API is closed to search, except the photographs and film it serves, which image search must be able to keep.
+      // How long a file may be kept is not said here: a refusal has the same address (see fileDoor in src/lib/storage.ts).
       { source: '/api/((?!media/file/).*)', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
-      // Four hours, also for the copies made of a photograph for each width of screen: that long a deleted one may still be seen.
-      { source: '/api/media/file/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=14400' }] },
     ]
   },
   webpack: (config) => {

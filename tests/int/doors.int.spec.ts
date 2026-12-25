@@ -1,3 +1,5 @@
+import { rmSync } from 'node:fs'
+import path from 'node:path'
 import { getPayload, handleEndpoints, type Payload } from 'payload'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import sharp from 'sharp'
@@ -112,13 +114,29 @@ describe('the data interface', () => {
     expect((await call(`/api/media/file/${waiting.filename}`)).status).toBe(403)
     expect((await call(`/api/media/${ready.id}`)).status).toBe(403)
   })
+  it('lets everybody keep a finished photograph for four hours, and nobody a refusal or what only staff may see', async () => {
+    const data = await photo(), staff = await signIn('contributor@test.invalid')
+    const add = (name: string, more = {}) => payload.create({ collection: 'media', data: { alt: 'A ring', provenance: 'original', source: 'A photographer', takenOn: '2026-01-01', ...more }, file: { data, mimetype: 'image/jpeg', name, size: data.length } })
+    const seen = await add('kept.jpg'), unfinished = await add('unfinished.jpg', { alt: '' }), withheld = await add('withheld.jpg', { withheld: true })
+    const ended = await add('ended.jpg', { rightsExpire: '2026-01-02T12:00:00.000Z' }), lost = await add('lost.jpg')
+    rmSync(path.join(process.env.FILES_DIR!, 'media', lost.filename!))
+    const asked = async (name: string, headers = {}) => { const r = await call(`/api/media/file/${name}`, { headers }); await r.arrayBuffer(); return `${r.status} ${r.headers.get('cache-control')}` }
+    const all = 'public, max-age=14400', nobody = 'private, no-store'
+    for (const who of [{}, staff]) expect([await asked(seen.filename!, who), await asked(seen.sizes!.thumb!.filename!, who), await asked(seen.filename!, { ...who, range: 'bytes=0-9' })]).toEqual([`200 ${all}`, `200 ${all}`, `206 ${all}`])
+    for (const m of [unfinished, withheld, ended]) expect([await asked(m.filename!), await asked(m.filename!, staff)], m.filename!).toEqual([`403 ${nobody}`, `200 ${nobody}`])
+    expect([await asked('nothing.webp'), await asked(lost.filename!), await asked(seen.filename!, { range: 'bytes=999999999-' })]).toEqual([`403 ${nobody}`, `500 ${nobody}`, `416 ${nobody}`])
+    // A name that no file can have is no fault of the site.
+    for (const who of [{}, staff]) expect([await asked('%00', who), await asked('a%0Ab.webp', who)]).toEqual([`404 ${nobody}`, `404 ${nobody}`])
+  })
   it('lets nobody keep a copy of a paper on the way', async () => {
     const editor = await signIn('editor@test.invalid')
     const paper = await payload.create({ collection: 'documents', data: { title: 'Consent', kind: 'Consent' }, file: { data: await sharp(await photo()).png().toBuffer(), mimetype: 'image/png', name: 'consent.png', size: 1 } })
     const r = await call(`/api/documents/file/${paper.filename}`, { headers: editor })
     expect([r.status, r.headers.get('cache-control')]).toEqual([200, 'private, no-store'])
-    expect((await call(`/api/documents/file/${paper.filename}`)).status).toBe(403)
-    expect((await call(`/api/documents/file/${paper.filename}`, { headers: await signIn('contributor@test.invalid') })).status).toBe(403)
+    for (const headers of [{}, await signIn('contributor@test.invalid')]) {
+      const no = await call(`/api/documents/file/${paper.filename}`, { headers })
+      expect([no.status, no.headers.get('cache-control')]).toEqual([403, 'private, no-store'])
+    }
   })
 })
 
@@ -135,6 +153,11 @@ describe('what may be uploaded', () => {
     ])
     expect(answers.map((a) => a.status >= 400)).toEqual([true, true, true, true, true])
     expect((await payload.count({ collection: 'media', where: { filename: { contains: 'drawing' } } })).totalDocs).toBe(0)
+  })
+  it('gets a name of plain letters, also when it comes through the site itself', async () => {
+    const editor = await signIn('editor@test.invalid'), jpg = await sharp({ create: { width: 40, height: 50, channels: 3, background: '#8a6a2c' } }).jpeg().toBuffer()
+    const named = async (name: string) => ((await (await upload('/api/media', name, 'image/jpeg', jpg, {}, editor)).json()) as { doc: { filename: string } }).doc.filename
+    expect([await named('വിവാഹം.jpg'), await named('മോതിരം.jpg'), await named('Café ring.jpg')]).toEqual(['photograph.webp', 'photograph-1.webp', 'Cafe ring.webp'])
   })
   it('has a size limit, said in plain words', async () => {
     const big = { data: Buffer.from(await sharp({ create: { width: 40, height: 50, channels: 3, background: '#8a6a2c' } }).jpeg().toBuffer()), mimetype: 'image/jpeg', name: 'big.jpg', size: 61 * 1024 * 1024 }

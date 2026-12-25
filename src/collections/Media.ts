@@ -5,7 +5,7 @@ import { wordProblems } from '@/hooks/publishRules'
 import { detailProblems, provenanceProblems } from '@/lib/mediaRules'
 import { mediaUsage, paperUsage, restingOn, type Usage } from '@/lib/mediaUsage'
 import { forgetDeleted, forgetHidden } from '@/lib/pictures'
-import { folder, forgetUpload, keepOnlyOurs, MEDIA_TYPES, PAPER_TYPES, uploadRules } from '@/lib/storage'
+import { fileDoor, folder, forgetUpload, keepOnlyOurs, MEDIA_TYPES, PAPER_TYPES, uploadRules } from '@/lib/storage'
 
 const isAi = (_: unknown, s: { provenance?: string }) => s?.provenance === 'ai-extended'
 const isOriginal = (_: unknown, s: { provenance?: string }) => s?.provenance === 'original'
@@ -43,6 +43,7 @@ export const Media: CollectionConfig = {
   // What the house notes down about a picture does not travel with it to the pages that show it.
   defaultPopulate: { peopleShown: false, consentPaper: false, usageRights: false, approvedBy: false, aiNote: false },
   endpoints: [
+    fileDoor('media'),
     {
       // Where an item appears, for the media library's usage view.
       path: '/:id/usage', method: 'get',
@@ -142,6 +143,8 @@ export const Documents: CollectionConfig = {
   labels: { singular: 'Document', plural: 'Documents' },
   admin: { useAsTitle: 'filename', group: 'Library', defaultColumns: ['filename', 'title', 'kind', 'createdAt'], description: 'Consent forms and certificate files. No page leads to them, but whoever has the exact address of a file can open it. Contributors see and add certificates only.' },
   access: { read: papersFor, create: isStaff, update: papersFor, delete: isEditorOrOwner },
+  // Nothing on the way to the reader, and no browser on a shared computer, may keep a copy.
+  endpoints: [fileDoor('papers')],
   hooks: {
     beforeOperation: [uploadRules('papers')],
     afterError: [forgetUpload],
@@ -154,11 +157,6 @@ export const Documents: CollectionConfig = {
       if (used.length) throw new APIError(`This paper belongs to ${titles(used)}, so it is kept as long as that is there. Delete that first, or choose another paper in it.`, 400, { used }, true)
     }],
   },
-  upload: {
-    mimeTypes: PAPER_TYPES,
-    staticDir: folder('documents'), pasteURL: false,
-    // Nothing on the way to the reader, and no browser on a shared computer, may keep a copy.
-    modifyResponseHeaders: ({ headers }) => { headers.set('Cache-Control', 'private, no-store'); return headers },
-  },
+  upload: { mimeTypes: PAPER_TYPES, staticDir: folder('documents'), pasteURL: false },
   fields: [{ name: 'title', type: 'text' }, { name: 'kind', type: 'select', options: ['Consent', 'Certificate', 'Other'], admin: { description: 'Say what it is. A consent form stays between the owner and the editors.' } }],
 }

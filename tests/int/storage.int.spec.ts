@@ -32,7 +32,7 @@ async function upload(collection: keyof typeof route, name: string, type: string
   return { status: r.status, body: (await r.json()) as { doc?: { id: number; filename: string; url: string; sizes?: Record<string, { filename?: string }> }; errors?: { message: string }[] } }
 }
 const kept = () => [...store.files.keys()].map((k) => k.replace(/^([0-9a-f]{8}-[0-9a-f-]{27}\/)+/, '<key>/')).sort()
-afterEach(() => { store.files.clear() })
+afterEach(() => { store.files.clear(); for (const k of ['put', 'delete', 'get'] as const) delete store.busy[k] })
 
 beforeAll(async () => {
   store = await storageStandIn()
@@ -103,6 +103,39 @@ describe('a photograph sent straight to storage', () => {
   it('does not stay in storage when it could not be saved', async () => {
     const r = await upload('media', 'ring three.jpg', 'image/jpeg', await photograph(), { ...ready, alt: 'Ask our concierge' }, editor)
     expect(r.body.errors![0].message).toMatch(/concierge/)
+    expect(kept()).toEqual([])
+  })
+})
+
+describe('the address of a file in storage', () => {
+  it('may be kept by everybody only while everybody may see the file, and never when the answer is a refusal', async () => {
+    const all = 'public, max-age=14400', nobody = 'private, no-store'
+    const asked = async (name: string, headers = {}) => { const r = await call(`/api/media/file/${encodeURIComponent(name)}`, { headers }); await r.arrayBuffer(); return `${r.status} ${r.headers.get('cache-control')}` }
+    const doc = (await upload('media', 'kept.jpg', 'image/jpeg', await photograph(), ready, editor)).body.doc!, hidden = (await upload('media', 'hidden.jpg', 'image/jpeg', await photograph(), {}, editor)).body.doc!
+    for (const who of [{}, editor]) expect([await asked(doc.filename, who), await asked(doc.filename, { ...who, range: 'bytes=0-9' })]).toEqual([`200 ${all}`, `206 ${all}`])
+    const etag = (await call(`/api/media/file/${doc.filename}`)).headers.get('etag')!
+    expect(await asked(doc.filename, { 'if-none-match': etag })).toBe(`304 ${all}`)
+    expect([await asked(hidden.filename), await asked(hidden.filename, editor)]).toEqual([`403 ${nobody}`, `200 ${nobody}`])
+    store.busy.get = /kept/
+    expect(await asked(doc.filename)).toMatch(/^(204|5\d\d) private, no-store$/)
+    store.files.clear()
+    delete store.busy.get
+    expect(await asked(doc.filename)).toBe(`404 ${nobody}`)
+    for (const d of [doc, hidden]) await call(`/api/media/${d.id}`, { method: 'DELETE', headers: editor })
+  })
+  it('is made of plain letters, whatever the file was called, so that storage can hand it out', async () => {
+    const name = async (n: string, c: keyof typeof route = 'media', type = 'image/jpeg') => {
+      const { doc, errors } = (await upload(c, n, type, type === 'image/jpeg' ? await photograph() : await sharp(await photograph()).png().toBuffer(), c === 'media' ? ready : { kind: 'Other' }, editor)).body
+      expect(errors, n).toBeUndefined()
+      const seen = await call(`/api/${c}/file/${encodeURIComponent(doc!.filename)}`, { headers: c === 'media' ? {} : editor })
+      expect(seen.status, `${n}, kept as ${doc!.filename}`).toBe(200)
+      await call(`/api/${c}/${doc!.id}`, { method: 'DELETE', headers: editor })
+      return doc!.filename
+    }
+    expect(await name('വിവാഹം.jpg')).toBe('photograph.webp')
+    expect(await name('വിവാഹം 2026 (3).jpg')).toBe('2026 (3).webp')
+    expect(await name('Élan – “Anita’s” ring #2, 50%.jpg')).toBe('Elan Anitas ring 2 50.webp')
+    expect(await name('സമ്മതപത്രം.png', 'documents', 'image/png')).toBe('paper.png')
     expect(kept()).toEqual([])
   })
 })
