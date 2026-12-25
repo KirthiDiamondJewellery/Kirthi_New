@@ -83,7 +83,8 @@ describe('addresses', () => {
     await expect(payload.create({ collection: 'boutiques', data: { name: 'Dup shop', slug: 'dup', _status: 'draft' } as never, draft: true })).rejects.toThrow(/already in use/)
   })
   it('a page cannot take an address the site itself uses', async () => {
-    for (const slug of ['shop', 'journal', 'admin', 'api/pieces', 'shop/some-piece', 'contact'])
+    // The three that hold the words of a page the site makes itself are in frames.int.spec.ts.
+    for (const slug of ['admin', 'api/pieces', 'shop/some-piece', 'journal/feed.xml', 'gold-rate'])
       await expect(payload.create({ collection: 'pages', data: { title: 'Clash', slug, _status: 'draft' } as never, draft: true })).rejects.toThrow(/already used by the site/)
   })
   it('a name with no Latin letters still gets an address', async () => {

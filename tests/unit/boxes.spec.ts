@@ -1,0 +1,60 @@
+import { readdirSync, readFileSync } from 'fs'
+import type { Field } from 'payload'
+import { describe, expect, it } from 'vitest'
+import { blocks } from '@/blocks'
+import * as content from '@/collections/content'
+import * as library from '@/collections/Media'
+import * as globals from '@/globals'
+import { placeOf } from '@/lib/placeOf'
+
+/** Waiting for the pages of bridal stories and commissions, which are being built. Take these out with them. */
+const WAITING = ['bridal-stories', 'case-studies', 'techniques', 'timeline']
+/** Read by staff, or by the admin itself. */
+const STAFF = ['enquiries', 'audit-log', 'problems', 'redirects', 'documents', 'verification', 'gold-rate']
+const SAYS = /not (yet )?(shown|used)|not on a page|for your own records|for finding it/i
+
+const files = ['src/app/(frontend)', 'src/app', 'src/components', 'src/lib', 'src/hooks', 'src/jobs']
+  .flatMap((d) => readdirSync(d, { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f) && !f.includes('(payload)') && !f.startsWith('admin/')).map((f) => readFileSync(`${d}/${f}`, 'utf8')))
+  .join('\n')
+const read = (name: string) => new RegExp(`(\\.${name}\\b|[{,]\\s*${name}\\s*[,}:=]|'${name}'|\\b${name}:)`).test(files)
+
+/** Boxes nothing on the site reads, and that do not say so. Boxes whose name is a common word can slip through; those with a name of their own cannot. */
+function silent(where: string, fields: Field[], said = false): string[] {
+  return fields.flatMap((f) => {
+    const admin = ('admin' in f ? f.admin : undefined) as { hidden?: boolean; description?: unknown } | undefined
+    if (admin?.hidden || ('hidden' in f && f.hidden) || f.type === 'ui') return []
+    const says = said || SAYS.test(String(admin?.description ?? ''))
+    const name = 'name' in f ? f.name : undefined
+    const at = name ? `${where}.${name}` : where
+    const own = name && !says && !read(name) ? [at] : []
+    const inner = f.type === 'tabs' ? f.tabs.flatMap((t) => silent('name' in t && t.name ? `${at}.${t.name}` : at, t.fields, says || /not used yet/.test(String(t.description ?? ''))))
+      : 'fields' in f ? silent(at, f.fields, says)
+      : []
+    return [...own, ...inner]
+  })
+}
+
+describe('a box in the admin that has no effect on the site', () => {
+  it('says so', () => {
+    const lists = [...Object.values(content), ...Object.values(library), ...Object.values(globals)]
+      .filter((c): c is Extract<typeof c, { slug: string; fields: Field[] }> => Boolean(c && typeof c === 'object' && 'slug' in c && 'fields' in c))
+      .filter((c) => !WAITING.includes(c.slug) && !STAFF.includes(c.slug))
+    expect(lists.length).toBeGreaterThan(12)
+    const found = [...lists.flatMap((c) => silent(c.slug, c.fields, SAYS.test(String((c as { admin?: { description?: unknown } }).admin?.description ?? '')))), ...blocks.flatMap((b) => silent(b.slug, b.fields))]
+    expect(found).toEqual([])
+  })
+  it('would be noticed', () => expect(silent('try', [{ type: 'row', fields: [{ name: 'quiteUnheardOf', type: 'text' }] }])).toEqual(['try.quiteUnheardOf']))
+})
+
+describe('where something stands in a form', () => {
+  const pages = content.Pages.fields
+  it('is said in the words staff see there', () => {
+    const page = { title: 'x', layout: [{ blockType: 'richText' }, { blockType: 'processSteps', steps: [{}, { title: 'x' }] }], seo: { description: 'x' } }
+    expect(placeOf(pages, page, 'title')).toBe('Title')
+    expect(placeOf(pages, page, 'slug')).toBe('Address')
+    expect(placeOf(pages, page, 'seo.description')).toBe('Search and sharing, Description')
+    expect(placeOf(pages, page, 'layout.0.body.root.children.0.text')).toMatch(/section 1 \(Text\), Body$/)
+    expect(placeOf(pages, page, 'layout.1.steps.1.title')).toMatch(/section 2 \(Process steps\), Steps, row 2, Title$/)
+  })
+  it('falls back to the path it was given', () => expect(placeOf(pages, {}, 'nowhere.3')).toBe('nowhere.3'))
+})

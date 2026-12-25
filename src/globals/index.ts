@@ -1,40 +1,44 @@
 import type { Field, GlobalConfig } from 'payload'
 import { isEditorOrOwner, isOwner, isStaff } from '@/access'
 import { layout } from '@/blocks'
-import { media, seoTab } from '@/fields'
+import { media, NOT_YET, seoTab } from '@/fields'
 import { guardRate } from '@/hooks/goldRate'
 import { globalPublishRules, globalRestoreRules } from '@/hooks/publishRules'
-import { DEFAULT_BANNED } from '@/lib/bannedVocabulary'
+import { DEFAULT_WORDS } from '@/lib/bannedVocabulary'
+import { numberProblem } from '@/lib/contact'
 import { far, KEEP_DAYS, ratesFrom22 } from '@/lib/goldRate'
 
 const row = (...fields: Field[]): Field => ({ type: 'row', fields })
 const link = (extra: Field[] = []): Field[] => [row({ name: 'label', type: 'text', required: true }, { name: 'link', type: 'text', required: true }), ...extra]
 const editable = { read: isStaff, update: isEditorOrOwner }
+/** Where a fact goes that staff could take for something visitors see. */
+const TOLD = 'Not on a page: told to search engines and AI assistants.'
+const IN_SECTION = 'Shown wherever a page has the section “Lead times and pricing”, and told to AI assistants.'
 
 /** The parts of the necklace on the home page. Each opens one part of the house. */
 export const NECKLACE_PARTS = [
-  { part: 'boutique', label: 'The Boutique', link: '/shop', caption: 'Pieces to buy online, or to ask about.' },
+  { part: 'boutique', label: 'The Boutique', link: '/shop', caption: 'Finished pieces, with their prices.' },
   { part: 'custom', label: 'Custom Jewellery', link: '/bespoke', caption: 'Jewellery designed with you, and made for you alone.' },
-  { part: 'brides', label: 'Kirthi Brides', link: '/brides', caption: 'Bridal jewellery, and the families who wore it.' },
-  { part: 'methodology', label: 'Our Methodology', link: '/methodology', caption: 'How a piece is made, in five stages.' },
+  { part: 'brides', label: 'Kirthi Brides', link: '/brides', caption: 'Bridal jewellery, and when to begin.' },
+  { part: 'methodology', label: 'Our Methodology', link: '/methodology', caption: 'How a piece is made, from the stone to the polish.' },
   { part: 'heritage', label: 'The Heritage', link: '/heritage', caption: 'A family in diamonds since 1975.' },
-  { part: 'maison', label: 'The Maison', link: '/maison', caption: 'The people who make the jewellery.' },
+  { part: 'maison', label: 'The Maison', link: '/maison', caption: 'Two front doors, and what happens behind them.' },
   { part: 'journal', label: 'The Journal', link: '/journal', caption: 'Writing on diamonds, certificates and craft.' },
 ]
 
 export const Home: GlobalConfig = {
   slug: 'home', label: 'Home page', admin: { group: 'Pages', description: 'Changes here go live when saved. Earlier versions are kept and can be restored.' }, access: editable, versions: { max: 50 }, hooks: { beforeOperation: [globalRestoreRules], beforeChange: [globalPublishRules] },
   fields: [{ type: 'tabs', tabs: [
-    { label: 'First screen', fields: [
+    { label: 'First screen', description: 'The site shows the headline, the line below it and the parts that have a page. The picture, the drawing, the invitation to choose and the positions are not used yet: they wait for the home page with the necklace.', fields: [
       { name: 'kicker', type: 'text', defaultValue: 'A bespoke diamond jewellery house in Kochi and Calicut, established in 2006.' },
       { name: 'headline', type: 'text', required: true, defaultValue: 'Celebrated craftsmanship.' },
-      media('signaturePiece', 'The piece shown on the home page', 'A real photograph of one piece on a plain ground. Until one is uploaded, the first screen shows the headline alone.'),
+      media('signaturePiece', 'The piece shown on the home page', 'A real photograph of one piece on a plain ground. Not shown yet.'),
       media('signatureDrawing', 'The drawing of that piece'),
       row({ name: 'promptTitle', type: 'text', defaultValue: 'Choose a part of the necklace.' }, { name: 'promptText', type: 'text', defaultValue: 'Each one opens a different part of the house.' }),
       { name: 'parts', label: 'Parts of the piece', type: 'array', defaultValue: NECKLACE_PARTS, admin: { description: 'Each part opens a page. Change the names, captions and order here.', initCollapsed: true },
         fields: [row({ name: 'part', type: 'select', required: true, options: NECKLACE_PARTS.map((p) => p.part) }, { name: 'label', type: 'text', required: true }, { name: 'link', type: 'text', required: true }), { name: 'caption', type: 'text' }, row({ name: 'x', label: 'Position across (%)', type: 'number', min: 0, max: 100 }, { name: 'y', label: 'Position down (%)', type: 'number', min: 0, max: 100 })] },
     ] },
-    { label: 'Sections', fields: [layout('Everything below the first screen. Add, reorder or hide sections.')] },
+    { label: 'Sections', fields: [layout('What stands below the parts of the house. Add, reorder or hide sections.')] },
     seoTab,
   ] }],
 }
@@ -43,9 +47,9 @@ export const Navigation: GlobalConfig = {
   slug: 'navigation', admin: { group: 'Settings' }, access: editable, hooks: { beforeChange: [globalPublishRules] },
   fields: [
     { name: 'menu', label: 'Menu', type: 'array', admin: { description: 'The main menu, in order.' }, defaultValue: NECKLACE_PARTS.map(({ label, link }) => ({ label, link })),
-      fields: link([{ name: 'description', type: 'text' }, media('featuredMedia', 'Featured image'), { name: 'children', label: 'Links beneath it', type: 'array', fields: link() }]) },
-    { name: 'footer', label: 'Footer links', type: 'array', fields: link() },
-    row({ name: 'primaryActionLabel', type: 'text', defaultValue: 'Request a consultation' }, { name: 'homeLabel', type: 'text', defaultValue: 'Home' }, { name: 'backHomeLabel', type: 'text', defaultValue: 'Back to the necklace' }),
+      fields: link([{ name: 'description', type: 'text' }, media('featuredMedia', 'Featured image', NOT_YET), { name: 'children', label: 'Links beneath it', type: 'array', admin: { description: NOT_YET }, fields: link() }]) },
+    { name: 'footer', label: 'Footer links', type: 'array', defaultValue: [{ label: 'Contact', link: '/contact' }], fields: link() },
+    row({ name: 'primaryActionLabel', type: 'text', defaultValue: 'Request a consultation' }, { name: 'homeLabel', type: 'text', defaultValue: 'Home' }, { name: 'backHomeLabel', type: 'text', defaultValue: 'Back to the home page' }),
   ],
 }
 
@@ -53,51 +57,52 @@ export const SiteSettings: GlobalConfig = {
   slug: 'site-settings', label: 'Site settings', admin: { group: 'Settings' }, access: { read: isStaff, update: isOwner }, hooks: { beforeChange: [globalPublishRules] },
   fields: [{ type: 'tabs', tabs: [
     { label: 'The house', fields: [
-      row({ name: 'name', type: 'text', required: true, defaultValue: 'Kirthi Diamond Jewellery' }, { name: 'shortName', type: 'text', defaultValue: 'Kirthi' }),
-      media('logo', 'Logo'),
-      row({ name: 'whatsapp', label: 'WhatsApp number', type: 'text', admin: { description: 'Used only if a boutique has no WhatsApp number of its own.' } }, { name: 'email', type: 'email', defaultValue: 'info@kirthidiamonds.com', admin: { description: 'Receives enquiries for both boutiques.' } }),
-      { name: 'social', label: 'Social links', type: 'array', fields: [row({ name: 'network', type: 'text', required: true }, { name: 'url', type: 'text', required: true })] },
+      row({ name: 'name', type: 'text', required: true, defaultValue: 'Kirthi Diamond Jewellery' }, { name: 'shortName', type: 'text', defaultValue: 'Kirthi', admin: { description: NOT_YET } }),
+      media('logo', 'Logo', 'Not used yet: the site shows the logo it was built with.'),
+      row({ name: 'whatsapp', label: 'WhatsApp number', type: 'text', validate: numberProblem, admin: { description: 'Used only if no boutique has a WhatsApp number of its own.' } }, { name: 'email', type: 'email', defaultValue: 'info@kirthidiamonds.com', admin: { description: 'Receives a request when no boutique was chosen, or when the boutique has no address of its own.' } }),
+      { name: 'social', label: 'Social links', type: 'array', admin: { description: TOLD }, fields: [row({ name: 'network', type: 'text', required: true }, { name: 'url', type: 'text', required: true })] },
     ] },
     { label: 'Search defaults', fields: [
       { name: 'defaultTitle', type: 'text', defaultValue: 'Kirthi Diamond Jewellery' }, { name: 'defaultDescription', type: 'textarea' }, media('defaultImage', 'Default sharing image'),
-      { name: 'aiCrawlers', label: 'AI assistants and answer engines may find and quote the site', type: 'checkbox', defaultValue: true, admin: { description: 'ChatGPT, Claude, Perplexity, Gemini, Copilot, Siri, Meta AI and the rest. Turning this off removes the site from their answers. Google, Bing and other ordinary search engines are not affected.' } },
-      { name: 'aiTraining', label: 'AI companies may use the site to train their models', type: 'checkbox', defaultValue: true, admin: { description: 'Separate from the setting above. Turning this off does not remove the site from answers.' } },
+      { name: 'aiCrawlers', label: 'AI assistants and answer engines may find and quote the site', type: 'checkbox', defaultValue: true, admin: { description: 'ChatGPT, Claude, Perplexity, Meta AI and others. Turning this off asks their readers to stay away, though ChatGPT and Perplexity may still open a page when a person asks for it. Google, Bing, Copilot and Siri read the site as ordinary search engines do and are not affected.' } },
+      { name: 'aiTraining', label: 'AI companies may use the site to train their models', type: 'checkbox', defaultValue: true, admin: { description: 'Separate from the setting above. Turning this off does not remove the site from search, nor from the answers of ChatGPT, Claude and Perplexity. Google then no longer looks the site up for answers in its Gemini app.' } },
     ] },
     { label: 'Analytics and verification', fields: [
-      row({ name: 'analyticsId', type: 'text' }, { name: 'googleVerification', type: 'text' }, { name: 'bingVerification', type: 'text' }),
-      { name: 'allowedEmbedHosts', label: 'Sites that may be embedded', type: 'text', hasMany: true },
+      row({ name: 'analyticsId', type: 'text', admin: { description: 'Not used yet: the site does not count its visitors.' } }, { name: 'googleVerification', type: 'text' }, { name: 'bingVerification', type: 'text' }),
+      { name: 'allowedEmbedHosts', label: 'Sites that may be embedded', type: 'text', hasMany: true, admin: { description: 'Not used yet: nothing from another website is shown.' } },
     ] },
   ] }],
 }
 
 export const Facts: GlobalConfig = {
-  slug: 'facts', admin: { group: 'Settings', description: 'Stated once here and shown the same on every page.' }, access: editable, hooks: { beforeChange: [globalPublishRules] },
+  slug: 'facts', admin: { group: 'Settings', description: 'Stated once here, and the same wherever the site uses them.' }, access: editable, hooks: { beforeChange: [globalPublishRules] },
   fields: [
-    row({ name: 'foundedYear', type: 'text', defaultValue: '2006' }, { name: 'familyTradeYear', label: 'Family in the diamond trade since', type: 'text', defaultValue: '1975' }),
-    { name: 'leadTimes', type: 'array', defaultValue: [{ item: 'Solitaires', duration: '2 weeks' }, { item: 'Engagement rings', duration: '2 weeks' }, { item: 'Bridal sets', duration: '2 to 4 weeks', condition: 'once the design is finalised' }, { item: 'Pieces bought online', duration: '2 weeks', condition: 'for delivery' }],
+    row({ name: 'foundedYear', type: 'text', defaultValue: '2006', admin: { description: TOLD } }, { name: 'familyTradeYear', label: 'Family in the diamond trade since', type: 'text', defaultValue: '1975', admin: { description: TOLD } }),
+    { name: 'leadTimes', type: 'array', admin: { description: IN_SECTION }, defaultValue: [{ item: 'Solitaires', duration: '2 weeks' }, { item: 'Engagement rings', duration: '2 weeks' }, { item: 'Bridal sets', duration: '2 to 4 weeks', condition: 'once the design is finalised' }],
       fields: [row({ name: 'item', label: 'What it applies to', type: 'text', required: true }, { name: 'duration', type: 'text', required: true }, { name: 'condition', type: 'text' })] },
-    { name: 'pricingBasis', label: 'How a piece is priced', type: 'textarea', defaultValue: 'The certified diamonds and the weight of gold, plus making charges.' },
-    row({ name: 'gstPercent', label: 'GST on jewellery (%)', type: 'number', defaultValue: 3, min: 0, max: 28, admin: { description: 'Added to every price. Confirm the rate with your accountant.' } }, { name: 'idThreshold', label: 'PAN or ID needed above (Rs)', type: 'number', defaultValue: 200000 }),
-    { name: 'history', label: 'The house, in a sentence', type: 'textarea', defaultValue: 'Dealing in diamonds since 1975, first as diamond cutters, with 20 years in jewellery.' },
-    { name: 'orderTerms', label: 'Terms for online orders', type: 'textarea', defaultValue: 'Prices include GST. Delivery is by insured courier, signed for, at no extra charge. Made-to-order pieces are not refundable. Ready pieces may be returned within 7 days, unworn and with their certificate.', admin: { description: 'Shown beside the price. Confirm the wording with your accountant.' } },
-    row({ name: 'certification', label: 'Certification statement', type: 'textarea' }, { name: 'hallmark', label: 'Hallmark statement', type: 'textarea' }),
-    { name: 'exchangePolicyName', type: 'text' },
+    { name: 'pricingBasis', label: 'How a piece is priced', type: 'textarea', defaultValue: 'The certified diamonds and the weight of gold, plus making charges.', admin: { description: IN_SECTION } },
+    row({ name: 'gstPercent', label: 'GST on jewellery (%)', type: 'number', defaultValue: 3, min: 0, max: 28, admin: { description: 'Added to every price. Confirm the rate with your accountant.' } }, { name: 'idThreshold', label: 'PAN or ID needed above (Rs)', type: 'number', defaultValue: 200000, admin: { description: 'The page of a piece that costs more says so.' } }),
+    { name: 'history', label: 'The house, in a sentence', type: 'textarea', defaultValue: 'Dealing in diamonds since 1975, first as diamond cutters, and in jewellery since 2006.', admin: { description: TOLD } },
+    { name: 'answerTime', label: 'When a request is answered', type: 'text', admin: { description: 'One sentence for somebody who has just sent a request, for example: The boutique answers by the next working day. Left empty, they read that the request has arrived and that they can call.' } },
+    { name: 'orderTerms', label: 'Terms for online orders', type: 'textarea', defaultValue: 'Prices include GST. Delivery is by insured courier, signed for, at no extra charge. Made-to-order pieces are not refundable. Ready pieces may be returned within 7 days, unworn and with their certificate.', admin: { description: 'Not shown yet: it will stand beside the price once pieces can be bought online. Confirm the wording with your accountant.' } },
+    row({ name: 'certification', label: 'Certification statement', type: 'textarea', admin: { description: 'Shown below the certificate of a piece, and told to search engines and AI assistants.' } }, { name: 'hallmark', label: 'Hallmark statement', type: 'textarea', admin: { description: TOLD } }),
+    { name: 'exchangePolicyName', type: 'text', admin: { description: NOT_YET } },
   ],
 }
 
 export const Announcements: GlobalConfig = {
-  slug: 'announcements', admin: { group: 'Settings' }, access: editable, hooks: { beforeChange: [globalPublishRules] },
+  slug: 'announcements', admin: { group: 'Settings', description: NOT_YET }, access: editable, hooks: { beforeChange: [globalPublishRules] },
   fields: [{ name: 'items', type: 'array', fields: [{ name: 'text', type: 'text', required: true }, row({ name: 'link', type: 'text' }, { name: 'from', type: 'date' }, { name: 'until', type: 'date' }), { name: 'hidden', type: 'checkbox' }] }],
 }
 
 export const BannedVocabulary: GlobalConfig = {
   slug: 'banned-vocabulary', label: 'Banned vocabulary', admin: { group: 'Settings', description: 'Words the house never uses. Anything containing one cannot be published.' }, access: { read: isStaff, update: isOwner },
-  fields: [{ name: 'inUse', type: 'ui', admin: { components: { Field: '@/components/admin/WordsInUse#WordsInUse' } } }, { name: 'terms', type: 'array', defaultValue: DEFAULT_BANNED.map((term) => ({ term })), fields: [row({ name: 'term', type: 'text', required: true }, { name: 'useInstead', type: 'text' })] }],
+  fields: [{ name: 'inUse', type: 'ui', admin: { components: { Field: '@/components/admin/WordsInUse#WordsInUse' } } }, { name: 'terms', type: 'array', defaultValue: DEFAULT_WORDS, fields: [row({ name: 'term', type: 'text', required: true }, { name: 'useInstead', type: 'text', admin: { description: 'Proposed to whoever is refused. Nothing is changed by itself.' } })] }],
 }
 
 /** The result of the last full check of the live site, written by the nightly run and shown on the dashboard. */
 export const Verification: GlobalConfig = {
-  slug: 'verification', label: 'Last check of the site', admin: { group: 'Settings', description: 'Written by the nightly check. Not edited by hand.' }, access: { read: isStaff, update: isOwner },
+  slug: 'verification', label: 'Last check of the site', admin: { group: 'Settings', description: 'Filled in by the check that will run every night once the site is live. Not edited by hand.' }, access: { read: isStaff, update: isOwner },
   fields: [
     { name: 'checkedAt', type: 'date', admin: { date: { pickerAppearance: 'dayAndTime' } } },
     row({ name: 'passed', type: 'number' }, { name: 'failed', type: 'number' }, { name: 'waiting', type: 'number' }),
@@ -113,7 +118,7 @@ const hidden = { admin: { hidden: true } }
  * A rate that is not renewed stops making prices after a few days.
  */
 export const GoldRate: GlobalConfig = {
-  slug: 'gold-rate', label: 'Gold rate', admin: { group: 'The Boutique', description: 'Every piece is priced from this rate. It is read from keralagold.com during the day. If a reading looks wrong, prices hold at the last good rate until you confirm.' },
+  slug: 'gold-rate', label: 'Gold rate', admin: { group: 'The Boutique', description: 'Every piece without a fixed price is priced from this rate. It is read from keralagold.com during the day. If a reading looks wrong, prices hold at the last good rate until you confirm, though no longer than the days set below. After that these pieces show “Price on request”.' },
   access: { read: isStaff, update: isEditorOrOwner },
   fields: [
     row({ name: 'rate22', label: '22kt, per gram (Rs)', type: 'number', min: 0 }, { name: 'rate18', label: '18kt, per gram (Rs)', type: 'number', min: 0, admin: { description: 'Worked out from the 22kt rate by purity (750 parts in 1000 against 916). To type your own, tick “Use my own 18kt figure”.' } }, { name: 'rate24', label: '24kt, per gram (Rs)', type: 'number', min: 0, admin: { readOnly: true } }),

@@ -1,20 +1,33 @@
 import type { MetadataRoute } from 'next'
-import { cms, PER_PAGE, SITE_URL } from '@/lib/cms'
+import { PREFIX } from '@/lib/addresses'
+import { cms, home, PER_PAGE, SITE_URL } from '@/lib/cms'
+import { isFrame } from '@/lib/slug'
 
 export const revalidate = 300
 
-/** Built from the CMS. Only published documents appear, each with the date it last changed. */
+type Entry = { slug: string; updatedAt: string; seo?: { noindex?: boolean | null } | null }
+const newest = (...dates: (string | undefined)[]) => dates.filter((d): d is string => Boolean(d)).sort().at(-1)
+
+/** Built from the CMS. Only published documents appear, each with the date it last changed; a list has the date of its newest entry. */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const p = await cms()
-  const out: MetadataRoute.Sitemap = [{ url: SITE_URL }, { url: `${SITE_URL}/shop` }, { url: `${SITE_URL}/journal` }, { url: `${SITE_URL}/contact` }]
-  const prefix = { pieces: '/shop/', collections: '/shop/collections/', journal: '/journal/', pages: '/', policies: '/', boutiques: '/' } as const
-  for (const collection of Object.keys(prefix) as (keyof typeof prefix)[]) {
-    const docs = (await p.find({ collection, where: { _status: { equals: 'published' } }, limit: 2000, depth: 0, select: { slug: true, updatedAt: true, seo: { noindex: true } } as never })).docs as { slug: string; updatedAt: string; seo?: { noindex?: boolean } }[]
-    for (const d of docs) if (!d.seo?.noindex) out.push({ url: SITE_URL + prefix[collection] + d.slug, lastModified: d.updatedAt })
+  const out: MetadataRoute.Sitemap = []
+  const add = (path: string, lastModified?: string) => { out.push({ url: SITE_URL + path, ...(lastModified ? { lastModified } : {}) }) }
+  const names = Object.keys(PREFIX) as (keyof typeof PREFIX)[]
+  const found = Object.fromEntries(await Promise.all(names.map(async (collection) => [collection, (await p.find({ collection, where: { _status: { equals: 'published' } }, limit: 2000, depth: 0, select: { slug: true, updatedAt: true, seo: { noindex: true } } as never })).docs]))) as unknown as Record<keyof typeof PREFIX, Entry[]>
+
+  add('', (await home()).updatedAt ?? undefined)
+  // The pages the site makes itself. An entry in Pages may hold their words, and may hide them from search engines.
+  const itself = (slug: string, entries: Entry[], perPage?: number) => {
+    const words = found.pages.find((d) => d.slug === slug)
+    if (words?.seo?.noindex) return
+    add(`/${slug}`, newest(words?.updatedAt, ...entries.map((d) => d.updatedAt)))
+    // Long lists continue on numbered pages, which are listed too so that nothing on them is an orphan.
+    if (perPage) for (let n = 2; n <= Math.ceil(entries.length / perPage); n++) add(`/${slug}/page/${n}`)
   }
-  // Long lists continue on numbered pages, which are listed too so that nothing on them is an orphan.
-  const count = async (collection: 'pieces' | 'journal') => (await p.count({ collection, where: { _status: { equals: 'published' } } })).totalDocs
-  for (let n = 2; n <= Math.ceil((await count('pieces')) / PER_PAGE.pieces); n++) out.push({ url: `${SITE_URL}/shop/page/${n}` })
-  for (let n = 2; n <= Math.ceil((await count('journal')) / PER_PAGE.journal); n++) out.push({ url: `${SITE_URL}/journal/page/${n}` })
+  itself('shop', found.pieces, PER_PAGE.pieces)
+  itself('journal', found.journal, PER_PAGE.journal)
+  itself('contact', found.boutiques)
+  for (const collection of names) for (const d of found[collection]) if (!d.seo?.noindex && !(collection === 'pages' && isFrame(d.slug))) add(PREFIX[collection] + d.slug, d.updatedAt)
   return out
 }

@@ -3,7 +3,7 @@ import { getPayload, type Payload } from 'payload'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Dashboard } from '@/components/admin/Dashboard'
-import { signTime } from '@/lib/enquiry'
+import { signTime, verifyTime } from '@/lib/enquiry'
 import config from '@/payload.config'
 
 /** Work the route leaves for after the reply. Collected here, so a test can wait for it. */
@@ -30,6 +30,29 @@ beforeAll(async () => {
 }, 120_000)
 beforeEach(async () => { await payload.delete({ collection: 'enquiries', where: { id: { exists: true } } }) })
 afterAll(async () => { await payload.db.destroy?.() })
+
+describe('the form without JavaScript', () => {
+  const post = async (fields: Record<string, string>) => {
+    const form = new FormData()
+    for (const [k, v] of Object.entries(fields)) form.append(k, v)
+    const r = await POST(new NextRequest('http://localhost/enquire', { method: 'POST', headers: { 'x-forwarded-for': `10.1.0.${++line}` }, body: form }))
+    return { status: r.status, to: new URL(r.headers.get('location')!, 'http://localhost') }
+  }
+  it('answers on the contact page, whichever page the form says it came from', async () => {
+    const r = await post({ ...person, page: '/shop/a-ring', t: minutes(1), piece: '7' })
+    expect(r).toMatchObject({ status: 303, to: { pathname: '/contact', hash: '#enquire-form' } })
+    expect(r.to.searchParams.get('piece')).toBe('7')
+    // The thanks hold for an hour and only when this site gave them, so a link passed on thanks nobody.
+    expect(Date.now() - verifyTime(secret, r.to.searchParams.get('sent'))!).toBeLessThan(5000)
+    expect(await stored()).toHaveLength(1)
+  })
+  it('names what is missing', async () => {
+    const r = await post({ ...person, name: '', phone: 'x', t: minutes(1) })
+    expect(r.to.searchParams.get('error')).toBe('name,phone')
+    expect(r.to.searchParams.has('sent')).toBe(false)
+    expect(await stored()).toHaveLength(0)
+  })
+})
 
 describe('nobody is thanked for a request that is not stored', () => {
   const cases: [string, () => Record<string, unknown>, RegExp | null][] = [

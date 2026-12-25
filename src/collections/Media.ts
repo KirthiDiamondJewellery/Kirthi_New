@@ -1,7 +1,7 @@
 import type { CollectionBeforeChangeHook, CollectionConfig } from 'payload'
 import { APIError } from 'payload'
 import { editorField, fileOrStaff, isEditorOrOwner, isStaff, ownerField, papersFor, roleOf, staffField } from '@/access'
-import { DEFAULT_BANNED, scanDocument } from '@/lib/bannedVocabulary'
+import { wordProblems } from '@/hooks/publishRules'
 import { detailProblems, provenanceProblems } from '@/lib/mediaRules'
 import { mediaUsage, paperUsage, restingOn, type Usage } from '@/lib/mediaUsage'
 import { forgetDeleted, forgetHidden } from '@/lib/pictures'
@@ -73,14 +73,12 @@ export const Media: CollectionConfig = {
     afterError: [forgetUpload],
     beforeChange: [
       approval,
-      async ({ data, originalDoc, req, operation }) => {
+      async ({ data, originalDoc, req, operation, collection }) => {
         const merged = { ...(originalDoc ?? {}), ...data }
         const missing = detailProblems(merged)
         data.readyToPublish = provenanceProblems(merged).length === 0
-        let banned = DEFAULT_BANNED
-        try { const g = await req.payload.findGlobal({ slug: 'banned-vocabulary', req, overrideAccess: true }); const terms = (g.terms ?? []).map((t) => t.term).filter(Boolean); if (terms.length) banned = terms } catch { /* keep the defaults */ }
-        const words = scanDocument({ alt: merged.alt, title: merged.title, caption: merged.caption, credit: merged.credit }, banned)
-        if (words.length) throw new APIError(`The house does not use “${words[0].term}” (found in ${words[0].path}).`, 400, undefined, true)
+        const words = await wordProblems(req, collection.fields, { alt: merged.alt, title: merged.title, caption: merged.caption, credit: merged.credit })
+        if (words.length) throw new APIError(words.join(' '), 400, undefined, true)
         const contributor = roleOf(req) === 'contributor'
         if (operation === 'update' && originalDoc && (contributor || (missing.length && !detailProblems(originalDoc).length))) {
           const used = (await mediaUsage(req.payload, originalDoc.id)).filter((u) => u.published)
@@ -123,8 +121,8 @@ export const Media: CollectionConfig = {
     { name: 'readyToPublish', label: 'Ready to appear on the site', type: 'checkbox', admin: { readOnly: true, position: 'sidebar' } },
     { name: 'withheld', label: 'Take it off the site', type: 'checkbox', access: { create: editorField, update: editorField }, admin: { position: 'sidebar', description: 'At once and everywhere, whatever pages use it. For example when somebody no longer wants to be shown.' } },
     { name: 'poster', label: 'Poster frame (film only)', type: 'upload', relationTo: 'media', filterOptions: { mimeType: { contains: 'image/' } }, admin: { description: 'A real frame from the film, with its own alt text and provenance.', condition: (d) => String(d?.mimeType ?? '').startsWith('video/') } },
-    { name: 'captions', label: 'Captions file text (film only)', type: 'textarea', admin: { condition: (d) => String(d?.mimeType ?? '').startsWith('video/') } },
-    { type: 'collapsible', label: 'Details', admin: { initCollapsed: true }, fields: [
+    { name: 'captions', label: 'Captions file text (film only)', type: 'textarea', admin: { description: 'Not shown on the site yet.', condition: (d) => String(d?.mimeType ?? '').startsWith('video/') } },
+    { type: 'collapsible', label: 'Details', admin: { initCollapsed: true, description: 'The caption and the credit stand below the picture where a page shows them. Everything else here is for your own records.' }, fields: [
       { name: 'title', type: 'text' }, { name: 'caption', type: 'text' }, { name: 'credit', type: 'text' },
       { type: 'row', fields: [{ name: 'location', type: 'text' }, { name: 'peopleShown', type: 'text', access: { read: staffField } }] },
       { name: 'piecesShown', type: 'relationship', relationTo: 'pieces', hasMany: true },
@@ -139,7 +137,7 @@ export const Media: CollectionConfig = {
 export const Documents: CollectionConfig = {
   slug: 'documents',
   labels: { singular: 'Document', plural: 'Documents' },
-  admin: { useAsTitle: 'filename', group: 'Library', defaultColumns: ['filename', 'title', 'kind', 'createdAt'], description: 'Consent forms and certificate files. Visitors never see them. Contributors see and add certificates only.' },
+  admin: { useAsTitle: 'filename', group: 'Library', defaultColumns: ['filename', 'title', 'kind', 'createdAt'], description: 'Consent forms and certificate files. No page leads to them, but whoever has the exact address of a file can open it. Contributors see and add certificates only.' },
   access: { read: papersFor, create: isStaff, update: papersFor, delete: isEditorOrOwner },
   hooks: {
     beforeOperation: [uploadRules('papers')],

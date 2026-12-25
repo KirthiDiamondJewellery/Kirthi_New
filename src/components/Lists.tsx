@@ -1,9 +1,12 @@
 import Link from 'next/link'
-import { ArticleCard, PieceTile } from '@/components/Blocks'
+import { ArticleCard, Blocks, PieceTile } from '@/components/Blocks'
 import { JsonLd } from '@/components/JsonLd'
 import { asMedia, Media } from '@/components/Media'
-import { articlesPage, piecesPage, publishedCollections, siteInfo } from '@/lib/cms'
+import { MainFilm, mainFilmData, PageHead } from '@/components/PageHead'
+import { articlesPage, boutiques, frame, journalTitle, navigation, piecesPage, publishedCollections, shopTitle, siteInfo } from '@/lib/cms'
+import { atTheBoutiques } from '@/lib/contact'
 import { breadcrumbList, collectionPage } from '@/lib/structuredData'
+import type { Page } from '@/payload-types'
 
 /** Earlier and later pages of a long list. Plain links, so every page of the list can be reached and read. */
 export function Pager({ base, page, pages, what }: { base: string; page: number; pages: number; what: string }) {
@@ -18,27 +21,41 @@ export function Pager({ base, page, pages, what }: { base: string; page: number;
   )
 }
 
-/** The Boutique: collections, then every piece, a page at a time. With nothing published it says so plainly and shows nothing else. */
+/** A list with nothing in it. It says so, and nothing it does not know: neither why, nor when that will change. It offers the two ways on that always lead somewhere. */
+async function Empty({ list, words, title, text }: { list: 'boutique' | 'journal'; words: Page['whenEmpty']; title: string; text: string }) {
+  const nav = await navigation()
+  return (
+    <section className="wrap" style={{ paddingTop: 8 }}>
+      <div className="empty" data-empty={list}>
+        <h2>{words?.title || title}</h2>
+        <p className="sub">{words?.text || text}</p>
+        <p className="actions">
+          <a className="btn primary" href="/contact" data-open="enquire" data-context="Consultation request">{nav.primaryActionLabel || 'Request a consultation'}</a>
+          <Link className="btn" href="/contact">Contact</Link>
+        </p>
+      </div>
+    </section>
+  )
+}
+
+/**
+ * The Boutique: collections, then every piece, a page at a time. With nothing published it says so plainly.
+ * The first page carries the words written for it in Pages, under the address "shop"; its sections follow the list.
+ */
 export async function BoutiqueList({ page }: { page: number }) {
-  const [list, collections, site] = await Promise.all([piecesPage(page), page === 1 ? publishedCollections() : Promise.resolve([]), siteInfo()])
-  if (page > 1 && list.docs.length === 0) return null
-  const path = page === 1 ? '/shop' : `/shop/page/${page}`
+  const first = page === 1
+  const [list, collections, site, shops, own, title] = await Promise.all([piecesPage(page), first ? publishedCollections() : Promise.resolve([]), siteInfo(), boutiques(), first ? frame('shop') : null, shopTitle()])
+  if (!first && list.docs.length === 0) return null
+  const path = first ? '/shop' : `/shop/page/${page}`
   // Whichever picture a visitor sees first is the one fetched first.
   const firstPictured = collections.findIndex((c) => asMedia(c.hero))
+  const count = list.totalDocs === 0 ? null : list.totalDocs === 1 ? 'One piece. Ask us about it.' : `${list.totalDocs} pieces. Ask us about any piece.`
   return (
     <div data-kind="boutique">
-      <section className="page-head"><div className="wrap">
-        <h1>The Boutique</h1>
-        {list.totalDocs > 0 ? <p className="sub" style={{ margin: '12px 0 18px' }}>{list.totalDocs === 1 ? 'One piece' : `${list.totalDocs} pieces`}, each made by the house. Buy online, or enquire.</p> : null}
-      </div></section>
+      <PageHead kicker={own?.kicker} title={title} text={own?.introduction || count} />
+      <MainFilm page={own} />
       {list.totalDocs === 0 ? (
-        <section className="wrap" style={{ paddingTop: 8 }}>
-          <div className="empty" data-empty="boutique">
-            <h2>The first pieces are being photographed.</h2>
-            <p className="sub">Each piece is shown here once the house has photographed it and written its details. Until then, every piece can be seen at the boutiques, or made for you.</p>
-            <a className="btn primary" href="/contact" data-open="enquire" data-context="Consultation request">Request a consultation</a>
-          </div>
-        </section>
+        <Empty list="boutique" words={own?.whenEmpty} title="Nothing is listed here yet." text={`Ask ${atTheBoutiques(shops) || 'us'}, or have a piece made for you.`} />
       ) : (
         <>
           {collections.length > 0 && (
@@ -62,39 +79,42 @@ export async function BoutiqueList({ page }: { page: number }) {
           </section>
         </>
       )}
+      <Blocks blocks={own?.layout} />
       <JsonLd data={[
-        breadcrumbList(site, [{ name: 'Home', path: '/' }, { name: 'The Boutique', path: '/shop' }, ...(page > 1 ? [{ name: `Page ${page}`, path }] : [])]),
-        collectionPage(site, { name: 'The Boutique', path }, list.docs.map((p) => ({ name: p.name, path: `/shop/${p.slug}` }))),
+        mainFilmData(site, own),
+        breadcrumbList(site, [{ name: 'Home', path: '/' }, { name: title, path: '/shop' }, ...(first ? [] : [{ name: `Page ${page}`, path }])]),
+        collectionPage(site, { name: title, path }, list.docs.map((p) => ({ name: p.name, path: `/shop/${p.slug}` }))),
       ]} />
     </div>
   )
 }
 
-/** The Journal: the newest article large, the rest as a list, a page at a time. */
+/** The Journal: the first article large, the rest as a list, a page at a time. Its words are written in Pages, under the address "journal". */
 export async function JournalList({ page }: { page: number }) {
-  const [list, site] = await Promise.all([articlesPage(page), siteInfo()])
-  if (page > 1 && list.docs.length === 0) return null
-  const path = page === 1 ? '/journal' : `/journal/page/${page}`
+  const first = page === 1
+  const [list, site, shops, own, title] = await Promise.all([articlesPage(page), siteInfo(), boutiques(), first ? frame('journal') : null, journalTitle()])
+  if (!first && list.docs.length === 0) return null
+  const path = first ? '/journal' : `/journal/page/${page}`
+  // An article with a number of its own stands before the others, so the list is then no longer in the order of the dates.
+  const count = list.totalDocs === 0 ? null : list.totalDocs === 1 ? 'One article.' : list.docs[0]?.sortOrder != null ? `${list.totalDocs} articles.` : `${list.totalDocs} articles, the newest first.`
   return (
     <div data-kind="journal">
-      <section className="page-head"><div className="wrap">
-        <h1>The Journal</h1>
-        {list.totalDocs > 0 ? <p className="sub" style={{ margin: '12px 0 18px' }}>{list.totalDocs === 1 ? 'One article' : `${list.totalDocs} articles`} on diamonds, certificates and the making of a piece.</p> : null}
-      </div></section>
-      <section className="wrap" style={{ paddingTop: 8 }}>
-        {list.totalDocs === 0 ? (
-          <div className="empty" data-empty="journal"><h2>The first articles are being prepared.</h2><p className="sub">Writing on diamonds, certificates and the making of a piece appears here as the house publishes it.</p></div>
-        ) : (
-          <>
-            <h2 className="vh">Articles</h2>
-            <div className="journal-list">{list.docs.map((a, i) => <ArticleCard key={a.id} article={a} lead={page === 1 && i === 0} priority={i === 0} />)}</div>
-            <Pager base="/journal" page={page} pages={list.totalPages} what="articles" />
-          </>
-        )}
-      </section>
+      <PageHead kicker={own?.kicker} title={title} text={own?.introduction || count} />
+      <MainFilm page={own} />
+      {list.totalDocs === 0 ? (
+        <Empty list="journal" words={own?.whenEmpty} title="No article is listed yet." text={`A question about a diamond or a piece? Ask ${atTheBoutiques(shops) || 'us'}.`} />
+      ) : (
+        <section className="wrap" style={{ paddingTop: 8 }}>
+          <h2 className="vh">Articles</h2>
+          <div className="journal-list">{list.docs.map((a, i) => <ArticleCard key={a.id} article={a} lead={first && i === 0} priority={i === 0} />)}</div>
+          <Pager base="/journal" page={page} pages={list.totalPages} what="articles" />
+        </section>
+      )}
+      <Blocks blocks={own?.layout} />
       <JsonLd data={[
-        breadcrumbList(site, [{ name: 'Home', path: '/' }, { name: 'The Journal', path: '/journal' }, ...(page > 1 ? [{ name: `Page ${page}`, path }] : [])]),
-        collectionPage(site, { name: 'The Journal', path }, list.docs.map((a) => ({ name: a.title, path: `/journal/${a.slug}` }))),
+        mainFilmData(site, own),
+        breadcrumbList(site, [{ name: 'Home', path: '/' }, { name: title, path: '/journal' }, ...(first ? [] : [{ name: `Page ${page}`, path }])]),
+        collectionPage(site, { name: title, path }, list.docs.map((a) => ({ name: a.title, path: `/journal/${a.slug}` }))),
       ]} />
     </div>
   )

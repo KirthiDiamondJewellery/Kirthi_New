@@ -1,7 +1,8 @@
 'use client'
 
-import { Button, FieldLabel, TextInput, useField, useFormFields } from '@payloadcms/ui'
+import { Button, FieldLabel, TextInput, useDocumentInfo, useField, useFormFields } from '@payloadcms/ui'
 import { useRef, useState } from 'react'
+import { isFrame } from '@/lib/slug'
 
 /**
  * The address of a page. It follows the title until the first publish, so it is closed until someone asks to
@@ -9,6 +10,7 @@ import { useRef, useState } from 'react'
  */
 export function AddressField({ path = 'slug', root }: { path?: string; root?: boolean }) {
   const { value, setValue, showError } = useField<string>({ path })
+  const { collectionSlug } = useDocumentInfo()
   const published = useFormFields(([f]) => Boolean(f.publishedSlug?.value))
   const [open, setOpen] = useState(false)
   const before = useRef('')
@@ -17,7 +19,8 @@ export function AddressField({ path = 'slug', root }: { path?: string; root?: bo
     else before.current = value ?? ''
     setOpen(!open)
   }
-  const note = !open
+  // The Boutique, The Journal and Contact are made by the site; an entry with their address holds their words.
+  const note = collectionSlug === 'pages' && isFrame(value) ? `This entry holds the words and sections of the page /${value}. Until it is published, that page shows its standard words.` : !open
     ? published ? 'This has been published, so its address stays as it is.' : 'Follows the title until you publish.'
     : published ? 'When you publish, the old address will lead to the new one.' : `Small letters, numbers and hyphens${root ? ', for example heritage or pages/care' : ''}.`
   return (

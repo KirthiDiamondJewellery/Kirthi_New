@@ -3,27 +3,21 @@ import { notFound } from 'next/navigation'
 import { Blocks } from '@/components/Blocks'
 import { JsonLd } from '@/components/JsonLd'
 import { asMedia, Figure, isFilm, Media } from '@/components/Media'
+import { MainFilm, mainFilmData, PageHead } from '@/components/PageHead'
 import { Rich } from '@/components/Rich'
 import { bySlug, siteInfo } from '@/lib/cms'
+import { tel, whatsapp } from '@/lib/contact'
+import { longDay, specialDays, specialTimes, weekLines } from '@/lib/hours'
+import { dayInWords } from '@/lib/india'
 import { pageMeta } from '@/lib/meta'
-import type { Boutique, Page, Policy } from '@/payload-types'
-import { breadcrumbList, jewelryStore, person, videoObject } from '@/lib/structuredData'
+import { breadcrumbList, jewelryStore, person } from '@/lib/structuredData'
 import { absoluteUrl } from '@/lib/text'
+import type { Boutique, Page, Policy } from '@/payload-types'
 
 // Built on first visit, then kept and refreshed when its content changes. Never worked out afresh for every visitor.
 export const generateStaticParams = async () => []
 
 type Props = { params: Promise<{ slug: string[] }> }
-/* eslint-disable @typescript-eslint/no-explicit-any */
-const tel = (n: string) => `tel:${n.replace(/[^\d+]/g, '')}`
-const day = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : null)
-const span = (days: string[]) => (days.length > 2 ? `${days[0]} to ${days[days.length - 1]}` : days.join(' and '))
-
-/** Holiday exceptions that have not yet passed. The page is rebuilt regularly, so yesterday's drops away. */
-function upcoming<T extends { date: string }>(list: T[]): T[] {
-  const from = new Date().getTime() - 86400000
-  return list.filter((e) => new Date(e.date).getTime() > from)
-}
 
 async function find(slug: string) {
   const [page, policy, boutique] = await Promise.all([bySlug('pages', slug), bySlug('policies', slug), bySlug('boutiques', slug)])
@@ -43,27 +37,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /** A page built from blocks: Heritage, Methodology, Maison, Custom Jewellery and the rest. */
 function PageView({ page, site, path }: { page: Page; site: Awaited<ReturnType<typeof siteInfo>>; path: string }) {
-  const film = asMedia(page.mainFilm)
-  const poster = asMedia(page.mainFilmPoster)?.url ?? asMedia(film?.poster)?.url
-  const src = film?.url ?? page.mainFilmStreamUrl
   return (
     <div data-kind="page">
-      <section className="page-head"><div className="wrap">
-        {page.kicker ? <p className="meta">{page.kicker}</p> : null}
-        <h1>{page.title}</h1>
-        {page.introduction ? <p className="sub" style={{ margin: '12px 0 18px' }}>{page.introduction}</p> : null}
-      </div></section>
-      {src ? (
-        <section className="wrap" style={{ paddingTop: 0 }}>
-          {page.mainFilmTitle ? <h2 className="sec">{page.mainFilmTitle}</h2> : null}
-          <span className="media" style={{ ['--ratio' as string]: '16 / 9', marginTop: page.mainFilmTitle ? 12 : 0 }}><video src={src} poster={poster ?? undefined} controls playsInline preload="none" aria-label={page.mainFilmTitle ?? film?.alt ?? page.title} /></span>
-        </section>
-      ) : null}
+      <PageHead kicker={page.kicker} title={page.title} text={page.introduction} />
+      <MainFilm page={page} />
       <Blocks blocks={page.layout} />
-      <JsonLd data={[
-        src && poster ? videoObject(site, { name: page.mainFilmTitle || page.title, description: page.introduction || page.title, thumbnail: poster, uploaded: film?.createdAt ?? page.updatedAt, contentUrl: film?.url ?? undefined, embedUrl: film ? undefined : page.mainFilmStreamUrl ?? undefined }) : null,
-        breadcrumbList(site, [{ name: 'Home', path: '/' }, { name: page.title, path }]),
-      ]} />
+      <JsonLd data={[mainFilmData(site, page), breadcrumbList(site, [{ name: 'Home', path: '/' }, { name: page.title, path }])]} />
     </div>
   )
 }
@@ -74,7 +53,7 @@ function PolicyView({ policy, site, path }: { policy: Policy; site: Awaited<Retu
     <article data-ground="stone" data-kind="policy">
       <section className="page-head"><div className="wrap">
         <h1>{policy.title}</h1>
-        {policy.lastReviewed ? <p className="byline mono"><span>Last reviewed <time dateTime={policy.lastReviewed}>{day(policy.lastReviewed)}</time></span></p> : null}
+        {policy.lastReviewed ? <p className="byline mono"><span>Last reviewed <time dateTime={policy.lastReviewed}>{dayInWords(policy.lastReviewed)}</time></span></p> : null}
       </div></section>
       <section className="wrap prose" style={{ paddingTop: 0 }}>
         {policy.summary ? <p className="answer">{policy.summary}</p> : null}
@@ -89,9 +68,10 @@ function PolicyView({ policy, site, path }: { policy: Policy; site: Awaited<Retu
 function BoutiqueView({ b, site, path }: { b: Boutique; site: Awaited<ReturnType<typeof siteInfo>>; path: string }) {
   const exterior = (b.exterior ?? []).filter((g) => asMedia(g.item)), interior = (b.interior ?? []).filter((g) => asMedia(g.item)), films = (b.films ?? []).filter((g) => asMedia(g.item))
   const team = (b.team ?? []).filter((t): t is Exclude<typeof t, number> => typeof t === 'object')
-  const whatsapp = b.whatsapp?.replace(/[^\d]/g, '')
+  const chat = whatsapp(b.whatsapp)
   const first = [...exterior, ...interior].map((g) => asMedia(g.item)).find((m) => m?.url && !isFilm(m))
-  const exceptions = upcoming(b.exceptions ?? [])
+  // The page is made again every few minutes, so yesterday's holiday drops away by itself.
+  const special = specialDays(b.exceptions, new Date())
   return (
     <article data-kind="boutique-page">
       <section className="page-head"><div className="wrap">
@@ -99,7 +79,7 @@ function BoutiqueView({ b, site, path }: { b: Boutique; site: Awaited<ReturnType
         <address className="sub" style={{ margin: '12px 0 0', fontStyle: 'normal', whiteSpace: 'pre-line' }}>{b.streetAddress}{'\n'}{[b.locality, b.region].filter(Boolean).join(', ')}{b.postalCode ? ` ${b.postalCode}` : ''}</address>
         <p className="actions" style={{ margin: '18px 0' }}>
           <a className="btn primary" href={tel(b.phone)}>Call {b.phone}</a>
-          {whatsapp ? <a className="btn" href={`https://wa.me/${whatsapp}`}>WhatsApp</a> : null}
+          {chat ? <a className="btn" href={chat}>WhatsApp</a> : null}
           {b.directionsUrl ? <a className="btn" href={b.directionsUrl}>Directions</a> : b.mapUrl ? <a className="btn" href={b.mapUrl}>Open the map</a> : null}
         </p>
       </div></section>
@@ -107,8 +87,8 @@ function BoutiqueView({ b, site, path }: { b: Boutique; site: Awaited<ReturnType
       <section className="wrap" style={{ paddingTop: 0 }}>
         <h2 className="sec">Opening hours</h2>
         <dl className="bench" style={{ marginTop: 12 }}>
-          {(b.hours ?? []).map((h, i) => <div key={h.id ?? i} className="wide"><dt className="mono">{span(h.days)}</dt><dd>{h.opens} to {h.closes}</dd></div>)}
-          {exceptions.map((e, i) => <div key={e.id ?? i} className="wide"><dt className="mono">{day(e.date)}</dt><dd>{e.closed ? 'Closed' : 'Open'}{e.note ? `. ${e.note}` : ''}</dd></div>)}
+          {weekLines(b.hours).map((l) => <div key={l.days} className="wide"><dt className="mono">{l.days}</dt><dd>{l.times}</dd></div>)}
+          {special.map((d, i) => <div key={d.id ?? i} className="wide"><dt className="mono">{longDay(d.date)}</dt><dd>{specialTimes(d)}{d.note ? `. ${d.note}` : ''}</dd></div>)}
         </dl>
       </section>
       {b.parking || b.landmarks || b.email ? (
@@ -137,7 +117,7 @@ function BoutiqueView({ b, site, path }: { b: Boutique; site: Awaited<ReturnType
       <section className="wrap" style={{ paddingTop: 0 }}><div className="empty cta"><h2>Visit, or ask first.</h2><p className="actions"><a className="btn primary" href="/contact" data-open="enquire" data-context={`Consultation at ${b.name}`}>Request a consultation</a></p></div></section>
       <JsonLd data={[
         jewelryStore(site, { name: b.name, path, streetAddress: b.streetAddress.replace(/\s+/g, ' '), locality: b.locality, region: b.region ?? undefined, postalCode: b.postalCode ?? undefined, country: 'IN', phone: b.phone,
-          latitude: b.latitude ?? undefined, longitude: b.longitude ?? undefined, mapUrl: b.mapUrl ?? undefined, image: first?.url ? absoluteUrl(site.url, first.url) : undefined, hours: (b.hours ?? []).map((h) => ({ days: h.days, opens: h.opens, closes: h.closes })) }),
+          latitude: b.latitude ?? undefined, longitude: b.longitude ?? undefined, mapUrl: b.mapUrl ?? undefined, image: first?.url ? absoluteUrl(site.url, first.url) : undefined, hours: b.hours, special }),
         ...team.map((t) => person(site, { name: t.name, role: t.role, credentials: t.credentials ?? undefined })),
         breadcrumbList(site, [{ name: 'Home', path: '/' }, { name: b.name, path }]),
       ]} />

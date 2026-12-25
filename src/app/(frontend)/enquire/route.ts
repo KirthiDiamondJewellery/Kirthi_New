@@ -3,12 +3,11 @@ import { NextResponse, after, type NextRequest } from 'next/server'
 import type { Payload, Where } from 'payload'
 import { fault } from '@/jobs/mailEnquiry'
 import { cms } from '@/lib/cms'
-import { doubtAbout, validateEnquiry, type EnquiryInput } from '@/lib/enquiry'
+import { doubtAbout, signTime, validateEnquiry, type EnquiryInput } from '@/lib/enquiry'
 import { visitorLine } from '@/lib/visitor'
 
 export const dynamic = 'force-dynamic'
 const secret = () => process.env.PAYLOAD_SECRET || 'dev'
-const safePath = (p: unknown) => (typeof p === 'string' && /^\/(?!\/)[a-z0-9/_-]*$/i.test(p) ? p : '/contact')
 const HOUR = 3600_000
 /** From one connection in an hour: above the first figure a request is stored and marked, above the second it is refused. Whole towns share one address on a mobile network. */
 const PER_HOUR = { marked: 5, refused: 30 }
@@ -29,7 +28,7 @@ async function numbersToCall(payload?: Payload) {
 
 /**
  * Receives the consultation request and piece enquiry forms. Everything is checked here, on the server.
- * The form works without JavaScript: a plain post is answered with a redirect back to the page it came from.
+ * The form works without JavaScript: a plain post is answered with a redirect to the contact page, which shows the answer.
  * The visitor is thanked only once the request is stored; when it cannot be, they are told so and given the numbers.
  */
 export async function POST(request: NextRequest) {
@@ -37,10 +36,11 @@ export async function POST(request: NextRequest) {
   const raw = (request.headers.get('content-type') ?? '').includes('application/json')
     ? ((await request.json().catch(() => ({}))) as Record<string, string>)
     : (Object.fromEntries((await request.formData().catch(() => new FormData())).entries()) as Record<string, string>)
-  const back = safePath(raw.page)
+  // Asked about a piece, the page goes on showing which one.
+  const about = raw.piece && /^\d{1,9}$/.test(raw.piece) ? `&piece=${raw.piece}` : ''
   const reply = (status: number, body: Record<string, unknown>, query: string) =>
-    wantsJson ? NextResponse.json(body, { status }) : NextResponse.redirect(new URL(`${back}?${query}#enquire-form`, request.nextUrl.origin), 303)
-  const thanks = () => reply(200, { ok: true }, 'sent=1')
+    wantsJson ? NextResponse.json(body, { status }) : NextResponse.redirect(new URL(`/contact?${query}${about}#enquire-form`, request.nextUrl.origin), 303)
+  const thanks = () => reply(200, { ok: true }, `sent=${signTime(secret())}`)
 
   const result = validateEnquiry(raw as EnquiryInput)
   if (!result.ok) return reply(400, { ok: false, errors: result.errors }, `error=${Object.keys(result.errors).join(',')}`)

@@ -1,13 +1,16 @@
-import type { CollectionConfig, Field } from 'payload'
+import type { ArrayFieldValidation, CollectionConfig, Field, TextFieldSingleValidation } from 'payload'
 import { APIError } from 'payload'
+import { array } from 'payload/shared'
 import { contentAccess, isEditorOrOwner, isOwner, isStaff, listAccess, nobody, staffField } from '@/access'
 import { layout } from '@/blocks'
-import { consent, featured, gallery, lastReviewed, media, seoTab, slug } from '@/fields'
+import { consent, featured, gallery, lastReviewed, media, NOT_YET, seoTab, slug, sortOrder } from '@/fields'
 import { publishRules } from '@/hooks/publishRules'
 import { indexNow } from '@/hooks/indexNow'
 import { clearRedirectAt, redirectOnSlugChange, rememberPublishedSlug } from '@/hooks/slugRedirect'
-import { indiaDate } from '@/lib/india'
 import { addressesNow } from '@/lib/addresses'
+import { numberProblem } from '@/lib/contact'
+import { doubledDay, isTime, WEEK, type Opening } from '@/lib/hours'
+import { indiaDate } from '@/lib/india'
 import { normalisePath, redirectProblem } from '@/lib/redirects'
 
 const drafts = { drafts: { autosave: { interval: 2000 }, schedulePublish: true }, maxPerDoc: 50 }
@@ -43,7 +46,7 @@ export const Pieces: CollectionConfig = {
           { name: 'role', type: 'select', defaultValue: 'detail', options: [{ label: 'Hero', value: 'hero' }, { label: 'On the body', value: 'on-body' }, { label: 'Detail', value: 'detail' }, { label: 'Scale', value: 'scale' }, { label: 'Sketch', value: 'sketch' }, { label: 'Packaging', value: 'packaging' }] },
         ] },
         media('film', 'Film'),
-        gallery('spin', '360-degree spin frames', 'Frames in order, if supplied.'),
+        gallery('spin', '360-degree spin frames', `Frames in order, if supplied. ${NOT_YET}`),
       ] },
       { label: 'Metal and stones', fields: [
         row({ name: 'metal', type: 'text' }, { name: 'purity', type: 'text' }),
@@ -55,14 +58,14 @@ export const Pieces: CollectionConfig = {
           { name: 'setting', label: 'Setting style', type: 'text' },
         ] },
         row({ name: 'certificateLab', label: 'Certificate laboratory', type: 'select', options: ['GIA', 'IGI', 'Other'] }, { name: 'certificateNumber', type: 'text' }),
-        { name: 'certificateFile', type: 'upload', relationTo: 'documents' },
+        { name: 'certificateFile', type: 'upload', relationTo: 'documents', admin: { description: NOT_YET } },
         { name: 'hallmark', label: 'Hallmark details', type: 'text' },
       ] },
       { label: 'Price', description: 'The price is worked out for you: the gold at today\'s rate, plus what you enter here for diamonds, coloured stones and labour, plus GST. It follows the gold rate by itself.', fields: [
         row({ name: 'goldWeight', label: 'Gold weight to charge (g)', type: 'number', min: 0, admin: { description: 'Usually the net weight.' } }, { name: 'goldPurity', label: 'Gold purity', type: 'select', defaultValue: '18kt', options: ['18kt', '22kt', '24kt'] }),
         row({ name: 'diamondValue', label: 'Diamonds (Rs)', type: 'number', min: 0 }, { name: 'colouredStoneValue', label: 'Coloured stones (Rs)', type: 'number', min: 0 }, { name: 'labour', label: 'Labour (Rs)', type: 'number', min: 0 }),
         { name: 'pricePreview', type: 'ui', admin: { components: { Field: '@/components/admin/PricePreview#PricePreview' } } },
-        { name: 'sellingMode', label: 'How it is sold', type: 'radio', defaultValue: 'buy', options: [{ label: 'Buy online, or enquire', value: 'buy' }, { label: 'By enquiry only', value: 'enquire' }], admin: { description: 'Every piece can be bought online unless you choose otherwise here.' } },
+        { name: 'sellingMode', label: 'How it is sold', type: 'radio', defaultValue: 'buy', options: [{ label: 'Buy online, or enquire', value: 'buy' }, { label: 'By enquiry only', value: 'enquire' }], admin: { description: 'Once online buying is open, every piece can be bought unless you choose otherwise here.' } },
         row({ name: 'price', label: 'Fixed price instead (Rs, including GST)', type: 'number', min: 0, admin: { description: 'Leave empty to use the worked-out price. Fill only for a piece whose price should not follow the gold rate.' } }, { name: 'priceNote', type: 'text' }),
         { name: 'availability', type: 'select', defaultValue: 'available', options: [{ label: 'Available', value: 'available' }, { label: 'Made to order', value: 'made-to-order' }, { label: 'Sold', value: 'sold' }] },
         { name: 'leadTime', type: 'text' },
@@ -92,7 +95,7 @@ export const Collections: CollectionConfig = {
       { name: 'pieces', label: 'Pieces, in order', type: 'relationship', relationTo: 'pieces', hasMany: true },
       layout(),
     ] }),
-    ...featured,
+    sortOrder,
   ],
 }
 
@@ -117,7 +120,7 @@ export const Journal: CollectionConfig = {
       ] },
       { label: 'Details', fields: [
         { name: 'author', type: 'relationship', relationTo: 'authors', required: true },
-        row({ name: 'category', type: 'text' }, { name: 'tags', type: 'text', hasMany: true }),
+        row({ name: 'category', type: 'text' }, { name: 'tags', type: 'text', hasMany: true, admin: { description: NOT_YET } }),
         row({ name: 'publishedOn', type: 'date', hooks: { beforeDuplicate: [() => null], beforeChange: [({ value, data }) => value ?? (data?._status === 'published' ? `${indiaDate(new Date())}T12:00:00.000Z` : null)] }, admin: { description: 'Filled in on the day it is first published.' } }, { name: 'updatedOn', type: 'date', hooks: { beforeDuplicate: [() => null] } }),
         { name: 'readingTime', label: 'Reading time in minutes', type: 'number', admin: { description: 'Worked out from the text if left empty.' } },
         { name: 'faqs', type: 'relationship', relationTo: 'faqs', hasMany: true },
@@ -181,7 +184,13 @@ export const CaseStudies: CollectionConfig = {
   ],
 }
 
-const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+const opens: TextFieldSingleValidation = (v) => isTime(v) || 'Write the time as 10:00 or 19:30.'
+const closes: TextFieldSingleValidation = (v, { siblingData }) => (!isTime(v) ? 'Write the time as 10:00 or 19:30.' : v > ((siblingData as Partial<Opening>).opens ?? '') || 'This is not later than the time the boutique opens.')
+/** On a special day the boutique is closed, or its hours are written: a visitor must not have to guess. */
+const special = (rule: TextFieldSingleValidation): TextFieldSingleValidation => (v, args) => ((args.siblingData as { closed?: boolean }).closed ? true : v ? rule(v, args) : 'Write the opening times of this day, or tick Closed.')
+const openThen = (_: unknown, row: { closed?: boolean }) => !row?.closed
+const eachDayOnce: ArrayFieldValidation = (rows, args) => (Array.isArray(rows) && doubledDay(rows as Opening[])) || array(rows, args)
+
 export const Boutiques: CollectionConfig = {
   slug: 'boutiques',
   admin: { useAsTitle: 'name', group: 'The house', description: 'Name, address and phone are written once here and shown the same everywhere.' },
@@ -194,18 +203,20 @@ export const Boutiques: CollectionConfig = {
         { name: 'streetAddress', type: 'textarea', required: true },
         row({ name: 'locality', label: 'City', type: 'text', required: true }, { name: 'region', label: 'State', type: 'text' }, { name: 'postalCode', label: 'PIN code', type: 'text' }),
         row({ name: 'latitude', type: 'number', min: -90, max: 90 }, { name: 'longitude', type: 'number', min: -180, max: 180 }),
-        row({ name: 'phone', type: 'text', required: true }, { name: 'whatsapp', type: 'text' }, { name: 'email', type: 'email' }),
+        row({ name: 'phone', type: 'text', required: true }, { name: 'whatsapp', type: 'text', validate: numberProblem }, { name: 'email', type: 'email' }),
         row({ name: 'mapUrl', label: 'Map link', type: 'text' }, { name: 'directionsUrl', label: 'Directions link', type: 'text' }),
         row({ name: 'parking', type: 'textarea' }, { name: 'landmarks', type: 'textarea' }),
       ] },
       { label: 'Hours', fields: [
-        { name: 'hours', label: 'Opening hours', type: 'array', required: true, minRows: 1, fields: [{ name: 'days', type: 'select', hasMany: true, required: true, options: days }, row({ name: 'opens', type: 'text', required: true, admin: { placeholder: '10:00' }, validate: (v: unknown) => (typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? true : 'Write the time as 10:00 or 19:30.') }, { name: 'closes', type: 'text', required: true, admin: { placeholder: '19:00' }, validate: (v: unknown) => (typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? true : 'Write the time as 10:00 or 19:30.') })] },
-        { name: 'exceptions', label: 'Holidays and exceptions', type: 'array', fields: [row({ name: 'date', type: 'date', required: true }, { name: 'closed', type: 'checkbox' }, { name: 'note', type: 'text' })] },
+        { name: 'hours', label: 'Opening hours', type: 'array', required: true, minRows: 1, validate: eachDayOnce, admin: { description: 'One line for all days with the same hours. A day with a break has two lines. Days on no line are shown as closed.' },
+          fields: [{ name: 'days', type: 'select', hasMany: true, required: true, options: [...WEEK] }, row({ name: 'opens', type: 'text', required: true, admin: { placeholder: '10:00' }, validate: opens }, { name: 'closes', type: 'text', required: true, admin: { placeholder: '19:00' }, validate: closes })] },
+        { name: 'exceptions', label: 'Holidays and special days', type: 'array', admin: { description: 'Shown on the page of the boutique until the day has passed, on its card from two weeks before, and passed on to search engines.' },
+          fields: [row({ name: 'date', type: 'date', required: true }, { name: 'closed', type: 'checkbox' }), row({ name: 'opens', type: 'text', admin: { placeholder: '10:00', condition: openThen }, validate: special(opens) }, { name: 'closes', type: 'text', admin: { placeholder: '14:00', condition: openThen }, validate: special(closes) }), { name: 'note', type: 'text', admin: { description: 'For example the name of the holiday.' } }] },
       ] },
       { label: 'The boutique', fields: [
         gallery('interior', 'Interior photographs'), gallery('exterior', 'Exterior photographs'), gallery('films', 'Films', 'Any number of films of the boutique.'),
         { name: 'team', type: 'relationship', relationTo: 'people', hasMany: true },
-        row({ name: 'services', type: 'text', hasMany: true }, { name: 'languages', type: 'text', hasMany: true }),
+        row({ name: 'services', type: 'text', hasMany: true }, { name: 'languages', type: 'text', hasMany: true, admin: { description: 'Spoken at this boutique, for example English, Malayalam. Search engines are told, too.' } }),
         { name: 'enquiryEmail', label: 'Send enquiries for this boutique to', type: 'email' },
         layout(),
       ] },
@@ -215,15 +226,16 @@ export const Boutiques: CollectionConfig = {
 
 export const Pages: CollectionConfig = {
   slug: 'pages',
-  admin: { useAsTitle: 'title', group: 'Pages', defaultColumns: ['title', 'slug', '_status'], description: 'Heritage, Methodology, Maison, Custom Jewellery, Brides, Contact and the rest. Each is built from blocks.' },
+  admin: { useAsTitle: 'title', group: 'Pages', defaultColumns: ['title', 'slug', '_status'], description: 'Heritage, Methodology, Maison, Custom Jewellery, Brides and the rest, each built from blocks. An entry with the address shop, journal or contact holds the words of The Boutique, The Journal or Contact.' },
   ...page((s) => `/${s}`),
   fields: [
     { name: 'title', type: 'text', required: true },
     ...slug('title', { root: true }),
     tabs({ label: 'Content', fields: [
       { name: 'kicker', type: 'text' }, { name: 'introduction', type: 'textarea' },
-      { type: 'collapsible', label: 'Main film', admin: { description: 'One film shown prominently on the page, with controls and captions. On Our Methodology this is the film of the whole process.' }, fields: [
-        media('mainFilm', 'Film'), { name: 'mainFilmStreamUrl', label: 'Or a streaming link', type: 'text' }, media('mainFilmPoster', 'Poster frame', 'A real frame from the film.'), { name: 'mainFilmTitle', label: 'Title shown with the film', type: 'text' },
+      { name: 'whenEmpty', label: 'While nothing is listed', type: 'group', admin: { description: 'Shown in place of the list as long as nothing is published. Left empty, the standard words are shown.', condition: (d) => d?.slug === 'shop' || d?.slug === 'journal' }, fields: [{ name: 'title', type: 'text' }, { name: 'text', type: 'textarea' }] },
+      { type: 'collapsible', label: 'Main film', admin: { description: 'One film shown large at the top of the page, with controls. On Our Methodology this is the film of the whole process.' }, fields: [
+        media('mainFilm', 'Film'), { name: 'mainFilmStreamUrl', label: 'Or a streaming link', type: 'text', admin: { hidden: true } }, media('mainFilmPoster', 'Poster frame', 'A real frame from the film.'), { name: 'mainFilmTitle', label: 'Title shown with the film', type: 'text' },
       ] },
       layout(),
     ] }),
@@ -246,13 +258,13 @@ export const Policies: CollectionConfig = {
 export const Faqs: CollectionConfig = {
   slug: 'faqs',
   labels: { singular: 'Question', plural: 'Questions and answers' },
-  admin: { useAsTitle: 'question', group: 'Writing' },
+  admin: { useAsTitle: 'question', group: 'Writing', defaultColumns: ['question', 'category', 'lastReviewed', '_status'] },
   versions: drafts, access: contentAccess, hooks: { beforeChange: [publishRules()] },
   fields: [
     { name: 'question', type: 'text', required: true },
     { name: 'answer', label: 'Direct answer', type: 'textarea', required: true, admin: { description: '40 to 60 words that answer the question on their own.' } },
     { name: 'detail', type: 'richText' },
-    row({ name: 'category', type: 'text' }, { name: 'sortOrder', type: 'number' }),
+    row({ name: 'category', type: 'text', admin: { description: 'For finding it in this list. Not shown on the site.' } }, { name: 'sortOrder', type: 'number', admin: { description: 'The order in which AI assistants read them. On a page, the order is set in its section.' } }),
     lastReviewed,
   ],
 }
@@ -276,7 +288,7 @@ export const Techniques = list('techniques', 'Craft technique', 'Craft technique
 export const Testimonials = list('testimonials', 'Testimonial or press mention', 'Testimonials and press', 'Stories', 'source', [
   { name: 'kind', type: 'select', defaultValue: 'testimonial', options: [{ label: 'Testimonial', value: 'testimonial' }, { label: 'Press mention', value: 'press' }] },
   { name: 'source', label: 'Who said it, or the publication', type: 'text', required: true }, { name: 'text', label: 'Text or excerpt', type: 'textarea', required: true },
-  row({ name: 'date', type: 'date' }, { name: 'link', type: 'text', admin: { description: 'For a press mention: the address where it was printed. Required before it can appear.' } }), media('logo', 'Publication logo'),
+  row({ name: 'date', type: 'date', admin: { description: 'Shown after the name, if filled in.' } }, { name: 'link', type: 'text', admin: { description: 'For a press mention: the address where it was printed. Required before it can appear.' } }), media('logo', 'Publication logo', NOT_YET),
   { name: 'consentConfirmed', label: 'The person has agreed to be quoted', type: 'checkbox', admin: { condition: (_, s) => s?.kind !== 'press', description: 'Until this is ticked, the words appear nowhere on the site.' } },
 ])
 

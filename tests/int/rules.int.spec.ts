@@ -63,6 +63,20 @@ describe('publishing rules', () => {
   it('blocks banned vocabulary and names the word', async () => {
     await expect(payload.create({ collection: 'pieces', data: { name: 'Ring', shortDescription: 'Ask our concierge', _status: 'published' } as never, ...as('editor') })).rejects.toThrow(/does not use “concierge”/)
   })
+  it('says where the word stands, once for each word, and proposes the one to use', async () => {
+    const said = (data: object) => payload.create({ collection: 'pieces', data: { name: 'Ring', _status: 'published', ...data } as never, ...as('editor') }).then(() => 'published', (e: Error) => e.message)
+    const twice = await said({ shortDescription: 'Ask our concierge', care: 'Our concierge cleans it.', seo: { title: 'A private viewing' } })
+    expect(twice).toContain('The house does not use “concierge”. It stands in: Short description; Care notes. Write instead: consultation, or bespoke consultation.')
+    expect(twice).toContain('The house does not use “private viewing”. It stands in: Search and sharing, Title.')
+    const { terms } = await payload.findGlobal({ slug: 'banned-vocabulary' })
+    await payload.updateGlobal({ slug: 'banned-vocabulary', data: { terms: [{ term: 'Salon', useInstead: 'boutique' }, { term: 'exclusive' }] }, ...as('owner') })
+    const own = await said({ shortDescription: 'An exclusive salon' })
+    expect(own).toContain('“salon”. It stands in: Short description. Write instead: boutique.')
+    expect(own).toMatch(/“exclusive”\. It stands in: Short description\.(?! Write)/)
+    expect(await said({ name: 'With concierge', shortDescription: 'No longer refused' })).toBe('published')
+    await payload.updateGlobal({ slug: 'banned-vocabulary', data: { terms } })
+    await payload.delete({ collection: 'pieces', where: { name: { equals: 'With concierge' } } })
+  })
   it('blocks a piece whose image has no alt text or provenance, then allows it once complete', async () => {
     const m = await payload.create({ collection: 'media', data: {}, file: file('ring.png') })
     expect(m.readyToPublish).toBe(false)

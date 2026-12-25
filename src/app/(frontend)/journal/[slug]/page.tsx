@@ -4,7 +4,8 @@ import { notFound } from 'next/navigation'
 import { ArticleCard, Blocks, PieceTile } from '@/components/Blocks'
 import { JsonLd } from '@/components/JsonLd'
 import { asMedia, Figure, isFilm } from '@/components/Media'
-import { bySlug, publishedArticles, siteInfo } from '@/lib/cms'
+import { bySlug, journalTitle, publishedArticles, siteInfo } from '@/lib/cms'
+import { dayInWords } from '@/lib/india'
 import { pageMeta } from '@/lib/meta'
 import { blogPosting, breadcrumbList, faqPage, person } from '@/lib/structuredData'
 import { absoluteUrl } from '@/lib/text'
@@ -14,7 +15,13 @@ export const generateStaticParams = async () => []
 
 type Props = { params: Promise<{ slug: string }> }
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const day = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : null)
+
+/** The dates a reader sees are the ones search engines are told. A correction counts from the day somebody enters as "Updated", not from every save. */
+function dates(a: { publishedOn?: string | null; createdAt: string; updatedOn?: string | null }) {
+  const published = a.publishedOn ?? a.createdAt
+  const updated = a.updatedOn && a.updatedOn.slice(0, 10) > published.slice(0, 10) ? a.updatedOn : null
+  return { published, updated, modified: updated ?? published }
+}
 
 /** Words in the article, counted through its blocks, for the reading time. */
 function countWords(v: unknown): number {
@@ -28,8 +35,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
   const a = await bySlug('journal', slug)
   if (!a) return {}
-  const cover = asMedia(a.cover)
-  return pageMeta(`/journal/${slug}`, { title: a.title, description: a.summary, image: cover?.url && !isFilm(cover) ? { url: cover.url, alt: cover.alt ?? a.title } : undefined, type: 'article', published: a.publishedOn ?? a.createdAt, modified: a.updatedOn ?? a.updatedAt }, a.seo)
+  const cover = asMedia(a.cover), { published, modified } = dates(a)
+  return pageMeta(`/journal/${slug}`, { title: a.title, description: a.summary, image: cover?.url && !isFilm(cover) ? { url: cover.url, alt: cover.alt ?? a.title } : undefined, type: 'article', published, modified }, a.seo)
 }
 
 /**
@@ -38,14 +45,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  */
 export default async function ArticlePage({ params }: Props) {
   const { slug } = await params
-  const [a, site] = await Promise.all([bySlug('journal', slug), siteInfo()])
+  const [a, site, journal] = await Promise.all([bySlug('journal', slug), siteInfo(), journalTitle()])
   if (!a) notFound()
   const path = `/journal/${slug}`
   const author = typeof a.author === 'object' ? a.author : null
   const cover = asMedia(a.cover)
   const films = (a.films ?? []).filter((f) => asMedia(f.item))
-  const published = a.publishedOn ?? a.createdAt
-  const updated = a.updatedOn && a.updatedOn.slice(0, 10) !== published.slice(0, 10) ? a.updatedOn : null
+  const { published, updated, modified } = dates(a)
   const minutes = a.readingTime || Math.max(1, Math.round((countWords(a.layout) + countWords(a.directAnswer)) / 220))
   const faqs = (a.faqs ?? []).filter((f): f is Exclude<typeof f, number> => typeof f === 'object' && (f as any)._status !== 'draft')
   const pieces = (a.relatedPieces ?? []).filter((p): p is Exclude<typeof p, number> => typeof p === 'object' && (p as any)._status !== 'draft')
@@ -56,14 +62,14 @@ export default async function ArticlePage({ params }: Props) {
   return (
     <article data-ground="stone" data-kind="article">
       <section className="page-head"><div className="wrap">
-        <Link className="back mono" href="/journal"><span aria-hidden="true">&larr;</span> The Journal</Link>
+        <Link className="back mono" href="/journal"><span aria-hidden="true">&larr;</span> {journal}</Link>
         <h1>{a.title}</h1>
         {a.subtitle ? <p className="sub" style={{ marginTop: 10, fontSize: 19 }}>{a.subtitle}</p> : null}
         <p className="byline mono">
           {a.category ? <span>{a.category}</span> : null}
           {author ? <span>{author.name}</span> : null}
-          <time dateTime={published}>{day(published)}</time>
-          {updated ? <span>Updated <time dateTime={updated}>{day(updated)}</time></span> : null}
+          <time dateTime={published}>{dayInWords(published)}</time>
+          {updated ? <span>Updated <time dateTime={updated}>{dayInWords(updated)}</time></span> : null}
           <span>{minutes} min</span>
         </p>
       </div></section>
@@ -88,10 +94,10 @@ export default async function ArticlePage({ params }: Props) {
       {pieces.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Pieces in this article</h2><div className="tiles">{pieces.map((p) => <PieceTile key={p.id} piece={p} />)}</div></section> : null}
       {others.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Read next</h2><div className="journal-list">{others.map((r) => <ArticleCard key={r.id} article={r} />)}</div></section> : null}
       <JsonLd data={[
-        blogPosting(site, { title: a.title, path, description: a.summary, image: cover?.url && !isFilm(cover) ? absoluteUrl(site.url, cover.url) : undefined, author: author ? { name: author.name } : undefined, published, modified: a.updatedOn ?? a.updatedAt }),
+        blogPosting(site, { title: a.title, path, description: a.summary, image: cover?.url && !isFilm(cover) ? absoluteUrl(site.url, cover.url) : undefined, author: author ? { name: author.name } : undefined, published, modified }),
         author ? person(site, { name: author.name, credentials: author.credentials, image: asMedia(author.portrait)?.url ? absoluteUrl(site.url, asMedia(author.portrait)!.url!) : undefined }) : null,
         faqPage(faqs.map((f) => ({ question: f.question, answer: f.answer }))),
-        breadcrumbList(site, [{ name: 'Home', path: '/' }, { name: 'The Journal', path: '/journal' }, { name: a.title, path }]),
+        breadcrumbList(site, [{ name: 'Home', path: '/' }, { name: journal, path: '/journal' }, { name: a.title, path }]),
       ]} />
     </article>
   )

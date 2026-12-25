@@ -1,5 +1,5 @@
 import type { Block, Field } from 'payload'
-import { gallery, media } from '@/fields'
+import { gallery, media, NOT_YET } from '@/fields'
 
 /** Options every block carries: how wide it sits, its ground, a caption and credit, and a switch to hide it. */
 const layoutOptions: Field = {
@@ -37,13 +37,13 @@ export const blocks: Block[] = [
   block('image', 'Image', 'Images', [media('media', 'Image', undefined, { required: true })]),
   block('imagePair', 'Image pair', 'Image pairs', [media('first', 'First image', undefined, { required: true }), media('second', 'Second image', undefined, { required: true })]),
   block('gallery', 'Gallery', 'Galleries', [{ name: 'style', type: 'select', defaultValue: 'grid', options: [{ label: 'Grid', value: 'grid' }, { label: 'Swipe', value: 'swipe' }, { label: 'Full-bleed sequence', value: 'sequence' }] }, gallery('items', 'Images and films')]),
-  block('film', 'Film', 'Films', [media('film', 'Uploaded film'), { name: 'streamUrl', type: 'text', label: 'Or a streaming link' }, media('poster', 'Poster frame', 'A real frame from the film. Required.'), { name: 'loop', type: 'checkbox', label: 'Play silently in a loop' }]),
+  block('film', 'Film', 'Films', [media('film', 'Uploaded film'), { name: 'streamUrl', type: 'text', label: 'Or a streaming link', admin: { hidden: true } }, media('poster', 'Poster frame', 'A real frame from the film. Left empty, the one from the media library is used.'), { name: 'loop', type: 'checkbox', label: 'Play silently in a loop' }]),
   block('imageText', 'Image and text', 'Image and text blocks', [heading, body, media('media', 'Image or film'), { name: 'mediaSide', type: 'select', defaultValue: 'start', options: [{ label: 'Media first', value: 'start' }, { label: 'Text first', value: 'end' }] }]),
   block('pullQuote', 'Pull quote', 'Pull quotes', [{ name: 'quote', type: 'textarea', required: true }, { name: 'attribution', type: 'text' }]),
-  block('scrollSequence', 'Scroll sequence', 'Scroll sequences', [heading, steps('steps', 'Pinned steps')]),
+  block('scrollSequence', 'Scroll sequence', 'Scroll sequences', [heading, steps('steps', 'Steps')]),
   block('processSteps', 'Process steps', 'Process step blocks', [heading, text, steps('steps', 'Steps')]),
   block('beforeAfter', 'Before and after', 'Before and after blocks', [heading, media('before', 'Before, for example the sketch'), { name: 'beforeLabel', type: 'text' }, media('after', 'After, for example the finished piece'), { name: 'afterLabel', type: 'text' }]),
-  block('certificate', 'Certificate panel', 'Certificate panels', [heading, { name: 'laboratory', type: 'select', options: ['GIA', 'IGI', 'Other'] }, { name: 'number', type: 'text' }, { name: 'file', type: 'upload', relationTo: 'documents' }, media('image', 'Image of the certificate'), text]),
+  block('certificate', 'Certificate panel', 'Certificate panels', [heading, { name: 'laboratory', type: 'select', options: ['GIA', 'IGI', 'Other'] }, { name: 'number', type: 'text' }, { name: 'file', type: 'upload', relationTo: 'documents', admin: { description: NOT_YET } }, media('image', 'Image of the certificate'), text]),
   block('specTable', 'Specification table', 'Specification tables', [heading, { name: 'rows', type: 'array', fields: [{ type: 'row', fields: [{ name: 'label', type: 'text', required: true }, { name: 'value', type: 'text', required: true }] }] }]),
   block('comparisonTable', 'Comparison table', 'Comparison tables', [heading, { name: 'columns', type: 'array', minRows: 2, maxRows: 4, fields: [{ name: 'label', type: 'text', required: true }] }, { name: 'rows', type: 'array', fields: [{ name: 'label', type: 'text', required: true }, { name: 'cells', type: 'array', fields: [{ name: 'value', type: 'text' }] }] }]),
   block('pieceSelection', 'Selection of pieces', 'Selections of pieces', pick('pieces', 'pieces', 'Pieces')),
@@ -56,7 +56,7 @@ export const blocks: Block[] = [
   block('callToAction', 'Call to action', 'Calls to action', [heading, text, { name: 'action', type: 'select', defaultValue: 'consultation', options: [{ label: 'Request a consultation', value: 'consultation' }, { label: 'WhatsApp', value: 'whatsapp' }, { label: 'Call', value: 'call' }, { label: 'Directions', value: 'directions' }, { label: 'A link', value: 'link' }] }, { name: 'label', type: 'text' }, { name: 'link', type: 'text', admin: { condition: (_, s) => s?.action === 'link' } }, { name: 'context', type: 'text', admin: { description: 'Sent with the request so the boutique knows what it is about.' } }]),
   block('enquiryForm', 'Enquiry form', 'Enquiry forms', [heading, text, { name: 'context', type: 'text' }]),
   block('facts', 'Lead times and pricing', 'Lead time and pricing blocks', [heading, { name: 'show', type: 'select', hasMany: true, defaultValue: ['leadTimes', 'pricing'], options: [{ label: 'Lead times', value: 'leadTimes' }, { label: 'How a piece is priced', value: 'pricing' }], admin: { description: 'The figures come from Facts, so they read the same on every page.' } }]),
-  block('embed', 'Embed', 'Embeds', [{ name: 'url', type: 'text', required: true, admin: { description: 'Only from sources the owner has approved.' } }, { name: 'title', type: 'text', required: true }]),
+  block('embed', 'Embed', 'Embeds', [{ name: 'url', type: 'text', required: true, admin: { description: 'Nothing from another website is shown yet.' } }, { name: 'title', type: 'text', required: true }]),
   block('spacer', 'Spacer', 'Spacers', [{ name: 'size', type: 'select', defaultValue: 'm', options: [{ label: 'Small', value: 's' }, { label: 'Medium', value: 'm' }, { label: 'Large', value: 'l' }] }]),
   block('divider', 'Divider', 'Dividers', []),
 ]

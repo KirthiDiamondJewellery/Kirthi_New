@@ -1,11 +1,11 @@
-/** Words the house never uses. The live list is edited in the admin (Banned vocabulary). */
-export const DEFAULT_BANNED = ['concierge', 'private viewing', 'private appointment', 'private consultation']
+/** Words the house never uses, and what it says instead. The live list is edited in the admin (Banned vocabulary). */
+export const DEFAULT_WORDS = ['concierge', 'private viewing', 'private appointment', 'private consultation'].map((term) => ({ term, useInstead: 'consultation, or bespoke consultation' }))
+export const DEFAULT_BANNED = DEFAULT_WORDS.map((w) => w.term)
 
 const SKIP = new Set(['id', '_status', 'createdAt', 'updatedAt', 'publishedSlug', 'blockType', 'blockName', 'url', 'filename', 'mimeType', 'email', 'hash', 'salt'])
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-/** Returns each banned term present in the text, matched on word boundaries and across any whitespace. */
 /** Undoes the usual disguises: look-alike letters, invisible characters, hyphens, markup and character codes. */
 function plain(text: string): string {
   return text
@@ -17,6 +17,7 @@ function plain(text: string): string {
     .replace(/[\u2010-\u2015_-]+/g, ' ')
 }
 
+/** Returns each banned term present in the text, matched on word boundaries and across any whitespace. */
 export function findBanned(text: string, list: string[]): string[] {
   const hits: string[] = []
   text = plain(text)

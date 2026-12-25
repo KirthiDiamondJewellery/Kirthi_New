@@ -20,6 +20,8 @@ describe('banned words cannot be disguised', () => {
 describe('page addresses', () => {
   it('refuses addresses that belong to the site itself', () => {
     for (const s of ['shop', 'journal', 'admin', 'api/pieces', 'media', 'shop/a-piece', 'contact', 'preview', 'enquire']) expect(reservedProblem(s)).toMatch(/already used by the site/)
+    for (const s of ['shop', 'journal', 'contact']) { expect(reservedProblem(s, 'policies')).toMatch(/already used by the site/); expect(reservedProblem(s, 'pages')).toBeNull() }
+    expect(reservedProblem('shop/a-piece', 'pages')).toMatch(/already used by the site/)
     expect(reservedProblem('heritage')).toBeNull()
     expect(reservedProblem('pages/policies')).toBeNull()
   })

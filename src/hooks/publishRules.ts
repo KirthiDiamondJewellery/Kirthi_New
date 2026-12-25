@@ -1,20 +1,34 @@
 import type { CollectionBeforeChangeHook, Field, GlobalBeforeChangeHook, GlobalConfig, PayloadRequest } from 'payload'
 import { APIError } from 'payload'
 import { roleOf } from '@/access'
-import { DEFAULT_BANNED, scanDocument } from '@/lib/bannedVocabulary'
+import { DEFAULT_WORDS, scanDocument } from '@/lib/bannedVocabulary'
 import { collectUploads } from '@/lib/collectUploads'
 import { readLive } from '@/lib/live'
 import { type MediaLike, originProblems, provenanceProblems } from '@/lib/mediaRules'
+import { placeOf } from '@/lib/placeOf'
 import { quoteProblem, testimonialsIn } from '@/lib/testimonials'
 
-export async function bannedList(req: Pick<PayloadRequest, 'payload'> & Partial<PayloadRequest>): Promise<string[]> {
+type Word = { term: string; useInstead?: string | null }
+/** The words the house does not use, each with what it says instead. */
+async function wordsNotUsed(req: PayloadRequest): Promise<Word[]> {
   try {
-    const g = await req.payload.findGlobal({ slug: 'banned-vocabulary', req: req as PayloadRequest, overrideAccess: true })
-    const terms = ((g as { terms?: { term?: string }[] }).terms ?? []).map((t) => t.term ?? '').filter(Boolean)
-    return terms.length ? terms : DEFAULT_BANNED
+    const { terms } = await req.payload.findGlobal({ slug: 'banned-vocabulary', req, overrideAccess: true })
+    const words = ((terms ?? []) as Word[]).filter((w) => w.term)
+    return words.length ? words : DEFAULT_WORDS
   } catch {
-    return DEFAULT_BANNED
+    return DEFAULT_WORDS
   }
+}
+
+/** One sentence for each word found: the word, every place it stands in, and what to write instead. Nothing is changed by itself. */
+export async function wordProblems(req: PayloadRequest, fields: Field[], data: Record<string, unknown>): Promise<string[]> {
+  const words = await wordsNotUsed(req)
+  const places = new Map<string, Set<string>>()
+  for (const hit of scanDocument(data, words.map((w) => w.term))) places.set(hit.term, (places.get(hit.term) ?? new Set()).add(placeOf(fields, data, hit.path)))
+  return [...places].map(([term, at]) => {
+    const instead = words.find((w) => w.term.trim().toLowerCase() === term)?.useInstead?.trim()
+    return `The house does not use “${term}”. It stands in: ${[...at].join('; ')}.${instead ? ` Write instead: ${instead}.` : ''}`
+  })
 }
 
 /** Runs every rule that guards publishing. Throws one message that lists everything to fix, in plain words. */
@@ -22,7 +36,7 @@ export async function checkPublishable(req: PayloadRequest, fields: Field[], dat
   const problems: string[] = []
   if (roleOf(req) === 'contributor') problems.push('Contributors can save drafts. Ask an editor or the owner to publish.')
 
-  for (const hit of scanDocument(data, await bannedList(req))) problems.push(`The house does not use “${hit.term}” (found in ${hit.path === 'slug' ? 'the address' : hit.path}).`)
+  problems.push(...(await wordProblems(req, fields, data)))
 
   const ids = collectUploads(fields, data)
   if (ids.length) {

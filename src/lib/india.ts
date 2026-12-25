@@ -5,3 +5,5 @@ export const indiaDate = (now: Date) => inIndia(now).toISOString().slice(0, 10)
 export const indiaHour = (now: Date) => inIndia(now).getUTCHours()
 /** The moment a day begins in India, this one or one some days away. */
 export const dayBegins = (now: Date, days = 0) => new Date(Date.parse(`${indiaDate(now)}T00:00:00+05:30`) + days * 24 * 3600_000).toISOString()
+/** A date for reading, as 25 December 2026, whether somebody typed it or the site wrote it down. */
+export const dayInWords = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' })

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { Blocks } from '@/components/Blocks'
 import { home, isLive } from '@/lib/cms'
 import { pageMeta } from '@/lib/meta'
 
@@ -28,6 +29,7 @@ export default async function HomePage() {
           </ol>
         </nav>
       )}
+      <Blocks blocks={h.layout} />
     </>
   )
 }

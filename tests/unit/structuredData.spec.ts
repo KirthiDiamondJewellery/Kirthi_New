@@ -18,6 +18,8 @@ describe('structured data', () => {
     expect(s.address).toEqual({ '@type': 'PostalAddress', streetAddress: '34/572', addressLocality: 'Kochi', addressRegion: 'Kerala', addressCountry: 'IN' })
     expect(s.geo).toEqual({ '@type': 'GeoCoordinates', latitude: 10, longitude: 76 })
     expect(s.openingHoursSpecification).toEqual([{ '@type': 'OpeningHoursSpecification', dayOfWeek: ['Monday', 'Tuesday'], opens: '10:00', closes: '19:00' }])
+    const closed = jewelryStore(site, { name: 'Kirthi, Kochi', path: '/kochi', hours: [], special: [{ date: '2027-01-26T12:00:00.000Z', closed: true }] })
+    expect(closed.openingHoursSpecification).toEqual([{ '@type': 'OpeningHoursSpecification', validFrom: '2027-01-26', validThrough: '2027-01-26', opens: '00:00', closes: '00:00' }])
   })
   it('never emits a price, rating or review the piece does not have', () => {
     const p = product(site, { name: 'Ring', path: '/shop/ring', description: 'A ring', images: ['https://x/y.jpg'] })
@@ -35,9 +37,11 @@ describe('structured data', () => {
     expect(b.itemListElement[1]).toEqual({ '@type': 'ListItem', position: 2, name: 'The Journal', item: 'https://kirthidiamonds.com/journal' })
   })
   it('adds founding date, phones and boutiques to Organization when they exist', () => {
-    const o = organization({ ...site, foundingDate: '2006', phones: ['+919847086990'], boutiquePaths: ['/kochi'] }) as Record<string, unknown>
+    const o = organization({ ...site, foundingDate: '2006', phones: [{ number: '+919847086990', languages: ['English', 'Malayalam'] }, { number: '+919847086002', languages: [] }], boutiquePaths: ['/kochi'] }) as Record<string, unknown>
     expect(o.foundingDate).toBe('2006')
-    expect(o.contactPoint).toEqual([{ '@type': 'ContactPoint', telephone: '+919847086990', contactType: 'customer service', areaServed: 'IN', availableLanguage: ['en', 'ml'] }])
+    // The languages are those written for each boutique. Where none are written, none are claimed.
+    const point = { '@type': 'ContactPoint', contactType: 'customer service', areaServed: 'IN' }
+    expect(o.contactPoint).toEqual([{ ...point, telephone: '+919847086990', availableLanguage: ['English', 'Malayalam'] }, { ...point, telephone: '+919847086002' }])
     expect(o.department).toEqual([{ '@id': 'https://kirthidiamonds.com/kochi#store' }])
   })
   it('lists nothing for an empty collection page', () => expect(collectionPage(site, { name: 'The Boutique', path: '/shop' }, [])).toBeNull())

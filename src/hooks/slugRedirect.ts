@@ -1,5 +1,6 @@
 import type { CollectionAfterChangeHook, CollectionBeforeChangeHook } from 'payload'
 import { normalisePath } from '@/lib/redirects'
+import { isFrame } from '@/lib/slug'
 
 /**
  * Once a document has been published its address is remembered. If the slug later changes,
@@ -17,6 +18,8 @@ export const redirectOnSlugChange =
     const before = previousDoc?.publishedSlug as string | undefined
     const after = doc.slug as string | undefined
     if (!before || !after || before === after || doc._status !== 'published') return doc
+    // The Boutique, The Journal and Contact stay where they are, and go on with their standard words.
+    if (collection.slug === 'pages' && isFrame(before)) return doc
     const from = normalisePath(pathFor(before))
     const to = normalisePath(pathFor(after))
     const { payload } = req

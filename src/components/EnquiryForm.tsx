@@ -1,21 +1,28 @@
-import { boutiques } from '@/lib/cms'
+import { boutiques, facts } from '@/lib/cms'
 import { signTime } from '@/lib/enquiry'
 
 const MESSAGES: Record<string, string> = { name: 'Please give your name.', phone: 'Please check the phone or WhatsApp number.', email: 'Please check the email address.', message: 'Please keep the message shorter.', many: 'Too many requests have come from this connection.', down: 'Your request could not be stored just now.' }
+
+/** What somebody reads after sending: when they will hear from the house, as far as the house has said it, and that they can call. */
+export async function Afterwards() {
+  const [f, shops] = await Promise.all([facts(), boutiques()])
+  const says = [f.answerTime?.trim(), shops.length ? 'If it cannot wait, call us.' : null].filter(Boolean).join(' ')
+  return says ? <p className="sub">{says}</p> : null
+}
 
 /**
  * The consultation request form. It posts to the server and works with JavaScript switched off.
  * On the contact page it carries its own signed time stamp. Inside the enquiry sheet, which sits on pages
  * built ahead of time, the stamp is fetched when the sheet opens.
  */
-export async function EnquiryForm({ page, context, sent, errors = [], inSheet }: { page: string; context: string; sent?: boolean; errors?: string[]; inSheet?: boolean }) {
+export async function EnquiryForm({ page, context, piece, sent, errors = [], inSheet }: { page: string; context: string; piece?: { id: number; name: string } | null; sent?: boolean; errors?: string[]; inSheet?: boolean }) {
   const shops = await boutiques()
   const call = shops.length ? `Please call ${shops.map((b) => `${b.locality} ${b.phone}`).join(' or ')}.` : 'Please call the boutique.'
   if (sent)
     return (
       <div className="empty" id="enquire-form" role="status">
         <h2>Your request has reached us.</h2>
-        <p className="sub">The boutique will reply during opening hours.</p>
+        <Afterwards />
       </div>
     )
   return (
@@ -26,6 +33,7 @@ export async function EnquiryForm({ page, context, sent, errors = [], inSheet }:
           <ul>{errors.map((e) => <li key={e}>{MESSAGES[e] ?? 'Please check the form.'}{e === 'many' || e === 'down' ? ` ${call}` : null}</li>)}</ul>
         </div>
       )}
+      {piece ? <p className="meta">{context}</p> : null}
       <label><span>Name</span><input name="name" autoComplete="name" required maxLength={120} aria-invalid={errors.includes('name') || undefined} /></label>
       <label><span>Phone or WhatsApp</span><input name="phone" type="tel" inputMode="tel" autoComplete="tel" required pattern="[0-9+ \(\)\-.]{8,}" aria-invalid={errors.includes('phone') || undefined} /></label>
       {shops.length > 0 && (
@@ -42,7 +50,7 @@ export async function EnquiryForm({ page, context, sent, errors = [], inSheet }:
       <input type="hidden" name="t" defaultValue={inSheet ? '' : signTime(process.env.PAYLOAD_SECRET || 'dev')} />
       <input type="hidden" name="page" defaultValue={page} />
       <input type="hidden" name="context" defaultValue={context} />
-      <input type="hidden" name="piece" defaultValue="" />
+      <input type="hidden" name="piece" defaultValue={piece?.id ?? ''} />
       <button className="btn primary" type="submit">Send request</button>
     </form>
   )

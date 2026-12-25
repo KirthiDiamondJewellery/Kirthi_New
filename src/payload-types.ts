@@ -239,7 +239,7 @@ export interface Piece {
     | null;
   film?: (number | null) | Media;
   /**
-   * Frames in order, if supplied.
+   * Frames in order, if supplied. Not shown on the site yet.
    */
   spin?:
     | {
@@ -276,6 +276,9 @@ export interface Piece {
     | null;
   certificateLab?: ('GIA' | 'IGI' | 'Other') | null;
   certificateNumber?: string | null;
+  /**
+   * Not shown on the site yet.
+   */
   certificateFile?: (number | null) | Document;
   hallmark?: string | null;
   /**
@@ -287,7 +290,7 @@ export interface Piece {
   colouredStoneValue?: number | null;
   labour?: number | null;
   /**
-   * Every piece can be bought online unless you choose otherwise here.
+   * Once online buying is open, every piece can be bought unless you choose otherwise here.
    */
   sellingMode?: ('buy' | 'enquire') | null;
   /**
@@ -401,7 +404,7 @@ export interface Piece {
             film?: (number | null) | Media;
             streamUrl?: string | null;
             /**
-             * A real frame from the film. Required.
+             * A real frame from the film. Left empty, the one from the media library is used.
              */
             poster?: (number | null) | Media;
             loop?: boolean | null;
@@ -518,6 +521,9 @@ export interface Piece {
             heading?: string | null;
             laboratory?: ('GIA' | 'IGI' | 'Other') | null;
             number?: string | null;
+            /**
+             * Not shown on the site yet.
+             */
             file?: (number | null) | Document;
             image?: (number | null) | Media;
             text?: string | null;
@@ -729,7 +735,7 @@ export interface Piece {
           }
         | {
             /**
-             * Only from sources the owner has approved.
+             * Nothing from another website is shown yet.
              */
             url: string;
             title: string;
@@ -778,7 +784,7 @@ export interface Piece {
      */
     description?: string | null;
     /**
-     * A real photograph. The wordmark is added automatically.
+     * A real photograph, used as it is.
      */
     image?: (number | null) | Media;
     /**
@@ -787,9 +793,12 @@ export interface Piece {
     canonical?: string | null;
     noindex?: boolean | null;
   };
+  /**
+   * For sections that show the featured ones.
+   */
   featured?: boolean | null;
   /**
-   * Lower numbers come first.
+   * Lower numbers come first in the list. Those without a number follow, the newest first.
    */
   sortOrder?: number | null;
   updatedAt: string;
@@ -937,7 +946,7 @@ export interface Collection {
             film?: (number | null) | Media;
             streamUrl?: string | null;
             /**
-             * A real frame from the film. Required.
+             * A real frame from the film. Left empty, the one from the media library is used.
              */
             poster?: (number | null) | Media;
             loop?: boolean | null;
@@ -1054,6 +1063,9 @@ export interface Collection {
             heading?: string | null;
             laboratory?: ('GIA' | 'IGI' | 'Other') | null;
             number?: string | null;
+            /**
+             * Not shown on the site yet.
+             */
             file?: (number | null) | Document;
             image?: (number | null) | Media;
             text?: string | null;
@@ -1265,7 +1277,7 @@ export interface Collection {
           }
         | {
             /**
-             * Only from sources the owner has approved.
+             * Nothing from another website is shown yet.
              */
             url: string;
             title: string;
@@ -1314,7 +1326,7 @@ export interface Collection {
      */
     description?: string | null;
     /**
-     * A real photograph. The wordmark is added automatically.
+     * A real photograph, used as it is.
      */
     image?: (number | null) | Media;
     /**
@@ -1323,9 +1335,8 @@ export interface Collection {
     canonical?: string | null;
     noindex?: boolean | null;
   };
-  featured?: boolean | null;
   /**
-   * Lower numbers come first.
+   * Lower numbers come first in the list. Those without a number follow, the newest first.
    */
   sortOrder?: number | null;
   updatedAt: string;
@@ -1368,6 +1379,9 @@ export interface Media {
    * A real frame from the film, with its own alt text and provenance.
    */
   poster?: (number | null) | Media;
+  /**
+   * Not shown on the site yet.
+   */
   captions?: string | null;
   title?: string | null;
   caption?: string | null;
@@ -1418,7 +1432,7 @@ export interface Media {
   };
 }
 /**
- * Consent forms and certificate files. Visitors never see them. Contributors see and add certificates only.
+ * Consent forms and certificate files. No page leads to them, but whoever has the exact address of a file can open it. Contributors see and add certificates only.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "documents".
@@ -1574,7 +1588,7 @@ export interface Journal {
             film?: (number | null) | Media;
             streamUrl?: string | null;
             /**
-             * A real frame from the film. Required.
+             * A real frame from the film. Left empty, the one from the media library is used.
              */
             poster?: (number | null) | Media;
             loop?: boolean | null;
@@ -1691,6 +1705,9 @@ export interface Journal {
             heading?: string | null;
             laboratory?: ('GIA' | 'IGI' | 'Other') | null;
             number?: string | null;
+            /**
+             * Not shown on the site yet.
+             */
             file?: (number | null) | Document;
             image?: (number | null) | Media;
             text?: string | null;
@@ -1902,7 +1919,7 @@ export interface Journal {
           }
         | {
             /**
-             * Only from sources the owner has approved.
+             * Nothing from another website is shown yet.
              */
             url: string;
             title: string;
@@ -1956,6 +1973,9 @@ export interface Journal {
     | null;
   author: number | Author;
   category?: string | null;
+  /**
+   * Not shown on the site yet.
+   */
   tags?: string[] | null;
   /**
    * Filled in on the day it is first published.
@@ -1982,7 +2002,7 @@ export interface Journal {
      */
     description?: string | null;
     /**
-     * A real photograph. The wordmark is added automatically.
+     * A real photograph, used as it is.
      */
     image?: (number | null) | Media;
     /**
@@ -1991,9 +2011,12 @@ export interface Journal {
     canonical?: string | null;
     noindex?: boolean | null;
   };
+  /**
+   * For sections that show the featured ones.
+   */
   featured?: boolean | null;
   /**
-   * Lower numbers come first.
+   * Lower numbers come first in the list. Those without a number follow, the newest first.
    */
   sortOrder?: number | null;
   updatedAt: string;
@@ -2123,7 +2146,7 @@ export interface BridalStory {
             film?: (number | null) | Media;
             streamUrl?: string | null;
             /**
-             * A real frame from the film. Required.
+             * A real frame from the film. Left empty, the one from the media library is used.
              */
             poster?: (number | null) | Media;
             loop?: boolean | null;
@@ -2240,6 +2263,9 @@ export interface BridalStory {
             heading?: string | null;
             laboratory?: ('GIA' | 'IGI' | 'Other') | null;
             number?: string | null;
+            /**
+             * Not shown on the site yet.
+             */
             file?: (number | null) | Document;
             image?: (number | null) | Media;
             text?: string | null;
@@ -2451,7 +2477,7 @@ export interface BridalStory {
           }
         | {
             /**
-             * Only from sources the owner has approved.
+             * Nothing from another website is shown yet.
              */
             url: string;
             title: string;
@@ -2552,7 +2578,7 @@ export interface BridalStory {
      */
     description?: string | null;
     /**
-     * A real photograph. The wordmark is added automatically.
+     * A real photograph, used as it is.
      */
     image?: (number | null) | Media;
     /**
@@ -2561,9 +2587,12 @@ export interface BridalStory {
     canonical?: string | null;
     noindex?: boolean | null;
   };
+  /**
+   * For sections that show the featured ones.
+   */
   featured?: boolean | null;
   /**
-   * Lower numbers come first.
+   * Lower numbers come first in the list. Those without a number follow, the newest first.
    */
   sortOrder?: number | null;
   updatedAt: string;
@@ -2579,11 +2608,17 @@ export interface Testimonial {
   kind?: ('testimonial' | 'press') | null;
   source: string;
   text: string;
+  /**
+   * Shown after the name, if filled in.
+   */
   date?: string | null;
   /**
    * For a press mention: the address where it was printed. Required before it can appear.
    */
   link?: string | null;
+  /**
+   * Not shown on the site yet.
+   */
   logo?: (number | null) | Media;
   /**
    * Until this is ticked, the words appear nowhere on the site.
@@ -2618,10 +2653,16 @@ export interface Faq {
     };
     [k: string]: unknown;
   } | null;
+  /**
+   * For finding it in this list. Not shown on the site.
+   */
   category?: string | null;
+  /**
+   * The order in which AI assistants read them. On a page, the order is set in its section.
+   */
   sortOrder?: number | null;
   /**
-   * Shown publicly. Update it whenever the wording is checked.
+   * Shown on policies. Update it whenever the wording is checked.
    */
   lastReviewed?: string | null;
   updatedAt: string;
@@ -2652,16 +2693,27 @@ export interface Boutique {
   directionsUrl?: string | null;
   parking?: string | null;
   landmarks?: string | null;
+  /**
+   * One line for all days with the same hours. A day with a break has two lines. Days on no line are shown as closed.
+   */
   hours: {
     days: ('Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday' | 'Sunday')[];
     opens: string;
     closes: string;
     id?: string | null;
   }[];
+  /**
+   * Shown on the page of the boutique until the day has passed, on its card from two weeks before, and passed on to search engines.
+   */
   exceptions?:
     | {
         date: string;
         closed?: boolean | null;
+        opens?: string | null;
+        closes?: string | null;
+        /**
+         * For example the name of the holiday.
+         */
         note?: string | null;
         id?: string | null;
       }[]
@@ -2704,6 +2756,9 @@ export interface Boutique {
     | null;
   team?: (number | Person)[] | null;
   services?: string[] | null;
+  /**
+   * Spoken at this boutique, for example English, Malayalam. Search engines are told, too.
+   */
   languages?: string[] | null;
   enquiryEmail?: string | null;
   /**
@@ -2806,7 +2861,7 @@ export interface Boutique {
             film?: (number | null) | Media;
             streamUrl?: string | null;
             /**
-             * A real frame from the film. Required.
+             * A real frame from the film. Left empty, the one from the media library is used.
              */
             poster?: (number | null) | Media;
             loop?: boolean | null;
@@ -2923,6 +2978,9 @@ export interface Boutique {
             heading?: string | null;
             laboratory?: ('GIA' | 'IGI' | 'Other') | null;
             number?: string | null;
+            /**
+             * Not shown on the site yet.
+             */
             file?: (number | null) | Document;
             image?: (number | null) | Media;
             text?: string | null;
@@ -3134,7 +3192,7 @@ export interface Boutique {
           }
         | {
             /**
-             * Only from sources the owner has approved.
+             * Nothing from another website is shown yet.
              */
             url: string;
             title: string;
@@ -3183,7 +3241,7 @@ export interface Boutique {
      */
     description?: string | null;
     /**
-     * A real photograph. The wordmark is added automatically.
+     * A real photograph, used as it is.
      */
     image?: (number | null) | Media;
     /**
@@ -3416,7 +3474,7 @@ export interface CaseStudy {
             film?: (number | null) | Media;
             streamUrl?: string | null;
             /**
-             * A real frame from the film. Required.
+             * A real frame from the film. Left empty, the one from the media library is used.
              */
             poster?: (number | null) | Media;
             loop?: boolean | null;
@@ -3533,6 +3591,9 @@ export interface CaseStudy {
             heading?: string | null;
             laboratory?: ('GIA' | 'IGI' | 'Other') | null;
             number?: string | null;
+            /**
+             * Not shown on the site yet.
+             */
             file?: (number | null) | Document;
             image?: (number | null) | Media;
             text?: string | null;
@@ -3744,7 +3805,7 @@ export interface CaseStudy {
           }
         | {
             /**
-             * Only from sources the owner has approved.
+             * Nothing from another website is shown yet.
              */
             url: string;
             title: string;
@@ -3793,7 +3854,7 @@ export interface CaseStudy {
      */
     description?: string | null;
     /**
-     * A real photograph. The wordmark is added automatically.
+     * A real photograph, used as it is.
      */
     image?: (number | null) | Media;
     /**
@@ -3802,9 +3863,12 @@ export interface CaseStudy {
     canonical?: string | null;
     noindex?: boolean | null;
   };
+  /**
+   * For sections that show the featured ones.
+   */
   featured?: boolean | null;
   /**
-   * Lower numbers come first.
+   * Lower numbers come first in the list. Those without a number follow, the newest first.
    */
   sortOrder?: number | null;
   updatedAt: string;
@@ -3812,7 +3876,7 @@ export interface CaseStudy {
   _status?: ('draft' | 'published') | null;
 }
 /**
- * Heritage, Methodology, Maison, Custom Jewellery, Brides, Contact and the rest. Each is built from blocks.
+ * Heritage, Methodology, Maison, Custom Jewellery, Brides and the rest, each built from blocks. An entry with the address shop, journal or contact holds the words of The Boutique, The Journal or Contact.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "pages".
@@ -3824,6 +3888,13 @@ export interface Page {
   publishedSlug?: string | null;
   kicker?: string | null;
   introduction?: string | null;
+  /**
+   * Shown in place of the list as long as nothing is published. Left empty, the standard words are shown.
+   */
+  whenEmpty?: {
+    title?: string | null;
+    text?: string | null;
+  };
   mainFilm?: (number | null) | Media;
   mainFilmStreamUrl?: string | null;
   /**
@@ -3931,7 +4002,7 @@ export interface Page {
             film?: (number | null) | Media;
             streamUrl?: string | null;
             /**
-             * A real frame from the film. Required.
+             * A real frame from the film. Left empty, the one from the media library is used.
              */
             poster?: (number | null) | Media;
             loop?: boolean | null;
@@ -4048,6 +4119,9 @@ export interface Page {
             heading?: string | null;
             laboratory?: ('GIA' | 'IGI' | 'Other') | null;
             number?: string | null;
+            /**
+             * Not shown on the site yet.
+             */
             file?: (number | null) | Document;
             image?: (number | null) | Media;
             text?: string | null;
@@ -4259,7 +4333,7 @@ export interface Page {
           }
         | {
             /**
-             * Only from sources the owner has approved.
+             * Nothing from another website is shown yet.
              */
             url: string;
             title: string;
@@ -4308,7 +4382,7 @@ export interface Page {
      */
     description?: string | null;
     /**
-     * A real photograph. The wordmark is added automatically.
+     * A real photograph, used as it is.
      */
     image?: (number | null) | Media;
     /**
@@ -4331,7 +4405,7 @@ export interface Policy {
   slug: string;
   publishedSlug?: string | null;
   /**
-   * Shown publicly. Update it whenever the wording is checked.
+   * Shown on policies. Update it whenever the wording is checked.
    */
   lastReviewed?: string | null;
   summary?: string | null;
@@ -4360,7 +4434,7 @@ export interface Policy {
      */
     description?: string | null;
     /**
-     * A real photograph. The wordmark is added automatically.
+     * A real photograph, used as it is.
      */
     image?: (number | null) | Media;
     /**
@@ -5769,7 +5843,6 @@ export interface CollectionsSelect<T extends boolean = true> {
         canonical?: T;
         noindex?: T;
       };
-  featured?: T;
   sortOrder?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -7364,6 +7437,12 @@ export interface PagesSelect<T extends boolean = true> {
   publishedSlug?: T;
   kicker?: T;
   introduction?: T;
+  whenEmpty?:
+    | T
+    | {
+        title?: T;
+        text?: T;
+      };
   mainFilm?: T;
   mainFilmStreamUrl?: T;
   mainFilmPoster?: T;
@@ -7884,6 +7963,8 @@ export interface BoutiquesSelect<T extends boolean = true> {
     | {
         date?: T;
         closed?: T;
+        opens?: T;
+        closes?: T;
         note?: T;
         id?: T;
       };
@@ -8682,7 +8763,7 @@ export interface Home {
   kicker?: string | null;
   headline: string;
   /**
-   * A real photograph of one piece on a plain ground. Until one is uploaded, the first screen shows the headline alone.
+   * A real photograph of one piece on a plain ground. Not shown yet.
    */
   signaturePiece?: (number | null) | Media;
   signatureDrawing?: (number | null) | Media;
@@ -8703,7 +8784,7 @@ export interface Home {
       }[]
     | null;
   /**
-   * Everything below the first screen. Add, reorder or hide sections.
+   * What stands below the parts of the house. Add, reorder or hide sections.
    */
   layout?:
     | (
@@ -8802,7 +8883,7 @@ export interface Home {
             film?: (number | null) | Media;
             streamUrl?: string | null;
             /**
-             * A real frame from the film. Required.
+             * A real frame from the film. Left empty, the one from the media library is used.
              */
             poster?: (number | null) | Media;
             loop?: boolean | null;
@@ -8919,6 +9000,9 @@ export interface Home {
             heading?: string | null;
             laboratory?: ('GIA' | 'IGI' | 'Other') | null;
             number?: string | null;
+            /**
+             * Not shown on the site yet.
+             */
             file?: (number | null) | Document;
             image?: (number | null) | Media;
             text?: string | null;
@@ -9130,7 +9214,7 @@ export interface Home {
           }
         | {
             /**
-             * Only from sources the owner has approved.
+             * Nothing from another website is shown yet.
              */
             url: string;
             title: string;
@@ -9179,7 +9263,7 @@ export interface Home {
      */
     description?: string | null;
     /**
-     * A real photograph. The wordmark is added automatically.
+     * A real photograph, used as it is.
      */
     image?: (number | null) | Media;
     /**
@@ -9192,7 +9276,7 @@ export interface Home {
   createdAt?: string | null;
 }
 /**
- * Every piece is priced from this rate. It is read from keralagold.com during the day. If a reading looks wrong, prices hold at the last good rate until you confirm.
+ * Every piece without a fixed price is priced from this rate. It is read from keralagold.com during the day. If a reading looks wrong, prices hold at the last good rate until you confirm, though no longer than the days set below. After that these pieces show “Price on request”.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "gold-rate".
@@ -9253,7 +9337,13 @@ export interface Navigation {
         label: string;
         link: string;
         description?: string | null;
+        /**
+         * Not shown on the site yet.
+         */
         featuredMedia?: (number | null) | Media;
+        /**
+         * Not shown on the site yet.
+         */
         children?:
           | {
               label: string;
@@ -9284,16 +9374,25 @@ export interface Navigation {
 export interface SiteSetting {
   id: number;
   name: string;
+  /**
+   * Not shown on the site yet.
+   */
   shortName?: string | null;
+  /**
+   * Not used yet: the site shows the logo it was built with.
+   */
   logo?: (number | null) | Media;
   /**
-   * Used only if a boutique has no WhatsApp number of its own.
+   * Used only if no boutique has a WhatsApp number of its own.
    */
   whatsapp?: string | null;
   /**
-   * Receives enquiries for both boutiques.
+   * Receives a request when no boutique was chosen, or when the boutique has no address of its own.
    */
   email?: string | null;
+  /**
+   * Not on a page: told to search engines and AI assistants.
+   */
   social?:
     | {
         network: string;
@@ -9305,30 +9404,45 @@ export interface SiteSetting {
   defaultDescription?: string | null;
   defaultImage?: (number | null) | Media;
   /**
-   * ChatGPT, Claude, Perplexity, Gemini, Copilot, Siri, Meta AI and the rest. Turning this off removes the site from their answers. Google, Bing and other ordinary search engines are not affected.
+   * ChatGPT, Claude, Perplexity, Meta AI and others. Turning this off asks their readers to stay away, though ChatGPT and Perplexity may still open a page when a person asks for it. Google, Bing, Copilot and Siri read the site as ordinary search engines do and are not affected.
    */
   aiCrawlers?: boolean | null;
   /**
-   * Separate from the setting above. Turning this off does not remove the site from answers.
+   * Separate from the setting above. Turning this off does not remove the site from search, nor from the answers of ChatGPT, Claude and Perplexity. Google then no longer looks the site up for answers in its Gemini app.
    */
   aiTraining?: boolean | null;
+  /**
+   * Not used yet: the site does not count its visitors.
+   */
   analyticsId?: string | null;
   googleVerification?: string | null;
   bingVerification?: string | null;
+  /**
+   * Not used yet: nothing from another website is shown.
+   */
   allowedEmbedHosts?: string[] | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
 /**
- * Stated once here and shown the same on every page.
+ * Stated once here, and the same wherever the site uses them.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "facts".
  */
 export interface Fact {
   id: number;
+  /**
+   * Not on a page: told to search engines and AI assistants.
+   */
   foundedYear?: string | null;
+  /**
+   * Not on a page: told to search engines and AI assistants.
+   */
   familyTradeYear?: string | null;
+  /**
+   * Shown wherever a page has the section “Lead times and pricing”, and told to AI assistants.
+   */
   leadTimes?:
     | {
         item: string;
@@ -9337,24 +9451,48 @@ export interface Fact {
         id?: string | null;
       }[]
     | null;
+  /**
+   * Shown wherever a page has the section “Lead times and pricing”, and told to AI assistants.
+   */
   pricingBasis?: string | null;
   /**
    * Added to every price. Confirm the rate with your accountant.
    */
   gstPercent?: number | null;
+  /**
+   * The page of a piece that costs more says so.
+   */
   idThreshold?: number | null;
+  /**
+   * Not on a page: told to search engines and AI assistants.
+   */
   history?: string | null;
   /**
-   * Shown beside the price. Confirm the wording with your accountant.
+   * One sentence for somebody who has just sent a request, for example: The boutique answers by the next working day. Left empty, they read that the request has arrived and that they can call.
+   */
+  answerTime?: string | null;
+  /**
+   * Not shown yet: it will stand beside the price once pieces can be bought online. Confirm the wording with your accountant.
    */
   orderTerms?: string | null;
+  /**
+   * Shown below the certificate of a piece, and told to search engines and AI assistants.
+   */
   certification?: string | null;
+  /**
+   * Not on a page: told to search engines and AI assistants.
+   */
   hallmark?: string | null;
+  /**
+   * Not shown on the site yet.
+   */
   exchangePolicyName?: string | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
 /**
+ * Not shown on the site yet.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "announcements".
  */
@@ -9384,6 +9522,9 @@ export interface BannedVocabulary {
   terms?:
     | {
         term: string;
+        /**
+         * Proposed to whoever is refused. Nothing is changed by itself.
+         */
         useInstead?: string | null;
         id?: string | null;
       }[]
@@ -9392,7 +9533,7 @@ export interface BannedVocabulary {
   createdAt?: string | null;
 }
 /**
- * Written by the nightly check. Not edited by hand.
+ * Filled in by the check that will run every night once the site is live. Not edited by hand.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "verification".
@@ -9999,6 +10140,7 @@ export interface FactsSelect<T extends boolean = true> {
   gstPercent?: T;
   idThreshold?: T;
   history?: T;
+  answerTime?: T;
   orderTerms?: T;
   certification?: T;
   hallmark?: T;

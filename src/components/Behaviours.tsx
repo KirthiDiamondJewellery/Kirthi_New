@@ -55,6 +55,8 @@ export function Behaviours() {
           ;(form.elements.namedItem('piece') as HTMLInputElement).value = opener.dataset.context === 'piece' ? ($('[data-piece-id]')?.dataset.pieceId ?? '') : ''
           const out = $('[data-context-out]', d)
           if (out) out.textContent = context ?? ''
+          const ask = opener.dataset.context === 'piece' ? $('[data-ask]')?.dataset.ask : ''
+          d.querySelectorAll<HTMLAnchorElement>('a[data-chat]').forEach((a) => { a.search = ask ? `?text=${encodeURIComponent(ask)}` : '' })
           void stamp(form)
         }
         return show(d)

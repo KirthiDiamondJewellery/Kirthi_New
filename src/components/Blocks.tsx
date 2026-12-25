@@ -2,8 +2,11 @@ import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { JsonLd } from '@/components/JsonLd'
 import { asMedia, Figure, Media } from '@/components/Media'
+import { Places } from '@/components/Places'
 import { hasText, Rich } from '@/components/Rich'
-import { boutiques as allBoutiques, cms, facts, publishedArticles, publishedPieces } from '@/lib/cms'
+import { boutiques as allBoutiques, cms, facts, navigation, publishedArticles, publishedPieces, settings } from '@/lib/cms'
+import { chats, tel } from '@/lib/contact'
+import { dayInWords } from '@/lib/india'
 import { faqPage } from '@/lib/structuredData'
 import { maySpeak } from '@/lib/testimonials'
 
@@ -11,7 +14,6 @@ import { maySpeak } from '@/lib/testimonials'
 type Block = Record<string, any> & { blockType: string; id?: string | null }
 const has = (v: unknown) => (Array.isArray(v) ? v.length > 0 : v !== null && v !== undefined && v !== '')
 const rich = (v: unknown) => (hasText(v) ? <Rich data={v} /> : null)
-const tel = (n: string) => `tel:${n.replace(/[^\d+]/g, '')}`
 
 /** Wraps a block in its section, with its label on the left on wide screens, and its caption and credit. */
 function Section({ b, label, children }: { b: Block; label?: string | null; children: ReactNode }) {
@@ -31,7 +33,7 @@ async function pick<T>(b: Block, key: string, all: () => Promise<T[]>): Promise<
   return (b.mode === 'featured' ? docs.filter((d: any) => d.featured) : docs).slice(0, b.limit ?? 6)
 }
 
-async function render(b: Block): Promise<ReactNode> {
+async function render(b: Block, form?: ReactNode): Promise<ReactNode> {
   switch (b.blockType) {
     case 'hero':
       return (
@@ -135,7 +137,7 @@ async function render(b: Block): Promise<ReactNode> {
     }
     case 'testimonial': {
       const t = b.testimonial && typeof b.testimonial === 'object' ? b.testimonial : null
-      return t && maySpeak(t) ? <Section b={b}><blockquote><p className="quote">{t.text}</p><p className="mono">{t.link ? <a href={t.link}>{t.source}</a> : t.source}</p></blockquote></Section> : null
+      return t && maySpeak(t) ? <Section b={b}><blockquote><p className="quote">{t.text}</p><p className="mono">{t.link ? <a href={t.link}>{t.source}</a> : t.source}{t.date ? `, ${dayInWords(t.date)}` : null}</p></blockquote></Section> : null
     }
     case 'faqGroup': {
       const faqs = ((b.faqs ?? []) as any[]).filter((f) => f && typeof f === 'object' && f._status !== 'draft')
@@ -154,23 +156,13 @@ async function render(b: Block): Promise<ReactNode> {
       if (!shops.length) return null
       return (
         <Section b={b} label={b.blockType === 'map' ? 'Find us' : 'Visit'}>
-          <div className="places" style={{ marginTop: 12 }}>
-            {shops.map((s: any) => (
-              <div className="place" key={s.id}>
-                <h3><Link href={`/${s.slug}`}>{s.name}</Link></h3>
-                <p className="sub">{s.streetAddress}, {s.locality}{s.postalCode ? ` ${s.postalCode}` : ''}</p>
-                {(s.hours ?? []).map((h: any, i: number) => <p className="mono" key={i}>{h.days.length > 1 ? `${h.days[0].slice(0, 3)} to ${h.days[h.days.length - 1].slice(0, 3)}` : h.days[0]}, {h.opens} to {h.closes}</p>)}
-                <a href={tel(s.phone)}>{s.phone}</a>
-                {s.mapUrl || s.directionsUrl ? <p className="map-links">{s.directionsUrl ? <a className="btn" href={s.directionsUrl}>Directions</a> : null}{s.mapUrl ? <a className="btn" href={s.mapUrl}>Open the map</a> : null}</p> : null}
-              </div>
-            ))}
-          </div>
+          <Places shops={shops} />
         </Section>
       )
     }
     case 'callToAction': {
-      const label = b.label || (b.action === 'consultation' ? 'Request a consultation' : b.action === 'whatsapp' ? 'WhatsApp' : b.action === 'call' ? 'Call' : b.action === 'directions' ? 'Directions' : 'Read more')
-      const shops = b.action === 'call' || b.action === 'directions' ? await allBoutiques() : []
+      const [shops, s, nav] = await Promise.all([allBoutiques(), settings(), navigation()])
+      const label = b.label || (b.action === 'consultation' ? nav.primaryActionLabel || 'Request a consultation' : 'Read more')
       return (
         <Section b={b}>
           <div className="empty cta">
@@ -179,6 +171,7 @@ async function render(b: Block): Promise<ReactNode> {
             <p className="actions">
               {b.action === 'consultation' ? <a className="btn primary" href="/contact" data-open="enquire" data-context={b.context || 'Consultation request'}>{label}</a> : null}
               {b.action === 'link' && b.link ? <Link className="btn primary" href={b.link}>{label}</Link> : null}
+              {b.action === 'whatsapp' ? chats(shops, s.whatsapp).map((c) => <a key={c.key} className="btn" href={c.href}>{c.label}</a>) : null}
               {b.action === 'call' ? shops.map((s) => <a key={s.id} className="btn" href={tel(s.phone)}>Call {s.locality}</a>) : null}
               {b.action === 'directions' ? shops.filter((s) => s.directionsUrl).map((s) => <a key={s.id} className="btn" href={s.directionsUrl!}>Directions to {s.locality}</a>) : null}
             </p>
@@ -187,7 +180,7 @@ async function render(b: Block): Promise<ReactNode> {
       )
     }
     case 'enquiryForm':
-      return <Section b={b} label={b.heading}>{b.text ? <p className="sub">{b.text}</p> : null}<p className="actions" style={{ marginTop: 14 }}><a className="btn primary" href="/contact" data-open="enquire" data-context={b.context || 'Consultation request'}>Request a consultation</a></p></Section>
+      return <Section b={b} label={b.heading}>{b.text ? <p className="sub">{b.text}</p> : null}{form ?? <p className="actions" style={{ marginTop: 14 }}><a className="btn primary" href="/contact" data-open="enquire" data-context={b.context || 'Consultation request'}>{(await navigation()).primaryActionLabel || 'Request a consultation'}</a></p>}</Section>
     case 'facts': {
       const f = await facts()
       const show = (b.show ?? ['leadTimes', 'pricing']) as string[]
@@ -230,9 +223,12 @@ export function ArticleCard({ article, lead, priority }: { article: any; lead?: 
   )
 }
 
-/** Renders a page's content blocks in order. Hidden blocks, and blocks with nothing in them, leave no trace. */
-export async function Blocks({ blocks }: { blocks: unknown }) {
-  const list = ((blocks ?? []) as Block[]).filter((b) => b && !b.hidden)
-  const out = await Promise.all(list.map(async (b, i) => ({ key: b.id ?? i, node: await render(b) })))
+/** The blocks of a page that are not hidden. */
+export const visible = (blocks: unknown) => ((blocks ?? []) as Block[]).filter((b) => b && !b.hidden)
+
+/** Renders a page's content blocks in order. Hidden blocks, and blocks with nothing in them, leave no trace. With `form`, the first enquiry form stands in the page itself instead of opening from a button. */
+export async function Blocks({ blocks, form }: { blocks: unknown; form?: ReactNode }) {
+  const list = visible(blocks), at = form ? list.findIndex((b) => b.blockType === 'enquiryForm') : -1
+  const out = await Promise.all(list.map(async (b, i) => ({ key: b.id ?? i, node: await render(b, i === at ? form : undefined) })))
   return <>{out.filter((o) => has(o.node)).map((o) => <div key={o.key} style={{ display: 'contents' }}>{o.node}</div>)}</>
 }

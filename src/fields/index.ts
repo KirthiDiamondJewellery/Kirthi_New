@@ -43,7 +43,7 @@ export const slug = (from = 'title', opts: { root?: boolean } = {}): Field[] => 
           if (!req?.payload || !collection) return base
 
           const refusal = (candidate: string) =>
-            opts.root ? reservedProblem(candidate) : ['pieces', 'journal'].includes(collection.slug) && LIST_RESERVED.includes(candidate) ? `The address “${candidate}” is used by the site itself. Choose another.` : null
+            opts.root ? reservedProblem(candidate, collection.slug) : ['pieces', 'journal'].includes(collection.slug) && LIST_RESERVED.includes(candidate) ? `The address “${candidate}” is used by the site itself. Choose another.` : null
           const taken = async (candidate: string) => {
             for (const c of opts.root ? ROOT : [collection.slug as 'pieces'])
               if ((await req.payload.count({ collection: c, where: { and: [{ slug: { equals: candidate } }, ...(c === collection.slug && originalDoc?.id ? [{ id: { not_equals: originalDoc.id } }] : [])] }, req, overrideAccess: true })).totalDocs > 0) return true
@@ -70,15 +70,19 @@ export const seoTab: Tab = {
     { name: 'preview', type: 'ui', admin: { components: { Field: '@/components/admin/SeoPreview#SeoPreview' } } },
     { name: 'title', type: 'text', maxLength: 70, admin: { description: 'Up to about 60 characters.' } },
     { name: 'description', type: 'textarea', maxLength: 200, admin: { description: 'One or two sentences, up to about 155 characters.' } },
-    media('image', 'Sharing image', 'A real photograph. The wordmark is added automatically.'),
+    media('image', 'Sharing image', 'A real photograph, used as it is.'),
     { name: 'canonical', type: 'text', admin: { description: 'Only if this page duplicates another. Normally leave empty.' } },
     { name: 'noindex', type: 'checkbox', label: 'Hide this page from search engines' },
   ],
 }
 
+/** Said beside every box that is kept but has no effect on a page yet. */
+export const NOT_YET = 'Not shown on the site yet.'
+
+export const sortOrder: Field = { name: 'sortOrder', type: 'number', admin: { position: 'sidebar', description: 'Lower numbers come first in the list. Those without a number follow, the newest first.' } }
 export const featured: Field[] = [
-  { name: 'featured', type: 'checkbox', admin: { position: 'sidebar' } },
-  { name: 'sortOrder', type: 'number', admin: { position: 'sidebar', description: 'Lower numbers come first.' } },
+  { name: 'featured', type: 'checkbox', admin: { position: 'sidebar', description: 'For sections that show the featured ones.' } },
+  sortOrder,
 ]
 
 export const consent: Field = {
@@ -91,4 +95,4 @@ export const consent: Field = {
   ],
 }
 
-export const lastReviewed: Field = { name: 'lastReviewed', type: 'date', admin: { position: 'sidebar', description: 'Shown publicly. Update it whenever the wording is checked.' } }
+export const lastReviewed: Field = { name: 'lastReviewed', type: 'date', admin: { position: 'sidebar', description: 'Shown on policies. Update it whenever the wording is checked.' } }

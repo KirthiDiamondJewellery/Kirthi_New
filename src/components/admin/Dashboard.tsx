@@ -94,7 +94,7 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
           <h3>Last check of the site</h3>
           {verification.checkedAt
             ? <p>{when(verification.checkedAt)}: {verification.failed ? `${verification.failed} check${verification.failed === 1 ? '' : 's'} failed` : 'nothing failed'}, {verification.passed ?? 0} passed{verification.waiting ? `, ${verification.waiting} waiting` : ''}.</p>
-            : <p>No check has been recorded yet. The nightly check starts at launch.</p>}
+            : <p>No check has been recorded yet.</p>}
           {verification.reportUrl ? <a className="kd-more" href={verification.reportUrl}>Open the report</a> : null}
         </section>
       </div>

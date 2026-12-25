@@ -5,7 +5,9 @@ import { Blocks, PieceTile } from '@/components/Blocks'
 import { JsonLd } from '@/components/JsonLd'
 import { asMedia, Media } from '@/components/Media'
 import { hasText, Rich } from '@/components/Rich'
-import { bySlug, facts, goldRate, siteInfo } from '@/lib/cms'
+import { boutiques, bySlug, facts, goldRate, settings, shopTitle, siteInfo } from '@/lib/cms'
+import { askAbout, atTheBoutiques, chats } from '@/lib/contact'
+import { dayInWords } from '@/lib/india'
 import { ratesToday } from '@/lib/goldRate'
 import { inr, priceOf } from '@/lib/pricing'
 import { pageMeta } from '@/lib/meta'
@@ -22,8 +24,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
   const piece = await bySlug('pieces', slug)
   if (!piece) return {}
+  const [s, shops] = await Promise.all([settings(), boutiques()])
   const first = (piece.images ?? []).map((i) => asMedia(i.image)).find((m) => m?.url)
-  return pageMeta(`/shop/${slug}`, { title: piece.name, description: piece.shortDescription || `${piece.name}${piece.category ? `, ${piece.category.toLowerCase()}` : ''}, from Kirthi Diamond Jewellery. Enquire at the Kochi or Calicut boutique.`, image: first ? { url: first.url!, alt: first.alt ?? piece.name } : undefined, type: 'product' }, piece.seo)
+  return pageMeta(`/shop/${slug}`, { title: piece.name, description: piece.shortDescription || `${piece.name}${piece.category ? `, ${piece.category.toLowerCase()}` : ''}, from ${s.name}.${shops.length ? ` Enquire ${atTheBoutiques(shops)}.` : ''}`, image: first ? { url: first.url!, alt: first.alt ?? piece.name } : undefined, type: 'product' }, piece.seo)
 }
 
 /**
@@ -32,7 +35,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  */
 export default async function PiecePage({ params }: Props) {
   const { slug } = await params
-  const [piece, site, rate, f] = await Promise.all([bySlug('pieces', slug), siteInfo(), goldRate(), facts()])
+  const [piece, site, rate, f, s, shops, shop] = await Promise.all([bySlug('pieces', slug), siteInfo(), goldRate(), facts(), settings(), boutiques(), shopTitle()])
   if (!piece) notFound()
   const path = `/shop/${slug}`
   const images = (piece.images ?? []).filter((i) => asMedia(i.image))
@@ -52,18 +55,21 @@ export default async function PiecePage({ params }: Props) {
   const total = fixed ?? worked?.total ?? null
   const showPrice = total !== null && piece.availability !== 'sold'
   const onRequest = !showPrice && piece.availability !== 'sold' && (piece.goldWeight ?? 0) > 0
-  const buyable = showPrice && piece.sellingMode !== 'enquire'
-  const rateDay = rate.rateDate ? new Date(rate.rateDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : null
+  // Nothing can be paid for on the site yet, so the page speaks only of asking, and its data says that a piece is sold in the boutiques.
+  const priced = showPrice && piece.sellingMode !== 'enquire'
+  const rateDay = rate.rateDate ? dayInWords(rate.rateDate) : null
   const cells: [string, string | null | undefined, boolean?][] = [
     ['Metal', [piece.metal, piece.purity].filter(Boolean).join(', ')], ['Hallmark', piece.hallmark], ['Weight', weight], ['Size', [piece.dimensions, piece.sizes].filter(Boolean).join('. ')],
     ['Availability', availability], ['Lead time', piece.leadTime], ['Made to order', piece.customisable, true], ['Care', piece.care, true],
   ]
   const bench = cells.filter(([, v]) => v)
+  // What a chat about this piece begins with, here and in the enquiry sheet.
+  const ask = askAbout(piece.name, site.url + path)
   const absolute = images.map((i) => absoluteUrl(site.url, asMedia(i.image)!.url!))
 
   return (
-    <article data-kind="piece" data-piece-name={piece.name} data-piece-id={piece.id}>
-      <nav className="wrap crumbs" aria-label="Breadcrumb"><Link className="back mono" href="/shop"><span aria-hidden="true">&larr;</span> The Boutique</Link>{collection ? <span className="back mono">{collection.name}</span> : null}</nav>
+    <article data-kind="piece" data-piece-name={piece.name} data-piece-id={piece.id} data-ask={ask}>
+      <nav className="wrap crumbs" aria-label="Breadcrumb"><Link className="back mono" href="/shop"><span aria-hidden="true">&larr;</span> {shop}</Link>{collection ? <span className="back mono">{collection.name}</span> : null}</nav>
       <div className={images.length || film ? 'piece-top' : undefined}>
         {images.length || film ? (
           <div className="gallery wrap">
@@ -95,16 +101,16 @@ export default async function PiecePage({ params }: Props) {
             </div>
           ) : onRequest ? <p className="price" style={{ marginTop: 18 }}>Price on request</p> : null}
           <p className="actions" style={{ marginTop: 18 }}>
-            <a className="btn primary" href="/contact" data-open="enquire" data-context="piece">{piece.availability === 'sold' ? 'Ask for one like it' : buyable ? 'Buy or enquire' : 'Enquire about this piece'}</a>
+            <a className="btn primary" href={`/contact?piece=${piece.id}`} rel="nofollow" data-open="enquire" data-context="piece">{piece.availability === 'sold' ? 'Ask for one like it' : 'Enquire about this piece'}</a>
+            {chats(shops, s.whatsapp, ask).map((c) => <a key={c.key} className="btn" href={c.href}>{c.label}</a>)}
           </p>
-          {buyable && f.orderTerms ? <p className="note" style={{ marginTop: 10 }}>{f.orderTerms}</p> : null}
           <Rich data={piece.description} style={{ marginTop: 22 }} />
         </section>
       </div>
 
       {bench.length > 1 || stones.length ? (
         <section className="wrap" style={{ paddingTop: 0 }}>
-          <h2 className="sec">Bench card</h2>
+          <h2 className="sec">The details</h2>
           <dl className="bench">{bench.map(([k, v, wide]) => <div key={k} className={wide ? 'wide' : undefined}><dt className="mono">{k}</dt><dd>{v}</dd></div>)}</dl>
           {stones.length ? (
             <ul className="stones" style={{ marginTop: 18 }}>
@@ -124,7 +130,7 @@ export default async function PiecePage({ params }: Props) {
         <section className="wrap" style={{ paddingTop: 0 }}>
           <h2 className="sec">Certificate</h2>
           <h3>{[piece.certificateLab ? `${piece.certificateLab} report` : 'Report', piece.certificateNumber].filter(Boolean).join(' ')}</h3>
-          <p className="sub" style={{ fontSize: 15, marginTop: 4 }}>The grading report belongs to this piece and is shown to you at the boutique before you decide.</p>
+          {f.certification ? <p className="sub" style={{ fontSize: 15, marginTop: 4 }}>{f.certification}</p> : null}
         </section>
       ) : null}
 
@@ -149,8 +155,8 @@ export default async function PiecePage({ params }: Props) {
 
       <JsonLd data={[
         product(site, { name: piece.name, path, description: piece.shortDescription ?? undefined, images: absolute, sku: piece.reference ?? undefined, material: [piece.metal, piece.purity].filter(Boolean).join(' ') || undefined,
-          price: buyable ? total : null, currency: 'INR', availability: piece.availability === 'sold' ? 'OutOfStock' : piece.availability === 'made-to-order' ? 'MadeToOrder' : 'InStock' }),
-        breadcrumbList(site, [{ name: 'Home', path: '/' }, { name: 'The Boutique', path: '/shop' }, { name: piece.name, path }]),
+          price: priced ? total : null, currency: 'INR', availability: 'InStoreOnly' }),
+        breadcrumbList(site, [{ name: 'Home', path: '/' }, { name: shop, path: '/shop' }, { name: piece.name, path }]),
       ]} />
     </article>
   )

@@ -71,10 +71,12 @@ describe('the address of a page', () => {
   })
   it('never stops someone who is still typing a title that begins with an address of the site', async () => {
     let p = await payload.create({ collection: 'pages', data: { _status: 'draft' } as never, draft: true })
-    p = await payload.update({ collection: 'pages', id: p.id, data: { title: 'Shop', slug: p.slug, _status: 'draft' } as never, draft: true })
-    expect(p.slug).toBe('shop-2')
-    p = await payload.update({ collection: 'pages', id: p.id, data: { title: 'Shop with us', slug: p.slug, _status: 'draft' } as never, draft: true })
-    expect(p.slug).toBe('shop-with-us')
+    const type = async (title: string) => (p = await payload.update({ collection: 'pages', id: p.id, data: { title, slug: p.slug, _status: 'draft' } as never, draft: true })).slug
+    expect(await type('Preview')).toBe('preview-2')
+    expect(await type('Preview of the spring')).toBe('preview-of-the-spring')
+    // The three pages whose words are written in the admin: an entry of that name holds them, for as long as the title is no more than that.
+    expect(await type('Shop')).toBe('shop')
+    expect(await type('Shop with us')).toBe('shop-with-us')
   })
   it('is cut between words when a title is long, and kept whole when it was typed by hand', async () => {
     const long = 'How to read a diamond report from two laboratories without a teacher and choose the stone that suits you'

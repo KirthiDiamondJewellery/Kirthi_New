@@ -1,9 +1,11 @@
 import Image from 'next/image'
 import Link from 'next/link'
-import { EnquiryForm } from '@/components/EnquiryForm'
+import { Afterwards, EnquiryForm } from '@/components/EnquiryForm'
 import { boutiques, isLive, navigation, settings } from '@/lib/cms'
+import { chats, tel } from '@/lib/contact'
 
-const tel = (n: string) => `tel:${n.replace(/[^\d+]/g, '')}`
+/** What the button that leads to the house is called, everywhere. */
+const STANDARD_ACTION = 'Request a consultation'
 const live = async <T extends { link: string }>(items: T[] | null | undefined) => (await Promise.all((items ?? []).map(async (m) => ((await isLive(m.link)) ? m : null)))).filter((m): m is Awaited<T> => m !== null)
 
 /** Everything that frames a page: header, menu, the action dock, the enquiry sheet, the image viewer and the footer. */
@@ -23,7 +25,7 @@ export async function Header() {
 export async function Menu() {
   const [s, nav, shops] = await Promise.all([settings(), navigation(), boutiques()])
   const menu = await live(nav.menu)
-  const action = nav.primaryActionLabel || 'Request a consultation'
+  const action = nav.primaryActionLabel || STANDARD_ACTION
   return (
     <>
       <dialog className="menu" id="menu" aria-label="Menu">
@@ -60,38 +62,36 @@ export async function Menu() {
 
 export async function Dock() {
   const nav = await navigation()
-  const action = nav.primaryActionLabel || 'Request a consultation'
+  const action = nav.primaryActionLabel || STANDARD_ACTION
   return (
     <nav className="bar dock" aria-label="Actions">
       <a className="btn" href="/contact" data-only="piece" data-open="enquire" data-context="piece">Enquire</a>
-      <a className="btn primary" href="/contact" data-open="enquire" data-context="Consultation request"><span className="long">{action}</span><span className="short">Consultation</span></a>
+      <a className="btn primary" href="/contact" data-open="enquire" data-context="Consultation request"><span className="long">{action}</span><span className="short">{action === STANDARD_ACTION ? 'Consultation' : action}</span></a>
     </nav>
   )
 }
 
 export async function Sheet() {
-  const [s, shops] = await Promise.all([settings(), boutiques()])
-  const wa = (n?: string | null) => n?.replace(/[^\d]/g, '') || null
-  const own = shops.filter((b) => wa(b.whatsapp))
-  const whatsapp = own.length ? null : wa(s.whatsapp)
+  const [s, nav, shops] = await Promise.all([settings(), navigation(), boutiques()])
+  const chat = chats(shops, s.whatsapp)
   return (
     <dialog className="sheet" id="enquire" aria-labelledby="enquire-title">
       <div className="panel">
         <button className="sheet-grip" data-close aria-label="Close. Drag down or press to dismiss" />
         <div className="sheet-body">
           <p className="sheet-kicker" data-context-out />
-          <h2 id="enquire-title">Request a consultation</h2>
+          <h2 id="enquire-title">{nav.primaryActionLabel || STANDARD_ACTION}</h2>
           <EnquiryForm page="/" context="Consultation request" inSheet />
           <p className="sheet-note" data-errors role="alert" />
           <div className="sent" role="status" tabIndex={-1}>
             <h3>Your request has reached us.</h3>
-            <p>The boutique will reply during opening hours.</p>
+            <Afterwards />
             <button className="btn" data-close>Close</button>
           </div>
-          {(whatsapp || own.length > 0 || shops.length > 0) && (
+          {(chat.length > 0 || shops.length > 0) && (
             <div className="sheet-alt">
-              {whatsapp ? <a className="btn" href={`https://wa.me/${whatsapp}`}>WhatsApp</a> : null}
-              {own.map((b) => <a key={'w' + b.id} className="btn" href={`https://wa.me/${wa(b.whatsapp)}`}>WhatsApp {b.locality}</a>)}
+              {/* Opened for a piece, the chat begins with its name and its page (Behaviours.tsx). */}
+              {chat.map((c) => <a key={c.key} className="btn" data-chat href={c.href}>{c.label}</a>)}
               {shops.map((b) => <a key={b.id} className="btn" href={tel(b.phone)}>Call {b.locality}</a>)}
             </div>
           )}
@@ -117,7 +117,7 @@ export async function BackHome() {
   const nav = await navigation()
   return (
     <Link className="back-home" href="/">
-      <span><b>{nav.backHomeLabel || 'Back to the necklace'}</b><span>Choose another part of the house.</span></span>
+      <span><b>{nav.backHomeLabel || 'Back to the home page'}</b><span>Choose another part of the house.</span></span>
     </Link>
   )
 }

@@ -16,6 +16,10 @@ export const TYPED_MAX = 200
 /** Addresses the site itself answers. A page, policy or boutique cannot take one. */
 const RESERVED = ['gold-rate', 'housekeeping', 'site-index', 'page-not-found', 'page-removed', 'health', 'shop', 'journal', 'admin', 'api', 'media', 'contact', 'preview', 'enquire', '_next', 'sitemap.xml', 'robots.txt', 'llms.txt', 'share.png', 'indexnow.txt', 'favicon.ico', 'icon.png', 'apple-icon.png', 'manifest.webmanifest']
 
+/** Pages the site makes itself whose words can be written in the admin: an entry in Pages with exactly this address holds them. */
+export const FRAMES = ['shop', 'journal', 'contact'] as const
+export const isFrame = (slug?: string | null) => (FRAMES as readonly string[]).includes(slug ?? '')
+
 /** A page address that may contain slashes: each part tidied, empty parts dropped. */
 export const rootSlug = (input: string, max?: number) => input.split('/').map((part) => slugify(part, max)).filter(Boolean).join('/')
 
@@ -34,7 +38,8 @@ export const madeFrom = (slug: string, fromTitle: string, kind: string) =>
 /** A piece or article cannot be called "page" or "collections": those addresses hold the numbered pages and the collections. */
 export const LIST_RESERVED = ['page', 'collections', 'feed.xml']
 
-export function reservedProblem(slug: string): string | null {
+export function reservedProblem(slug: string, collection?: string): string | null {
+  if (collection === 'pages' && isFrame(slug)) return null
   return RESERVED.includes(slug.split('/')[0]) ? `The address /${slug} is already used by the site itself. Choose another.` : null
 }
 

@@ -14,3 +14,5 @@ export function safeCanonical(site: string, value?: string | null): string | nul
 // eslint-disable-next-line no-control-regex
 export const oneLine = (s?: string | null) => (s ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim()
 export const clip = (s: string, max: number) => (s.length > max ? s.slice(0, max - 1).trimEnd() + '…' : s)
+/** "Kochi and Calicut", "gold, diamonds and rubies". */
+export const andList = (parts: string[]) => (parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : (parts[0] ?? ''))
