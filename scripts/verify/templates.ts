@@ -20,15 +20,15 @@ async function testPhoto(hue: number) {
 
 /** Pictures below the fold load lazily. Walk the page so every one is asked for, wait until each has arrived, and return to the top:
  *  a screenshot then shows the same thing on every run, not whichever pictures happened to be in time. */
-async function settle(page: Page) {
+export async function settle(page: Page) {
+  // No named function in here: the runner would wrap it in a helper that does not exist in the page.
   await page.evaluate(async () => {
     for (let y = 0; y < document.documentElement.scrollHeight; y += innerHeight) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)) }
-    // A picture inside a closed menu is never asked for, so neither wait may go on for ever.
-    const soon = (p: Promise<unknown>) => Promise.race([p.catch(() => {}), new Promise((r) => setTimeout(r, 4000))])
+    // A picture inside a closed menu is never asked for, so only those on show are waited for, and none for ever.
     const shown = [...document.images].filter((i) => i.getClientRects().length)
-    await Promise.all(shown.map((i) => (i.complete ? null : soon(new Promise((r) => { i.onload = i.onerror = r })))))
+    await Promise.all(shown.map((i) => Promise.race([i.complete ? null : new Promise((r) => { i.onload = i.onerror = r }), new Promise((r) => setTimeout(r, 4000))])))
     // Arrived is not yet drawn: until a picture is decoded the page shows its blurred stand-in.
-    await Promise.all(shown.map((i) => soon(i.decode())))
+    await Promise.all(shown.map((i) => Promise.race([i.decode().catch(() => {}), new Promise((r) => setTimeout(r, 4000))])))
     scrollTo(0, 0)
   })
   await page.waitForTimeout(250)
