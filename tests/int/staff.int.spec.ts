@@ -529,6 +529,18 @@ describe('what was deleted', () => {
     const typed = await ask('POST', '/pieces', 'editor', { name: 'Third', slug: 'old-wording', _status: 'draft' })
     expect([typed.status, typed.says]).toEqual([400, expect.stringMatching(/trash/)])
   })
+  it('goes into the trash as well when a page of another list has the same address, and comes back only with one of its own', async () => {
+    // Two such entries can only be from a time before the lists were compared with one another.
+    const [page, policy] = [await payload.create({ collection: 'pages', data: { title: 'House rules', _status: 'published' } as never }), await payload.create({ collection: 'policies', data: { title: 'Rules', body: text(words('As they are.')), _status: 'published' } as never })]
+    const same = { slug: page.slug, publishedSlug: page.slug }
+    await payload.db.updateOne({ collection: 'policies', id: policy.id, data: same as never })
+    for (const v of (await payload.findVersions({ collection: 'policies', where: { parent: { equals: policy.id } }, depth: 0 })).docs) await payload.db.updateVersion({ collection: 'policies', id: v.id, versionData: { ...v, version: { ...v.version, ...same } } as never })
+    expect((await ask('PATCH', `/policies/${policy.id}`, 'editor', trash)).status).toBe(200)
+    expect((await payload.findByID({ collection: 'policies', id: policy.id, trash: true })).slug).toBe(page.slug)
+    const back = await ask('PATCH', `/policies/${policy.id}?trash=true`, 'editor', { deletedAt: null, _status: 'published' })
+    expect([back.status, back.says]).toEqual([400, expect.stringMatching(/already in use/)])
+    expect((await ask('PATCH', `/policies/${policy.id}?trash=true`, 'editor', { deletedAt: null, slug: 'rules-of-old', _status: 'published' })).status).toBe(200)
+  })
   it('an author or a testimonial that a page needs cannot be deleted, and the page is named', async () => {
     const author = await payload.create({ collection: 'authors', data: { name: 'Needed', credentials: 'Writer' } })
     const article = await payload.create({ collection: 'journal', data: { title: 'Signed article', summary: 'S.', directAnswer: 'A.', author: author.id, _status: 'published' } as never })
