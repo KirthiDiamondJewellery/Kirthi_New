@@ -26,7 +26,8 @@ export async function outageCheck(base: string, database: string, sql: (statemen
       await page.screenshot({ path: 'verify-report/screens/outage.png' })
       // "Try again" has to work once the database is back, without loading the page by hand.
       await sql(`ALTER DATABASE ${database} WITH ALLOW_CONNECTIONS true`)
-      const back = await until(async () => (await get('/health')).status === 200, 30_000, 2000)
+      // That a request was lost /health goes on saying for an hour.
+      const back = await until(async () => /"database":"ok"/.test((await get('/health')).text), 30_000, 2000)
       if (!back) fail('The site did not come back within half a minute after the database did')
       await page.getByRole('button', { name: 'Try again' }).click()
       await page.waitForFunction(() => !/could not be shown/i.test(document.querySelector('h1')?.textContent ?? ''), undefined, { timeout: 10_000 }).catch(() => fail('“Try again” still shows the fault after the database is back'))

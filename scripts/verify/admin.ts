@@ -154,7 +154,7 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
     if (del.ok) fail('An image in use on a published piece was deleted')
     const usage = await call('GET', `/api/media/${mediaId}/usage`)
     if (!usage.body.used?.some((u: { area: string }) => u.area === 'pieces')) fail('The usage view does not list the piece that shows the image')
-    if ((await fetch(base + `/api/media/${mediaId}/usage`)).status !== 401) fail('The usage view answers people who are not signed in')
+    if (![401, 403].includes((await fetch(base + `/api/media/${mediaId}/usage`)).status)) fail('The usage view answers people who are not signed in')
 
     // 7. Draft and preview: a draft change is seen only in preview, and only by someone signed in.
     await call('PATCH', `/api/pieces/${id}?draft=true`, { name: 'Journey piece, draft wording', _status: 'draft' })
@@ -166,6 +166,22 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
     await page.locator('.previewbar a').click()
     await page.waitForLoadState('load')
     if ((await page.locator('h1').innerText()).includes('draft wording')) fail('Leaving preview still shows the draft')
+    // The same for a piece that was never published, which visitors are told is not there. It is shown once, and not loaded again and again.
+    const unborn = await call('POST', '/api/pieces?draft=true', { name: 'Journey piece, never published', slug: 'journey-never-published', _status: 'draft' }), nowhere = '/shop/journey-never-published'
+    let loads = 0
+    const loaded = () => { loads++ }
+    page.on('load', loaded)
+    await page.goto(base + '/preview?path=' + nowhere)
+    if (!(await page.locator('h1').innerText()).includes('never published')) fail('Preview does not show a piece that was never published')
+    await page.waitForTimeout(3000)
+    page.off('load', loaded)
+    if (loads > 2) fail(`The preview of a piece that was never published was loaded ${loads} times in three seconds`)
+    const others = (await ctx.cookies()).filter((c) => c.name !== 'payload-token').map((c) => `${c.name}=${c.value}`).join('; ')
+    if (!others.includes('kirthi-preview') || (await fetch(base + nowhere, { headers: { cookie: others } })).status !== 404) fail('Whoever has the cookies of the preview, and is not signed in, sees a piece that was never published')
+    await page.locator('.previewbar a').click()
+    await page.waitForLoadState('load')
+    if (await page.locator('.previewbar').isVisible()) fail('The preview of a piece that was never published cannot be left')
+    await call('DELETE', `/api/pieces/${unborn.body.doc?.id}`)
 
     // 8. Restore the first version, then unpublish.
     await page.goto(base + '/admin')
@@ -211,7 +227,7 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
     await call('DELETE', `/api/media/${mediaId}`)
     if (errors.length) fail('Script errors in the admin or site: ' + errors.slice(0, 3).join(' | '))
     await browser.close()
-    note('Driven through the screens: the public form, sign-in, the dashboard, the piece edit screen at desktop and phone width, preview and leaving it.')
+    note('Driven through the screens: the public form, sign-in, the dashboard, the piece edit screen at desktop and phone width, preview and leaving it, also of a piece that was never published.')
     note('Driven through the same API the screens use: upload, blocked publish, publish, usage and delete guard, drafts, version restore, unpublish.')
     note('A bridal story: refused without consent, published with it, and taken off the site with its photograph by the button for a client who no longer agrees, on a phone.')
     note('Not covered yet: bulk upload, film upload and transcoding, building an article with inline media, and scheduled publishing.')

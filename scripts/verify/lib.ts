@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from 'node:child_process'
+import { execFile, spawn, spawnSync } from 'node:child_process'
 import { chromium } from '@playwright/test'
 
 export type Status = 'pass' | 'fail' | 'waiting' | 'skipped'
@@ -75,6 +75,12 @@ export function run(cmd: string, args: string[], env: Record<string, string> = {
   const late = p.status === 124 || p.status === 137 || (p.error as { code?: string } | undefined)?.code === 'ETIMEDOUT'
   return { ok: p.status === 0, out: ((p.stdout ?? '') + (p.stderr ?? '')).trim() + (late ? `\n${cmd} ${args.join(' ')} was stopped: it had not finished after ${minutes} minutes.` : '') }
 }
+/** The same for a command that speaks to this very program, where the stand-in for the storage lies: meanwhile it has to be able to answer. */
+export const runBeside = (cmd: string, args: string[], env: Record<string, string> = {}, minutes = 12) => new Promise<ReturnType<typeof run>>((done) => {
+  const [first, ...rest] = [...(stopper ? ['timeout', '-k', '10', `${minutes * 60}`] : []), cmd, ...args]
+  execFile(first, rest, { env: { ...process.env, ...env }, maxBuffer: 64 * 1024 * 1024, timeout: (minutes + 1) * 60_000, killSignal: 'SIGKILL' }, (e, stdout, stderr) =>
+    done({ ok: !e, out: (stdout + stderr).trim() + (e?.code === 124 || e?.killed ? `\n${cmd} ${args.join(' ')} was stopped: it had not finished after ${minutes} minutes.` : '') }))
+})
 export const tail = (s: string, n = 25) => s.split('\n').slice(-n).join('\n')
 
 export async function startServer(port: number, env: Record<string, string>) {

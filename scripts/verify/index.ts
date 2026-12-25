@@ -1,5 +1,6 @@
 /**
- * verify: one command that checks everything and writes verify-report/index.html and report.json.
+ * verify: one command that runs all the checks and writes verify-report/index.html and report.json.
+ * Not covered: many files uploaded at once, an article with pictures in its text built through the screens, and publishing at a set time.
  *
  *   pnpm verify                      build on a throwaway database, start the app, check it, clean up
  *   pnpm verify --url https://…      check a deployed candidate or production (no build, no test data)
@@ -14,10 +15,11 @@ import path from 'node:path'
 import pg from 'pg'
 import { addressChecks } from './addresses'
 import { adminJourneys } from './admin'
-import { check, NEEDED, plan, results, run, startServer, tail } from './lib'
+import { check, NEEDED, plan, results, run, runBeside, startServer, tail } from './lib'
 import { plantedFaults } from './planted'
 import { outageCheck } from './outage'
 import { writeReport } from './report'
+import { silenceCheck } from './silence'
 import { siteChecks } from './site'
 import { storageStandIn } from '../../tests/storageStandIn'
 import { storyChecks, templateChecks } from './templates'
@@ -33,7 +35,7 @@ const started = new Date()
 const PORT = 3210
 const adminDb = process.env.VERIFY_ADMIN_DATABASE_URL || 'postgres://postgres:postgres@127.0.0.1:5432/postgres'
 const dbName = `kirthi_verify_${Date.now()}`
-const dbUrl = adminDb.replace(/\/[^/]*$/, '/' + dbName)
+const dbUrl = adminDb.replace(/\/[^/]*$/, '/' + dbName), copyName = dbName + '_copy'
 const local = `http://localhost:${PORT}`
 const env = { DATABASE_URL: dbUrl, TEST_DATABASE_URL: dbUrl, PAYLOAD_SECRET: 'verify-' + dbName, NEXT_PUBLIC_SITE_URL: local, INTERNAL_ORIGIN: local, NODE_ENV: 'production',
   // Whatever this machine has: a check never writes to the real storage, sends a real mail or tells Bing of a test page.
@@ -55,7 +57,7 @@ const sql = async (statement: string) => { await ask(adminDb, statement) }
 let server: Awaited<ReturnType<typeof startServer>> | null = null
 /** Stands in for the host's storage, so that photographs, films and papers go the way they will go on the host. */
 let store: Awaited<ReturnType<typeof storageStandIn>> | null = null
-const cleanUp = async () => { server?.stop(); await store?.close(); fs.rmSync(env.FILES_DIR, { recursive: true, force: true }); if (!remote) await sql(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`).catch(() => {}) }
+const cleanUp = async () => { server?.stop(); await store?.close(); fs.rmSync(env.FILES_DIR, { recursive: true, force: true }); if (!remote) for (const name of [copyName, dbName]) await sql(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`).catch(() => {}) }
 // Stopped by hand or by GitHub's own limit: nothing is left running, and the report keeps what was found.
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => { void cleanUp().then(() => process.exit(130)) })
 
@@ -103,32 +105,45 @@ async function main() {
         note('Asked twice: once with the pictures in a folder, once with them in storage.')
       })
       const built = await check('build', 'Database migration and production build', async ({ fail, note }) => {
+        // The live site leaves a mark in its storage too, so the stand-in is there before the first deployment.
+        store = await storageStandIn(PORT + 1)
+        Object.assign(env, store.env, { BLOB_READ_WRITE_TOKEN: secrets.BLOB_READ_WRITE_TOKEN })
         // The same steps as on the host, and first the mistakes that must stop before anything is changed.
         const settings = { ...env, ...secrets, NEXT_PUBLIC_SITE_URL: 'https://house.test' }
-        const deploy = (stage: string, more: Record<string, string> = {}) => run('pnpm', ['exec', 'tsx', 'scripts/deploy-database.ts'], { ...settings, VERCEL_ENV: stage, NEW_DATABASE: '', ...more })
-        const bare = deploy('production', { NEXT_PUBLIC_SITE_URL: '', CRON_SECRET: '', BLOB_READ_WRITE_TOKEN: '' })
+        const deploy = (stage: string, more: Record<string, string> = {}) => runBeside('pnpm', ['exec', 'tsx', 'scripts/deploy-database.ts'], { ...settings, VERCEL_ENV: stage, NEW_DATABASE: '', ...more })
+        const bare = await deploy('production', { NEXT_PUBLIC_SITE_URL: '', CRON_SECRET: '', BLOB_READ_WRITE_TOKEN: '' })
         if (bare.ok || !['NEXT_PUBLIC_SITE_URL', 'CRON_SECRET', 'BLOB_READ_WRITE_TOKEN'].every((n) => bare.out.includes(n))) fail('A deployment without the settings it needs does not stop and name them: ' + tail(bare.out, 6))
-        if (deploy('production').ok) fail('The live site would start over in an empty database without asking')
-        const m = deploy('production', { NEW_DATABASE: 'yes' }); if (!m.ok) return fail(tail(m.out))
-        const again = deploy('production'); if (!again.ok) fail('The next deployment of the live site is refused: ' + tail(again.out, 5))
-        if (deploy('preview').ok) fail('A preview may change the live database')
+        if ((await deploy('production')).ok) fail('The live site would start over in an empty database without asking')
+        const m = await deploy('production', { NEW_DATABASE: 'yes' }); if (!m.ok) return fail(tail(m.out))
+        const again = await deploy('production'); if (!again.ok) fail('The next deployment of the live site is refused: ' + tail(again.out, 5))
+        if ((await deploy('preview')).ok) fail('A preview may change the live database')
+        const laptop = run('pnpm', ['payload', 'migrate'], env)
+        if (laptop.ok || !laptop.out.includes('This is the live database')) fail('A laptop with the live address may change the live tables: ' + tail(laptop.out, 6))
+        // A copy of it for a preview: refused while it holds anybody, cleaned by one command, and never with the storage of the live site.
+        const at = { DATABASE_URL: dbUrl.replace(dbName, copyName), BLOB_READ_WRITE_TOKEN: '' }
+        await sql(`CREATE DATABASE ${copyName} TEMPLATE ${dbName}`)
+        if ((await deploy('preview', at)).ok) fail('A preview may use a copy of the live database that has not been cleaned')
+        const clean = run('pnpm', ['-s', 'clean:copy'], { ...settings, COPY_DATABASE_URL: at.DATABASE_URL }); if (!clean.ok) fail('A copy cannot be cleaned: ' + tail(clean.out, 6))
+        const trial = await deploy('preview', at); if (!trial.ok) fail('A preview with a clean copy is refused: ' + tail(trial.out, 6))
+        const shared = await deploy('preview', { DATABASE_URL: at.DATABASE_URL }); if (shared.ok || !shared.out.includes('This is the file store of the live site')) fail('A preview may use the storage of the live site: ' + tail(shared.out, 6))
+        await sql(`DROP DATABASE ${copyName} WITH (FORCE)`)
         // Tables that cannot be made: the last step is asked for a second time, and finds its own tables in the way.
         const shape = async () => (await ask(dbUrl, `SELECT md5(string_agg(table_name || '.' || column_name || ' ' || data_type, ',' ORDER BY table_name, column_name)) AS shape FROM information_schema.columns WHERE table_schema = 'public'`))[0].shape
         const before = await shape(), last = '(SELECT max(id) FROM payload_migrations)'
         await ask(dbUrl, `UPDATE payload_migrations SET name = name || ' (put aside)' WHERE id = ${last}`)
-        const broken = deploy('production')
-        if (broken.ok || !/stays as it is/.test(broken.out)) fail('A deployment whose tables cannot be made goes on: ' + tail(broken.out, 6))
+        const broken = await deploy('production')
+        if (broken.ok || !/already exists[^]*stays as it is/.test(broken.out)) fail('A deployment whose tables cannot be made goes on, or does not say why it stopped: ' + tail(broken.out, 6))
         if ((await shape()) !== before) fail('A deployment that failed has changed the tables')
         await ask(dbUrl, `UPDATE payload_migrations SET name = replace(name, ' (put aside)', '')`)
-        const cured = deploy('production'); if (!cured.ok) fail('After a deployment that failed, the next one is refused: ' + tail(cured.out, 6))
+        const cured = await deploy('production'); if (!cured.ok) fail('After a deployment that failed, the next one is refused: ' + tail(cured.out, 6))
         // The way back: the newest step is undone and taken again, and the tables are as they were.
         await ask(dbUrl, `UPDATE payload_migrations SET batch = 1000 WHERE id = ${last}`)
-        const undone = run('pnpm', ['payload', 'migrate:down'], env)
+        const undone = run('pnpm', ['payload', 'migrate:down'], { ...env, VERCEL_ENV: 'production' })
         if (!undone.ok || (await shape()) === before) fail('The newest migration cannot be undone: ' + tail(undone.out, 8))
-        const redone = deploy('production'); if (!redone.ok || (await shape()) !== before) fail('After the newest migration was undone, taking it again does not make the same tables: ' + tail(redone.out, 6))
-        note('Rehearsed: missing settings, an empty database, a second deployment, a preview with the live address, tables that cannot be made, and the newest migration undone and taken again. Each mistake stopped before it changed anything, and the next right one went through.')
-        store = await storageStandIn(PORT + 1)
-        Object.assign(env, store.env, { BLOB_READ_WRITE_TOKEN: secrets.BLOB_READ_WRITE_TOKEN })
+        const redone = await deploy('production'); if (!redone.ok || (await shape()) !== before) fail('After the newest migration was undone, taking it again does not make the same tables: ' + tail(redone.out, 6))
+        note('Rehearsed: missing settings, an empty database, a second deployment, a preview and a laptop with the live address, a copy for a preview before and after it was cleaned, a preview with the live storage, tables that cannot be made, and the newest migration undone and taken again. Each mistake stopped before it changed anything, and the next right one went through.')
+        // From here on it is the database of a site on a developer's machine: neither the server nor the command for a link says that it is the live one.
+        await ask(dbUrl, 'COMMENT ON TABLE payload_migrations IS NULL')
         const b = run('pnpm', ['run', 'build'], { ...env, ...secrets }); if (!b.ok) return fail(tail(b.out, 40))
         note(tail(b.out, 22))
       })
@@ -155,6 +170,7 @@ async function main() {
     await addressChecks(base, remote ? undefined : admin, env)
     if (!remote) await adminJourneys(base, admin, 'verify-report/screens', store?.files)
     if (!remote) await outageCheck(base, dbName, sql, env)
+    if (!remote) await silenceCheck(base, admin, dbName, sql, env, () => server!.log())
 
     for (const [id, title, why] of [
       ['visual', 'Visual regression: baselines for the templates still to be built', 'Piece, lists, collection, article, boutique, page, bridal story, commission and the blocks that show the house have baselines. The home page gets its own when it is built.'],
