@@ -243,7 +243,7 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       if (p.status !== 200) continue
       if (!p.ogImage) { fail(`${p.path} has no sharing image`); continue }
       if (!/<meta name="twitter:image"/.test(p.html)) fail(`${p.path} has no twitter:image`)
-      if (!/max-image-preview:large/.test(p.html)) fail(`${p.path} does not allow large image previews in search results`)
+      if (!p.noindex && !/max-image-preview:large/.test(p.html)) fail(`${p.path} does not allow large image previews in search results`)
     }
     // Every page's own picture is opened once. The one of the home page is looked at more closely below.
     const pictures = new Map([...pages.values()].filter((p) => p.status === 200 && p.ogImage).map((p) => [p.ogImage, p.path]))

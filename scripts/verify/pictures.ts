@@ -5,8 +5,12 @@ import { PNG } from 'pngjs'
 /** Side of the squares a picture is compared in. A page is tall: one missing photograph is lost in a share of the whole, not in its own square. */
 const TILE = 40
 
-/** The whole page as it is read. The bar at the foot of a phone's screen would lie over whatever happens to be there, a price for example. */
-export const whole = (page: Page) => page.screenshot({ fullPage: true, animations: 'disabled', style: '@media (max-width: 899px) { .dock { visibility: hidden !important } }' })
+/**
+ * The whole page as it is read. The bar at the foot of a phone's screen would lie over whatever happens to be there, a price
+ * for example. And over a film the browser draws its own controls, with a ring that turns while the film is not loaded: it
+ * stands at another place in every picture.
+ */
+export const whole = (page: Page) => page.screenshot({ fullPage: true, animations: 'disabled', style: '@media (max-width: 899px) { .dock { visibility: hidden !important } } video::-webkit-media-controls { display: none !important }' })
 
 /**
  * Both pictures made smaller, each square of points becoming one: by how much one of its three colours differs where it

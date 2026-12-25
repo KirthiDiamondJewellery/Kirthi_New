@@ -15,7 +15,8 @@ type Fallback = { title: string; description?: string | null; image?: { url: str
 export async function pageMeta(path: string, fallback: Fallback, seo?: Seo): Promise<Metadata> {
   const [s, journal] = await Promise.all([settings(), journalTitle()])
   const title = clip(oneLine(seo?.title || fallback.title), 110)
-  const description = clip(oneLine(seo?.description || fallback.description || s.defaultDescription), 300) || undefined
+  // A page of photographs alone, on a site without a description of its own, still says what it is and whose.
+  const description = clip(oneLine(seo?.description || fallback.description || s.defaultDescription || `${title}. ${s.name}.`), 300)
   const self = SITE_URL + (path === '/' ? '' : path)
   // A canonical is honoured only when it stays on this site.
   const url = safeCanonical(SITE_URL, seo?.canonical) ?? self

@@ -53,6 +53,7 @@ it('what search engines and assistants are told', async () => {
   say('and says of a collection', llms.split('\n').find((l) => l.includes('/monsoon)'))?.replace(/\(http[^)]*\)/, '') ?? 'nothing')
   say('and of a page without an introduction', llms.split('\n').find((l) => l.includes('/shown-page)'))?.replace(/\(http[^)]*\)/, '') ?? 'nothing')
   say('which a search result reads as', (await (await import('@/app/(frontend)/[...slug]/page')).generateMetadata({ params: Promise.resolve({ slug: ['shown-page'] }) })).description)
+  say('and a page of photographs alone, while the house has no description', open.description)
   const { siteInfo, boutiques } = await import('@/lib/cms')
   say('boutiques on Contact and in the footer', (await boutiques()).map((b) => b.name).join(' | ')); say('boutiques in the data of the house', (await siteInfo()).boutiquePaths)
   expect(lines.splice(0)).toEqual([
@@ -65,6 +66,7 @@ it('what search engines and assistants are told', async () => {
     'and says of a collection: - [Monsoon]: Monsoon, a collection by Kirthi Diamond Jewellery, 2026.',
     'and of a page without an introduction: - [Shown page]: The first words of the page.',
     'which a search result reads as: The first words of the page.',
+    'and a page of photographs alone, while the house has no description: Shown page. Kirthi Diamond Jewellery.',
     'boutiques on Contact and in the footer: Kochi boutique',
     'boutiques in the data of the house: ["/kochi"]',
   ])
