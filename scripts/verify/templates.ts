@@ -32,6 +32,8 @@ async function settle(page: Page) {
 function compare(name: string, shot: Buffer, fail: (m: string) => void, note: (m: string) => void) {
   fs.mkdirSync(BASELINES, { recursive: true })
   const file = `${BASELINES}/${name}.png`
+  // On GitHub nobody could keep a new baseline, so there a missing one is a failure.
+  if (!fs.existsSync(file) && process.env.CI) return fail(`${name}: there is no baseline in ${BASELINES}. Run the checks on a computer and commit the picture.`)
   if (!fs.existsSync(file) || process.env.UPDATE_BASELINES) { fs.writeFileSync(file, shot); note(`Baseline ${process.env.UPDATE_BASELINES ? 'updated' : 'created'}: ${file}`); return }
   const a = PNG.sync.read(fs.readFileSync(file)), b = PNG.sync.read(shot)
   if (a.width !== b.width || a.height !== b.height) return fail(`${name}: size changed from ${a.width}×${a.height} to ${b.width}×${b.height}`)

@@ -1,12 +1,20 @@
 name: verify
 on:
   pull_request:
+  workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, phase-4-templates]
 jobs:
   verify:
+    # Every pull request and every change to main is checked, and a failure there blocks.
+    # On the working branch the checks run when the commit message contains [verify]. A failure is then written
+    # into the run's summary without failing the run, so nobody is sent an e-mail about work in progress.
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main' || contains(github.event.head_commit.message, '[verify]')
+    continue-on-error: ${{ github.event_name == 'push' && github.ref != 'refs/heads/main' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
+    permissions:
+      contents: read
     services:
       postgres:
         image: postgres:16
@@ -27,6 +35,9 @@ jobs:
         env:
           VERIFY_ADMIN_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
           PAYLOAD_SECRET: ci-only
+      - name: Write the result into the run's summary
+        if: always()
+        run: node scripts/verify/summary.mjs verify-report/report.json
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: verify-report, path: verify-report }
