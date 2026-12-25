@@ -10,6 +10,15 @@ export function forTheLog(error: unknown): Record<string, unknown> {
   return { type: e.name ?? 'Error', message: plain(String(e.message ?? error), 600), stack: where, status: e.status, code: e.code, constraint: e.constraint, table: e.table, column: e.column, ...(e.cause ? { cause: forTheLog(e.cause) } : {}) }
 }
 
+/** What was sent cannot be read: half a form, or a character that no keyboard makes. A stranger can send that all day, and it is no fault of the site. */
+const unreadable = (error: unknown) => {
+  const e = (error ?? {}) as Broken
+  return /^(22021|22P05)$/.test(String(e.code ?? (e.cause as Broken | undefined)?.code)) || /^(Unexpected end of (form|file)|Malformed |Multipart: |Missing Content-Type|Unsupported content type)/i.test(e.message ?? '')
+}
+
+/** A visitor's request that could not be stored. The owner finds it on the first screen, and /health says it for an hour. */
+export const noteLostRequest = (error: unknown) => { if (!unreadable(error)) afterwards(() => noteProblem(error, { page: '/enquire', path: '/enquire' })) }
+
 /** Notes a fault at one of the admin's own addresses, without the number or the name in it, which can be a client's. */
 function note(req: PayloadRequest, error: unknown) {
   const page = (req.pathname ?? '/api').replace(/\/\d+(?=\/|$)/g, '/[id]').replace(/(\/file\/).+/, '$1[name]')
@@ -34,6 +43,7 @@ export const sayWhatFailed: AfterErrorHook = ({ error, req, result }) => {
   const { status = 500, isPublic } = error as Broken
   const unknown = [401, 403].includes(status) ? req.context.unanswered : undefined
   if (!unknown && status < 500) return
+  if (unreadable(error)) return { status: 400, response: { ...result, errors: [{ message: 'Something in this cannot be read, so nothing was saved. If you pasted a text, please type it instead.' }] } }
   note(req, unknown ?? error)
   // Whoever threw it with words for the reader has said it already.
   if (!unknown && isPublic) return

@@ -1,26 +1,37 @@
+import { renameSync } from 'node:fs'
+import { NextRequest } from 'next/server'
+import pg from 'pg'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { getPayload, type Payload } from 'payload'
+import { getPayload, handleEndpoints, type Payload } from 'payload'
+import sharp from 'sharp'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Dashboard } from '@/components/admin/Dashboard'
 import { onRequestError } from '@/instrumentation'
 import { forget, health } from '@/lib/health'
-import { flushProblems } from '@/lib/problems'
+import { flushProblems, forgetProblems } from '@/lib/problems'
 import config from '@/payload.config'
 
+vi.mock('next/server', async (original) => ({ ...(await original<typeof import('next/server')>()), after: (work: () => unknown) => { void work() } }))
+const { POST: enquire } = await import('@/app/(frontend)/enquire/route')
+
 let payload: Payload
+const HOUR = 3600_000
+const hoursAgo = (n: number) => new Date(Date.now() - n * HOUR).toISOString()
 const where = { routerKind: 'App Router', routePath: '/(frontend)/shop/[slug]', routeType: 'render', renderSource: 'react-server-components', revalidateReason: undefined, renderType: 'dynamic' } as const
 const fails = (error: unknown, path = '/shop/a-ring?name=Anita') => onRequestError(error, { path, method: 'GET', headers: { cookie: 'payload-token=secret' } }, where as never)
 const noted = async () => (await payload.find({ collection: 'problems', limit: 50, depth: 0, sort: 'id' })).docs
 const seen = async (role: string) => renderToStaticMarkup(await Dashboard({ payload, user: { role } as never }))
+const CALLS = ['plans', 'gold rate', 'night']
+const called = (call: string, hours: number) => payload.kv.set(`timed call: ${call}`, { at: hoursAgo(hours) })
 
 beforeAll(async () => { payload = await getPayload({ config: await config }) }, 120_000)
 beforeEach(async () => {
   vi.stubEnv('NEXT_RUNTIME', 'nodejs')
-  forget(); flushProblems()
+  forget(); forgetProblems()
   await payload.delete({ collection: 'problems', where: { id: { exists: true } } })
-  await payload.updateGlobal({ slug: 'gold-rate', data: { automatic: true, readAt: new Date().toISOString() } as never, context: { internal: true } })
+  for (const c of CALLS) await called(c, 0)
 })
-afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs() })
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllEnvs() })
 afterAll(async () => { await payload.db.destroy?.() })
 
 describe('a fault of the site', () => {
@@ -63,51 +74,121 @@ describe('a fault of the site', () => {
 })
 
 describe('the health address', () => {
-  const ask = async () => { const { GET } = await import('@/app/(frontend)/health/route'); const r = await GET(); return { status: r.status, body: await r.json(), robots: r.headers.get('x-robots-tag'), cache: r.headers.get('cache-control') } }
-  it('says that all is well', async () => {
-    expect(await ask()).toEqual({ status: 200, body: { ok: true, database: 'ok', timed: 'ok' }, robots: 'noindex', cache: 'no-store' })
+  const ask = async () => { forget(); const { GET } = await import('@/app/(frontend)/health/route'); const r = await GET(); return { status: r.status, body: await r.json(), robots: r.headers.get('x-robots-tag'), cache: r.headers.get('cache-control') } }
+  const WELL = { ok: true, database: 'ok', signIn: 'ok', requests: 'ok', mail: 'ok', photographs: 'ok', timed: 'ok' }
+  const well = async () => expect(await ask()).toMatchObject({ status: 200, body: WELL })
+  /** What it says when one part does not work. The others are named too, and are well. */
+  const ill = async (part: object) => expect(await ask()).toMatchObject({ status: 503, body: { ...WELL, ok: false, ...part } })
+  let line = 0
+  const visitor = async (fields: object = {}) => (await enquire(new NextRequest('http://localhost/enquire', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json', 'x-forwarded-for': `10.7.0.${++line}` }, body: JSON.stringify({ name: 'Anita Test', phone: '+91 90000 00001', message: `Request ${line}`, ...fields }) }))).status
+  const signIn = async (body: object = { email: 'staff@test.invalid', password: 'a long enough pass phrase' }) => (await handleEndpoints({ config, request: new Request('http://localhost:3000/api/users/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) })).status
+  beforeAll(async () => { await payload.create({ collection: 'users', data: { email: 'staff@test.invalid', password: 'a long enough pass phrase', role: 'editor' } }) })
+
+  it('says that all is well, in one word for each part', async () => {
+    expect([await visitor(), await signIn()]).toEqual([200, 200])
+    expect(await ask()).toEqual({ status: 200, body: WELL, robots: 'noindex', cache: 'no-store' })
   })
   it('says when the database does not answer, and does not wait for it', async () => {
-    vi.spyOn(payload.db, 'findGlobal').mockImplementation(() => new Promise(() => {}))
+    vi.spyOn(payload.db.pool, 'query').mockImplementation((() => new Promise(() => {})) as never)
     const t = Date.now()
     expect(await ask()).toMatchObject({ status: 503, body: { ok: false, database: 'down' } })
     expect(Date.now() - t).toBeLessThan(6000)
   })
-  it('says when the timed calls have stopped, unless the reading is switched off', async () => {
-    const old = new Date(Date.now() - 27 * 3600_000).toISOString()
-    await payload.updateGlobal({ slug: 'gold-rate', data: { readAt: old } as never, context: { internal: true } })
-    expect(await ask()).toMatchObject({ status: 503, body: { ok: false, database: 'ok', timed: 'late' } })
-    forget()
-    await payload.updateGlobal({ slug: 'gold-rate', data: { automatic: false, readAt: old } as never, context: { internal: true } })
-    expect((await ask()).status).toBe(200)
+  it('says when the database lets nobody write, as some do by themselves when the disk is nearly full', async () => {
+    const url = process.env.DATABASE_URL!, name = url.split('/').pop()
+    const admin = new pg.Client(url.replace(/[^/]+$/, 'postgres'))
+    await admin.connect()
+    const writing = async (how: string) => { await admin.query(`ALTER DATABASE ${name} ${how}`); await admin.query(`SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '${name}'`); await new Promise((r) => setTimeout(r, 200)) }
+    try {
+      await writing('SET default_transaction_read_only = on')
+      await ill({ database: 'read-only' })
+      expect([await visitor(), await signIn()]).toEqual([503, 503])
+      await ill({ database: 'read-only', requests: 'lost', signIn: 'down' })
+    } finally { await writing('RESET default_transaction_read_only'); await admin.end() }
+  })
+  it('says for an hour that a visitor’s request could not be stored, and the owner’s first screen says it too', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 3 * HOUR })
+    for (const c of CALLS) await called(c, 0)
+    await well()
+    await payload.db.pool.query('ALTER TABLE audit_log RENAME TO audit_log_away')
+    try { expect(await visitor()).toBe(503) } finally { await payload.db.pool.query('ALTER TABLE audit_log_away RENAME TO audit_log') }
+    await vi.waitFor(async () => expect((await noted()).map((n) => n.page)).toEqual(['/enquire']))
+    await ill({ requests: 'lost' })
+    expect(await seen('owner')).toMatch(/\/enquire<span>once/)
+    vi.setSystemTime(Date.now() + 61 * 60_000)
+    for (const c of CALLS) await called(c, 0)
+    await well()
+  })
+  it('does not say so because of what a stranger sends', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 6 * HOUR })
+    for (const c of CALLS) await called(c, 0)
+    await visitor({ name: 'A\u0000' })
+    expect(await signIn({ email: 'a\u0000@b.co', password: 'x' })).toBe(400)
+    const half = await handleEndpoints({ config, request: new Request('http://localhost:3000/api/users/login', { method: 'POST', headers: { 'content-type': 'multipart/form-data; boundary=q' }, body: '--q' }) })
+    expect(half.status).toBe(400)
+    expect(await noted()).toEqual([])
+    await well()
+  })
+  it('says when mails about requests do not get out, once an hour has passed and as long as nobody has answered', async () => {
+    const request = (mail: string, hours: number, status = 'new') => payload.create({ collection: 'enquiries', data: { name: 'Anita Test', phone: '+919000000001', mail, status, createdAt: hoursAgo(hours) } as never })
+    for (const [mail, hours, status] of [['failed', 0.5], ['sent', 5], ['off', 5], ['doubtful', 5], ['many', 5], ['failed', 100], ['failed', 5, 'in-hand']] as const) await request(mail, hours, status)
+    await well()
+    const one = await request('failed', 2)
+    await ill({ mail: 'stuck' })
+    await payload.delete({ collection: 'enquiries', id: one.id })
+    await request('waiting', 2)
+    await ill({ mail: 'stuck' })
+    await payload.delete({ collection: 'enquiries', where: { id: { exists: true } } })
+  })
+  it('says when a photograph of the site cannot be opened, and when it is there again', async () => {
+    const data = await sharp({ create: { width: 640, height: 800, channels: 3, background: '#8a6a2c' } }).jpeg().toBuffer()
+    const m = await payload.create({ collection: 'media', data: { alt: 'A ring', provenance: 'original', source: 'House', takenOn: '2026-01-01' } as never, file: { name: 'ring.jpg', data, mimetype: 'image/jpeg', size: data.length } })
+    expect(m.readyToPublish).toBe(true)
+    await well()
+    const file = `${process.env.FILES_DIR}/media/${m.sizes?.thumb?.filename}`
+    renameSync(file, `${file}.away`)
+    await ill({ photographs: 'down' })
+    renameSync(`${file}.away`, file)
+    await well()
+  })
+  it('says when one of the timed calls has stopped, also while the rate is kept by hand', async () => {
+    await payload.updateGlobal({ slug: 'gold-rate', data: { automatic: false } as never, context: { internal: true } })
+    for (const [call, hours] of [['plans', 1.1], ['gold rate', 27], ['night', 27]] as const) {
+      await called(call, hours)
+      await ill({ timed: 'late' })
+      await called(call, hours === 1.1 ? 0.8 : 25)
+      await well()
+    }
   })
   it('says when they have never come: a new site whose host was not given the secret', async () => {
     const [first] = (await payload.find({ collection: 'payload-migrations', sort: 'createdAt', limit: 1 })).docs
     const made = (createdAt: string) => payload.db.updateOne({ collection: 'payload-migrations', id: first.id, data: { createdAt } })
-    await payload.updateGlobal({ slug: 'gold-rate', data: { readAt: null } as never, context: { internal: true } })
+    for (const c of CALLS) await payload.kv.delete(`timed call: ${c}`)
     try {
-      await made(new Date(Date.now() - 5 * 3600_000).toISOString())
-      expect((await ask()).status).toBe(200)
-      forget()
-      await made(new Date(Date.now() - 27 * 3600_000).toISOString())
-      expect(await ask()).toMatchObject({ status: 503, body: { timed: 'late' } })
+      await made(hoursAgo(5))
+      await well()
+      await made(hoursAgo(27))
+      await ill({ timed: 'late' })
     } finally { await made(first.createdAt) }
   })
-  it('says when a plan waits although its time has passed, also while the rate is kept by hand', async () => {
-    await payload.updateGlobal({ slug: 'gold-rate', data: { automatic: false } as never, context: { internal: true } })
-    const plan = (hours: number) => payload.db.create({ collection: 'payload-jobs', data: { taskSlug: 'schedulePublish', input: {}, processing: false, waitUntil: new Date(Date.now() - hours * 3600_000).toISOString() } })
+  it('says when a plan waits although its time has passed, or was cut off and not taken up again', async () => {
+    const plan = (data: object) => payload.db.create({ collection: 'payload-jobs', data: { taskSlug: 'schedulePublish', input: {}, processing: false, ...data } })
     try {
-      await plan(-3); await plan(0.2)
-      expect((await ask()).status).toBe(200)
-      forget()
-      await plan(2)
-      expect(await ask()).toMatchObject({ status: 503, body: { timed: 'late' } })
+      await plan({ waitUntil: hoursAgo(-3) }); await plan({ waitUntil: hoursAgo(0.2) }); await plan({ processing: true })
+      await well()
+      const late = await plan({ waitUntil: hoursAgo(2) })
+      await ill({ timed: 'late' })
+      await payload.db.deleteOne({ collection: 'payload-jobs', where: { id: { equals: late.id } } })
+      await plan({ processing: true, updatedAt: hoursAgo(2) })
+      await ill({ timed: 'late' })
     } finally { await payload.delete({ collection: 'payload-jobs' as never, where: { id: { exists: true } } }) }
   })
   it('asks the database once in ten seconds, however often it is called', async () => {
-    const asked = vi.spyOn(payload.db, 'findGlobal')
-    await Promise.all([health(), health(), health()])
+    const asked = vi.spyOn(payload.db.pool, 'query')
     await health()
-    expect(asked).toHaveBeenCalledTimes(1)
+    const once = asked.mock.calls.length
+    expect(once).toBeLessThan(12)
+    await Promise.all([health(), health(), health()])
+    expect(asked).toHaveBeenCalledTimes(once)
   })
 })

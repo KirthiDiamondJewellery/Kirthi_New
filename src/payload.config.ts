@@ -22,7 +22,7 @@ import { forTheLog, guarded, sayWhatFailed } from './lib/failed'
 import { isLocalDatabase } from './lib/liveDatabase'
 import { siteOrigin } from './lib/site'
 import { LIMITS, limitUploads, MB } from './lib/storage'
-import { isTimedCall } from './lib/timedCall'
+import { isTimedCall, queueRoute } from './lib/timedCall'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -85,7 +85,10 @@ export default buildConfig({
   // No page needs more than two steps from one entry to another. The default is ten.
   maxDepth: 3,
   // Scheduled publishing and mails that did not get through are run by a timed call from the host (see vercel.json), which proves itself with a secret.
-  jobs: { access: { run: ({ req }) => roleOf(req) === 'owner' || isTimedCall(req.headers) }, tasks: [mailEnquiry] },
+  jobs: {
+    access: { run: ({ req }) => roleOf(req) === 'owner' || isTimedCall(req.headers) }, tasks: [mailEnquiry],
+    jobsCollectionOverrides: ({ defaultJobsCollection: c }) => ({ ...c, endpoints: c.endpoints && c.endpoints.map(queueRoute) }),
+  },
   // No request may bring more than the largest film. Each kind of file has its own, smaller limit.
   upload: { limits: { fileSize: LIMITS.film * MB }, abortOnLimit: true, responseOnLimit: `The largest file that can be uploaded has ${LIMITS.film} MB.` },
   editor,

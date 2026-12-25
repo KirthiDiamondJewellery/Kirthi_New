@@ -4,6 +4,7 @@ import type { Payload, Where } from 'payload'
 import { fault } from '@/jobs/mailEnquiry'
 import { cms } from '@/lib/cms'
 import { doubtAbout, signTime, validateEnquiry, type EnquiryInput } from '@/lib/enquiry'
+import { noteLostRequest } from '@/lib/failed'
 import { visitorLine } from '@/lib/visitor'
 
 export const dynamic = 'force-dynamic'
@@ -87,6 +88,7 @@ export async function POST(request: NextRequest) {
   } catch (e) {
     const wrong = ((e as { data?: { errors?: { path?: string }[] } })?.data?.errors ?? []).map((x) => x.path).filter((x): x is string => ['name', 'phone', 'email', 'message'].includes(x ?? ''))
     if (wrong.length) return reply(400, { ok: false, errors: Object.fromEntries(wrong.map((f) => [f, `Please check the ${f === 'phone' ? 'phone number' : f}.`])) }, `error=${wrong.join(',')}`)
+    noteLostRequest(e)
     const told = 'An enquiry could not be stored. The visitor was asked to call.'
     if (payload) payload.logger.error(fault(e), told)
     else console.error(told, fault(e))

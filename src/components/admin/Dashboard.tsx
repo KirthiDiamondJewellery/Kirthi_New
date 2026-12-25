@@ -6,6 +6,7 @@ import { warningAbout } from '@/lib/goldRate'
 import { dayBegins } from '@/lib/india'
 import { detailProblems, rightsEnded } from '@/lib/mediaRules'
 import { isFile, normalisePath } from '@/lib/redirects'
+import { cutOff } from '@/lib/timedCall'
 
 const when = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
 const DRAFTABLE = [['pieces', 'Piece', 'name'], ['journal', 'Article', 'title'], ['bridal-stories', 'Bridal story', 'title'], ['case-studies', 'Commission', 'title'], ['pages', 'Page', 'title'], ['boutiques', 'Boutique', 'name'], ['policies', 'Policy', 'title'], ['faqs', 'Question', 'question']] as const
@@ -31,7 +32,7 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
 
   // What went wrong lately. The faults are for the owner; a publication that did not happen is for everybody who writes.
   const faults = user?.role === 'owner' ? await payload.find({ collection: 'problems', sort: '-lastAt', limit: 4, depth: 0 }) : null
-  const missed = (await payload.find({ collection: 'payload-jobs', where: { and: [{ hasError: { equals: true } }, { taskSlug: { equals: 'schedulePublish' } }] }, sort: '-createdAt', limit: 5, depth: 0 })).docs
+  const missed = (await payload.find({ collection: 'payload-jobs', where: { and: [{ or: [{ hasError: { equals: true } }, cutOff()] }, { taskSlug: { equals: 'schedulePublish' } }] }, sort: '-createdAt', limit: 5, depth: 0 })).docs
   const late = await Promise.all(missed.map(async (job) => {
     const { doc, type } = (job.input ?? {}) as { type?: string; doc?: { relationTo: CollectionSlug; value: string | number } }
     const entry = doc ? ((await payload.findByID({ collection: doc.relationTo, id: doc.value, depth: 0, draft: true, disableErrors: true })) as Record<string, unknown> | null) : null
