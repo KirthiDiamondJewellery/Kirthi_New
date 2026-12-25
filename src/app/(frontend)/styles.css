@@ -892,6 +892,9 @@ figcaption > span, .byline > span { min-width: 0; }
 .fig:has(> .film) figcaption { justify-content: flex-start; }
 .loop { width: 100%; }
 .loop button { min-height: 44px; font: 500 15px/1.4 var(--sans); color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+/* Where a section reaches both edges of the window, its film does so too, and the words of the button stand where a caption would. */
+.full .film { max-width: none; }
+.full .loop button { padding-inline: var(--pad); }
 .making > * { align-content: start; }
 .making .media { grid-column: 1 / -1; margin-top: 6px; }
 .story { display: block; }
