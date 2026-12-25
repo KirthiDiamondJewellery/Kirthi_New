@@ -168,6 +168,22 @@ describe('a page that stands open in two places', () => {
     }
     expect(await open(ring.id)).toMatchObject({ shortDescription: 'First.', reference: 'S 2029', _status: 'published' })
   })
+  it('the screen on which “Unpublish” was pressed goes on, whether anything was typed there before or not', async () => {
+    for (const before of [null, 'Typed before.']) {
+      const ring = await piece({ name: 'Taken down to be rewritten' }), older = await open(ring.id)
+      const types = (who: string, form: Entry, savedFrom: string, shortDescription: string) => ask('PATCH', `/pieces/${ring.id}${TYPING}`, who, { ...form, savedFrom, shortDescription, _status: 'draft' })
+      if (before) expect((await types('editor', older, 'desk', before)).status).toBe(200)
+      else expect((await ask('PATCH', `/pieces/${ring.id}`, 'owner', { reference: 'S 7' })).status).toBe(200)
+      // The button sends the new state and nothing else. The form is then filled with what it held before, its old time too.
+      const form = await open(ring.id)
+      expect((await ask('PATCH', `/pieces/${ring.id}?depth=0&unpublishAllLocales=true`, 'editor', { _status: 'draft' })).status).toBe(200)
+      expect((await types('anna', form, 'hers', 'By Anna.')).says).toMatch(/ changed this /)
+      expect((await types('editor', older, 'phone', 'On the phone.')).says).toMatch(/^You changed this .*on another screen/)
+      const on = await types('editor', form, 'desk', 'Rewritten.')
+      expect([on.status, on.says]).toEqual([200, ''])
+      expect(await open(ring.id)).toMatchObject({ shortDescription: 'Rewritten.', _status: 'draft' })
+    }
+  })
   it('says so when the entry lies in the trash by now', async () => {
     const ring = await piece({ name: 'Gone meanwhile' }), form = await open(ring.id)
     expect((await ask('PATCH', `/pieces/${ring.id}`, 'anna', { deletedAt: new Date().toISOString() })).status).toBe(200)
