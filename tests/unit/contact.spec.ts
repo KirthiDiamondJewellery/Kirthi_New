@@ -27,6 +27,13 @@ describe('phone numbers', () => {
   it('does not guess at a number it cannot tell', () => {
     for (const typed of ['', null, undefined, '12345', '234 5678', '23456789', '484 2345678', '971 50 123 4567', 'call us', '+91', '+0', '1800 123 4567']) expect(fullNumber(typed), String(typed)).toBeNull()
   })
+  it('asks again when no country has such a number: a plus without the 91, or a number from the Gulf with a figure missing', () => {
+    for (const typed of ['+98470 86990', '0098470 86990', '+94470 12345', '+70123 45678', '+80751 23456', '+974 5512 345', '+965 9912 345', '+968 9912 345', '+971 50 123 45', '+91 98470 869']) expect(fullNumber(typed), typed).toBeNull()
+    // These countries do have numbers of ten figures in all: Korea, Myanmar, the Maldives, Lebanon, Yemen, Bhutan, Singapore, Denmark.
+    for (const typed of ['+82 2 312 3456', '+95 1 234 5678', '+960 330 1234', '+961 1 234 567', '+967 1 234 567', '+975 2 323 456', '+65 6123 4567', '+45 32 12 34 56']) expect(fullNumber(typed), typed).toBe(typed.replace(/\D/g, ''))
+    // No country code begins with a zero, so this is an Indian number with a plus too many.
+    for (const typed of ['+0484 234 5678', '+098470 86990']) expect(fullNumber(typed), typed).toBe(`91${typed.replace(/\D/g, '').slice(1)}`)
+  })
   it('takes nothing for a number that is none, or more than one', () => {
     for (const typed of ['+91 98470 8699', '+91 98470 869901', '98470 8699', '98470 86990, 98470 86991', '98470 86990 98470 86991', '98470 86990 / 98470 86991', '98470 86990 or 98470 86991', '+91 98470 86990 +91 98470 86991', '0484 2345678/79', '+971 4 123 4567/8', '+971 50 123 4567 ext 12', '9847O 86990', '+1234567890123456'])
       expect(fullNumber(typed), typed).toBeNull()
