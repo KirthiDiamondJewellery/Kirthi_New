@@ -16,15 +16,17 @@ export async function EnquiryForm({ page, context, piece, boutique, sent = false
   const call = shops.length ? `Please call ${shops.map((b) => `${b.locality} ${b.phone}`).join(' or ')}.` : 'Please call the boutique.'
   /** When they will hear from the house, as far as the house has said it, and that they can call. */
   const afterwards = [f.answerTime?.trim(), shops.length ? 'If it cannot wait, call us.' : null].filter(Boolean).join(' ')
-  const whole = errors.map((e) => WHOLE[e]).find(Boolean)
-  const bad = (field: string) => errors.includes(field) || undefined
+  // They stand in the address, which anybody can write: only the words known here say something.
+  const known = errors.filter((e) => Object.hasOwn(FIELD, e) || Object.hasOwn(WHOLE, e))
+  const whole = known.map((e) => WHOLE[e]).find(Boolean)
+  const bad = (field: string) => known.includes(field) || undefined
   /** The sentence about a field stands in its label, so that it is read out with the field. */
   const wrong = (field: string) => <small className="wrong">{bad(field) ? FIELD[field] : null}</small>
   const Heading = inSheet ? 'h3' : 'h2'
   return (
     <div className="ask" id={inSheet ? undefined : 'enquire-form'}>
       <form className={inSheet ? undefined : 'form'} method="post" action="/enquire" hidden={sent}>
-        {errors.length > 0 && <p className="errors" role="alert" data-marked={whole ? undefined : ''}>{whole ? `${whole} ${call}` : 'Please check what is marked below.'}</p>}
+        {known.length > 0 && <p className="errors" role="alert" data-marked={whole ? undefined : ''}>{whole ? `${whole} ${call}` : 'Please check what is marked below.'}</p>}
         {piece ? <p className="meta">{context}</p> : null}
         <label><span>Name</span><input name="name" autoComplete="name" required maxLength={120} aria-invalid={bad('name')} />{wrong('name')}</label>
         <label><span>Phone or WhatsApp</span><input name="phone" type="tel" inputMode="tel" autoComplete="tel" required aria-invalid={bad('phone')} />{wrong('phone')}</label>

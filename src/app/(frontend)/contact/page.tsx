@@ -34,15 +34,18 @@ async function pieceOf(link?: string) {
 /** Thanks are given only for a request that has just arrived here: the address carries a time signed by this site. */
 const justSent = (stamp?: string) => { const at = verifyTime(process.env.PAYLOAD_SECRET || 'dev', stamp); return at !== null && Date.now() - at < 3600_000 }
 
+/** A word from the address. Anybody can write one, also twice, and then it arrives as a list. */
+const word = (v?: string | string[]) => String(v ?? '')
+
 /**
  * Contact: the request form, then both boutiques with every way to reach them. The words and sections written in Pages
  * under the address "contact" come with it; an enquiry form among those sections is the place where the form stands.
  */
-export default async function Contact({ searchParams }: { searchParams: Promise<{ sent?: string; error?: string; piece?: string; boutique?: string }> }) {
+export default async function Contact({ searchParams }: { searchParams: Promise<Partial<Record<'sent' | 'error' | 'piece' | 'boutique', string | string[]>>> }) {
   const [q, title, site, own, shops] = await Promise.all([searchParams, standardTitle(), siteInfo(), frame('contact'), boutiques()])
-  const piece = await pieceOf(q.piece), shop = shops.find((b) => b.slug === q.boutique)
+  const piece = await pieceOf(word(q.piece)), shop = shops.find((b) => b.slug === q.boutique)
   const sections = visible(own?.layout), place = sections.find((b) => b.blockType === 'enquiryForm')
-  const form = <EnquiryForm page="/contact" context={piece ? `Enquiry: ${piece.name}` : shop ? `Consultation at ${shop.name}` : place?.context || 'Consultation request'} piece={piece} boutique={shop?.slug} sent={justSent(q.sent)} errors={q.error ? q.error.split(',').slice(0, 6) : []} />
+  const form = <EnquiryForm page="/contact" context={piece ? `Enquiry: ${piece.name}` : shop ? `Consultation at ${shop.name}` : place?.context || 'Consultation request'} piece={piece} boutique={shop?.slug} sent={justSent(word(q.sent))} errors={word(q.error).split(',')} />
   return (
     <div data-kind="page">
       <PageHead kicker={own?.kicker} title={own?.title || title} text={own?.introduction} />

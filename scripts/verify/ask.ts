@@ -192,6 +192,13 @@ export async function requestForm(base: string, admin: { email: string; password
       if (JSON.stringify([one, two, three]) !== JSON.stringify([['name,phone', 'Please check what is marked below.'], ['phone', 'Please check what is marked below.'], ['', '']])) fail(`While two marks are put right one after the other, the form says ${JSON.stringify([one, two, three])}`)
       await visit(slow, base + '/contact?error=down'); await slow.fill('#enquire-form [name="name"]', 'Typed Early')
       if (!/could not be stored just now\. Please call .*98470 00001/.test((await says())[1])) fail(`When a request could not be stored, the form says “${(await says())[1]}”`)
+      // Anybody can write an address. A word that stands in it twice, or one that this page does not know, is no fault of the server and puts nothing odd on the page.
+      for (const [query, want] of [['error=name&error=phone&sent=1&sent=2&piece=1&piece=2', ['name,phone', 'Please check what is marked below.']], ['error=constructor,other', ['', '']]]) {
+        const { status } = await fetch(`${base}/contact?${query}`)
+        if (status !== 200) { fail(`/contact?${query} returned ${status}`); continue }
+        await visit(slow, `${base}/contact?${query}`); const is = await says()
+        if (JSON.stringify(is) !== JSON.stringify(want)) fail(`At /contact?${query} the form says ${JSON.stringify(is)}`)
+      }
       await hold(); await early('/', 'header [data-open="menu"]'); await slow.waitForTimeout(300); await letGo()
       if (!(await until(async () => slow.evaluate(() => (document.getElementById('menu') as HTMLDialogElement).open), 8000, 200))) fail('A tap on Menu before the page listens is lost')
       if (/#/.test(slow.url())) fail(`The menu leaves ${slow.url()} in the address`)
