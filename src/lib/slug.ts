@@ -1,19 +1,35 @@
 export function slugify(input: string, max = 80): string {
-  return input
+  const whole = input
     .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, max)
-    .replace(/-+$/g, '')
+  if (whole.length <= max) return whole
+  // Cut between words where there is one to cut at.
+  const cut = whole.slice(0, max + 1)
+  return (cut.lastIndexOf('-') > 0 ? cut.slice(0, cut.lastIndexOf('-')) : whole.slice(0, max)).replace(/-+$/g, '')
 }
+/** An address typed by hand is kept as it is; only its spelling is tidied. */
+export const TYPED_MAX = 200
 
 /** Addresses the site itself answers. A page, policy or boutique cannot take one. */
 const RESERVED = ['gold-rate', 'site-index', 'page-not-found', 'shop', 'journal', 'admin', 'api', 'media', 'contact', 'preview', 'enquire', '_next', 'sitemap.xml', 'robots.txt', 'llms.txt', 'share.png', 'indexnow.txt', 'favicon.ico', 'icon.png', 'apple-icon.png', 'manifest.webmanifest']
 
 /** A page address that may contain slashes: each part tidied, empty parts dropped. */
-export const rootSlug = (input: string) => input.split('/').map((part) => slugify(part)).filter(Boolean).join('/')
+export const rootSlug = (input: string, max?: number) => input.split('/').map((part) => slugify(part, max)).filter(Boolean).join('/')
+
+/** The address given to an entry whose title has no Latin letters, or no title yet: its kind and a short code. */
+export function codedSlug(kind: string) {
+  let at = Date.now()
+  while (!/\d/.test(at.toString(36))) at++ // a code holds a figure, so that no word is ever taken for one
+  return `${kind}-${at.toString(36)}`
+}
+const isCoded = (slug: string, kind: string) => slug.startsWith(`${kind}-`) && /^(?=.*\d)[m-z][a-z0-9]{7}$/.test(slug.slice(kind.length + 1))
+
+/** Whether an address was made from this title by the site, numbered perhaps, and not by a person. */
+export const madeFrom = (slug: string, fromTitle: string, kind: string) =>
+  isCoded(slug, kind) || (fromTitle !== '' && (slug === fromTitle || (slug.startsWith(`${fromTitle}-`) && /^\d{1,3}$/.test(slug.slice(fromTitle.length + 1)))))
 
 /** A piece or article cannot be called "page" or "collections": those addresses hold the numbered pages and the collections. */
 export const LIST_RESERVED = ['page', 'collections', 'feed.xml']

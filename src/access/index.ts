@@ -22,7 +22,9 @@ export const quotedOrStaff: Access = ({ req }) => (req.user ? true : mayBeQuoted
 /** Consent forms carry names, addresses and signatures: for the owner and editors. Contributors work with certificates. */
 export const papersFor: Access = ({ req }) => (['owner', 'editor'].includes(roleOf(req) ?? '') ? true : req.user ? { kind: { equals: 'Certificate' } } : false)
 
-/** Standard rules for a content type with drafts. Contributors may draft; publishing is checked in publishRules. */
-export const contentAccess = { read: publishedOrStaff, create: isStaff, update: isStaff, delete: isEditorOrOwner, readVersions: isStaff }
+/** Contributors write drafts. Asked whether they may publish, the answer is no, so the admin does not offer them the buttons. */
+const draftsOrMore: Access = ({ req, data }) => Boolean(req.user) && !(roleOf(req) === 'contributor' && (data as { _status?: string } | undefined)?._status === 'published')
+/** Standard rules for a content type with drafts. */
+export const contentAccess = { read: publishedOrStaff, create: draftsOrMore, update: draftsOrMore, delete: isEditorOrOwner, readVersions: isStaff }
 /** Standard rules for small reference lists that have no drafts. */
 export const listAccess = { read: anyone, create: isEditorOrOwner, update: isEditorOrOwner, delete: isEditorOrOwner }

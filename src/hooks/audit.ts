@@ -1,4 +1,5 @@
 import type { CollectionAfterChangeHook, CollectionAfterDeleteHook, GlobalAfterChangeHook } from 'payload'
+import { wasLive } from '@/lib/live'
 
 const titleOf = (doc: Record<string, unknown>) => String(doc.title ?? doc.name ?? doc.question ?? doc.filename ?? doc.email ?? doc.from ?? doc.id ?? '')
 
@@ -13,7 +14,8 @@ async function write(req: Parameters<CollectionAfterChangeHook>[0]['req'], entry
 export const auditChange: CollectionAfterChangeHook = async ({ doc, operation, collection, req }) => {
   // Autosaves are not decisions; only deliberate saves are recorded.
   if (collection.slug === 'audit-log' || req.query?.autosave === 'true') return doc
-  const action = operation === 'create' ? 'created' : doc._status === 'published' ? 'published' : 'updated'
+  const takenDown = operation === 'update' && doc._status === 'draft' && req.query?.draft !== 'true' && wasLive(req, collection.slug, doc.id)
+  const action = operation === 'create' ? 'created' : doc._status === 'published' ? 'published' : takenDown ? 'unpublished' : 'updated'
   await write(req, { action, area: collection.slug, document: String(doc.id), title: titleOf(doc) })
   return doc
 }

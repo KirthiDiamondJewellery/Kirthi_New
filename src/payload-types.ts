@@ -188,9 +188,6 @@ export interface UserAuthOperations {
 export interface Piece {
   id: number;
   name: string;
-  /**
-   * The last part of the page address. Made from the title if left empty. If you change it after publishing, the old address redirects to the new one.
-   */
   slug: string;
   publishedSlug?: string | null;
   reference?: string | null;
@@ -803,9 +800,6 @@ export interface Piece {
 export interface Collection {
   id: number;
   name: string;
-  /**
-   * The last part of the page address. Made from the title if left empty. If you change it after publishing, the old address redirects to the new one.
-   */
   slug: string;
   publishedSlug?: string | null;
   concept?: {
@@ -1439,9 +1433,6 @@ export interface Document {
 export interface Journal {
   id: number;
   title: string;
-  /**
-   * The last part of the page address. Made from the title if left empty. If you change it after publishing, the old address redirects to the new one.
-   */
   slug: string;
   publishedSlug?: string | null;
   subtitle?: string | null;
@@ -1948,6 +1939,9 @@ export interface Journal {
   author: number | Author;
   category?: string | null;
   tags?: string[] | null;
+  /**
+   * Filled in on the day it is first published.
+   */
   publishedOn?: string | null;
   updatedOn?: string | null;
   /**
@@ -1995,9 +1989,6 @@ export interface Journal {
 export interface BridalStory {
   id: number;
   title: string;
-  /**
-   * The last part of the page address. Made from the title if left empty. If you change it after publishing, the old address redirects to the new one.
-   */
   slug: string;
   publishedSlug?: string | null;
   brideName?: string | null;
@@ -2628,9 +2619,6 @@ export interface Faq {
 export interface Boutique {
   id: number;
   name: string;
-  /**
-   * The page address, for example heritage or pages/policies. Made from the title if left empty. If you change it after publishing, the old address redirects to the new one.
-   */
   slug: string;
   publishedSlug?: string | null;
   streetAddress: string;
@@ -3227,9 +3215,6 @@ export interface Author {
 export interface CaseStudy {
   id: number;
   title: string;
-  /**
-   * The last part of the page address. Made from the title if left empty. If you change it after publishing, the old address redirects to the new one.
-   */
   slug: string;
   publishedSlug?: string | null;
   /**
@@ -3817,9 +3802,6 @@ export interface CaseStudy {
 export interface Page {
   id: number;
   title: string;
-  /**
-   * The page address, for example heritage or pages/policies. Made from the title if left empty. If you change it after publishing, the old address redirects to the new one.
-   */
   slug: string;
   publishedSlug?: string | null;
   kicker?: string | null;
@@ -4328,9 +4310,6 @@ export interface Page {
 export interface Policy {
   id: number;
   title: string;
-  /**
-   * The page address, for example heritage or pages/policies. Made from the title if left empty. If you change it after publishing, the old address redirects to the new one.
-   */
   slug: string;
   publishedSlug?: string | null;
   /**

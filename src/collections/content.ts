@@ -6,6 +6,7 @@ import { consent, featured, gallery, lastReviewed, media, seoTab, slug } from '@
 import { publishRules } from '@/hooks/publishRules'
 import { indexNow } from '@/hooks/indexNow'
 import { clearRedirectAt, redirectOnSlugChange, rememberPublishedSlug } from '@/hooks/slugRedirect'
+import { indiaDate } from '@/lib/goldRate'
 import { normalisePath, redirectProblem } from '@/lib/redirects'
 
 const drafts = { drafts: { autosave: { interval: 2000 }, schedulePublish: true }, maxPerDoc: 50 }
@@ -116,7 +117,7 @@ export const Journal: CollectionConfig = {
       { label: 'Details', fields: [
         { name: 'author', type: 'relationship', relationTo: 'authors', required: true },
         row({ name: 'category', type: 'text' }, { name: 'tags', type: 'text', hasMany: true }),
-        row({ name: 'publishedOn', type: 'date' }, { name: 'updatedOn', type: 'date' }),
+        row({ name: 'publishedOn', type: 'date', hooks: { beforeDuplicate: [() => null], beforeChange: [({ value, data }) => value ?? (data?._status === 'published' ? `${indiaDate(new Date())}T12:00:00.000Z` : null)] }, admin: { description: 'Filled in on the day it is first published.' } }, { name: 'updatedOn', type: 'date', hooks: { beforeDuplicate: [() => null] } }),
         { name: 'readingTime', label: 'Reading time in minutes', type: 'number', admin: { description: 'Worked out from the text if left empty.' } },
         { name: 'faqs', type: 'relationship', relationTo: 'faqs', hasMany: true },
         { name: 'relatedPieces', type: 'relationship', relationTo: 'pieces', hasMany: true },

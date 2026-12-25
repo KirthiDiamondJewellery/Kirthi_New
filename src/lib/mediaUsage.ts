@@ -9,12 +9,16 @@ export async function mediaUsage(payload: Payload, mediaId: number | string): Pr
   const same = (ids: (number | string)[]) => ids.some((i) => String(i) === String(mediaId))
   for (const c of payload.config.collections) {
     if (['media', 'documents', 'audit-log', 'enquiries', 'redirects', 'users', 'payload-preferences', 'payload-migrations', 'payload-locked-documents', 'payload-jobs', 'payload-kv'].includes(c.slug)) continue
-    for (let page = 1; ; page++) {
-      const res = await payload.find({ collection: c.slug, depth: 0, limit: 200, page, draft: Boolean(c.versions?.drafts), overrideAccess: true })
-      for (const d of res.docs as unknown as Record<string, unknown>[])
-        if (same(collectUploads(c.fields, d))) out.push({ area: c.slug, id: d.id as number, title: String(d.title ?? d.name ?? d.question ?? d.source ?? d.id), published: d._status ? d._status === 'published' : true })
-      if (!res.hasNextPage) break
-    }
+    // Both what is on the site and the newest draft: either may show the item when the other no longer does.
+    const found = new Map<unknown, Usage>()
+    for (const draft of c.versions?.drafts ? [false, true] : [false])
+      for (let page = 1; ; page++) {
+        const res = await payload.find({ collection: c.slug, depth: 0, limit: 200, page, draft, overrideAccess: true })
+        for (const d of res.docs as unknown as Record<string, unknown>[])
+          if (same(collectUploads(c.fields, d))) found.set(d.id, { area: c.slug, id: d.id as number, title: String(d.title ?? d.name ?? d.question ?? d.source ?? d.id), published: found.get(d.id)?.published || !d._status || d._status === 'published' })
+        if (!res.hasNextPage) break
+      }
+    out.push(...found.values())
   }
   for (const g of payload.config.globals) {
     const d = (await payload.findGlobal({ slug: g.slug, depth: 0, draft: Boolean(g.versions?.drafts), overrideAccess: true })) as unknown as Record<string, unknown>

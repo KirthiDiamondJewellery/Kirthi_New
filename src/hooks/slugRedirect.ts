@@ -13,13 +13,15 @@ export const rememberPublishedSlug: CollectionBeforeChangeHook = ({ data, origin
 
 export const redirectOnSlugChange =
   (pathFor: (slug: string) => string): CollectionAfterChangeHook =>
-  async ({ doc, previousDoc, req }) => {
+  async ({ doc, previousDoc, collection, req }) => {
     const before = previousDoc?.publishedSlug as string | undefined
     const after = doc.slug as string | undefined
     if (!before || !after || before === after || doc._status !== 'published') return doc
     const from = normalisePath(pathFor(before))
     const to = normalisePath(pathFor(after))
     const { payload } = req
+    // Another page may have been given that address since. It keeps it.
+    if ((await payload.count({ collection: collection.slug as 'pieces', where: { and: [{ slug: { equals: before } }, { id: { not_equals: doc.id } }, { _status: { equals: 'published' } }] }, req, overrideAccess: true })).totalDocs) return doc
     const pointing = await payload.find({ collection: 'redirects', where: { to: { equals: from } }, limit: 200, req, overrideAccess: true })
     for (const r of pointing.docs) await payload.update({ collection: 'redirects', id: r.id, data: { to }, req, overrideAccess: true, context: { skipChecks: true } })
     await payload.delete({ collection: 'redirects', where: { from: { equals: to } }, req, overrideAccess: true })

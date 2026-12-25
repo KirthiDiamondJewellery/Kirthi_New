@@ -34,3 +34,7 @@ html[data-theme='dark'] .kd-card h3 b { color: #e6b863; }
 .seo-preview .d { font-size: 14px; line-height: 1.5; color: #4d5156; }
 .seo-counts { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; margin: 0 0 8px; }
 .seo-counts .over { color: #a3271a; font-weight: 600; }
+
+/* The address of a page */
+.kd-address p { margin: 6px 0 0; font-size: 13px; opacity: 0.75; }
+.kd-address .btn { margin: 0; min-height: 44px; font-size: 14px; text-decoration: underline; }

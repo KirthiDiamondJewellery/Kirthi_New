@@ -1,7 +1,7 @@
 import type { Field, Tab } from 'payload'
 import { APIError } from 'payload'
 import { staffField } from '@/access'
-import { LIST_RESERVED, reservedProblem, rootSlug, slugify } from '@/lib/slug'
+import { codedSlug, LIST_RESERVED, madeFrom, reservedProblem, rootSlug, slugify, TYPED_MAX } from '@/lib/slug'
 
 export const media = (name: string, label: string, description?: string, extra: Partial<Field> = {}): Field =>
   ({ name, label, type: 'upload', relationTo: 'media', admin: { description }, ...extra }) as Field
@@ -14,39 +14,53 @@ export const gallery = (name: string, label: string, description?: string): Fiel
 const ROOT = ['pages', 'policies', 'boutiques'] as const
 
 /**
- * The address of a document. Made from its title when left empty; given a short code when the title has no
- * Latin letters (a Malayalam name, say); numbered when the address is taken. Pages, policies and boutiques
- * share the top level of the site, so their addresses are checked against one another and against the
- * addresses the site itself uses.
+ * The address of a document. It follows the title until the first publish, or until someone writes their own;
+ * after that it changes only on purpose. It is given a short code when the title has no Latin letters (a
+ * Malayalam name, say) and a number when the address is taken. Pages, policies and boutiques share the top
+ * level of the site, so their addresses are checked against one another and against the addresses the site
+ * itself uses.
  */
 export const slug = (from = 'title', opts: { root?: boolean } = {}): Field[] => [
   {
-    name: 'slug', type: 'text', index: true, unique: true, required: true,
-    admin: { position: 'sidebar', description: opts.root ? 'The page address, for example heritage or pages/policies. Made from the title if left empty. If you change it after publishing, the old address redirects to the new one.' : 'The last part of the page address. Made from the title if left empty. If you change it after publishing, the old address redirects to the new one.' },
+    name: 'slug', label: 'Address', type: 'text', index: true, unique: true, required: true,
+    admin: { position: 'sidebar', components: { Field: { path: '@/components/admin/AddressField#AddressField', clientProps: { root: Boolean(opts.root) } } } },
     hooks: {
+      // A copy starts with an address of its own.
+      beforeDuplicate: [() => ''],
       beforeValidate: [
         async ({ value, data, req, originalDoc, collection }) => {
-          const typed = String(value || '')
-          const tidy = opts.root ? rootSlug : (s: string) => slugify(s)
-          const base = tidy(typed) || tidy(String(data?.[from] || '')) || `${(collection?.slug ?? 'item').replace(/s$/, '')}-${Date.now().toString(36)}`
+          const kind = (collection?.slug ?? 'item').replace(/s$/, '')
+          const tidy = opts.root ? rootSlug : slugify
+          const fromTitle = (doc: Record<string, unknown> | undefined) => tidy(String(doc?.[from] ?? ''))
+          const before = String(originalDoc?.slug ?? '')
+          const title = fromTitle({ ...originalDoc, ...data })
+          const typed = tidy(String(value ?? ''), TYPED_MAX)
+          const published = Boolean(originalDoc?.publishedSlug)
+          // The screen sends back the address it was given. It is somebody's own only when it is not one the site made.
+          const byHand = typed !== '' && (typed === before ? published || !madeFrom(before, fromTitle(originalDoc), kind) : !(title && madeFrom(typed, title, kind)))
+          if (published && !typed) return before
+          const base = byHand ? typed : title || (madeFrom(before, '', kind) ? before : codedSlug(kind))
           if (!req?.payload || !collection) return base
-          if (opts.root) { const problem = reservedProblem(base); if (problem) throw new APIError(problem, 400, undefined, true) }
-          if (!opts.root && ['pieces', 'journal'].includes(collection.slug) && LIST_RESERVED.includes(base)) throw new APIError(`The address “${base}” is used by the site itself. Choose another.`, 400, undefined, true)
+
+          const refusal = (candidate: string) =>
+            opts.root ? reservedProblem(candidate) : ['pieces', 'journal'].includes(collection.slug) && LIST_RESERVED.includes(candidate) ? `The address “${candidate}” is used by the site itself. Choose another.` : null
           const taken = async (candidate: string) => {
             for (const c of opts.root ? ROOT : [collection.slug as 'pieces'])
               if ((await req.payload.count({ collection: c, where: { and: [{ slug: { equals: candidate } }, ...(c === collection.slug && originalDoc?.id ? [{ id: { not_equals: originalDoc.id } }] : [])] }, req, overrideAccess: true })).totalDocs > 0) return true
             return false
           }
-          if (!(await taken(base))) return base
-          // Someone typed an address that is taken: say so. One made from a title is numbered quietly.
-          if (typed && tidy(typed) === base && originalDoc?.slug !== base) throw new APIError(`The address /${base} is already in use. Choose another.`, 400, undefined, true)
-          for (let n = 2; n < 200; n++) if (!(await taken(`${base}-${n}`))) return `${base}-${n}`
-          return `${base}-${Date.now().toString(36)}`
+          const problem = refusal(base)
+          if (!problem && !(await taken(base))) return base
+          // Someone wrote an address that cannot be used: say so. One made from a title is numbered quietly.
+          if (byHand && typed !== before) throw new APIError(problem ?? `The address /${base} is already in use. Choose another.`, 400, undefined, true)
+          for (let n = 2; n < 200; n++) if (!refusal(`${base}-${n}`) && !(await taken(`${base}-${n}`))) return `${base}-${n}`
+          return codedSlug(base)
         },
       ],
     },
   },
-  { name: 'publishedSlug', type: 'text', admin: { hidden: true } },
+  // The address visitors last knew. A copy has none.
+  { name: 'publishedSlug', type: 'text', admin: { hidden: true }, hooks: { beforeDuplicate: [() => null] } },
 ]
 
 export const seoTab: Tab = {
