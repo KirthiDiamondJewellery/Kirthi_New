@@ -402,6 +402,10 @@ describe('plans to publish and to take down', () => {
     const planned = await card('Planned')
     expect(planned).toMatch(/Planned 2 .*New year ring .*goes online on 1 Jan 2031 at 8:00 am/i)
     expect(planned).toMatch(/Never shown ring .*not on the site, so nothing will happen/)
+    // One plan after another: what is there by then counts, not what is there today.
+    for (const [type, days] of [['publish', 1], ['unpublish', 2], ['unpublish', 3], ['publish', 4], ['unpublish', 5]] as const) await payload.jobs.queue({ task: 'schedulePublish', waitUntil: new Date(Date.UTC(2032, 0, days, 2, 30)), input: { type, doc: { relationTo: 'pieces', value: String(a.id) }, user: { relationTo: 'users', value: person.owner.id } } as never })
+    const days = (await card('Planned')).split('New year ring ').filter((l) => l.includes('2032')).map((l) => [Number(l.match(/on (\d) Jan 2032/)?.[1]), /nothing will happen/.test(l)])
+    expect(days).toEqual([[1, false], [2, false], [3, true], [4, false], [5, false]])
   })
   it('the note of a failed plan does not come back once somebody has done by hand what it was for', async () => {
     const [ring, offer, change] = [await piece({ name: 'Late ring', _status: 'draft' }), await piece({ name: 'Old offer', _status: 'published' }), await piece({ name: 'Live ring', _status: 'published' })]

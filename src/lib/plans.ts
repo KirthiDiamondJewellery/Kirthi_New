@@ -56,13 +56,14 @@ const known = (job: Job, entry: Record<string, unknown>): Plan => {
 /** What will be published or taken down by itself, the next first. `idle` says of a plan why nothing will happen then. */
 export async function comingPlans(payload: Payload): Promise<(Plan & { at: string; idle: string | null })[]> {
   const coming = await jobs(payload, [{ hasError: { not_equals: true } }, { completedAt: { exists: false } }]), entries = await entriesOf(payload, coming)
-  const out: (Plan & { at: string; idle: string | null })[] = [], goesOnline = new Set<unknown>()
+  // Whether an entry is on the site by then is up to the plan before.
+  const out: (Plan & { at: string; idle: string | null })[] = [], byThen = new Map<unknown, boolean>()
   for (const job of coming) {
     const { type, doc } = planOf(job), entry = doc && entries.newest(doc)
     // What lies in the trash, or is gone, cannot be opened from here.
     if (!entry || !job.waitUntil) continue
-    const there = goesOnline.has(entry) || entries.onSite(doc)
-    if (type !== 'unpublish') goesOnline.add(entry)
+    const there = byThen.get(entry) ?? entries.onSite(doc)
+    byThen.set(entry, type !== 'unpublish')
     out.push({ ...known(job, entry), at: job.waitUntil, idle: type === 'unpublish' && !there ? 'not on the site, so nothing will happen' : null })
   }
   return out
