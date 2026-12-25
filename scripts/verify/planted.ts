@@ -76,6 +76,7 @@ const faults = (site: string, secret: string): [string, Fault[]][] => [
     { what: 'a missing security header', at: '/', says: /missing the referrer-policy header/, change: (a) => { delete a.headers['referrer-policy'] } },
     { what: 'a security policy with a hole', at: '/', says: /lets something in from outside/, change: (a) => { a.headers['content-security-policy'] += '; img-src https://example.com' } },
     { what: 'a server that names its software', at: '/', says: /announces what it runs on/, change: (a) => { a.headers['x-powered-by'] = 'Next.js' } },
+    { what: 'a call by the clock that the site does not know', at: '/housekeeping', says: /\/housekeeping, which the host calls by the clock, answers a stranger with 404/, change: answer(404) },
     { what: 'requests of customers that anybody can read', at: '/api/enquiries', says: /\/api\/enquiries answers a stranger with 200/, change: answer(200) },
     { what: 'an owner’s account that anybody can make', at: '/api/users/first-register', says: /write to \/api\/users\/first-register/, change: answer(200) },
     { what: 'a key inside a page', at: '/contact', says: /\/contact contains PAYLOAD_SECRET/, change: add(`<!-- ${secret} -->`) },

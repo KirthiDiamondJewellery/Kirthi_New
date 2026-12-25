@@ -37,7 +37,7 @@ async function load(origin: string, maxAge: number) {
 }
 
 /** Addresses the site answers that are not documents. */
-const BUILT_IN = /^\/(health|site-index|page-not-found|page-removed|preview|enquire(\/stamp)?|gold-rate\/refresh)$/
+const BUILT_IN = /^\/(health|site-index|page-not-found|page-removed|preview|enquire(\/stamp)?|gold-rate\/refresh|housekeeping)$/
 const HOUSE = (process.env.NEXT_PUBLIC_SITE_URL || '').replace(/^https?:\/\//, '').replace(/\/.*$/, '')
 
 export async function proxy(request: NextRequest) {

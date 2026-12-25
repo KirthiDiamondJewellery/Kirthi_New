@@ -57,10 +57,12 @@ async function readTheRate(payload: Payload, fetcher: typeof fetch, now: Date): 
     await save({ problem: `${now.toISOString().slice(0, 16).replace('T', ' ')} UTC: ${detail}` })
     return { outcome: 'failed', detail }
   }
-  if (read.rate22 === current.rate22 && current.rateDate?.slice(0, 10) === read.date) { await save({ problem: null }); return { outcome: 'unchanged', detail: `Still ${read.rate22}.` } }
+  // The latest reading decides. A figure that was held before it has been put right by the source itself, and waits for nobody any more.
+  const nothingHeld = { heldRate22: null, heldReason: null, heldDate: null, heldSession: null, problem: null }
+  if (read.rate22 === current.rate22 && current.rateDate?.slice(0, 10) === read.date) { await save(nothingHeld); return { outcome: 'unchanged', detail: `Still ${read.rate22}.` } }
   const decision = decideRate(current.rate22, read.rate22)
   if (!decision.apply) { await save({ heldRate22: read.rate22, heldReason: decision.reason, heldDate: `${read.date}T00:00:00.000Z`, heldSession: read.session, problem: null }); return { outcome: 'held', detail: decision.reason! } }
   const r = ratesFrom22(read.rate22)
-  await save({ rate22: r.rate22, rate24: r.rate24, ...(current.own18 ? {} : { rate18: r.rate18 }), rateDate: `${read.date}T00:00:00.000Z`, session: read.session, heldRate22: null, heldReason: null, heldDate: null, heldSession: null, problem: null })
+  await save({ rate22: r.rate22, rate24: r.rate24, ...(current.own18 ? {} : { rate18: r.rate18 }), rateDate: `${read.date}T00:00:00.000Z`, session: read.session, ...nothingHeld })
   return { outcome: 'applied', detail: `22kt ${r.rate22}, 18kt ${current.own18 ? current.rate18 : r.rate18}.` }
 }

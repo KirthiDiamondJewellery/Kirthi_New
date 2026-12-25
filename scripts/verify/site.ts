@@ -286,8 +286,11 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
 
     // A stranger: may read nothing through the data interface, write nothing, start no timed work and make no account.
     const send = (path: string, body: object) => fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
-    const shut = ['/api/enquiries', '/api/audit-log', '/api/users', '/api/documents', '/api/media', '/api/pieces', '/api/pages', '/api/bridal-stories', '/api/testimonials', '/api/redirects', '/api/globals/gold-rate', '/api/globals/site-settings', '/api/globals/facts', '/api/globals/home', '/api/payload-jobs/run', '/api/payload-preferences/x', '/gold-rate/refresh']
+    const shut = ['/api/enquiries', '/api/audit-log', '/api/users', '/api/documents', '/api/media', '/api/pieces', '/api/pages', '/api/bridal-stories', '/api/testimonials', '/api/redirects', '/api/globals/gold-rate', '/api/globals/site-settings', '/api/globals/facts', '/api/globals/home', '/api/payload-preferences/x']
     for (const p of shut) { const r = await fetch(base + p); if (![401, 403, 404].includes(r.status) && !(p.includes('preferences') && /"message"/.test(await r.text()))) fail(`${p} answers a stranger with ${r.status}`) }
+    // The host calls these by the clock. A stranger has to hear "not allowed". "Not found" would mean that the host finds nothing there either.
+    const timed = (JSON.parse(fs.readFileSync('vercel.json', 'utf8')) as { crons: { path: string }[] }).crons.map((c) => c.path)
+    for (const p of timed) { const { status } = await fetch(base + p); if (status !== 401) fail(`${p}, which the host calls by the clock, answers a stranger with ${status} instead of 401${status === 404 ? ', so the host does not reach it either' : ''}`) }
     for (const [p, body] of [['/api/pieces', { name: 'x' }], ['/api/enquiries', { name: 'x', phone: '1' }], ['/api/users', { email: 'x@test.invalid', password: 'a long enough pass phrase' }], ['/api/users/first-register', { email: 'x@test.invalid', password: 'a long enough pass phrase' }], ['/api/globals/site-settings', { name: 'x' }]] as const) if ((await send(p, body)).ok) fail(`A stranger could write to ${p}`)
 
     // The image service works for the house's own pictures only, and makes one picture once.
@@ -306,7 +309,7 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       for (const [where, text] of [...files.map((f) => [f, fs.readFileSync(f, 'utf8')]), ...[...pages.values()].map((p) => [p.path, p.html])]) for (const [n, value] of Object.entries(secrets)) if (text.includes(value)) fail(`${where} contains ${n}`)
       note(`${files.length} files and ${pages.size} pages that browsers receive were searched for ${named.length} secrets: ${named.join(', ')}.`)
     }
-    note(`A stranger was refused at ${shut.length} addresses of the data interface, and could write nothing.`)
+    note(`A stranger was refused at ${shut.length} addresses of the data interface and at ${timed.length} calls that only the host may make, and could write nothing.`)
   })
 
   const publicPaths = [...pages.values()].filter((p) => p.status === 200).map((p) => p.path)

@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from 'fs'
 import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -47,6 +48,17 @@ describe('an address that does not exist', () => {
   it('costs next to nothing, however many are asked for', async () => {
     await Promise.all(Array.from({ length: 200 }, (_, i) => visit(`/junk-${i}`)))
     expect(asked.length).toBeLessThan(3)
+  })
+})
+
+describe('what the site answers without a page', () => {
+  /** Every address in the code that is answered by a route, read from the folders themselves. */
+  const routes = readdirSync('src/app/(frontend)', { recursive: true, encoding: 'utf8' }).filter((f) => /(^|\/)route\.tsx?$/.test(f)).map((f) => '/' + f.replace(/\/route\.tsx?$/, ''))
+  it('is let through, the calls of the host by the clock above all: at the door each of them would get the page “not found”, and nobody would notice', async () => {
+    const timed = (JSON.parse(readFileSync('vercel.json', 'utf8')) as { crons: { path: string }[] }).crons.map((c) => c.path).filter((p) => !p.startsWith('/api/'))
+    expect(timed).toEqual(expect.arrayContaining(['/gold-rate/refresh', '/housekeeping']))
+    expect(routes.length).toBeGreaterThan(9)
+    for (const path of new Set([...timed, ...routes])) expect((await visit(path)).opens, path).toBe(true)
   })
 })
 

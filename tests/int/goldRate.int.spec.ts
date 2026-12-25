@@ -43,6 +43,13 @@ describe('the daily gold rate', () => {
     expect([r.rate22, r.heldRate22 ?? null, r.applyHeld]).toEqual([12400, null, false])
     expect(r.rate18).toBe(10155)
   })
+  it('asks nobody any more about a wrong figure that the source has put right itself', async () => {
+    expect((await refreshGoldRate(payload, serve(pageWith('13,400')))).outcome).toBe('held')
+    expect((await rate()).heldRate22).toBe(13400)
+    expect((await refreshGoldRate(payload, serve(pageWith('12,400')))).outcome).toBe('unchanged')
+    const r = await rate()
+    expect([r.rate22, r.heldRate22 ?? null, r.heldReason ?? null, r.heldDate ?? null, r.heldSession ?? null]).toEqual([12400, null, null, null, null])
+  })
   it('keeps the last good rate and records why when the page cannot be read', async () => {
     expect((await refreshGoldRate(payload, serve('Service unavailable', 503))).outcome).toBe('failed')
     expect((await refreshGoldRate(payload, serve('<html>redesigned</html>'))).outcome).toBe('failed')
