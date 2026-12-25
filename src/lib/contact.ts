@@ -1,5 +1,8 @@
 import { andList } from './text'
 
+/** The boutiques in the order the owner gave them, wherever they are listed. */
+export const BOUTIQUES_IN_ORDER = ['sortOrder', 'createdAt']
+
 /** Phone and WhatsApp links. Every number on the site goes through here, whoever typed it: the owner, staff or a visitor. */
 
 /** Figures as 0 to 9, whatever the keyboard wrote, and none of the invisible marks that a contacts app copies along with a number. */

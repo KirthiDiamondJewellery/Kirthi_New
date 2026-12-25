@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import type { Payload } from 'payload'
+import { sendMail } from './mailFoot'
 import { noteProblem } from './problems'
 
 const DAY = 24 * 3600_000
@@ -60,7 +61,7 @@ export async function mailLink(payload: Payload, email: string, site: string): P
   const end = new Date(link.resetPasswordExpiration).toLocaleString('en-IN', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })
   try {
     if (!process.env.SMTP_HOST) throw new Error('No mail server is set up.')
-    await payload.sendEmail({
+    await sendMail(payload, {
       to: user.email, subject: 'A new password for the Kirthi admin',
       html: `<p>Somebody asked for a new password for this address. If it was you, choose one here:</p><p><a href="${url}">${url}</a></p><p>The link works once, until ${end}, India time.</p><p>If it was not you, there is nothing to do. Your password stays as it is.</p>`,
     })

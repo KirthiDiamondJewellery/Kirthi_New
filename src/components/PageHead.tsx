@@ -1,5 +1,6 @@
 import { asMedia, Film } from '@/components/Media'
 import { videoObject, type SiteInfo } from '@/lib/structuredData'
+import { together } from '@/lib/text'
 import type { Page } from '@/payload-types'
 
 /** The top of a page: a short line, the title, and a few words of introduction. */
@@ -8,7 +9,7 @@ export function PageHead({ kicker, title, text }: { kicker?: string | null; titl
     <section className="page-head"><div className="wrap">
       {kicker ? <p className="meta">{kicker}</p> : null}
       <h1>{title}</h1>
-      {text ? <p className="sub" style={{ margin: '12px 0 18px' }}>{text}</p> : null}
+      {text ? <p className="sub" style={{ margin: '12px 0 18px' }}>{together(text)}</p> : null}
     </div></section>
   )
 }

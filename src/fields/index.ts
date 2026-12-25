@@ -101,7 +101,7 @@ export const prepared: Field = { name: 'prepared', type: 'text', hooks: { before
 export const NOT_YET = 'Not shown on the site yet.'
 
 export const sortOrder: Field = { name: 'sortOrder', type: 'number', admin: { position: 'sidebar', description: 'Lower numbers come first in the list. Those without a number follow, the newest first.' } }
-/** The same for people and techniques, which are entered once and then stay. */
+/** The same for boutiques, people and techniques, which are entered once and then stay. */
 export const place: Field = { name: 'sortOrder', type: 'number', admin: { description: 'Lower numbers come first. Those without a number follow, in the order they were entered.' } }
 export const featured: Field[] = [
   { name: 'featured', type: 'checkbox', admin: { position: 'sidebar', description: 'For sections that show the featured ones.' } },

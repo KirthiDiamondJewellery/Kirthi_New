@@ -833,6 +833,9 @@ export interface Piece {
             heading?: string | null;
             text?: string | null;
             action?: ('consultation' | 'whatsapp' | 'call' | 'directions' | 'link') | null;
+            /**
+             * Empty: the words set for it under Navigation, or “Read more” for a link.
+             */
             label?: string | null;
             link?: string | null;
             /**
@@ -1586,6 +1589,9 @@ export interface Collection {
             heading?: string | null;
             text?: string | null;
             action?: ('consultation' | 'whatsapp' | 'call' | 'directions' | 'link') | null;
+            /**
+             * Empty: the words set for it under Navigation, or “Read more” for a link.
+             */
             label?: string | null;
             link?: string | null;
             /**
@@ -2441,6 +2447,9 @@ export interface Journal {
             heading?: string | null;
             text?: string | null;
             action?: ('consultation' | 'whatsapp' | 'call' | 'directions' | 'link') | null;
+            /**
+             * Empty: the words set for it under Navigation, or “Read more” for a link.
+             */
             label?: string | null;
             link?: string | null;
             /**
@@ -3220,6 +3229,9 @@ export interface BridalStory {
             heading?: string | null;
             text?: string | null;
             action?: ('consultation' | 'whatsapp' | 'call' | 'directions' | 'link') | null;
+            /**
+             * Empty: the words set for it under Navigation, or “Read more” for a link.
+             */
             label?: string | null;
             link?: string | null;
             /**
@@ -4100,6 +4112,9 @@ export interface CaseStudy {
             heading?: string | null;
             text?: string | null;
             action?: ('consultation' | 'whatsapp' | 'call' | 'directions' | 'link') | null;
+            /**
+             * Empty: the words set for it under Navigation, or “Read more” for a link.
+             */
             label?: string | null;
             link?: string | null;
             /**
@@ -4488,6 +4503,10 @@ export interface Boutique {
    */
   languages?: string[] | null;
   enquiryEmail?: string | null;
+  /**
+   * Lower numbers come first. Those without a number follow, in the order they were entered.
+   */
+  sortOrder?: number | null;
   /**
    * Add, reorder or hide the parts of this page.
    */
@@ -5055,6 +5074,9 @@ export interface Boutique {
             heading?: string | null;
             text?: string | null;
             action?: ('consultation' | 'whatsapp' | 'call' | 'directions' | 'link') | null;
+            /**
+             * Empty: the words set for it under Navigation, or “Read more” for a link.
+             */
             label?: string | null;
             link?: string | null;
             /**
@@ -5795,6 +5817,9 @@ export interface Page {
             heading?: string | null;
             text?: string | null;
             action?: ('consultation' | 'whatsapp' | 'call' | 'directions' | 'link') | null;
+            /**
+             * Empty: the words set for it under Navigation, or “Read more” for a link.
+             */
             label?: string | null;
             link?: string | null;
             /**
@@ -9927,6 +9952,7 @@ export interface BoutiquesSelect<T extends boolean = true> {
   services?: T;
   languages?: T;
   enquiryEmail?: T;
+  sortOrder?: T;
   layout?:
     | T
     | {
@@ -11367,6 +11393,9 @@ export interface Home {
             heading?: string | null;
             text?: string | null;
             action?: ('consultation' | 'whatsapp' | 'call' | 'directions' | 'link') | null;
+            /**
+             * Empty: the words set for it under Navigation, or “Read more” for a link.
+             */
             label?: string | null;
             link?: string | null;
             /**

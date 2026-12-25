@@ -90,7 +90,7 @@ describe('a mail to the house', () => {
     expect(subjects()).toEqual(['Check of the website: 1 check failed', 'Check of the website: 2 checks failed', 'Check of the website: everything is right again'])
     const [first, , last] = mail.mock.calls.map(([m]) => m)
     expect(first.to).toBe('house@test.invalid')
-    expect(first.text).toBe(['The check of https://house.test opened every page and found this:', '1. Every link leads somewhere\n/shop links to /gone, which answers 404 (and 2 more)', 'Please pass this on to whoever looks after the site.', 'The whole report, for whoever looks after the site: https://github.com/house/site/actions/runs/123', 'The last result stands on the first page of the admin: https://house.test/admin'].join('\n\n'))
+    expect(first.text).toBe(['The check of https://house.test opened every page and found this:', '1. Every link leads somewhere\n/shop links to /gone, which answers 404 (and 2 more)', 'Please pass this on to whoever looks after the site.', 'The whole report, for whoever looks after the site: https://github.com/house/site/actions/runs/123', 'The last result stands on the first page of the admin: https://house.test/admin', 'Kirthi Diamond Jewellery\nEmail: house@test.invalid'].join('\n\n'))
     expect(last.text).toMatch(/found nothing wrong\. What it found before is repaired\./)
     expect(last.text).not.toContain('pass this on')
   })

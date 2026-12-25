@@ -78,6 +78,9 @@ dialog.viewer[data-closing] .panel { opacity: 0; }
 .compare input[type="range"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
 .compare .divider { position: absolute; top: 0; bottom: 0; left: var(--split); width: 1px; background: currentColor; pointer-events: none; }
 .compare:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 3px; }
+/* What each of the two is, beneath its own end. */
+.ends { display: flex; justify-content: space-between; gap: 16px; margin-top: 8px; }
+.ends span:last-child { text-align: right; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; transition-duration: 0.01ms !important; transition-delay: 0ms !important; }
@@ -250,7 +253,8 @@ input:focus, select:focus, textarea:focus { border-color: currentColor; outline:
   .page-head .sub { font-size: 21px; line-height: 1.4; margin-top: 20px !important; }
 
   /* Sections: a heading that stays in place on the left while its content scrolls on the right. What opens a page begins at the left margin, and a reading page is one column. */
-  section.wrap:not(.hero, .page, .piece-info, [data-ground="stone"] *) { display: grid; grid-template-columns: minmax(180px, 0.3fr) minmax(0, 1fr); column-gap: clamp(32px, 5vw, 96px); align-items: start; }
+  /* "min-content": with rows of their own size, the height of a table that can be scrolled would not count, and an empty strip would follow it. */
+  section.wrap:not(.hero, .page, .piece-info, [data-ground="stone"] *) { display: grid; grid-template-columns: minmax(180px, 0.3fr) minmax(0, 1fr); column-gap: clamp(32px, 5vw, 96px); align-items: start; grid-auto-rows: min-content; }
   section.wrap:not(.hero, .page, .piece-info, [data-ground="stone"] *) > * { grid-column: 2; }
   section.wrap:not(.hero, .page, .piece-info, [data-ground="stone"] *) > .sec:first-child { grid-column: 1; grid-row: 1 / span 12; position: sticky; top: 104px; margin: 0; padding-top: 14px; border-top: 1px solid var(--ink); }
   section.wrap:not(.hero, .page, .piece-info, [data-ground="stone"] *) > .sec:first-child + * { margin-top: 0 !important; }
@@ -269,7 +273,7 @@ input:focus, select:focus, textarea:focus { border-color: currentColor; outline:
   .bench { grid-template-columns: repeat(4, 1fr); }
   .cert { grid-template-columns: 180px 1fr; gap: 32px; }
   .gallery.wrap, .gallery { max-width: 760px; }
-  .compare { max-width: 760px; }
+  .compare, .ends { max-width: 760px; }
   .back-home { width: fit-content; margin: 24px var(--pad) 72px; padding-right: 28px; cursor: pointer; transition: border-color 200ms ease-out, transform 160ms ease-out; }
   .back-home:hover { border-color: #bf934c; }
   .foot { padding-block: 96px 48px; }
@@ -334,6 +338,7 @@ figure.fig figcaption { margin-top: 8px; font-size: 14px; color: var(--mute); di
 :is(.richtext, .payload-richtext) > * + :is(h2, h3) { margin-top: 1.6em; }
 .richtext ul { list-style: disc; padding-left: 1.2em; }
 .richtext ol { list-style: decimal; padding-left: 1.4em; }
+.richtext li + li { margin-top: 0.5em; }
 .richtext a { text-decoration: underline; text-underline-offset: 3px; }
 .quote { font: 500 28px/1.15 var(--sans); letter-spacing: -0.025em; text-wrap: balance; }
 .quote + p { margin-top: 12px; }
@@ -415,9 +420,9 @@ h1, h2, h3, .mono, dd, .lede, .sub, .quote, .note, .rows p { overflow-wrap: anyw
 .pager .btn { flex: none; justify-self: start; }
 .pager .btn[rel="next"] { justify-self: end; }
 .page-head .back { margin-bottom: 4px; }
-.sources { list-style: decimal; padding-left: 1.4em; margin-top: 12px; display: grid; gap: 8px; font-size: 16px; }
-.sources a { display: inline-block; min-height: 44px; padding: 10px 0; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
-.sources { gap: 0; }
+.sources { list-style: decimal; padding-left: 1.7em; margin-top: 12px; font-size: 16px; }
+/* The link is a block, so its number stands beside its first line. */
+.sources a { display: block; min-height: 44px; padding: 10px 0; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
 .sources li { padding: 2px 0; }
 .author { display: grid; grid-template-columns: 72px 1fr; gap: 16px; align-items: start; margin-top: 12px; }
 .author .media { border-radius: 50%; }
@@ -482,7 +487,9 @@ h3 { font: 600 17px/1.3 var(--sans); letter-spacing: 0; }
 .foot { border-top: 1px solid var(--rule); }
 .count { color: var(--mute); }
 .tile h3 { font-size: 16px; font-weight: 500; }
-.years b { font-size: 64px; letter-spacing: -0.02em; }
+.years b { font-size: var(--figure, 64px); letter-spacing: -0.02em; }
+/* Words in place of a year ("20 years ago") are set smaller, on a line of the same height. */
+.years b.long { font-size: calc(var(--figure, 64px) * 0.55); line-height: calc(var(--figure, 64px) * 0.86); }
 .quote { font-style: italic; }
 .answer { border-left: 1px solid var(--line); font: 400 23px/1.36 var(--serif); letter-spacing: -0.005em; }
 sup { font: 500 12px/1 var(--sans); }
@@ -502,13 +509,14 @@ input, select, textarea { border-radius: 4px; }
   body { font-size: 18px; }
   h1 { font-size: clamp(64px, 5.8vw, 100px); line-height: 0.98; }
   h2 { font-size: clamp(36px, 3.1vw, 50px); }
-  .place { padding-top: 26px; }
+  /* Name, address, hours, number and buttons: side by side, each stands at the height of its neighbour's. */
+  .place { padding-top: 26px; grid-row: span 5; grid-template-rows: subgrid; }
   .places { gap: 0 40px; }
   .empty { padding: 30px 0 10px; }
   .bench { grid-template-columns: repeat(4, 1fr); }
   .menu-list .t { font-size: clamp(46px, 4.4vw, 70px); }
   .back-home { border-top: 1px solid var(--rule); padding-right: 0; }
-  .years b { font-size: clamp(64px, 6.4vw, 104px); }
+  .years { --figure: clamp(64px, 6.4vw, 104px); }
   .card.lead h3 { font-size: 46px; line-height: 1.04; }
   .stories > :first-child h3 { font-size: 44px; }
   .answer { font-size: 28px; }
@@ -548,6 +556,16 @@ input, select, textarea { background: #f4f7f8; border-color: #5a676f; color: #16
 .rows > *:not(:has(.n)) { grid-template-columns: 1fr; }
 .rows .n { font: 400 19px/1.3 var(--serif); font-style: normal; color: var(--gold-text); }
 .rows .n::after { content: "."; }
+.rows p + .richtext, .folds p + .richtext { margin-top: 10px; }
+/* Many questions on one page: the answers are folded, and the first of each group lies open. */
+.folds { border-bottom: 1px solid var(--rule); }
+.folds details { border-top: 1px solid var(--rule); }
+.folds summary { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 58px; padding: 12px 0; cursor: pointer; list-style: none; }
+.folds summary::-webkit-details-marker { display: none; }
+.folds summary::after { content: ""; flex: none; width: 13px; height: 13px; background: linear-gradient(var(--line) 0 0) center / 100% 1.5px no-repeat, linear-gradient(var(--line) 0 0) center / 1.5px 100% no-repeat; }
+.folds [open] > summary::after { background-size: 100% 1.5px, 0 0; }
+.folds details > :not(summary) { max-width: 38em; color: var(--mute); font-size: 16px; }
+.folds details > :last-child { padding-bottom: 22px; }
 .card.lead .meta { margin-top: 6px; }
 .back-home b { font-weight: 400; }
 
@@ -567,6 +585,7 @@ input, select, textarea { background: #f4f7f8; border-color: #5a676f; color: #16
 }
 @media (hover: hover) and (pointer: fine) {
   .tile:hover h3, .story:hover h3, a.card:hover h3, .strip a:hover h3 { text-decoration: underline; text-decoration-color: var(--line); text-decoration-thickness: 1px; text-underline-offset: 4px; }
+  .folds summary:hover h3 { text-decoration: underline; text-decoration-color: var(--line); text-decoration-thickness: 1px; text-underline-offset: 4px; }
   .menu-list a:hover .t { color: #e2bd7c; }
   .back-home:hover b { text-decoration: underline; text-decoration-color: var(--line); text-decoration-thickness: 1px; text-underline-offset: 4px; }
 }
@@ -602,6 +621,7 @@ dialog.menu .stagger > * { transition: opacity 200ms ease-out, transform 260ms c
 .pager .mono { color: var(--mute); }
 .foot-places a, .foot-links a { text-decoration-color: var(--line); }
 .page-head h1 + .sub { margin-top: 12px; }
+.mail { display: inline-flex; align-items: center; min-height: 44px; margin-top: 4px; color: var(--mute); text-decoration: underline; text-decoration-color: var(--line); text-decoration-thickness: 1px; text-underline-offset: 4px; }
 /* A short line above a title keeps its distance from it. */
 .page-head .meta + h1, section > .meta:first-child + h2 { margin-top: 10px; }
 /* The first section beneath a dark head keeps the space above it, whatever it is. So does the link home beneath a coloured band. What says that a list is empty needs no line of its own there. */
@@ -609,6 +629,13 @@ dialog.menu .stagger > * { transition: opacity 200ms ease-out, transform 260ms c
 .page-head:not([data-ground="stone"] *) + :is(section, div:has(> section)) .empty:first-child { border-top: 0; padding-top: 0; }
 section > .form:first-child, section > .ask:first-child > .form { margin-top: 0; }
 main > :has(> div:nth-last-child(1 of :not(script)) > [class*="tone-"]) + .back-home { margin-top: var(--space); }
+/* On a phone the title of a light page stands clear of the dark bar. */
+@media (max-width: 899px) { [data-ground="stone"] .page-head h1:first-child { margin-top: 18px; } }
+/* In an article a table or a picture belongs to the words around it, so these follow each other closely. What stands after the text keeps its distance. */
+[data-kind="article"] :is(.prose, div > section):not([class*="tone-"]) { padding-block: 0 32px; }
+[data-kind="article"] > :is(.prose, div) + section { margin-top: calc(var(--space) - 32px); }
+[data-kind="article"] > :has(> :is([class*="tone-"], hr)) + div > section:not([class*="tone-"]) { padding-top: 32px; }
+[data-kind="article"] > div + div > section > :is(.sec:first-child, .richtext:first-child > :is(h2, h3):first-child) { margin-top: 14px; }
 .piece-info h1 + .meta { margin-top: 8px; }
 @media (hover: hover) and (pointer: fine) {
   .tile:hover .media, .story:hover .media, .strip a:hover .media, a.card:hover .media { filter: brightness(1.06); }
@@ -619,7 +646,7 @@ main > :has(> div:nth-last-child(1 of :not(script)) > [class*="tone-"]) + .back-
 
 /* ---- Bridal stories, commissions, and the people, dates and techniques of the house ---- */
 /* These two pages have many parts, some of them blocks. Every part sits the same distance from the one before, except after a toned band, where it keeps its own space above. */
-:is([data-kind="story"], [data-kind="commission"]) section:not([class*="tone-"], :has(> [class*="tone-"]) + div > *, :has(> [class*="tone-"]) + *) { padding-top: 0; }
+:is([data-kind="story"], [data-kind="commission"]) section:not([class*="tone-"], :has(> :is([class*="tone-"], hr)) + div > *, :has(> :is([class*="tone-"], hr)) + *) { padding-top: 0; }
 :is([data-kind="story"], [data-kind="commission"]) .richtext { max-width: 38em; }
 /* Line breaks typed into a plain text field stay where they were typed. */
 :is([data-kind="story"], [data-kind="commission"]) :is(.quote, .note, .rows p), :is(.people, .years, .techniques) .sub { white-space: pre-line; }
@@ -635,10 +662,12 @@ figcaption > span, .byline > span { min-width: 0; }
 /* A film is shown whole, in its own proportions, and never taller than the screen. In a row of photographs the row says how wide it is. In a gallery to swipe it stands in the shape of the pictures. */
 .film { max-width: calc(var(--ratio) * 84svh); max-height: 84svh; }
 .film video { object-fit: contain; }
+/* Nor is a photograph that stands alone, unless it is set to be wide. */
+[data-block="image"]:not(.bleed) .media.natural { max-width: calc(var(--ratio) * 84svh); }
 .photos .film, .gallery-track > .film { max-width: none; max-height: none; }
 .gallery-track > .film { aspect-ratio: 4 / 5; cursor: auto; }
-.align-center .film { margin-inline: auto; }
-.align-end .film { margin-left: auto; }
+.align-center :is(.film, .media.natural) { margin-inline: auto; }
+.align-end :is(.film, .media.natural) { margin-left: auto; }
 .fig:has(> .film) figcaption { justify-content: flex-start; }
 .loop { width: 100%; }
 .loop button { min-height: 44px; font: 500 15px/1.4 var(--sans); color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
@@ -670,7 +699,7 @@ figcaption > span, .byline > span { min-width: 0; }
   .photos > :not(h2) + * { margin-top: 24px; }
   /* "Wide": from one margin of the page to the other. On a reading page the words keep their column. */
   section.wrap.photos > .wide, section.wrap.bleed > :not(.sec) { grid-column: 1 / -1; }
-  .bleed > :is(.gallery, .compare) { max-width: none; }
+  .bleed > :is(.gallery, .compare, .ends) { max-width: none; }
   [data-ground="stone"] .bleed > :not(.sec, .richtext, blockquote, p, h2, .empty, form, .cert) { width: calc(100% + 2 * (var(--pad) - var(--margin))); margin-inline: calc(var(--margin) - var(--pad)); }
   section.wrap:is(.photos, .bleed) > .sec:first-child { grid-row: auto; position: static; padding-bottom: 24px; }
   /* Upright photographs that stand alone take turns, at the right-hand edge and at the left. */
@@ -715,6 +744,8 @@ section.wrap.full > :is(.richtext, blockquote) { grid-column: 2; }
   .gallery-track { flex-wrap: wrap; }
   .gallery-track > * { flex-basis: calc(50% - 6px); }
   .gallery-track > :nth-child(n + 3) { flex-basis: calc(25% - 9px); }
+  .folds summary::after { content: none; }
+  ::details-content { content-visibility: visible; block-size: auto; }
   h1, h2, h3 { break-after: avoid; }
   figure, .media, .compare, .tile, .story, tr, .rows > * { break-inside: avoid; }
 }

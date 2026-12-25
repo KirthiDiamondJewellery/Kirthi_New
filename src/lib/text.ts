@@ -11,7 +11,6 @@ export function safeCanonical(site: string, value?: string | null): string | nul
 }
 
 /** One clean line: control characters removed, line breaks and runs of space collapsed. */
-// eslint-disable-next-line no-control-regex
 export const oneLine = (s?: string | null) => (s ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim()
 
 /** What a search result and the file for AI assistants say of a collection for which the house has written no line. */
@@ -22,6 +21,16 @@ export const andList = (parts: string[]) => (parts.length > 1 ? `${parts.slice(0
 /** Parts that were typed one by one, read as sentences: a full stop between them, unless one ends with a mark of its own. */
 export const sentences = (...parts: (string | null | undefined)[]) =>
   parts.map((p) => p?.trim()).filter(Boolean).reduce<string>((said, next) => (said ? `${said}${/[.?!…]["”’)]?$/.test(said) ? '' : '.'} ${next}` : next!), '')
+const BELONGS = new RegExp([
+  String.raw`\+\d[\d ]{6,16}\d`,
+  String.raw`\d{1,2}:\d{2} to \d{1,2}:\d{2}`,
+  String.raw`₹ (?=\d)`,
+  String.raw`\b(?:\d[\d.,]* to )?\d[\d.,]* (?:g|kg|mg|ct|kt|mm|cm|m|km|grams?|carats?|cents?|crore|lakh|minutes?|hours?|days?|weeks?|months?|years?)\b`,
+  String.raw`\b\d{1,2} (?:January|February|March|April|May|June|July|August|September|October|November|December)\b`,
+  String.raw`\p{Lu}\p{L}+ \d{6}\b`,
+].join('|'), 'gu')
+/** Running text in which a line does not end between a number and what belongs to it: a telephone number, opening hours, a weight, a length of time, a day, a town and its PIN code. */
+export const together = (s: string) => s.replace(BELONGS, (m) => m.replaceAll(' ', '\u00a0'))
 /** The street of a boutique, typed in several lines, on one. */
 export const street = (s: string) => oneLine(s.replace(/[\s,]*\n[\s,]*/g, ', ')).replace(/^[\s,]+|[\s,]+$/g, '')
 export const addressLine = (b: { streetAddress: string; locality: string; postalCode?: string | null }) => `${street(b.streetAddress)}, ${b.locality}${b.postalCode ? ` ${b.postalCode}` : ''}`

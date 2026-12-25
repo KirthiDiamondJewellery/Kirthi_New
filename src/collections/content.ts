@@ -233,6 +233,7 @@ export const Boutiques: CollectionConfig = {
         { name: 'team', type: 'relationship', relationTo: 'people', hasMany: true },
         row({ name: 'services', type: 'text', hasMany: true }, { name: 'languages', type: 'text', hasMany: true, admin: { description: 'Spoken at this boutique, for example English, Malayalam. Search engines are told, too.' } }),
         { name: 'enquiryEmail', label: 'Send enquiries for this boutique to', type: 'email' },
+        place,
         layout(),
       ] },
     ),

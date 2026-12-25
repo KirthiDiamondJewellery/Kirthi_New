@@ -1,7 +1,7 @@
 import type { Payload, PayloadRequest, TaskConfig, Where } from 'payload'
 import { isEditorOrOwner } from '@/access'
-import { readable } from '@/lib/contact'
-import { mailFoot } from '@/lib/mailFoot'
+import { BOUTIQUES_IN_ORDER, readable } from '@/lib/contact'
+import { sendMail } from '@/lib/mailFoot'
 import type { Enquiry } from '@/payload-types'
 
 /** What went wrong, for the log: the kind of fault, never the visitor's words. A database error repeats the whole request in its message. */
@@ -31,12 +31,12 @@ async function requestAndAddress(payload: Payload, id: number | string) {
 }
 async function write(payload: Payload, e: Enquiry, to: string) {
   const boutique = boutiqueOf(e)?.name ?? e.boutiqueChoice
-  await payload.sendEmail({
+  await sendMail(payload, {
     to, subject: `${e.context || 'Consultation request'}: ${e.name}`,
     // The form asks for no address. Where a visitor left one all the same, an answer to this mail goes to them.
     ...(e.email ? { replyTo: { name: '', address: e.email } } : {}),
     text: [`Name: ${e.name}`, `Phone: ${readable(e.phone)}${e.phoneTyped ? ` (typed: ${e.phoneTyped})` : ''}`, e.email ? `Email: ${e.email}` : null, boutique ? `Boutique: ${boutique}` : null,
-      e.page ? `Sent from: ${e.page}` : null, e.doubt ? `Note: ${e.doubt}` : null, '', e.message ?? '', '', `Open in the admin: ${inAdmin()}/${e.id}`, '', await mailFoot(payload)].filter((l) => l !== null).join('\n'),
+      e.page ? `Sent from: ${e.page}` : null, e.doubt ? `Note: ${e.doubt}` : null, '', e.message ?? '', '', `Open in the admin: ${inAdmin()}/${e.id}`].filter((l) => l !== null).join('\n'),
   })
 }
 
@@ -109,13 +109,13 @@ export const mailHeldBack: TaskConfig<'mail-held-back'> = {
     const count = async (where: Where) => (await payload.count({ collection: 'enquiries', where: { and: [{ mail: { equals: 'many' } }, where] } })).totalDocs
     const waiting = await count({ status: { equals: 'new' } })
     if (!waiting || (input.since && !(await count({ createdAt: { greater_than: input.since } })))) return { output: {} }
-    const shops = (await payload.find({ collection: 'boutiques', where: { _status: { equals: 'published' } }, sort: 'name', limit: 10, depth: 0 })).docs
+    const shops = (await payload.find({ collection: 'boutiques', where: { _status: { equals: 'published' } }, sort: BOUTIQUES_IN_ORDER, limit: 10, depth: 0 })).docs
     const to = [...new Set([await houseMail(payload), ...shops.map((b) => b.enquiryEmail || b.email)].filter(Boolean))].join(', ')
     if (!to || !process.env.SMTP_HOST) return { output: {} }
     try {
-      await payload.sendEmail({
+      await sendMail(payload, {
         to, subject: 'Very many requests are coming in from the website',
-        text: `Far more requests are coming in than usual. They may not all be from people.\n\nUntil it calms down they are not mailed one by one. Every one of them is stored. ${waiting} of them ${waiting === 1 ? 'waits' : 'wait'} for an answer in the admin:\n${inAdmin()}\n\nThis mail comes again every ${EVERY_HOURS} hours for as long as it goes on.\n\n${await mailFoot(payload)}`,
+        text: `Far more requests are coming in than usual. They may not all be from people.\n\nUntil it calms down they are not mailed one by one. Every one of them is stored. ${waiting} of them ${waiting === 1 ? 'waits' : 'wait'} for an answer in the admin:\n${inAdmin()}\n\nThis mail comes again every ${EVERY_HOURS} hours for as long as it goes on.`,
       })
     } catch (x) {
       payload.logger.error(fault(x), 'The email that very many enquiries are coming in could not be sent. It is tried again.')

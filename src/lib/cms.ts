@@ -3,6 +3,7 @@ import { getPayload } from 'payload'
 import { draftMode, headers } from 'next/headers'
 import { cache } from 'react'
 import { addressesNow, PER_PAGE, redirectsNow } from './addresses'
+import { BOUTIQUES_IN_ORDER } from './contact'
 import type { Collection, Config, Piece } from '@/payload-types'
 import { followLinks, leadsTo, type Ways } from './links'
 import { shown } from './shown'
@@ -22,7 +23,7 @@ export const goldRate = cache(async () => (await cms()).findGlobal({ slug: 'gold
 export const previewing = cache(async () => (await draftMode()).isEnabled && Boolean((await (await cms()).auth({ headers: await headers() })).user))
 // Two steps deep like every page: the pieces chosen for it come with their pictures.
 export const home = cache(async () => followLinks(shown(await (await cms()).findGlobal({ slug: 'home', depth: 2 })), await ways()))
-export const boutiques = cache(async () => shown((await (await cms()).find({ collection: 'boutiques', where: { _status: { equals: 'published' } }, sort: 'name', limit: 20, depth: 1 })).docs))
+export const boutiques = cache(async () => shown((await (await cms()).find({ collection: 'boutiques', where: { _status: { equals: 'published' } }, sort: BOUTIQUES_IN_ORDER, limit: 20, depth: 1 })).docs))
 
 export const siteInfo = cache(async (): Promise<SiteInfo> => {
   const [s, f, shops] = await Promise.all([settings(), facts(), boutiques()])

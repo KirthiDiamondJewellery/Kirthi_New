@@ -1,5 +1,6 @@
 import { APIError, type Payload } from 'payload'
 import type { Verification } from '@/payload-types'
+import { sendMail } from './mailFoot'
 
 /** What the check of the live site sends when it is done (scripts/verify/tell.mjs). It comes from outside, so nothing in it is taken as it is. */
 type Sent = { target?: unknown; passed?: unknown; failed?: unknown; waiting?: unknown; finished?: unknown; faults?: unknown; reportUrl?: unknown } | null
@@ -43,7 +44,7 @@ export async function noteCheck(payload: Payload, sent: Sent, now = new Date()):
         : `The check of ${target || 'the site'} opened every page and found nothing wrong.${known ? ' What it found before is repaired.' : ''}`
     const admin = `${(process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/$/, '')}/admin`
     try {
-      await payload.sendEmail({
+      await sendMail(payload, {
         to, subject: `Check of the website: ${unfinished ? 'it stopped before the end' : wrong ? `${checks(failed)} failed` : known ? 'everything is right again' : 'nothing failed'}`,
         text: [opening, ...faults.map((f, i) => `${i + 1}. ${f.title}\n${f.found}`), failed && !found ? 'It did not say which check failed.' : '', wrong ? 'Please pass this on to whoever looks after the site.' : '', reportUrl ? `The whole report, for whoever looks after the site: ${reportUrl}` : '', `The last result stands on the first page of the admin: ${admin}`].filter(Boolean).join('\n\n'),
       })

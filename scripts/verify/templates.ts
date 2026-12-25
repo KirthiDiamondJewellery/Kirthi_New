@@ -9,7 +9,7 @@ import { filled } from './filled'
 import { viewerByFingers, viewerByKeys, viewerWhole } from './keys'
 import { beneathHead, besidePictures, bigLetters, oneFace, oneMainButton, onPaper, standsOut, stopsInSight, wholeWords, widthSettings } from './look'
 import { difference, whole } from './pictures'
-import { namedButGone, reading } from './reading'
+import { namedButGone, reading, tooSmall } from './reading'
 import { lighthouseBudgets, WIDTHS } from './site'
 import { templatesInWebKit } from './webkit'
 
@@ -60,16 +60,21 @@ function compare(name: string, shot: Buffer, fail: (m: string) => void, note: (m
 }
 
 async function shared(page: Page, path: string, width: number, fail: (m: string) => void) {
-  const { cut } = await reading(page)
+  const { cut } = await reading(page), small = await tooSmall(page)
   if (cut.length) fail(`${path} @${width}: words are cut off: ${cut.slice(0, 3).join('; ')}`)
   if (width === 390) for (const gone of await namedButGone(new URL(page.url()).origin, await page.content())) fail(`${path} names a picture or a film that is not there: ${gone}`)
   const info = await page.evaluate(() => ({
     h1: document.querySelectorAll('h1').length,
-    small: [...document.querySelectorAll('main a, main button, main input:not([type=hidden]):not([type=range]), .dock a, header a')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.height < 44 && !e.closest('p:not(.actions), .richtext, li p') }).map((e) => `${(e.textContent ?? '').trim().slice(0, 24)} (${Math.round(e.getBoundingClientRect().height)}px)`),
     junk: (document.querySelector('main') as HTMLElement).innerText.match(/\bundefined\b|\bnull\b|\[object Object\]|NaN/)?.[0] ?? null,
     emptyHeads: [...document.querySelectorAll('main h1, main h2, main h3')].filter((h) => !(h.textContent ?? '').trim()).length,
     emptySections: [...document.querySelectorAll('main section')].filter((s) => (s as HTMLElement).innerText.trim().length === 0 && !s.querySelector('img, video')).length,
+    // A section ends where the last of its parts ends. A strip of nothing after it looks like a larger distance to the next one.
+    strips: [...document.querySelectorAll('main section:not(.page-head, .hero)')].flatMap((s) => {
+      const inner = s.getBoundingClientRect().bottom - parseFloat(getComputedStyle(s).paddingBottom), last = Math.max(...[...s.children].filter((e) => e.getClientRects().length && getComputedStyle(e).position !== 'absolute').map((e) => e.getBoundingClientRect().bottom + parseFloat(getComputedStyle(e).marginBottom)))
+      return Number.isFinite(last) && inner - last > 2 ? [`${s.getAttribute('data-block') ?? (s.className || 'a section')} (${Math.round(inner - last)} px)`] : []
+    }),
   }))
+  if (info.strips.length) fail(`${path} @${width}: nothing stands at the end of ${info.strips.slice(0, 4).join(', ')}`)
   // Lists are read in rows: the second piece stands beside the first, and whatever stands to the right of an entry begins at its height, with a picture or without.
   const rows = await page.evaluate(() => [...document.querySelectorAll('.tiles, .strip, .stories')].flatMap((list) => {
     const at = [...list.children].map((e) => e.getBoundingClientRect()), name = `.${list.className.split(' ').join('.')}`
@@ -78,7 +83,7 @@ async function shared(page: Page, path: string, width: number, fail: (m: string)
   }))
   for (const r of rows) fail(`${path} @${width}: ${r}`)
   if (info.h1 !== 1) fail(`${path} @${width}: ${info.h1} h1 elements`)
-  if (width < 1024 && info.small.length) fail(`${path} @${width}: touch targets under 44px: ${info.small.slice(0, 4).join(', ')}`)
+  if (width < 1024 && small.length) fail(`${path} @${width}: touch targets under 44px: ${small.slice(0, 4).join(', ')}`)
   if (info.junk) fail(`${path} @${width}: the page prints “${info.junk}”`)
   if (info.emptyHeads) fail(`${path} @${width}: ${info.emptyHeads} empty heading(s)`)
   if (info.emptySections) fail(`${path} @${width}: ${info.emptySections} empty section(s) left on the page`)

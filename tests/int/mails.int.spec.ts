@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from 'node:fs'
 import { NextRequest } from 'next/server'
 import { getPayload, handleEndpoints, type Payload } from 'payload'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -5,7 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { Answer } from '@/components/admin/Answer'
 import { Dashboard } from '@/components/admin/Dashboard'
 import { signTime } from '@/lib/enquiry'
-import { mailFoot } from '@/lib/mailFoot'
+import { mailFoot, sendMail } from '@/lib/mailFoot'
 import config from '@/payload.config'
 
 /** The mails about requests over hours and days: when the mail server is gone, when very many come at once, and when staff send one again. */
@@ -17,7 +18,7 @@ const { POST } = await import('@/app/(frontend)/enquire/route')
 
 let payload: Payload, line = 0
 const token: Record<string, string> = {}
-const mail = vi.fn(async (m: { to: string; subject: string; text: string }) => void m)
+const mail = vi.fn(async (m: { to: string; subject: string; text: string; html?: string; from?: { name: string } }) => void m)
 const MINUTE = 60_000
 const send = async (fields: Record<string, unknown> = {}) => (await POST(new NextRequest('http://localhost/enquire', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json', 'x-forwarded-for': `10.0.0.${++line}` },
   body: JSON.stringify({ name: 'Anita Test', phone: '90000 00001', message: 'A ring for my sister.', page: '/contact', context: 'Consultation request', t: signTime(process.env.PAYLOAD_SECRET!, Date.now() - MINUTE), ...fields }) }))).status
@@ -226,11 +227,27 @@ describe('the links on the first screen', () => {
 describe('every mail names its sender at the foot', () => {
   it('with the house, its boutiques, its address and who answers complaints, as far as they are filled in', async () => {
     await payload.updateGlobal({ slug: 'site-settings', data: { email: 'house@house.test', complaints: { name: 'A Person', contact: '+91 98470 86004' } } as never })
-    const foot = 'Kirthi Diamond Jewellery\nKirthi, Calicut: 2 Test Road, Calicut. Telephone +91 98470 86002\nKirthi, Kochi: 1 Test Road, Test Junction, Kochi, Kerala 682024. Telephone +91 98470 86990\nEmail: house@house.test\nComplaints: A Person, +91 98470 86004'
+    const foot = 'Kirthi Diamond Jewellery\nKirthi, Kochi: 1 Test Road, Test Junction, Kochi, Kerala 682024. Telephone +91 98470 86990\nKirthi, Calicut: 2 Test Road, Calicut. Telephone +91 98470 86002\nEmail: house@house.test\nComplaints: A Person, +91 98470 86004'
     expect(await mailFoot(payload)).toBe(foot)
     await send(); await settle()
     expect(mail.mock.calls[0][0].text.endsWith(`\n\n${foot}`)).toBe(true)
     expect(mail.mock.calls[0][0].text).toMatch(/^Name: Anita Test\nPhone: \+91 90000 00001 \(typed: 90000 00001\)\n/)
+  })
+  it('whatever the mail is about, because all of them go out through one door', async () => {
+    await payload.updateGlobal({ slug: 'site-settings', data: { email: 'house@house.test', complaints: { name: 'A & B <Test>', contact: null } } as never })
+    mail.mockClear()
+    await sendMail(payload, { to: 'a@test.invalid', subject: 'Test', html: '<p>Words.</p>' })
+    expect(mail.mock.calls[0][0].from!.name).toBe('Kirthi Diamond Jewellery website')
+    expect(mail.mock.calls[0][0].html).toMatch(/^<p>Words\.<\/p><p>Kirthi Diamond Jewellery<br>Kirthi, .*<br>Email: house@house\.test<br>Complaints: A &amp; B &lt;Test&gt;<\/p>$/)
+    const src = new URL('../../src/', import.meta.url)
+    expect((readdirSync(src, { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f) && readFileSync(new URL(f, src), 'utf8').includes('.sendEmail('))).toEqual(['lib/mailFoot.ts'])
+  })
+  it('and the boutiques stand in the order the owner gave them', async () => {
+    const { docs } = await payload.find({ collection: 'boutiques', where: { _status: { equals: 'published' } }, sort: 'name' }), told = async () => [...(await mailFoot(payload)).matchAll(/Kirthi, (\w+):/g)].map((m) => m[1])
+    for (const wanted of [['Kochi', 'Calicut'], ['Calicut', 'Kochi']]) {
+      for (const b of docs) await payload.update({ collection: 'boutiques', id: b.id, data: { sortOrder: wanted.findIndex((w) => b.name.endsWith(w)) + 1 } })
+      expect(await told()).toEqual(wanted)
+    }
   })
   it('and leaves out what is empty', async () => {
     await payload.updateGlobal({ slug: 'site-settings', data: { email: null, complaints: { name: ' ', contact: null } } as never })

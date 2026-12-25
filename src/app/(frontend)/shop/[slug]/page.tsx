@@ -138,7 +138,7 @@ export default async function PiecePage({ params }: Props) {
       {sketch && hero ? (
         <section className="wrap" style={{ paddingTop: 0 }}>
           <h2 className="sec">From sketch to piece</h2>
-          <Compare before={sketch.image} after={hero.image} label="Slide between the sketch and the finished piece" />
+          <Compare before={sketch.image} after={hero.image} names={['Sketch', 'Finished piece']} />
         </section>
       ) : null}
 

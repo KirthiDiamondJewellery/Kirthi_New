@@ -13,7 +13,7 @@ import { entries } from '@/lib/shown'
 import { faqPage, person, videoObject } from '@/lib/structuredData'
 import { inOrder, newestFirst } from '@/lib/stories'
 import { maySpeak } from '@/lib/testimonials'
-import { langOf, sentences } from '@/lib/text'
+import { langOf, sentences, together } from '@/lib/text'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Block = Record<string, any> & { blockType: string; id?: string | null }
@@ -58,16 +58,16 @@ const listed = <T extends { id: number }>(b: Block, key: string, all: T[]) => (b
 const pictured = (b: Block) => !b.hidden && [b.media, b.first, b.second, b.film, b.image, b.before, b.after, ...(b.items ?? []).map((i: any) => i.item), ...(b.steps ?? []).map((s: any) => s.media)].some((m) => asMedia(m)?.url)
 export const hasPicture = (blocks: unknown) => ((blocks ?? []) as Block[]).some(pictured)
 
-/** "here" is the address of the page the blocks stand on, so that a list of entries does not lead back to it. "priority" is for the block with the first picture. */
-type Place = { here?: string; priority?: boolean; form?: ReactNode }
-async function render(b: Block, { here, priority, form }: Place): Promise<ReactNode> {
+/** "here" is the address of the page the blocks stand on, so that a list of entries does not lead back to it. "priority" is for the block with the first picture. "folded" is for questions, when the page has many. */
+type Place = { here?: string; priority?: boolean; form?: ReactNode; folded?: boolean }
+async function render(b: Block, { here, priority, form, folded }: Place): Promise<ReactNode> {
   switch (b.blockType) {
     case 'hero':
       return (
         <Section b={b}>
           {b.kicker ? <p className="meta">{b.kicker}</p> : null}
           <h2 style={{ fontSize: 'clamp(36px, 6vw, 72px)' }}>{b.heading}</h2>
-          {b.text ? <p className="lede" style={{ marginTop: 14 }}>{b.text}</p> : null}
+          {b.text ? <p className="lede" style={{ marginTop: 14 }}>{together(b.text)}</p> : null}
           {asMedia(b.media) ? <div style={{ marginTop: 20 }}><Media media={b.media} sizes="100vw" loop priority={priority} /></div> : null}
           {b.actionLabel && b.actionLink ? <p className="actions" style={{ marginTop: 18 }}><Link className="btn primary" href={b.actionLink}>{b.actionLabel}</Link></p> : null}
         </Section>
@@ -105,9 +105,9 @@ async function render(b: Block, { here, priority, form }: Place): Promise<ReactN
       if (!steps.length) return null
       return (
         <Section b={b} label={b.heading}>
-          {b.text ? <p className="sub">{b.text}</p> : null}
+          {b.text ? <p className="sub">{together(b.text)}</p> : null}
           <ol className="rows" style={{ marginTop: 12 }}>
-            {steps.map((s, i) => <li key={s.id ?? i}><span className="n">{i + 1}</span><div><h3>{s.title}</h3>{s.text ? <p>{s.text}</p> : null}{asMedia(s.media) ? <div style={{ marginTop: 12 }}><Media media={s.media} zoom priority={priority && s === steps.find((x) => asMedia(x.media))} /></div> : null}</div></li>)}
+            {steps.map((s, i) => <li key={s.id ?? i}><span className="n">{i + 1}</span><div><h3>{s.title}</h3>{s.text ? <p>{together(s.text)}</p> : null}{asMedia(s.media) ? <div style={{ marginTop: 12 }}><Media media={s.media} zoom priority={priority && s === steps.find((x) => asMedia(x.media))} /></div> : null}</div></li>)}
           </ol>
         </Section>
       )
@@ -118,7 +118,7 @@ async function render(b: Block, { here, priority, form }: Place): Promise<ReactN
       if (!before || !after) return <Section b={b} label={b.heading}><Figure media={before ?? after} zoom priority={priority} /></Section>
       return (
         <Section b={b} label={b.heading}>
-          <Compare before={before} after={after} label={`Slide between ${b.beforeLabel || 'before'} and ${b.afterLabel || 'after'}`} priority={priority} />
+          <Compare before={before} after={after} names={[b.beforeLabel || 'Before', b.afterLabel || 'After']} priority={priority} />
         </Section>
       )
     }
@@ -132,7 +132,7 @@ async function render(b: Block, { here, priority, form }: Place): Promise<ReactN
     case 'comparisonTable': {
       const cols = (b.columns ?? []) as any[], rows = (b.rows ?? []) as any[]
       if (!cols.length || !rows.length) return null
-      return <Section b={b} label={b.heading}><div className="cmp-frame" tabIndex={0} role="group" aria-label={b.heading || 'Comparison'}><table className="cmp"><thead><tr><th scope="col">{b.corner || <span className="vh">Compared</span>}</th>{cols.map((c, i) => <th key={c.id ?? i} scope="col">{c.label}</th>)}</tr></thead><tbody>{rows.map((r, i) => <tr key={r.id ?? i}><th scope="row">{r.label}</th>{cols.map((_, n) => <td key={n}>{r.cells?.[n]?.value ?? ''}</td>)}</tr>)}</tbody></table></div></Section>
+      return <Section b={b} label={b.heading}><div className="cmp-frame" tabIndex={0} role="group" aria-label={b.heading || 'Comparison'}><table className="cmp"><thead><tr><th scope="col">{b.corner || <span className="vh">Compared</span>}</th>{cols.map((c, i) => <th key={c.id ?? i} scope="col">{c.label}</th>)}</tr></thead><tbody>{rows.map((r, i) => <tr key={r.id ?? i}><th scope="row">{r.label}</th>{cols.map((_, n) => <td key={n}>{together(r.cells?.[n]?.value ?? '')}</td>)}</tr>)}</tbody></table></div></Section>
     }
     case 'pieceSelection': {
       const items = await pick(b, 'pieces', publishedPieces, '/shop', here)
@@ -179,7 +179,7 @@ async function render(b: Block, { here, priority, form }: Place): Promise<ReactN
     }
     case 'timeline': {
       const all = listed(b, 'entries', await timeline())
-      return all.length ? <Section b={b} label={b.heading} name="Timeline"><ol className="years">{all.map((e) => <li key={e.id}><b>{e.year}</b><h3>{e.title}</h3>{e.text ? <p className="sub">{e.text}</p> : null}<Media media={e.media} zoom sizes="(min-width: 900px) 25vw, 100vw" /></li>)}</ol><Films parts={all.map((e) => ({ title: e.title, media: e.media }))} /></Section> : null
+      return all.length ? <Section b={b} label={b.heading} name="Timeline"><ol className="years">{all.map((e) => <li key={e.id}><b className={e.year.length > 7 ? 'long' : undefined}>{e.year}</b><h3>{e.title}</h3>{e.text ? <p className="sub">{e.text}</p> : null}<Media media={e.media} zoom sizes="(min-width: 900px) 25vw, 100vw" /></li>)}</ol><Films parts={all.map((e) => ({ title: e.title, media: e.media }))} /></Section> : null
     }
     case 'techniques': {
       const all = listed(b, 'techniques', await techniques())
@@ -202,7 +202,9 @@ async function render(b: Block, { here, priority, form }: Place): Promise<ReactN
       if (!faqs.length) return null
       return (
         <Section b={b} label={b.heading || 'Questions'}>
-          <div className="rows" style={{ marginTop: 12 }}>{faqs.map((f) => <div key={f.id}><div><h3>{f.question}</h3><p>{f.answer}</p>{rich(f.detail)}</div></div>)}</div>
+          {folded
+            ? <div className="folds" style={{ marginTop: 12 }}>{faqs.map((f, i) => <details key={f.id} open={i === 0}><summary><h3>{f.question}</h3></summary><p>{together(f.answer)}</p>{rich(f.detail)}</details>)}</div>
+            : <div className="rows" style={{ marginTop: 12 }}>{faqs.map((f) => <div key={f.id}><div><h3>{f.question}</h3><p>{together(f.answer)}</p>{rich(f.detail)}</div></div>)}</div>}
           <JsonLd data={faqPage(faqs.map((f) => ({ question: f.question, answer: f.answer })))} />
         </Section>
       )
@@ -228,7 +230,7 @@ async function render(b: Block, { here, priority, form }: Place): Promise<ReactN
         <Section b={b}>
           <div className="empty cta">
             {b.heading ? <h2>{b.heading}</h2> : null}
-            {b.text ? <p className="sub">{b.text}</p> : null}
+            {b.text ? <p className="sub">{together(b.text)}</p> : null}
             {waits ? null : <p className="actions">
               {b.action === 'consultation' ? <a className="btn primary" href="/contact" data-open="enquire" data-context={b.context || 'Consultation request'}>{label}</a> : null}
               {b.action === 'link' && b.link ? <Link className="btn primary" href={b.link}>{label}</Link> : null}
@@ -241,7 +243,7 @@ async function render(b: Block, { here, priority, form }: Place): Promise<ReactN
       )
     }
     case 'enquiryForm':
-      return <Section b={b} label={b.heading}>{b.text ? <p className="sub">{b.text}</p> : null}{form ?? <p className="actions" style={{ marginTop: 14 }}><a className="btn primary" href="/contact" data-open="enquire" data-context={b.context || 'Consultation request'}>{(await navigation()).primaryActionLabel || 'Request a consultation'}</a></p>}</Section>
+      return <Section b={b} label={b.heading}>{b.text ? <p className="sub">{together(b.text)}</p> : null}{form ?? <p className="actions" style={{ marginTop: 14 }}><a className="btn primary" href="/contact" data-open="enquire" data-context={b.context || 'Consultation request'}>{(await navigation()).primaryActionLabel || 'Request a consultation'}</a></p>}</Section>
     case 'facts': {
       const f = await facts()
       const show = (b.show ?? ['leadTimes', 'pricing']) as string[]
@@ -251,7 +253,7 @@ async function render(b: Block, { here, priority, form }: Place): Promise<ReactN
       return (
         <Section b={b} label={b.heading || 'Time and price'}>
           <div className="rows" style={{ marginTop: 12 }}>
-            {times.map((t, i) => <div key={t.id ?? i}><div><h3>{t.item}</h3><p>{t.duration}{t.condition ? `, ${t.condition}` : ''}.</p></div></div>)}
+            {times.map((t, i) => <div key={t.id ?? i}><div><h3>{t.item}</h3><p>{together(t.duration)}{t.condition ? `, ${t.condition}` : ''}.</p></div></div>)}
             {price ? <div><div><h3>How a piece is priced</h3><p>{price}</p></div></div> : null}
           </div>
         </Section>
@@ -279,15 +281,18 @@ export const GalleryMeta = ({ count }: { count: number }) => (count > 1 ? (
   </div>
 ) : null)
 
-/** Two pictures of the same size, one over the other, with a handle to slide between them. */
-export function Compare({ before, after, label, ratio = '1', priority }: { before: unknown; after: unknown; label: string; ratio?: string; priority?: boolean }) {
+/** Two pictures of the same size, one over the other, with a handle to slide between them, and beneath each end what that one is. */
+export function Compare({ before, after, names: [left, right], ratio = '1', priority }: { before: unknown; after: unknown; names: [string, string]; ratio?: string; priority?: boolean }) {
   return (
-    <div className="compare">
-      <Media media={after} ratio={ratio} priority={priority} />
-      <Media media={before} ratio={ratio} />
-      <span className="divider" aria-hidden="true" />
-      <input type="range" min={4} max={96} defaultValue={50} aria-label={label} />
-    </div>
+    <>
+      <div className="compare">
+        <Media media={after} ratio={ratio} priority={priority} />
+        <Media media={before} ratio={ratio} />
+        <span className="divider" aria-hidden="true" />
+        <input type="range" min={4} max={96} defaultValue={50} aria-label={`Slide between ${left} and ${right}`} />
+      </div>
+      <p className="ends mono" aria-hidden="true"><span>{left}</span><span>{right}</span></p>
+    </>
   )
 }
 
@@ -330,9 +335,11 @@ export const visible = (blocks: unknown) => ((blocks ?? []) as Block[]).filter((
  * Renders a page's content blocks in order. Hidden blocks, and blocks with nothing in them, leave no trace.
  * With "priority", the first picture among them is fetched before anything else: for a page with no picture above its blocks.
  * With "form", the first enquiry form stands in the page itself instead of opening from a button.
+ * On a page of more than eight questions the answers are folded, so that a reader sees all the questions within a few screens.
  */
 export async function Blocks({ blocks, here, priority, form }: Place & { blocks: unknown }) {
   const list = visible(blocks), first = priority ? list.find(pictured) : null, asked = form ? list.find((b) => b.blockType === 'enquiryForm') : null
-  const out = await Promise.all(list.map(async (b, i) => ({ key: b.id ?? i, node: await render(b, { here, priority: b === first, form: b === asked ? form : undefined }) })))
+  const folded = list.reduce((n, b) => n + (b.blockType === 'faqGroup' ? (b.faqs ?? []).length : 0), 0) > 8
+  const out = await Promise.all(list.map(async (b, i) => ({ key: b.id ?? i, node: await render(b, { here, priority: b === first, form: b === asked ? form : undefined, folded }) })))
   return <>{out.filter((o) => has(o.node)).map((o) => <div key={o.key} style={{ display: 'contents' }}>{o.node}</div>)}</>
 }

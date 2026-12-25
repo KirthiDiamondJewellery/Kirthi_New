@@ -3,6 +3,7 @@ import Link from 'next/link'
 import type { ComponentProps, ReactNode } from 'react'
 import { Figure } from '@/components/Media'
 import { pathOf } from '@/lib/addresses'
+import { together } from '@/lib/text'
 
 type Target = { linkType?: string | null; url?: string | null; newTab?: boolean | null; doc?: { relationTo: string; value: unknown } | null }
 
@@ -26,6 +27,7 @@ function TextLink({ to, children }: { to: Target; children: ReactNode }) {
  */
 const converters: JSXConvertersFunction = ({ defaultConverters }) => ({
   ...defaultConverters,
+  text: (args) => { const { text } = defaultConverters; return typeof text === 'function' ? text({ ...args, node: { ...args.node, text: together(args.node.text) } }) : text },
   heading: ({ node, nodesToJSX }) => { const Tag = node.tag === 'h1' ? 'h2' : node.tag; return <Tag>{nodesToJSX({ nodes: node.children })}</Tag> },
   upload: ({ node }) => (node.relationTo === 'media' ? <Figure media={node.value} natural sizes="(min-width: 900px) 640px, 100vw" /> : null),
   link: ({ node, nodesToJSX }) => <TextLink to={node.fields as Target}>{nodesToJSX({ nodes: node.children })}</TextLink>,

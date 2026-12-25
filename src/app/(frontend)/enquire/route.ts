@@ -2,6 +2,7 @@ import { NextResponse, after, type NextRequest } from 'next/server'
 import type { Payload, Where } from 'payload'
 import { dueHeldBack, fault } from '@/jobs/mailEnquiry'
 import { cms } from '@/lib/cms'
+import { BOUTIQUES_IN_ORDER } from '@/lib/contact'
 import { AMONG_ROBOTS, doubtAbout, signTime, validateEnquiry, type EnquiryInput } from '@/lib/enquiry'
 import { noteLostRequest } from '@/lib/failed'
 import { senderOf, tooMany } from '@/lib/visitor'
@@ -25,7 +26,7 @@ let numbers: string | undefined
 async function numbersToCall(payload?: Payload) {
   try {
     const shops = payload && (await Promise.race([
-      payload.find({ collection: 'boutiques', where: { _status: { equals: 'published' } }, sort: 'name', limit: 5, depth: 0 }),
+      payload.find({ collection: 'boutiques', where: { _status: { equals: 'published' } }, sort: BOUTIQUES_IN_ORDER, limit: 5, depth: 0 }),
       new Promise<never>((_, reject) => { setTimeout(reject, 3000).unref() }),
     ])).docs
     if (shops?.length) numbers = inWords(shops.map((b) => ({ place: b.locality, phone: b.phone })))

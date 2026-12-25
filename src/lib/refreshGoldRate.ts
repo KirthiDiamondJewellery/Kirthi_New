@@ -3,6 +3,7 @@ import { answered } from '@/hooks/goldRate'
 import { refreshPrices } from '@/hooks/revalidate'
 import { decideRate, GOLD_RATE_SOURCE, ratesFrom22, ratesToday, readingsIn, warningAbout, type Reading } from './goldRate'
 import { indiaDate, indiaHour } from './india'
+import { sendMail } from './mailFoot'
 
 type Outcome = { outcome: 'applied' | 'unchanged' | 'held' | 'waiting' | 'failed' | 'off'; detail: string }
 
@@ -17,7 +18,7 @@ export async function refreshGoldRate(payload: Payload, fetcher: typeof fetch = 
   const to = w && w.key !== rate.warned && process.env.SMTP_HOST ? rate.warnTo || (await payload.findGlobal({ slug: 'site-settings', depth: 0 })).email : null
   if (w && to) {
     try {
-      await payload.sendEmail({ to, subject: `Gold rate: ${w.title.charAt(0).toLowerCase()}${w.title.slice(1)}`, text: `${w.text}\n\nOpen the gold rate: ${(process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/$/, '')}/admin/globals/gold-rate` })
+      await sendMail(payload, { to, subject: `Gold rate: ${w.title.charAt(0).toLowerCase()}${w.title.slice(1)}`, text: `${w.text}\n\nOpen the gold rate: ${(process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/$/, '')}/admin/globals/gold-rate` })
       await payload.updateGlobal({ slug: 'gold-rate', data: { warned: w.key }, context: { internal: true } })
     } catch (e) {
       // Not marked as told, so the next call tries again.
