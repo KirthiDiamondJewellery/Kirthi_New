@@ -1,6 +1,8 @@
 import { getPayload, handleEndpoints, type Payload } from 'payload'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { GET as readRate } from '@/app/(frontend)/gold-rate/refresh/route'
+import { GET as nightly } from '@/app/(frontend)/housekeeping/route'
 import { Dashboard } from '@/components/admin/Dashboard'
 import { whose } from '@/lib/liveDatabase'
 import config from '@/payload.config'
@@ -78,5 +80,17 @@ describe('the timed call for what is planned', () => {
     vi.stubEnv('VERCEL_ENV', 'production')
     expect(await call()).toBe(200)
     expect((await whose(payload.db.pool)).owner).toBe('live')
+  })
+  it('notes the other two calls as well: when the rate could not be read, but not when the work broke off', async () => {
+    const been = async (what: string) => Boolean(await payload.kv.get(`timed call: ${what}`)), host = () => new Request('http://localhost:3000/', { headers: { authorization: `Bearer ${SECRET}` } })
+    for (const what of ['gold rate', 'night']) await payload.kv.delete(`timed call: ${what}`)
+    vi.stubGlobal('fetch', async () => new Response('', { status: 503 }))
+    try { expect((await readRate(host())).status).toBe(503) } finally { vi.unstubAllGlobals() }
+    expect(await been('gold rate')).toBe(true)
+    vi.spyOn(payload, 'find').mockRejectedValueOnce(new Error('Connection terminated unexpectedly'))
+    await expect(nightly(host())).rejects.toThrow('terminated')
+    expect(await been('night')).toBe(false)
+    expect((await nightly(host())).status).toBe(200)
+    expect(await been('night')).toBe(true)
   })
 })
