@@ -195,6 +195,9 @@ export interface Piece {
   publishedSlug?: string | null;
   reference?: string | null;
   category?: string | null;
+  /**
+   * The piece is shown on the page of this collection, after those chosen there.
+   */
   collection?: (number | null) | Collection;
   shortDescription?: string | null;
   description?: {
@@ -935,6 +938,9 @@ export interface Collection {
         id?: string | null;
       }[]
     | null;
+  /**
+   * These come first. A piece that names this collection itself follows them without being chosen here.
+   */
   pieces?: (number | Piece)[] | null;
   /**
    * Add, reorder or hide the parts of this page.

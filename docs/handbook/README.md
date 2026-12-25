@@ -89,6 +89,8 @@ Open **Details**, write who is shown, and choose **the paper in which they agree
 
 The Boutique shows nothing until a piece is published. Nothing was put there for you.
 
+To put a piece into a collection, choose the **Collection** in the tab **The piece**, and publish. The page of the collection then shows it by itself, and the piece leads there. To decide which pieces come first, open the collection and choose them under **Pieces, in order**: they stand at the front in that order, and the others follow.
+
 ## What a piece costs
 
 The website works the price out from what you enter in the tab **Price**:
@@ -103,7 +105,7 @@ Visitors see the total, its parts, and the day of the gold rate. From then on th
 |---|---|
 | No price on the page | Leave the whole tab empty |
 | A price that does not follow the gold rate | Enter it under **Fixed price instead**, with the GST in it. The parts are then not shown |
-| To say that a piece is sold | Set **Availability** to "Sold". The price goes, and the button says "Ask for one like it" |
+| To say that a piece is sold | Set **Availability** to "Sold". The page says so beneath the name, the price goes, and the button says "Ask for one like it" |
 
 If a page says **Price on request** although you entered everything, the gold rate is too old. The next part says what to do.
 

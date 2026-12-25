@@ -37,7 +37,7 @@ export const Pieces: CollectionConfig = {
     tabs(
       { label: 'The piece', fields: [
         row({ name: 'reference', label: 'Reference number', type: 'text' }, { name: 'category', type: 'text' }),
-        { name: 'collection', type: 'relationship', relationTo: 'collections' },
+        { name: 'collection', type: 'relationship', relationTo: 'collections', admin: { description: 'The piece is shown on the page of this collection, after those chosen there.' } },
         { name: 'shortDescription', type: 'textarea' },
         { name: 'description', type: 'richText' },
         { name: 'designStory', type: 'richText' },
@@ -94,7 +94,7 @@ export const Collections: CollectionConfig = {
     tabs({ label: 'The collection', fields: [
       { name: 'concept', type: 'richText' }, media('hero', 'Hero image or film'), { name: 'season', label: 'Season or year', type: 'text' },
       gallery('films', 'Films', 'Any number of films for this collection.'),
-      { name: 'pieces', label: 'Pieces, in order', type: 'relationship', relationTo: 'pieces', hasMany: true },
+      { name: 'pieces', label: 'Pieces, in order', type: 'relationship', relationTo: 'pieces', hasMany: true, admin: { description: 'These come first. A piece that names this collection itself follows them without being chosen here.' } },
       layout(),
     ] }),
     sortOrder,

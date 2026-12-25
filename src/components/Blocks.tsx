@@ -35,10 +35,14 @@ function Section({ b, label, name, children }: { b: Block; label?: string | null
   )
 }
 
-/** "Latest" goes by the day alone. The featured ones keep the order of their list, where a number set by hand comes first. */
-async function pick<T>(b: Block, key: string, all: () => Promise<T[]>, day?: string): Promise<T[]> {
-  if (b.mode === 'manual') return ((b[key] ?? []) as any[]).filter((x) => x && typeof x === 'object' && x._status !== 'draft')
-  const docs = (await all()) as any[], dayOf = (d: any) => (day ? d[day] : null)
+/**
+ * "Latest" goes by the day alone. The featured ones keep the order of their list, where a number set by hand comes first.
+ * The page the block stands on is never one of them: "here" is its address, and "root" that of its kind.
+ */
+async function pick(b: Block, key: string, all: () => Promise<any[]>, root: string, here?: string, day?: string): Promise<any[]> {
+  const other = (d: any) => `${root}/${d.slug}` !== here, dayOf = (d: any) => (day ? d[day] : null)
+  if (b.mode === 'manual') return ((b[key] ?? []) as any[]).filter((x) => x && typeof x === 'object' && x._status !== 'draft' && other(x))
+  const docs = (await all()).filter(other)
   return (b.mode === 'featured' ? inOrder(docs.filter((d) => d.featured), dayOf) : newestFirst(docs, dayOf)).slice(0, b.limit ?? 6)
 }
 
@@ -138,24 +142,22 @@ async function render(b: Block, { here, priority, form }: Place): Promise<ReactN
     case 'comparisonTable': {
       const cols = (b.columns ?? []) as any[], rows = (b.rows ?? []) as any[]
       if (cols.length < 2 || !rows.length) return null
-      return <Section b={b} label={b.heading}><table className="cmp"><thead><tr><th scope="col"><span className="vh">Compared</span></th>{cols.map((c, i) => <th key={c.id ?? i} scope="col">{c.label}</th>)}</tr></thead><tbody>{rows.map((r, i) => <tr key={r.id ?? i}><th scope="row">{r.label}</th>{cols.map((_, n) => <td key={n}>{r.cells?.[n]?.value ?? ''}</td>)}</tr>)}</tbody></table></Section>
+      return <Section b={b} label={b.heading}><div className="cmp-frame" tabIndex={0} role="group" aria-label={b.heading || 'Comparison'}><table className="cmp"><thead><tr><th scope="col"><span className="vh">Compared</span></th>{cols.map((c, i) => <th key={c.id ?? i} scope="col">{c.label}</th>)}</tr></thead><tbody>{rows.map((r, i) => <tr key={r.id ?? i}><th scope="row">{r.label}</th>{cols.map((_, n) => <td key={n}>{r.cells?.[n]?.value ?? ''}</td>)}</tr>)}</tbody></table></div></Section>
     }
     case 'pieceSelection': {
-      const items = await pick<any>(b, 'pieces', publishedPieces)
+      const items = await pick(b, 'pieces', publishedPieces, '/shop', here)
       return items.length ? <Section b={b} label={b.heading} name="Pieces"><div className="tiles">{items.map((p) => <PieceTile key={p.id} piece={p} />)}</div></Section> : null
     }
     case 'journalSelection': {
-      const items = await pick<any>(b, 'articles', publishedArticles, 'publishedOn')
+      const items = await pick(b, 'articles', publishedArticles, '/journal', here, 'publishedOn')
       return items.length ? <Section b={b} label={b.heading} name="Articles"><div className="journal-list">{items.map((a) => <ArticleCard key={a.id} article={a} />)}</div></Section> : null
     }
     case 'bridalSelection': {
-      const others = (await publishedStories()).filter((s) => `/brides/${s.slug}` !== here)
-      const items = await pick<any>({ ...b, stories: byHand(b.stories, others) }, 'stories', async () => others, 'weddingDate')
+      const items = await pick({ ...b, stories: byHand(b.stories, await publishedStories()) }, 'stories', publishedStories, '/brides', here, 'weddingDate')
       return items.length ? <Section b={b} label={b.heading} name="Bridal stories"><div className="stories">{items.map((s) => <StoryCard key={s.id} story={s} />)}</div></Section> : null
     }
     case 'commissionSelection': {
-      const others = (await publishedCommissions()).filter((c) => `/bespoke/${c.slug}` !== here)
-      const items = await pick<any>({ ...b, commissions: byHand(b.commissions, others) }, 'commissions', async () => others)
+      const items = await pick({ ...b, commissions: byHand(b.commissions, await publishedCommissions()) }, 'commissions', publishedCommissions, '/bespoke', here)
       if (!items.length) return null
       return (
         <Section b={b} label={b.heading} name="Commissions">

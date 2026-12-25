@@ -16,6 +16,9 @@ export function inOrder<T extends Entry>(entries: T[], dateOf: DayOf<T> = () => 
   return [...entries].sort((a, b) => place(a) - place(b) || then(a, b))
 }
 
+/** Two lists as one: the first in its order, then whatever the second has besides. */
+export const joined = <T extends { id: number }>(first: T[], then: T[]): T[] => [...first, ...then.filter((e) => first.every((f) => f.id !== e.id))]
+
 /** The entry after this one. After the last comes the first, so every entry can be reached from another. */
 export function nextAfter<T extends { id: number }>(entries: T[], id: number): T | null {
   const next = entries[(entries.findIndex((e) => e.id === id) + 1) % entries.length]

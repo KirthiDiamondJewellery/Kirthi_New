@@ -5,13 +5,12 @@ import { Blocks, PieceTile } from '@/components/Blocks'
 import { JsonLd } from '@/components/JsonLd'
 import { asMedia, Figure, isFilm, Media } from '@/components/Media'
 import { Rich } from '@/components/Rich'
-import { bySlug, settings, shopTitle, siteInfo } from '@/lib/cms'
+import { bySlug, piecesOf, settings, shopTitle, siteInfo } from '@/lib/cms'
 import { pageMeta } from '@/lib/meta'
 import { breadcrumbList, collectionPage } from '@/lib/structuredData'
 
 export const generateStaticParams = async () => []
 type Props = { params: Promise<{ slug: string }> }
-/* eslint-disable @typescript-eslint/no-explicit-any */
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
@@ -27,7 +26,7 @@ export default async function CollectionPage({ params }: Props) {
   const [c, site, shop] = await Promise.all([bySlug('collections', slug), siteInfo(), shopTitle()])
   if (!c) notFound()
   const path = `/shop/collections/${slug}`
-  const pieces = (c.pieces ?? []).filter((p): p is Exclude<typeof p, number> => typeof p === 'object' && (p as any)._status !== 'draft')
+  const pieces = await piecesOf(c)
   const films = (c.films ?? []).filter((f) => asMedia(f.item))
   return (
     <article data-kind="collection">
@@ -42,7 +41,7 @@ export default async function CollectionPage({ params }: Props) {
       {pieces.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Pieces <span className="count">{pieces.length}</span></h2><div className="tiles">{pieces.map((p) => <PieceTile key={p.id} piece={p} />)}</div></section> : (
         <section className="wrap" style={{ paddingTop: 0 }}><div className="empty" data-empty="collection"><h2>No piece of this collection is listed today.</h2><p className="actions"><a className="btn primary" href="/contact" data-open="enquire" data-context={`Enquiry: ${c.name}`}>Ask about this collection</a></p></div></section>
       )}
-      <Blocks blocks={c.layout} />
+      <Blocks blocks={c.layout} here={path} />
       <JsonLd data={[
         breadcrumbList(site, [{ name: 'Home', path: '/' }, { name: shop, path: '/shop' }, { name: c.name, path }]),
         collectionPage(site, { name: c.name, path }, pieces.map((p) => ({ name: p.name, path: `/shop/${p.slug}` }))),

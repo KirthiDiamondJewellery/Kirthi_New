@@ -68,6 +68,13 @@ async function shared(page: Page, path: string, width: number, fail: (m: string)
     emptyHeads: [...document.querySelectorAll('main h1, main h2, main h3')].filter((h) => !(h.textContent ?? '').trim()).length,
     emptySections: [...document.querySelectorAll('main section')].filter((s) => (s as HTMLElement).innerText.trim().length === 0 && !s.querySelector('img, video')).length,
   }))
+  // Lists are read in rows: the second piece stands beside the first, and whatever stands to the right of an entry begins at its height, with a picture or without.
+  const rows = await page.evaluate(() => [...document.querySelectorAll('.tiles, .strip, .stories')].flatMap((list) => {
+    const at = [...list.children].map((e) => e.getBoundingClientRect()), name = `.${list.className.split(' ').join('.')}`
+    const uneven = at.filter((b, i) => i && b.left > at[i - 1].left + 1 && Math.abs(b.top - at[i - 1].top) > 1).length
+    return [uneven ? `${name} has ${uneven} entries that do not begin at the height of the one before` : '', at.length > 1 && list.matches('.tiles') && at[1].left <= at[0].left ? `the second of ${name} does not stand beside the first` : '', at.some((r) => r.width < 150) ? `${name} is squeezed to ${Math.round(Math.min(...at.map((r) => r.width)))} px` : ''].filter(Boolean)
+  }))
+  for (const r of rows) fail(`${path} @${width}: ${r}`)
   if (info.h1 !== 1) fail(`${path} @${width}: ${info.h1} h1 elements`)
   if (width < 1024 && info.small.length) fail(`${path} @${width}: touch targets under 44px: ${info.small.slice(0, 4).join(', ')}`)
   if (info.junk) fail(`${path} @${width}: the page prints “${info.junk}”`)
@@ -317,6 +324,8 @@ export async function templateChecks(base: string, admin: { email: string; passw
     await need('the minimal article', '/api/journal', { title: 'Minimal article', slug: 'template-article-minimal', summary: 'Only what is required.', directAnswer: 'The shortest possible answer.', author, relatedArticles: [hiddenArticle], relatedPieces: [hiddenPiece], publishedOn: '2020-01-01T00:00:00.000Z', _status: 'published' })
     await need('the full collection', '/api/collections', { name: 'Full collection', slug: 'template-collection', season: '2026', concept: rich('The idea behind the collection, in a sentence.'), hero: photo, pieces: [hiddenPiece, ...pieceIds.slice(0, 5)], layout: [{ blockType: 'pullQuote', quote: 'A quote inside the collection.' }], _status: 'published' })
     await need('the minimal collection', '/api/collections', { name: 'Minimal collection', slug: 'template-collection-minimal', _status: 'published' })
+    // As many collections as a house may have, some with a picture and some without.
+    for (let i = 3; i <= 10; i++) await need('a collection', '/api/collections', { name: `Necklaces and mookuthis ${i}`, slug: `template-collection-${i}`, hero: i % 3 ? photo : undefined, _status: 'published' })
     const personId = await need('a person', '/api/people', { name: 'Verification Person', role: 'Boutique manager (test entry)' })
     await need('the full boutique', '/api/boutiques', {
       name: 'Kirthi, Kochi', slug: 'template-kochi', streetAddress: '34/572, By Pass Road\nPalarivattom', locality: 'Kochi', region: 'Kerala', postalCode: '682024', latitude: 10.0, longitude: 76.3, phone: '+91 98470 86990', whatsapp: '+91 98470 86990', email: 'info@kirthidiamonds.com',
@@ -327,6 +336,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
     await need('the minimal boutique', '/api/boutiques', { name: 'Minimal boutique', slug: 'template-boutique-minimal', streetAddress: '1 Test Road', locality: 'Calicut', phone: '+91 98470 86002', hours: [{ days: ['Monday', 'Wednesday', 'Friday'], opens: '10:00', closes: '19:00' }], _status: 'published' })
     await need('the full page', '/api/pages', { title: 'The Heritage', slug: 'template-heritage', kicker: 'Since 1975', introduction: 'Dealing in diamonds since 1975.', layout: [{ blockType: 'processSteps', heading: 'Three dates', steps: [{ title: 'Nineteen seventy-five', text: 'The family enters the trade.' }, { title: 'Two thousand and six' }] }, { blockType: 'facts' }, { blockType: 'callToAction', heading: 'Start with a conversation', action: 'consultation' }], _status: 'published' })
     await need('the minimal page', '/api/pages', { title: 'Minimal page', slug: 'template-page-minimal', _status: 'published' })
+    await need('a page with a wide table', '/api/pages', { title: 'A wide table', slug: 'template-table', layout: [{ blockType: 'comparisonTable', heading: 'Four settings', columns: ['Four-claw', 'Bezel', 'Channel', 'Pavé'].map((label) => ({ label })), rows: [{ label: 'Fluorescence', cells: ['Unchanged', 'Unchanged', 'Unchanged', 'Unchanged'].map((value) => ({ value })) }] }], _status: 'published' })
     await need('a policy', '/api/policies', { title: 'Exchange policy', slug: 'pages/template-policy', summary: 'What can be exchanged, and how.', body: rich('The first clause of the policy.', 'The second clause.'), lastReviewed: '2026-11-15T00:00:00.000Z', _status: 'published' })
 
     if (!(await until(async () => (await fetch(base + '/template-heritage')).status === 200 && (await fetch(base + '/shop/page/2')).status === 200, 20000, 500))) return fail('The test pages did not appear')
@@ -335,18 +345,19 @@ export async function templateChecks(base: string, admin: { email: string; passw
     // What each page must show, and what a minimal entry must not.
     const expect: [string, string[], string[]][] = [
       // Newest first: the last pieces added are on page one, the first on page two.
-      ['/shop', ['the boutique', 'pieces', 'list piece 26', 'page 1 of 2', 'more pieces', 'collections', 'full collection', '2026, 5 pieces', 'minimal collection', 'pieces. ask us about any piece.'], ['list piece 01', 'nothing is listed']],
-      ['/shop/page/2', ['list piece 01', 'page 2 of 2', 'earlier pieces'], ['collections', 'list piece 26', 'nothing is listed']],
+      ['/shop', ['the boutique', 'pieces', 'list piece 26', 'page 1 of 2', 'next page', 'collections', 'full collection', '2026, 5 pieces', 'minimal collection', 'pieces. ask us about any piece.'], ['list piece 01', 'nothing is listed']],
+      ['/shop/page/2', ['list piece 01', 'page 2 of 2', 'previous page'], ['collections', 'list piece 26', 'nothing is listed']],
       ['/shop/collections/template-collection', ['full collection', '2026', 'the idea behind the collection', 'pieces', 'list piece 01', 'a quote inside the collection'], []],
       ['/shop/collections/template-collection-minimal', ['minimal collection', 'no piece of this collection is listed today', 'ask about this collection'], ['pieces', 'film', 'undefined']],
-      ['/journal', ['the journal', 'gia or igi', 'page 1 of 2', 'more articles', 'how gia and igi reports differ', '15 articles, the newest first.'], ['no article is listed']],
-      ['/journal/page/2', ['page 2 of 2', 'earlier articles', 'minimal article'], []],
+      ['/journal', ['the journal', 'gia or igi', 'page 1 of 2', 'next page', 'how gia and igi reports differ', '15 articles, the newest first.'], ['no article is listed']],
+      ['/journal/page/2', ['page 2 of 2', 'previous page', 'minimal article'], []],
       ['/journal/template-article', ['gia or igi: which report should you choose?', 'what each laboratory grades', 'verification author', '1 november 2026', 'updated', '20 november 2026', 'min', 'choose the report that comes with the stone', 'the first paragraph of the article body', 'at a glance', 'carlsbad', 'a caption inside the article', 'in short', 'compare stones, not laboratories', 'questions', 'is gia stricter than igi', 'sources', 'gia: the 4cs', 'a source without a link', 'written by', 'graduate gemologist', 'pieces in this article', 'list piece 03', 'read next'], []],
       ['/journal/template-article-minimal', ['minimal article', 'the shortest possible answer', 'verification author', '1 january 2020', 'read next'], ['updated', 'in short', 'questions', 'sources', 'pieces in this article', 'film']],
       ['/template-kochi', ['kirthi, kochi', '34/572, by pass road', 'palarivattom', 'kochi, kerala 682024', 'call +91 98470 86990', 'whatsapp', 'directions', 'opening hours', 'monday to saturday', '10:00 to 19:00', '1 january 2030', 'closed. new year', 'landmarks', 'on the bypass road', 'parking', 'info@kirthidiamonds.com', 'bespoke consultation, resizing', 'malayalam, english', 'the people', 'verification person', 'boutique manager'], []],
       ['/template-boutique-minimal', ['minimal boutique', '1 test road', 'calicut', 'call +91 98470 86002', 'opening hours', 'monday, wednesday and friday', '10:00 to 19:00', 'tuesday, thursday, saturday and sunday', 'closed'], ['monday to friday', 'whatsapp', 'directions', 'finding us', 'at this boutique', 'the people', 'film', 'the boutique\n']],
       ['/template-heritage', ['since 1975', 'the heritage', 'dealing in diamonds since 1975', 'three dates', 'nineteen seventy-five', 'the family enters the trade', 'solitaires', '2 weeks', 'how a piece is priced', 'start with a conversation'], []],
       ['/template-page-minimal', ['minimal page'], ['undefined']],
+      ['/template-table', ['four settings', 'four-claw', 'pavé', 'fluorescence'], []],
       ['/template-refers', ['page with hidden entries', 'visit', 'find us', 'chosen pieces', 'list piece 02'], ['chosen articles', 'articles\n']],
       ['/shop/list-piece-1', ['list piece 01', 'available'], ['related pieces', 'collection']],
       ['/contact', ['request a consultation', 'send request', 'the boutiques', 'kirthi, kochi', 'mon to sat, 10:00 to 19:00', 'whatsapp', 'directions', 'open the map', 'minimal boutique', 'mon, wed and fri, 10:00 to 19:00'], ['request has reached us', 'will reply']],
@@ -411,7 +422,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
       // The pager is followed like a visitor would.
       await page.goto(base + '/shop', { waitUntil: 'load' })
       await page.locator('.pager a[rel="next"]').click()
-      await page.waitForURL(/\/shop\/page\/2$/, { timeout: 8000 }).catch(() => fail(`@${width}: "More pieces" on /shop does not lead to page 2`))
+      await page.waitForURL(/\/shop\/page\/2$/, { timeout: 8000 }).catch(() => fail(`@${width}: “Next page” on /shop does not lead to page 2`))
       await ctx.close()
     }
     for (const width of [390, 1440]) {
@@ -466,7 +477,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
     await browser.close()
     await templatesInWebKit(base, paths, null, shared, fail, note)
     await lighthouseBudgets(base, ['/shop', '/journal/template-article', '/template-kochi', '/shop/collections/template-collection'], fail, note)
-    note(`${paths.length} pages from 30 pieces, 15 articles, 2 collections, 2 boutiques, 2 pages and a policy, at ${WIDTHS.join(', ')} px; paging limits; sitemap; structured data; axe; no-JavaScript read; Lighthouse; visual baselines.`)
+    note(`${paths.length} pages from 30 pieces, 15 articles, 10 collections, 2 boutiques, 3 pages and a policy, at ${WIDTHS.join(', ')} px; paging limits; sitemap; structured data; axe; no-JavaScript read; Lighthouse; visual baselines.`)
   })
 
   // Pages first, then the media they showed.
