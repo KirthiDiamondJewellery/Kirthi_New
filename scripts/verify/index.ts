@@ -15,6 +15,7 @@ import path from 'node:path'
 import pg from 'pg'
 import { addressChecks } from './addresses'
 import { adminJourneys } from './admin'
+import { healthCheck } from './health'
 import { check, NEEDED, plan, results, run, runBeside, startServer, tail } from './lib'
 import { plantedFaults } from './planted'
 import { outageCheck } from './outage'
@@ -159,6 +160,7 @@ async function main() {
         if (!set.ok) throw new Error('The link does not set the password: ' + (await set.text()).slice(0, 300))
         note('Registration was refused; the link from “pnpm owner:link” set the password.')
       })
+      await healthCheck(local, admin, store!.files)
     }
 
     const base = remote ?? local
