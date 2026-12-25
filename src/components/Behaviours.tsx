@@ -210,20 +210,6 @@ export function Behaviours() {
         ticking = false
         const doc = document.documentElement
         doc.style.setProperty('--page', (scrollY / Math.max(1, doc.scrollHeight - innerHeight)).toFixed(4))
-        for (const el of document.querySelectorAll<HTMLElement>('[data-progress]')) {
-          const r = el.getBoundingClientRect()
-          const c = Math.max(0, Math.min(1, -r.top / Math.max(1, r.height - innerHeight)))
-          el.style.setProperty('--p', c.toFixed(4))
-          const n = Number(el.dataset.steps)
-          if (n) {
-            const step = String(Math.min(n - 1, Math.floor(c * n)))
-            if (el.dataset.step !== step) {
-              el.dataset.step = step
-              el.querySelectorAll<HTMLElement>('[data-deck] > *').forEach((card, i) => { card.style.setProperty('--d', String(Math.max(0, i - +step))); card.toggleAttribute('data-gone', i < +step) })
-              el.querySelectorAll('[data-step-out]').forEach((o) => (o.textContent = String(+step + 1).padStart(2, '0')))
-            }
-          }
-        }
       })
     }
     const onTrack = (e: Event) => {
@@ -245,7 +231,7 @@ export function Behaviours() {
     }
   }, [])
 
-  // On every page: nothing of the page before stays open, the current menu entry is marked, the deck is dealt. Nothing fades in as you scroll.
+  // On every page: nothing of the page before stays open, and the current menu entry is marked. Nothing fades in as you scroll.
   useEffect(() => {
     document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach((d) => d.close())
     document.querySelectorAll<HTMLAnchorElement>('dialog.menu a[href]').forEach((a) => {
@@ -253,7 +239,6 @@ export function Behaviours() {
       const here = to === path ? 'page' : to !== '/' && path.startsWith(to + '/') ? 'true' : null
       if (here) a.setAttribute('aria-current', here); else a.removeAttribute('aria-current')
     })
-    document.querySelectorAll<HTMLElement>('[data-deck] > *').forEach((c, i) => c.style.setProperty('--d', String(i)))
     dispatchEvent(new Event('scroll'))
     // The main buttons of the page itself, between the bar and the dock. While one is in sight, the dock steps back (styles.css).
     const seen = new Set<Element>()
