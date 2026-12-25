@@ -18,7 +18,7 @@ const ending = (name: string, label: string, title: string, text?: string, butto
 ] })
 const editable = { read: isStaff, update: isEditorOrOwner }
 /** Where a fact goes that staff could take for something visitors see. */
-const TOLD = 'Not on a page: told to search engines and AI assistants.'
+const TOLD = 'Not on a page: told to search engines and AI assistants.', TOLD_TO_AI = 'Not on a page: told to AI assistants.'
 const IN_SECTION = 'Shown wherever a page has the section “Lead times and pricing”, and told to AI assistants.'
 
 /** The parts of the house, listed on the home page and in the menu. They are the seven parts of the necklace, once the house has a photograph of one. */
@@ -71,7 +71,7 @@ export const SiteSettings: GlobalConfig = {
       row({ name: 'name', type: 'text', required: true, defaultValue: 'Kirthi Diamond Jewellery' }, { name: 'shortName', type: 'text', defaultValue: 'Kirthi', admin: { description: NOT_YET } }),
       media('logo', 'Logo', 'Not used yet: the site shows the logo it was built with.'),
       row({ name: 'whatsapp', label: 'WhatsApp number', type: 'text', validate: numberProblem, admin: { description: 'Used only if no boutique has a WhatsApp number of its own.' } }, { name: 'email', type: 'email', defaultValue: 'info@kirthidiamonds.com', admin: { description: 'Receives a request when no boutique was chosen, or when the boutique has no address of its own.' } }),
-      { name: 'complaints', label: 'Who answers complaints', type: 'group', admin: { description: 'Stands at the foot of the mails about requests, below the name of the house, the boutiques and the email address, and nowhere else. Left empty, the line is left out.' }, fields: [row({ name: 'name', type: 'text' }, { name: 'contact', label: 'How to reach them', type: 'text', admin: { description: 'A telephone number or an email address.' } })] },
+      { name: 'complaints', label: 'Who answers complaints', type: 'group', admin: { description: 'Stands at the foot of every mail the site sends, below the name of the house, the boutiques and the email address, and nowhere else. Left empty, the line is left out.' }, fields: [row({ name: 'name', type: 'text' }, { name: 'contact', label: 'How to reach them', type: 'text', admin: { description: 'A telephone number or an email address.' } })] },
       { name: 'social', label: 'Social links', type: 'array', admin: { description: TOLD }, fields: [row({ name: 'network', type: 'text', required: true }, webLink('url', { required: true }))] },
     ] },
     { label: 'Search defaults', fields: [
@@ -89,15 +89,15 @@ export const SiteSettings: GlobalConfig = {
 export const Facts: GlobalConfig = {
   slug: 'facts', admin: { group: 'Settings', description: 'Stated once here, and the same wherever the site uses them.' }, access: editable, hooks: { beforeChange: [globalPublishRules] },
   fields: [
-    row({ name: 'foundedYear', type: 'text', defaultValue: '2006', admin: { description: TOLD } }, { name: 'familyTradeYear', label: 'Family in the diamond trade since', type: 'text', defaultValue: '1975', admin: { description: TOLD } }),
+    row({ name: 'foundedYear', type: 'text', defaultValue: '2006', admin: { description: TOLD } }, { name: 'familyTradeYear', label: 'Family in the diamond trade since', type: 'text', defaultValue: '1975', admin: { description: TOLD_TO_AI } }),
     { name: 'leadTimes', type: 'array', admin: { description: IN_SECTION }, defaultValue: [{ item: 'Solitaires', duration: '2 weeks' }, { item: 'Engagement rings', duration: '2 weeks' }, { item: 'Bridal sets', duration: '2 to 4 weeks', condition: 'once the design is finalised' }],
       fields: [row({ name: 'item', label: 'What it applies to', type: 'text', required: true }, { name: 'duration', type: 'text', required: true }, { name: 'condition', type: 'text' })] },
     { name: 'pricingBasis', label: 'How a piece is priced', type: 'textarea', defaultValue: 'The certified diamonds and the weight of gold, plus making charges.', admin: { description: IN_SECTION } },
     row({ name: 'gstPercent', label: 'GST on jewellery (%)', type: 'number', defaultValue: 3, min: 0, max: 28, admin: { description: 'Added to every price. Left empty, 3% is added. Confirm the rate with your accountant.' } }, { name: 'idThreshold', label: 'PAN or ID needed above (Rs)', type: 'number', defaultValue: 200000, admin: { description: 'The page of a piece that costs more says so.' } }),
-    { name: 'history', label: 'The house, in a sentence', type: 'textarea', defaultValue: 'Dealing in diamonds since 1975, first as diamond cutters, and in jewellery since 2006.', admin: { description: TOLD } },
+    { name: 'history', label: 'The house, in a sentence', type: 'textarea', defaultValue: 'Dealing in diamonds since 1975, first as diamond cutters, and in jewellery since 2006.', admin: { description: TOLD_TO_AI } },
     { name: 'answerTime', label: 'When a request is answered', type: 'text', admin: { description: 'One sentence for somebody who has just sent a request, for example: The boutique answers by the next working day. Left empty, they read that the request has arrived and that they can call.' } },
     { name: 'orderTerms', label: 'Terms for online orders', type: 'textarea', defaultValue: 'Prices include GST. Delivery is by insured courier, signed for, at no extra charge. Made-to-order pieces are not refundable. Ready pieces may be returned within 7 days, unworn and with their certificate.', admin: { description: 'Not shown yet: it will stand beside the price once pieces can be bought online. Confirm the wording with your accountant.' } },
-    row({ name: 'certification', label: 'Certification statement', type: 'textarea', admin: { description: 'Shown below the certificate of a piece, and told to search engines and AI assistants.' } }, { name: 'hallmark', label: 'Hallmark statement', type: 'textarea', admin: { description: TOLD } }),
+    row({ name: 'certification', label: 'Certification statement', type: 'textarea', admin: { description: 'Shown below the certificate of a piece, and told to AI assistants.' } }, { name: 'hallmark', label: 'Hallmark statement', type: 'textarea', admin: { description: TOLD_TO_AI } }),
     { name: 'exchangePolicyName', type: 'text', admin: { description: NOT_YET } },
   ],
 }
@@ -150,7 +150,7 @@ export const GoldRate: GlobalConfig = {
     { name: 'automatic', label: 'Read the rate automatically', type: 'checkbox', defaultValue: true, admin: { description: 'A rate you type stays until the source gives a new one. Turn this off to enter the rate by hand, every day: type it also when it has not changed, and save.' } },
     { name: 'own18', label: 'Use my own 18kt figure', type: 'checkbox', admin: { description: 'When ticked, the 18kt rate above is kept as typed and not worked out again. When the 22kt rate has moved more than 3% since then, the first screen says so.' } },
     row({ name: 'keepDays', label: 'Days a rate may be used', type: 'number', min: 0, max: 30, defaultValue: KEEP_DAYS, admin: { description: 'If no newer rate is read or typed for longer than this, pieces priced by the gold rate show “Price on request”.' } },
-      { name: 'warnTo', label: 'Send warnings to', type: 'email', admin: { description: 'When a reading waits for your yes, when a day passes without one, and when prices are no longer shown. Empty: the address in the site settings.' } }),
+      { name: 'warnTo', label: 'Send warnings to', type: 'email', admin: { description: 'When a reading waits for your yes, when a day passes without one, on the last day of a rate you keep by hand, when your own 18kt figure has grown old, and when prices are no longer shown. Empty: the address in the site settings.' } }),
     { name: 'problem', label: 'Last problem reading the rate', type: 'textarea', admin: { readOnly: true } },
     // The time of day of a held reading, the rate as it stood when this page was opened, the last thing the house was told,
     // the reading a person has answered with another figure, and the 22kt rate for which the own 18kt figure was entered.

@@ -1,4 +1,7 @@
 import { spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { pool } from '@/lib/database'
@@ -43,13 +46,17 @@ describe('the live database', () => {
     expect(tables.ok).toBe(false)
     expect(tables.said).toContain('This is the live database, and this is not the live site.')
   })
-  it('is open to the live site, and to the two commands that are made for it', async () => {
+  it('is open to the live site, and to the three commands that are made for it', async () => {
     vi.stubEnv('VERCEL_ENV', 'production')
     expect(await open()).toBe('open')
     vi.unstubAllEnvs()
     const link = run('owner:link', 'owner@test.invalid')
     expect(link.said).toMatch(/The account is known\. .*\nhttps:\/\/house\.test\/admin\/reset\/[0-9a-f]{40}/)
     expect(run('load:addresses').said).toMatch(/\d+ old addresses added/)
+    const texts = fs.mkdtempSync(path.join(os.tmpdir(), 'texts-'))
+    fs.mkdirSync(path.join(texts, 'policies'))
+    fs.writeFileSync(path.join(texts, 'policies', 'privacy.json'), JSON.stringify({ slug: 'privacy', title: 'Privacy', summary: 'What the house keeps.', body: 'The house keeps your name.' }))
+    expect(run('load:texts', texts).said).toMatch(/1 to make, .*Nothing was written/s)
   })
   it('is told apart from a copy, which is opened by nobody while customers are in it', async () => {
     expect(await on(url, whose)).toEqual({ empty: false, owner: 'live' })

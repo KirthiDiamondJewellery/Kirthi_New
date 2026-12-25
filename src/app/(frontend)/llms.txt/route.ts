@@ -9,7 +9,7 @@ export const revalidate = 300
 /**
  * A plain-text summary of the house for AI assistants: who it is, the facts it states, where it is,
  * and every page with one line on what it holds. Built from the same fields as the pages themselves.
- * The statement on the hallmark stands here and in the data for search engines, on no page by itself.
+ * The year the family began, the sentence about the house and the statement on the hallmark stand here, on no page by themselves.
  */
 export async function GET() {
   const p = await cms()

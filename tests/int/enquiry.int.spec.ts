@@ -167,7 +167,7 @@ describe('nobody is thanked for a request that is not stored', () => {
     const refused = await send({ ...person, name: 'Extension again', website: 'x', t: minutes(1) })
     expect(refused.status).toBe(429)
     expect(refused.body.errors!.form).not.toMatch(/connection/)
-    expect(refused.body.errors!.form).toMatch(/^Very many automated requests came in today, .*It was not stored\. Please call Calicut \+91 98470 86002 or Kochi \+91 98470 86990\.$/)
+    expect(refused.body.errors!.form).toMatch(/^Very many automated requests came in today, .*It was not stored\. Please call Kochi \+91 98470 86990 or Calicut \+91 98470 86002\.$/)
     expect((await payload.find({ collection: 'enquiries', where: { sender: { not_equals: 'one line' } }, sort: 'createdAt' })).docs.map((d) => d.name)).toEqual(['No Stamp', 'Extension', 'No Stamp either'])
   })
   it('a sender cannot pretend to be somebody new each time', async () => {
@@ -240,7 +240,7 @@ describe('when the database is gone, a visitor is given the numbers all the same
     expect(await ask('Before')).toEqual([200, undefined])
     for (const work of later.splice(0)) await work()
     gone()
-    expect(await ask('After')).toEqual([503, 'Your request could not be stored just now. Please call Calicut +91 98470 86002 or Kochi +91 98470 86990.'])
+    expect(await ask('After')).toEqual([503, 'Your request could not be stored just now. Please call Kochi +91 98470 86990 or Calicut +91 98470 86002.'])
   })
   it('without waiting long for a database that does not answer', async () => {
     const ask = await begun(built)
@@ -304,7 +304,7 @@ describe('telling the boutique', () => {
     const waiting = await jobs()
     expect(said + JSON.stringify(waiting)).not.toMatch(/Anita/)
     expect((await stored())[0].mail).toBe('failed')
-    expect(await seen()).toMatch(/1 of them did not go out by mail/)
+    expect(await seen()).toMatch(/1 did not go out by mail/)
 
     // Ten minutes later the timed call comes round, and the server answers again.
     expect(waiting).toHaveLength(1)
@@ -320,7 +320,7 @@ describe('telling the boutique', () => {
     await send({ ...person, t: minutes(1) })
     await settle()
     expect((await stored())[0].mail).toBe('off')
-    expect(await seen()).toMatch(/1 of them did not go out by mail/)
+    expect(await seen()).toMatch(/1 did not go out by mail/)
   })
   it('stops one by one when very many arrive in an hour: they are stored, and one mail says so', async () => {
     await Promise.all(Array.from({ length: 60 }, (_, i) => payload.create({ collection: 'enquiries', data: { name: `Early ${i}`, phone: '+919000000002', status: 'new', mail: 'sent', sender: `s${i}` } as never })))

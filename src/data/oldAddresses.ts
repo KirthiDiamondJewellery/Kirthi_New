@@ -13,7 +13,7 @@ export const OLD_ADDRESSES: [from: string, to: string][] = [
   ['/portfolio', '/heritage'],
   ['/post/*', '/journal'],
   ['/terms-conditions', '/terms'],
-  ['/privacy-policy', '/pages/policies'],
+  ['/privacy-policy', '/privacy'],
   ['/cancellation-returns', '/pages/policies'],
   ['/shipping-policy', '/pages/policies'],
   ['/pages', '/'],

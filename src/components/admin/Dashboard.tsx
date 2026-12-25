@@ -70,7 +70,7 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
           <h3>New enquiries <b>{enquiries.totalDocs}</b></h3>
           {enquiries.docs.length ? <ul>{enquiries.docs.map((e) => <li key={e.id}><Link href={`/admin/collections/enquiries/${e.id}`}>{e.name}<span>{e.context ?? 'Enquiry'} · {when(e.createdAt)}</span></Link></li>)}</ul> : <p>Nothing waiting for a reply.</p>}
           {unsure?.totalDocs ? <p><Link href={requests(setApart)}>{unsure.totalDocs} more may not be from a person</Link>. Please look: nothing is thrown away.</p> : null}
-          {unsent?.totalDocs ? <p><strong>{unsent.totalDocs} of them did not go out by mail.</strong> <Link href={requests(silent)}>Please look at them here</Link>.</p> : null}
+          {unsent?.totalDocs ? <p><strong>{unsent.totalDocs} did not go out by mail.</strong> <Link href={requests(silent)}>Please look at them here</Link>.</p> : null}
           <Link className="kd-more" href="/admin/collections/enquiries">All enquiries</Link>
         </section> : null}
         <section className="kd-card">

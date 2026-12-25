@@ -81,7 +81,7 @@ describe('while the mail server takes nothing', () => {
     expect(mail).toHaveBeenCalledTimes(waits.length + 1)
     // No longer "Could not be sent yet": nothing will try it by itself any more.
     expect((await stored())[0].mail).toBe('given-up')
-    expect(await firstScreen()).toMatch(/1 of them did not go out by mail/)
+    expect(await firstScreen()).toMatch(/1 did not go out by mail/)
     expect(JSON.stringify(await jobs())).not.toMatch(/Anita|90000/)
   })
 })
@@ -116,7 +116,7 @@ describe('while very many requests come in, the mails about them are held back',
     await timedCall()
     expect(mail).toHaveBeenCalledTimes(2)
     expect(await jobs()).toEqual([])
-    expect(await firstScreen()).toMatch(/3 of them did not go out by mail/)
+    expect(await firstScreen()).toMatch(/3 did not go out by mail/)
   })
   it('once, however many arrive in the same moment', async () => {
     await crowd()
@@ -232,7 +232,7 @@ describe('the links on the first screen', () => {
       const r = await handleEndpoints({ config, request: new Request(`http://localhost/api${href.replace('/admin/collections', '')}&limit=50`, { headers: { authorization: `JWT ${token.editor}` } }) })
       return ((await r.json()) as { docs: { name: string }[] }).docs.map((d) => d.name).sort()
     }
-    const [, unsent, list] = /<strong>(\d+) of them did not go out by mail\.<\/strong> <a href="([^"]*)">/.exec(html)!
+    const [, unsent, list] = /<strong>(\d+) did not go out by mail\.<\/strong> <a href="([^"]*)">/.exec(html)!
     expect([Number(unsent), await names(list)]).toEqual([5, ['Failed', 'Given up', 'Held back', 'No server', 'Stuck']])
     const [, link, count] = /<a href="([^"]*)">(\d+) more may not be from a person<\/a>/.exec(html)!
     expect([Number(count), await names(link)]).toEqual([2, ['Held back', 'Robot']])

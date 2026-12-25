@@ -8,6 +8,7 @@
 import config from '@payload-config'
 import { getPayload } from 'payload'
 import pg from 'pg'
+import { thisIsForTheLiveSite } from '../src/lib/liveDatabase'
 import { readTexts } from '../src/lib/preparedFiles'
 import { loadTexts } from '../src/lib/preparedTexts'
 
@@ -20,6 +21,7 @@ if (!URL.canParse(address) || !process.env.PAYLOAD_SECRET) stop('This machine do
 // Asked first by itself, because the answer would otherwise stand beneath a page of the program's own words.
 const door = new pg.Client({ connectionString: address, connectionTimeoutMillis: 10_000 })
 await door.connect().then(() => door.end(), (e: Fault) => stop(`The database cannot be reached: ${e.message || e.code}`))
+thisIsForTheLiveSite()
 const { hostname, pathname } = new URL(address)
 console.log(`Database: ${pathname.slice(1)} on ${hostname}. This can take a few minutes, and it can be stopped and run again at any time.`)
 

@@ -34,7 +34,7 @@ async function main() {
   const migrated = spawnSync('pnpm', ['payload', 'migrate'], { stdio: 'inherit' })
   if (migrated.status !== 0) stop('The tables could not be brought up to date. The site that is running now stays as it is.')
   // For the page that is shown when the database is gone: the build writes these numbers into it.
-  const { rows } = await ask((c) => c.query(`SELECT locality AS place, phone FROM boutiques WHERE _status = 'published' AND phone <> '' ORDER BY name LIMIT 5`))
+  const { rows } = await ask((c) => c.query(`SELECT locality AS place, phone FROM boutiques WHERE _status = 'published' AND phone <> '' ORDER BY sort_order, created_at LIMIT 5`))
   writeFileSync('.house-numbers.json', JSON.stringify(rows))
   if (stage !== 'production') return
   await ask(markAsLive)

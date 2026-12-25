@@ -13,7 +13,7 @@ const count = (v: unknown) => (Number.isInteger(v) && (v as number) >= 0 && (v a
 const atGitHub = (v: unknown) => (typeof v === 'string' && /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/actions\/runs\/\d+$/.test(v) ? v : null)
 const checks = (n: number) => `${n} check${n === 1 ? '' : 's'}`
 
-/** Whether the check has stopped reporting: it runs every night, so after two days without a word something is wrong with it. */
+/** Whether the check has stopped reporting: it runs every night, so after two and a half days without a word something is wrong with it. */
 export const checkIsLate = (last: Pick<Verification, 'checkedAt'>, now = new Date()) => Boolean(last.checkedAt) && now.getTime() - Date.parse(last.checkedAt!) > 2.5 * DAY
 
 /** What the last check says in one line, for the first page of the admin. */

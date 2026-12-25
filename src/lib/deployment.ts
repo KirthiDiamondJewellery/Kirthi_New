@@ -33,7 +33,7 @@ export function notReady(settings: Settings, node: { running: string; pinned: st
 
 /** Gaps that do not stop a deployment. They are said, so that nobody is surprised later. */
 export function worthKnowing(settings: Settings): string[] {
-  if (settings.VERCEL_ENV !== 'production') return []
+  if (settings.VERCEL_ENV !== 'production') return settings.SMTP_HOST ? ['SMTP_HOST is set for this trial version, so whatever is tried in it is mailed to the house. Take it away for Preview.'] : []
   return [
     ...(settings.SMTP_HOST ? [] : ['SMTP_HOST is not set, so the site sends no mail. Requests are stored in the admin, which says that nobody was told.']),
     ...(settings.INDEXNOW_KEY ? [] : ['INDEXNOW_KEY is not set, so Bing hears of changes later.']),

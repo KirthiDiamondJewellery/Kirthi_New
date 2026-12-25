@@ -15,7 +15,7 @@ type Told = { errors?: { message?: string; data?: { errors?: unknown } | null }[
 export const wholeSentence: AfterErrorHook = ({ result }) => {
   const [only, more] = (result as Told)?.errors ?? []
   if (!only?.message || more || only.data?.errors) return
-  return { response: { ...result, message: only.message === 'Something went wrong.' ? UNKNOWN : only.message } }
+  return { response: { ...result, message: only.message } }
 }
 
 type Several = { docs: unknown[]; errors: { id: number | string; message: string; isPublic?: boolean }[] }

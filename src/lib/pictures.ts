@@ -19,7 +19,7 @@ async function emptyOwn() {
 }
 
 /**
- * Whoever makes the smaller sizes of a photograph keeps them, the host for four hours, and hands them to anybody with
+ * Whoever makes the smaller sizes of a photograph keeps them, the host for up to a month, and hands them to anybody with
  * the address, also when the page no longer shows it. This takes those copies away, once the change is stored: a moment
  * earlier a visitor could still have the photograph fetched anew.
  */

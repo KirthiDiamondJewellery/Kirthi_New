@@ -244,7 +244,7 @@ export const Boutiques: CollectionConfig = {
 
 export const Pages: CollectionConfig = {
   slug: 'pages',
-  admin: { useAsTitle: 'title', group: 'Pages', defaultColumns: ['title', 'slug', '_status'], description: 'Heritage, Methodology, Maison, Custom Jewellery, Brides and the rest, each built from blocks. An entry with the address shop, journal or contact holds the words of The Boutique, The Journal or Contact.' },
+  admin: { useAsTitle: 'title', group: 'Pages', defaultColumns: ['title', 'slug', '_status'], description: 'Heritage, Methodology, Maison, Custom Jewellery, Brides and the rest, each built from sections. An entry with the address shop, journal or contact holds the words of The Boutique, The Journal or Contact.' },
   ...page((s) => `/${s}`),
   fields: [
     { name: 'title', type: 'text', required: true },

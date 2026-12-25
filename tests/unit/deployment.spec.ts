@@ -41,6 +41,7 @@ describe('a deployment', () => {
     expect(worthKnowing(live)).toHaveLength(2)
     expect(worthKnowing({ ...live, SMTP_HOST: 'm', INDEXNOW_KEY: 'k', NEW_DATABASE: 'yes' })).toEqual([expect.stringMatching(/^NEW_DATABASE/)])
     expect(worthKnowing({ VERCEL_ENV: 'preview' })).toEqual([])
+    expect(worthKnowing({ VERCEL_ENV: 'preview', SMTP_HOST: 'm' })).toEqual([expect.stringMatching(/^SMTP_HOST is set for this trial/)])
   })
 })
 

@@ -86,9 +86,10 @@ describe('what the site has to say about a save', () => {
   it('says what to do also where the reason is not known, for one entry and for several', async () => {
     const [one, two] = [await payload.create({ collection: 'authors', data: { name: 'Known by name', credentials: 'Writes' } }), await payload.create({ collection: 'authors', data: { name: 'Another', credentials: 'Writes' } })]
     const lost = vi.spyOn(payload.db, 'updateOne').mockRejectedValue(new Error('connection to 10.0.0.7 lost')), next = 'The site could not do this. Try once more. If it happens again, tell whoever looks after the site.'
+    const fault = 'A fault in the site stopped this. Nothing was saved. Please try again. If it happens again, tell whoever looks after the site.'
     const [alone, both] = [await ask('PATCH', `/authors/${one.id}`, 'editor', { credentials: 'Draws' }), await ask('PATCH', `/authors${several([one.id, two.id])}`, 'editor', { credentials: 'Draws' })]
     lost.mockRestore()
-    expect([alone.status, alone.json.message, both.json.errors.length]).toEqual([500, next, 1])
+    expect([alone.status, alone.json.message, both.json.errors.length]).toEqual([500, fault, 1])
     expect(both.says).toMatch(new RegExp(`^(“Known by name”, “Another”|“Another”, “Known by name”): ${next}$`))
     expect(both.json.message).toBe(`Unable to update 2 out of 2 Authors.\n${both.says}`)
     expect(alone.text + both.text).not.toContain('10.0.0.7')

@@ -20,7 +20,7 @@ it('every address that ends leads on, in one step, to a page that is there', () 
   for (const from of old) {
     const to = resolveRedirect(from.replace('*', 'anything'), rules)?.to
     expect(to, from).toBeTruthy()
-    expect(KEPT_ADDRESSES.includes(to!) || to === '/sitemap.xml', `${from} leads to ${to}`).toBe(true)
+    expect([...KEPT_ADDRESSES, '/privacy', '/sitemap.xml'].includes(to!), `${from} leads to ${to}`).toBe(true)
     expect(resolveRedirect(to!, rules), `${from} leads to ${to}, which leads on`).toBeNull()
   }
 })
