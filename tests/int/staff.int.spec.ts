@@ -430,18 +430,21 @@ describe('plans to publish and to take down', () => {
   it('a plan that failed is named with its reason, and forgotten once it is as planned or the entry is gone', async () => {
     const unnamed = async () => (await payload.create({ collection: 'pieces', data: { _status: 'draft' } as never, draft: true })) as unknown as Entry
     const [missing, repaired, gone, left] = [await unnamed(), await unnamed(), await unnamed(), await piece({ name: 'By somebody who left', _status: 'draft' })]
+    // Nothing is missing where the entry was as planned all along.
+    const [there, never] = [await piece({ name: 'There already' }), await piece({ name: 'Never there', _status: 'draft' })]
     const guest = (await payload.create({ collection: 'users', data: { email: `left-${Date.now()}@staff.invalid`, password: 'a long enough pass phrase', role: 'editor' } })) as { id: number; email: string }
     person.guest = guest
-    const jobs = [await plan('publish', missing.id, -0.01), await plan('publish', repaired.id, -0.01), await plan('publish', gone.id, -0.01), await plan('publish', left.id, -0.01, 'guest')]
+    const jobs = [await plan('publish', missing.id, -0.01), await plan('publish', repaired.id, -0.01), await plan('publish', gone.id, -0.01), await plan('publish', left.id, -0.01, 'guest'), await plan('publish', there.id, -0.01, 'guest'), await plan('unpublish', never.id, -0.01, 'guest')]
     await payload.delete({ collection: 'users', id: guest.id })
     for (const j of jobs) await payload.jobs.runByID({ id: j.id, silent: true }).catch(() => null)
+    expect((await payload.count({ collection: 'payload-jobs', where: { hasError: { equals: true } } })).totalDocs).toBe(jobs.length)
     await payload.update({ collection: 'pieces', id: repaired.id, data: { name: 'Repaired', _status: 'published' } })
     await payload.delete({ collection: 'pieces', id: gone.id })
     const missed = await card('Plans that did not happen')
     expect(missed).toMatch(/Plans that did not happen 2 /)
     expect(missed).toMatch(/Name/)
     expect(missed).toMatch(/By somebody who left .*account .* is gone.*[Pp]lan it again/)
-    expect(missed).not.toMatch(/Repaired|entry that is gone/)
+    expect(missed).not.toMatch(/Repaired|entry that is gone|There already|Never there/)
     await keepHouse(payload)
     expect((await payload.find({ collection: 'payload-jobs', where: { hasError: { equals: true } }, pagination: false })).docs.map((j) => (j.input as { doc: { value: string } }).doc.value).sort()).toEqual([missing.id, left.id].map(String).sort())
   })
