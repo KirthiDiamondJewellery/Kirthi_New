@@ -9,8 +9,8 @@ import { remember, sentIn, type Shelf, takeOut } from './leftovers'
 export const folder = (name: string) => (process.env.FILES_DIR ? `${process.env.FILES_DIR}/${name}` : name)
 
 const DOOR = '/file/:filename'
-/** The storage plugin would hang the folder in storage behind this address, after a question mark. The image service takes none such, so no page would show the photograph. The name alone finds the file. */
-export const fileAddress = ({ collection, filename }: { collection: { slug: string }; filename: string }) => `${(process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/$/, '')}/api/${collection.slug}/file/${encodeURIComponent(filename)}`
+/** The storage plugin would hang the folder in storage behind this address, after a question mark. The image service takes none such, so no page would show the photograph. The name alone finds the file, at whatever address the site was opened. */
+export const fileAddress = ({ collection, filename }: { collection: { slug: string }; filename: string }) => `/api/${collection.slug}/file/${encodeURIComponent(filename)}`
 /** Payload's own way of handing out a file, from a folder or from storage. It stands behind the door below. */
 const give = (req: PayloadRequest) => (req.payload.collections[req.routeParams!.collection as Shelf].config.endpoints || []).filter((e) => e.path === DOOR && e.method === 'get').at(-1)!.handler(req)
 /**
@@ -57,7 +57,7 @@ export async function storedFile(req: PayloadRequest, collection: Shelf, filenam
  */
 export function plainName(name: string, kind: string) {
   const dot = name.lastIndexOf('.'), stem = dot > 0 ? name.slice(0, dot) : name
-  const plain = stem.normalize('NFKD').replace(/[\u0300-\u036f'‘’"“”]/g, '').replace(/[^A-Za-z0-9._()-]+/g, ' ').replace(/-(\d+x\d+)$/, ' $1').trim()
+  const plain = stem.normalize('NFKD').replace(/[\u0300-\u036f'‘’"“”]/g, '').replace(/[^A-Za-z0-9._()-]+/g, ' ').replace(/^[ .-]+|[ .-]+$/g, '').replace(/-(\d+x\d+)$/, ' $1')
   return (/[A-Za-z0-9]/.test(plain) ? plain : kind) + (dot > 0 ? name.slice(dot).replace(/[^.A-Za-z0-9]/g, '') : '')
 }
 

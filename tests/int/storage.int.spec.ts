@@ -67,10 +67,10 @@ describe('a photograph sent straight to storage', () => {
     const seen = await call('/api/media/file/ring%20one.webp')
     expect([seen.status, seen.headers.get('content-type')]).toEqual([200, 'image/webp'])
     expect((await sharp(Buffer.from(await seen.arrayBuffer())).metadata()).width).toBe(900)
-    // A page asks the image service for it, which takes no address with a question mark.
-    const { images } = (await import('../../next.config')).default, { sourceOf } = await import('@/lib/pictures')
-    expect(sourceOf(doc.url)).toBe('/api/media/file/ring%20one.webp')
-    expect(hasLocalMatch(images!.localPatterns, sourceOf(doc.url))).toBe(true)
+    // A page asks the image service for it, which takes no address with a question mark. And it is the same file at whatever address the site was opened.
+    const { images } = (await import('../../next.config')).default
+    expect(doc.url).toBe('/api/media/file/ring%20one.webp')
+    expect(hasLocalMatch(images!.localPatterns, doc.url)).toBe(true)
 
     expect((await upload('media', 'ring two.jpg', 'image/jpeg', await photograph(600, 700, 200), {}, editor, doc.id)).body.errors).toBeUndefined()
     expect(kept().filter((k) => !k.startsWith('<key>/ring two'))).toEqual([])
@@ -156,6 +156,8 @@ describe('the address of a file in storage', () => {
     expect(await name('വിവാഹം.jpg')).toBe('photograph.webp')
     expect(await name('വിവാഹം 2026 (3).jpg')).toBe('2026 (3).webp')
     expect(await name('Élan – “Anita’s” ring #2, 50%.jpg')).toBe('Elan Anitas ring 2 50.webp')
+    expect(await name('വിവാഹം-mandap-640x480-.jpg')).toBe('mandap 640x480.webp')
+    expect(await name('_MG_2041.jpg')).toBe('_MG_2041.webp')
     expect(await name('സമ്മതപത്രം.png', 'documents', 'image/png')).toBe('paper.png')
     expect(kept()).toEqual([])
   })

@@ -16,7 +16,9 @@ function together(all: Usage[]): Usage[] {
 /**
  * For each of these files, every entry and settings page that refers to it. The site is small, so each is simply read and
  * searched. A rule that asks while something is being saved hands over its request: the database may have no second
- * connection to give, and what was changed a moment ago is seen only on the first.
+ * connection to give, and what was changed a moment ago is seen only on the first. The price is that each table read stays
+ * locked until the save is over: with the sections of a page in one column about six hundred, of the 6,400 a usual server
+ * has room for. A table for every kind of section makes six times as many.
  */
 async function referring(payload: Payload, library: Library, ids: Id[], req?: PayloadRequest): Promise<Map<string, Usage[]>> {
   const out = new Map<string, Usage[]>(ids.map((i) => [String(i), []]))
