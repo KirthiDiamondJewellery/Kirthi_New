@@ -280,14 +280,23 @@ describe('texts that are loaded again', () => {
   }, 60_000)
 
   it('end with their report, although somebody throws one of them away while they are loaded', async () => {
-    const real = payload.create.bind(payload) as (o: unknown) => Promise<unknown>, own = asked(question('away-1', 'Away one?'), question('away-2', 'Away two?'))
-    const spy = vi.spyOn(payload, 'create').mockImplementation((async (o: Loose) => {
-      if (o.data.question === 'Away two?') { const { id } = await one('faqs', 'Away one?'); await status('PATCH', `/faqs/${id}`, { deletedAt: new Date().toISOString() }); await status('DELETE', `/faqs/${id}?trash=true`) }
+    const real = payload.create.bind(payload) as (o: unknown) => Promise<unknown>
+    /** While the first of the two questions is entered, the second one is deleted for good. */
+    const meanwhile = (entered: string, gone: string) => vi.spyOn(payload, 'create').mockImplementation((async (o: Loose) => {
+      if (o.data.question === entered) { const { id } = await one('faqs', gone); await status('PATCH', `/faqs/${id}`, { deletedAt: new Date().toISOString() }); await status('DELETE', `/faqs/${id}?trash=true`) }
       return real(o)
     }) as never)
-    expect((await load(own)).made).toEqual(['Question: Away one?', 'Question: Away two?'])
+    let spy = meanwhile('Away two?', 'Away one?')
+    expect((await load(asked(question('away-1', 'Away one?'), question('away-2', 'Away two?')))).made).toEqual(['Question: Away one?', 'Question: Away two?'])
     spy.mockRestore()
     expect((await some('faqs', 'Away')).map((d) => d.question)).toEqual(['Away two?'])
+
+    // It was still there at the beginning, and its turn has not come yet.
+    spy = meanwhile('Away three?', 'Away two?')
+    const report = await load(asked(question('away-3', 'Away three?'), question('away-2', 'Away two?', 'No.')))
+    spy.mockRestore()
+    expect([report.made, why(report, 'Question: Away two?')]).toEqual([['Question: Away three?'], expect.stringMatching(/^it has been deleted for good\. /)])
+    expect((await some('faqs', 'Away')).map((d) => d.question)).toEqual(['Away three?'])
   }, 60_000)
 
   it('leave alone what a day is planned for, and what was on the site and was taken down by itself', async () => {
