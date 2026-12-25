@@ -510,6 +510,14 @@ describe('a copy', () => {
     const quote = await payload.create({ collection: 'testimonials', data: { source: 'She', text: 'Hers.', consentConfirmed: true } })
     expect((await ask('POST', `/testimonials/${quote.id}/duplicate`, 'editor', {})).json.doc).toMatchObject({ source: 'She', consentConfirmed: false })
   })
+  it('of a piece has none of what belongs to one piece alone', async () => {
+    const paper = await payload.create({ collection: 'documents', data: { title: 'Report', kind: 'Certificate' } as never, file: { data: png, mimetype: 'image/png', name: 'staff-report.png', size: png.length } })
+    const own = { reference: 'K 7', certificateLab: 'GIA', certificateNumber: '1234567', certificateFile: paper.id, hallmark: 'BIS 750, HUID AB12CD' } as const
+    const ring = await payload.create({ collection: 'pieces', data: { name: 'Ring seven', metal: 'Gold', ...own, _status: 'published' } as never })
+    const copy = (await ask('POST', `/pieces/${ring.id}/duplicate?draft=true&depth=0`, 'editor', { _status: 'draft' })).json.doc
+    expect(copy).toMatchObject({ name: 'Ring seven', metal: 'Gold', ...Object.fromEntries(Object.keys(own).map((name) => [name, null])) })
+    expect(await payload.findByID({ collection: 'pieces', id: ring.id, depth: 0 })).toMatchObject(own)
+  })
 })
 
 describe('before something is published', () => {

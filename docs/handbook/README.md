@@ -258,7 +258,7 @@ The same holds for photographs, for the lists without drafts and for the setting
 
 Tick the entries in a list. The buttons above the list then publish them, take them down, change one box in all of them, or delete them. An entry with a change that is still waiting stays as it is, and the admin names it. Publish it, or take it down, on its own page. An entry that is not on the website yet does not go there together with one changed box: choose **Save Draft** for it.
 
-A copy of a story, a commission or a quote starts without the consent, because it will be about somebody else.
+A copy of a story, a commission or a quote starts without the consent, because it will be about somebody else. A copy of a piece starts without its reference number, its certificate and its hallmark, because they belong to one piece alone.
 
 ## Addresses, links and redirects
 

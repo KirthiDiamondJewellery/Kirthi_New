@@ -29,6 +29,8 @@ const tabs = (...t: { label: string; fields: Field[]; description?: string }[]):
 const row = (...fields: Field[]): Field => ({ type: 'row', fields })
 /** What a customer sent. Shown to staff, never changed by them. */
 const sent = (field: Field): Field => ({ ...field, access: { update: () => false } }) as Field
+/** A number that stands for one piece alone, and the paper that goes with it. A copy starts without them. */
+const ofOnePiece = { beforeDuplicate: [() => null] }
 
 export const Pieces: CollectionConfig = {
   slug: 'pieces',
@@ -40,7 +42,7 @@ export const Pieces: CollectionConfig = {
     ...slug('name'),
     tabs(
       { label: 'The piece', fields: [
-        row({ name: 'reference', label: 'Reference number', type: 'text' }, { name: 'category', type: 'text' }),
+        row({ name: 'reference', label: 'Reference number', type: 'text', hooks: ofOnePiece }, { name: 'category', type: 'text' }),
         { name: 'collection', type: 'relationship', relationTo: 'collections' },
         { name: 'shortDescription', type: 'textarea' },
         { name: 'description', type: 'richText' },
@@ -63,9 +65,9 @@ export const Pieces: CollectionConfig = {
           row({ name: 'carat', type: 'number' }, { name: 'colour', type: 'text' }, { name: 'clarity', type: 'text' }, { name: 'cut', type: 'text' }),
           { name: 'setting', label: 'Setting style', type: 'text' },
         ] },
-        row({ name: 'certificateLab', label: 'Certificate laboratory', type: 'select', options: ['GIA', 'IGI', 'Other'] }, { name: 'certificateNumber', type: 'text' }),
-        { name: 'certificateFile', type: 'upload', relationTo: 'documents', admin: { description: NOT_YET } },
-        { name: 'hallmark', label: 'Hallmark details', type: 'text' },
+        row({ name: 'certificateLab', label: 'Certificate laboratory', type: 'select', options: ['GIA', 'IGI', 'Other'], hooks: ofOnePiece }, { name: 'certificateNumber', type: 'text', hooks: ofOnePiece }),
+        { name: 'certificateFile', type: 'upload', relationTo: 'documents', hooks: ofOnePiece, admin: { description: NOT_YET } },
+        { name: 'hallmark', label: 'Hallmark details', type: 'text', hooks: ofOnePiece },
       ] },
       { label: 'Price', description: 'The price is worked out for you: the gold at today\'s rate, plus what you enter here for diamonds, coloured stones and labour, plus GST. It follows the gold rate by itself.', fields: [
         row({ name: 'goldWeight', label: 'Gold weight to charge (g)', type: 'number', min: 0, admin: { description: 'Usually the net weight.' } }, { name: 'goldPurity', label: 'Gold purity', type: 'select', defaultValue: '18kt', options: ['18kt', '22kt', '24kt'] }),
