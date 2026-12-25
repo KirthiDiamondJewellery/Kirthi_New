@@ -59,6 +59,20 @@ async function main() {
       // The tests leave users and media behind; the site checks start from a clean, migrated database.
       await sql(`DROP DATABASE ${dbName} WITH (FORCE)`)
       await sql(`CREATE DATABASE ${dbName}`)
+      await check('schema', 'The migrations make exactly the tables the site asks for, with and without picture storage', ({ fail, note }) => {
+        const dir = 'src/migrations', before = new Set(fs.readdirSync(dir)), index = fs.readFileSync(`${dir}/index.ts`)
+        for (const token of ['', 'vercel_blob_rw_verify_abcdef']) {
+          const m = run('pnpm', ['payload', 'migrate:create', 'verify_schema', '--skip-empty'], { ...env, BLOB_READ_WRITE_TOKEN: token })
+          if (!m.ok) fail(tail(m.out))
+          // Whatever this wrote is only an answer to the question, so it is read and taken away again.
+          for (const f of fs.readdirSync(dir).filter((f) => !before.has(f) && f.includes('verify_schema'))) {
+            if (f.endsWith('.ts')) fail(`A migration is missing${token ? ' for picture storage' : ''}: ${(fs.readFileSync(`${dir}/${f}`, 'utf8').match(/(CREATE|ALTER|DROP)[^;]*;/g) ?? []).slice(0, 4).join(' ')}`)
+            fs.rmSync(`${dir}/${f}`)
+          }
+          fs.writeFileSync(`${dir}/index.ts`, index)
+        }
+        note('Asked twice: once with the pictures in a folder, once with them in storage.')
+      })
       const built = await check('build', 'Database migration and production build', ({ fail, note }) => {
         const m = run('pnpm', ['payload', 'migrate'], env); if (!m.ok) return fail(tail(m.out))
         const b = run('pnpm', ['run', 'build'], env); if (!b.ok) return fail(tail(b.out, 40))

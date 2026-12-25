@@ -36,7 +36,8 @@ describe('roles', () => {
   })
   it('a contributor can draft but not publish', async () => {
     const d = await payload.create({ collection: 'pieces', data: { name: 'By contributor', _status: 'draft' } as never, draft: true, ...as('contributor') })
-    await expect(payload.update({ collection: 'pieces', id: d.id, data: { _status: 'published' } as never, ...as('contributor') })).rejects.toThrow(/Contributors can save drafts/)
+    await expect(payload.update({ collection: 'pieces', id: d.id, data: { _status: 'published' } as never, ...as('contributor') })).rejects.toThrow()
+    expect((await payload.findByID({ collection: 'pieces', id: d.id }))._status).toBe('draft')
   })
   it('a contributor cannot delete, an editor can', async () => {
     const d = await payload.create({ collection: 'pieces', data: { name: 'To delete', _status: 'draft' } as never, draft: true })

@@ -1371,6 +1371,8 @@ export interface Media {
   tags?: string[] | null;
   usageRights?: string | null;
   rightsExpire?: string | null;
+  prefix?: string | null;
+  _objectKey?: string | null;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -1414,6 +1416,8 @@ export interface Document {
    * Say what it is. A consent form stays between the owner and the editors.
    */
   kind?: ('Consent' | 'Certificate' | 'Other') | null;
+  prefix?: string | null;
+  _objectKey?: string | null;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -8400,6 +8404,8 @@ export interface MediaSelect<T extends boolean = true> {
   tags?: T;
   usageRights?: T;
   rightsExpire?: T;
+  prefix?: T;
+  _objectKey?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;
@@ -8443,6 +8449,8 @@ export interface MediaSelect<T extends boolean = true> {
 export interface DocumentsSelect<T extends boolean = true> {
   title?: T;
   kind?: T;
+  prefix?: T;
+  _objectKey?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;

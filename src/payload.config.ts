@@ -17,6 +17,16 @@ import { revalidateGlobal, revalidateOnChange, revalidateOnDelete } from './hook
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 const site = (process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/$/, '')
 
+/**
+ * Photographs, film and papers are kept in Vercel Blob when its key is set, and in a folder here when it is not.
+ * The columns storage needs are in the tables either way, so the tables never depend on a setting.
+ */
+const storage = {
+  enabled: Boolean(process.env.BLOB_READ_WRITE_TOKEN), token: process.env.BLOB_READ_WRITE_TOKEN, alwaysInsertFields: true,
+  // Large photographs and film go straight from the browser to storage, past the host's request size limit.
+  clientUploads: true,
+}
+
 /** Every collection and global is audited, and every published change refreshes the public pages. */
 const withHouseRules = (c: CollectionConfig): CollectionConfig => ({
   ...c,
@@ -70,8 +80,8 @@ export default buildConfig({
   ...(process.env.SMTP_HOST ? { email: nodemailerAdapter({ defaultFromAddress: process.env.SMTP_FROM || 'website@kirthidiamonds.com', defaultFromName: 'Kirthi Diamond Jewellery website',
     transportOptions: { host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT || 587), auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } } }) } : {}),
   plugins: [
-    vercelBlobStorage({ enabled: Boolean(process.env.BLOB_READ_WRITE_TOKEN), collections: { media: true, documents: true }, token: process.env.BLOB_READ_WRITE_TOKEN,
-      // Large photographs and film go straight from the browser to storage, past the host's request size limit.
-      clientUploads: true }),
+    vercelBlobStorage({ ...storage, collections: { media: true } }),
+    // Certificates and consent forms are kept under names that nobody can guess.
+    vercelBlobStorage({ ...storage, collections: { documents: true }, addRandomSuffix: true }),
   ],
 })
