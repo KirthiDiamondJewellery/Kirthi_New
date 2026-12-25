@@ -30,6 +30,9 @@ export const notOverNewer: CollectionBeforeOperationHook = async ({ args, collec
 
   // From here on notes go to `req.context`: whenever something is looked up, Payload puts a copy in the place of `context`.
   const own = newest.savedBy === req.user!.id
+  // “Unpublish” sends the new state and nothing else, so it does not say on which screen it was pressed. The form there still
+  // bears the time of the version it took down, and that time stands for the name.
+  if (Object.keys(sent ?? {}).join() === '_status') req.context.savedFrom = newest.updatedAt
   if (typeof sent?.updatedAt !== 'string' || Date.parse(newest.updatedAt) <= Date.parse(sent.updatedAt)) {
     // Payload writes what saves itself over what saved itself before. When that was somebody else's, their words would be in no
     // version any more, and the log would not say who went on from there. So theirs is kept, and this begins a version of its own.
@@ -42,7 +45,7 @@ export const notOverNewer: CollectionBeforeOperationHook = async ({ args, collec
   if (live?._status === 'published' && isDeepStrictEqual(plain(sent), live)) { req.context.savedFrom = null; return args }
   // The answer to this window's own last save may still be on its way, or be lost with the connection. What the same person did
   // anywhere else, also in the list or by restoring a version, does not count as that.
-  if (own && (window ? window === newest.savedFrom : onItsWay(newest.updatedAt))) return args
+  if (own && (window ? [window, sent.updatedAt].includes(newest.savedFrom as string) : onItsWay(newest.updatedAt))) return args
   const message = await tooLate(req, own, newest.savedBy, newest.updatedAt, Boolean(newest.deletedAt))
   // Noted at the name of the screen as well, so that KeepWork.tsx can leave it standing when the message has gone.
   throw new APIError(message, 409, { errors: [{ path: 'savedFrom', message }] }, true)

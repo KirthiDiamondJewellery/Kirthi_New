@@ -331,6 +331,15 @@ describe('a slip, or a page that stood open', () => {
     await type({ ...(await rate()), rateDate: at(1) })
     expect(await now()).toEqual([11000, day(1), null])
   })
+  it('what the site has noted down itself stays, whatever a page sends that was opened before', async () => {
+    await start()
+    const form = await rate(), NOTES = ['readAt', 'problem', 'heldRate22', 'heldReason', 'heldDate', 'heldSession', 'warned', 'overruled', 'session'] as const
+    const notes = async () => { const r = await rate(); return Object.fromEntries(NOTES.map((k) => [k, r[k] ?? null])) }
+    await internal({ readAt: at(), problem: 'The rate page answered 503.', heldRate22: 11500, heldReason: 'It is far from the last one.', heldDate: at(), heldSession: 'Morning', warned: 'held 11500', overruled: `${day()} 11300`, session: 'Afternoon' })
+    const before = await notes()
+    await type({ ...form, warnTo: 'rates@test.invalid' })
+    expect([await notes(), (await rate()).warnTo]).toEqual([before, 'rates@test.invalid'])
+  })
   it('of two readings at once the later one counts, and neither is taken for a person', async () => {
     await start()
     const other = (async () => { await refreshGoldRate(payload, serve(pageWith('11,100'))); return new Response(pageWith('11,150')) }) as unknown as typeof fetch
