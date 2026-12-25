@@ -19,6 +19,17 @@ describe('what holds for every field in the admin', async () => {
   const own = collections.filter((c) => !c.slug.startsWith('payload-'))
   const all = [...own, ...globals].flatMap((c) => walk(c.fields, c.slug)).filter(({ field }) => !('name' in field && ['createdAt', 'updatedAt'].includes(field.name)))
 
+  it('a list offers no column, no filter and no box to change for what staff do not see, nor a column for what has no value', () => {
+    // What Payload itself keeps about an entry or a file is hidden in the form, but useful in the list.
+    const PAYLOADS = ['id', 'updatedAt', 'createdAt', 'deletedAt', 'url', 'thumbnailURL', 'mimeType', 'filesize', 'width', 'height', 'focalX', 'focalY', 'filename', 'sizes']
+    const offered = (fields: Field[], where: string): string[] => fields.flatMap((f) => {
+      const a = (f.admin ?? {}) as Record<string, unknown>, here = `${where}.${'name' in f && f.name ? f.name : f.type}`
+      if (f.type === 'ui') return a.disableListColumn ? [] : [here]
+      if (a.hidden === true) return PAYLOADS.includes((f as { name: string }).name) || (a.disableListColumn && a.disableListFilter && a.disableBulkEdit) ? [] : [here]
+      return f.type === 'tabs' ? f.tabs.flatMap((t) => offered(t.fields, here)) : 'fields' in f ? offered(f.fields, here) : []
+    })
+    expect(own.flatMap((c) => offered(c.fields, c.slug))).toEqual([])
+  })
   it('days are typed and shown with the day first', () => {
     const days = all.filter(({ field }) => field.type === 'date')
     expect(days.length).toBeGreaterThan(10)

@@ -44,6 +44,9 @@ html[data-theme='dark'] .nav__link.active, html[data-theme='dark'] .nav__link:ho
 /* The lines around the settings of one's own account reach further than a phone is wide, and the page could be pushed aside. */
 .collection-edit--users { overflow-x: clip; }
 
+/* The path to one version is longer than a phone is wide, and made the whole page wider with it. Here only the path can be pushed aside. The first screen has no path but a menu, which must not be cut off. */
+@media (max-width: 768px) { .app-header__step-nav-wrapper:has(a ~ a) { min-width: 0; overflow-x: auto; } }
+
 /* Dashboard */
 .kd { display: grid; gap: 20px; margin-bottom: 32px; }
 .kd h2 { font-size: 26px; letter-spacing: -0.02em; margin: 0; }

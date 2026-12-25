@@ -1,13 +1,13 @@
 import { isDeepStrictEqual } from 'node:util'
 import { APIError, type CollectionBeforeChangeHook, type CollectionBeforeOperationHook, type CollectionSlug, type Field, type GlobalConfig, type PayloadRequest } from 'payload'
+import { UNSEEN } from '@/fields'
 import { newestOf } from '@/lib/draftSave'
 import { momentInWords } from '@/lib/india'
 
-const unseen = { hidden: true, disableBulkEdit: true, disableListColumn: true, disableListFilter: true, components: { Diff: '@/components/admin/Nothing#Nothing' } }
 /** Who saved an entry last, and in which window. They are kept with every version, for the rule below. */
 export const SAVER: Field[] = [
-  { name: 'savedBy', type: 'number', admin: unseen },
-  { name: 'savedFrom', type: 'text', admin: unseen },
+  { name: 'savedBy', type: 'number', admin: UNSEEN },
+  { name: 'savedFrom', type: 'text', admin: UNSEEN },
 ]
 
 /** How long an answer may be on its way, or lost with the connection, before the same person counts as sitting at another screen. */

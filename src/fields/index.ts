@@ -5,6 +5,9 @@ import { editorField, staffField } from '@/access'
 import { savesDraft } from '@/lib/draftSave'
 import { codedSlug, kindOf, LIST_RESERVED, madeFrom, reservedProblem, rootSlug, slugify, TYPED_MAX } from '@/lib/slug'
 
+/** A box that staff neither fill in nor need to read. It is not on their screens either as a column, a filter, a box to change in several entries, or a difference between two versions. */
+export const UNSEEN = { hidden: true, disableBulkEdit: true, disableListColumn: true, disableListFilter: true, components: { Diff: '@/components/admin/Nothing#Nothing' } }
+
 export const media = (name: string, label: string, description?: string, extra: Partial<Field> = {}): Field =>
   ({ name, label, type: 'upload', relationTo: 'media', admin: { description }, ...extra }) as Field
 
@@ -81,14 +84,14 @@ export const slug = (from = 'title', opts: { root?: boolean } = {}): Field[] => 
     },
   },
   // The address visitors last knew. A copy has none, and an earlier version may only know an older one.
-  { name: 'publishedSlug', type: 'text', admin: { hidden: true }, hooks: { beforeDuplicate: [() => null], beforeValidate: [({ value, originalDoc, context }) => (context.isRestoringVersion ? (originalDoc?.publishedSlug ?? value) : value)] } },
+  { name: 'publishedSlug', type: 'text', admin: UNSEEN, hooks: { beforeDuplicate: [() => null], beforeValidate: [({ value, originalDoc, context }) => (context.isRestoringVersion ? (originalDoc?.publishedSlug ?? value) : value)] } },
 ]
 
 export const seoTab: Tab = {
   name: 'seo', label: 'Search and sharing',
   description: 'How this page appears in Google and when shared. Leave empty to use sensible defaults.',
   fields: [
-    { name: 'preview', type: 'ui', admin: { components: { Field: '@/components/admin/SeoPreview#SeoPreview' } } },
+    { name: 'preview', type: 'ui', admin: { disableListColumn: true, components: { Field: '@/components/admin/SeoPreview#SeoPreview' } } },
     { name: 'title', type: 'text', maxLength: 70, admin: { description: 'The site adds the name of the house, so about 35 characters of your own can be read in full. Only the home page shows its title as it stands.' } },
     { name: 'description', type: 'textarea', maxLength: 200, admin: { description: 'One or two sentences, up to about 155 characters.' } },
     media('image', 'Sharing image', 'A real photograph, used as it is.'),
@@ -98,7 +101,7 @@ export const seoTab: Tab = {
 }
 
 /** Which prepared text an entry was made of (src/lib/preparedTexts.ts). A copy is an entry of its own. */
-export const prepared: Field = { name: 'prepared', type: 'text', hooks: { beforeDuplicate: [() => null] }, admin: { hidden: true, disableBulkEdit: true, disableListColumn: true, disableListFilter: true, components: { Diff: '@/components/admin/Nothing#Nothing' } } }
+export const prepared: Field = { name: 'prepared', type: 'text', hooks: { beforeDuplicate: [() => null] }, admin: UNSEEN }
 
 /** Said beside every box that is kept but has no effect on a page yet. */
 export const NOT_YET = 'Not shown on the site yet.'
@@ -131,7 +134,7 @@ export const consent: Field = {
       },
     ] },
     { name: 'notes', type: 'textarea', hooks: ANOTHER_CLIENT },
-    { name: 'taking', type: 'ui', admin: { components: { Field: '@/components/admin/Consent#Consent' } } },
+    { name: 'taking', type: 'ui', admin: { disableListColumn: true, components: { Field: '@/components/admin/Consent#Consent' } } },
   ],
 }
 
