@@ -317,14 +317,14 @@ describe('texts that are loaded again', () => {
 
   it('empty a box that the files no longer fill', async () => {
     const boutique = { name: 'A shop', streetAddress: 'A road', locality: 'A town', phone: '+91 484 123 4567', hours: [{ days: ['Monday'], opens: '10:00', closes: '19:00' }] }, own = (more: Loose) => ({
-      ...asked(question('empty', 'Emptied?', 'Yes.', more.question)), 'journal/a.json': article('emptied', more.article), 'pages/a.json': page('/emptied', [], more.page), 'pages/b.json': page('/emptied-shop', []), 'boutiques.json': { 'emptied-shop': { ...boutique, ...more.boutique } },
+      ...asked(question('empty', 'Emptied?', 'Yes.', more.question)), 'journal/a.json': article('emptied', more.article), 'pages/a.json': page('/shop', [], more.page), 'pages/b.json': page('/emptied-shop', []), 'boutiques.json': { 'emptied-shop': { ...boutique, ...more.boutique } },
     })
     await load(own({ question: { detail: 'More.', category: 'Visiting' }, article: { category: 'Buying', tags: ['gold'], publishedOn: '2026-01-01', takeaways: ['Ask.'] }, page: { kicker: 'Before it', whenEmpty: { text: 'Nothing yet.' } }, boutique: { whatsapp: '+91 484 123 4567' } }))
-    expect(await one('pages', 'emptied')).toMatchObject({ kicker: 'Before it', whenEmpty: { text: 'Nothing yet.' }, seo: { title: 'For search engines' } })
-    expect((await load(own({ page: { introduction: '', seo: {} } }))).renewed).toEqual(['Question: Emptied?', '/journal/emptied', '/emptied', '/emptied-shop'])
+    expect(await one('pages', 'shop')).toMatchObject({ kicker: 'Before it', whenEmpty: { text: 'Nothing yet.' }, seo: { title: 'For search engines' } })
+    expect((await load(own({ page: { introduction: '', seo: {} } }))).renewed).toEqual(['Question: Emptied?', '/journal/emptied', '/shop', '/emptied-shop'])
     expect(await one('faqs', 'Emptied?')).toMatchObject({ detail: null, category: null })
     expect(await one('journal', 'emptied')).toMatchObject({ category: null, tags: [], publishedOn: null, takeaways: [] })
-    expect(await one('pages', 'emptied')).toMatchObject({ kicker: null, introduction: null, whenEmpty: { text: null }, seo: { title: null, description: null } })
+    expect(await one('pages', 'shop')).toMatchObject({ kicker: null, introduction: null, whenEmpty: { text: null }, seo: { title: null, description: null } })
     expect(await one('boutiques', 'emptied-shop')).toMatchObject({ whatsapp: null, streetAddress: 'A road' })
   }, 60_000)
 
@@ -367,15 +367,22 @@ describe('texts that are loaded again', () => {
     // The library puts a number behind a name that it has already. A number that the texts name themselves is another picture.
     await photo('hall-7.png', '#607080')
     const second = await photo('hall-2.png', '#708090'), numbered = { 'pages/a.json': page('/numbered', [{ block: 'image', media: 'hall-2' }, { block: 'image', media: 'hall' }, { block: 'image', media: 'arch' }, { block: 'image', media: 'arch-2' }]) }
-    await photo('arch-2.png', '#8090a0')
+    await photo('arch-2.png', '#8090a0', { rightsExpire: '2020-01-01' })
     const waits = (await load(numbered)).waits.find((w) => w.what === '/numbered')
-    expect(waits?.for[0]).toBe('Not in the library yet: arch.')
+    expect([waits?.for[0], waits?.for.join(' ')]).toEqual(['Not in the library yet: arch.', expect.stringContaining('The right to use it ended on 1 January 2020.')])
     expect((await one('pages', 'numbered')).layout.map((b: Loose) => b.media === second)).toEqual([true, false, false, false])
     expect((await one('pages', 'numbered')).layout.map((b: Loose) => Boolean(b.media))).toEqual([true, true, false, true])
     // “bench-1” is another picture than “bench-10”, and it is put in as soon as it is there.
     const first = await photo('bench-1.png', '#506070')
     expect((await load(own)).renewed).toEqual(['/pictures'])
     expect((await one('pages', 'pictures')).layout[2].media).toBe(first)
+  }, 60_000)
+
+  it('end with their next step, and not with the numbers of the boutiques a second time', async () => {
+    const cards = { block: 'boutiqueCard' }, words = { block: 'richText', body: 'Words.' }, ends = (blocks: Record<string, unknown>[], action: string) => [blocks, { next: { label: 'Go on', action } }] as const
+    const pages = [ends([cards], 'call'), ends([cards], 'consultation'), ends([cards, words], 'call'), ends([{ block: 'enquiryForm' }, words], 'call')].map(([blocks, rest], i) => page(`/end-${i}`, blocks, rest))
+    await load(Object.fromEntries(pages.map((p, i) => [`pages/${i}.json`, p])))
+    expect(await Promise.all(pages.map(async (_, i) => (await one('pages', `end-${i}`)).layout.map((b: Loose) => b.blockType).join()))).toEqual(['boutiqueCard', 'boutiqueCard,callToAction', 'boutiqueCard,richText,callToAction', 'enquiryForm,richText'])
   }, 60_000)
 
   it('say before they are written what they say afterwards', async () => {

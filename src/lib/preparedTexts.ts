@@ -185,8 +185,8 @@ export async function loadTexts(payload: Payload, texts: Texts, { write = false,
   for (const p of texts.pages) {
     const slug = p.path.slice(1), boutique = texts.boutiques[slug]
     if (!slug) { report.left.push({ what: 'Home', why: 'the home page has no drafts, and its words would be on the site at once. They are put in by hand' }); continue }
-    // A page that asks its visitor nothing ends with its next step. A boutique has its own invitation.
-    const asks = boutique || !p.next || p.blocks.some((b) => ['callToAction', 'enquiryForm'].includes(b.block))
+    // A page that asks its visitor nothing ends with its next step. A boutique has its own invitation, and the cards of the boutiques have their numbers and the way there.
+    const asks = boutique || !p.next || p.blocks.some((b) => ['callToAction', 'enquiryForm'].includes(b.block)) || (p.blocks.at(-1)?.block === 'boutiqueCard' && ['call', 'whatsapp', 'directions'].includes(p.next.action))
     form.entries(p)
     await draft(boutique ? 'boutiques' : 'pages', slug, form.page(asks ? p : ({ ...p, blocks: [...p.blocks, { block: 'callToAction', ...p.next }] } as PageText), boutique))
   }

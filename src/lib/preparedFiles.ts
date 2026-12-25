@@ -9,8 +9,10 @@ import { LIST_RESERVED, reservedProblem, rootSlug, slugify, TYPED_MAX } from './
  * Texts that are prepared outside the admin lie in a folder that is never part of this repository:
  *
  *   pages/*.json     one page each: { path, title, kicker, introduction, seo: { title, description },
- *                    blocks: [{ block, … }], next: { label, action, link } }. The next step ends a page that has no
- *                    invitation and no form of its own; a boutique has its own
+ *                    blocks: [{ block, … }], next: { label, action, link } }, and for /shop and /journal
+ *                    whenEmpty: { title, text }, shown in place of the list as long as nothing is in it. The next step
+ *                    ends a page that has no invitation and no form of its own. A boutique has its own, and a page that
+ *                    ends with the cards of the boutiques has their numbers already
  *   journal/*.json   one article each: { slug, title, summary, directAnswer, body, takeaways, faqs: [{ question, answer }],
  *                    sources: [{ title, url }], category, tags, related, publishedOn }
  *   policies/*.json  one policy each: { slug, title, summary, body }
@@ -38,6 +40,8 @@ export type Texts = { pages: PageText[]; articles: ArticleText[]; policies: Poli
 export const AT_ONCE = ['timeline', 'techniques'] as const
 export type AtOnce = (typeof AT_ONCE)[number]
 const isAtOnce = (kind: unknown): kind is AtOnce => AT_ONCE.includes(kind as AtOnce)
+/** Sections that show a whole list of the house. */
+const LISTED: string[] = [...AT_ONCE, 'people']
 const isRow = (v: unknown): v is Row => Boolean(v) && typeof v === 'object' && !Array.isArray(v)
 const without = (d: object, names: string): Row => Object.fromEntries(Object.entries(d).filter(([name]) => !names.split(' ').includes(name)))
 
@@ -55,7 +59,9 @@ async function filesIn(folder: string): Promise<Texts> {
   // Some editors put a mark at the beginning of a file, and end its lines in two signs.
   const read = async (file: string): Promise<Row | null> => {
     try {
-      const d = JSON.parse((await readFile(path.join(folder, file), 'utf8')).replace(/^\uFEFF/, ''), (_, v) => (typeof v === 'string' ? v.replace(/\r\n?/g, '\n') : v))
+      const text = (await readFile(path.join(folder, file), 'utf8')).replace(/^\uFEFF/, '')
+      if (text.includes('\uFFFD')) throw new Error('some of its signs cannot be read. Save it as UTF-8.')
+      const d = JSON.parse(text, (_, v) => (typeof v === 'string' ? v.replace(/\r\n?/g, '\n') : v))
       if (isRow(d)) return d
       wrong.push(`${file}: it has to begin with { and end with }.`)
     } catch (e) { wrong.push(`${file}: ${(e as Error).message}`) }
@@ -241,7 +247,8 @@ export async function formsOf(config: SanitizedConfig, { picture, entry }: Ways)
   const section = (given: unknown, at: string): Row => {
     const { block, entries, ...rest } = (isRow(given) ? given : {}) as Section, form = sections.find((b) => b.slug === block)
     if (!form) { wrong.push(`${at}: ${block ? 'there is no such section' : 'it needs the name of its section under “block”'}.`); return {} }
-    const out: Row = { blockType: block, ...within(form.flattenedFields, { ...(isAtOnce(block) || block === 'people' ? { mode: 'all' } : {}), ...rest, ...(entries && !isAtOnce(block) ? { entries } : {}) }, at) }
+    const out: Row = { blockType: block, ...within(form.flattenedFields, { ...(LISTED.includes(block) ? { mode: 'all' } : {}), ...rest, ...(entries && !isAtOnce(block) ? { entries } : {}) }, at) }
+    if ('mode' in rest && rest.mode !== 'all' && LISTED.includes(block)) wrong.push(`${at}: “mode” can only be all. Which of them are shown is chosen in the admin.`)
     // A table is drawn as wide as its heading.
     const wide = (out.columns as Row[] | null)?.length ?? 0, long = ((out.rows ?? []) as Row[]).map((r) => ((r.cells ?? []) as Row[]).length)
     if (block === 'comparisonTable' && (!wide || !long.length)) wrong.push(`${at}: a table needs a second column, and a row beneath its heading.`)
@@ -304,6 +311,7 @@ export async function mistakesIn({ pages, articles, policies, questions, boutiqu
     if (at !== '/') address(at, boutique ? 'boutiques' : 'pages', '/', at.startsWith('/') ? at.slice(1) : null)
     if (!Array.isArray(p.blocks)) { out.push(`${at}: “blocks” has to be the list of its sections.`); continue }
     form.page({ ...p, path: at }, boutique)
+    if (p.whenEmpty && !['/shop', '/journal'].includes(at)) out.push(`${at}: only the Boutique and the Journal have words for an empty list.`)
     if (p.next) form.section({ block: 'callToAction', ...p.next }, `${at}, next`)
     for (const { list, key, data } of form.entries({ ...p, path: at })) {
       const said = JSON.stringify(data), before = dates.get(`${list}/${key}`)
