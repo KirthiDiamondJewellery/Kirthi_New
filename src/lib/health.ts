@@ -1,7 +1,7 @@
 import config from '@payload-config'
 import { getPayload, handleEndpoints, type Payload, type PayloadRequest, type Where } from 'payload'
 import { fileOrStaff } from '@/access'
-import { failedHere } from './problems'
+import { afterwards, catchUp, failedHere } from './problems'
 import { ago, timedCallsLate } from './timedCall'
 
 /** One word for each part of the site's work. When the database does not answer, nothing is known about the others. */
@@ -40,6 +40,7 @@ async function look(): Promise<Health> {
   try {
     const payload = await within(4000, getPayload({ config }))
     const [readOnly, signIn, requests, mail, photographs, late] = await within(4000, Promise.all([takesNothingNew(payload), failed(payload, '/api/users/login'), failed(payload, '/enquire'), mailStuck(payload), photographsShown(payload), timedCallsLate(payload)]))
+    afterwards(catchUp)
     return {
       ok: !readOnly && !signIn && !requests && !mail && photographs && !late,
       database: readOnly ? 'read-only' : 'ok', signIn: signIn ? 'down' : 'ok', requests: requests ? 'lost' : 'ok', mail: mail ? 'stuck' : 'ok', photographs: photographs ? 'ok' : 'down', timed: late ? 'late' : 'ok',

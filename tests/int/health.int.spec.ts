@@ -104,7 +104,15 @@ describe('the health address', () => {
       await ill({ database: 'read-only' })
       expect([await visitor(), await signIn()]).toEqual([503, 503])
       await ill({ database: 'read-only', requests: 'lost', signIn: 'down' })
+      expect(await noted()).toEqual([])
     } finally { await writing('RESET default_transaction_read_only'); await admin.end() }
+    // Neither fault could be noted then. It is made up for as soon as the database takes it, with the time at which it happened.
+    const since = Date.now()
+    await ill({ requests: 'lost', signIn: 'down' })
+    await vi.waitFor(async () => expect((await noted()).map((n) => [n.page, n.times]).sort()).toEqual([['/api/users/login', 1], ['/enquire', 1]]))
+    for (const n of await noted()) expect(Date.parse(n.lastAt!)).toBeLessThan(since)
+    await ask()
+    expect((await noted()).map((n) => n.times)).toEqual([1, 1])
   })
   it('says for an hour that a visitor’s request could not be stored, and the owner’s first screen says it too', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 3 * HOUR })
