@@ -1,8 +1,16 @@
 import { APIError, type CollectionAfterChangeHook, type CollectionAfterDeleteHook, type GlobalAfterChangeHook, isolateObjectProperty } from 'payload'
+import { savesDraft } from '@/lib/draftSave'
 import { wasLive } from '@/lib/live'
 
-// The log is never erased, so it holds no customer's name: an enquiry is known by its number.
-const titleOf = (doc: Record<string, unknown>, area?: string) => (area === 'enquiries' ? `Enquiry ${doc.id}` : String(doc.title ?? doc.name ?? doc.question ?? doc.filename ?? doc.email ?? doc.from ?? doc.id ?? ''))
+// The log is never erased, so it holds no client's name: whatever may carry one is known here by its kind and number.
+const NAMELESS: Record<string, string> = { enquiries: 'Enquiry', 'bridal-stories': 'Bridal story', 'case-studies': 'Commission', testimonials: 'Testimonial', documents: 'Paper' }
+const titleOf = (doc: Record<string, unknown>, area: string) => {
+  const people = area === 'media' && doc.peopleShown ? `${String(doc.mimeType).startsWith('video/') ? 'Film' : 'Photograph'} of people` : null
+  // A story that got a new address leaves its old one behind, and that is often a name.
+  const old = area === 'redirects' && /^\/(brides|bespoke)\//.test(String(doc.from)) ? 'Old address' : null
+  const kind = NAMELESS[area] ?? people ?? old
+  return kind ? `${kind} ${doc.id}` : String(doc.title ?? doc.name ?? doc.question ?? doc.filename ?? doc.email ?? doc.from ?? doc.id ?? '')
+}
 
 /**
  * The line belongs to the same step as the change. When it cannot be written the database drops both, so this must not
@@ -23,8 +31,8 @@ async function write(req: Parameters<CollectionAfterChangeHook>[0]['req'], entry
 
 export const auditChange: CollectionAfterChangeHook = async ({ doc, operation, collection, req, context }) => {
   // Autosaves are not decisions, nor is what the site or its storage notes down for itself; only deliberate saves are recorded.
-  if (collection.slug === 'audit-log' || req.query?.autosave === 'true' || context.ownNote || context.skipCloudStorage) return doc
-  const takenDown = operation === 'update' && doc._status === 'draft' && req.query?.draft !== 'true' && wasLive(req, collection.slug, doc.id)
+  if (collection.slug === 'audit-log' || String(req.query?.autosave) === 'true' || context.ownNote || context.skipCloudStorage) return doc
+  const takenDown = operation === 'update' && doc._status === 'draft' && !savesDraft(req, doc._status) && wasLive(req, collection.slug, doc.id)
   const action = operation === 'create' ? 'created' : context.isRestoringVersion ? 'restored' : doc._status === 'published' ? 'published' : takenDown ? 'unpublished' : 'updated'
   await write(req, { action, area: collection.slug, document: String(doc.id), title: titleOf(doc, collection.slug) })
   return doc

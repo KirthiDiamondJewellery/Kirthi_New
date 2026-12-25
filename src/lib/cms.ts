@@ -6,6 +6,7 @@ import { addressesNow, PER_PAGE } from './addresses'
 import type { Config } from '@/payload-types'
 import { shown } from './shown'
 import { type FRAMES } from './slug'
+import { byYear, inOrder } from './stories'
 import type { SiteInfo } from './structuredData'
 
 export const cms = cache(async () => getPayload({ config }))
@@ -30,28 +31,46 @@ export const siteInfo = cache(async (): Promise<SiteInfo> => {
 const published = { _status: { equals: 'published' } } as const
 export { PER_PAGE }
 /** Every published piece or article, for the lists that need them all (llms.txt, the feed). Only what a list shows is read. */
-export const publishedPieces = cache(async () => shown((await (await cms()).find({ collection: 'pieces', where: published, sort: ['sortOrder', '-createdAt'], limit: 2000, depth: 1, pagination: false, select: { name: true, slug: true, shortDescription: true, reference: true, availability: true, images: true, featured: true, seo: { noindex: true } } })).docs))
-export const publishedArticles = cache(async () => shown((await (await cms()).find({ collection: 'journal', where: published, sort: ['-publishedOn', '-createdAt'], limit: 2000, depth: 1, pagination: false, select: { title: true, slug: true, summary: true, directAnswer: true, category: true, cover: true, publishedOn: true, createdAt: true, featured: true, seo: { noindex: true } } })).docs))
+export const publishedPieces = cache(async () => shown((await (await cms()).find({ collection: 'pieces', where: published, sort: ['sortOrder', '-createdAt'], limit: 2000, depth: 1, pagination: false, select: { name: true, slug: true, shortDescription: true, reference: true, availability: true, images: true, featured: true, sortOrder: true, createdAt: true, seo: { noindex: true } } })).docs))
+export const publishedArticles = cache(async () => shown((await (await cms()).find({ collection: 'journal', where: published, sort: ['-publishedOn', '-createdAt'], limit: 2000, depth: 1, pagination: false, select: { title: true, slug: true, summary: true, directAnswer: true, category: true, cover: true, publishedOn: true, createdAt: true, featured: true, sortOrder: true, seo: { noindex: true } } })).docs))
 const listed = <T extends { docs: unknown[] }>(found: T): T => ({ ...found, docs: shown(found.docs) })
 /** One page of a list, with the count of pages. */
 export const piecesPage = cache(async (page: number) => listed(await (await cms()).find({ collection: 'pieces', where: published, sort: ['sortOrder', '-createdAt'], limit: PER_PAGE.pieces, page, depth: 1, select: { name: true, slug: true, reference: true, availability: true, images: true } })))
 export const articlesPage = cache(async (page: number) => listed(await (await cms()).find({ collection: 'journal', where: published, sort: ['sortOrder', '-publishedOn', '-createdAt'], limit: PER_PAGE.journal, page, depth: 1, select: { title: true, slug: true, summary: true, category: true, cover: true, publishedOn: true, sortOrder: true } })))
 export const publishedCollections = cache(async () => shown((await (await cms()).find({ collection: 'collections', where: published, sort: ['sortOrder', '-createdAt'], limit: 100, depth: 1, select: { name: true, slug: true, hero: true, pieces: true, season: true } })).docs))
 
-type Sluggable = 'pieces' | 'journal' | 'pages' | 'policies' | 'boutiques' | 'collections'
+/** Every published bridal story and commission, in the order they are shown, with what a list needs of each. */
+export const publishedStories = cache(async () => inOrder(shown((await (await cms()).find({ collection: 'bridal-stories', where: published, limit: 2000, depth: 2, pagination: false, select: { title: true, slug: true, hero: true, location: true, weddingDate: true, featured: true, sortOrder: true, createdAt: true } })).docs), (s) => s.weddingDate))
+export const publishedCommissions = cache(async () => inOrder(shown((await (await cms()).find({ collection: 'case-studies', where: published, limit: 2000, depth: 2, pagination: false, select: { title: true, slug: true, finished: true, cad: true, sketches: true, timeTaken: true, featured: true, sortOrder: true, createdAt: true } })).docs)))
+
+/** The people, the dates and the techniques of the house. These lists have no drafts: what is saved is shown. */
+const wholeList = async <T extends 'people' | 'timeline' | 'techniques'>(collection: T, sort: string[]) => shown((await (await cms()).find({ collection, sort, limit: 500, depth: 2, pagination: false })).docs) as Config['collections'][T][]
+export const people = cache(() => wholeList('people', ['sortOrder', 'createdAt']))
+export const timeline = cache(async () => byYear(await wholeList('timeline', ['createdAt'])))
+export const techniques = cache(() => wholeList('techniques', ['sortOrder', 'createdAt']))
+
+type Sluggable = 'pieces' | 'journal' | 'pages' | 'policies' | 'boutiques' | 'collections' | 'bridal-stories' | 'case-studies'
 // One lookup per document per request, however many parts of the page ask for it.
 const lookup = cache(async (collection: Sluggable, slug: string, draft: boolean) => {
-  const res = await (await cms()).find({ collection, where: draft ? { slug: { equals: slug } } : { and: [{ slug: { equals: slug } }, published] }, limit: 1, depth: 2, draft })
+  // A client's consent is a record for the house. It is not even read for a page, so no page can give it away.
+  const select = collection === 'bridal-stories' || collection === 'case-studies' ? { consent: false } : undefined
+  const res = await (await cms()).find({ collection, where: draft ? { slug: { equals: slug } } : { and: [{ slug: { equals: slug } }, published] }, limit: 1, depth: 2, draft, select: select as never })
   return res.docs[0] ? shown(res.docs[0], { drafts: draft }) : null
 })
 export async function bySlug<T extends Sluggable>(collection: T, slug: string) {
-  return (await lookup(collection, slug, await previewing())) as Config['collections'][T] | null
+  return (await lookup(collection, slug, await previewing())) as Omit<Config['collections'][T], 'consent'> | null
 }
 
 /** The words somebody wrote for a page the site makes itself. Without them it carries its standard words. */
 export const frame = (slug: (typeof FRAMES)[number]) => bySlug('pages', slug)
 export const shopTitle = async () => (await frame('shop'))?.title ?? 'The Boutique'
 export const journalTitle = async () => (await frame('journal'))?.title ?? 'The Journal'
+
+/** Where the way back leads from a story or a commission: the page that lists them, once it is published, and home until then. */
+export const wayBack = cache(async (slug: 'brides' | 'bespoke') => {
+  const page = (await (await cms()).find({ collection: 'pages', where: { and: [{ slug: { equals: slug } }, published] }, limit: 1, depth: 0, select: { title: true } })).docs[0]
+  return page ? { name: page.title, path: `/${slug}` } : { name: (await navigation()).homeLabel || 'Home', path: '/' }
+})
 
 /** Addresses that exist right now. Links to anything else are left out, so nothing ever leads to an empty page. */
 export const livePaths = cache(async () => addressesNow(await cms()))

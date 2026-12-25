@@ -7,8 +7,6 @@ import * as library from '@/collections/Media'
 import * as globals from '@/globals'
 import { placeOf } from '@/lib/placeOf'
 
-/** Waiting for the pages of bridal stories and commissions, which are being built. Take these out with them. */
-const WAITING = ['bridal-stories', 'case-studies', 'techniques', 'timeline']
 /** Read by staff, or by the admin itself. */
 const STAFF = ['enquiries', 'audit-log', 'problems', 'redirects', 'documents', 'verification', 'gold-rate']
 const SAYS = /not (yet )?(shown|used)|not on a page|for your own records|for finding it/i
@@ -38,7 +36,7 @@ describe('a box in the admin that has no effect on the site', () => {
   it('says so', () => {
     const lists = [...Object.values(content), ...Object.values(library), ...Object.values(globals)]
       .filter((c): c is Extract<typeof c, { slug: string; fields: Field[] }> => Boolean(c && typeof c === 'object' && 'slug' in c && 'fields' in c))
-      .filter((c) => !WAITING.includes(c.slug) && !STAFF.includes(c.slug))
+      .filter((c) => !STAFF.includes(c.slug))
     expect(lists.length).toBeGreaterThan(12)
     const found = [...lists.flatMap((c) => silent(c.slug, c.fields, SAYS.test(String((c as { admin?: { description?: unknown } }).admin?.description ?? '')))), ...blocks.flatMap((b) => silent(b.slug, b.fields))]
     expect(found).toEqual([])

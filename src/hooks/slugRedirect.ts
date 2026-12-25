@@ -1,4 +1,4 @@
-import type { CollectionAfterChangeHook, CollectionBeforeChangeHook } from 'payload'
+import type { CollectionAfterChangeHook, CollectionAfterDeleteHook, CollectionBeforeChangeHook } from 'payload'
 import { normalisePath } from '@/lib/redirects'
 import { isFrame } from '@/lib/slug'
 
@@ -42,3 +42,11 @@ export const clearRedirectAt =
     return doc
   }
 
+/** When a client's story is deleted, the addresses it had before go with it: there may be a name in them. */
+export const forgetAddresses =
+  (pathFor: (slug: string) => string): CollectionAfterDeleteHook =>
+  async ({ doc, req }) => {
+    const to = [doc.publishedSlug, doc.slug].filter(Boolean).map((s) => normalisePath(pathFor(s)))
+    if (to.length) await req.payload.delete({ collection: 'redirects', where: { to: { in: to } }, req, overrideAccess: true })
+    return doc
+  }

@@ -135,6 +135,48 @@ The owner or an editor is needed only when one of these happens. The first scree
 
 **Published on** is filled in on the day it goes online. The Journal shows the newest article first, by this day. To keep one at the top, give it a number under **Sort order**: articles with a number stand before all others, the lowest first. If you change an article later in a way its readers should know about, enter that day under **Updated on**.
 
+## Adding a bridal story
+
+1. Open **Bridal stories** and choose **Create new**.
+2. Give it a **title**. The address is made from it. If the title is in Malayalam, choose **Write my own** under **Address** and type a short one in Latin letters, for example `wedding-in-thrissur`. Otherwise the address is a code.
+3. Under **Consent to publish**, tick the confirmation and attach the signed document. A story cannot be published without both. The tick, the document and your notes stay in the admin: they are never sent to the website. The document cannot be deleted while a story or a commission names it.
+4. Write the bride's name exactly as she permits it, or leave it empty. Write the date of the wedding with the day first: `15/08/2026`. The page shows the month and the year, never the day. Look at the month under the title before you publish.
+5. **Hero image or film** is the picture at the top of the page, and the one shown wherever the story is listed or shared. A story without one is listed by its title alone.
+6. Under **Photographs and film**, add the photographs in the order they should be seen. The page lays them out by itself and never crops them: a wide one has a row to itself, two upright ones stand side by side, a single upright one on its own. In a long run of one shape the page changes between one and two. To make a pair, put two upright photographs one after the other.
+7. Under **The pieces**, choose the pieces she wore, or describe them with a photograph each. How long it took is there too, and the credits: who photographed and filmed the day, with a link to their website if they have one.
+8. Use the **eye** button to see the page, then choose **Publish changes**.
+
+The title and the consent are all that is required. Whatever you leave empty does not appear.
+
+Anyone can read the address of a story and the names of the files you upload. Leave the family's name out of both, unless they have agreed to it.
+
+Each story has its own address, `/brides/` followed by its name, and leads to the next one. To show stories on a page, add the section **Selection of bridal stories** to it. Choose them by hand, or set it to **Latest**: the newest wedding comes first, and stories without a date come last. The section shows six unless you set another number.
+
+If the family changes its mind, open the story and choose **Unpublish**. Within seconds it is gone from its address, from every page that showed it, and from the lists search engines read. A search engine removes its own copy when it next visits. The photographs stay in the Media library, and someone who kept the address of one can still open it. If the family wants them gone too, open each photograph and tick **Take it off the site**. To remove them for good, delete the story first, then the photographs.
+
+If you changed the address of a story, the old address leads to the new one only while the story is on the website. It stays in the list under Settings, Redirects, until you delete the story.
+
+## Adding a commission
+
+1. Open **Custom commissions** and choose **Create new**.
+2. Give it a **title**, and fill in **Consent to publish** as for a bridal story. These two are all that is required.
+3. Add what you have: the client's brief, the sketches, the choice of stone, the computer model, the making in stages, the finished piece, how long it took, and the client's words. Fill in how long it took only when the piece is finished.
+4. Use the **eye** button to see the page, then choose **Publish changes**.
+
+With at least one sketch and one photograph of the finished piece, the page shows the first of each together. One lies over the other, with a handle to slide between them. Choose two that show the piece from the same side and have the same shape. If their shapes differ, they stand side by side.
+
+Each commission has its own address, `/bespoke/` followed by its name, and leads to the next one. To show commissions on a page, add the section **Selection of commissions** to it. Addresses, order and taking down work as for a bridal story.
+
+## People, dates and techniques
+
+**People**, **Timeline** and **Craft techniques** are three lists under The house. Each entry is written once and can be shown on any page:
+
+1. Add the entry to its list. There are no drafts here: saving an entry publishes it, and a change to it appears on the website within seconds.
+2. Open the page it belongs on, and add the section with the same name as the list.
+3. The section shows the whole list. To show only some of it, set **Show** to **Chosen by hand** and pick them, in the order you want.
+
+People and techniques follow their **Sort order**, lowest number first. Dates follow the year, and one without a year, such as "Today", comes last.
+
 ## Pages, and the words of The Boutique, The Journal and Contact
 
 A page has a title, a line above it (**Kicker**), an introduction and as many sections as you like, in any order. For a large picture at the top, make **Image** the first section. **Main film** puts one film above all sections.

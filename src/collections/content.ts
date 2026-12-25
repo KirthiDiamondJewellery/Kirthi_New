@@ -3,10 +3,10 @@ import { APIError } from 'payload'
 import { array } from 'payload/shared'
 import { contentAccess, isEditorOrOwner, isOwner, isStaff, listAccess, nobody, staffField } from '@/access'
 import { layout } from '@/blocks'
-import { consent, featured, gallery, lastReviewed, media, NOT_YET, seoTab, slug, sortOrder } from '@/fields'
+import { consent, featured, gallery, lastReviewed, media, NOT_YET, place, seoTab, slug, sortOrder } from '@/fields'
 import { publishRules } from '@/hooks/publishRules'
 import { indexNow } from '@/hooks/indexNow'
-import { clearRedirectAt, redirectOnSlugChange, rememberPublishedSlug } from '@/hooks/slugRedirect'
+import { clearRedirectAt, forgetAddresses, redirectOnSlugChange, rememberPublishedSlug } from '@/hooks/slugRedirect'
 import { addressesNow } from '@/lib/addresses'
 import { numberProblem } from '@/lib/contact'
 import { doubledDay, isTime, WEEK, type Opening } from '@/lib/hours'
@@ -17,7 +17,7 @@ const drafts = { drafts: { autosave: { interval: 2000 }, schedulePublish: true }
 const page = (pathFor: (slug: string) => string, opts: { consent?: boolean } = {}) => ({
   versions: drafts,
   access: contentAccess,
-  hooks: { beforeChange: [rememberPublishedSlug, publishRules(opts)], afterChange: [redirectOnSlugChange(pathFor), clearRedirectAt(pathFor), indexNow(pathFor)] },
+  hooks: { beforeChange: [rememberPublishedSlug, publishRules(opts)], afterChange: [redirectOnSlugChange(pathFor), clearRedirectAt(pathFor), indexNow(pathFor)], afterDelete: opts.consent ? [forgetAddresses(pathFor)] : [] },
 })
 const tabs = (...t: { label: string; fields: Field[]; description?: string }[]): Field => ({ type: 'tabs', tabs: [...t, seoTab] })
 const row = (...fields: Field[]): Field => ({ type: 'row', fields })
@@ -136,6 +136,8 @@ export const BridalStories: CollectionConfig = {
   slug: 'bridal-stories',
   labels: { singular: 'Bridal story', plural: 'Bridal stories' },
   admin: { useAsTitle: 'title', group: 'Stories' },
+  // What travels with a story when something else points to it. The consent record never does.
+  defaultPopulate: { title: true, slug: true, _status: true },
   ...page((s) => `/brides/${s}`, { consent: true }),
   fields: [
     { name: 'title', type: 'text', required: true },
@@ -144,7 +146,7 @@ export const BridalStories: CollectionConfig = {
       { label: 'The story', fields: [
         { name: 'brideName', label: 'The bride’s name or initials, as she permits', type: 'text' },
         consent,
-        row({ name: 'weddingDate', type: 'date' }, { name: 'location', type: 'text' }, { name: 'venue', type: 'text' }),
+        row({ name: 'weddingDate', type: 'date', admin: { description: 'Day, month, year, with strokes: 15/08/2026. The page shows the month and the year, never the day.' } }, { name: 'location', type: 'text' }, { name: 'venue', type: 'text' }),
         { name: 'tradition', label: 'Tradition and ceremony', type: 'text' },
         media('hero', 'Hero image or film'),
         layout('The story.'),
@@ -154,7 +156,7 @@ export const BridalStories: CollectionConfig = {
       { label: 'The pieces', fields: [
         { name: 'pieces', label: 'Pieces worn', type: 'relationship', relationTo: 'pieces', hasMany: true },
         { name: 'piecesDescribed', label: 'Or describe them', type: 'array', fields: [{ name: 'name', type: 'text', required: true }, { name: 'description', type: 'textarea' }, media('image', 'Photograph')] },
-        { name: 'timeTaken', type: 'text' },
+        { name: 'timeTaken', label: 'How long it took', type: 'text' },
         { name: 'credits', type: 'array', fields: [row({ name: 'role', type: 'text', required: true }, { name: 'name', type: 'text', required: true }, { name: 'link', type: 'text' })] },
       ] },
     ),
@@ -166,6 +168,7 @@ export const CaseStudies: CollectionConfig = {
   slug: 'case-studies',
   labels: { singular: 'Custom commission', plural: 'Custom commissions' },
   admin: { useAsTitle: 'title', group: 'Stories', description: 'A commission told from brief to finished piece. Needs the client’s consent.' },
+  defaultPopulate: { title: true, slug: true, _status: true },
   ...page((s) => `/bespoke/${s}`, { consent: true }),
   fields: [
     { name: 'title', type: 'text', required: true },
@@ -173,11 +176,11 @@ export const CaseStudies: CollectionConfig = {
     tabs({ label: 'The commission', fields: [
       consent,
       { name: 'brief', label: 'The client’s brief', type: 'richText' },
-      gallery('sketches', 'Sketches'), gallery('cad', 'CAD renders from the workshop'),
-      { name: 'stoneSelection', type: 'richText' },
-      { name: 'making', label: 'Making-of, in stages', type: 'array', fields: [{ name: 'title', type: 'text', required: true }, { name: 'text', type: 'textarea' }, media('media', 'Photograph or film')] },
+      gallery('sketches', 'Sketches'), gallery('cad', 'The computer model (CAD renders)'),
+      { name: 'stoneSelection', label: 'The choice of stone', type: 'richText' },
+      { name: 'making', label: 'The making, in stages', type: 'array', fields: [{ name: 'title', type: 'text', required: true }, { name: 'text', type: 'textarea' }, media('media', 'Photograph or film')] },
       gallery('finished', 'The finished piece'),
-      row({ name: 'timeTaken', type: 'text' }, { name: 'clientQuote', type: 'textarea' }),
+      row({ name: 'timeTaken', label: 'How long it took', type: 'text' }, { name: 'clientQuote', label: 'The client’s words', type: 'textarea' }),
       layout(),
     ] }),
     ...featured,
@@ -277,13 +280,13 @@ export const Authors = list('authors', 'Author', 'Authors', 'Writing', 'name', [
   { name: 'name', type: 'text', required: true }, { name: 'credentials', type: 'text', required: true }, media('portrait', 'Portrait'), { name: 'biography', type: 'textarea' },
 ])
 export const People = list('people', 'Person', 'People', 'The house', 'name', [
-  { name: 'name', type: 'text', required: true }, { name: 'role', type: 'text', required: true }, media('portrait', 'Portrait'), { name: 'biography', type: 'textarea' }, { name: 'credentials', type: 'text' }, { name: 'sortOrder', type: 'number' },
+  { name: 'name', type: 'text', required: true }, { name: 'role', type: 'text', required: true }, media('portrait', 'Portrait'), { name: 'biography', type: 'textarea' }, { name: 'credentials', type: 'text' }, place,
 ])
 export const Timeline = list('timeline', 'Timeline entry', 'Timeline', 'The house', 'title', [
-  row({ name: 'year', type: 'text', required: true }, { name: 'title', type: 'text', required: true }), { name: 'text', type: 'textarea' }, media('media', 'Image or film'),
+  row({ name: 'year', type: 'text', required: true, admin: { description: 'Such as 1975, or Since 1975. The entries stand in order of year; one without a year, such as Today, comes last.' } }, { name: 'title', type: 'text', required: true }), { name: 'text', type: 'textarea' }, media('media', 'Image or film'),
 ])
 export const Techniques = list('techniques', 'Craft technique', 'Craft techniques', 'The house', 'name', [
-  { name: 'name', type: 'text', required: true }, { name: 'explanation', type: 'textarea', required: true }, gallery('photographs', 'Photographs'), media('film', 'Film'), { name: 'sortOrder', type: 'number' },
+  { name: 'name', type: 'text', required: true }, { name: 'explanation', type: 'textarea', required: true }, gallery('photographs', 'Photographs'), media('film', 'Film'), place,
 ])
 export const Testimonials = list('testimonials', 'Testimonial or press mention', 'Testimonials and press', 'Stories', 'source', [
   { name: 'kind', type: 'select', defaultValue: 'testimonial', options: [{ label: 'Testimonial', value: 'testimonial' }, { label: 'Press mention', value: 'press' }] },

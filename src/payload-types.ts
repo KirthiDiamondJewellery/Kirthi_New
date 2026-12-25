@@ -588,8 +588,14 @@ export interface Piece {
           }
         | {
             heading?: string | null;
+            /**
+             * Latest: the newest first, by the day they were entered. Featured: those ticked as featured, in the order of their list.
+             */
             mode?: ('manual' | 'latest' | 'featured') | null;
             pieces?: (number | Piece)[] | null;
+            /**
+             * Any beyond this number are not shown on this page.
+             */
             limit?: number | null;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -603,8 +609,14 @@ export interface Piece {
           }
         | {
             heading?: string | null;
+            /**
+             * Latest: the newest first, by the day they were published. Featured: those ticked as featured, in the order of their list.
+             */
             mode?: ('manual' | 'latest' | 'featured') | null;
             articles?: (number | Journal)[] | null;
+            /**
+             * Any beyond this number are not shown on this page.
+             */
             limit?: number | null;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -618,8 +630,14 @@ export interface Piece {
           }
         | {
             heading?: string | null;
+            /**
+             * Latest: the newest first, by the date of the wedding. Featured: those ticked as featured, in the order of their list.
+             */
             mode?: ('manual' | 'latest' | 'featured') | null;
             stories?: (number | BridalStory)[] | null;
+            /**
+             * Any beyond this number are not shown on this page.
+             */
             limit?: number | null;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -630,6 +648,27 @@ export interface Piece {
             id?: string | null;
             blockName?: string | null;
             blockType: 'bridalSelection';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * Shows custom commissions, each with a picture and its title. A tap opens the commission’s own page. Latest: the newest first, by the day they were entered. Featured: those ticked as featured, in the order of their list.
+             */
+            mode?: ('manual' | 'latest' | 'featured') | null;
+            commissions?: (number | CaseStudy)[] | null;
+            /**
+             * Any beyond this number are not shown on this page.
+             */
+            limit?: number | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'commissionSelection';
           }
         | {
             testimonial: number | Testimonial;
@@ -655,6 +694,57 @@ export interface Piece {
             id?: string | null;
             blockName?: string | null;
             blockType: 'faqGroup';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * Shows the people of the house: portrait, name, role and a few words. Add or change a person under The house, People.
+             */
+            mode?: ('all' | 'manual') | null;
+            people?: (number | Person)[] | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'people';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * Shows the dates of the house: the year, what happened, and a photograph or film. Write the entries under The house, Timeline.
+             */
+            mode?: ('all' | 'manual') | null;
+            entries?: (number | Timeline)[] | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'timeline';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * Shows how the work is done: each technique with its explanation, photographs and film. Write them under The house, Craft techniques.
+             */
+            mode?: ('all' | 'manual') | null;
+            techniques?: (number | Technique)[] | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'techniques';
           }
         | {
             /**
@@ -1130,8 +1220,14 @@ export interface Collection {
           }
         | {
             heading?: string | null;
+            /**
+             * Latest: the newest first, by the day they were entered. Featured: those ticked as featured, in the order of their list.
+             */
             mode?: ('manual' | 'latest' | 'featured') | null;
             pieces?: (number | Piece)[] | null;
+            /**
+             * Any beyond this number are not shown on this page.
+             */
             limit?: number | null;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1145,8 +1241,14 @@ export interface Collection {
           }
         | {
             heading?: string | null;
+            /**
+             * Latest: the newest first, by the day they were published. Featured: those ticked as featured, in the order of their list.
+             */
             mode?: ('manual' | 'latest' | 'featured') | null;
             articles?: (number | Journal)[] | null;
+            /**
+             * Any beyond this number are not shown on this page.
+             */
             limit?: number | null;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1160,8 +1262,14 @@ export interface Collection {
           }
         | {
             heading?: string | null;
+            /**
+             * Latest: the newest first, by the date of the wedding. Featured: those ticked as featured, in the order of their list.
+             */
             mode?: ('manual' | 'latest' | 'featured') | null;
             stories?: (number | BridalStory)[] | null;
+            /**
+             * Any beyond this number are not shown on this page.
+             */
             limit?: number | null;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1172,6 +1280,27 @@ export interface Collection {
             id?: string | null;
             blockName?: string | null;
             blockType: 'bridalSelection';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * Shows custom commissions, each with a picture and its title. A tap opens the commission’s own page. Latest: the newest first, by the day they were entered. Featured: those ticked as featured, in the order of their list.
+             */
+            mode?: ('manual' | 'latest' | 'featured') | null;
+            commissions?: (number | CaseStudy)[] | null;
+            /**
+             * Any beyond this number are not shown on this page.
+             */
+            limit?: number | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'commissionSelection';
           }
         | {
             testimonial: number | Testimonial;
@@ -1197,6 +1326,57 @@ export interface Collection {
             id?: string | null;
             blockName?: string | null;
             blockType: 'faqGroup';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * Shows the people of the house: portrait, name, role and a few words. Add or change a person under The house, People.
+             */
+            mode?: ('all' | 'manual') | null;
+            people?: (number | Person)[] | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'people';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * Shows the dates of the house: the year, what happened, and a photograph or film. Write the entries under The house, Timeline.
+             */
+            mode?: ('all' | 'manual') | null;
+            entries?: (number | Timeline)[] | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'timeline';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * Shows how the work is done: each technique with its explanation, photographs and film. Write them under The house, Craft techniques.
+             */
+            mode?: ('all' | 'manual') | null;
+            techniques?: (number | Technique)[] | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'techniques';
           }
         | {
             /**
@@ -1772,8 +1952,14 @@ export interface Journal {
           }
         | {
             heading?: string | null;
+            /**
+             * Latest: the newest first, by the day they were entered. Featured: those ticked as featured, in the order of their list.
+             */
             mode?: ('manual' | 'latest' | 'featured') | null;
             pieces?: (number | Piece)[] | null;
+            /**
+             * Any beyond this number are not shown on this page.
+             */
             limit?: number | null;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1787,8 +1973,14 @@ export interface Journal {
           }
         | {
             heading?: string | null;
+            /**
+             * Latest: the newest first, by the day they were published. Featured: those ticked as featured, in the order of their list.
+             */
             mode?: ('manual' | 'latest' | 'featured') | null;
             articles?: (number | Journal)[] | null;
+            /**
+             * Any beyond this number are not shown on this page.
+             */
             limit?: number | null;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1802,8 +1994,14 @@ export interface Journal {
           }
         | {
             heading?: string | null;
+            /**
+             * Latest: the newest first, by the date of the wedding. Featured: those ticked as featured, in the order of their list.
+             */
             mode?: ('manual' | 'latest' | 'featured') | null;
             stories?: (number | BridalStory)[] | null;
+            /**
+             * Any beyond this number are not shown on this page.
+             */
             limit?: number | null;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1814,6 +2012,27 @@ export interface Journal {
             id?: string | null;
             blockName?: string | null;
             blockType: 'bridalSelection';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * Shows custom commissions, each with a picture and its title. A tap opens the commission’s own page. Latest: the newest first, by the day they were entered. Featured: those ticked as featured, in the order of their list.
+             */
+            mode?: ('manual' | 'latest' | 'featured') | null;
+            commissions?: (number | CaseStudy)[] | null;
+            /**
+             * Any beyond this number are not shown on this page.
+             */
+            limit?: number | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'commissionSelection';
           }
         | {
             testimonial: number | Testimonial;
@@ -1839,6 +2058,57 @@ export interface Journal {
             id?: string | null;
             blockName?: string | null;
             blockType: 'faqGroup';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * Shows the people of the house: portrait, name, role and a few words. Add or change a person under The house, People.
+             */
+            mode?: ('all' | 'manual') | null;
+            people?: (number | Person)[] | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'people';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * Shows the dates of the house: the year, what happened, and a photograph or film. Write the entries under The house, Timeline.
+             */
+            mode?: ('all' | 'manual') | null;
+            entries?: (number | Timeline)[] | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'timeline';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * Shows how the work is done: each technique with its explanation, photographs and film. Write them under The house, Craft techniques.
+             */
+            mode?: ('all' | 'manual') | null;
+            techniques?: (number | Technique)[] | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'techniques';
           }
         | {
             /**
@@ -2041,6 +2311,9 @@ export interface BridalStory {
     document?: (number | null) | Document;
     notes?: string | null;
   };
+  /**
+   * Day, month, year, with strokes: 15/08/2026. The page shows the month and the year, never the day.
+   */
   weddingDate?: string | null;
   location?: string | null;
   venue?: string | null;
@@ -2330,8 +2603,14 @@ export interface BridalStory {
           }
         | {
             heading?: string | null;
+            /**
+             * Latest: the newest first, by the day they were entered. Featured: those ticked as featured, in the order of their list.
+             */
             mode?: ('manual' | 'latest' | 'featured') | null;
             pieces?: (number | Piece)[] | null;
+            /**
+             * Any beyond this number are not shown on this page.
+             */
             limit?: number | null;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2345,8 +2624,14 @@ export interface BridalStory {
           }
         | {
             heading?: string | null;
+            /**
+             * Latest: the newest first, by the day they were published. Featured: those ticked as featured, in the order of their list.
+             */
             mode?: ('manual' | 'latest' | 'featured') | null;
             articles?: (number | Journal)[] | null;
+            /**
+             * Any beyond this number are not shown on this page.
+             */
             limit?: number | null;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2360,8 +2645,14 @@ export interface BridalStory {
           }
         | {
             heading?: string | null;
+            /**
+             * Latest: the newest first, by the date of the wedding. Featured: those ticked as featured, in the order of their list.
+             */
             mode?: ('manual' | 'latest' | 'featured') | null;
             stories?: (number | BridalStory)[] | null;
+            /**
+             * Any beyond this number are not shown on this page.
+             */
             limit?: number | null;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2372,6 +2663,27 @@ export interface BridalStory {
             id?: string | null;
             blockName?: string | null;
             blockType: 'bridalSelection';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * Shows custom commissions, each with a picture and its title. A tap opens the commission’s own page. Latest: the newest first, by the day they were entered. Featured: those ticked as featured, in the order of their list.
+             */
+            mode?: ('manual' | 'latest' | 'featured') | null;
+            commissions?: (number | CaseStudy)[] | null;
+            /**
+             * Any beyond this number are not shown on this page.
+             */
+            limit?: number | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'commissionSelection';
           }
         | {
             testimonial: number | Testimonial;
@@ -2397,6 +2709,57 @@ export interface BridalStory {
             id?: string | null;
             blockName?: string | null;
             blockType: 'faqGroup';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * Shows the people of the house: portrait, name, role and a few words. Add or change a person under The house, People.
+             */
+            mode?: ('all' | 'manual') | null;
+            people?: (number | Person)[] | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'people';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * Shows the dates of the house: the year, what happened, and a photograph or film. Write the entries under The house, Timeline.
+             */
+            mode?: ('all' | 'manual') | null;
+            entries?: (number | Timeline)[] | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'timeline';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * Shows how the work is done: each technique with its explanation, photographs and film. Write them under The house, Craft techniques.
+             */
+            mode?: ('all' | 'manual') | null;
+            techniques?: (number | Technique)[] | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'techniques';
           }
         | {
             /**
@@ -2598,689 +2961,6 @@ export interface BridalStory {
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "testimonials".
- */
-export interface Testimonial {
-  id: number;
-  kind?: ('testimonial' | 'press') | null;
-  source: string;
-  text: string;
-  /**
-   * Shown after the name, if filled in.
-   */
-  date?: string | null;
-  /**
-   * For a press mention: the address where it was printed. Required before it can appear.
-   */
-  link?: string | null;
-  /**
-   * Not shown on the site yet.
-   */
-  logo?: (number | null) | Media;
-  /**
-   * Until this is ticked, the words appear nowhere on the site.
-   */
-  consentConfirmed?: boolean | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "faqs".
- */
-export interface Faq {
-  id: number;
-  question: string;
-  /**
-   * 40 to 60 words that answer the question on their own.
-   */
-  answer: string;
-  detail?: {
-    root: {
-      type: string;
-      children: {
-        type: any;
-        version: number;
-        [k: string]: unknown;
-      }[];
-      direction: ('ltr' | 'rtl') | null;
-      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-      indent: number;
-      version: number;
-    };
-    [k: string]: unknown;
-  } | null;
-  /**
-   * For finding it in this list. Not shown on the site.
-   */
-  category?: string | null;
-  /**
-   * The order in which AI assistants read them. On a page, the order is set in its section.
-   */
-  sortOrder?: number | null;
-  /**
-   * Shown on policies. Update it whenever the wording is checked.
-   */
-  lastReviewed?: string | null;
-  updatedAt: string;
-  createdAt: string;
-  _status?: ('draft' | 'published') | null;
-}
-/**
- * Name, address and phone are written once here and shown the same everywhere.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "boutiques".
- */
-export interface Boutique {
-  id: number;
-  name: string;
-  slug: string;
-  publishedSlug?: string | null;
-  streetAddress: string;
-  locality: string;
-  region?: string | null;
-  postalCode?: string | null;
-  latitude?: number | null;
-  longitude?: number | null;
-  phone: string;
-  whatsapp?: string | null;
-  email?: string | null;
-  mapUrl?: string | null;
-  directionsUrl?: string | null;
-  parking?: string | null;
-  landmarks?: string | null;
-  /**
-   * One line for all days with the same hours. A day with a break has two lines. Days on no line are shown as closed.
-   */
-  hours: {
-    days: ('Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday' | 'Sunday')[];
-    opens: string;
-    closes: string;
-    id?: string | null;
-  }[];
-  /**
-   * Shown on the page of the boutique until the day has passed, on its card from two weeks before, and passed on to search engines.
-   */
-  exceptions?:
-    | {
-        date: string;
-        closed?: boolean | null;
-        opens?: string | null;
-        closes?: string | null;
-        /**
-         * For example the name of the holiday.
-         */
-        note?: string | null;
-        id?: string | null;
-      }[]
-    | null;
-  interior?:
-    | {
-        item: number | Media;
-        caption?: string | null;
-        /**
-         * Photographer or videographer.
-         */
-        credit?: string | null;
-        id?: string | null;
-      }[]
-    | null;
-  exterior?:
-    | {
-        item: number | Media;
-        caption?: string | null;
-        /**
-         * Photographer or videographer.
-         */
-        credit?: string | null;
-        id?: string | null;
-      }[]
-    | null;
-  /**
-   * Any number of films of the boutique.
-   */
-  films?:
-    | {
-        item: number | Media;
-        caption?: string | null;
-        /**
-         * Photographer or videographer.
-         */
-        credit?: string | null;
-        id?: string | null;
-      }[]
-    | null;
-  team?: (number | Person)[] | null;
-  services?: string[] | null;
-  /**
-   * Spoken at this boutique, for example English, Malayalam. Search engines are told, too.
-   */
-  languages?: string[] | null;
-  enquiryEmail?: string | null;
-  /**
-   * Add, reorder or hide the parts of this page.
-   */
-  layout?:
-    | (
-        | {
-            kicker?: string | null;
-            heading: string;
-            text?: string | null;
-            media?: (number | null) | Media;
-            actionLabel?: string | null;
-            actionLink?: string | null;
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'hero';
-          }
-        | {
-            body?: {
-              root: {
-                type: string;
-                children: {
-                  type: any;
-                  version: number;
-                  [k: string]: unknown;
-                }[];
-                direction: ('ltr' | 'rtl') | null;
-                format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-                indent: number;
-                version: number;
-              };
-              [k: string]: unknown;
-            } | null;
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'richText';
-          }
-        | {
-            media: number | Media;
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'image';
-          }
-        | {
-            first: number | Media;
-            second: number | Media;
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'imagePair';
-          }
-        | {
-            style?: ('grid' | 'swipe' | 'sequence') | null;
-            items?:
-              | {
-                  item: number | Media;
-                  caption?: string | null;
-                  /**
-                   * Photographer or videographer.
-                   */
-                  credit?: string | null;
-                  id?: string | null;
-                }[]
-              | null;
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'gallery';
-          }
-        | {
-            film?: (number | null) | Media;
-            streamUrl?: string | null;
-            /**
-             * A real frame from the film. Left empty, the one from the media library is used.
-             */
-            poster?: (number | null) | Media;
-            loop?: boolean | null;
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'film';
-          }
-        | {
-            heading?: string | null;
-            body?: {
-              root: {
-                type: string;
-                children: {
-                  type: any;
-                  version: number;
-                  [k: string]: unknown;
-                }[];
-                direction: ('ltr' | 'rtl') | null;
-                format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-                indent: number;
-                version: number;
-              };
-              [k: string]: unknown;
-            } | null;
-            media?: (number | null) | Media;
-            mediaSide?: ('start' | 'end') | null;
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'imageText';
-          }
-        | {
-            quote: string;
-            attribution?: string | null;
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'pullQuote';
-          }
-        | {
-            heading?: string | null;
-            steps?:
-              | {
-                  title: string;
-                  text?: string | null;
-                  media?: (number | null) | Media;
-                  id?: string | null;
-                }[]
-              | null;
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'scrollSequence';
-          }
-        | {
-            heading?: string | null;
-            text?: string | null;
-            steps?:
-              | {
-                  title: string;
-                  text?: string | null;
-                  media?: (number | null) | Media;
-                  id?: string | null;
-                }[]
-              | null;
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'processSteps';
-          }
-        | {
-            heading?: string | null;
-            before?: (number | null) | Media;
-            beforeLabel?: string | null;
-            after?: (number | null) | Media;
-            afterLabel?: string | null;
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'beforeAfter';
-          }
-        | {
-            heading?: string | null;
-            laboratory?: ('GIA' | 'IGI' | 'Other') | null;
-            number?: string | null;
-            /**
-             * Not shown on the site yet.
-             */
-            file?: (number | null) | Document;
-            image?: (number | null) | Media;
-            text?: string | null;
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'certificate';
-          }
-        | {
-            heading?: string | null;
-            rows?:
-              | {
-                  label: string;
-                  value: string;
-                  id?: string | null;
-                }[]
-              | null;
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'specTable';
-          }
-        | {
-            heading?: string | null;
-            columns?:
-              | {
-                  label: string;
-                  id?: string | null;
-                }[]
-              | null;
-            rows?:
-              | {
-                  label: string;
-                  cells?:
-                    | {
-                        value?: string | null;
-                        id?: string | null;
-                      }[]
-                    | null;
-                  id?: string | null;
-                }[]
-              | null;
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'comparisonTable';
-          }
-        | {
-            heading?: string | null;
-            mode?: ('manual' | 'latest' | 'featured') | null;
-            pieces?: (number | Piece)[] | null;
-            limit?: number | null;
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'pieceSelection';
-          }
-        | {
-            heading?: string | null;
-            mode?: ('manual' | 'latest' | 'featured') | null;
-            articles?: (number | Journal)[] | null;
-            limit?: number | null;
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'journalSelection';
-          }
-        | {
-            heading?: string | null;
-            mode?: ('manual' | 'latest' | 'featured') | null;
-            stories?: (number | BridalStory)[] | null;
-            limit?: number | null;
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'bridalSelection';
-          }
-        | {
-            testimonial: number | Testimonial;
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'testimonial';
-          }
-        | {
-            heading?: string | null;
-            faqs?: (number | Faq)[] | null;
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'faqGroup';
-          }
-        | {
-            /**
-             * Leave empty to show every boutique.
-             */
-            boutiques?: (number | Boutique)[] | null;
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'boutiqueCard';
-          }
-        | {
-            boutique?: (number | null) | Boutique;
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'map';
-          }
-        | {
-            heading?: string | null;
-            text?: string | null;
-            action?: ('consultation' | 'whatsapp' | 'call' | 'directions' | 'link') | null;
-            label?: string | null;
-            link?: string | null;
-            /**
-             * Sent with the request so the boutique knows what it is about.
-             */
-            context?: string | null;
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'callToAction';
-          }
-        | {
-            heading?: string | null;
-            text?: string | null;
-            context?: string | null;
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'enquiryForm';
-          }
-        | {
-            heading?: string | null;
-            /**
-             * The figures come from Facts, so they read the same on every page.
-             */
-            show?: ('leadTimes' | 'pricing')[] | null;
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'facts';
-          }
-        | {
-            /**
-             * Nothing from another website is shown yet.
-             */
-            url: string;
-            title: string;
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'embed';
-          }
-        | {
-            size?: ('s' | 'm' | 'l') | null;
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'spacer';
-          }
-        | {
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'divider';
-          }
-      )[]
-    | null;
-  seo?: {
-    /**
-     * Up to about 60 characters.
-     */
-    title?: string | null;
-    /**
-     * One or two sentences, up to about 155 characters.
-     */
-    description?: string | null;
-    /**
-     * A real photograph, used as it is.
-     */
-    image?: (number | null) | Media;
-    /**
-     * Only if this page duplicates another. Normally leave empty.
-     */
-    canonical?: string | null;
-    noindex?: boolean | null;
-  };
-  updatedAt: string;
-  createdAt: string;
-  _status?: ('draft' | 'published') | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "people".
- */
-export interface Person {
-  id: number;
-  name: string;
-  role: string;
-  portrait?: (number | null) | Media;
-  biography?: string | null;
-  credentials?: string | null;
-  sortOrder?: number | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "authors".
- */
-export interface Author {
-  id: number;
-  name: string;
-  credentials: string;
-  portrait?: (number | null) | Media;
-  biography?: string | null;
-  updatedAt: string;
-  createdAt: string;
 }
 /**
  * A commission told from brief to finished piece. Needs the client’s consent.
@@ -3658,8 +3338,14 @@ export interface CaseStudy {
           }
         | {
             heading?: string | null;
+            /**
+             * Latest: the newest first, by the day they were entered. Featured: those ticked as featured, in the order of their list.
+             */
             mode?: ('manual' | 'latest' | 'featured') | null;
             pieces?: (number | Piece)[] | null;
+            /**
+             * Any beyond this number are not shown on this page.
+             */
             limit?: number | null;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3673,8 +3359,14 @@ export interface CaseStudy {
           }
         | {
             heading?: string | null;
+            /**
+             * Latest: the newest first, by the day they were published. Featured: those ticked as featured, in the order of their list.
+             */
             mode?: ('manual' | 'latest' | 'featured') | null;
             articles?: (number | Journal)[] | null;
+            /**
+             * Any beyond this number are not shown on this page.
+             */
             limit?: number | null;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3688,8 +3380,14 @@ export interface CaseStudy {
           }
         | {
             heading?: string | null;
+            /**
+             * Latest: the newest first, by the date of the wedding. Featured: those ticked as featured, in the order of their list.
+             */
             mode?: ('manual' | 'latest' | 'featured') | null;
             stories?: (number | BridalStory)[] | null;
+            /**
+             * Any beyond this number are not shown on this page.
+             */
             limit?: number | null;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3700,6 +3398,27 @@ export interface CaseStudy {
             id?: string | null;
             blockName?: string | null;
             blockType: 'bridalSelection';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * Shows custom commissions, each with a picture and its title. A tap opens the commission’s own page. Latest: the newest first, by the day they were entered. Featured: those ticked as featured, in the order of their list.
+             */
+            mode?: ('manual' | 'latest' | 'featured') | null;
+            commissions?: (number | CaseStudy)[] | null;
+            /**
+             * Any beyond this number are not shown on this page.
+             */
+            limit?: number | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'commissionSelection';
           }
         | {
             testimonial: number | Testimonial;
@@ -3725,6 +3444,57 @@ export interface CaseStudy {
             id?: string | null;
             blockName?: string | null;
             blockType: 'faqGroup';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * Shows the people of the house: portrait, name, role and a few words. Add or change a person under The house, People.
+             */
+            mode?: ('all' | 'manual') | null;
+            people?: (number | Person)[] | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'people';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * Shows the dates of the house: the year, what happened, and a photograph or film. Write the entries under The house, Timeline.
+             */
+            mode?: ('all' | 'manual') | null;
+            entries?: (number | Timeline)[] | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'timeline';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * Shows how the work is done: each technique with its explanation, photographs and film. Write them under The house, Craft techniques.
+             */
+            mode?: ('all' | 'manual') | null;
+            techniques?: (number | Technique)[] | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'techniques';
           }
         | {
             /**
@@ -3874,6 +3644,825 @@ export interface CaseStudy {
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "testimonials".
+ */
+export interface Testimonial {
+  id: number;
+  kind?: ('testimonial' | 'press') | null;
+  source: string;
+  text: string;
+  /**
+   * Shown after the name, if filled in.
+   */
+  date?: string | null;
+  /**
+   * For a press mention: the address where it was printed. Required before it can appear.
+   */
+  link?: string | null;
+  /**
+   * Not shown on the site yet.
+   */
+  logo?: (number | null) | Media;
+  /**
+   * Until this is ticked, the words appear nowhere on the site.
+   */
+  consentConfirmed?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "faqs".
+ */
+export interface Faq {
+  id: number;
+  question: string;
+  /**
+   * 40 to 60 words that answer the question on their own.
+   */
+  answer: string;
+  detail?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  /**
+   * For finding it in this list. Not shown on the site.
+   */
+  category?: string | null;
+  /**
+   * The order in which AI assistants read them. On a page, the order is set in its section.
+   */
+  sortOrder?: number | null;
+  /**
+   * Shown on policies. Update it whenever the wording is checked.
+   */
+  lastReviewed?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "people".
+ */
+export interface Person {
+  id: number;
+  name: string;
+  role: string;
+  portrait?: (number | null) | Media;
+  biography?: string | null;
+  credentials?: string | null;
+  /**
+   * Lower numbers come first. Those without a number follow, in the order they were entered.
+   */
+  sortOrder?: number | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "timeline".
+ */
+export interface Timeline {
+  id: number;
+  /**
+   * Such as 1975, or Since 1975. The entries stand in order of year; one without a year, such as Today, comes last.
+   */
+  year: string;
+  title: string;
+  text?: string | null;
+  media?: (number | null) | Media;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "techniques".
+ */
+export interface Technique {
+  id: number;
+  name: string;
+  explanation: string;
+  photographs?:
+    | {
+        item: number | Media;
+        caption?: string | null;
+        /**
+         * Photographer or videographer.
+         */
+        credit?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  film?: (number | null) | Media;
+  /**
+   * Lower numbers come first. Those without a number follow, in the order they were entered.
+   */
+  sortOrder?: number | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Name, address and phone are written once here and shown the same everywhere.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "boutiques".
+ */
+export interface Boutique {
+  id: number;
+  name: string;
+  slug: string;
+  publishedSlug?: string | null;
+  streetAddress: string;
+  locality: string;
+  region?: string | null;
+  postalCode?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  phone: string;
+  whatsapp?: string | null;
+  email?: string | null;
+  mapUrl?: string | null;
+  directionsUrl?: string | null;
+  parking?: string | null;
+  landmarks?: string | null;
+  /**
+   * One line for all days with the same hours. A day with a break has two lines. Days on no line are shown as closed.
+   */
+  hours: {
+    days: ('Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday' | 'Sunday')[];
+    opens: string;
+    closes: string;
+    id?: string | null;
+  }[];
+  /**
+   * Shown on the page of the boutique until the day has passed, on its card from two weeks before, and passed on to search engines.
+   */
+  exceptions?:
+    | {
+        date: string;
+        closed?: boolean | null;
+        opens?: string | null;
+        closes?: string | null;
+        /**
+         * For example the name of the holiday.
+         */
+        note?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  interior?:
+    | {
+        item: number | Media;
+        caption?: string | null;
+        /**
+         * Photographer or videographer.
+         */
+        credit?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  exterior?:
+    | {
+        item: number | Media;
+        caption?: string | null;
+        /**
+         * Photographer or videographer.
+         */
+        credit?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Any number of films of the boutique.
+   */
+  films?:
+    | {
+        item: number | Media;
+        caption?: string | null;
+        /**
+         * Photographer or videographer.
+         */
+        credit?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  team?: (number | Person)[] | null;
+  services?: string[] | null;
+  /**
+   * Spoken at this boutique, for example English, Malayalam. Search engines are told, too.
+   */
+  languages?: string[] | null;
+  enquiryEmail?: string | null;
+  /**
+   * Add, reorder or hide the parts of this page.
+   */
+  layout?:
+    | (
+        | {
+            kicker?: string | null;
+            heading: string;
+            text?: string | null;
+            media?: (number | null) | Media;
+            actionLabel?: string | null;
+            actionLink?: string | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'hero';
+          }
+        | {
+            body?: {
+              root: {
+                type: string;
+                children: {
+                  type: any;
+                  version: number;
+                  [k: string]: unknown;
+                }[];
+                direction: ('ltr' | 'rtl') | null;
+                format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+                indent: number;
+                version: number;
+              };
+              [k: string]: unknown;
+            } | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'richText';
+          }
+        | {
+            media: number | Media;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'image';
+          }
+        | {
+            first: number | Media;
+            second: number | Media;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'imagePair';
+          }
+        | {
+            style?: ('grid' | 'swipe' | 'sequence') | null;
+            items?:
+              | {
+                  item: number | Media;
+                  caption?: string | null;
+                  /**
+                   * Photographer or videographer.
+                   */
+                  credit?: string | null;
+                  id?: string | null;
+                }[]
+              | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'gallery';
+          }
+        | {
+            film?: (number | null) | Media;
+            streamUrl?: string | null;
+            /**
+             * A real frame from the film. Left empty, the one from the media library is used.
+             */
+            poster?: (number | null) | Media;
+            loop?: boolean | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'film';
+          }
+        | {
+            heading?: string | null;
+            body?: {
+              root: {
+                type: string;
+                children: {
+                  type: any;
+                  version: number;
+                  [k: string]: unknown;
+                }[];
+                direction: ('ltr' | 'rtl') | null;
+                format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+                indent: number;
+                version: number;
+              };
+              [k: string]: unknown;
+            } | null;
+            media?: (number | null) | Media;
+            mediaSide?: ('start' | 'end') | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'imageText';
+          }
+        | {
+            quote: string;
+            attribution?: string | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'pullQuote';
+          }
+        | {
+            heading?: string | null;
+            steps?:
+              | {
+                  title: string;
+                  text?: string | null;
+                  media?: (number | null) | Media;
+                  id?: string | null;
+                }[]
+              | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'scrollSequence';
+          }
+        | {
+            heading?: string | null;
+            text?: string | null;
+            steps?:
+              | {
+                  title: string;
+                  text?: string | null;
+                  media?: (number | null) | Media;
+                  id?: string | null;
+                }[]
+              | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'processSteps';
+          }
+        | {
+            heading?: string | null;
+            before?: (number | null) | Media;
+            beforeLabel?: string | null;
+            after?: (number | null) | Media;
+            afterLabel?: string | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'beforeAfter';
+          }
+        | {
+            heading?: string | null;
+            laboratory?: ('GIA' | 'IGI' | 'Other') | null;
+            number?: string | null;
+            /**
+             * Not shown on the site yet.
+             */
+            file?: (number | null) | Document;
+            image?: (number | null) | Media;
+            text?: string | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'certificate';
+          }
+        | {
+            heading?: string | null;
+            rows?:
+              | {
+                  label: string;
+                  value: string;
+                  id?: string | null;
+                }[]
+              | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'specTable';
+          }
+        | {
+            heading?: string | null;
+            columns?:
+              | {
+                  label: string;
+                  id?: string | null;
+                }[]
+              | null;
+            rows?:
+              | {
+                  label: string;
+                  cells?:
+                    | {
+                        value?: string | null;
+                        id?: string | null;
+                      }[]
+                    | null;
+                  id?: string | null;
+                }[]
+              | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'comparisonTable';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * Latest: the newest first, by the day they were entered. Featured: those ticked as featured, in the order of their list.
+             */
+            mode?: ('manual' | 'latest' | 'featured') | null;
+            pieces?: (number | Piece)[] | null;
+            /**
+             * Any beyond this number are not shown on this page.
+             */
+            limit?: number | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'pieceSelection';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * Latest: the newest first, by the day they were published. Featured: those ticked as featured, in the order of their list.
+             */
+            mode?: ('manual' | 'latest' | 'featured') | null;
+            articles?: (number | Journal)[] | null;
+            /**
+             * Any beyond this number are not shown on this page.
+             */
+            limit?: number | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'journalSelection';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * Latest: the newest first, by the date of the wedding. Featured: those ticked as featured, in the order of their list.
+             */
+            mode?: ('manual' | 'latest' | 'featured') | null;
+            stories?: (number | BridalStory)[] | null;
+            /**
+             * Any beyond this number are not shown on this page.
+             */
+            limit?: number | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'bridalSelection';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * Shows custom commissions, each with a picture and its title. A tap opens the commission’s own page. Latest: the newest first, by the day they were entered. Featured: those ticked as featured, in the order of their list.
+             */
+            mode?: ('manual' | 'latest' | 'featured') | null;
+            commissions?: (number | CaseStudy)[] | null;
+            /**
+             * Any beyond this number are not shown on this page.
+             */
+            limit?: number | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'commissionSelection';
+          }
+        | {
+            testimonial: number | Testimonial;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'testimonial';
+          }
+        | {
+            heading?: string | null;
+            faqs?: (number | Faq)[] | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'faqGroup';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * Shows the people of the house: portrait, name, role and a few words. Add or change a person under The house, People.
+             */
+            mode?: ('all' | 'manual') | null;
+            people?: (number | Person)[] | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'people';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * Shows the dates of the house: the year, what happened, and a photograph or film. Write the entries under The house, Timeline.
+             */
+            mode?: ('all' | 'manual') | null;
+            entries?: (number | Timeline)[] | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'timeline';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * Shows how the work is done: each technique with its explanation, photographs and film. Write them under The house, Craft techniques.
+             */
+            mode?: ('all' | 'manual') | null;
+            techniques?: (number | Technique)[] | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'techniques';
+          }
+        | {
+            /**
+             * Leave empty to show every boutique.
+             */
+            boutiques?: (number | Boutique)[] | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'boutiqueCard';
+          }
+        | {
+            boutique?: (number | null) | Boutique;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'map';
+          }
+        | {
+            heading?: string | null;
+            text?: string | null;
+            action?: ('consultation' | 'whatsapp' | 'call' | 'directions' | 'link') | null;
+            label?: string | null;
+            link?: string | null;
+            /**
+             * Sent with the request so the boutique knows what it is about.
+             */
+            context?: string | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'callToAction';
+          }
+        | {
+            heading?: string | null;
+            text?: string | null;
+            context?: string | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'enquiryForm';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * The figures come from Facts, so they read the same on every page.
+             */
+            show?: ('leadTimes' | 'pricing')[] | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'facts';
+          }
+        | {
+            /**
+             * Nothing from another website is shown yet.
+             */
+            url: string;
+            title: string;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'embed';
+          }
+        | {
+            size?: ('s' | 'm' | 'l') | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'spacer';
+          }
+        | {
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'divider';
+          }
+      )[]
+    | null;
+  seo?: {
+    /**
+     * Up to about 60 characters.
+     */
+    title?: string | null;
+    /**
+     * One or two sentences, up to about 155 characters.
+     */
+    description?: string | null;
+    /**
+     * A real photograph, used as it is.
+     */
+    image?: (number | null) | Media;
+    /**
+     * Only if this page duplicates another. Normally leave empty.
+     */
+    canonical?: string | null;
+    noindex?: boolean | null;
+  };
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "authors".
+ */
+export interface Author {
+  id: number;
+  name: string;
+  credentials: string;
+  portrait?: (number | null) | Media;
+  biography?: string | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * Heritage, Methodology, Maison, Custom Jewellery, Brides and the rest, each built from blocks. An entry with the address shop, journal or contact holds the words of The Boutique, The Journal or Contact.
@@ -4186,8 +4775,14 @@ export interface Page {
           }
         | {
             heading?: string | null;
+            /**
+             * Latest: the newest first, by the day they were entered. Featured: those ticked as featured, in the order of their list.
+             */
             mode?: ('manual' | 'latest' | 'featured') | null;
             pieces?: (number | Piece)[] | null;
+            /**
+             * Any beyond this number are not shown on this page.
+             */
             limit?: number | null;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -4201,8 +4796,14 @@ export interface Page {
           }
         | {
             heading?: string | null;
+            /**
+             * Latest: the newest first, by the day they were published. Featured: those ticked as featured, in the order of their list.
+             */
             mode?: ('manual' | 'latest' | 'featured') | null;
             articles?: (number | Journal)[] | null;
+            /**
+             * Any beyond this number are not shown on this page.
+             */
             limit?: number | null;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -4216,8 +4817,14 @@ export interface Page {
           }
         | {
             heading?: string | null;
+            /**
+             * Latest: the newest first, by the date of the wedding. Featured: those ticked as featured, in the order of their list.
+             */
             mode?: ('manual' | 'latest' | 'featured') | null;
             stories?: (number | BridalStory)[] | null;
+            /**
+             * Any beyond this number are not shown on this page.
+             */
             limit?: number | null;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -4228,6 +4835,27 @@ export interface Page {
             id?: string | null;
             blockName?: string | null;
             blockType: 'bridalSelection';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * Shows custom commissions, each with a picture and its title. A tap opens the commission’s own page. Latest: the newest first, by the day they were entered. Featured: those ticked as featured, in the order of their list.
+             */
+            mode?: ('manual' | 'latest' | 'featured') | null;
+            commissions?: (number | CaseStudy)[] | null;
+            /**
+             * Any beyond this number are not shown on this page.
+             */
+            limit?: number | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'commissionSelection';
           }
         | {
             testimonial: number | Testimonial;
@@ -4253,6 +4881,57 @@ export interface Page {
             id?: string | null;
             blockName?: string | null;
             blockType: 'faqGroup';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * Shows the people of the house: portrait, name, role and a few words. Add or change a person under The house, People.
+             */
+            mode?: ('all' | 'manual') | null;
+            people?: (number | Person)[] | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'people';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * Shows the dates of the house: the year, what happened, and a photograph or film. Write the entries under The house, Timeline.
+             */
+            mode?: ('all' | 'manual') | null;
+            entries?: (number | Timeline)[] | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'timeline';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * Shows how the work is done: each technique with its explanation, photographs and film. Write them under The house, Craft techniques.
+             */
+            mode?: ('all' | 'manual') | null;
+            techniques?: (number | Technique)[] | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'techniques';
           }
         | {
             /**
@@ -4446,43 +5125,6 @@ export interface Policy {
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "timeline".
- */
-export interface Timeline {
-  id: number;
-  year: string;
-  title: string;
-  text?: string | null;
-  media?: (number | null) | Media;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "techniques".
- */
-export interface Technique {
-  id: number;
-  name: string;
-  explanation: string;
-  photographs?:
-    | {
-        item: number | Media;
-        caption?: string | null;
-        /**
-         * Photographer or videographer.
-         */
-        credit?: string | null;
-        id?: string | null;
-      }[]
-    | null;
-  film?: (number | null) | Media;
-  sortOrder?: number | null;
-  updatedAt: string;
-  createdAt: string;
 }
 /**
  * Consultation requests and piece enquiries sent from the site.
@@ -5214,6 +5856,22 @@ export interface PiecesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
+        commissionSelection?:
+          | T
+          | {
+              heading?: T;
+              mode?: T;
+              commissions?: T;
+              limit?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
         testimonial?:
           | T
           | {
@@ -5232,6 +5890,51 @@ export interface PiecesSelect<T extends boolean = true> {
           | {
               heading?: T;
               faqs?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        people?:
+          | T
+          | {
+              heading?: T;
+              mode?: T;
+              people?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        timeline?:
+          | T
+          | {
+              heading?: T;
+              mode?: T;
+              entries?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        techniques?:
+          | T
+          | {
+              heading?: T;
+              mode?: T;
+              techniques?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -5694,6 +6397,22 @@ export interface CollectionsSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
+        commissionSelection?:
+          | T
+          | {
+              heading?: T;
+              mode?: T;
+              commissions?: T;
+              limit?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
         testimonial?:
           | T
           | {
@@ -5712,6 +6431,51 @@ export interface CollectionsSelect<T extends boolean = true> {
           | {
               heading?: T;
               faqs?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        people?:
+          | T
+          | {
+              heading?: T;
+              mode?: T;
+              people?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        timeline?:
+          | T
+          | {
+              heading?: T;
+              mode?: T;
+              entries?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        techniques?:
+          | T
+          | {
+              heading?: T;
+              mode?: T;
+              techniques?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -6173,6 +6937,22 @@ export interface JournalSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
+        commissionSelection?:
+          | T
+          | {
+              heading?: T;
+              mode?: T;
+              commissions?: T;
+              limit?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
         testimonial?:
           | T
           | {
@@ -6191,6 +6971,51 @@ export interface JournalSelect<T extends boolean = true> {
           | {
               heading?: T;
               faqs?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        people?:
+          | T
+          | {
+              heading?: T;
+              mode?: T;
+              people?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        timeline?:
+          | T
+          | {
+              heading?: T;
+              mode?: T;
+              entries?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        techniques?:
+          | T
+          | {
+              heading?: T;
+              mode?: T;
+              techniques?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -6703,6 +7528,22 @@ export interface BridalStoriesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
+        commissionSelection?:
+          | T
+          | {
+              heading?: T;
+              mode?: T;
+              commissions?: T;
+              limit?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
         testimonial?:
           | T
           | {
@@ -6721,6 +7562,51 @@ export interface BridalStoriesSelect<T extends boolean = true> {
           | {
               heading?: T;
               faqs?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        people?:
+          | T
+          | {
+              heading?: T;
+              mode?: T;
+              people?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        timeline?:
+          | T
+          | {
+              heading?: T;
+              mode?: T;
+              entries?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        techniques?:
+          | T
+          | {
+              heading?: T;
+              mode?: T;
+              techniques?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -7257,6 +8143,22 @@ export interface CaseStudiesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
+        commissionSelection?:
+          | T
+          | {
+              heading?: T;
+              mode?: T;
+              commissions?: T;
+              limit?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
         testimonial?:
           | T
           | {
@@ -7275,6 +8177,51 @@ export interface CaseStudiesSelect<T extends boolean = true> {
           | {
               heading?: T;
               faqs?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        people?:
+          | T
+          | {
+              heading?: T;
+              mode?: T;
+              people?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        timeline?:
+          | T
+          | {
+              heading?: T;
+              mode?: T;
+              entries?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        techniques?:
+          | T
+          | {
+              heading?: T;
+              mode?: T;
+              techniques?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -7752,6 +8699,22 @@ export interface PagesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
+        commissionSelection?:
+          | T
+          | {
+              heading?: T;
+              mode?: T;
+              commissions?: T;
+              limit?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
         testimonial?:
           | T
           | {
@@ -7770,6 +8733,51 @@ export interface PagesSelect<T extends boolean = true> {
           | {
               heading?: T;
               faqs?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        people?:
+          | T
+          | {
+              heading?: T;
+              mode?: T;
+              people?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        timeline?:
+          | T
+          | {
+              heading?: T;
+              mode?: T;
+              entries?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        techniques?:
+          | T
+          | {
+              heading?: T;
+              mode?: T;
+              techniques?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -8301,6 +9309,22 @@ export interface BoutiquesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
+        commissionSelection?:
+          | T
+          | {
+              heading?: T;
+              mode?: T;
+              commissions?: T;
+              limit?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
         testimonial?:
           | T
           | {
@@ -8319,6 +9343,51 @@ export interface BoutiquesSelect<T extends boolean = true> {
           | {
               heading?: T;
               faqs?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        people?:
+          | T
+          | {
+              heading?: T;
+              mode?: T;
+              people?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        timeline?:
+          | T
+          | {
+              heading?: T;
+              mode?: T;
+              entries?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        techniques?:
+          | T
+          | {
+              heading?: T;
+              mode?: T;
+              techniques?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -9067,8 +10136,14 @@ export interface Home {
           }
         | {
             heading?: string | null;
+            /**
+             * Latest: the newest first, by the day they were entered. Featured: those ticked as featured, in the order of their list.
+             */
             mode?: ('manual' | 'latest' | 'featured') | null;
             pieces?: (number | Piece)[] | null;
+            /**
+             * Any beyond this number are not shown on this page.
+             */
             limit?: number | null;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -9082,8 +10157,14 @@ export interface Home {
           }
         | {
             heading?: string | null;
+            /**
+             * Latest: the newest first, by the day they were published. Featured: those ticked as featured, in the order of their list.
+             */
             mode?: ('manual' | 'latest' | 'featured') | null;
             articles?: (number | Journal)[] | null;
+            /**
+             * Any beyond this number are not shown on this page.
+             */
             limit?: number | null;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -9097,8 +10178,14 @@ export interface Home {
           }
         | {
             heading?: string | null;
+            /**
+             * Latest: the newest first, by the date of the wedding. Featured: those ticked as featured, in the order of their list.
+             */
             mode?: ('manual' | 'latest' | 'featured') | null;
             stories?: (number | BridalStory)[] | null;
+            /**
+             * Any beyond this number are not shown on this page.
+             */
             limit?: number | null;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -9109,6 +10196,27 @@ export interface Home {
             id?: string | null;
             blockName?: string | null;
             blockType: 'bridalSelection';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * Shows custom commissions, each with a picture and its title. A tap opens the commission’s own page. Latest: the newest first, by the day they were entered. Featured: those ticked as featured, in the order of their list.
+             */
+            mode?: ('manual' | 'latest' | 'featured') | null;
+            commissions?: (number | CaseStudy)[] | null;
+            /**
+             * Any beyond this number are not shown on this page.
+             */
+            limit?: number | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'commissionSelection';
           }
         | {
             testimonial: number | Testimonial;
@@ -9134,6 +10242,57 @@ export interface Home {
             id?: string | null;
             blockName?: string | null;
             blockType: 'faqGroup';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * Shows the people of the house: portrait, name, role and a few words. Add or change a person under The house, People.
+             */
+            mode?: ('all' | 'manual') | null;
+            people?: (number | Person)[] | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'people';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * Shows the dates of the house: the year, what happened, and a photograph or film. Write the entries under The house, Timeline.
+             */
+            mode?: ('all' | 'manual') | null;
+            entries?: (number | Timeline)[] | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'timeline';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * Shows how the work is done: each technique with its explanation, photographs and film. Write them under The house, Craft techniques.
+             */
+            mode?: ('all' | 'manual') | null;
+            techniques?: (number | Technique)[] | null;
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'techniques';
           }
         | {
             /**
@@ -9875,6 +11034,22 @@ export interface HomeSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
+        commissionSelection?:
+          | T
+          | {
+              heading?: T;
+              mode?: T;
+              commissions?: T;
+              limit?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
         testimonial?:
           | T
           | {
@@ -9893,6 +11068,51 @@ export interface HomeSelect<T extends boolean = true> {
           | {
               heading?: T;
               faqs?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        people?:
+          | T
+          | {
+              heading?: T;
+              mode?: T;
+              people?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        timeline?:
+          | T
+          | {
+              heading?: T;
+              mode?: T;
+              entries?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        techniques?:
+          | T
+          | {
+              heading?: T;
+              mode?: T;
+              techniques?: T;
               width?: T;
               alignment?: T;
               tone?: T;

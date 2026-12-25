@@ -1,10 +1,10 @@
 import type { Field } from 'payload'
 
 type Id = number | string
+/** The two libraries files are kept in: pictures and film for the site, and papers for the house. */
+export type Library = 'media' | 'documents'
 const idOf = (v: unknown): Id | null =>
   typeof v === 'number' || typeof v === 'string' ? v : v && typeof v === 'object' && 'id' in v ? ((v as { id: Id }).id ?? null) : null
-
-type Library = 'media' | 'documents'
 
 function richText(node: unknown, out: Set<Id>, library: Library) {
   if (Array.isArray(node)) return node.forEach((n) => richText(n, out, library))

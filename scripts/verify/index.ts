@@ -20,7 +20,7 @@ import { outageCheck } from './outage'
 import { writeReport } from './report'
 import { siteChecks } from './site'
 import { storageStandIn } from '../../tests/storageStandIn'
-import { templateChecks } from './templates'
+import { storyChecks, templateChecks } from './templates'
 
 const args = process.argv.slice(2)
 const flag = (name: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined }
@@ -146,12 +146,13 @@ async function main() {
 
     if (!remote) await plantedFaults(base, local, secrets)
     if (!remote) await templateChecks(base, admin)
+    if (!remote) await storyChecks(base, admin)
     await addressChecks(base, remote ? undefined : admin, env)
     if (!remote) await adminJourneys(base, admin, 'verify-report/screens', store?.files)
     if (!remote) await outageCheck(base, dbName, sql, env)
 
     for (const [id, title, why] of [
-      ['visual', 'Visual regression: baselines for the templates still to be built', 'Piece, lists, collection, article, boutique and page have baselines. The home page, bridal stories and commissions get theirs as each is built.'],
+      ['visual', 'Visual regression: baselines for the templates still to be built', 'Piece, lists, collection, article, boutique, page, bridal story, commission and the blocks that show the house have baselines. The home page gets its own when it is built.'],
       ['sharing-photo', 'Sharing images carry a real photograph', 'Until the owner uploads a default sharing photograph, the sharing image shows the logo and name on the brand ground.'],
       ['media-rules', 'Every published image and film has alt text and complete provenance', 'There is no media yet. The rule is enforced at publish and covered by the integration tests.'],
     ] as const) await check(id, title, ({ wait }) => wait(why))

@@ -1,6 +1,7 @@
 import { boutiques, cms, facts, frame, journalTitle, navigation, publishedArticles, publishedPieces, settings, shopTitle, SITE_URL } from '@/lib/cms'
 import { longDay, specialDays, specialTimes, weekInWords } from '@/lib/hours'
 import { isFrame } from '@/lib/slug'
+import { commissionGist, inOrder, storyGist } from '@/lib/stories'
 import { oneLine as o } from '@/lib/text'
 
 export const revalidate = 300
@@ -14,10 +15,14 @@ export async function GET() {
   const p = await cms()
   // A page hidden from search engines is left out here too.
   const open = (d: { seo?: { noindex?: boolean | null } }) => !d.seo?.noindex
+  const live = { _status: { equals: 'published' } } as const
   const [s, f, nav, shops, allArticles, allPieces, shop, journal, contact, shopName, journalName] = await Promise.all([settings(), facts(), navigation(), boutiques(), publishedArticles(), publishedPieces(), frame('shop'), frame('journal'), frame('contact'), shopTitle(), journalTitle()])
   const articles = allArticles.filter(open), pieces = allPieces.filter(open)
-  const pages = (await p.find({ collection: 'pages', where: { _status: { equals: 'published' } }, limit: 200, depth: 0 })).docs.filter((d) => open(d) && !isFrame(d.slug))
-  const policies = (await p.find({ collection: 'policies', where: { _status: { equals: 'published' } }, limit: 50, depth: 0 })).docs.filter(open)
+  const pages = (await p.find({ collection: 'pages', where: live, limit: 200, depth: 0 })).docs.filter((d) => open(d) && !isFrame(d.slug))
+  const policies = (await p.find({ collection: 'policies', where: live, limit: 50, depth: 0 })).docs.filter(open)
+  // Only what these lines are made from is read. The client's consent is not.
+  const stories = inOrder((await p.find({ collection: 'bridal-stories', where: live, limit: 2000, depth: 0, select: { title: true, slug: true, brideName: true, venue: true, location: true, weddingDate: true, tradition: true, layout: true, sortOrder: true, createdAt: true, seo: { noindex: true, description: true } } })).docs, (d) => d.weddingDate).filter(open)
+  const commissions = inOrder((await p.find({ collection: 'case-studies', where: live, limit: 2000, depth: 0, select: { title: true, slug: true, brief: true, layout: true, sortOrder: true, createdAt: true, seo: { noindex: true, description: true } } })).docs).filter(open)
   const faqs = (await p.find({ collection: 'faqs', where: { _status: { equals: 'published' } }, limit: 200, depth: 0, sort: 'sortOrder' })).docs
   const u = (path: string) => SITE_URL + path
   const L: string[] = [`# ${s.name}`, '']
@@ -53,6 +58,8 @@ export async function GET() {
 
   if (articles.length) L.push(`## ${o(journalName)}`, ...articles.map((a) => `- [${o(a.title)}](${u('/journal/' + a.slug)}): ${o(a.directAnswer)}`), '')
   if (pieces.length) L.push('## Pieces', ...pieces.map((x) => `- [${o(x.name)}](${u('/shop/' + x.slug)})${x.shortDescription ? `: ${o(x.shortDescription)}` : ''}`), '')
+  if (stories.length) L.push('## Bridal stories', ...stories.map((d) => `- [${o(d.title)}](${u('/brides/' + d.slug)}): ${o(d.seo?.description) || storyGist(d, s.name)}`), '')
+  if (commissions.length) L.push('## Custom commissions', ...commissions.map((d) => `- [${o(d.title)}](${u('/bespoke/' + d.slug)}): ${o(d.seo?.description) || commissionGist(d, s.name)}`), '')
   if (faqs.length) L.push('## Questions and answers', ...faqs.flatMap((q) => [`### ${o(q.question)}`, o(q.answer), '']))
   L.push('## Contact', `- To request a consultation: “${nav.primaryActionLabel || 'Request a consultation'}” on any page`, ...(s.email ? [`- Email: ${s.email}`] : []), ...(s.whatsapp ? [`- WhatsApp: ${s.whatsapp}`] : []), '')
   return new Response(L.join('\n'), { headers: { 'content-type': 'text/plain; charset=utf-8' } })

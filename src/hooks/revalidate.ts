@@ -1,4 +1,5 @@
 import type { CollectionAfterChangeHook, CollectionAfterDeleteHook, GlobalAfterChangeHook } from 'payload'
+import { savesDraft } from '@/lib/draftSave'
 
 /** Published changes appear within seconds, without a deploy. Outside Next (tests, scripts) this is a no-op. */
 export async function refresh(path = '/', type: 'page' | 'layout' = 'layout') {
@@ -16,7 +17,7 @@ export const refreshPrices = () => refresh(PRICED, 'page')
 
 export const revalidateOnChange: CollectionAfterChangeHook = async ({ doc, req }) => {
   // Saving a draft changes nothing a visitor can see, so nothing is refreshed. Anything else is published or taken down.
-  if (req.query?.draft === 'true' || req.query?.autosave === 'true') return doc
+  if (savesDraft(req, doc._status)) return doc
   await refresh()
   return doc
 }

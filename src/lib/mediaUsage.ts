@@ -1,5 +1,5 @@
 import type { Payload } from 'payload'
-import { collectUploads } from './collectUploads'
+import { collectUploads, type Library } from './collectUploads'
 
 export type Usage = { area: string; id: number | string; title: string; published: boolean }
 type Id = number | string
@@ -7,7 +7,7 @@ type Id = number | string
 const LISTS = ['media', 'documents', 'audit-log', 'problems', 'enquiries', 'redirects', 'users', 'payload-preferences', 'payload-migrations', 'payload-locked-documents', 'payload-jobs', 'payload-kv']
 
 /** Every entry and settings page that refers to one of these files. The site is small, so each is simply read and searched. */
-async function referring(payload: Payload, library: 'media' | 'documents', ids: Id[]): Promise<Usage[]> {
+async function referring(payload: Payload, library: Library, ids: Id[]): Promise<Usage[]> {
   const out: Usage[] = [], wanted = new Set(ids.map(String))
   const hit = (found: Id[]) => found.some((i) => wanted.has(String(i)))
   for (const c of payload.config.collections) {

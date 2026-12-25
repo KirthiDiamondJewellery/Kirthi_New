@@ -10,16 +10,23 @@ type Purge = { dangerouslyDeleteBySrcImage: (source: string[]) => Promise<void> 
 const host = () => (globalThis as unknown as Record<symbol, { get?: () => { purge?: Purge } } | undefined>)[Symbol.for('@vercel/request-context')]?.get?.()?.purge
 
 type Picture = MediaLike & { url?: string | null }
+/** On a server of our own the copies lie beside the build. They are made again when they are next asked for. */
+async function emptyOwn() {
+  const [{ rm }, path] = await Promise.all([import('node:fs/promises'), import('node:path')])
+  for (const build of ['.next', '.next/dev']) await rm(path.join(/* turbopackIgnore: true */ process.cwd(), build, 'cache', 'images'), { recursive: true, force: true }).catch(() => undefined)
+}
+
 /**
- * The host keeps every size it has made of a photograph for up to a month and hands it to anybody with the address, also
- * when the page no longer shows it. This takes those copies away, once the change is stored: a moment earlier a visitor
- * could still make the host fetch the photograph anew.
+ * Whoever makes the smaller sizes of a photograph keeps them, the host for up to a month, and hands them to anybody with
+ * the address, also when the page no longer shows it. This takes those copies away, once the change is stored: a moment
+ * earlier a visitor could still have the photograph fetched anew.
  */
 export async function forgetCopies(payload: Payload, pictures: Picture[]) {
   const gone = pictures.filter((p) => p.url && !p.mimeType?.startsWith('video/')), purge = host()
-  if (!gone.length || (!purge && !process.env.VERCEL)) return
+  if (!gone.length) return
   const work = async () => {
     try {
+      if (!purge && !process.env.VERCEL) return await emptyOwn()
       if (!purge) throw new Error('the host offers no way to do it')
       await purge.dangerouslyDeleteBySrcImage(gone.map((p) => sourceOf(p.url!)))
     } catch (e) {

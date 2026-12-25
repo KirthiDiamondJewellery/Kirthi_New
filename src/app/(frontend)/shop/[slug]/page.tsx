@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { Blocks, PieceTile } from '@/components/Blocks'
+import { Blocks, Compare, PieceTile } from '@/components/Blocks'
 import { JsonLd } from '@/components/JsonLd'
 import { asMedia, Media } from '@/components/Media'
 import { hasText, Rich } from '@/components/Rich'
@@ -137,12 +137,7 @@ export default async function PiecePage({ params }: Props) {
       {sketch && hero ? (
         <section className="wrap" style={{ paddingTop: 0 }}>
           <h2 className="sec">From sketch to piece</h2>
-          <div className="compare" style={{ marginTop: 12 }}>
-            <Media media={hero.image} ratio="1" className="slot" />
-            <Media media={sketch.image} ratio="1" className="slot" />
-            <span className="divider" aria-hidden="true" />
-            <input type="range" min={4} max={96} defaultValue={50} aria-label="Slide between the sketch and the finished piece" />
-          </div>
+          <Compare before={sketch.image} after={hero.image} label="Slide between the sketch and the finished piece" />
         </section>
       ) : null}
 
@@ -150,7 +145,7 @@ export default async function PiecePage({ params }: Props) {
 
       <Blocks blocks={piece.layout} />
 
-      {stories.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Worn by</h2><div className="rows" style={{ marginTop: 12 }}>{stories.map((s) => <div key={s.id}><div><h3>{s.title}</h3></div></div>)}</div></section> : null}
+      {stories.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Worn by</h2><div className="rows" style={{ marginTop: 12 }}>{stories.map((s) => <Link key={s.id} href={`/brides/${s.slug}`}><h3>{s.title}</h3></Link>)}</div></section> : null}
       {related.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Related pieces</h2><div className="tiles">{related.map((p) => <PieceTile key={p.id} piece={p} />)}</div></section> : null}
 
       <JsonLd data={[

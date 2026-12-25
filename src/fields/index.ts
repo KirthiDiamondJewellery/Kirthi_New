@@ -12,6 +12,8 @@ export const gallery = (name: string, label: string, description?: string): Fiel
 })
 
 const ROOT = ['pages', 'policies', 'boutiques'] as const
+/** What an entry is called in the address the site makes for it, where that is not the name of its list. */
+const KIND: Record<string, string> = { 'bridal-stories': 'story', 'case-studies': 'commission', policies: 'policy' }
 
 /**
  * The address of a document. It follows the title until the first publish, or until someone writes their own;
@@ -29,7 +31,7 @@ export const slug = (from = 'title', opts: { root?: boolean } = {}): Field[] => 
       beforeDuplicate: [() => ''],
       beforeValidate: [
         async ({ value, data, req, originalDoc, collection }) => {
-          const kind = (collection?.slug ?? 'item').replace(/s$/, '')
+          const kind = KIND[collection?.slug ?? ''] ?? (collection?.slug ?? 'item').replace(/s$/, '')
           const tidy = opts.root ? rootSlug : slugify
           const fromTitle = (doc: Record<string, unknown> | undefined) => tidy(String(doc?.[from] ?? ''))
           const before = String(originalDoc?.slug ?? '')
@@ -42,8 +44,10 @@ export const slug = (from = 'title', opts: { root?: boolean } = {}): Field[] => 
           const base = byHand ? typed : title || (madeFrom(before, '', kind) ? before : codedSlug(kind))
           if (!req?.payload || !collection) return base
 
+          // Asked only of a new address: a page that has had such an address for years can still be saved and taken down.
           const refusal = (candidate: string) =>
-            opts.root ? reservedProblem(candidate, collection.slug) : ['pieces', 'journal'].includes(collection.slug) && LIST_RESERVED.includes(candidate) ? `The address “${candidate}” is used by the site itself. Choose another.` : null
+            candidate === before ? null
+              : opts.root ? reservedProblem(candidate, collection.slug) : ['pieces', 'journal'].includes(collection.slug) && LIST_RESERVED.includes(candidate) ? `The address “${candidate}” is used by the site itself. Choose another.` : null
           const taken = async (candidate: string) => {
             for (const c of opts.root ? ROOT : [collection.slug as 'pieces'])
               if ((await req.payload.count({ collection: c, where: { and: [{ slug: { equals: candidate } }, ...(c === collection.slug && originalDoc?.id ? [{ id: { not_equals: originalDoc.id } }] : [])] }, req, overrideAccess: true })).totalDocs > 0) return true
@@ -80,6 +84,8 @@ export const seoTab: Tab = {
 export const NOT_YET = 'Not shown on the site yet.'
 
 export const sortOrder: Field = { name: 'sortOrder', type: 'number', admin: { position: 'sidebar', description: 'Lower numbers come first in the list. Those without a number follow, the newest first.' } }
+/** The same for people and techniques, which are entered once and then stay. */
+export const place: Field = { name: 'sortOrder', type: 'number', admin: { description: 'Lower numbers come first. Those without a number follow, in the order they were entered.' } }
 export const featured: Field[] = [
   { name: 'featured', type: 'checkbox', admin: { position: 'sidebar', description: 'For sections that show the featured ones.' } },
   sortOrder,

@@ -24,11 +24,17 @@ const steps = (name: string, label: string): Field => ({
   name, label, type: 'array', admin: { initCollapsed: true },
   fields: [{ name: 'title', type: 'text', required: true }, { name: 'text', type: 'textarea' }, media('media', 'Image or film')],
 })
-const pick = (name: string, relationTo: string, label: string): Field[] => [
+const pick = (name: string, relationTo: string, label: string, day: string, note = ''): Field[] => [
   heading,
-  { name: 'mode', type: 'select', defaultValue: 'manual', options: [{ label: 'Chosen by hand', value: 'manual' }, { label: 'Latest', value: 'latest' }, { label: 'Featured', value: 'featured' }] },
+  { name: 'mode', label: 'Show', type: 'select', defaultValue: 'manual', admin: { description: `${note}Latest: the newest first, by ${day}. Featured: those ticked as featured, in the order of their list.` }, options: [{ label: 'Chosen by hand', value: 'manual' }, { label: 'Latest', value: 'latest' }, { label: 'Featured', value: 'featured' }] },
   { name, label, type: 'relationship', relationTo: relationTo as never, hasMany: true, admin: { condition: (_, s) => s?.mode === 'manual' } },
-  { name: 'limit', type: 'number', defaultValue: 6, min: 1, max: 24, admin: { condition: (_, s) => s?.mode !== 'manual' } },
+  { name: 'limit', label: 'How many at most', type: 'number', defaultValue: 6, min: 1, max: 100, admin: { condition: (_, s) => s?.mode !== 'manual', description: 'Any beyond this number are not shown on this page.' } },
+]
+/** One of the lists of the house: everything on it, or some of it chosen by hand. */
+const listed = (name: string, relationTo: string, label: string, order: string, note: string): Field[] => [
+  heading,
+  { name: 'mode', label: 'Show', type: 'select', defaultValue: 'all', admin: { description: note }, options: [{ label: `All of them, ${order}`, value: 'all' }, { label: 'Chosen by hand', value: 'manual' }] },
+  { name, label, type: 'relationship', relationTo: relationTo as never, hasMany: true, admin: { condition: (_, s) => s?.mode === 'manual' } },
 ]
 
 export const blocks: Block[] = [
@@ -46,11 +52,15 @@ export const blocks: Block[] = [
   block('certificate', 'Certificate panel', 'Certificate panels', [heading, { name: 'laboratory', type: 'select', options: ['GIA', 'IGI', 'Other'] }, { name: 'number', type: 'text' }, { name: 'file', type: 'upload', relationTo: 'documents', admin: { description: NOT_YET } }, media('image', 'Image of the certificate'), text]),
   block('specTable', 'Specification table', 'Specification tables', [heading, { name: 'rows', type: 'array', fields: [{ type: 'row', fields: [{ name: 'label', type: 'text', required: true }, { name: 'value', type: 'text', required: true }] }] }]),
   block('comparisonTable', 'Comparison table', 'Comparison tables', [heading, { name: 'columns', type: 'array', minRows: 2, maxRows: 4, fields: [{ name: 'label', type: 'text', required: true }] }, { name: 'rows', type: 'array', fields: [{ name: 'label', type: 'text', required: true }, { name: 'cells', type: 'array', fields: [{ name: 'value', type: 'text' }] }] }]),
-  block('pieceSelection', 'Selection of pieces', 'Selections of pieces', pick('pieces', 'pieces', 'Pieces')),
-  block('journalSelection', 'Selection of articles', 'Selections of articles', pick('articles', 'journal', 'Articles')),
-  block('bridalSelection', 'Selection of bridal stories', 'Selections of bridal stories', pick('stories', 'bridal-stories', 'Stories')),
+  block('pieceSelection', 'Selection of pieces', 'Selections of pieces', pick('pieces', 'pieces', 'Pieces', 'the day they were entered')),
+  block('journalSelection', 'Selection of articles', 'Selections of articles', pick('articles', 'journal', 'Articles', 'the day they were published')),
+  block('bridalSelection', 'Selection of bridal stories', 'Selections of bridal stories', pick('stories', 'bridal-stories', 'Stories', 'the date of the wedding')),
+  block('commissionSelection', 'Selection of commissions', 'Selections of commissions', pick('commissions', 'case-studies', 'Commissions', 'the day they were entered', 'Shows custom commissions, each with a picture and its title. A tap opens the commission’s own page. ')),
   block('testimonial', 'Testimonial', 'Testimonials', [{ name: 'testimonial', type: 'relationship', relationTo: 'testimonials', required: true }]),
   block('faqGroup', 'Questions and answers', 'Question groups', [heading, { name: 'faqs', type: 'relationship', relationTo: 'faqs', hasMany: true }]),
+  block('people', 'People', 'People blocks', listed('people', 'people', 'People', 'in their order', 'Shows the people of the house: portrait, name, role and a few words. Add or change a person under The house, People.')),
+  block('timeline', 'Timeline', 'Timelines', listed('entries', 'timeline', 'Entries', 'in order of year', 'Shows the dates of the house: the year, what happened, and a photograph or film. Write the entries under The house, Timeline.')),
+  block('techniques', 'Craft techniques', 'Craft technique blocks', listed('techniques', 'techniques', 'Techniques', 'in their order', 'Shows how the work is done: each technique with its explanation, photographs and film. Write them under The house, Craft techniques.')),
   block('boutiqueCard', 'Boutique card', 'Boutique cards', [{ name: 'boutiques', type: 'relationship', relationTo: 'boutiques', hasMany: true, admin: { description: 'Leave empty to show every boutique.' } }]),
   block('map', 'Map', 'Maps', [{ name: 'boutique', type: 'relationship', relationTo: 'boutiques' }]),
   block('callToAction', 'Call to action', 'Calls to action', [heading, text, { name: 'action', type: 'select', defaultValue: 'consultation', options: [{ label: 'Request a consultation', value: 'consultation' }, { label: 'WhatsApp', value: 'whatsapp' }, { label: 'Call', value: 'call' }, { label: 'Directions', value: 'directions' }, { label: 'A link', value: 'link' }] }, { name: 'label', type: 'text' }, { name: 'link', type: 'text', admin: { condition: (_, s) => s?.action === 'link' } }, { name: 'context', type: 'text', admin: { description: 'Sent with the request so the boutique knows what it is about.' } }]),

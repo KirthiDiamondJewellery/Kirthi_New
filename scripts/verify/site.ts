@@ -226,7 +226,8 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
   })
 
   await check('structured-data', 'Structured data: valid, and the same facts on every page', async ({ fail, note }) => {
-    const need: Record<string, string[]> = { Organization: ['name', 'url'], WebSite: ['name', 'url'], BreadcrumbList: ['itemListElement'], Product: ['name', 'url'], BlogPosting: ['headline', 'datePublished', 'author'], JewelryStore: ['name', 'address', 'telephone'], FAQPage: ['mainEntity'] }
+    const need: Record<string, string[]> = { Organization: ['name', 'url'], WebSite: ['name', 'url'], BreadcrumbList: ['itemListElement'], Product: ['name', 'url'], BlogPosting: ['headline', 'datePublished', 'author'], JewelryStore: ['name', 'address', 'telephone'], FAQPage: ['mainEntity'],
+      CollectionPage: ['name', 'mainEntity'], Article: ['headline', 'publisher'], VideoObject: ['name', 'thumbnailUrl', 'uploadDate'], Person: ['name'] }
     const orgs = new Set<string>(); let n = 0
     for (const p of pages.values()) for (const raw of p.jsonld) {
       const j = raw as Record<string, unknown>; n++
@@ -255,7 +256,9 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       for (const re of [/lorem ipsum/i, /\bTODO\b/, /\bplaceholder\b/i, /\bcoming soon\b/i, /\bsample (piece|product)\b/i, /!/]) {
         const m = t.match(re); if (m) fail(`${p.path} contains “${m[0]}”${m[0] === '!' ? ' (the house does not use exclamation marks)' : ''}`)
       }
-      for (const m of p.html.matchAll(/(?:src|href)="(https?:\/\/[^"]+)"/g)) {
+      // The words of a page may link anywhere: a photographer in the credits, a source under an article. Everything the page loads, and its header and footer, stays on the list.
+      const main = p.html.slice(p.html.indexOf('<main'), p.html.indexOf('</main>'))
+      for (const m of p.html.replace(main, () => main.replace(/<a\s[^>]*>/g, '')).matchAll(/(?:src|href)="(https?:\/\/[^"]+)"/g)) {
         const u = m[1]
         if (!u.startsWith(site) && !u.startsWith(base) && !/^https:\/\/(wa\.me|www\.google\.com\/maps|maps\.app\.goo\.gl)\//.test(u)) fail(`${p.path} loads or links ${u}, which is not on the allowlist`)
       }

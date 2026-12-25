@@ -2,7 +2,7 @@ import type { Payload, PayloadRequest } from 'payload'
 
 /** How many entries a list page shows before it continues on the next page. */
 export const PER_PAGE = { pieces: 24, journal: 12 } as const
-export const PREFIX = { pages: '/', policies: '/', boutiques: '/', pieces: '/shop/', journal: '/journal/', collections: '/shop/collections/' } as const
+export const PREFIX = { pages: '/', policies: '/', boutiques: '/', pieces: '/shop/', journal: '/journal/', collections: '/shop/collections/', 'bridal-stories': '/brides/', 'case-studies': '/bespoke/' } as const
 
 /** The page of an entry that came along with a text or a list, or nothing when it has none or is only a number. */
 export function pathOf(collection: string, entry: unknown): string | null {
