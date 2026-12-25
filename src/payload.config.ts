@@ -20,6 +20,7 @@ import { pathOf, PREFIX } from './lib/addresses'
 import { pool } from './lib/database'
 import { forTheLog, guarded, sayWhatFailed } from './lib/failed'
 import { isLocalDatabase } from './lib/liveDatabase'
+import { forgotten } from './lib/ownerLink'
 import { siteOrigin } from './lib/site'
 import { LIMITS, limitUploads, MB } from './lib/storage'
 import { isTimedCall, queueRoute } from './lib/timedCall'
@@ -80,6 +81,7 @@ export default buildConfig({
     Media, Documents, content.Enquiries, content.Redirects, Users, content.AuditLog, content.Problems,
   ].map(withHouseRules),
   globals: [Home, GoldRate, Navigation, SiteSettings, Facts, Announcements, BannedVocabulary, Verification].map(withGlobalRules),
+  i18n: { translations: { en: { authentication: forgotten(Boolean(process.env.SMTP_HOST)) } } },
   // Nothing uses GraphQL, so it is switched off rather than left as another door.
   graphQL: { disable: true },
   // No page needs more than two steps from one entry to another. The default is ten.

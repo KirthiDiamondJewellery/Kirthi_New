@@ -58,6 +58,8 @@ export const beforeSignIn: CollectionBeforeOperationHook = async ({ args, operat
 }
 
 export const refuseAlike: CollectionAfterErrorHook = async ({ error, req }) => {
+  // Somebody opened a link for a new password a second time, or a day too late.
+  if (/^Token is either invalid/.test(error.message)) return { status: 403, response: { errors: [{ message: 'This link does not work any more. A link works once, for a day. Ask for a new one on the sign-in page.' }] } }
   const asked = req?.context.signInAt as number | undefined
   if (!asked || (error as { status?: number }).status !== 401) return
   await new Promise((r) => setTimeout(r, asked + REFUSED_AFTER - Date.now()))

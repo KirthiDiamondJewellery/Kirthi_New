@@ -1,6 +1,6 @@
 import { getPayload, handleEndpoints, type Payload } from 'payload'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ownerLink } from '@/lib/ownerLink'
+import { forgotten, ownerLink } from '@/lib/ownerLink'
 import config from '@/payload.config'
 
 /** Everything here is asked over the net, by a stranger or by somebody who has an account. */
@@ -177,6 +177,22 @@ describe('a forgotten password', () => {
     expect(Math.max(...times)).toBeLessThan(200)
     // Somebody has to hear that the mail did not go out.
     expect((await payload.count({ collection: 'problems', where: { message: { contains: 'link' } } })).totalDocs).toBe(1)
+  })
+})
+
+describe('the pages for a forgotten password', () => {
+  const words = async () => Object.values((await config).i18n.translations.en!.authentication as Record<string, string>)
+  it('say nothing that is not true for everybody: nobody is told that a mail went out', async () => {
+    expect(await words()).toHaveLength(3)
+    for (const w of await words()) expect(w).toMatch(/^(This site sends no mail yet|No mail was sent)/)
+    expect(Object.values(forgotten(true)).join(' ')).toMatch(/If this address has an account, a link is on its way/)
+    for (const w of [...Object.values(forgotten(true)), ...(await words())]) expect(w).not.toMatch(/[!–—]|e-?mail sent/i)
+  })
+  it('say of a link that was used, or is too old, what to do instead', async () => {
+    const { link } = await ownerLink(payload, COLLEAGUE, 'https://house.test'), set = () => call('/api/users/reset-password', { token: link.split('/').pop(), password: PASSWORD })
+    expect((await set()).status).toBe(200)
+    const again = await set()
+    expect([again.status, await again.json()]).toEqual([403, { errors: [{ message: 'This link does not work any more. A link works once, for a day. Ask for a new one on the sign-in page.' }] }])
   })
 })
 

@@ -5,6 +5,17 @@ import { noteProblem } from './problems'
 const DAY = 24 * 3600_000
 /** Between two mails with the same link, and at least between any two. */
 export const TEN_MINUTES = 10 * 60_000
+/**
+ * What the page for a forgotten password says. Everybody reads the same, so it has to be true for everybody: with an
+ * account and without, and when the mail does not go out.
+ */
+export const forgotten = (mails: boolean) => {
+  const ask = 'the owner for a new password. If you are the owner, ask whoever looks after the site.'
+  return mails
+    ? { forgotPasswordEmailInstructions: 'Give the address you sign in with. If it has an account, a link comes by mail with which you choose a new password.', emailSent: 'Look in your mail', checkYourEmailForPasswordReset: `If this address has an account, a link is on its way. It works once, for a day. Look among the unwanted mail too. If none has come in ten minutes, ask ${ask}` }
+    : { forgotPasswordEmailInstructions: `This site sends no mail yet, so no link can come. Ask ${ask}`, emailSent: 'No mail was sent', checkYourEmailForPasswordReset: `This site sends no mail yet. Ask ${ask}` }
+}
+
 const linkTo = (site: string, token: string) => `${site.replace(/\/$/, '')}/admin/reset/${token}`
 
 /**
