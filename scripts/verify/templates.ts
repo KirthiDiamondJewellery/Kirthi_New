@@ -666,9 +666,9 @@ export async function storyChecks(base: string, admin: { email: string; password
         for (const src of await settle(page, 60000)) fail(`${path} @${width}: a picture never came: ${src}`) // a slow machine needs a while to make sixty pictures
         const p = await page.evaluate(() => {
           const out: string[] = [], box = (e: Element) => e.getBoundingClientRect(), all = [...document.querySelectorAll<HTMLImageElement>('main img')]
-          const photos = [...document.querySelectorAll<HTMLImageElement>('.photos figure > .media > img')]
+          const photos = [...document.querySelectorAll<HTMLImageElement>('.photos figure > .media img')]
           for (const i of photos) {
-            const { width: w, height: h } = box(i), frame = box(i.parentElement!), ratio = Number(i.getAttribute('width')) / Number(i.getAttribute('height'))
+            const { width: w, height: h } = box(i), frame = box(i.closest('.media')!), ratio = Number(i.getAttribute('width')) / Number(i.getAttribute('height'))
             if (!ratio) out.push('a photograph has no width and height, so the page can shift as it loads')
             else if (Math.abs(w / h / ratio - 1) > 0.02) out.push(`a photograph is cropped or stretched: ${Math.round(w)} by ${Math.round(h)}, though its shape is ${ratio.toFixed(2)}`)
             if (Math.abs(frame.width - w) > 1 || Math.abs(frame.height - h) > 1) out.push(`a photograph of ${Math.round(w)} by ${Math.round(h)} stands in a frame of ${Math.round(frame.width)} by ${Math.round(frame.height)}, so it is cut or leaves an empty strip`)

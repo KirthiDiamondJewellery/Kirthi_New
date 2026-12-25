@@ -125,8 +125,9 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
         if (!left.length) fail('The photograph did not reach the storage')
         if (left.some((name) => !name.endsWith('.webp'))) fail('The file from the phone, with the place and hour it was taken, is still in the storage: ' + left.join(', '))
         await call('DELETE', `/api/media/${own.id}`)
-        const after = [...stored.keys()].filter((name) => name.includes('IMG'))
-        if (after.length) fail('A deleted photograph is still in the storage: ' + after.join(', '))
+        // Its files go a moment after the answer.
+        const after = () => [...stored.keys()].filter((name) => name.includes('IMG'))
+        if (!(await until(async () => !after().length, 5000, 100))) fail('A deleted photograph is still in the storage: ' + after().join(', '))
         note(`A photograph of ${(photograph.length / 1048576).toFixed(1)} MB went from the upload screen of a phone to a stand-in for the storage. ${left.length} files of the site's own remained, the phone's file did not, and deleting it left nothing.`)
       }
     }
