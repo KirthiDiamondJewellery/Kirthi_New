@@ -14,14 +14,19 @@ describe('validateEnquiry', () => {
     expect(r.ok).toBe(false)
     if (!r.ok) expect(r.errors).toEqual({ name: 'Please give your name.', phone: 'Please give a phone or WhatsApp number.' })
   })
-  it('rejects a phone number that is too short or has letters', () => {
-    for (const phone of ['12345', 'call me', '98470-abc-990']) {
-      const r = validateEnquiry({ ...good, phone })
-      expect(r.ok).toBe(false)
-    }
+  it('keeps a number that can be dialled from anywhere, and what was typed when that is not the same', () => {
+    const kept = (phone: string) => { const r = validateEnquiry({ ...good, phone }); return r.ok ? [r.data.phone, r.data.phoneTyped ?? null] : r.errors.phone }
+    expect(kept('+91 98470 86990')).toEqual(['+919847086990', null])
+    expect(kept('\u202d+91\u00a098470\u201386990\u202c')).toEqual(['+919847086990', null])
+    expect(kept('98470 86990')).toEqual(['+919847086990', '98470 86990'])
+    expect(kept('(0484) 234-5678')).toEqual(['+914842345678', '(0484) 234-5678'])
+    expect(kept('+971 (0)50 123 4567')).toEqual(['+971501234567', '+971 (0)50 123 4567'])
+    expect(kept('\u202a98470 86990 (WhatsApp)\u202c')).toEqual(['+919847086990', '98470 86990 (WhatsApp)'])
   })
-  it('accepts Indian numbers written with spaces, dashes and brackets', () => {
-    for (const phone of ['98470 86990', '(0484) 234-5678', '+91-98470-86990']) expect(validateEnquiry({ ...good, phone }).ok).toBe(true)
+  it('sends a number back that nobody could call, and says what to do', () => {
+    const says = (phone: string) => { const r = validateEnquiry({ ...good, phone }); return r.ok ? r.data.phone : r.errors.phone }
+    for (const phone of ['12345', 'call me', '98470-abc-990', '98470 8699', '+91 98470 869901', '484 2345678', '971 50 123 4567']) expect(says(phone), phone).toMatch(/^Please check the phone number\. .*start with 0.*start with \+ and the country code/)
+    for (const phone of ['98470 86990, 98470 86991', '+91 98470 86990 / +91 98470 86991', '0484 2345678 / 98470 86990']) expect(says(phone), phone).toBe('Please give one phone number only.')
   })
   it('checks an email only when one is given', () => {
     expect(validateEnquiry({ ...good, email: '' }).ok).toBe(true)

@@ -1,23 +1,38 @@
 import { andList } from './text'
 
-/** Phone and WhatsApp links. In the admin a number is typed the way people say it, often without the country code. */
+/** Phone and WhatsApp links. Every number on the site goes through here, whoever typed it: the owner, staff or a visitor. */
+
+/** Figures as 0 to 9, whatever the keyboard wrote, and none of the invisible marks that a contacts app copies along with a number. */
+const plain = (typed: unknown) => String(typed ?? '').normalize('NFKC').replace(/\p{Cf}/gu, '')
+  .replace(/[\u0660-\u0669\u06f0-\u06f9\u0966-\u096f\u0d66-\u0d6f]/g, (c) => String((c.charCodeAt(0) - (c > '\u0900' ? 6 : 0)) & 15))
+export const figures = (typed: unknown) => plain(typed).replace(/\D/g, '')
 
 /**
  * A number as it is dialled from anywhere: the country code first, figures only. Without a country code it is an Indian
- * number: ten figures beginning with 6 to 9, or any number with its area code after a 0. Null when that cannot be told.
+ * number: ten figures beginning with 6 to 9, or any number with its area code after a 0. Null when that cannot be told,
+ * or when it is not one number.
  */
 export function fullNumber(typed?: string | null): string | null {
-  const n = typed?.trim() ?? '', digits = n.replace(/\D/g, '')
-  if (n.startsWith('+')) return digits.length >= 8 ? digits : null
-  if (/^00[1-9]\d{7,}$/.test(digits)) return digits.slice(2)
-  if (/^91[6-9]\d{9}$/.test(digits)) return digits
-  return /^(0[1-9]|[6-9])\d{9}$/.test(digits) ? `91${digits.slice(-10)}` : null
+  // Words around the number go, such as "Mob." or "(WhatsApp)". Between its figures they mean an extension or a second number.
+  const n = plain(typed).replace(/^[^\d+]+|\D+$/g, ''), all = figures(n)
+  if (/[^\d\s().[\]\p{Pd}\u2212]/u.test(n.slice(1))) return null
+  // The zero in "+971 (0)50" is dialled only inside the country.
+  const full = /^(\+|00)/.test(n) ? figures(n.replace(/\(\s*0\s*\)/, '')).replace(/^0+/, '')
+    : /^0?91\d{10,11}$/.test(all) ? all.replace(/^0/, '')
+    : /^(0[1-9]|[6-9])\d{9}$/.test(all) ? `91${all.slice(-10)}` : ''
+  // Without its brackets that zero goes only where no number begins with one: India, the Emirates, Saudi Arabia, Britain. In Italy it belongs to the number.
+  const bare = full.replace(/^(91|971|966|44)0+/, '$1')
+  return (bare.startsWith('91') ? /^91[1-9]\d{9}$/ : /^[1-9]\d{7,14}$/).test(bare) ? bare : null
 }
 
 /** For a field that holds a WhatsApp number: true, or what to write instead. */
-export const numberProblem = (v: unknown): true | string => (!v || fullNumber(String(v)) ? true : 'Write the number with its country code, for example +91 98765 43210.')
+export const numberProblem = (v: unknown): true | string => (!v || fullNumber(String(v)) ? true : 'Write one number with its country code, for example +91 98765 43210.')
+/** The telephone of a boutique may also be a free Indian number, which is dialled as it is written. */
+export const phoneProblem = (v: unknown): true | string => (/^(91)?18[06]0\d{6,7}$/.test(figures(v)) ? true : numberProblem(v))
 
-export const tel = (typed: string) => { const full = fullNumber(typed); return `tel:${full ? `+${full}` : typed.replace(/[^\d+]/g, '')}` }
+export const tel = (typed: string) => { const full = fullNumber(typed); return `tel:${full ? `+${full}` : plain(typed).replace(/[^\d+]/g, '')}` }
+/** An Indian mobile number in two halves, the way it is read out. */
+export const readable = (phone: string) => phone.replace(/^\+91([6-9]\d{4})(\d{5})$/, '+91 $1 $2')
 
 /** Opens a chat, with the first message written already when there is something to say. Null without a usable number. */
 export const whatsapp = (typed?: string | null, message?: string | null) => { const full = fullNumber(typed); return full ? `https://wa.me/${full}${message ? `?text=${encodeURIComponent(message)}` : ''}` : null }

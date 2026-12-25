@@ -1,6 +1,6 @@
 import type { ArrayFieldValidation, CollectionConfig, Field, TextFieldSingleValidation } from 'payload'
 import { APIError } from 'payload'
-import { array } from 'payload/shared'
+import { array, text } from 'payload/shared'
 import { contentAccess, isEditorOrOwner, isOwner, isStaff, listAccess, nobody, staffField } from '@/access'
 import { layout } from '@/blocks'
 import { consent, featured, gallery, lastReviewed, media, NOT_YET, place, seoTab, slug, sortOrder } from '@/fields'
@@ -9,7 +9,7 @@ import { indexNow } from '@/hooks/indexNow'
 import { clearRedirectAt, forgetAddresses, redirectOnSlugChange, rememberPublishedSlug } from '@/hooks/slugRedirect'
 import { addressesNow } from '@/lib/addresses'
 import { takeBackConsent } from '@/lib/consent'
-import { numberProblem } from '@/lib/contact'
+import { numberProblem, phoneProblem } from '@/lib/contact'
 import { comesDown, restoredAsDraft } from '@/lib/draftSave'
 import { doubledDay, isTime, WEEK, type Opening } from '@/lib/hours'
 import { indiaDate } from '@/lib/india'
@@ -196,6 +196,8 @@ const closes: TextFieldSingleValidation = (v, { siblingData }) => (!isTime(v) ? 
 /** On a special day the boutique is closed, or its hours are written: a visitor must not have to guess. */
 const special = (rule: TextFieldSingleValidation): TextFieldSingleValidation => (v, args) => ((args.siblingData as { closed?: boolean }).closed ? true : v ? rule(v, args) : 'Write the opening times of this day, or tick Closed.')
 const openThen = (_: unknown, row: { closed?: boolean }) => !row?.closed
+/** Whoever taps "Call" is connected with what stands here, so it has to be one number, and one that can be dialled. */
+const dialled: TextFieldSingleValidation = (v, args) => { const asked = text(v, args); return asked === true ? phoneProblem(v) : asked }
 const eachDayOnce: ArrayFieldValidation = (rows, args) => (Array.isArray(rows) && doubledDay(rows as Opening[])) || array(rows, args)
 
 export const Boutiques: CollectionConfig = {
@@ -210,7 +212,7 @@ export const Boutiques: CollectionConfig = {
         { name: 'streetAddress', type: 'textarea', required: true },
         row({ name: 'locality', label: 'City', type: 'text', required: true }, { name: 'region', label: 'State', type: 'text' }, { name: 'postalCode', label: 'PIN code', type: 'text' }),
         row({ name: 'latitude', type: 'number', min: -90, max: 90 }, { name: 'longitude', type: 'number', min: -180, max: 180 }),
-        row({ name: 'phone', type: 'text', required: true }, { name: 'whatsapp', type: 'text', validate: numberProblem }, { name: 'email', type: 'email' }),
+        row({ name: 'phone', type: 'text', required: true, validate: dialled, admin: { placeholder: '+91 98765 43210' } }, { name: 'whatsapp', type: 'text', validate: numberProblem, admin: { placeholder: '+91 98765 43210' } }, { name: 'email', type: 'email' }),
         row({ name: 'mapUrl', label: 'Map link', type: 'text' }, { name: 'directionsUrl', label: 'Directions link', type: 'text' }),
         row({ name: 'parking', type: 'textarea' }, { name: 'landmarks', type: 'textarea' }),
       ] },
@@ -340,6 +342,7 @@ export const Enquiries: CollectionConfig = {
   fields: [
     { name: 'answer', type: 'ui', admin: { components: { Field: '@/components/admin/Answer#Answer' } } },
     row(sent({ name: 'name', type: 'text', required: true }), sent({ name: 'phone', type: 'text', required: true }), sent({ name: 'email', type: 'email' })),
+    sent({ name: 'phoneTyped', label: 'Phone number as it was typed', type: 'text', admin: { condition: (d) => Boolean(d?.phoneTyped), description: 'The number above was made from this, so that it can be dialled from anywhere. If nobody answers there, look here.' } }),
     { name: 'doubt', label: 'May not be from a person', type: 'text', index: true, access: { update: () => false }, admin: { readOnly: true, condition: (d) => Boolean(d?.doubt), description: 'The site found something unusual in how this was sent. Nothing is thrown away because of it: please look yourself.' } },
     row({ name: 'boutique', type: 'relationship', relationTo: 'boutiques' }, sent({ name: 'boutiqueChoice', label: 'Boutique asked for', type: 'text' })),
     sent({ name: 'message', type: 'textarea' }),

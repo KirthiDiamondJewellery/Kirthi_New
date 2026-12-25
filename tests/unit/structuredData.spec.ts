@@ -36,6 +36,11 @@ describe('structured data', () => {
     const b = breadcrumbList(site, [{ name: 'Home', path: '/' }, { name: 'The Journal', path: '/journal' }])
     expect(b.itemListElement[1]).toEqual({ '@type': 'ListItem', position: 2, name: 'The Journal', item: 'https://kirthidiamonds.com/journal' })
   })
+  it('names a telephone with its country code, however it is written on the page', () => {
+    expect(jewelryStore(site, { name: 'Kochi', path: '/kochi', phone: '098470 86990' }).telephone).toBe('+919847086990')
+    expect(jewelryStore(site, { name: 'Kochi', path: '/kochi', phone: '1800 123 4567' }).telephone).toBe('1800 123 4567')
+    expect((organization({ ...site, phones: [{ number: '+91 (0)484 234 5678' }] }) as { contactPoint: { telephone: string }[] }).contactPoint[0].telephone).toBe('+914842345678')
+  })
   it('adds founding date, phones and boutiques to Organization when they exist', () => {
     const o = organization({ ...site, foundingDate: '2006', phones: [{ number: '+919847086990', languages: ['English', 'Malayalam'] }, { number: '+919847086002', languages: [] }], boutiquePaths: ['/kochi'] }) as Record<string, unknown>
     expect(o.foundingDate).toBe('2006')

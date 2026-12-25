@@ -1,28 +1,33 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import type { Where } from 'payload'
+import { figures, fullNumber } from './contact'
 
 export type EnquiryInput = Partial<Record<'name' | 'phone' | 'email' | 'boutique' | 'message' | 'context' | 'page' | 'piece', string>>
-export type EnquiryData = { name: string; phone: string; email?: string; boutiqueChoice?: string; message?: string; context?: string; page?: string }
+export type EnquiryData = { name: string; phone: string; phoneTyped?: string; email?: string; boutiqueChoice?: string; message?: string; context?: string; page?: string }
 type Result = { ok: true; data: EnquiryData } | { ok: false; errors: Record<string, string> }
 
+/** Said when a number cannot be dialled from anywhere: what is most often missing. */
+export const CHECK_PHONE = 'Please check the phone number. Landlines in India start with 0, and numbers from abroad start with + and the country code.'
 const clean = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max + 1) : '')
 
 /** Checks a request on the server. Only the fields a visitor may set are kept; anything else is dropped. */
 export function validateEnquiry(input: EnquiryInput): Result {
   const errors: Record<string, string> = {}
   const name = clean(input.name, 120)
-  const rawPhone = clean(input.phone, 40)
+  const typed = clean(input.phone, 120).replace(/\p{Cf}/gu, '')
   const email = clean(input.email, 160)
   const message = typeof input.message === 'string' ? input.message.trim() : ''
   if (!name) errors.name = 'Please give your name.'
   else if (name.length > 120) errors.name = 'That name is too long.'
-  const digits = rawPhone.replace(/[\s().-]/g, '')
-  if (!rawPhone) errors.phone = 'Please give a phone or WhatsApp number.'
-  else if (!/^\+?\d{8,15}$/.test(digits)) errors.phone = 'Please check the phone number.'
+  const number = fullNumber(typed), phone = `+${number}`
+  if (!typed) errors.phone = 'Please give a phone or WhatsApp number.'
+  else if (!number) errors.phone = figures(typed).length > 15 ? 'Please give one phone number only.' : CHECK_PHONE
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) errors.email = 'Please check the email address.'
   if (message.length > 4000) errors.message = 'Please keep the message under 4,000 characters.'
   if (Object.keys(errors).length) return { ok: false, errors }
-  return { ok: true, data: { name, phone: digits, email: email || undefined, boutiqueChoice: clean(input.boutique, 60) || undefined, message: message || undefined, context: clean(input.context, 160) || undefined, page: clean(input.page, 200) || undefined } }
+  // When more than blanks, dashes and brackets had to go, staff can see what was typed.
+  const same = typed.replace(/[\s().\p{Pd}]/gu, '') === phone
+  return { ok: true, data: { name, phone, phoneTyped: same ? undefined : typed, email: email || undefined, boutiqueChoice: clean(input.boutique, 60) || undefined, message: message || undefined, context: clean(input.context, 160) || undefined, page: clean(input.page, 200) || undefined } }
 }
 
 /** A time stamp the form carries, signed so it cannot be invented. No cookie, no third party, no puzzle. */

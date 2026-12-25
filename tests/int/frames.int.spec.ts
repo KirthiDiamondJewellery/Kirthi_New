@@ -103,9 +103,9 @@ describe('what search engines and assistants are told', () => {
 })
 
 describe('opening times and numbers, as staff may enter them', () => {
-  const shop = (data: object) => said(payload.create({ collection: 'boutiques', data: { name: 'Tried', slug: 'tried', phone: '1', streetAddress: 'x', locality: 'Kochi', hours: [{ days: ['Monday'], opens: '10:00', closes: '19:00' }], _status: 'published', ...data } as never }))
+  const shop = (data: object) => said(payload.create({ collection: 'boutiques', data: { name: 'Tried', slug: 'tried', phone: '0484 234 5678', streetAddress: 'x', locality: 'Kochi', hours: [{ days: ['Monday'], opens: '10:00', closes: '19:00' }], _status: 'published', ...data } as never }))
   // The message for the field, not only its name.
-  const why = async (data: object) => payload.create({ collection: 'boutiques', data: { name: 'Tried', slug: 'tried', phone: '1', streetAddress: 'x', locality: 'Kochi', hours: [{ days: ['Monday'], opens: '10:00', closes: '19:00' }], _status: 'published', ...data } as never })
+  const why = async (data: object) => payload.create({ collection: 'boutiques', data: { name: 'Tried', slug: 'tried', phone: '0484 234 5678', streetAddress: 'x', locality: 'Kochi', hours: [{ days: ['Monday'], opens: '10:00', closes: '19:00' }], _status: 'published', ...data } as never })
     .then(() => 'nothing was refused', (e: { data?: { errors?: { message: string }[] } }) => (e.data?.errors ?? []).map((x) => x.message).join(' '))
   it('a day is written once, and closes after it opens', async () => {
     expect(await why({ hours: [{ days: ['Monday', 'Tuesday'], opens: '10:00', closes: '19:00' }, { days: ['Tuesday'], opens: '11:00', closes: '15:00' }] })).toMatch(/Tuesday stands on two lines/)
@@ -116,10 +116,13 @@ describe('opening times and numbers, as staff may enter them', () => {
     expect(await why({ exceptions: [{ date: day(5) }] })).toMatch(/or tick Closed/)
     expect(await why({ exceptions: [{ date: day(5), opens: '10:00', closes: '9:00' }] })).toMatch(/Write the time as 10:00/)
   })
-  it('a WhatsApp number that would open no chat is refused', async () => {
-    expect(await why({ whatsapp: '12345' })).toMatch(/country code/)
+  it('a number that cannot be dialled is refused, and so are two in one box', async () => {
+    for (const field of ['phone', 'whatsapp']) for (const wrong of ['12345', '98470 86990, 98470 86991', '484 234 5678', '+91 98470 8699', 'ask at the desk'])
+      expect(await why({ [field]: wrong }), `${field} ${wrong}`).toBe('Write one number with its country code, for example +91 98765 43210.')
+    expect(await why({ phone: '' })).toBe('This field is required.')
   })
   it('and everything that is right is taken', async () => {
+    for (const [i, phone] of ['+91 (0)484 234 5678', '1800 123 4567', '\u202d98470\u00a086990\u202c'].entries()) expect(await shop({ slug: `tried-${i}`, phone }), phone).toBe('nothing was refused')
     expect(await shop({ whatsapp: '98470 86990', hours: [{ days: ['Monday'], opens: '10:00', closes: '13:00' }, { days: ['Monday'], opens: '15:00', closes: '19:00' }], exceptions: [{ date: day(5), opens: '10:00', closes: '14:00' }, { date: day(6), closed: true, opens: 'x' }] })).toBe('nothing was refused')
   })
 })

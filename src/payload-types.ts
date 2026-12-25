@@ -5166,6 +5166,10 @@ export interface Enquiry {
   phone: string;
   email?: string | null;
   /**
+   * The number above was made from this, so that it can be dialled from anywhere. If nobody answers there, look here.
+   */
+  phoneTyped?: string | null;
+  /**
    * The site found something unusual in how this was sent. Nothing is thrown away because of it: please look yourself.
    */
   doubt?: string | null;
@@ -9700,6 +9704,7 @@ export interface EnquiriesSelect<T extends boolean = true> {
   name?: T;
   phone?: T;
   email?: T;
+  phoneTyped?: T;
   doubt?: T;
   boutique?: T;
   boutiqueChoice?: T;
