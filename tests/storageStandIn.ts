@@ -49,6 +49,10 @@ export async function storageStandIn(port = 0) {
       const path = pathOf(url.searchParams.get('url')!), f = files.get(path)
       return f ? say(200, about(path, f)) : refuse(404, 'not_found')
     }
+    if (req.method === 'GET' && url.pathname === '/') {
+      const all = [...files.keys()].sort(), from = Number(url.searchParams.get('cursor') ?? 0), to = from + Number(url.searchParams.get('limit') ?? 1000)
+      return say(200, { blobs: all.slice(from, to).map((path) => about(path, files.get(path)!)), hasMore: to < all.length, cursor: to < all.length ? String(to) : undefined })
+    }
     return refuse(400, 'bad_request', `${req.method} ${req.url} is not known to the stand-in`)
   })
   await new Promise<void>((ready) => server.listen(port, '127.0.0.1', ready))
