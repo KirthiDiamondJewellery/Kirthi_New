@@ -23,9 +23,12 @@ async function testPhoto(hue: number) {
 async function settle(page: Page) {
   await page.evaluate(async () => {
     for (let y = 0; y < document.documentElement.scrollHeight; y += innerHeight) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)) }
-    await Promise.all([...document.images].map((i) => (i.complete ? null : new Promise((r) => { i.onload = i.onerror = r; setTimeout(r, 4000) }))))
+    // A picture inside a closed menu is never asked for, so neither wait may go on for ever.
+    const soon = (p: Promise<unknown>) => Promise.race([p.catch(() => {}), new Promise((r) => setTimeout(r, 4000))])
+    const shown = [...document.images].filter((i) => i.getClientRects().length)
+    await Promise.all(shown.map((i) => (i.complete ? null : soon(new Promise((r) => { i.onload = i.onerror = r })))))
     // Arrived is not yet drawn: until a picture is decoded the page shows its blurred stand-in.
-    await Promise.all([...document.images].map((i) => i.decode().catch(() => {})))
+    await Promise.all(shown.map((i) => soon(i.decode())))
     scrollTo(0, 0)
   })
   await page.waitForTimeout(250)

@@ -4,6 +4,8 @@ export type Status = 'pass' | 'fail' | 'waiting' | 'skipped'
 export type Result = { id: string; title: string; status: Status; ms: number; notes: string[]; reason?: string }
 
 export const results: Result[] = []
+/** One check that hangs must not take the others with it. The longest takes about seven minutes. */
+const LIMIT = 15 * 60_000
 
 /**
  * Runs one check. A check passes unless it reports a failure.
@@ -14,16 +16,20 @@ export async function check(id: string, title: string, fn: (c: { fail: (m: strin
   const r: Result = { id, title, status: 'pass', ms: 0, notes: [] }
   const t = Date.now()
   const failures: string[] = []
+  let clock: NodeJS.Timeout | undefined
   try {
-    await fn({
-      fail: (m) => failures.push(m),
-      note: (m) => r.notes.push(m),
-      wait: (m) => { if (r.status === 'pass') r.status = 'waiting'; r.reason = m },
-      skip: (m) => { r.status = 'skipped'; r.reason = m },
-    })
+    await Promise.race([
+      fn({
+        fail: (m) => failures.push(m),
+        note: (m) => r.notes.push(m),
+        wait: (m) => { if (r.status === 'pass') r.status = 'waiting'; r.reason = m },
+        skip: (m) => { r.status = 'skipped'; r.reason = m },
+      }),
+      new Promise((_, stop) => { clock = setTimeout(() => stop(new Error(`it was not finished after ${LIMIT / 60_000} minutes`)), LIMIT) }),
+    ])
   } catch (e) {
     failures.push(`The check itself stopped: ${(e as Error).stack ?? e}`)
-  }
+  } finally { clearTimeout(clock) }
   if (failures.length) { r.status = 'fail'; r.notes.unshift(...failures.map((f) => 'FAIL: ' + f)) }
   r.ms = Date.now() - t
   results.push(r)
