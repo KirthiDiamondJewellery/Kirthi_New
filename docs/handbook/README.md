@@ -1,19 +1,26 @@
 # The admin, for the people who use it
 
-A first edition, written while the admin is being built. It covers what works today. Screens will change a little as the page designs arrive, and this handbook is updated with them.
+This is for everybody who writes on the website, answers its requests or looks after its prices. You sign in at `/admin` on the website's address, on a phone or a computer.
 
-You sign in at `/admin` on the website's address, on a phone or a computer.
+It describes the admin as it is on 25 December 2026. The last part says what is still missing.
 
 ![The dashboard on a phone](admin-dashboard-phone.png)
 
 ## What you see first
 
-The dashboard shows four things:
+The first screen shows what is waiting for somebody. Some of its cards appear only when there is something in them.
 
-1. **New enquiries.** Requests sent from the website. Tap one to read it, add notes, and mark it "In hand" or "Done".
-2. **Drafts not yet published.** Anything written but not yet on the website.
-3. **Media that cannot be shown yet.** Photographs and films still missing their alt text or provenance.
-4. **Last check of the site.** The result of the nightly check, once the site is live.
+| Card | What it means |
+|---|---|
+| **Gold rate** | The rate prices are worked out from today. When it needs you, it says so. See [The gold rate](#the-gold-rate). |
+| **New enquiries** | Requests from the website. The owner and editors see them. See [Requests from the website](#requests-from-the-website). |
+| **Drafts not yet published** | Written, but not on the website. |
+| **Plans that did not happen** | Something was to be published or taken down at a set time, and was not. Open it: the reason is usually something that is still missing. |
+| **Faults the site noted** | Only the owner sees these. Show them to whoever looks after the site. |
+| **Media that cannot be shown yet** | Photographs and films without their alt text or complete provenance. |
+| **Pictures with a last day** | The right to show them ends within a month, or has ended. |
+| **Old addresses that lead nowhere yet** | Each starts to work by itself once its page is published. |
+| **Last check of the site** | Says for now that no check has been recorded. The one that will run every night is not built yet. |
 
 Below that is everything you can edit, in groups: The Boutique, Writing, Stories, Pages, The house, Library, Enquiries and Settings.
 
@@ -21,11 +28,26 @@ Below that is everything you can edit, in groups: The Boutique, Writing, Stories
 
 | Role | Can do |
 |---|---|
-| Owner | Everything, including users, site settings, and approving AI-extended media |
-| Editor | Write and publish; manage redirects |
-| Contributor | Write drafts. An editor or the owner publishes them. |
+| Owner | Everything, including users, site settings, the banned words, and approving AI-extended media |
+| Editor | Write and publish, answer requests, look after the gold rate, manage redirects |
+| Contributor | Write drafts, add photographs and certificates. An editor or the owner publishes. Contributors do not see customers' requests or consent papers. |
 
-The first account created is the owner's. Only the owner adds people or changes roles.
+On the live website the owner's account is made with a link that works once, for a day. Whoever looks after the site sends it. Only the owner adds people or changes roles.
+
+If you have lost your password, choose **Forgot password?** on the sign-in page. The link comes by mail.
+
+## Requests from the website
+
+1. Open the request from the first screen, or under **Enquiries**.
+2. Answer it with the buttons at the top: **Call**, **WhatsApp**, and **Write a mail** if the customer gave an address.
+3. Write under **Notes for staff** what was agreed. The customer may ask what is kept about them, so write only what they may read.
+4. Set **Status** to "In hand", and to "Done" when it is finished.
+
+What the customer sent cannot be changed. Only the owner can delete a request.
+
+- **May not be from a person.** The site found something unusual in how the request was sent. It was kept, but not sent by mail. Please look at it yourself.
+- **Mail to the boutique** says whether the request also went out by mail. In the record of the boutique, tab **The boutique**, you choose where to: **Send enquiries for this boutique to**. If that is empty it goes to the boutique's e-mail address, and if there is none, or no boutique was chosen, to the one in **Site settings**.
+- **What the customer reads** after sending is that the request has arrived, and that they can call. If the house wants to say by when it answers, write that sentence under Settings, **Facts**, field **When a request is answered**, for example "The boutique answers by the next working day." Promise only what is kept.
 
 ## Adding a photograph or film
 
@@ -44,7 +66,7 @@ An original that other items were made from cannot be deleted, and nothing in us
 
 **How large a file may be:** a photograph 60 MB, a film 200 MB, a certificate or another paper 15 MB. A larger file is refused.
 
-**What the library keeps:** the version made for the site, up to 2,880 pixels long, without the place and the hour a phone writes into its pictures. It does not keep the camera's own file. Keep the photographer's files where the house keeps them.
+**What the library keeps:** the version made for the site, up to 2,880 pixels long, without the place and the hour a phone writes into its pictures. It does not keep the camera's own file. Keep the photographer's files where the house keeps them. A film is kept as it came, with the place and the hour if they are in it.
 
 ### Taking a picture off the site
 
@@ -57,36 +79,116 @@ An original that other items were made from cannot be deleted, and nothing in us
 
 1. Open **Pieces** and choose **Create new**.
 2. Give it a **name**. That is the only thing required.
-3. Fill in as much or as little as you wish in the tabs: The piece, Images and film, Metal and stones, Selling, Related. Anything left empty simply does not appear on the page.
+3. Fill in as much or as little as you wish in the tabs: The piece, Images and film, Metal and stones, Price, Related. Anything left empty simply does not appear on the page.
 4. Use the **eye** button to see the page as it will look, at phone, tablet or desktop width.
 5. Choose **Publish changes**. The piece is on the website within seconds.
 
 The Boutique shows nothing until a piece is published. Nothing was put there for you.
 
+## What a piece costs
+
+The website works the price out from what you enter in the tab **Price**:
+
+1. The **gold weight to charge**, in grams, and the **gold purity**.
+2. The **diamonds**, the **coloured stones** and the **labour**, in rupees, without GST.
+3. The box **Price today** adds the gold at today's rate and the GST, and shows every line as visitors will see it. Read it before you publish: whatever you leave empty counts as nothing, so a stone you forgot makes the price too low.
+
+Visitors see the total, its parts, and the day of the gold rate. From then on the price follows the gold rate by itself.
+
+| You want | Do this |
+|---|---|
+| No price on the page | Leave the whole tab empty |
+| A price that does not follow the gold rate | Enter it under **Fixed price instead**, with the GST in it. The parts are then not shown |
+| To say that a piece is sold | Set **Availability** to "Sold". The price goes, and the button says "Ask for one like it" |
+
+If a page says **Price on request** although you entered everything, the gold rate is too old. The next part says what to do.
+
+**How it is sold** changes nothing yet. Pieces cannot be bought on the website so far, and every page offers the enquiry, the call and WhatsApp.
+
+## The gold rate
+
+The website reads the rate for a gram of 22kt gold from keralagold.com every hour from 8:45 to 18:45, and uses it by itself. The rates for 18kt and 24kt are worked out from it by purity. You find all three under The Boutique, **Gold rate**.
+
+The owner or an editor is needed only when one of these happens. The first screen of the admin then says so, and a mail goes to the address under **Send warnings to**.
+
+| What happened | What the website does | What you do |
+|---|---|---|
+| The new rate is more than 3% above or below the last one | It keeps the last rate | Compare the figure with another source. If it is right, open **A reading waiting for you**, tick **Use this rate** and save. If it is wrong, type the right one into **22kt, per gram (Rs)** and save |
+| The rate of the day could not be read | It keeps the last rate and tries again every hour until the evening | Type today's rate into **22kt, per gram (Rs)** and save |
+| There has been no newer rate for more than three days | Pieces priced by the gold rate show "Price on request" | Type today's rate and save. The prices are back at once |
+
+- The three days can be changed under **Days a rate may be used**.
+- When you type a rate that is more than 3% away from the last one, the admin asks whether you are sure. Tick **This rate is right** and save again.
+- To keep the rate by hand, take the tick away from **Read the rate automatically** and type it every day.
+- To use an 18kt figure of your own, tick **Use my own 18kt figure** and type it. It then stays as you typed it, whatever the 22kt rate does.
+
+## Writing an article for the Journal
+
+1. Open **Journal articles** and choose **Create new**.
+2. Three things are required besides the title:
+   - the **Summary**, for the list of articles and for search results;
+   - the **Direct answer**: the question of the title, answered plainly in 40 to 60 words. It stands at the top of the article, and AI assistants quote it;
+   - the **Author**, in the tab **Details**. Each author is entered once, under **Authors**, with what qualifies them.
+3. Write the article in sections: **Text**, **Image**, **Comparison table** and others, in any order. The text box itself makes no tables; that is what the section **Comparison table** is for.
+4. Add **Sources and citations**, each with its web address, and the **Key takeaways**.
+5. Use the **eye** button to see it, then choose **Publish changes**.
+
+**Published on** is filled in on the day it goes online. The Journal shows the newest article first, by this day. To keep one at the top, give it a number under **Sort order**: articles with a number stand before all others, the lowest first. If you change an article later in a way its readers should know about, enter that day under **Updated on**.
+
+## Pages, and the words of The Boutique, The Journal and Contact
+
+A page has a title, a line above it (**Kicker**), an introduction and as many sections as you like, in any order. For a large picture at the top, make **Image** the first section. **Main film** puts one film above all sections.
+
+The website makes three pages itself: The Boutique, The Journal and Contact. Their lists and the form are always there. To give one of them words of your own:
+
+1. Open **Pages** and choose **Create new**.
+2. Under **Address** choose **Write my own** and type `shop`, `journal` or `contact`.
+3. The title becomes the heading of that page, the introduction the sentence below it. Sections stand below the list. On Contact, put the section **Enquiry form** where the form should stand.
+4. For The Boutique and The Journal, **While nothing is listed** holds what visitors read as long as the list is empty.
+5. Choose **Publish changes**. If you unpublish the entry, the standard words are back.
+
+The name in the menu does not follow. Change it under Settings, **Navigation**.
+
+## Hours, holidays and numbers of a boutique
+
+Address, phone and hours are written once, under The house, **Boutiques**, and every page shows them from there. Choose **Publish changes** when you are done: a change that is only saved is not on the website.
+
+- **Opening hours:** one line for all days with the same hours. A day with a break has two lines. A day on no line is shown as closed.
+- **Holidays and special days:** enter the date and tick **Closed**, or enter the hours of that day. A note can name the holiday. The page of the boutique shows it until the day has passed, and other pages from two weeks before.
+- **Google does not hear of a holiday from here** for its map. Enter it there too.
+- **WhatsApp:** write the number with its country code, for example +91 98765 43210.
+
 ## Why something will not publish
 
 The admin stops a page from being published and tells you why, in a sentence:
 
-- **A word the house does not use.** It names the word and where it is. The list is under Settings, Banned vocabulary.
+- **A word the house does not use.** It names the word, the box it stands in and what to write instead. Nothing is changed by itself. The owner keeps the list, under Settings, Banned vocabulary.
 - **An image without alt text or complete provenance.** It names the file and what is missing.
 - **A bridal story or commission without consent.** Tick the confirmation and attach the consent document. That paper is then kept as long as the story is there.
 - **You are a contributor.** Save the draft and ask an editor or the owner.
 
+## Publishing at a set time
+
+The small arrow beside **Publish changes** opens **Schedule Publish**. Choose the day and the hour, by the clock of your phone or computer. The page goes online within about ten minutes after that, and the same way a page can be taken down. Everything the admin asks before publishing is asked again at that moment. If something is missing then, nothing happens, and the first screen says so under **Plans that did not happen**.
+
+This works once the website is hosted.
+
 ## Changing your mind
 
 - **Drafts.** Your work saves by itself as you type. Nothing reaches the website until you publish.
-- **Versions.** Every published version is kept. Open **Versions** on any page and restore an earlier one. The same rules are asked again: a version with a picture that was taken off the site, or a word the house has stopped using, is not brought back until that is put right.
-- **Unpublish.** Takes the page off the website and keeps it as a draft.
+- **Versions.** The last 50 versions are kept. Open **Versions** on any page and restore an earlier one. The same rules are asked again: a version with a picture that was taken off the site, or a word the house has stopped using, is not brought back until that is put right.
+- **Unpublish.** Open the three dots at the top right and choose **Unpublish**. The page is off the website and stays as a draft.
+- **Not everything has drafts.** The home page, Navigation, Facts, the gold rate and the site settings are on the website as soon as you save them. So are authors, people and quotes.
 
 ## Addresses and redirects
 
-Each page's address is made from its title. If you change the address of a published page, the old address is sent on to the new one automatically. To send any other old address somewhere, add it under Settings, Redirects.
+Each page's address is made from its title and follows it until you publish. After that it stays as it is, unless you choose **Change the address**. The old address is then sent on to the new one automatically. To send any other old address somewhere, add it under Settings, Redirects.
 
 ## Words and facts used in many places
 
-- **Facts** (Settings): founding year, lead times, how a piece is priced. Change them here once and every page follows.
-- **Boutiques** (The house): address, phone, hours. The same.
-- **Home page** (Pages): the headline, the captions for each part of the necklace, and the sections below.
+- **Facts** (Settings): lead times and how a piece is priced stand wherever a page has the section **Lead times and pricing**. The GST counts for every price. Some facts are not on a page and are told to search engines and AI assistants only. Below each box it says where it appears.
+- **Boutiques** (The house): address, phone, hours.
+- **Home page** (Pages): the headline, the line below it, the list of the parts of the house with their captions, and any sections below that.
 - **Navigation** (Settings): the menu, its order and its wording.
 
 ## Search and sharing
@@ -95,4 +197,11 @@ Every page has a **Search and sharing** tab. It shows how the page will look in 
 
 ## Not here yet
 
-Film is uploaded as a file but is not yet converted for fast playback on phones. Scheduling a page to publish at a set time is not yet switched on. Two-step sign-in for the owner is not yet available. Each is noted for a decision.
+- Buying online.
+- Film made smaller for phones, subtitles, and films from another website.
+- Announcements, links beneath a menu entry, and counting visitors.
+- 360-degree frames and the certificate file of a piece, the tags of an article, and the logo of a press mention.
+- The check of the whole site every night.
+- A second step at sign-in for the owner.
+
+Where a box for one of these is already in the admin, it says that it is not used yet.
