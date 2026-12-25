@@ -44,7 +44,8 @@ export async function clearAway(payload: Payload, now = new Date()) {
     try {
       await payload.delete({ collection: collection as CollectionSlug, id, trash: true, overrideAccess: true, context })
     } catch (e) {
-      payload.logger.warn({ collection, id, err: (e as Error).message }, `${why} could not be cleared away.`)
+      // The reason may name the pages that need it, and a page may be named after a client.
+      payload.logger.warn({ collection, id, status: (e as { status?: number }).status ?? (e as Error).name }, `${why} could not be cleared away.`)
     }
   }
   for (const c of payload.config.collections) {

@@ -7,23 +7,27 @@ import type { CollectionBeforeOperationHook, CollectionBeforeValidateHook, Colle
 export const savesDraft = (req: PayloadRequest, status: unknown) => status === 'draft' && String(req.query?.draft) === 'true'
 
 /**
- * A page comes off the site at any time, by hand, on the date set for it or by a rule. Payload reads the newest draft
- * for that and asks it for everything a published page needs, so a draft that is half written would keep the page
- * online. With this flag it asks only about what is changed, which is the state. A page without a waiting draft goes the
- * usual way, which keeps the version that was on the site in the list of versions; but when a client takes back their
- * consent, nothing is asked at all.
+ * A page comes off the site at any time, by hand, on the date set for it or by a rule. Payload reads the newest draft for
+ * that and asks it for everything a published page needs, so a draft that is half written, or a box that was not needed
+ * when the page was published, would keep it online. With the first flag it asks only about what is changed, which is the
+ * state. It would then write over the newest version. That is right for a waiting draft, which goes on; the version that
+ * was on the site is kept in the list with the second flag, because Payload writes only over what saved itself.
  */
-export const comesDown: CollectionBeforeOperationHook = async ({ args, collection, context, operation, req }) => {
+export const comesDown: CollectionBeforeOperationHook = async ({ args, collection, operation, req }) => {
   const a = args as { id?: number | string; data?: { _status?: unknown; deletedAt?: unknown }; draft?: boolean }
   // What goes into the trash or comes out of it keeps its state, or is given one there.
-  if (operation !== 'update' || !a.id || a.draft || !a.data || !('_status' in a.data) || a.data._status === 'published' || 'deletedAt' in a.data) return args
-  return context.takenBack || (await newestOf(req, collection.slug, a.id))?._status === 'draft' ? { ...args, unpublishAllLocales: true } : args
+  if (operation !== 'update' || a.draft || !a.data || !('_status' in a.data) || a.data._status === 'published' || 'deletedAt' in a.data) return args
+  // From the list only pages without a waiting draft are taken down (see publishRules).
+  const waiting = a.id ? (await newestOf(req, collection.slug, a.id))?._status === 'draft' : false
+  return { ...args, unpublishAllLocales: true, autosave: !waiting }
 }
 
-export type Version = Record<string, unknown> & { _status?: string | null; updatedAt: string }
-/** An entry as it was saved last, whether that is on the site or only a draft. */
-export const newestOf = async (req: PayloadRequest, collection: string, id: number | string) =>
-  (await req.payload.findVersions({ collection: collection as CollectionSlug, where: { parent: { equals: id } }, sort: '-updatedAt', limit: 1, depth: 0, trash: true, overrideAccess: true, req })).docs[0]?.version as unknown as Version | undefined
+export type Version = Record<string, unknown> & { _status?: string | null; updatedAt: string; savedItself: boolean }
+/** An entry as it was saved last, whether that is on the site or only a draft, and whether it was saved while somebody typed. */
+export async function newestOf(req: PayloadRequest, collection: string, id: number | string): Promise<Version | undefined> {
+  const [last] = (await req.payload.findVersions({ collection: collection as CollectionSlug, where: { parent: { equals: id } }, sort: '-updatedAt', limit: 1, depth: 0, trash: true, overrideAccess: true, req })).docs
+  return last && ({ ...(last.version as object), savedItself: Boolean((last as { autosave?: boolean }).autosave) } as Version)
+}
 
 /** An entry is a draft or it is published. Whatever else is sent as its state would be neither, and no rule would know what to do with it. */
 export const knownState: CollectionBeforeValidateHook = ({ data }) => {

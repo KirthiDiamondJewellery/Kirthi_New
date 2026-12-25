@@ -11,12 +11,16 @@ import { isFile, normalisePath } from '@/lib/redirects'
 const when = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })
 const DRAFTABLE = [['pieces', 'Piece', 'name'], ['collections', 'Collection', 'name'], ['journal', 'Article', 'title'], ['bridal-stories', 'Bridal story', 'title'], ['case-studies', 'Commission', 'title'], ['pages', 'Page', 'title'], ['boutiques', 'Boutique', 'name'], ['policies', 'Policy', 'title'], ['faqs', 'Question', 'question']] as const
 
+/** A card names the next twelve of what is waiting. That there are more is said, and where they can be seen. */
+const TWELVE = 12
+const More = ({ n, href }: { n: number; href?: string }) => (n > TWELVE ? <p>{href ? <Link href={href}>And {n - TWELVE} more</Link> : `And ${n - TWELVE} more`}.</p> : null)
+
 /** The first thing staff see: what needs a reply, what is waiting to be published, and what cannot be shown yet. */
 export async function Dashboard({ payload, user }: { payload: Payload; user?: { name?: string | null; email?: string; role?: string } | null }) {
   // Customers' names and numbers are for those who answer them.
   const answers = user?.role === 'owner' || user?.role === 'editor'
   const fresh = { status: { equals: 'new' } } as const
-  const today = dayBegins(new Date()), stillShown = { withheld: { not_equals: true } } as const
+  const today = dayBegins(new Date()), month = dayBegins(new Date(), 31), stillShown = { withheld: { not_equals: true } } as const
   const [rate, enquiries, unsure, unsent, media, rights, ended, verification] = await Promise.all([
     payload.findGlobal({ slug: 'gold-rate', depth: 0 }),
     answers ? payload.find({ collection: 'enquiries', where: { and: [fresh, { doubt: { exists: false } }] }, sort: '-createdAt', limit: 5, depth: 0 }) : null,
@@ -24,7 +28,7 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
     answers ? payload.count({ collection: 'enquiries', where: { and: [fresh, notTold()] } }) : null,
     // What was taken off the site on purpose is not waiting for anybody.
     payload.find({ collection: 'media', where: { and: [{ readyToPublish: { not_equals: true } }, { withheld: { not_equals: true } }] }, sort: '-createdAt', limit: 5, depth: 0 }),
-    payload.find({ collection: 'media', where: { and: [{ rightsExpire: { greater_than_equal: today } }, { rightsExpire: { less_than: dayBegins(new Date(), 31) } }, stillShown] }, sort: 'rightsExpire', pagination: false, depth: 0 }),
+    payload.find({ collection: 'media', where: { and: [{ rightsExpire: { greater_than_equal: today } }, { rightsExpire: { less_than: month } }, stillShown] }, sort: 'rightsExpire', limit: TWELVE, depth: 0 }),
     payload.count({ collection: 'media', where: { and: [{ rightsExpire: { less_than: today } }, stillShown] } }),
     payload.findGlobal({ slug: 'verification', depth: 0 }),
   ])
@@ -67,12 +71,14 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
         </section>
         {planned.length ? <section className="kd-card">
           <h3>Planned <b>{planned.length}</b></h3>
-          <ul>{planned.slice(0, 12).map((p) => <li key={p.id}><Link href={p.href}>{p.title}<span>{p.idle ? `planned to come off the site on ${momentInWords(p.at, 'short')}, but it is ${p.idle}` : `${p.type === 'unpublish' ? 'comes off the site' : 'goes online'} on ${momentInWords(p.at, 'short')}`}</span></Link></li>)}</ul>
+          <ul>{planned.slice(0, TWELVE).map((p) => <li key={p.id}><Link href={p.href}>{p.title}<span>{p.idle ? `planned to come off the site on ${momentInWords(p.at, 'short')}, but it is ${p.idle}` : `${p.type === 'unpublish' ? 'comes off the site' : 'goes online'} on ${momentInWords(p.at, 'short')}`}</span></Link></li>)}</ul>
+          <More n={planned.length} />
           <p>These happen by themselves, in the time of India. To change one, open the entry, press the arrow beside “Publish changes” and choose “Schedule Publish”.</p>
         </section> : null}
         {late.length ? <section className="kd-card">
           <h3>Plans that did not happen <b>{late.length}</b></h3>
-          <ul>{late.map((l) => <li key={l.id}><Link href={l.href}>{l.title}<span>was not {l.type === 'unpublish' ? 'taken down' : 'published'} at its time. {l.reason}</span></Link></li>)}</ul>
+          <ul>{late.slice(0, TWELVE).map((l) => <li key={l.id}><Link href={l.href}>{l.title}<span>was not {l.type === 'unpublish' ? 'taken down' : 'published'} at its time. {l.reason}</span></Link></li>)}</ul>
+          <More n={late.length} />
           <p>Open the entry, put right what is named here, and publish it or plan it again. This note then goes by itself.</p>
         </section> : null}
         {faults?.totalDocs ? <section className="kd-card">
@@ -86,8 +92,9 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
           <p>An item appears on the site once it has alt text and its provenance is complete.</p>
         </section>
         {rights.docs.length || ended.totalDocs ? <section className="kd-card">
-          <h3>Pictures with a last day <b>{rights.docs.length}</b></h3>
+          <h3>Pictures with a last day <b>{rights.totalDocs}</b></h3>
           {rights.docs.length ? <ul>{rights.docs.map((m) => <li key={m.id}><Link href={`/admin/collections/media/${m.id}`}>{m.filename}<span>until {when(m.rightsExpire!)}</span></Link></li>)}</ul> : <p>None ends within the next month.</p>}
+          <More n={rights.totalDocs} href={`/admin/collections/media?sort=rightsExpire&where[or][0][and][0][rightsExpire][greater_than_equal]=${encodeURIComponent(today)}&where[or][0][and][1][rightsExpire][less_than]=${encodeURIComponent(month)}&where[or][0][and][2][withheld][not_equals]=true`} />
           {rights.docs.length ? <p>After that day a picture is gone from every page by itself. Renew the right and enter the new date, or choose another picture.</p> : null}
           {ended.totalDocs ? <p><Link href={`/admin/collections/media?where[or][0][and][0][rightsExpire][less_than]=${encodeURIComponent(today)}&where[or][0][and][1][withheld][not_equals]=true`}>{ended.totalDocs}{rights.docs.length ? ' more' : ''} {ended.totalDocs === 1 ? 'has' : 'have'} ended</Link> and {ended.totalDocs === 1 ? 'is' : 'are'} off the site.</p> : null}
         </section> : null}

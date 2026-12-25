@@ -20,6 +20,8 @@ const ask = async (method: string, path: string, who: string, data?: unknown) =>
   return { status: r.status, text, json, says: ((json.errors ?? []) as { message: string }[]).map((e) => e.message).join(' ') }
 }
 const TYPING = '?autosave=true&depth=0&draft=true'
+/** The address with which the list changes all that was ticked. */
+const several = (ids: number[], more = '') => `?${ids.map((id, i) => `where[id][in][${i}]=${id}`).join('&')}${more}`
 type Entry = { id: number; slug: string; name: string; _status: string; updatedAt: string; shortDescription?: string }
 const piece = async (data: Record<string, unknown>) => (await payload.create({ collection: 'pieces', data: { _status: 'published', ...data } as never })) as unknown as Entry
 /** What the form holds that was opened just now: the newest version, with the time at which it was saved. */
@@ -43,10 +45,10 @@ const aMinuteAgo = async (id: number) => {
     await payload.db.updateVersion({ collection: 'pieces', id: v.id, versionData: { ...v, version: { ...v.version, updatedAt: earlier(v.version.updatedAt) }, updatedAt: earlier(v.updatedAt) } as never })
   }
 }
-const plans = async (id: number) => (await payload.find({ collection: 'payload-jobs', where: { 'input.doc.value': { equals: String(id) } }, sort: 'waitUntil', pagination: false })).docs.map((j) => (j.input as { type: string }).type)
-
 const versions = async (id: number) => (await payload.findVersions({ collection: 'pieces', where: { parent: { equals: id } }, sort: '-updatedAt', pagination: false, depth: 0 })).docs as unknown as { id: number; autosave: boolean; version: Entry }[]
 const paper = () => payload.create({ collection: 'documents', data: { title: 'Signed', kind: 'Consent' } as never, file: { data: png, mimetype: 'image/png', name: `staff-consent-${++n}.png`, size: png.length } })
+const plans = async (id: number) => (await payload.find({ collection: 'payload-jobs', where: { 'input.doc.value': { equals: String(id) } }, sort: 'waitUntil', pagination: false })).docs.map((j) => (j.input as { type: string }).type)
+
 const CONTENT = ['pieces', 'collections', 'journal', 'pages', 'bridal-stories', 'case-studies', 'faqs', 'policies', 'boutiques'] as const
 beforeAll(async () => {
   payload = await getPayload({ config: await config })
@@ -137,8 +139,6 @@ describe('a page that stands open in two places', () => {
     await ask('PATCH', `/pieces/${ring.id}${TYPING}`, 'anna', { ...(await open(ring.id)), savedFrom: 'one', shortDescription: 'Anna again.', _status: 'draft' })
     expect((await ask('PATCH', `/pieces/${ring.id}`, 'editor', { ...live, shortDescription: 'On the site, nearly.' })).status).toBe(409)
   })
-  it('leaves the reason at the name of the screen, in words the admin does not cut up', async () => {
-    const ring = await piece({ name: 'Kept in one piece' }), form = await open(ring.id)
   it('“Revert to published” on the phone is not undone by the desk from which the page was published', async () => {
     const ring = await piece({ name: 'Reverted on the phone' }), desk = async (shortDescription: string, form: Entry, state = 'draft') => ask('PATCH', `/pieces/${ring.id}${state === 'draft' ? TYPING : ''}`, 'editor', { ...form, savedFrom: 'desk', shortDescription, _status: state })
     expect((await desk('On the site.', await open(ring.id), 'published')).status).toBe(200)
@@ -149,14 +149,14 @@ describe('a page that stands open in two places', () => {
     expect((await desk('Half a thought more', { ...older, updatedAt: new Date(Date.now() - 120_000).toISOString() })).says).toMatch(/^You changed this .*on another screen/)
     expect((await open(ring.id)).shortDescription).toBe('On the site.')
   })
+  it('leaves the reason at the name of the screen, in words the admin does not cut up', async () => {
+    const ring = await piece({ name: 'Kept in one piece' }), form = await open(ring.id)
     await ask('PATCH', `/pieces/${ring.id}${TYPING}`, 'anna', { ...form, savedFrom: 'desk', shortDescription: 'Newer.', _status: 'draft' })
     const late = await ask('PATCH', `/pieces/${ring.id}${TYPING}`, 'editor', { ...form, savedFrom: 'phone', shortDescription: 'Older.', _status: 'draft' })
     expect(late.json.errors[0].data.errors).toEqual([{ path: 'savedFrom', message: late.says }])
     expect([late.says.includes(':'), late.json.message]).toEqual([false, undefined])
     expect(late.says).toMatch(/ at \d{1,2}\.\d\d [ap]m, after it was opened here/)
   })
-  it('asks nothing of the buttons that change only the state', async () => {
-    const ring = await piece({ name: 'Only the state' })
   it('somebody who goes on in another person’s draft leaves that one’s words in the list of versions, and a line in the log', async () => {
     const ring = (await ask('POST', '/pieces?draft=true&depth=0', 'anna', { name: 'Anna’s ring', _status: 'draft' })).json.doc as Entry
     const types = async (who: string, savedFrom: string, shortDescription: string) => expect((await ask('PATCH', `/pieces/${ring.id}${TYPING}`, who, { ...(await open(ring.id)), savedFrom, shortDescription, _status: 'draft' })).status).toBe(200)
@@ -179,13 +179,13 @@ describe('a page that stands open in two places', () => {
     }
     expect([(await read()).consent?.takenBackOn, (await read())._status]).toEqual([expect.stringMatching(/T12:00/), 'draft'])
   })
+  it('asks nothing of the buttons that change only the state', async () => {
+    const ring = await piece({ name: 'Only the state' })
     expect((await ask('PATCH', `/pieces/${ring.id}`, 'editor', { _status: 'draft' })).status).toBe(200)
     expect((await ask('PATCH', `/pieces/${ring.id}`, 'editor', { _status: 'published' })).status).toBe(200)
   })
 })
 
-describe('several entries changed from the list', () => {
-  const several = (ids: number[], more = '') => `?${ids.map((id, i) => `where[id][in][${i}]=${id}`).join('&')}${more}`
 describe('settings, photographs and the short lists, which are on the site as soon as they are saved', () => {
   const sooner = (iso: string, seconds = 60) => new Date(Date.parse(iso) - seconds * 1000).toISOString()
   const opened = async (path: string) => { const f = (await ask('GET', `${path}?depth=0`, 'editor')).json; return { ...f, updatedAt: sooner(f.updatedAt) } }
@@ -263,11 +263,14 @@ describe('what is on the site, for a contributor', () => {
   })
 })
 
+describe('several entries changed from the list', () => {
   it('one with a change that waits is left alone and named; the others are changed', async () => {
     const [one, two] = [await piece({ name: 'List one' }), await piece({ name: 'List two' })]
     await ask('PATCH', `/pieces/${two.id}${TYPING}`, 'anna', { ...(await open(two.id)), shortDescription: 'Half a sen', _status: 'draft' })
     const r = await ask('PATCH', `/pieces${several([one.id, two.id], '&draft=true')}`, 'editor', { reference: 'S 2027', _status: 'published' })
-    expect(r.says).toMatch(/“List two” has a change that is not published yet/)
+    expect(r.says).toMatch(/^“List two”: This has a change that is not published yet/)
+    // The window for one box shows this line and nothing else.
+    expect(r.json.message).toBe(`Unable to update 1 out of 2 Pieces. ${r.says}`)
     expect([await onSite(one.id), await onSite(two.id)]).toMatchObject([{ reference: 'S 2027' }, { reference: null, shortDescription: null }])
     // “Publish” above the list sends nothing but the state: it is meant for exactly what waits.
     expect((await ask('PATCH', `/pieces${several([one.id, two.id], '&draft=true')}`, 'editor', { _status: 'published' })).says).toBe('')
@@ -277,11 +280,32 @@ describe('what is on the site, for a contributor', () => {
     const [one, two] = [await piece({ name: 'Down one' }), await piece({ name: 'Down two' })]
     await ask('PATCH', `/pieces/${two.id}${TYPING}`, 'anna', { ...(await open(two.id)), shortDescription: 'A change waiting', _status: 'draft' })
     const r = await ask('PATCH', `/pieces${several([one.id, two.id])}`, 'editor', { _status: 'draft' })
-    expect(r.says).toMatch(/“Down two” has a change that is not published yet/)
+    expect(r.says).toMatch(/^“Down two”: This has a change that is not published yet/)
     expect([(await onSite(one.id))?._status, (await onSite(two.id))?._status]).toEqual(['draft', 'published'])
     expect((await open(two.id)).shortDescription).toBe('A change waiting')
     expect((await ask('PATCH', `/pieces/${two.id}`, 'editor', { _status: 'draft' })).status).toBe(200)
     expect((await open(two.id)).shortDescription).toBe('A change waiting')
+  })
+  it('one that nobody has published yet does not go on the site together with one box', async () => {
+    const [half, live] = [(await ask('POST', '/pieces?draft=true', 'anna', { name: 'Half written', shortDescription: 'Half a sen', _status: 'draft' })).json.doc as Entry, await piece({ name: 'Long there' })]
+    const r = await ask('PATCH', `/pieces${several([half.id, live.id], '&draft=true')}`, 'editor', { reference: 'S 2028', _status: 'published' })
+    expect(r.says).toMatch(/^“Half written”: This is not on the site yet.*“Save Draft”/)
+    expect([await onSite(half.id), await onSite(live.id)]).toMatchObject([{ _status: 'draft', reference: null }, { _status: 'published', reference: 'S 2028' }])
+    // “Save Draft” changes it, and “Publish” above the list is meant for exactly those that wait.
+    expect((await ask('PATCH', `/pieces${several([half.id], '&draft=true')}`, 'editor', { reference: 'S 2028', _status: 'draft' })).says).toBe('')
+    expect((await ask('PATCH', `/pieces${several([half.id], '&draft=true')}`, 'editor', { _status: 'published' })).says).toBe('')
+    expect(await onSite(half.id)).toMatchObject({ _status: 'published', reference: 'S 2028' })
+  })
+  it('a refusal names the entry it is about, in every list and also when several are deleted', async () => {
+    const [good, bad] = [await piece({ name: 'Good words', _status: 'draft' }), await piece({ name: 'Bad words', shortDescription: 'A private consultation.', _status: 'draft' })]
+    const r = await ask('PATCH', `/pieces${several([good.id, bad.id], '&draft=true')}`, 'editor', { _status: 'published' })
+    expect([r.says, r.json.message]).toEqual([expect.stringMatching(/^“Bad words”: This cannot be published yet\. /), 'Unable to update 1 out of 2 Pieces.'])
+    expect([(await onSite(good.id))?._status, (await onSite(bad.id))?._status]).toEqual(['published', 'draft'])
+    const [signs, idle] = [await payload.create({ collection: 'authors', data: { name: 'Signs', credentials: 'Writes' } }), await payload.create({ collection: 'authors', data: { name: 'Idle', credentials: 'Writes' } })]
+    const article = await payload.create({ collection: 'journal', data: { title: 'Signed', summary: 'S.', directAnswer: 'A.', author: signs.id, _status: 'published' } as never })
+    const gone = await ask('DELETE', `/authors${several([signs.id, idle.id])}`, 'owner')
+    expect(gone.says).toMatch(/^“Signs”: This is in use and cannot be deleted/)
+    await payload.delete({ collection: 'journal', id: article.id }); await payload.delete({ collection: 'authors', id: signs.id })
   })
 })
 
@@ -295,6 +319,19 @@ describe('plans to publish and to take down', () => {
     expect(await plans(ring.id)).toEqual(['publish', 'unpublish', 'publish'])
     expect((await ask('PATCH', `/pieces/${ring.id}`, 'editor', { _status: 'published' })).status).toBe(200)
     expect(await plans(ring.id)).toEqual(['unpublish', 'publish'])
+  })
+  it('taking down by hand carries out the plan to take down, and leaves a plan to publish', async () => {
+    const ring = await piece({ name: 'Planned to end' })
+    for (const [type, hours] of [['unpublish', 48], ['publish', 72], ['unpublish', 96]] as const) await plan(type, ring.id, hours)
+    expect((await ask('PATCH', `/pieces/${ring.id}`, 'editor', { _status: 'draft' })).status).toBe(200)
+    expect(await plans(ring.id)).toEqual(['publish', 'unpublish'])
+  })
+  it('a plan whose time came while the entry lay in the trash says so, and does not blame anybody’s account', async () => {
+    const ring = await piece({ name: 'In the trash then', _status: 'draft' }), job = await plan('publish', ring.id, -0.01)
+    await ask('PATCH', `/pieces/${ring.id}`, 'editor', { deletedAt: new Date().toISOString() })
+    await payload.jobs.runByID({ id: job.id, silent: true }).catch(() => null)
+    await ask('PATCH', `/pieces/${ring.id}?trash=true`, 'editor', { deletedAt: null, _status: 'draft' })
+    expect(await card('Plans that did not happen')).toMatch(/In the trash then was not published at its time\. It was in the trash at that time\. Plan it again\./)
   })
   it('a plan that runs at its time leaves the plans after it alone', async () => {
     const ring = await piece({ name: 'Planned twice', _status: 'draft' })
@@ -376,6 +413,13 @@ describe('the first screen', () => {
     expect(rights).not.toContain(late)
     expect(rights).toMatch(/6 more .*ended/)
     expect(rights.indexOf(soon[0]!)).toBeLessThan(rights.indexOf(soon[1]!))
+  })
+  it('names the next twelve of a long list, and says how many more there are', async () => {
+    for (let i = 1; i <= 14; i++) { await plan('publish', (await piece({ name: `Later ${i}`, _status: 'draft' })).id, 24 * i); await photo({ rightsExpire: `${indiaDate(new Date(Date.now() + 20 * 86400_000))}T12:00:00.000Z` }) }
+    const [planned, pictures] = [await card('Planned'), await card('Pictures with a last day')]
+    expect([planned.match(/Later 12 goes online/)?.length, planned.includes('Later 13'), planned.match(/And \d+ more/)?.[0]]).toEqual([1, false, 'And 2 more'])
+    expect([pictures.match(/last day (\d+) /)?.[1], pictures.match(/until \d/g)?.length, pictures.match(/And \d+ more/)?.[0]]).toEqual(['17', 12, 'And 5 more'])
+    await payload.delete({ collection: 'payload-jobs', where: { id: { exists: true } } })
   })
   it('gives the days as they are in India, also in the small hours', async () => {
     const e = await payload.create({ collection: 'enquiries', data: { name: 'Night visitor', phone: '+91 98470 00000', message: 'Hello.' } as never, context: { internal: true } })
@@ -478,6 +522,14 @@ describe('before something is published', () => {
     const fine = await ask('POST', '/pages', 'owner', { title: 'Without gaps', introduction: 'Since 1975 [1].', _status: 'published' })
     expect([fine.status, fine.says]).toEqual([201, ''])
   })
+  it('an address typed by hand is kept, also when it looks like one the site would make', async () => {
+    const ring = (await ask('POST', '/pieces?draft=true', 'editor', { name: 'Third ring', slug: 'third-ring-3', _status: 'draft' })).json.doc as Entry
+    expect(ring.slug).toBe('third-ring-3')
+    const save = async (data: object, path = '?draft=true') => (await ask('PATCH', `/pieces/${ring.id}${path}`, 'editor', { ...(await open(ring.id)), _status: 'draft', ...data })).json.doc.slug
+    // Sent back as it was given, it stays as long as the title does.
+    expect([await save({ shortDescription: 'x' }), await save({ slug: 'third-ring-7' })]).toEqual(['third-ring-3', 'third-ring-7'])
+    expect([await save({ _status: 'published' }, ''), await save({ slug: 'third-ring-9', _status: 'published' }, '')]).toEqual(['third-ring-7', 'third-ring-9'])
+  })
   it('an address typed by hand that somebody has taken meanwhile is said, not numbered', async () => {
     const draft = (await ask('POST', '/pieces?draft=true', 'editor', { name: 'My ring', slug: 'the-wedding-ring', _status: 'draft' })).json.doc as Entry
     expect(draft.slug).toBe('the-wedding-ring')
@@ -488,11 +540,3 @@ describe('before something is published', () => {
     expect([r.status, r.says]).toEqual([400, expect.stringMatching(/the-wedding-ring is already in use/)])
   })
 })
-  it('an address typed by hand is kept, also when it looks like one the site would make', async () => {
-    const ring = (await ask('POST', '/pieces?draft=true', 'editor', { name: 'Third ring', slug: 'third-ring-3', _status: 'draft' })).json.doc as Entry
-    expect(ring.slug).toBe('third-ring-3')
-    const save = async (data: object, path = '?draft=true') => (await ask('PATCH', `/pieces/${ring.id}${path}`, 'editor', { ...(await open(ring.id)), _status: 'draft', ...data })).json.doc.slug
-    // Sent back as it was given, it stays as long as the title does.
-    expect([await save({ shortDescription: 'x' }), await save({ slug: 'third-ring-7' })]).toEqual(['third-ring-3', 'third-ring-7'])
-    expect([await save({ _status: 'published' }, ''), await save({ slug: 'third-ring-9', _status: 'published' }, '')]).toEqual(['third-ring-7', 'third-ring-9'])
-  })

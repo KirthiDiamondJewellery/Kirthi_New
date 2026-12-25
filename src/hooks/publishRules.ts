@@ -7,13 +7,12 @@ import { collectUploads } from '@/lib/collectUploads'
 import { newestOf, savesDraft } from '@/lib/draftSave'
 import { idOf } from '@/lib/eachBox'
 import { gapsIn } from '@/lib/gaps'
-import { headingOf } from '@/lib/heading'
 import { dayInWords } from '@/lib/india'
 import { entriesIn, isAddress, leadsTo, linksIn, pathOnly, tidyLink } from '@/lib/links'
 import { readLive } from '@/lib/live'
 import { type MediaLike, originProblems, provenanceProblems } from '@/lib/mediaRules'
-import { isFile } from '@/lib/redirects'
 import { placeOf } from '@/lib/placeOf'
+import { isFile } from '@/lib/redirects'
 import { quoteProblem, testimonialsIn } from '@/lib/testimonials'
 
 type Word = { term: string; useInstead?: string | null }
@@ -114,7 +113,7 @@ export async function checkPublishable(req: PayloadRequest, fields: Field[], dat
 /** Several entries are changed at once from their list. Whether more than their state is changed can be told only here, from what was sent. */
 export const noteSeveral: CollectionBeforeOperationHook = ({ args, collection, context, operation }) => {
   const { id, data } = args as { id?: number | string; data?: Record<string, unknown> }
-  if (operation === 'update') context.several = id ? null : { collection: collection.slug, more: Object.keys(data ?? {}).some((k) => k !== '_status') }
+  if (operation === 'update') context.several = id ? null : { collection: collection.slug, more: Object.keys(data ?? {}).some((k) => k !== '_status' && k !== 'deletedAt') }
   return args
 }
 
@@ -127,13 +126,14 @@ export const publishRules =
     const live = originalDoc?.id && collection.versions?.drafts ? await readLive(req, collection.slug, originalDoc.id) : null
     const aside = savesDraft(req, data._status)
     // A contributor writes drafts. Anything already on the site is changed, or taken down, by an editor or the owner.
-    if (roleOf(req) === 'contributor' && live && !aside && !context.internal)
+    if (roleOf(req) === 'contributor' && live && !aside)
       throw new APIError('This is published. Contributors can save a draft of a change; an editor or the owner publishes or unpublishes it.', 403, undefined, true)
-    // From the list nobody sees that a colleague's change is waiting. One field for many would put it on the site half written; taking many down would put the old text on top of it.
-    const several = context.several as { collection: string; more: boolean } | null | undefined
-    const publishes = data._status === 'published'
-    if (live && !aside && several?.collection === collection.slug && (several.more || !publishes) && (await newestOf(req, collection.slug, live.id))?._status === 'draft')
-      throw new APIError(`“${headingOf(originalDoc)}” has a change that is not published yet. ${publishes ? 'Publish that change on its own page first.' : 'Take it down on its own page: the change is kept there.'}`, 400, undefined, true)
+    // From the list nobody sees what else would go on the site. One field for many would publish a colleague's half-written
+    // change with it, or a page that nobody has published yet; taking many down would put the old text on top of a change.
+    const several = context.several as { collection: string; more: boolean } | null | undefined, many = several?.collection === collection.slug, publishes = data._status === 'published'
+    if (many && live && !aside && (several.more || !publishes) && (await newestOf(req, collection.slug, live.id))?._status === 'draft')
+      throw new APIError(`This has a change that is not published yet. ${publishes ? 'Publish that change on its own page first.' : 'Take it down on its own page: the change is kept there.'}`, 400, undefined, true)
+    if (many && !live && publishes && several.more && collection.versions?.drafts) throw new APIError('This is not on the site yet. Choose “Save Draft” to change it here, and publish it afterwards.', 400, undefined, true)
     if (opts.always || publishes) await checkPublishable(req, collection.fields, { ...(originalDoc ?? {}), ...data }, opts)
     return data
   }

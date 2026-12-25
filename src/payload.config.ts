@@ -18,7 +18,7 @@ import { auditChange, auditDelete, auditGlobal } from './hooks/audit'
 import { withoutTheGone, withoutTheGoneInSettings } from './hooks/gone'
 import { listNotOverNewer, noteSaver, notOverNewer, SAVER, settingsNotOverNewer } from './hooks/olderScreen'
 import { revalidateGlobal, revalidateOnChange, revalidateOnDelete } from './hooks/revalidate'
-import { wholeSentence } from './hooks/wholeSentence'
+import { nameTheRefused, wholeSentence } from './hooks/wholeSentence'
 import { mailEnquiry } from './jobs/mailEnquiry'
 import { pathOf, PREFIX } from './lib/addresses'
 import { noteOn } from './lib/leadsToNote'
@@ -49,6 +49,7 @@ const withHouseRules = (c: CollectionConfig): CollectionConfig => {
     hooks: {
       ...c.hooks,
       beforeOperation: [written ? notOverNewer : listNotOverNewer, ...(c.hooks?.beforeOperation ?? [])],
+      afterOperation: [...(c.hooks?.afterOperation ?? []), nameTheRefused],
       beforeValidate: [...(c.hooks?.beforeValidate ?? []), ...(written ? [withoutTheGone] : [])],
       beforeChange: [...(c.hooks?.beforeChange ?? []), ...(written ? [noteSaver] : [])],
       afterChange: [...(c.hooks?.afterChange ?? []), auditChange, ...(['audit-log', 'enquiries', 'problems', 'users'].includes(c.slug) ? [] : [revalidateOnChange])],

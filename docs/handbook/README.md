@@ -236,7 +236,7 @@ The admin stops a page from being published and tells you why, in a sentence:
 
 The small arrow beside **Publish changes** opens **Schedule Publish**. Choose **Publish** or **Unpublish**, then the day and the hour in Indian time, wherever you are. The page goes online within about ten minutes after that, and the same way a page can be taken down. Everything the admin asks before publishing is asked again at that moment. If something is missing then, nothing happens, and the first screen says so under **Plans that did not happen**, with the reason.
 
-The first screen lists what is to come under **Planned**. If you publish or take down the page yourself before its time, the plan for it is gone.
+The first screen lists what is to come under **Planned**. If you publish the page yourself before its time, the plan to publish it is gone; if you take it down yourself, the plan to take it down is gone. Other plans stay until you delete them there.
 
 This works once the website is hosted.
 
@@ -256,7 +256,7 @@ The same holds for photographs, for the lists without drafts and for the setting
 
 ## Changing several at once
 
-Tick the entries in a list. The buttons above the list then publish them, take them down, change one box in all of them, or delete them. An entry with a change that is still waiting stays as it is, and the admin names it. Publish it, or take it down, on its own page.
+Tick the entries in a list. The buttons above the list then publish them, take them down, change one box in all of them, or delete them. An entry with a change that is still waiting stays as it is, and the admin names it. Publish it, or take it down, on its own page. An entry that is not on the website yet does not go there together with one changed box: choose **Save Draft** for it.
 
 A copy of a story, a commission or a quote starts without the consent, because it will be about somebody else.
 
