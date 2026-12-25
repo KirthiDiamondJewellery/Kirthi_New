@@ -5,12 +5,13 @@ import { cache } from 'react'
 import { addressesNow, PER_PAGE } from './addresses'
 import type { Config } from '@/payload-types'
 import { shown } from './shown'
+import { siteOrigin } from './site'
 import { type FRAMES } from './slug'
 import { byYear, inOrder } from './stories'
 import type { SiteInfo } from './structuredData'
 
 export const cms = cache(async () => getPayload({ config }))
-export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '')
+export const SITE_URL = siteOrigin() || 'http://localhost:3000'
 
 export const settings = cache(async () => shown(await (await cms()).findGlobal({ slug: 'site-settings', depth: 1 })))
 export const navigation = cache(async () => shown(await (await cms()).findGlobal({ slug: 'navigation', depth: 1 })))

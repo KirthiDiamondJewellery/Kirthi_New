@@ -18,11 +18,11 @@ import { revalidateGlobal, revalidateOnChange, revalidateOnDelete } from './hook
 import { mailEnquiry } from './jobs/mailEnquiry'
 import { pathOf, PREFIX } from './lib/addresses'
 import { isLocalDatabase } from './lib/liveDatabase'
+import { siteOrigin } from './lib/site'
 import { LIMITS, limitUploads, MB } from './lib/storage'
 import { isTimedCall } from './lib/timedCall'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
-const site = (process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/$/, '')
 
 /**
  * Photographs, film and papers are kept in Vercel Blob when its key is set, and in a folder here when it is not.
@@ -65,14 +65,17 @@ export default buildConfig({
     },
     // See a draft on the real page, at phone, tablet and desktop widths, beside the editor.
     livePreview: {
-      url: ({ data, collectionConfig }) => `${site}/preview?path=${encodeURIComponent((collectionConfig && pathOf(collectionConfig.slug, data)) || '/')}`,
+      url: ({ data, collectionConfig }) => `/preview?path=${encodeURIComponent((collectionConfig && pathOf(collectionConfig.slug, data)) || '/')}`,
       collections: Object.keys(PREFIX),
       globals: ['home'],
       breakpoints: [{ name: 'phone', label: 'Phone', width: 390, height: 844 }, { name: 'tablet', label: 'Tablet', width: 820, height: 1180 }, { name: 'desktop', label: 'Desktop', width: 1440, height: 900 }],
     },
     meta: { titleSuffix: ' · Kirthi admin', icons: [{ rel: 'icon', type: 'image/png', url: '/icon.png' }, { rel: 'apple-touch-icon', url: '/apple-icon.png' }] },
   },
-  serverURL: process.env.NEXT_PUBLIC_SITE_URL || '',
+  // The site also answers at the addresses the host gives it, so the admin names none: it speaks to the one it was opened at.
+  // A sign-in is taken from the site's own address, and from the one that is asked (src/lib/signIn.ts), and from no other.
+  // The list is never empty: that would let in every site there is.
+  csrf: [siteOrigin() || 'http://localhost:3000'],
   collections: [
     content.Pieces, content.Collections, content.Journal, content.Faqs, content.Authors, content.BridalStories, content.CaseStudies, content.Testimonials,
     content.Pages, content.Policies, content.Boutiques, content.People, content.Timeline, content.Techniques,

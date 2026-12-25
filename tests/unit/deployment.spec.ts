@@ -14,9 +14,13 @@ describe('a deployment', () => {
   })
   it('asks a preview only for what it cannot do without', () => { expect(named({ VERCEL_ENV: 'preview' })).toEqual(['DATABASE_URL', 'PAYLOAD_SECRET']) })
   it('stops on another Node, which has already left this house with an empty page once', () => { expect(notReady(live, { ...node, running: '24.1.0' })).toEqual([expect.stringMatching(/Node 24\.1\.0.*Choose 22\.x/)]) })
-  it.each(['http://localhost:3000', 'https://localhost', 'kirthidiamonds.com', 'http://kirthidiamonds.com', 'https://kirthidiamonds.com/shop'])('does not take %s for the address of the live site', (NEXT_PUBLIC_SITE_URL) => {
+  // The first five are no address of a live site. The others are, and each of them once left the site out of search or its staff unable to save.
+  it.each(['http://localhost:3000', 'https://localhost', 'kirthidiamonds.com', 'http://kirthidiamonds.com', 'https://kirthidiamonds.com/shop',
+    'https://kirthidiamonds.com/', 'https://www.kirthidiamonds.com', 'https://Kirthidiamonds.com', 'https://kirthidiamonds.com:443', ' https://kirthidiamonds.com', 'https://kirthidiamonds.com?x'])('does not take “%s” for the address of the site', (NEXT_PUBLIC_SITE_URL) => {
     expect(named({ ...live, NEXT_PUBLIC_SITE_URL })).toEqual(['NEXT_PUBLIC_SITE_URL'])
+    expect(named({ ...live, VERCEL_ENV: 'preview', NEXT_PUBLIC_SITE_URL })).toEqual(['NEXT_PUBLIC_SITE_URL'])
   })
+  it('takes the address of the host, which is the only one before the move', () => { expect(notReady({ ...live, NEXT_PUBLIC_SITE_URL: 'https://kirthi-new.vercel.app' }, node)).toEqual([]) })
   it('says what will be missing without stopping for it', () => {
     expect(worthKnowing(live)).toHaveLength(2)
     expect(worthKnowing({ ...live, SMTP_HOST: 'm', INDEXNOW_KEY: 'k', NEW_DATABASE: 'yes' })).toEqual([expect.stringMatching(/^NEW_DATABASE/)])

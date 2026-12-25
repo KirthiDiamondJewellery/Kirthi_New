@@ -1,6 +1,6 @@
 import { pbkdf2 } from 'node:crypto'
 import { promisify } from 'node:util'
-import { type CollectionAfterErrorHook, type CollectionAfterLoginHook, type CollectionAfterOperationHook, type CollectionBeforeOperationHook, LockedAuth, type Payload } from 'payload'
+import { type AuthStrategy, type CollectionAfterErrorHook, type CollectionAfterLoginHook, type CollectionAfterOperationHook, type CollectionBeforeOperationHook, JWTAuthentication, LockedAuth, type Payload } from 'payload'
 import { generateCookie, parseCookies } from 'payload/shared'
 import { write } from '@/hooks/audit'
 import { signTime, verifyTime } from './enquiry'
@@ -10,6 +10,22 @@ const REFUSED = 'You could not be signed in. The address or the password is not 
 /** No refusal comes sooner than this, whatever was wrong. */
 const REFUSED_AFTER = 1000
 const YEAR = 365 * 24 * 3600
+
+/**
+ * Payload takes a sign-in only from pages of the address in the setting. The site has others, which the host gives it, and
+ * there everything could be read and nothing saved. This takes it as well when the page and the request have the same
+ * address: a browser says so by itself, and no other site can make it.
+ */
+export const atThisAddress: AuthStrategy = {
+  name: 'local-jwt',
+  authenticate: (args) => {
+    const headers = new Headers(args.headers), from = headers.get('origin')
+    if (!from || !URL.canParse(from) || new URL(from).host !== headers.get('host')) return { user: null }
+    headers.delete('origin')
+    headers.set('sec-fetch-site', 'same-origin')
+    return JWTAuthentication({ ...args, headers })
+  },
+}
 
 type Account = { id: number; email: string; name?: string | null; lockUntil?: string | null; strangersLockedUntil?: string | null }
 const account = (payload: Payload, email?: string) => (email ? payload.db.findOne<Account>({ collection: 'users', where: { email: { equals: email.trim().toLowerCase() } } }) : null)

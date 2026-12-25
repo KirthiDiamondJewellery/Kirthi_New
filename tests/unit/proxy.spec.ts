@@ -1,9 +1,9 @@
 import { readdirSync, readFileSync } from 'fs'
+import { unstable_doesMiddlewareMatch as runsFor } from 'next/experimental/testing/server'
 import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { signTime } from '@/lib/enquiry'
 
-const draft = { isEnabled: false }
-vi.mock('next/headers', () => ({ draftMode: async () => draft }))
 const visit = async (path: string, headers: Record<string, string> = {}) => {
   const { proxy } = await import('@/proxy')
   const r = await proxy(new NextRequest(`http://house.test${path}`, { headers: { host: 'house.test', ...headers } }))
@@ -12,15 +12,18 @@ const visit = async (path: string, headers: Record<string, string> = {}) => {
 const rules = [{ from: '/about', to: '/maison' }, { from: '/post/*', to: '/journal' }, { from: '/retired', to: '', gone: true }, { from: '/early', to: '/not-yet' }, { from: '/old-map.xml', to: '/sitemap.xml' }, { from: '/there', to: 'https://elsewhere.test/x' }]
 let asked: { url: string; headers: Record<string, string> }[] = []
 let paths: string[] = []
+/** How the list is read: at once, unless a test says otherwise. */
+let answer: (signal: AbortSignal) => Promise<unknown>
 beforeEach(() => {
   vi.resetModules()
   vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'http://house.test')
-  draft.isEnabled = false
+  vi.stubEnv('PAYLOAD_SECRET', 'the secret of the house')
   asked = []
   paths = ['/', '/shop', '/journal', '/maison']
-  vi.stubGlobal('fetch', async (url: string, init: { headers?: Record<string, string> }) => { asked.push({ url, headers: init.headers ?? {} }); return Response.json({ paths, redirects: rules }) })
+  answer = async () => undefined
+  vi.stubGlobal('fetch', async (url: string, init: { headers?: Record<string, string>; signal: AbortSignal }) => { asked.push({ url, headers: init.headers ?? {} }); await answer(init.signal); return Response.json({ paths, redirects: rules }) })
 })
-afterEach(() => { vi.unstubAllEnvs(); vi.useRealTimers() })
+afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); vi.useRealTimers() })
 
 describe('an address that does not exist', () => {
   it('is answered at the door, also when a visitor brings a preview cookie of their own making', async () => {
@@ -28,9 +31,13 @@ describe('an address that does not exist', () => {
     expect(await visit('/never', { cookie: '__prerender_bypass=made-up' })).toMatchObject({ status: 404, shows: 'http://house.test/page-not-found' })
     expect((await visit('/shop')).opens).toBe(true)
   })
-  it('is let through to somebody who really previews: the page may not be published yet', async () => {
-    draft.isEnabled = true
-    expect((await visit('/never', { cookie: '__prerender_bypass=real' })).opens).toBe(true)
+  it('is let through to somebody who has opened a preview in the last hours: the page may not be published yet', async () => {
+    const { PREVIEW, previewMark } = await import('@/lib/preview'), HOUR = 3600_000
+    const mark = (at: number, secret = 'the secret of the house') => signTime(`${secret}:preview`, at)
+    expect((await visit('/never', { cookie: `${PREVIEW}=${previewMark()}` })).opens).toBe(true)
+    expect((await visit('/never', { cookie: `${PREVIEW}=${mark(Date.now() - 7 * HOUR)}` })).opens).toBe(true)
+    const wrong = ['', 'made-up', mark(Date.now() - 9 * HOUR), mark(Date.now(), 'another secret'), signTime('the secret of the house'), `${Date.now()}.${mark(1).split('.')[1]}`]
+    for (const value of wrong) expect((await visit('/never', { cookie: `${PREVIEW}=${value}` })).status, value).toBe(404)
   })
   it('that was removed for good says so on a page of the house, with a way on', async () => {
     expect(await visit('/retired')).toMatchObject({ status: 410, shows: 'http://house.test/page-removed' })
@@ -48,6 +55,50 @@ describe('an address that does not exist', () => {
   it('costs next to nothing, however many are asked for', async () => {
     await Promise.all(Array.from({ length: 200 }, (_, i) => visit(`/junk-${i}`)))
     expect(asked.length).toBeLessThan(3)
+  })
+})
+
+describe('the list of addresses', () => {
+  /** What a database does that has fallen silent: nothing, until whoever asks gives up. */
+  const silent = (signal: AbortSignal) => new Promise((_, no) => signal.addEventListener('abort', () => no(signal.reason)))
+  const timed = async (path: string) => { const t = performance.now(), r = await visit(path); return { ...r, took: performance.now() - t } }
+  it('goes on being used while a new one does not come: nobody waits for it longer than a moment', async () => {
+    const now = Date.now.bind(Date)
+    let later = 0
+    vi.spyOn(Date, 'now').mockImplementation(() => now() + later)
+    await visit('/shop')
+    later = 60_000
+    answer = silent
+    const [page, old] = await Promise.all([timed('/shop'), timed('/about')])
+    expect(page).toMatchObject({ opens: true })
+    expect(old).toMatchObject({ status: 301, to: 'http://house.test/maison' })
+    expect(Math.max(page.took, old.took)).toBeLessThan(900)
+    expect((await timed('/never')).status).toBe(404)
+    // Once it has not come, it is left alone for a while, and nobody waits at all.
+    const before = asked.length
+    for (const path of ['/shop', '/about', '/never']) expect((await timed(path)).took, path).toBeLessThan(100)
+    expect(asked.length).toBe(before)
+  }, 15_000)
+  it('is not waited for without end by the first visitor either: then the page decides', async () => {
+    answer = silent
+    const first = await timed('/shop')
+    expect(first).toMatchObject({ opens: true })
+    expect(first.took).toBeLessThan(3500)
+    expect(await timed('/anything')).toMatchObject({ opens: true })
+    expect(asked.length).toBe(1)
+  }, 15_000)
+  it('is read again a few seconds after a failure, and old addresses work again', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: 1_000_000 })
+    answer = async () => { throw new Error('gone') }
+    expect((await visit('/about')).opens).toBe(true)
+    answer = async () => undefined
+    vi.setSystemTime(1_005_100)
+    expect((await visit('/about')).to).toBe('http://house.test/maison')
+  })
+  it('is read to the end, also when the visitor has his answer already', async () => {
+    const kept: Promise<unknown>[] = [], { proxy } = await import('@/proxy')
+    await proxy(new NextRequest('http://house.test/shop', { headers: { host: 'house.test' } }), { waitUntil: (p: Promise<unknown>) => { kept.push(p) } } as never)
+    expect(kept).toHaveLength(1)
   })
 })
 
@@ -79,6 +130,15 @@ describe('an old address', () => {
     expect((await visit('/logo.png', www)).to).toBe('https://house.test/logo.png')
     expect((await visit('/', www)).to).toBe('https://house.test/')
   })
+  it('on www is also true of the admin, where the door is not asked otherwise', async () => {
+    const { config } = await import('@/proxy'), nextConfig = {}
+    const asks = (url: string, host: string) => runsFor({ config, nextConfig, url, headers: { host } })
+    for (const path of ['/admin', '/admin/collections/pieces']) {
+      expect([asks(path, 'www.house.test'), asks(path, 'house.test')], path).toEqual([true, false])
+      expect(await visit(path, { host: 'www.house.test' })).toMatchObject({ status: 301, to: `https://house.test${path}` })
+    }
+    expect(['/shop', '/about.html', '/api/users/me', '/_next/static/x.js'].map((p) => asks(p, 'house.test'))).toEqual([true, true, false, false])
+  })
 })
 
 describe('the same site under another name', () => {
@@ -89,6 +149,10 @@ describe('the same site under another name', () => {
   it('stays out of search while the house itself lives at an address of the host, before the move', async () => {
     vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://kirthi-new.vercel.app')
     expect(await visit('/shop', { host: 'kirthi-new.vercel.app' })).toMatchObject({ opens: true, robots: 'noindex' })
+  })
+  it('stays out of search as a preview, even under a name of the house', async () => {
+    vi.stubEnv('VERCEL_ENV', 'preview')
+    expect(await visit('/shop')).toMatchObject({ opens: true, robots: 'noindex' })
   })
   it('is read behind the host’s own lock with the key the host gives it', async () => {
     vi.stubEnv('VERCEL_AUTOMATION_BYPASS_SECRET', 'key-of-the-host')

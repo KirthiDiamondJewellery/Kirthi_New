@@ -2,7 +2,7 @@ import type { MetadataRoute } from 'next'
 import { AI_AGENTS } from '@/lib/aiAgents'
 import { settings, SITE_URL } from '@/lib/cms'
 
-/** Only the live site is open. Previews and test copies are closed to every crawler. */
+/** The host's previews are closed to every crawler. A copy that runs elsewhere counts as live here, and proxy.ts keeps it out of search because its address is another one. */
 const isLive = !process.env.VERCEL_ENV || process.env.VERCEL_ENV === 'production'
 
 export default async function robots(): Promise<MetadataRoute.Robots> {

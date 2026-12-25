@@ -13,7 +13,7 @@ import { numberProblem } from '@/lib/contact'
 import { comesDown, restoredAsDraft } from '@/lib/draftSave'
 import { doubledDay, isTime, WEEK, type Opening } from '@/lib/hours'
 import { indiaDate } from '@/lib/india'
-import { normalisePath, redirectProblem } from '@/lib/redirects'
+import { redirectProblem, tidyAddress } from '@/lib/redirects'
 
 const drafts = { drafts: { autosave: { interval: 2000 }, schedulePublish: true }, maxPerDoc: 50 }
 const page = (pathFor: (slug: string) => string, opts: { consent?: boolean } = {}) => ({
@@ -307,8 +307,8 @@ export const Redirects: CollectionConfig = {
     beforeChange: [
       async ({ data, req, originalDoc, context }) => {
         const typed = { from: String(data.from ?? originalDoc?.from ?? ''), to: String(data.to ?? originalDoc?.to ?? '') }
-        data.from = normalisePath(typed.from)
-        if (data.to && !/^https?:/i.test(data.to)) data.to = normalisePath(data.to)
+        data.from = tidyAddress(typed.from)
+        if (data.to) data.to = tidyAddress(data.to)
         // Only a remark was changed: the rule itself was judged when it was made, and may be waiting for its page.
         const same = originalDoc && data.from === originalDoc.from && (data.to ?? originalDoc.to) === originalDoc.to && Boolean(data.gone ?? originalDoc.gone) === Boolean(originalDoc.gone)
         if (context?.skipChecks || same) return data

@@ -34,7 +34,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en-IN" className={`${serif.variable} ${sans.variable}`}>
       <body>
         <a className="skip" href="#content">Skip to content</a>
-        {preview ? <PreviewBar serverURL={SITE_URL} /> : null}
+        {preview ? <PreviewBar /> : null}
         <Header />
         <main id="content">{children}<BackHome /></main>
         <Footer />

@@ -2,7 +2,8 @@ import { after } from 'next/server'
 import { addDataAndFileToRequest, APIError, type CollectionConfig, type PayloadRequest } from 'payload'
 import { isOwner, ownerField, roleOf } from '@/access'
 import { mailLink, TEN_MINUTES } from '@/lib/ownerLink'
-import { beforeSignIn, knowDevice, noteUnlock, refuseAlike } from '@/lib/signIn'
+import { atThisAddress, beforeSignIn, knowDevice, noteUnlock, refuseAlike } from '@/lib/signIn'
+import { siteOrigin } from '@/lib/site'
 
 const refuse = (message: string, status = 400) => { throw new APIError(message, status, undefined, true) }
 /** Without an owner nobody could add or remove people any more. */
@@ -17,7 +18,8 @@ export const Users: CollectionConfig = {
   auth: {
     maxLoginAttempts: 5, lockTime: 15 * 60 * 1000, tokenExpiration: 60 * 60 * 8,
     // On the real site the browser sends the sign-in only over a safe connection.
-    cookies: { sameSite: 'Lax', secure: (process.env.NEXT_PUBLIC_SITE_URL || '').startsWith('https://') },
+    cookies: { sameSite: 'Lax', secure: siteOrigin().startsWith('https:') },
+    strategies: [atThisAddress],
     // The page for a forgotten password shows this time as a clock before it lets anybody ask again.
     forgotPassword: { minRequestInterval: TEN_MINUTES },
   },
@@ -28,7 +30,7 @@ export const Users: CollectionConfig = {
       await addDataAndFileToRequest(req)
       const email = String(req.data?.email ?? '')
       if (!email.trim()) refuse('Please give your e-mail address.')
-      const work = () => mailLink(req.payload, email, req.payload.config.serverURL || req.origin || '').catch((e) => req.payload.logger.error({ code: (e as { code?: string }).code }, 'A link for a new password could not be made.'))
+      const work = () => mailLink(req.payload, email, siteOrigin()).catch((e) => req.payload.logger.error({ code: (e as { code?: string }).code }, 'A link for a new password could not be made.'))
       try { after(work) } catch { void work() }
       return Response.json({ message: req.t('general:success') })
     },
