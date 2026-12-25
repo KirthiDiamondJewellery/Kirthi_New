@@ -144,8 +144,10 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
     const two = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-two-')), small = await sharp({ create: { width: 900, height: 1200, channels: 3, background: '#8a6a2c' } }).jpeg().toBuffer()
     fs.writeFileSync(two + '/heavy-one.jpg', Buffer.concat([small, Buffer.alloc(LIMITS.photograph * MB)])); fs.writeFileSync(two + '/light-one.jpg', small)
     await page.goto(base + '/admin/collections/media')
-    await page.getByRole('button', { name: /bulk upload/i }).click()
-    await page.locator('dialog input[type="file"]').first().setInputFiles([two + '/heavy-one.jpg', two + '/light-one.jpg'])
+    // On a busy machine the button is there a while before the script that answers it.
+    const button = page.getByRole('button', { name: /bulk upload/i }), chosen = page.locator('dialog input[type="file"]').first()
+    await until(async () => { await button.click({ timeout: 2000 }).catch(() => {}); return chosen.waitFor({ state: 'attached', timeout: 2000 }).then(() => true, () => false) }, 40000, 100)
+    await chosen.setInputFiles([two + '/heavy-one.jpg', two + '/light-one.jpg'])
     await page.locator('dialog').getByText('heavy-one').first().waitFor()
     await page.locator('dialog').getByRole('button', { name: /^(save|upload)/i }).last().click()
     const heard = new Set<string>()
