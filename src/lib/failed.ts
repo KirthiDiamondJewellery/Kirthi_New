@@ -35,14 +35,18 @@ function reason(error: unknown): [string, string] | null {
   return /Vercel Blob/.test(words) ? ['the storage for photographs and papers does not answer', later] : null
 }
 
+/** What Payload answers in place of an error whose words are not meant for the reader. */
+const UNSAID = 'Something went wrong.'
 /**
  * When the site itself has failed, staff hear what does not work and what to do, and the owner finds the fault on the
  * first screen. Where the database did not answer who is signed in, Payload would say that they are not allowed to do this.
+ * A list that knows its own faults is asked before: the library of photographs says what became of an upload.
  */
 export const sayWhatFailed: AfterErrorHook = ({ error, req, result }) => {
   const { status = 500, isPublic } = error as Broken
   const unknown = [401, 403].includes(status) ? req.context.unanswered : undefined
-  if (!unknown && status < 500) return
+  const said = (result as { errors?: { message?: string }[] } | undefined)?.errors?.[0]?.message
+  if (!unknown && (status < 500 || (!isPublic && said !== UNSAID))) return
   if (unreadable(error)) return { status: 400, response: { ...result, errors: [{ message: 'Something in this cannot be read, so nothing was saved. If you pasted a text, please type it instead.' }] } }
   note(req, unknown ?? error)
   // Whoever threw it with words for the reader has said it already.
