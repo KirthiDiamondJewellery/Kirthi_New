@@ -1,12 +1,10 @@
+import { indiaDate, indiaHour } from './india'
+
 /** The day's gold rate for Kerala, read from the page the owner named, and the guard that decides whether to use it. */
 export const GOLD_RATE_SOURCE = 'https://www.keralagold.com/kerala-gold-rate-per-gram.htm'
 export type Rates = { rate24: number; rate22: number; rate18: number }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-/** The clock in India, whatever clock the server keeps. */
-const inIndia = (now: Date) => new Date(now.getTime() + 5.5 * 3600_000)
-export const indiaDate = (now: Date) => inIndia(now).toISOString().slice(0, 10)
-export const indiaHour = (now: Date) => inIndia(now).getUTCHours()
 
 /** No gram of 22-carat gold costs less or more than this: outside it a page was misread, or a finger slipped. */
 export const plausible = (rate: number) => rate >= 2000 && rate <= 100000

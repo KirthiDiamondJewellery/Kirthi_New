@@ -1,13 +1,36 @@
-import type { CollectionConfig } from 'payload'
+import type { CollectionBeforeChangeHook, CollectionConfig } from 'payload'
 import { APIError } from 'payload'
-import { fileOrStaff, isEditorOrOwner, isStaff, ownerField, papersFor, roleOf, staffField } from '@/access'
-import { uploadLimit } from '@/hooks/uploadLimit'
+import { editorField, fileOrStaff, isEditorOrOwner, isStaff, ownerField, papersFor, roleOf, staffField } from '@/access'
 import { DEFAULT_BANNED, scanDocument } from '@/lib/bannedVocabulary'
-import { provenanceProblems } from '@/lib/mediaRules'
-import { mediaUsage } from '@/lib/mediaUsage'
+import { detailProblems, provenanceProblems } from '@/lib/mediaRules'
+import { mediaUsage, paperUsage, restingOn, type Usage } from '@/lib/mediaUsage'
+import { forgetDeleted, forgetHidden } from '@/lib/pictures'
+import { folder, forgetUpload, keepOnlyOurs, MEDIA_TYPES, PAPER_TYPES, uploadRules } from '@/lib/storage'
 
 const isAi = (_: unknown, s: { provenance?: string }) => s?.provenance === 'ai-extended'
 const isOriginal = (_: unknown, s: { provenance?: string }) => s?.provenance === 'original'
+
+const idOf = (v: unknown) => (v && typeof v === 'object' ? String((v as { id?: unknown }).id ?? '') : String(v ?? ''))
+const titles = (used: Usage[]) => used.slice(0, 5).map((u) => u.title).join(', ') + (used.length > 5 ? ` and ${used.length - 5} more` : '')
+
+/**
+ * The owner approves one picture, made in one way from one original. When any of that changes, the approval was for
+ * something else and falls. Who approved and when is written here, from the account that is signed in.
+ */
+const approval: CollectionBeforeChangeHook = async ({ data, originalDoc: before, req, operation }) => {
+  const now = { ...(before ?? {}), ...data }
+  const newFile = operation === 'update' && (Boolean(req.file) || ['filename', 'filesize', 'width', 'height'].some((k) => (now[k] ?? null) !== (before?.[k] ?? null)))
+  if (newFile && before?.id) {
+    const from = (await restingOn(req.payload, before.id)).filter((r) => r.as === 'original')
+    if (from.length) throw new APIError(`This is the original of “${from[0].filename}”, so its file stays as it is. Upload the new photograph as an item of its own.`, 400, undefined, true)
+  }
+  if (now.provenance !== 'ai-extended') return { ...data, approved: false, approvedBy: null, approvedOn: null }
+  const other = operation === 'update' && (newFile || idOf(now.sourceOriginal) !== idOf(before?.sourceOriginal) || ['provenance', 'aiTool', 'aiNote'].some((k) => (now[k] || '') !== (before?.[k] || '')))
+  const given = data.approved === true && before?.approved !== true
+  if (given) return { ...data, approvedBy: req.user ? (req.user as { name?: string | null }).name || (req.user as { email?: string }).email : null, approvedOn: new Date().toISOString() }
+  const stands = now.approved === true && !other
+  return { ...data, approved: stands, approvedBy: stands ? before?.approvedBy : null, approvedOn: stands ? before?.approvedOn : null }
+}
 
 export const Media: CollectionConfig = {
   slug: 'media',
@@ -28,7 +51,10 @@ export const Media: CollectionConfig = {
     },
   ],
   upload: {
-    mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/tiff', 'video/mp4', 'video/quicktime', 'video/webm'],
+    mimeTypes: MEDIA_TYPES,
+    staticDir: folder('media'),
+    // Pictures come from the house, never from an address on the internet.
+    pasteURL: false,
     focalPoint: true,
     adminThumbnail: 'thumb',
     resizeOptions: { width: 2880, height: 2880, fit: 'inside', withoutEnlargement: true },
@@ -36,36 +62,42 @@ export const Media: CollectionConfig = {
     imageSizes: [
       // Only two small sizes are made at upload. Every width a page needs is made on first request, in AVIF or WebP
       // as the browser prefers, and kept. That keeps an upload to a second or two instead of half a minute.
-      { name: 'thumb', width: 320, formatOptions: { format: 'webp', options: { quality: 70 } } },
-      { name: 'blur', width: 24, formatOptions: { format: 'webp', options: { quality: 30 } } },
+      // Both show the whole picture ("inside"): cut to a shape, an upright photograph from a phone would lose its top and bottom.
+      { name: 'thumb', width: 320, fit: 'inside', formatOptions: { format: 'webp', options: { quality: 70 } } },
+      { name: 'blur', width: 24, fit: 'inside', formatOptions: { format: 'webp', options: { quality: 30 } } },
     ],
   },
   hooks: {
-    beforeOperation: [uploadLimit((type) => (type.startsWith('video/') ? 'film' : 'photograph'))],
+    beforeOperation: [uploadRules('media')],
+    afterOperation: [keepOnlyOurs],
+    afterError: [forgetUpload],
     beforeChange: [
+      approval,
       async ({ data, originalDoc, req, operation }) => {
         const merged = { ...(originalDoc ?? {}), ...data }
-        const problems = provenanceProblems(merged)
-        data.readyToPublish = problems.length === 0
+        const missing = detailProblems(merged)
+        data.readyToPublish = provenanceProblems(merged).length === 0
         let banned = DEFAULT_BANNED
         try { const g = await req.payload.findGlobal({ slug: 'banned-vocabulary', req, overrideAccess: true }); const terms = (g.terms ?? []).map((t) => t.term).filter(Boolean); if (terms.length) banned = terms } catch { /* keep the defaults */ }
         const words = scanDocument({ alt: merged.alt, title: merged.title, caption: merged.caption, credit: merged.credit }, banned)
         if (words.length) throw new APIError(`The house does not use “${words[0].term}” (found in ${words[0].path}).`, 400, undefined, true)
-        if (operation === 'update' && originalDoc?.readyToPublish && !data.readyToPublish) {
+        const contributor = roleOf(req) === 'contributor'
+        if (operation === 'update' && originalDoc && (contributor || (missing.length && !detailProblems(originalDoc).length))) {
           const used = (await mediaUsage(req.payload, originalDoc.id)).filter((u) => u.published)
-          if (used.length) throw new APIError(`This is shown on the site (${used.slice(0, 5).map((u) => u.title).join(', ')}), so it must stay complete. ${problems.join(' ')}`, 400, { used }, true)
-        }
-        if (operation === 'update' && roleOf(req) === 'contributor' && originalDoc?.readyToPublish) {
-          const used = (await mediaUsage(req.payload, originalDoc.id)).filter((u) => u.published)
-          if (used.length) throw new APIError('This is shown on the site. An editor or the owner changes it.', 403, undefined, true)
+          if (used.length && contributor) throw new APIError('This is shown on the site. An editor or the owner changes it.', 403, undefined, true)
+          if (used.length) throw new APIError(`This is shown on the site (${titles(used)}), so it must stay complete. ${missing.join(' ')}${merged.provenance === 'ai-extended' && !merged.approved ? ' Upload a new version as an item of its own, have it approved, and then exchange it on the page.' : ''}`, 400, { used }, true)
         }
         return data
       },
     ],
+    afterChange: [forgetHidden],
+    afterDelete: [forgetDeleted],
     beforeDelete: [
       async ({ id, req }) => {
-        const derived = await req.payload.count({ collection: 'media', where: { sourceOriginal: { equals: id } }, req, overrideAccess: true })
-        if (derived.totalDocs > 0) throw new APIError('This original has items made from it. Delete those first, or keep the original.', 400, undefined, true)
+        const resting = await restingOn(req.payload, id)
+        const made = resting.filter((r) => r.as === 'original'), film = resting.find((r) => r.as === 'poster')
+        if (made.length) throw new APIError(`This original has items made from it (${made.map((r) => r.filename).join(', ')}). Delete those first, or keep the original.`, 400, undefined, true)
+        if (film) throw new APIError(`This is the poster frame of the film “${film.filename}”. Choose another frame there first.`, 400, undefined, true)
         const used = await mediaUsage(req.payload, id)
         if (used.length) throw new APIError(`This is in use and cannot be deleted. Remove it first from: ${used.slice(0, 8).map((u) => `${u.title} (${u.area})`).join(', ')}${used.length > 8 ? ` and ${used.length - 8} more` : ''}.`, 400, { used }, true)
       },
@@ -84,11 +116,13 @@ export const Media: CollectionConfig = {
     { name: 'sourceOriginal', label: 'The original it was made from', type: 'upload', relationTo: 'media', admin: { condition: isAi }, filterOptions: { provenance: { equals: 'original' } } },
     { type: 'row', admin: { condition: isAi }, fields: [{ name: 'aiTool', label: 'Tool used', type: 'text' }, { name: 'aiNote', label: 'What was done', type: 'textarea', access: { read: staffField } }] },
     { type: 'row', admin: { condition: isAi }, fields: [
-      { name: 'approvedBy', label: 'Approved by (owner)', type: 'text', access: { create: ownerField, update: ownerField } },
-      { name: 'approvedOn', label: 'Approved on', type: 'date', access: { create: ownerField, update: ownerField } },
+      { name: 'approved', label: 'Approved by the owner', type: 'checkbox', access: { create: ownerField, update: ownerField }, admin: { description: 'Tick this only after comparing it with the original: the piece and the people in it are unchanged. The approval falls when the file, the original, the tool or the note is changed.' } },
+      { name: 'approvedBy', label: 'Approved by', type: 'text', admin: { readOnly: true } },
+      { name: 'approvedOn', label: 'Approved on', type: 'date', admin: { readOnly: true } },
     ] },
     { name: 'readyToPublish', label: 'Ready to appear on the site', type: 'checkbox', admin: { readOnly: true, position: 'sidebar' } },
-    { name: 'poster', label: 'Poster frame (film only)', type: 'upload', relationTo: 'media', admin: { description: 'A real frame from the film.', condition: (d) => String(d?.mimeType ?? '').startsWith('video/') } },
+    { name: 'withheld', label: 'Take it off the site', type: 'checkbox', access: { create: editorField, update: editorField }, admin: { position: 'sidebar', description: 'At once and everywhere, whatever pages use it. For example when somebody no longer wants to be shown.' } },
+    { name: 'poster', label: 'Poster frame (film only)', type: 'upload', relationTo: 'media', filterOptions: { mimeType: { contains: 'image/' } }, admin: { description: 'A real frame from the film, with its own alt text and provenance.', condition: (d) => String(d?.mimeType ?? '').startsWith('video/') } },
     { name: 'captions', label: 'Captions file text (film only)', type: 'textarea', admin: { condition: (d) => String(d?.mimeType ?? '').startsWith('video/') } },
     { type: 'collapsible', label: 'Details', admin: { initCollapsed: true }, fields: [
       { name: 'title', type: 'text' }, { name: 'caption', type: 'text' }, { name: 'credit', type: 'text' },
@@ -96,7 +130,7 @@ export const Media: CollectionConfig = {
       { name: 'piecesShown', type: 'relationship', relationTo: 'pieces', hasMany: true },
       { name: 'album', type: 'text', index: true, admin: { description: 'A folder name, to keep a large library tidy.' } },
       { name: 'tags', type: 'text', hasMany: true },
-      { type: 'row', fields: [{ name: 'usageRights', type: 'text', access: { read: staffField } }, { name: 'rightsExpire', type: 'date', access: { read: staffField } }] },
+      { type: 'row', fields: [{ name: 'usageRights', type: 'text', access: { read: staffField } }, { name: 'rightsExpire', label: 'Last day it may be used', type: 'date', access: { read: staffField }, admin: { description: 'After this day it disappears from the site by itself.' } }] },
     ] },
   ],
 }
@@ -108,14 +142,20 @@ export const Documents: CollectionConfig = {
   admin: { useAsTitle: 'filename', group: 'Library', defaultColumns: ['filename', 'title', 'kind', 'createdAt'], description: 'Consent forms and certificate files. Visitors never see them. Contributors see and add certificates only.' },
   access: { read: papersFor, create: isStaff, update: papersFor, delete: isEditorOrOwner },
   hooks: {
-    beforeOperation: [uploadLimit(() => 'paper')],
+    beforeOperation: [uploadRules('papers')],
+    afterError: [forgetUpload],
     beforeValidate: [({ data, req }) => {
       if (roleOf(req) === 'contributor' && data?.kind !== 'Certificate') throw new APIError('Contributors can add certificates: choose “Certificate” as the kind. Consent forms are added by an editor or the owner.', 403, undefined, true)
       return data
     }],
+    beforeDelete: [async ({ id, req }) => {
+      const used = await paperUsage(req.payload, id)
+      if (used.length) throw new APIError(`This paper belongs to ${titles(used)}, so it is kept as long as that is there. Delete that first, or choose another paper in it.`, 400, { used }, true)
+    }],
   },
   upload: {
-    mimeTypes: ['application/pdf', 'image/jpeg', 'image/png'],
+    mimeTypes: PAPER_TYPES,
+    staticDir: folder('documents'), pasteURL: false,
     // Nothing on the way to the reader, and no browser on a shared computer, may keep a copy.
     modifyResponseHeaders: ({ headers }) => { headers.set('Cache-Control', 'private, no-store'); return headers },
   },

@@ -9,6 +9,8 @@
 import 'dotenv/config'
 import { execSync } from 'node:child_process'
 import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import pg from 'pg'
 import { addressChecks } from './addresses'
 import { adminJourneys } from './admin'
@@ -17,6 +19,7 @@ import { plantedFaults } from './planted'
 import { outageCheck } from './outage'
 import { writeReport } from './report'
 import { siteChecks } from './site'
+import { storageStandIn } from '../../tests/storageStandIn'
 import { templateChecks } from './templates'
 
 const args = process.argv.slice(2)
@@ -34,8 +37,11 @@ const dbUrl = adminDb.replace(/\/[^/]*$/, '/' + dbName)
 const local = `http://localhost:${PORT}`
 const env = { DATABASE_URL: dbUrl, TEST_DATABASE_URL: dbUrl, PAYLOAD_SECRET: 'verify-' + dbName, NEXT_PUBLIC_SITE_URL: local, INTERNAL_ORIGIN: local, NODE_ENV: 'production',
   // Whatever this machine has: a check never writes to the real storage, sends a real mail or tells Bing of a test page.
-  BLOB_READ_WRITE_TOKEN: '', SMTP_HOST: '', SMTP_PASS: '', INDEXNOW_KEY: '', CRON_SECRET: '' }
-/** The build gets a value for every secret, as on the host, so that one that reaches a browser can be found. The server runs without storage and mail. */
+  // The site that is looked at in the browser gets a stand-in for the storage, see "store".
+  BLOB_READ_WRITE_TOKEN: '', SMTP_HOST: '', SMTP_PASS: '', INDEXNOW_KEY: '', CRON_SECRET: '',
+  // The pictures made for the run lie in a folder of their own, and go with it.
+  FILES_DIR: path.join(os.tmpdir(), dbName) }
+/** The build gets a value for every secret, as on the host, so that one that reaches a browser can be found. The server runs without mail. */
 const secrets = { PAYLOAD_SECRET: env.PAYLOAD_SECRET, DATABASE_URL: dbUrl, BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_verifymarker_0123456789abcdef', SMTP_PASS: 'verify-marker-of-the-mail-password', CRON_SECRET: 'verify-marker-of-the-timed-calls' }
 const admin = { email: 'verify@test.invalid', password: 'verify-' + Math.random().toString(36).slice(2) + 'A1' }
 
@@ -47,7 +53,9 @@ async function ask(connectionString: string, statement: string) {
 const sql = async (statement: string) => { await ask(adminDb, statement) }
 
 let server: Awaited<ReturnType<typeof startServer>> | null = null
-const cleanUp = async () => { server?.stop(); if (!remote) await sql(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`).catch(() => {}) }
+/** Stands in for the host's storage, so that photographs, films and papers go the way they will go on the host. */
+let store: Awaited<ReturnType<typeof storageStandIn>> | null = null
+const cleanUp = async () => { server?.stop(); await store?.close(); fs.rmSync(env.FILES_DIR, { recursive: true, force: true }); if (!remote) await sql(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`).catch(() => {}) }
 // Stopped by hand or by GitHub's own limit: nothing is left running, and the report keeps what was found.
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => { void cleanUp().then(() => process.exit(130)) })
 
@@ -114,6 +122,8 @@ async function main() {
         await ask(dbUrl, `UPDATE payload_migrations SET name = replace(name, ' (put aside)', '')`)
         const cured = deploy('production'); if (!cured.ok) fail('After a deployment that failed, the next one is refused: ' + tail(cured.out, 6))
         note('Rehearsed: missing settings, an empty database, a second deployment, a preview with the live address, tables that cannot be made. Each stopped before it changed anything, and the next right one went through.')
+        store = await storageStandIn(PORT + 1)
+        Object.assign(env, store.env, { BLOB_READ_WRITE_TOKEN: secrets.BLOB_READ_WRITE_TOKEN })
         const b = run('pnpm', ['run', 'build'], { ...env, ...secrets }); if (!b.ok) return fail(tail(b.out, 40))
         note(tail(b.out, 22))
       })
@@ -137,7 +147,7 @@ async function main() {
     if (!remote) await plantedFaults(base, local, secrets)
     if (!remote) await templateChecks(base, admin)
     await addressChecks(base, remote ? undefined : admin, env)
-    if (!remote) await adminJourneys(base, admin, 'verify-report/screens')
+    if (!remote) await adminJourneys(base, admin, 'verify-report/screens', store?.files)
     if (!remote) await outageCheck(base, dbName, sql, env)
 
     for (const [id, title, why] of [

@@ -1,0 +1,15 @@
+import { HeadingFeature, lexicalEditor, LinkFeature, UploadFeature } from '@payloadcms/richtext-lexical'
+import { PREFIX } from '@/lib/addresses'
+
+/**
+ * What staff can do with running text. Headings start at the second level, because the page has its title. A text links
+ * to entries that have a page of their own, shows pictures of the media library, and can never hold a paper.
+ */
+export const editor = lexicalEditor({
+  features: ({ defaultFeatures }) => [
+    ...defaultFeatures.filter((f) => !['heading', 'link', 'upload', 'relationship', 'checklist', 'inlineCode'].includes(f.key)),
+    HeadingFeature({ enabledHeadingSizes: ['h2', 'h3'] }),
+    LinkFeature({ enabledCollections: Object.keys(PREFIX) as (keyof typeof PREFIX)[] }),
+    UploadFeature({ enabledCollections: ['media'] }),
+  ],
+})

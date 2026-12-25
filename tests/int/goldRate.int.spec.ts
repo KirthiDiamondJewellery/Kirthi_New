@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import { getPayload, type Payload } from 'payload'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import config from '@/payload.config'
-import { indiaDate } from '@/lib/goldRate'
+import { indiaDate } from '@/lib/india'
 import { PRICED } from '@/hooks/revalidate'
 import { refreshGoldRate } from '@/lib/refreshGoldRate'
 

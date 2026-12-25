@@ -1,4 +1,4 @@
-import { APIError, type CollectionAfterChangeHook, type CollectionAfterDeleteHook, type GlobalAfterChangeHook } from 'payload'
+import { APIError, type CollectionAfterChangeHook, type CollectionAfterDeleteHook, type GlobalAfterChangeHook, isolateObjectProperty } from 'payload'
 import { wasLive } from '@/lib/live'
 
 // The log is never erased, so it holds no customer's name: an enquiry is known by its number.
@@ -9,8 +9,12 @@ const titleOf = (doc: Record<string, unknown>, area?: string) => (area === 'enqu
  * be passed over in silence: somebody would be told that their work is saved, or a visitor that their request has arrived.
  */
 async function write(req: Parameters<CollectionAfterChangeHook>[0]['req'], entry: Record<string, unknown>) {
+  // The same step in the database, but its own notes: when a write ends, Payload clears away the file that is noted in the
+  // request, and an uploaded photograph would be gone before the storage has it.
+  const own = isolateObjectProperty(req, 'context')
+  own.context = {}
   try {
-    await req.payload.create({ collection: 'audit-log', data: { ...entry, user: req.user?.id ?? null, userEmail: req.user?.email ?? 'system', at: new Date().toISOString() } as never, req, overrideAccess: true })
+    await req.payload.create({ collection: 'audit-log', data: { ...entry, user: req.user?.id ?? null, userEmail: req.user?.email ?? 'system', at: new Date().toISOString() } as never, req: own, overrideAccess: true })
   } catch (e) {
     req.payload.logger.error({ code: (e as { cause?: { code?: string } }).cause?.code, area: entry.area }, 'The audit log could not be written, so the change was not made.')
     throw new APIError('Nothing was saved, because this change could not be written into the log. Please try again.', 500, undefined, true)
@@ -18,10 +22,10 @@ async function write(req: Parameters<CollectionAfterChangeHook>[0]['req'], entry
 }
 
 export const auditChange: CollectionAfterChangeHook = async ({ doc, operation, collection, req, context }) => {
-  // Autosaves are not decisions, nor is what the site notes down for itself; only deliberate saves are recorded.
-  if (collection.slug === 'audit-log' || req.query?.autosave === 'true' || context.ownNote) return doc
+  // Autosaves are not decisions, nor is what the site or its storage notes down for itself; only deliberate saves are recorded.
+  if (collection.slug === 'audit-log' || req.query?.autosave === 'true' || context.ownNote || context.skipCloudStorage) return doc
   const takenDown = operation === 'update' && doc._status === 'draft' && req.query?.draft !== 'true' && wasLive(req, collection.slug, doc.id)
-  const action = operation === 'create' ? 'created' : doc._status === 'published' ? 'published' : takenDown ? 'unpublished' : 'updated'
+  const action = operation === 'create' ? 'created' : context.isRestoringVersion ? 'restored' : doc._status === 'published' ? 'published' : takenDown ? 'unpublished' : 'updated'
   await write(req, { action, area: collection.slug, document: String(doc.id), title: titleOf(doc, collection.slug) })
   return doc
 }
@@ -33,13 +37,13 @@ export const auditDelete: CollectionAfterDeleteHook = async ({ doc, collection, 
 const RATE = { rate22: '22kt', rate18: '18kt', automatic: 'automatic reading', own18: 'own 18kt figure', keepDays: 'days a rate may be used', warnTo: 'address for warnings' }
 const said = (v: unknown) => (typeof v === 'number' ? v.toLocaleString('en-IN') : v === true ? 'on' : v ? String(v) : typeof v === 'boolean' ? 'off' : 'nothing')
 
-export const auditGlobal: GlobalAfterChangeHook = async ({ doc, previousDoc, global, req }) => {
+export const auditGlobal: GlobalAfterChangeHook = async ({ doc, previousDoc, global, req, context }) => {
   let title = String(global.label ?? global.slug)
   if (global.slug === 'gold-rate') {
     const changes = Object.entries(RATE).filter(([k]) => (doc[k] || null) !== (previousDoc?.[k] || null)).map(([k, name]) => `${name} ${said(previousDoc?.[k])} to ${said(doc[k])}`)
     if (!changes.length) return doc
     title = `${title}: ${changes.join(', ')}`
   }
-  await write(req, { action: 'updated', area: global.slug, document: global.slug, title })
+  await write(req, { action: context.isRestoringVersion ? 'restored' : 'updated', area: global.slug, document: global.slug, title })
   return doc
 }

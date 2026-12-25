@@ -1,10 +1,10 @@
-import { RichText } from '@payloadcms/richtext-lexical/react'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Blocks, PieceTile } from '@/components/Blocks'
 import { JsonLd } from '@/components/JsonLd'
 import { asMedia, Media } from '@/components/Media'
+import { hasText, Rich } from '@/components/Rich'
 import { bySlug, facts, goldRate, siteInfo } from '@/lib/cms'
 import { ratesToday } from '@/lib/goldRate'
 import { inr, priceOf } from '@/lib/pricing'
@@ -17,7 +17,6 @@ export const generateStaticParams = async () => []
 
 type Props = { params: Promise<{ slug: string }> }
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const filled = (v: any) => Boolean(v?.root?.children?.some((c: any) => c.children?.length))
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
@@ -99,7 +98,7 @@ export default async function PiecePage({ params }: Props) {
             <a className="btn primary" href="/contact" data-open="enquire" data-context="piece">{piece.availability === 'sold' ? 'Ask for one like it' : buyable ? 'Buy or enquire' : 'Enquire about this piece'}</a>
           </p>
           {buyable && f.orderTerms ? <p className="note" style={{ marginTop: 10 }}>{f.orderTerms}</p> : null}
-          {filled(piece.description) ? <div className="richtext" style={{ marginTop: 22 }}><RichText data={piece.description as any} /></div> : null}
+          <Rich data={piece.description} style={{ marginTop: 22 }} />
         </section>
       </div>
 
@@ -141,7 +140,7 @@ export default async function PiecePage({ params }: Props) {
         </section>
       ) : null}
 
-      {filled(piece.designStory) ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">The design</h2><div className="richtext"><RichText data={piece.designStory as any} /></div></section> : null}
+      {hasText(piece.designStory) ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">The design</h2><Rich data={piece.designStory} /></section> : null}
 
       <Blocks blocks={piece.layout} />
 

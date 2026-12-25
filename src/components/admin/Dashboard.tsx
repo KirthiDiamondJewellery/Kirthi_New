@@ -3,6 +3,8 @@ import type { CollectionSlug, Payload } from 'payload'
 import { addressesNow } from '@/lib/addresses'
 import { notTold } from '@/lib/enquiry'
 import { warningAbout } from '@/lib/goldRate'
+import { dayBegins } from '@/lib/india'
+import { detailProblems, rightsEnded } from '@/lib/mediaRules'
 import { isFile, normalisePath } from '@/lib/redirects'
 
 const when = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
@@ -13,12 +15,14 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
   // Customers' names and numbers are for those who answer them.
   const answers = user?.role === 'owner' || user?.role === 'editor'
   const fresh = { status: { equals: 'new' } } as const
-  const [rate, enquiries, unsure, unsent, media, verification] = await Promise.all([
+  const [rate, enquiries, unsure, unsent, media, rights, verification] = await Promise.all([
     payload.findGlobal({ slug: 'gold-rate', depth: 0 }),
     answers ? payload.find({ collection: 'enquiries', where: { and: [fresh, { doubt: { exists: false } }] }, sort: '-createdAt', limit: 5, depth: 0 }) : null,
     answers ? payload.count({ collection: 'enquiries', where: { and: [fresh, { doubt: { exists: true } }] } }) : null,
     answers ? payload.count({ collection: 'enquiries', where: { and: [fresh, notTold()] } }) : null,
-    payload.find({ collection: 'media', where: { readyToPublish: { not_equals: true } }, sort: '-createdAt', limit: 5, depth: 0 }),
+    // What was taken off the site on purpose is not waiting for anybody.
+    payload.find({ collection: 'media', where: { and: [{ readyToPublish: { not_equals: true } }, { withheld: { not_equals: true } }] }, sort: '-createdAt', limit: 5, depth: 0 }),
+    payload.find({ collection: 'media', where: { and: [{ rightsExpire: { less_than: dayBegins(new Date(), 31) } }, { withheld: { not_equals: true } }] }, sort: 'rightsExpire', limit: 5, depth: 0 }),
     payload.findGlobal({ slug: 'verification', depth: 0 }),
   ])
   const drafts = (await Promise.all(DRAFTABLE.map(async ([slug, label, title]) =>
@@ -72,9 +76,14 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
         </section> : null}
         <section className="kd-card">
           <h3>Media that cannot be shown yet <b>{media.totalDocs}</b></h3>
-          {media.docs.length ? <ul>{media.docs.map((m) => <li key={m.id}><Link href={`/admin/collections/media/${m.id}`}>{m.filename}<span>{m.alt ? 'Provenance' : 'Alt text'} missing</span></Link></li>)}</ul> : <p>Every image and film has alt text and complete provenance.</p>}
+          {media.docs.length ? <ul>{media.docs.map((m) => <li key={m.id}><Link href={`/admin/collections/media/${m.id}`}>{m.filename}<span>{(detailProblems(m)[0] ?? 'Open it and save it once.').replace(/\.$/, '')}</span></Link></li>)}</ul> : <p>Every image and film has alt text and complete provenance.</p>}
           <p>An item appears on the site once it has alt text and its provenance is complete.</p>
         </section>
+        {rights.totalDocs ? <section className="kd-card">
+          <h3>Pictures with a last day <b>{rights.totalDocs}</b></h3>
+          <ul>{rights.docs.map((m) => <li key={m.id}><Link href={`/admin/collections/media/${m.id}`}>{m.filename}<span>{rightsEnded(m) ? 'ended' : 'until'} {when(m.rightsExpire!)}</span></Link></li>)}</ul>
+          <p>After that day a picture is gone from every page by itself. Renew the right and enter the new date, or choose another picture.</p>
+        </section> : null}
         {resting.length ? <section className="kd-card">
           <h3>Old addresses that lead nowhere yet <b>{resting.length}</b></h3>
           <ul>{resting.slice(0, 6).map((r) => <li key={r.id}><Link href={`/admin/collections/redirects/${r.id}`}>{r.from}<span>{r.to} is not published</span></Link></li>)}</ul>

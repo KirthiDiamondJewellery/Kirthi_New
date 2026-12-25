@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { provenanceProblems } from '@/lib/mediaRules'
+import { mayBeShown, provenanceProblems } from '@/lib/mediaRules'
 
 const original = { alt: 'A ring on a bench', provenance: 'original', source: 'Studio name', takenOn: '2026-01-10' }
 
@@ -25,9 +25,21 @@ describe('provenanceProblems', () => {
     expect(
       provenanceProblems({
         alt: 'x', provenance: 'ai-extended', sourceOriginal: 12, aiTool: 'Tool', aiNote: 'Extended the background',
-        approvedBy: 'Shekar', approvedOn: '2026-02-01',
+        approved: true, approvedBy: 'The owner', approvedOn: '2026-02-01',
       }),
     ).toEqual([]))
+  it('does not take a name for an approval', () =>
+    expect(provenanceProblems({ alt: 'x', provenance: 'ai-extended', sourceOriginal: 12, aiTool: 'Tool', aiNote: 'Longer', approvedBy: 'Somebody', approvedOn: '2026-02-01' })).toEqual(['The owner’s approval is not recorded.']))
   it('requires a poster frame on film', () =>
     expect(provenanceProblems({ ...original, mimeType: 'video/mp4' })).toContain('Film needs a poster frame.'))
+  it('holds back what was taken off the site, and what may no longer be used', () => {
+    const at = (iso: string) => new Date(iso)
+    const until = { ...original, readyToPublish: true, rightsExpire: '2026-03-01T12:00:00.000Z' }
+    // The last day counts, in India: there it is over at half past six in the evening by world time.
+    expect(provenanceProblems(until, at('2026-03-01T18:29:00Z'))).toEqual([])
+    expect(provenanceProblems(until, at('2026-03-01T18:31:00Z'))).toEqual(['The right to use it ended on 1 March 2026.'])
+    expect([mayBeShown(until, at('2026-03-01T18:29:00Z')), mayBeShown(until, at('2026-03-01T18:31:00Z'))]).toEqual([true, false])
+    expect(provenanceProblems({ ...original, withheld: true })).toEqual(['It was taken off the site on purpose.'])
+    expect([mayBeShown({ ...original, readyToPublish: true, withheld: true }), mayBeShown({ ...original, readyToPublish: false }), mayBeShown(original)]).toEqual([false, false, false])
+  })
 })

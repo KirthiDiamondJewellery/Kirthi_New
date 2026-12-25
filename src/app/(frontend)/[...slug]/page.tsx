@@ -1,9 +1,9 @@
-import { RichText } from '@payloadcms/richtext-lexical/react'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { Blocks } from '@/components/Blocks'
 import { JsonLd } from '@/components/JsonLd'
 import { asMedia, Figure, isFilm, Media } from '@/components/Media'
+import { Rich } from '@/components/Rich'
 import { bySlug, siteInfo } from '@/lib/cms'
 import { pageMeta } from '@/lib/meta'
 import type { Boutique, Page, Policy } from '@/payload-types'
@@ -78,7 +78,7 @@ function PolicyView({ policy, site, path }: { policy: Policy; site: Awaited<Retu
       </div></section>
       <section className="wrap prose" style={{ paddingTop: 0 }}>
         {policy.summary ? <p className="answer">{policy.summary}</p> : null}
-        <div className="richtext"><RichText data={policy.body as any} /></div>
+        <Rich data={policy.body} />
       </section>
       <JsonLd data={breadcrumbList(site, [{ name: 'Home', path: '/' }, { name: policy.title, path }])} />
     </article>

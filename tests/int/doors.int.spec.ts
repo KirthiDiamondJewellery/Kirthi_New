@@ -137,9 +137,9 @@ describe('what may be uploaded', () => {
     expect((await payload.count({ collection: 'media', where: { filename: { contains: 'drawing' } } })).totalDocs).toBe(0)
   })
   it('has a size limit, said in plain words', async () => {
-    const big = { data: Buffer.from(await sharp({ create: { width: 40, height: 50, channels: 3, background: '#8a6a2c' } }).jpeg().toBuffer()), mimetype: 'image/jpeg', name: 'big.jpg', size: 41 * 1024 * 1024 }
-    await expect(payload.create({ collection: 'media', data: { alt: 'x' }, file: big })).rejects.toThrow(/41 MB.*40 MB/)
-    await expect(payload.create({ collection: 'media', data: { alt: 'x' }, file: { ...big, mimetype: 'video/mp4', name: 'big.mp4', size: 501 * 1024 * 1024 } })).rejects.toThrow(/500 MB/)
+    const big = { data: Buffer.from(await sharp({ create: { width: 40, height: 50, channels: 3, background: '#8a6a2c' } }).jpeg().toBuffer()), mimetype: 'image/jpeg', name: 'big.jpg', size: 61 * 1024 * 1024 }
+    await expect(payload.create({ collection: 'media', data: { alt: 'x' }, file: big })).rejects.toThrow(/61 MB.*60 MB/)
+    await expect(payload.create({ collection: 'media', data: { alt: 'x' }, file: { ...big, mimetype: 'video/mp4', name: 'big.mp4', size: 201 * 1024 * 1024 } })).rejects.toThrow(/200 MB/)
     await expect(payload.create({ collection: 'documents', data: { kind: 'Other' }, file: { ...big, size: 16 * 1024 * 1024 } })).rejects.toThrow(/15 MB/)
   })
 })

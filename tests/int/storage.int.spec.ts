@@ -1,0 +1,180 @@
+import { put } from '@vercel/blob/client'
+import { readFileSync } from 'fs'
+import { getPayload, handleEndpoints, type Payload, type SanitizedConfig } from 'payload'
+import sharp from 'sharp'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { permissionIn, storageStandIn } from '../storageStandIn'
+
+/** An upload with storage switched on, step by step as the browser in the admin does it. */
+let payload: Payload, config: Promise<SanitizedConfig>, store: Awaited<ReturnType<typeof storageStandIn>>
+let editor: Record<string, string>, contributor: Record<string, string>
+const PASSWORD = 'a long enough pass phrase', MB = 1024 * 1024
+const call = async (path: string, init: RequestInit = {}) => handleEndpoints({ config, request: new Request(`http://localhost${path}`, init) })
+const post = (path: string, body: unknown, headers: Record<string, string> = {}) => call(path, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) })
+const photograph = (w = 900, h = 1100, tone = 120) => sharp({ create: { width: w, height: h, channels: 3, background: { r: tone, g: 90, b: 60 } } }).jpeg().toBuffer()
+const ready = { alt: 'A ring', provenance: 'original', source: 'House', takenOn: '2026-01-01' }
+
+const route = { media: '/api/vercel-blob-client-upload-route', documents: '/api/vercel-blob-client-upload-route-1' }
+async function permission(collection: keyof typeof route, name: string, type: string, who: Record<string, string>) {
+  const asked = await post(`${route[collection]}?issue-client-upload=1`, { collectionSlug: collection, filename: name, mimeType: type }, who)
+  if (!asked.ok) return { status: asked.status }
+  const { clientUploadContext, filename, pathname } = (await asked.json()) as { clientUploadContext: { signedReceipt: string }; filename: string; pathname: string }
+  const given = await post(route[collection], { type: 'blob.generate-client-token', payload: { pathname, clientPayload: JSON.stringify({ collectionSlug: collection, mimeType: type, signedReceipt: clientUploadContext.signedReceipt }), multipart: false } }, who)
+  return { status: given.status, token: given.ok ? ((await given.json()) as { clientToken: string }).clientToken : '', pathname, filename, clientUploadContext }
+}
+async function upload(collection: keyof typeof route, name: string, type: string, data: Buffer, fields: object, who: Record<string, string>, onto?: number) {
+  const p = await permission(collection, name, type, who)
+  await put(p.pathname!, new Blob([new Uint8Array(data)], { type }), { access: 'public', token: p.token!, contentType: type })
+  const form = new FormData()
+  form.append('file', JSON.stringify({ clientUploadContext: { signedReceipt: p.clientUploadContext!.signedReceipt }, collectionSlug: collection, filename: p.filename, mimeType: type, size: data.length }))
+  form.append('_payload', JSON.stringify(fields))
+  const r = await call(`/api/${collection}${onto ? `/${onto}` : ''}`, { method: onto ? 'PATCH' : 'POST', headers: who, body: form })
+  return { status: r.status, body: (await r.json()) as { doc?: { id: number; filename: string; url: string; sizes?: Record<string, { filename?: string }> }; errors?: { message: string }[] } }
+}
+const kept = () => [...store.files.keys()].map((k) => k.replace(/^([0-9a-f]{8}-[0-9a-f-]{27}\/)+/, '<key>/')).sort()
+afterEach(() => { store.files.clear() })
+
+beforeAll(async () => {
+  store = await storageStandIn()
+  Object.assign(process.env, store.env)
+  config = (await import('@/payload.config')).default as Promise<SanitizedConfig>
+  payload = await getPayload({ config: await config })
+  for (const role of ['owner', 'editor', 'contributor'] as const) await payload.create({ collection: 'users', data: { email: `${role}@test.invalid`, password: PASSWORD, role } })
+  const signIn = async (email: string) => ({ authorization: `JWT ${((await (await post('/api/users/login', { email, password: PASSWORD })).json()) as { token: string }).token}` })
+  editor = await signIn('editor@test.invalid'); contributor = await signIn('contributor@test.invalid')
+}, 120_000)
+afterAll(async () => { await payload?.db.destroy?.(); await store?.close(); for (const k of Object.keys(store?.env ?? {})) delete process.env[k] })
+
+describe('a photograph sent straight to storage', () => {
+  it('is made ready, shown from the site’s own address, and leaves nothing behind when it is exchanged or deleted', async () => {
+    const r = await upload('media', 'ring one.jpg', 'image/jpeg', await photograph(), ready, editor)
+    expect(r.body.errors).toBeUndefined()
+    const doc = r.body.doc!
+    expect(doc.filename).toBe('ring one.webp')
+    expect(kept()).toEqual([doc.filename, doc.sizes!.thumb.filename, doc.sizes!.blur.filename].map((n) => `<key>/${n}`).sort())
+    const seen = await call('/api/media/file/ring%20one.webp')
+    expect([seen.status, seen.headers.get('content-type')]).toEqual([200, 'image/webp'])
+    expect((await sharp(Buffer.from(await seen.arrayBuffer())).metadata()).width).toBe(900)
+
+    expect((await upload('media', 'ring two.jpg', 'image/jpeg', await photograph(600, 700, 200), {}, editor, doc.id)).body.errors).toBeUndefined()
+    expect(kept().filter((k) => !k.startsWith('<key>/ring two'))).toEqual([])
+    expect((await call(`/api/media/${doc.id}`, { method: 'DELETE', headers: editor })).status).toBe(200)
+    expect(kept()).toEqual([])
+  })
+  it('keeps its name when it already comes as the site needs it', async () => {
+    const r = await upload('media', 'ring four.webp', 'image/webp', await sharp(await photograph()).webp().toBuffer(), ready, editor)
+    expect(r.body.errors).toBeUndefined()
+    expect(kept()).toContain('<key>/ring four.webp')
+    expect((await call('/api/media/file/ring%20four.webp')).status).toBe(200)
+    const lines = await payload.find({ collection: 'audit-log', where: { and: [{ area: { equals: 'media' } }, { document: { equals: String(r.body.doc!.id) } }] } })
+    expect(lines.docs.map((l) => l.action)).toEqual(['created'])
+    await call(`/api/media/${r.body.doc!.id}`, { method: 'DELETE', headers: editor })
+    expect(kept()).toEqual([])
+  })
+  it('from a phone stands upright, and says nothing of the place where it was taken', async () => {
+    const phone = await sharp(await photograph(800, 600)).withMetadata({ orientation: 6, exif: { IFD0: { Model: 'A phone' }, IFD3: { GPSLatitude: '10/1 0/1 0/1', GPSLatitudeRef: 'N' } } }).jpeg().toBuffer()
+    expect((await sharp(phone).metadata()).exif!.toString('latin1')).toContain('A phone')
+    const r = await upload('media', 'IMG 2031.jpg', 'image/jpeg', phone, ready, editor)
+    const shown = await sharp(Buffer.from(await (await call('/api/media/file/IMG%202031.webp')).arrayBuffer())).metadata()
+    expect([shown.width, shown.height, shown.exif]).toEqual([600, 800, undefined])
+    // The small ones show the whole picture too, not a strip cut from its middle.
+    const sizes = Object.values(r.body.doc!.sizes ?? {}) as { filename: string; width: number; height: number }[]
+    expect(sizes).toHaveLength(2)
+    for (const s of sizes) {
+      const small = await sharp(Buffer.from(await (await call(`/api/media/file/${encodeURIComponent(s.filename)}`)).arrayBuffer())).metadata()
+      expect([small.width, small.height], s.filename).toEqual([s.width, s.height])
+      expect(s.width / s.height, s.filename).toBeCloseTo(600 / 800, 1)
+    }
+    await call(`/api/media/${r.body.doc!.id}`, { method: 'DELETE', headers: editor })
+  })
+  it('that is sent again under the same name takes the place of the old one, for everybody at once', async () => {
+    const webp = async (tone: number) => sharp(await photograph(900, 1100, tone)).webp().toBuffer()
+    const first = (await upload('media', 'ring five.webp', 'image/webp', await webp(20), ready, editor)).body.doc!
+    const again = (await upload('media', 'ring five.webp', 'image/webp', await webp(220), {}, editor, first.id)).body
+    expect(again.errors).toBeUndefined()
+    // A new name: whatever a browser or the host has kept under the old one is not asked for any more.
+    expect(again.doc!.filename).not.toBe(first.filename)
+    const [r] = await sharp(Buffer.from(await (await call(`/api/media/file/${encodeURIComponent(again.doc!.filename)}`)).arrayBuffer())).raw().toBuffer()
+    expect(r).toBeGreaterThan(200)
+    expect(kept().every((k) => k.startsWith('<key>/ring five-1'))).toBe(true)
+    await call(`/api/media/${first.id}`, { method: 'DELETE', headers: editor })
+    expect(kept()).toEqual([])
+  })
+  it('does not stay in storage when it could not be saved', async () => {
+    const r = await upload('media', 'ring three.jpg', 'image/jpeg', await photograph(), { ...ready, alt: 'Ask our concierge' }, editor)
+    expect(r.body.errors![0].message).toMatch(/concierge/)
+    expect(kept()).toEqual([])
+  })
+})
+
+describe('a film sent straight to storage', () => {
+  it('is kept as it came, and can be played in pieces', async () => {
+    const film = readFileSync(new URL('../film.mp4', import.meta.url))
+    const r = await upload('media', 'bench.mp4', 'video/mp4', film, { ...ready, alt: 'The bench' }, editor)
+    expect(r.body.errors).toBeUndefined()
+    expect(kept()).toEqual(['<key>/bench.mp4'])
+    expect((await call('/api/media/file/bench.mp4')).status).toBeGreaterThanOrEqual(401)
+    const part = await call('/api/media/file/bench.mp4', { headers: { ...editor, range: 'bytes=0-99' } })
+    expect([part.status, part.headers.get('content-range')]).toEqual([206, `bytes 0-99/${film.length}`])
+    await call(`/api/media/${r.body.doc!.id}`, { method: 'DELETE', headers: editor })
+    expect(kept()).toEqual([])
+  })
+})
+
+describe('a second file with the same name', () => {
+  const film = readFileSync(new URL('../film.mp4', import.meta.url))
+  const open = async (c: string, name: string) => (await call(`/api/${c}/file/${encodeURIComponent(name)}`, { headers: editor })).status
+  const remove = async (c: string, ...docs: ({ id: number } | undefined)[]) => { for (const d of docs) if (d) await call(`/api/${c}/${d.id}`, { method: 'DELETE', headers: editor }) }
+
+  it('takes the place of a film, and plays', async () => {
+    const first = (await upload('media', 'loop.mp4', 'video/mp4', film, { ...ready, alt: 'A film' }, editor)).body.doc!
+    const again = (await upload('media', 'loop.mp4', 'video/mp4', film, {}, editor, first.id)).body
+    expect(again.errors).toBeUndefined()
+    expect(await open('media', again.doc!.filename)).toBe(200)
+    expect(kept()).toEqual([`<key>/${again.doc!.filename}`])
+    await remove('media', first)
+    expect(kept()).toEqual([])
+  })
+  it('can be a paper of its own, as well hidden as the first', async () => {
+    const scan = async (tone: number, fields: object, who = editor) => (await upload('documents', 'scan.png', 'image/png', await sharp(await photograph(300, 400, tone)).png().toBuffer(), fields, who)).body
+    const one = await scan(10, { title: 'One', kind: 'Consent' }), two = await scan(240, { title: 'Two', kind: 'Consent' }), certificate = await scan(120, { title: 'Three', kind: 'Certificate' }, contributor)
+    expect([one.errors, two.errors, certificate.errors]).toEqual([undefined, undefined, undefined])
+    expect(kept().filter((k) => !k.startsWith('<key>/'))).toEqual([])
+    expect([await open('documents', one.doc!.filename), await open('documents', two.doc!.filename), await open('documents', certificate.doc!.filename)]).toEqual([200, 200, 200])
+    await remove('documents', one.doc, two.doc, certificate.doc)
+    expect(kept()).toEqual([])
+  })
+})
+
+describe('a paper sent straight to storage', () => {
+  it('lies where nobody can guess it, and is opened by staff only', async () => {
+    const r = await upload('documents', 'consent.png', 'image/png', await sharp(await photograph()).png().toBuffer(), { title: 'Consent', kind: 'Consent' }, editor)
+    expect(r.body.errors).toBeUndefined()
+    expect(kept()).toEqual(['<key>/consent.png'])
+    expect((await call(r.body.doc!.url.replace(/^https?:\/\/[^/]+/, ''))).status).toBeGreaterThanOrEqual(401)
+    const own = await call('/api/documents/file/consent.png', { headers: editor })
+    expect([own.status, own.headers.get('cache-control')]).toEqual([200, 'private, no-store'])
+    await call(`/api/documents/${r.body.doc!.id}`, { method: 'DELETE', headers: editor })
+    expect(kept()).toEqual([])
+  })
+  it('that a contributor may not add does not stay in storage', async () => {
+    const r = await upload('documents', 'consent2.png', 'image/png', await sharp(await photograph()).png().toBuffer(), { title: 'Consent', kind: 'Consent' }, contributor)
+    expect(r.body.errors![0].message).toMatch(/Contributors can add certificates/)
+    expect(kept()).toEqual([])
+  })
+})
+
+describe('the permission a browser gets', () => {
+  it('names the largest size, so a film that is too long is refused before it travels', async () => {
+    const most = async (c: keyof typeof route, name: string, type: string) => permissionIn((await permission(c, name, type, editor)).token!)
+    expect((await most('media', 'a.jpg', 'image/jpeg')).maximumSizeInBytes).toBe(60 * MB)
+    expect((await most('media', 'a.mp4', 'video/mp4')).maximumSizeInBytes).toBe(200 * MB)
+    const paper = await most('documents', 'a.pdf', 'application/pdf')
+    expect(paper).toMatchObject({ maximumSizeInBytes: 15 * MB, allowedContentTypes: ['application/pdf'], addRandomSuffix: false })
+    expect(paper.validUntil).toBeLessThanOrEqual(Date.now() + 61 * 60_000)
+  })
+  it('is given to staff only, and only for the kinds of file the site uses', async () => {
+    expect((await permission('media', 'a.jpg', 'image/jpeg', {})).status).toBeGreaterThanOrEqual(401)
+    expect((await permission('media', 'a.html', 'text/html', editor)).status).toBeGreaterThanOrEqual(400)
+  })
+})

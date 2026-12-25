@@ -1,7 +1,7 @@
 import type { CollectionAfterChangeHook, CollectionAfterDeleteHook, GlobalAfterChangeHook } from 'payload'
 
 /** Published changes appear within seconds, without a deploy. Outside Next (tests, scripts) this is a no-op. */
-async function refresh(path = '/', type: 'page' | 'layout' = 'layout') {
+export async function refresh(path = '/', type: 'page' | 'layout' = 'layout') {
   try {
     const { revalidatePath } = await import('next/cache')
     revalidatePath(path, type)

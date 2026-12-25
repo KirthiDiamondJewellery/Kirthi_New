@@ -14,7 +14,7 @@ export function slugify(input: string, max = 80): string {
 export const TYPED_MAX = 200
 
 /** Addresses the site itself answers. A page, policy or boutique cannot take one. */
-const RESERVED = ['gold-rate', 'site-index', 'page-not-found', 'page-removed', 'health', 'shop', 'journal', 'admin', 'api', 'media', 'contact', 'preview', 'enquire', '_next', 'sitemap.xml', 'robots.txt', 'llms.txt', 'share.png', 'indexnow.txt', 'favicon.ico', 'icon.png', 'apple-icon.png', 'manifest.webmanifest']
+const RESERVED = ['gold-rate', 'housekeeping', 'site-index', 'page-not-found', 'page-removed', 'health', 'shop', 'journal', 'admin', 'api', 'media', 'contact', 'preview', 'enquire', '_next', 'sitemap.xml', 'robots.txt', 'llms.txt', 'share.png', 'indexnow.txt', 'favicon.ico', 'icon.png', 'apple-icon.png', 'manifest.webmanifest']
 
 /** A page address that may contain slashes: each part tidied, empty parts dropped. */
 export const rootSlug = (input: string, max?: number) => input.split('/').map((part) => slugify(part, max)).filter(Boolean).join('/')

@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest'
+import { shown } from '@/lib/shown'
+
+const now = new Date('2026-12-25T06:00:00Z')
+const picture = (id: number, more = {}) => ({ id, filename: `p${id}.webp`, mimeType: 'image/webp', url: `/p${id}.webp`, readyToPublish: true, ...more })
+const entry = (id: number, state: string, more = {}) => ({ id, name: `Entry ${id}`, _status: state, ...more })
+
+describe('what of an entry may be drawn', () => {
+  it('leaves out pictures that are not finished, were taken off the site, or may no longer be used', () => {
+    const page = { title: 'x', hero: picture(1, { readyToPublish: false }), images: [{ id: 'a', image: picture(2) }, { id: 'b', image: picture(3, { withheld: true }) }], gallery: [picture(4), picture(5, { rightsExpire: '2026-12-24T12:00:00.000Z' }), picture(6, { rightsExpire: '2026-12-25T00:00:00.000Z' })] }
+    const out = shown(page, { now })
+    expect(out.hero).toBeNull()
+    expect(out.images.map((i) => i.image?.id ?? null)).toEqual([2, null])
+    expect(out.gallery.map((g) => g.id)).toEqual([4, 6])
+    expect(page.hero.id).toBe(1)
+  })
+  it('leaves out the poster frame of a film that is not finished, and keeps the film', () => {
+    const film = picture(7, { mimeType: 'video/mp4', poster: picture(8, { readyToPublish: false }) })
+    expect(shown({ film }, { now }).film).toMatchObject({ id: 7, poster: null })
+  })
+  it('leaves out what is not published, by itself, in lists, in blocks and in running text', () => {
+    const doc = { collection: entry(1, 'draft'), pieces: [entry(2, 'published'), entry(3, 'draft')], layout: [{ blockType: 'boutiqueCard', boutiques: [entry(4, 'draft', { phone: '1' })] }], text: { root: { children: [{ type: 'link', fields: { doc: { relationTo: 'pages', value: entry(5, 'draft') } } }, { type: 'upload', relationTo: 'media', value: picture(6, { readyToPublish: false }) }] } } }
+    const out = shown(doc, { now })
+    expect(out.collection).toBeNull()
+    expect(out.pieces.map((p) => p.id)).toEqual([2])
+    expect(JSON.stringify(out)).not.toMatch(/Entry [1345]|p6/)
+    const seen = shown(doc, { drafts: true, now })
+    expect(JSON.stringify(seen)).toMatch(/Entry 1.*Entry 3.*Entry 4.*Entry 5/)
+    expect(JSON.stringify(seen)).not.toMatch(/p6/)
+  })
+  it('never hands out a paper, whatever points to it', () => {
+    const doc = { certificateFile: { id: 1, filename: 'report.pdf', mimeType: 'application/pdf', url: '/api/documents/file/report.pdf' } }
+    expect(shown(doc, { drafts: true, now }).certificateFile).toBeNull()
+  })
+  it('looks at every entry of a list, keeps the order, and leaves plain values alone', () => {
+    const list = [{ id: 1, name: 'a', cover: picture(1) }, { id: 2, name: 'b', cover: picture(2, { readyToPublish: false }), at: '2026-01-01', n: 0, none: null }]
+    expect(shown(list, { now })).toEqual([list[0], { ...list[1], cover: null }])
+    expect(shown(null, { now })).toBeNull()
+  })
+})

@@ -3,7 +3,7 @@ import { isEditorOrOwner, isOwner, isStaff } from '@/access'
 import { layout } from '@/blocks'
 import { media, seoTab } from '@/fields'
 import { guardRate } from '@/hooks/goldRate'
-import { globalPublishRules } from '@/hooks/publishRules'
+import { globalPublishRules, globalRestoreRules } from '@/hooks/publishRules'
 import { DEFAULT_BANNED } from '@/lib/bannedVocabulary'
 import { far, KEEP_DAYS, ratesFrom22 } from '@/lib/goldRate'
 
@@ -23,7 +23,7 @@ export const NECKLACE_PARTS = [
 ]
 
 export const Home: GlobalConfig = {
-  slug: 'home', label: 'Home page', admin: { group: 'Pages', description: 'Changes here go live when saved. Earlier versions are kept and can be restored.' }, access: editable, versions: { max: 50 }, hooks: { beforeChange: [globalPublishRules] },
+  slug: 'home', label: 'Home page', admin: { group: 'Pages', description: 'Changes here go live when saved. Earlier versions are kept and can be restored.' }, access: editable, versions: { max: 50 }, hooks: { beforeOperation: [globalRestoreRules], beforeChange: [globalPublishRules] },
   fields: [{ type: 'tabs', tabs: [
     { label: 'First screen', fields: [
       { name: 'kicker', type: 'text', defaultValue: 'A bespoke diamond jewellery house in Kochi and Calicut, established in 2006.' },
@@ -92,7 +92,7 @@ export const Announcements: GlobalConfig = {
 
 export const BannedVocabulary: GlobalConfig = {
   slug: 'banned-vocabulary', label: 'Banned vocabulary', admin: { group: 'Settings', description: 'Words the house never uses. Anything containing one cannot be published.' }, access: { read: isStaff, update: isOwner },
-  fields: [{ name: 'terms', type: 'array', defaultValue: DEFAULT_BANNED.map((term) => ({ term })), fields: [row({ name: 'term', type: 'text', required: true }, { name: 'useInstead', type: 'text' })] }],
+  fields: [{ name: 'inUse', type: 'ui', admin: { components: { Field: '@/components/admin/WordsInUse#WordsInUse' } } }, { name: 'terms', type: 'array', defaultValue: DEFAULT_BANNED.map((term) => ({ term })), fields: [row({ name: 'term', type: 'text', required: true }, { name: 'useInstead', type: 'text' })] }],
 }
 
 /** The result of the last full check of the live site, written by the nightly run and shown on the dashboard. */

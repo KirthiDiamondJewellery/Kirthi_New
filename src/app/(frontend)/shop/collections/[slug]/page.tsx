@@ -1,10 +1,10 @@
-import { RichText } from '@payloadcms/richtext-lexical/react'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Blocks, PieceTile } from '@/components/Blocks'
 import { JsonLd } from '@/components/JsonLd'
 import { asMedia, Figure, isFilm, Media } from '@/components/Media'
+import { Rich } from '@/components/Rich'
 import { bySlug, siteInfo } from '@/lib/cms'
 import { pageMeta } from '@/lib/meta'
 import { breadcrumbList, collectionPage } from '@/lib/structuredData'
@@ -12,7 +12,6 @@ import { breadcrumbList, collectionPage } from '@/lib/structuredData'
 export const generateStaticParams = async () => []
 type Props = { params: Promise<{ slug: string }> }
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const filled = (v: any) => Boolean(v?.root?.children?.some((c: any) => c.children?.length))
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
@@ -36,7 +35,7 @@ export default async function CollectionPage({ params }: Props) {
       <section className="wrap" style={{ paddingTop: 12 }}>
         <h1>{c.name}</h1>
         {c.season ? <p className="meta">Collection, {c.season}</p> : null}
-        {filled(c.concept) ? <div className="richtext lede" style={{ marginTop: 14 }}><RichText data={c.concept as any} /></div> : null}
+        <Rich data={c.concept} className="lede" style={{ marginTop: 14 }} />
       </section>
       {asMedia(c.hero) ? <section className="wrap" style={{ paddingTop: 0 }}><Media media={c.hero} priority natural={!isFilm(asMedia(c.hero))} ratio={isFilm(asMedia(c.hero)) ? '16 / 9' : undefined} sizes="100vw" zoom={!isFilm(asMedia(c.hero))} /></section> : null}
       {films.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Film</h2><div className={films.length > 1 ? 'pair' : undefined} style={{ marginTop: 12 }}>{films.map((f, i) => <Figure key={f.id ?? i} media={f.item} caption={f.caption} credit={f.credit} ratio="16 / 9" />)}</div></section> : null}

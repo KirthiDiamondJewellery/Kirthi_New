@@ -1,5 +1,6 @@
 import { APIError, type GlobalBeforeChangeHook } from 'payload'
-import { far, indiaDate, plausible, ratesFrom22 } from '@/lib/goldRate'
+import { far, plausible, ratesFrom22 } from '@/lib/goldRate'
+import { indiaDate } from '@/lib/india'
 
 /** Kept by the site itself. Whatever a form sends for these is what they were when the page was opened. */
 const KEPT = ['readAt', 'session', 'problem', 'heldRate22', 'heldReason', 'heldDate', 'heldSession', 'warned']

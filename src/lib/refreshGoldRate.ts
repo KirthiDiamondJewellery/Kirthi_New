@@ -1,6 +1,7 @@
 import type { Payload } from 'payload'
 import { refreshPrices } from '@/hooks/revalidate'
-import { decideRate, GOLD_RATE_SOURCE, indiaDate, indiaHour, ratesFrom22, ratesToday, readingsIn, warningAbout, type Reading } from './goldRate'
+import { decideRate, GOLD_RATE_SOURCE, ratesFrom22, ratesToday, readingsIn, warningAbout, type Reading } from './goldRate'
+import { indiaDate, indiaHour } from './india'
 
 type Outcome = { outcome: 'applied' | 'unchanged' | 'held' | 'waiting' | 'failed' | 'off'; detail: string }
 

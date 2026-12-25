@@ -1,5 +1,4 @@
 import { postgresAdapter } from '@payloadcms/db-postgres'
-import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import { nodemailerAdapter } from '@payloadcms/email-nodemailer'
 import { vercelBlobStorage } from '@payloadcms/storage-vercel-blob'
 import path from 'path'
@@ -11,12 +10,15 @@ import { roleOf } from './access'
 import * as content from './collections/content'
 import { Documents, Media } from './collections/Media'
 import { Users } from './collections/Users'
+import { editor } from './fields/editor'
+import { houseFields } from './fields/house'
 import { Announcements, BannedVocabulary, Facts, GoldRate, Home, Navigation, SiteSettings, Verification } from './globals'
 import { auditChange, auditDelete, auditGlobal } from './hooks/audit'
 import { revalidateGlobal, revalidateOnChange, revalidateOnDelete } from './hooks/revalidate'
-import { LIMITS, MB } from './hooks/uploadLimit'
 import { mailEnquiry } from './jobs/mailEnquiry'
+import { pathOf, PREFIX } from './lib/addresses'
 import { isLocalDatabase } from './lib/liveDatabase'
+import { LIMITS, limitUploads, MB } from './lib/storage'
 import { isTimedCall } from './lib/timedCall'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -32,20 +34,21 @@ const storage = {
   clientUploads: true,
 }
 
-/** Every collection and global is audited, and every published change refreshes the public pages. */
+/** Every collection and global is audited, and every published change refreshes the public pages. Staff see no technical tab. */
 const withHouseRules = (c: CollectionConfig): CollectionConfig => ({
-  ...c,
+  ...c, fields: houseFields(c.fields), admin: { ...c.admin, hideAPIURL: true },
   hooks: {
     ...c.hooks,
     afterChange: [...(c.hooks?.afterChange ?? []), auditChange, ...(['audit-log', 'enquiries', 'problems', 'users'].includes(c.slug) ? [] : [revalidateOnChange])],
     afterDelete: [...(c.hooks?.afterDelete ?? []), auditDelete, revalidateOnDelete],
   },
 })
-const withGlobalRules = (g: GlobalConfig): GlobalConfig => ({ ...g, hooks: { ...g.hooks, afterChange: [...(g.hooks?.afterChange ?? []), auditGlobal, revalidateGlobal] } })
+const withGlobalRules = (g: GlobalConfig): GlobalConfig => ({ ...g, fields: houseFields(g.fields), admin: { ...g.admin, hideAPIURL: true }, hooks: { ...g.hooks, afterChange: [...(g.hooks?.afterChange ?? []), auditGlobal, revalidateGlobal] } })
 
 export default buildConfig({
   admin: {
     user: Users.slug,
+    dateFormat: 'd MMMM yyyy, HH:mm',
     importMap: { baseDir: path.resolve(dirname) },
     components: {
       beforeDashboard: ['@/components/admin/Dashboard#Dashboard'],
@@ -53,13 +56,9 @@ export default buildConfig({
     },
     // See a draft on the real page, at phone, tablet and desktop widths, beside the editor.
     livePreview: {
-      url: ({ data, collectionConfig, globalConfig }) => {
-        const slug = String((data as { slug?: string })?.slug ?? '')
-        const prefix: Record<string, string> = { pieces: '/shop/', journal: '/journal/', pages: '/', policies: '/', boutiques: '/' }
-        const target = globalConfig?.slug === 'home' ? '/' : collectionConfig && prefix[collectionConfig.slug] && slug ? prefix[collectionConfig.slug] + slug : '/'
-        return `${site}/preview?path=${encodeURIComponent(target)}`
-      },
-      collections: ['pieces', 'journal', 'pages', 'policies', 'boutiques'],
+      url: ({ data, collectionConfig }) => `${site}/preview?path=${encodeURIComponent((collectionConfig && pathOf(collectionConfig.slug, data)) || '/')}`,
+      collections: Object.keys(PREFIX),
+      globals: ['home'],
       breakpoints: [{ name: 'phone', label: 'Phone', width: 390, height: 844 }, { name: 'tablet', label: 'Tablet', width: 820, height: 1180 }, { name: 'desktop', label: 'Desktop', width: 1440, height: 900 }],
     },
     meta: { titleSuffix: ' · Kirthi admin', icons: [{ rel: 'icon', type: 'image/png', url: '/icon.png' }, { rel: 'apple-touch-icon', url: '/apple-icon.png' }] },
@@ -79,7 +78,7 @@ export default buildConfig({
   jobs: { access: { run: ({ req }) => roleOf(req) === 'owner' || isTimedCall(req.headers) }, tasks: [mailEnquiry] },
   // No request may bring more than the largest film. Each kind of file has its own, smaller limit.
   upload: { limits: { fileSize: LIMITS.film * MB }, abortOnLimit: true, responseOnLimit: `The largest file that can be uploaded has ${LIMITS.film} MB.` },
-  editor: lexicalEditor(),
+  editor,
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
   db: postgresAdapter({
@@ -100,7 +99,9 @@ export default buildConfig({
     transportOptions: { host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT || 587), auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }, connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 20_000 } }) } : {}),
   plugins: [
     vercelBlobStorage({ ...storage, collections: { media: true } }),
+    limitUploads('media'),
     // Certificates and consent forms are kept under names that nobody can guess.
     vercelBlobStorage({ ...storage, collections: { documents: true }, addRandomSuffix: true }),
+    limitUploads('papers'),
   ],
 })

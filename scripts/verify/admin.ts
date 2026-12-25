@@ -1,10 +1,11 @@
 import fs from 'node:fs'
+import sharp from 'sharp'
 import { check, openChromium, until } from './lib'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64')
 
 /** The journeys staff make in the admin, driven through the real screens and the same API the screens use. */
-export async function adminJourneys(base: string, admin: { email: string; password: string }, shotsDir?: string) {
+export async function adminJourneys(base: string, admin: { email: string; password: string }, shotsDir?: string, stored?: Map<string, unknown>) {
   await check('admin-journeys', 'Admin journeys: sign in, enquiry, upload, blocked publish, publish, edit, preview, restore, unpublish', async ({ fail, note }) => {
     const browser = await openChromium()
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } })
@@ -60,11 +61,24 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
         return { ok: r.ok, status: r.status, body: await r.json() } as never
       }, [name, b64] as const)
 
-    const stored = await call('GET', '/api/enquiries?limit=10')
-    const names = (stored.body.docs ?? []).map((d: { name: string }) => d.name)
+    const requests = await call('GET', '/api/enquiries?limit=10')
+    const names = (requests.body.docs ?? []).map((d: { name: string }) => d.name)
     if (!names.includes('Verification Visitor')) fail('The request sent from the contact page was not stored')
     if (names.some((n: string) => !n)) fail('A request without a name was stored')
-    if (!(stored.body.docs ?? []).find((d: { name: string; doubt?: string }) => d.name === 'Forged Stamp' && d.doubt)) fail('The request with a forged time stamp was not stored with a note for staff')
+    if (!(requests.body.docs ?? []).find((d: { name: string; doubt?: string }) => d.name === 'Forged Stamp' && d.doubt)) fail('The request with a forged time stamp was not stored with a note for staff')
+
+    // On a phone the request itself offers the ways to answer it.
+    const asked = (requests.body.docs ?? []).find((d: { name: string }) => d.name === 'Verification Visitor')
+    if (asked) {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.goto(base + `/admin/collections/enquiries/${asked.id}`)
+      const ways = page.locator('.kd-answer a')
+      await ways.first().waitFor({ timeout: 20000 })
+      const links = await ways.evaluateAll((all) => all.map((a) => a.getAttribute('href')))
+      if (links.join(' ') !== 'tel:+919000000000 https://wa.me/919000000000') fail('A request does not offer to call or write to the visitor: ' + links.join(' '))
+      if (shotsDir) await page.screenshot({ path: `${shotsDir}/admin-enquiry-phone.png` })
+      await page.setViewportSize({ width: 1280, height: 900 })
+    }
 
     // 3. Upload a photograph with nothing filled in, and try to publish a piece that shows it.
     const up = await upload('verification-ring.png', png.toString('base64'))
@@ -77,6 +91,36 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
     await page.goto(base + '/admin')
     await page.locator('.kd').waitFor({ timeout: 20000 })
     if (!(await page.locator('.kd').innerText()).includes('verification-ring')) fail('The incomplete image is not listed on the dashboard')
+
+    // A photograph as a phone makes it, through the upload screen itself: large, lying on its side, with a day typed the Indian way.
+    const photograph = await sharp({ create: { width: 4000, height: 3000, channels: 3, background: '#8a6a2c', noise: { type: 'gaussian', mean: 128, sigma: 25 } } }).withMetadata({ orientation: 6 }).jpeg({ quality: 88 }).toBuffer()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(base + '/admin/collections/media/create')
+    await page.locator('input[type="file"]').first().setInputFiles({ name: 'IMG 2031.jpg', mimeType: 'image/jpeg', buffer: photograph })
+    await page.fill('#field-alt', 'A ring on a table')
+    await page.locator('label[for="field-provenance-original"]').click()
+    await page.fill('#field-source', 'Verification')
+    await page.locator('#field-takenOn input').fill('05/03/2026')
+    await page.keyboard.press('Escape')
+    await page.locator('#action-save').click()
+    const saved = await page.waitForURL(/\/media\/\d+/, { timeout: 40000 }).then(() => true, () => false)
+    if (!saved) fail('A photograph chosen on the upload screen could not be saved: ' + (await page.locator('.payload-toast-item').allInnerTexts()).join(' | ').slice(0, 300))
+    else {
+      const { body: own } = await call('GET', `/api/media/${page.url().match(/media\/(\d+)/)?.[1]}`)
+      if (!String(own.takenOn).startsWith('2026-03-05')) fail(`A day typed as 05/03/2026 was kept as ${own.takenOn}`)
+      if (!(own.height > own.width) || own.mimeType !== 'image/webp') fail(`The photograph was kept as ${own.width} × ${own.height}, ${own.mimeType}, and not upright in the format of the site`)
+      if (!own.readyToPublish) fail('A photograph with all its details is not ready to appear')
+      if (stored) {
+        const left = [...stored.keys()].filter((name) => name.includes('IMG'))
+        if (!left.length) fail('The photograph did not reach the storage')
+        if (left.some((name) => !name.endsWith('.webp'))) fail('The file from the phone, with the place and hour it was taken, is still in the storage: ' + left.join(', '))
+        await call('DELETE', `/api/media/${own.id}`)
+        const after = [...stored.keys()].filter((name) => name.includes('IMG'))
+        if (after.length) fail('A deleted photograph is still in the storage: ' + after.join(', '))
+        note(`A photograph of ${(photograph.length / 1048576).toFixed(1)} MB went from the upload screen of a phone to a stand-in for the storage. ${left.length} files of the site's own remained, the phone's file did not, and deleting it left nothing.`)
+      }
+    }
+    await page.setViewportSize({ width: 1280, height: 900 })
 
     // 4. Complete the image, publish, and see the piece live.
     await call('PATCH', `/api/media/${mediaId}`, { alt: 'A ring on a bench', provenance: 'original', source: 'Verification', takenOn: '2026-01-01' })

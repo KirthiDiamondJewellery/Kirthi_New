@@ -1,0 +1,224 @@
+import { getPayload, type Payload } from 'payload'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { GET as nightly } from '@/app/(frontend)/housekeeping/route'
+import { Media } from '@/components/Media'
+import { keepHouse } from '@/lib/housekeeping'
+import { flushProblems } from '@/lib/problems'
+import { bannedInPublished } from '@/lib/publishedTexts'
+import config from '@/payload.config'
+
+/** The rules about pictures, papers and earlier versions, asked the way somebody would go round them. */
+let payload: Payload
+const users: Record<string, { id: number | string; role: string; name?: string | null; collection: 'users' }> = {}
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64')
+const film = Buffer.concat([Buffer.from([0, 0, 0, 32]), Buffer.from('ftypisom'), Buffer.from([0, 0, 2, 0]), Buffer.from('isomiso2avc1mp41'), Buffer.alloc(400)])
+let n = 0
+const file = (name = `shown-${++n}.png`) => ({ data: png, mimetype: 'image/png', name, size: png.length })
+const movie = () => ({ data: film, mimetype: 'video/mp4', name: `shown-${++n}.mp4`, size: film.length })
+const as = (role: string) => ({ user: users[role] as never, overrideAccess: false })
+const details = { alt: 'A ring', provenance: 'original', source: 'Studio', takenOn: '2026-01-01' } as const
+const picture = (data = {}, f = file()) => payload.create({ collection: 'media', data: { ...details, ...data }, file: f })
+const page = (title: string, image: number) => payload.create({ collection: 'pages', data: { title, _status: 'published', layout: [{ blockType: 'image', media: image }] } as never })
+const said = async (p: Promise<unknown>) => p.then(() => 'nothing was refused', (e: Error) => e.message)
+
+beforeAll(async () => {
+  payload = await getPayload({ config: await config })
+  for (const c of ['audit-log', 'redirects', 'pieces', 'pages', 'policies', 'boutiques', 'journal', 'bridal-stories', 'case-studies', 'authors', 'media', 'documents', 'enquiries', 'users'] as const)
+    await payload.delete({ collection: c, where: { id: { exists: true } }, context: { internal: true } })
+  await payload.updateGlobal({ slug: 'banned-vocabulary', data: { terms: [{ term: 'concierge' }] } })
+  await payload.updateGlobal({ slug: 'home', data: { kicker: 'A house of diamonds', signaturePiece: null, signatureDrawing: null, layout: [] } as never })
+  for (const role of ['owner', 'editor', 'contributor']) {
+    const u = await payload.create({ collection: 'users', data: { email: `${role}@shown.invalid`, name: `Name of the ${role}`, password: 'test-password-1', role: role as never } })
+    users[role] = { ...u, collection: 'users' } as never
+  }
+}, 120_000)
+afterAll(async () => {
+  await payload.updateGlobal({ slug: 'banned-vocabulary', data: { terms: [] } })
+  await payload.updateGlobal({ slug: 'home', data: { signaturePiece: null, signatureDrawing: null, layout: [] } as never })
+  await payload.db.destroy?.()
+})
+
+describe('an earlier version of the home page', () => {
+  const version = async (kicker: string) => (await payload.findGlobalVersions({ slug: 'home', where: { 'version.kicker': { equals: kicker } }, limit: 1, sort: '-updatedAt' })).docs[0].id
+  const now = async () => (await payload.findGlobal({ slug: 'home', depth: 0 })).kicker
+
+  it('is not brought back when it holds a word that has been banned since', async () => {
+    await payload.updateGlobal({ slug: 'home', data: { kicker: 'A quiet salon in Kochi' }, ...as('owner') })
+    await payload.updateGlobal({ slug: 'home', data: { kicker: 'A house in Kochi' }, ...as('owner') })
+    await payload.updateGlobal({ slug: 'banned-vocabulary', data: { terms: [{ term: 'concierge' }, { term: 'quiet salon' }] }, ...as('owner') })
+    expect(await said(payload.restoreGlobalVersion({ slug: 'home', id: await version('A quiet salon in Kochi'), ...as('owner') }))).toMatch(/does not use “quiet salon”/)
+    expect(await now()).toBe('A house in Kochi')
+  })
+  it('is not brought back with a picture that is no longer complete', async () => {
+    const m = await picture()
+    await payload.updateGlobal({ slug: 'home', data: { kicker: 'With a picture', signaturePiece: m.id } as never, ...as('owner') })
+    await payload.updateGlobal({ slug: 'home', data: { kicker: 'Without it', signaturePiece: null } as never, ...as('owner') })
+    await payload.update({ collection: 'media', id: m.id, data: { alt: '' }, ...as('owner') })
+    expect(await said(payload.restoreGlobalVersion({ slug: 'home', id: await version('With a picture'), ...as('owner') }))).toMatch(/Alt text is missing/)
+    expect(await now()).toBe('Without it')
+  })
+  it('comes back when nothing is wrong with it, and the log says that it was brought back', async () => {
+    await payload.restoreGlobalVersion({ slug: 'home', id: await version('A house in Kochi'), ...as('owner') })
+    expect(await now()).toBe('A house in Kochi')
+    const log = await payload.find({ collection: 'audit-log', where: { area: { equals: 'home' } }, sort: '-createdAt', limit: 1 })
+    expect(log.docs[0].action).toBe('restored')
+  })
+})
+
+describe('the owner’s approval of a picture extended with AI', () => {
+  const extended = async (more = {}) => {
+    const original = await picture()
+    return { original, ai: await picture({ provenance: 'ai-extended', source: undefined, takenOn: undefined, sourceOriginal: original.id, aiTool: 'A tool', aiNote: 'Longer at the top', ...more }) }
+  }
+  const approve = (id: number) => payload.update({ collection: 'media', id, data: { approved: true }, ...as('owner') })
+
+  it('is a tick of the owner, and the name and the day are written by the site', async () => {
+    const { ai } = await extended()
+    expect(ai.readyToPublish).toBe(false)
+    const tried = await payload.update({ collection: 'media', id: ai.id, data: { approved: true, approvedBy: 'Somebody', approvedOn: '2026-02-01' }, ...as('editor') })
+    expect([tried.approved ?? false, tried.approvedBy ?? null, tried.approvedOn ?? null, tried.readyToPublish]).toEqual([false, null, null, false])
+    const done = await payload.update({ collection: 'media', id: ai.id, data: { approved: true, approvedBy: 'Somebody else', approvedOn: '2020-02-01' }, ...as('owner') })
+    expect([done.approvedBy, done.readyToPublish]).toEqual(['Name of the owner', true])
+    expect(Math.abs(Date.now() - Date.parse(done.approvedOn!))).toBeLessThan(60_000)
+  })
+  it('falls when the note, the tool, the original or the file is changed, and stays when the description is', async () => {
+    const { ai } = await extended()
+    const other = await picture()
+    await approve(ai.id)
+    const kept = await payload.update({ collection: 'media', id: ai.id, data: { alt: 'A ring, from the side' }, ...as('editor') })
+    expect([kept.approved, kept.readyToPublish]).toEqual([true, true])
+    for (const [what, change] of [['note', { data: { aiNote: 'A new hand' } }], ['tool', { data: { aiTool: 'Another tool' } }], ['original', { data: { sourceOriginal: other.id } }], ['file', { data: {}, file: file() }]] as const) {
+      expect((await approve(ai.id)).readyToPublish, what).toBe(true)
+      const after = await payload.update({ collection: 'media', id: ai.id, ...change, ...as('editor') } as never) as unknown as { approved?: boolean; approvedBy?: string | null; readyToPublish?: boolean }
+      expect([after.approved ?? false, after.approvedBy ?? null, after.readyToPublish], what).toEqual([false, null, false])
+    }
+  })
+  it('stands when the owner changes the note and approves in one step', async () => {
+    const { ai } = await extended()
+    const done = await payload.update({ collection: 'media', id: ai.id, data: { aiNote: 'Wider on the left', approved: true }, ...as('owner') })
+    expect([done.approved, done.readyToPublish]).toEqual([true, true])
+  })
+  it('cannot be hollowed out: an original keeps its file and its details as long as something made from it is there', async () => {
+    const { original, ai } = await extended()
+    await approve(ai.id)
+    expect(await said(payload.update({ collection: 'media', id: original.id, data: {}, file: file(), ...as('owner') }))).toMatch(/original of “shown-\d+/)
+    const p = await page('With an extended picture', ai.id)
+    expect(await said(payload.update({ collection: 'media', id: original.id, data: { source: '' }, ...as('owner') }))).toMatch(/With an extended picture/)
+    await payload.delete({ collection: 'pages', id: p.id })
+  })
+  it('does not help when the original itself is not complete', async () => {
+    const original = await picture({ source: '' })
+    const ai = await picture({ provenance: 'ai-extended', sourceOriginal: original.id, aiTool: 'A tool', aiNote: 'Longer at the top' })
+    await approve(ai.id)
+    expect(await said(page('Unknown original', ai.id))).toMatch(/Photographer or source is missing/)
+  })
+})
+
+describe('the still picture of a film', () => {
+  it('needs the same details as every picture, and is kept as long as the film uses it', async () => {
+    const poster = await picture({ alt: '' })
+    const m = await picture({ poster: poster.id }, movie())
+    expect(await said(page('A film', m.id))).toMatch(new RegExp(`${poster.filename}.*Alt text is missing`))
+    await payload.update({ collection: 'media', id: poster.id, data: { alt: 'The first frame' } })
+    const p = await page('A film', m.id)
+    expect(p._status).toBe('published')
+    expect(await said(payload.update({ collection: 'media', id: poster.id, data: { alt: '' }, ...as('owner') }))).toMatch(/A film/)
+    await payload.delete({ collection: 'pages', id: p.id })
+    expect(await said(payload.delete({ collection: 'media', id: poster.id, ...as('owner') }))).toMatch(new RegExp(m.filename!))
+    await payload.delete({ collection: 'media', id: m.id, ...as('owner') })
+    await payload.delete({ collection: 'media', id: poster.id, ...as('owner') })
+  })
+})
+
+describe('the right to use a picture', () => {
+  it('cannot be published once it has ended, and the file is closed to visitors from that day', async () => {
+    const ended = await picture({ rightsExpire: '2026-03-01' })
+    const open = await picture({ rightsExpire: '2126-03-01' })
+    expect(await said(page('Too late', ended.id))).toMatch(/The right to use it ended on 1 March 2026/)
+    const p = await page('In time', open.id)
+    expect(p._status).toBe('published')
+    const asked = async (id: number) => (await payload.find({ collection: 'media', where: { and: [{ id: { equals: id } }, (await openFiles()) as never] }, limit: 1 })).totalDocs
+    expect([await asked(ended.id), await asked(open.id), await asked((await picture()).id)]).toEqual([0, 1, 1])
+    await payload.delete({ collection: 'pages', id: p.id })
+  })
+  const openFiles = async () => (await import('@/access')).fileOrStaff({ req: { user: null }, isReadingStaticFile: true } as never)
+})
+
+describe('a paper', () => {
+  it('is kept as long as a story or a piece rests on it', async () => {
+    const paper = await payload.create({ collection: 'documents', data: { title: 'Consent', kind: 'Consent' }, file: file() })
+    const story = await payload.create({ collection: 'bridal-stories', data: { title: 'A wedding in Kochi', _status: 'published', consent: { confirmed: true, document: paper.id } } as never })
+    expect(await said(payload.delete({ collection: 'documents', id: paper.id, ...as('owner') }))).toMatch(/A wedding in Kochi/)
+    // A change that waits as a draft, without the paper, does not open the way.
+    await payload.update({ collection: 'bridal-stories', id: story.id, draft: true, data: { _status: 'draft', consent: { confirmed: false, document: null } } as never })
+    expect(await said(payload.delete({ collection: 'documents', id: paper.id, ...as('owner') }))).toMatch(/A wedding in Kochi/)
+    await payload.delete({ collection: 'bridal-stories', id: story.id, ...as('owner') })
+    await payload.delete({ collection: 'documents', id: paper.id, ...as('owner') })
+    const sheet = await payload.create({ collection: 'documents', data: { title: 'Report', kind: 'Certificate' }, file: file() })
+    const piece = await payload.create({ collection: 'pieces', data: { name: 'A certified ring', certificateFile: sheet.id, _status: 'draft' } as never, draft: true })
+    expect(await said(payload.delete({ collection: 'documents', id: sheet.id, ...as('owner') }))).toMatch(/A certified ring/)
+    await payload.delete({ collection: 'pieces', id: piece.id, ...as('owner') })
+    await payload.delete({ collection: 'documents', id: sheet.id, ...as('owner') })
+  })
+})
+
+describe('a word that is banned later', () => {
+  it('is found in what is already published, and in addresses', async () => {
+    const p = await payload.create({ collection: 'pages', data: { title: 'Our salon', _status: 'published', layout: [{ blockType: 'pullQuote', quote: 'Come to the salon' }] } as never })
+    await payload.create({ collection: 'pages', data: { title: 'A salon that waits', _status: 'draft' } as never, draft: true })
+    const found = await bannedInPublished(payload, ['salon'])
+    expect(found.map((f) => [f.area, f.title, f.words])).toEqual([['pages', 'Our salon', ['salon']]])
+    expect(found[0].link).toBe(`/admin/collections/pages/${p.id}`)
+    expect(await said(payload.create({ collection: 'pages', data: { title: 'Ask us', slug: 'ask-our-concierge', _status: 'published' } as never }))).toMatch(/does not use “concierge”/)
+    await payload.delete({ collection: 'pages', where: { id: { exists: true } } })
+  })
+})
+
+describe('the copies the host keeps of a photograph', () => {
+  const asked: string[][] = [], context = Symbol.for('@vercel/request-context')
+  const hostSays = (answer: () => Promise<void>) => vi.stubGlobal(context as never, { get: () => ({ purge: { dangerouslyDeleteBySrcImage: (s: string[]) => { asked.push(s); return answer() } } }) })
+  afterEach(() => { asked.length = 0; delete (globalThis as Record<symbol, unknown>)[context]; vi.unstubAllEnvs(); vi.unstubAllGlobals() })
+  const change = (id: number, data: object, f?: ReturnType<typeof file>) => payload.update({ collection: 'media', id, data, file: f, ...as('owner') })
+  /** The address a page asks the image service for. */
+  const onPage = (m: unknown) => decodeURIComponent(renderToStaticMarkup(Media({ media: m })!).match(/_next\/image\?url=([^&]+)&/)![1])
+
+  it('go when it is taken off the site, exchanged or deleted, under the very address the pages used', async () => {
+    const m = await picture({}, file('a ring & a stone.png')), address = onPage(m)
+    hostSays(async () => {})
+    await change(m.id, { caption: 'Another line' })
+    expect(asked).toEqual([])
+    await change(m.id, { withheld: true })
+    expect(asked).toEqual([[address]])
+    const exchanged = await change(m.id, { withheld: false }, file('another ring.png'))
+    expect(asked.at(-1)).toEqual([address])
+    await payload.delete({ collection: 'media', id: m.id, ...as('owner') })
+    expect(asked.at(-1)).toEqual([onPage(exchanged)])
+  })
+  it('that could not be taken away are told to the owner, and the change stands', async () => {
+    const m = await picture()
+    hostSays(async () => { throw new Error('not today') })
+    expect((await change(m.id, { withheld: true })).withheld).toBe(true)
+    flushProblems()
+    const note = (await payload.find({ collection: 'problems', where: { page: { equals: 'Media library' } }, sort: '-lastAt', limit: 1 })).docs[0]
+    expect(note.message).toMatch(new RegExp(`may still hand out “${m.filename}”`))
+  })
+  it('go in the night after the last day of a right, and not before it', async () => {
+    const until = async (day: string) => (await picture({ rightsExpire: `${day}T12:00:00.000Z` }))
+    const [ended, last, long] = [await until('2026-03-09'), await until('2026-03-10'), await until('2026-01-10')]
+    hostSays(async () => {})
+    // Ten past midnight in India on 10 March: the 9th is over, the 10th has just begun.
+    expect(await keepHouse(payload, new Date('2026-03-09T18:40:00Z'))).toEqual({ rightsEnded: 1 })
+    expect(asked).toEqual([[onPage(ended)]])
+    await keepHouse(payload, new Date('2026-03-10T18:40:00Z'))
+    expect(asked.at(-1)!.sort()).toEqual([onPage(ended), onPage(last)].sort())
+    expect(asked.flat()).not.toContain(onPage(long))
+  })
+  it('are looked after by the host alone', async () => {
+    vi.stubEnv('CRON_SECRET', 'a-long-random-secret-for-the-host')
+    const call = (authorization?: string) => nightly(new Request('http://localhost/housekeeping', { headers: authorization ? { authorization } : {} }))
+    expect((await call()).status).toBe(401)
+    expect((await call('Bearer something-else')).status).toBe(401)
+    expect((await call('Bearer a-long-random-secret-for-the-host')).status).toBe(200)
+  })
+})

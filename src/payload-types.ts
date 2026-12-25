@@ -1353,11 +1353,19 @@ export interface Media {
   sourceOriginal?: (number | null) | Media;
   aiTool?: string | null;
   aiNote?: string | null;
+  /**
+   * Tick this only after comparing it with the original: the piece and the people in it are unchanged. The approval falls when the file, the original, the tool or the note is changed.
+   */
+  approved?: boolean | null;
   approvedBy?: string | null;
   approvedOn?: string | null;
   readyToPublish?: boolean | null;
   /**
-   * A real frame from the film.
+   * At once and everywhere, whatever pages use it. For example when somebody no longer wants to be shown.
+   */
+  withheld?: boolean | null;
+  /**
+   * A real frame from the film, with its own alt text and provenance.
    */
   poster?: (number | null) | Media;
   captions?: string | null;
@@ -1373,6 +1381,9 @@ export interface Media {
   album?: string | null;
   tags?: string[] | null;
   usageRights?: string | null;
+  /**
+   * After this day it disappears from the site by itself.
+   */
   rightsExpire?: string | null;
   prefix?: string | null;
   _objectKey?: string | null;
@@ -8420,9 +8431,11 @@ export interface MediaSelect<T extends boolean = true> {
   sourceOriginal?: T;
   aiTool?: T;
   aiNote?: T;
+  approved?: T;
   approvedBy?: T;
   approvedOn?: T;
   readyToPublish?: T;
+  withheld?: T;
   poster?: T;
   captions?: T;
   title?: T;

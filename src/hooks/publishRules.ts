@@ -1,15 +1,15 @@
-import type { CollectionBeforeChangeHook, Field, GlobalBeforeChangeHook, PayloadRequest } from 'payload'
+import type { CollectionBeforeChangeHook, Field, GlobalBeforeChangeHook, GlobalConfig, PayloadRequest } from 'payload'
 import { APIError } from 'payload'
 import { roleOf } from '@/access'
 import { DEFAULT_BANNED, scanDocument } from '@/lib/bannedVocabulary'
 import { collectUploads } from '@/lib/collectUploads'
 import { readLive } from '@/lib/live'
-import { provenanceProblems } from '@/lib/mediaRules'
+import { type MediaLike, originProblems, provenanceProblems } from '@/lib/mediaRules'
 import { quoteProblem, testimonialsIn } from '@/lib/testimonials'
 
-async function bannedList(req: PayloadRequest): Promise<string[]> {
+export async function bannedList(req: Pick<PayloadRequest, 'payload'> & Partial<PayloadRequest>): Promise<string[]> {
   try {
-    const g = await req.payload.findGlobal({ slug: 'banned-vocabulary', req, overrideAccess: true })
+    const g = await req.payload.findGlobal({ slug: 'banned-vocabulary', req: req as PayloadRequest, overrideAccess: true })
     const terms = ((g as { terms?: { term?: string }[] }).terms ?? []).map((t) => t.term ?? '').filter(Boolean)
     return terms.length ? terms : DEFAULT_BANNED
   } catch {
@@ -22,14 +22,21 @@ export async function checkPublishable(req: PayloadRequest, fields: Field[], dat
   const problems: string[] = []
   if (roleOf(req) === 'contributor') problems.push('Contributors can save drafts. Ask an editor or the owner to publish.')
 
-  for (const hit of scanDocument(data, await bannedList(req))) problems.push(`The house does not use “${hit.term}” (found in ${hit.path}).`)
+  for (const hit of scanDocument(data, await bannedList(req))) problems.push(`The house does not use “${hit.term}” (found in ${hit.path === 'slug' ? 'the address' : hit.path}).`)
 
   const ids = collectUploads(fields, data)
   if (ids.length) {
-    const found = await req.payload.find({ collection: 'media', where: { id: { in: ids } }, limit: ids.length, depth: 0, req, overrideAccess: true })
-    for (const m of found.docs) {
-      const issues = provenanceProblems(m as never)
-      if (issues.length) problems.push(`“${(m as { filename?: string }).filename ?? m.id}” cannot be shown yet: ${issues.join(' ')}`)
+    // The pictures themselves, the poster frame of each film, and the original of each picture that was extended.
+    const read = async (wanted: unknown[]) => (await req.payload.find({ collection: 'media', where: { id: { in: [...new Set(wanted.filter(Boolean))] } }, limit: 0, pagination: false, depth: 0, req, overrideAccess: true })).docs as MediaLike[]
+    const items = await read(ids), beneath = await read(items.flatMap((m) => [m.poster, m.sourceOriginal]))
+    const name = (m: MediaLike) => `“${m.filename ?? m.id}”`
+    for (const m of items) {
+      const issues = provenanceProblems(m)
+      if (issues.length) problems.push(`${name(m)} cannot be shown yet: ${issues.join(' ')}`)
+      const poster = beneath.find((b) => b.id === m.poster), original = beneath.find((b) => b.id === m.sourceOriginal)
+      const still = poster ? provenanceProblems(poster) : [], from = original ? originProblems(original) : []
+      if (still.length) problems.push(`${name(poster!)}, the poster frame of ${name(m)}, cannot be shown yet: ${still.join(' ')}`)
+      if (from.length) problems.push(`${name(original!)}, the original of ${name(m)}, is not complete: ${from.join(' ')}`)
     }
   }
 
@@ -62,4 +69,13 @@ export const publishRules =
 export const globalPublishRules: GlobalBeforeChangeHook = async ({ data, req, global, originalDoc }) => {
   await checkPublishable(req, global.fields, { ...(originalDoc ?? {}), ...data })
   return data
+}
+
+/** Payload brings back an earlier version of a settings page without asking any of its rules, so they are asked first, here. */
+export const globalRestoreRules: NonNullable<NonNullable<GlobalConfig['hooks']>['beforeOperation']>[number] = async ({ args, global, operation, req }) => {
+  if (operation === 'restoreVersion') {
+    const { version } = await req.payload.findGlobalVersionByID({ slug: global.slug as 'home', id: args.id, depth: 0, req, overrideAccess: true })
+    await checkPublishable(req, global.fields, version as unknown as Record<string, unknown>)
+  }
+  return args
 }

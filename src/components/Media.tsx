@@ -1,15 +1,15 @@
 import { preload } from 'react-dom'
+import { sourceOf } from '@/lib/pictures'
 import type { Media as MediaDoc } from '@/payload-types'
 
 type Size = { url?: string | null; width?: number | null; height?: number | null }
 const WIDTHS = [640, 828, 1200, 1920] as const
-const SITE = (process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/$/, '')
 
 export const asMedia = (m: unknown): MediaDoc | null => (m && typeof m === 'object' && 'url' in m ? (m as MediaDoc) : null)
 export const isFilm = (m: MediaDoc | null) => Boolean(m?.mimeType?.startsWith('video/'))
 
 /** The image service makes each width on first request, in AVIF or WebP as the browser prefers, and keeps it. */
-const sized = (url: string, w: number) => `/_next/image?url=${encodeURIComponent(SITE && url.startsWith(SITE + '/') ? url.slice(SITE.length) : url)}&w=${w}&q=75`
+const sized = (url: string, w: number) => `/_next/image?url=${encodeURIComponent(sourceOf(url))}&w=${w}&q=75`
 const srcset = (m: MediaDoc) => WIDTHS.filter((w, i) => i === 0 || !m.width || w <= m.width * 1.5).map((w) => `${sized(m.url!, w)} ${w}w`).join(', ')
 
 /**

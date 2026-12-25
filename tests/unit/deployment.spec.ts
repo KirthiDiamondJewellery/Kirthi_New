@@ -39,7 +39,7 @@ describe('.env.example', () => {
   it('lists every setting the code reads, and no other', () => {
     const files = ['src', 'scripts'].flatMap((d) => (readdirSync(d, { recursive: true }) as string[]).filter((f) => /\.(ts|tsx|mts)$/.test(f)).map((f) => path.join(d, f))).concat('next.config.ts', 'vitest.setup.ts')
     // Set by the machine, the host or the tools themselves; nobody types them.
-    const given = /^(CI|NODE_ENV|NEXT_RUNTIME|GITHUB_STEP_SUMMARY|HOUSE_NUMBERS|VERCEL_\w+)$/
+    const given = /^(CI|NODE_ENV|NEXT_RUNTIME|GITHUB_STEP_SUMMARY|HOUSE_NUMBERS|VERCEL(_\w+)?)$/
     const read = new Set(files.flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/(?:process\.env|settings|env)\.([A-Z][A-Z_0-9]+)\b/g)].map((m) => m[1])).filter((n) => !given.test(n)))
     const listed = [...readFileSync('.env.example', 'utf8').matchAll(/^#? ?([A-Z][A-Z_0-9]+)=/gm)].map((m) => m[1])
     expect(listed.sort()).toEqual([...read].sort())

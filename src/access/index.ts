@@ -1,4 +1,5 @@
-import type { Access, FieldAccess, PayloadRequest } from 'payload'
+import type { Access, FieldAccess, PayloadRequest, Where } from 'payload'
+import { dayBegins } from '@/lib/india'
 
 /**
  * The pages read the content on the server and say what may be said. Nothing else is given out: every list, record and
@@ -12,10 +13,15 @@ export const isStaff: Access = ({ req }) => Boolean(req.user)
 export const isOwner: Access = ({ req }) => roleOf(req) === 'owner'
 export const isEditorOrOwner: Access = ({ req }) => ['owner', 'editor'].includes(roleOf(req) ?? '')
 export const ownerField: FieldAccess = ({ req }) => roleOf(req) === 'owner'
+export const editorField: FieldAccess = ({ req }) => ['owner', 'editor'].includes(roleOf(req) ?? '')
 /** Notes meant for staff. */
 export const staffField: FieldAccess = ({ req }) => Boolean(req.user)
-/** A visitor may load the file of a finished photograph or film, never the record about it. */
-export const fileOrStaff: Access = ({ req, isReadingStaticFile }) => (req.user ? true : isReadingStaticFile ? { readyToPublish: { equals: true } } : false)
+/** A visitor may load the file of a finished photograph or film while the right to use it lasts, never the record about it. */
+const openFiles = (): Where => ({ and: [
+  { readyToPublish: { equals: true } },
+  { or: [{ rightsExpire: { exists: false } }, { rightsExpire: { greater_than_equal: dayBegins(new Date()) } }] },
+] })
+export const fileOrStaff: Access = ({ req, isReadingStaticFile }) => (req.user ? true : isReadingStaticFile ? openFiles() : false)
 /** Consent forms carry names, addresses and signatures: for the owner and editors. Contributors work with certificates. */
 export const papersFor: Access = ({ req }) => (['owner', 'editor'].includes(roleOf(req) ?? '') ? true : req.user ? { kind: { equals: 'Certificate' } } : false)
 

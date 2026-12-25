@@ -4,6 +4,7 @@
   "regions": ["bom1"],
   "crons": [
     { "path": "/api/payload-jobs/run", "schedule": "*/10 * * * *" },
-    { "path": "/gold-rate/refresh", "schedule": "15 3-13 * * *" }
+    { "path": "/gold-rate/refresh", "schedule": "15 3-13 * * *" },
+    { "path": "/housekeeping", "schedule": "40 18 * * *" }
   ]
 }

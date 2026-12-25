@@ -1,0 +1,7 @@
+/** The clock in India, whatever clock the server keeps. */
+const inIndia = (now: Date) => new Date(now.getTime() + 5.5 * 3600_000)
+/** The day in India, as 2026-12-25. */
+export const indiaDate = (now: Date) => inIndia(now).toISOString().slice(0, 10)
+export const indiaHour = (now: Date) => inIndia(now).getUTCHours()
+/** The moment a day begins in India, this one or one some days away. */
+export const dayBegins = (now: Date, days = 0) => new Date(Date.parse(`${indiaDate(now)}T00:00:00+05:30`) + days * 24 * 3600_000).toISOString()

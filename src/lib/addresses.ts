@@ -2,7 +2,13 @@ import type { Payload, PayloadRequest } from 'payload'
 
 /** How many entries a list page shows before it continues on the next page. */
 export const PER_PAGE = { pieces: 24, journal: 12 } as const
-const PREFIX = { pages: '/', policies: '/', boutiques: '/', pieces: '/shop/', journal: '/journal/', collections: '/shop/collections/' } as const
+export const PREFIX = { pages: '/', policies: '/', boutiques: '/', pieces: '/shop/', journal: '/journal/', collections: '/shop/collections/' } as const
+
+/** The page of an entry that came along with a text or a list, or nothing when it has none or is only a number. */
+export function pathOf(collection: string, entry: unknown): string | null {
+  const slug = entry && typeof entry === 'object' ? (entry as { slug?: unknown }).slug : null
+  return collection in PREFIX && typeof slug === 'string' && slug ? PREFIX[collection as keyof typeof PREFIX] + slug : null
+}
 
 /** Every address of the site that leads to a page right now. Only the addresses are read, never the documents. */
 export async function addressesNow(payload: Payload, req?: PayloadRequest): Promise<Set<string>> {

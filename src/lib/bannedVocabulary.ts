@@ -1,7 +1,7 @@
 /** Words the house never uses. The live list is edited in the admin (Banned vocabulary). */
 export const DEFAULT_BANNED = ['concierge', 'private viewing', 'private appointment', 'private consultation']
 
-const SKIP = new Set(['id', '_status', 'createdAt', 'updatedAt', 'slug', 'blockType', 'blockName', 'url', 'filename', 'mimeType', 'email', 'hash', 'salt'])
+const SKIP = new Set(['id', '_status', 'createdAt', 'updatedAt', 'publishedSlug', 'blockType', 'blockName', 'url', 'filename', 'mimeType', 'email', 'hash', 'salt'])
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 

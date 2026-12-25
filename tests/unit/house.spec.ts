@@ -1,0 +1,49 @@
+import type { Field } from 'payload'
+import { describe, expect, it } from 'vitest'
+import config from '@/payload.config'
+
+type Found = { where: string; field: Field }
+/** Every field of the admin, wherever it is: in rows, tabs, groups, lists and blocks. */
+const walk = (fields: Field[], where: string): Found[] => fields.flatMap((f): Found[] => {
+  // What the sign-in keeps for itself is on no screen.
+  const kept = f as { hidden?: boolean; admin?: { disabled?: boolean; hidden?: unknown } }
+  if (kept.hidden || kept.admin?.disabled || kept.admin?.hidden === true || f.type === 'ui') return []
+  const here = `${where}.${'name' in f && f.name ? f.name : f.type}`
+  if (f.type === 'tabs') return f.tabs.flatMap((t) => walk(t.fields, here))
+  if (f.type === 'blocks') return f.blocks.flatMap((b) => walk(b.fields, `${here}.${b.slug}`))
+  return [{ where: here, field: f }, ...('fields' in f ? walk(f.fields, here) : [])]
+})
+
+describe('what holds for every field in the admin', async () => {
+  const { collections, globals } = await config
+  const own = collections.filter((c) => !c.slug.startsWith('payload-'))
+  const all = [...own, ...globals].flatMap((c) => walk(c.fields, c.slug)).filter(({ field }) => !('name' in field && ['createdAt', 'updatedAt'].includes(field.name)))
+
+  it('days are typed and shown with the day first', () => {
+    const days = all.filter(({ field }) => field.type === 'date')
+    expect(days.length).toBeGreaterThan(10)
+    const other = days.filter(({ field }) => !/^dd\/MM\/yyyy/.test((field as { admin?: { date?: { displayFormat?: string } } }).admin?.date?.displayFormat ?? ''))
+    expect(other.map(({ where }) => where)).toEqual([])
+  })
+  it('a folded row says what is in it, where it holds words', () => {
+    const rows = all.filter(({ field }) => field.type === 'array')
+    const named = rows.filter(({ field }) => (field as { admin?: { components?: { RowLabel?: unknown } } }).admin?.components?.RowLabel).map(({ where }) => where)
+    expect(rows.length).toBeGreaterThan(10)
+    expect(named).toEqual(expect.arrayContaining(['home.parts', 'banned-vocabulary.terms', 'journal.takeaways', 'boutiques.exceptions'].map((w) => expect.stringContaining(w.split('.')[1]))))
+  })
+  it('fields are called by words: no capitals in the middle, no computer words', () => {
+    const labels = all.flatMap(({ where, field }) => ('label' in field && typeof field.label === 'string' ? [[where, field.label] as const] : []))
+    expect(labels.length).toBeGreaterThan(200)
+    // Names and short forms keep their capitals.
+    const kept = /\b(WhatsApp|Google|Bing|Instagram|Kirthi|Kochi|Calicut|Boutique|Journal|Heritage|Maison|India|GST|PAN|GIA|IGI|AI|ID|OG|URL|HUID|FAQ|IndexNow|Search Console|YouTube|Embed|Facebook)\b/g
+    expect(labels.filter(([, l]) => /\s[A-Z]/.test(l.replace(kept, 'x')) || /\b(Url|Faqs|Id)\b/.test(l)).map(([w, l]) => `${w}: ${l}`)).toEqual([])
+  })
+  it('a row is known by its name where it has one', () => {
+    const parts = all.find(({ where }) => /^home\..*parts$/.test(where))?.field as { admin?: { components?: { RowLabel?: { clientProps?: { from?: string[] } } } } }
+    expect(parts.admin?.components?.RowLabel?.clientProps?.from?.slice(0, 2)).toEqual(['label', 'part'])
+  })
+  it('nobody meets a technical tab, and no picture is fetched from an address on the internet', () => {
+    for (const c of [...own, ...globals]) expect(c.admin?.hideAPIURL, c.slug).toBe(true)
+    for (const c of own.filter((c) => c.upload)) expect(c.upload.pasteURL, c.slug).toBe(false)
+  })
+})

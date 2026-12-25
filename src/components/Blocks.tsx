@@ -1,8 +1,8 @@
-import { RichText } from '@payloadcms/richtext-lexical/react'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { JsonLd } from '@/components/JsonLd'
 import { asMedia, Figure, Media } from '@/components/Media'
+import { hasText, Rich } from '@/components/Rich'
 import { boutiques as allBoutiques, cms, facts, publishedArticles, publishedPieces } from '@/lib/cms'
 import { faqPage } from '@/lib/structuredData'
 import { maySpeak } from '@/lib/testimonials'
@@ -10,7 +10,7 @@ import { maySpeak } from '@/lib/testimonials'
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Block = Record<string, any> & { blockType: string; id?: string | null }
 const has = (v: unknown) => (Array.isArray(v) ? v.length > 0 : v !== null && v !== undefined && v !== '')
-const rich = (v: any) => (v?.root?.children?.length ? <div className="richtext"><RichText data={v} /></div> : null)
+const rich = (v: unknown) => (hasText(v) ? <Rich data={v} /> : null)
 const tel = (n: string) => `tel:${n.replace(/[^\d+]/g, '')}`
 
 /** Wraps a block in its section, with its label on the left on wide screens, and its caption and credit. */

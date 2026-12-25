@@ -6,7 +6,7 @@ import { consent, featured, gallery, lastReviewed, media, seoTab, slug } from '@
 import { publishRules } from '@/hooks/publishRules'
 import { indexNow } from '@/hooks/indexNow'
 import { clearRedirectAt, redirectOnSlugChange, rememberPublishedSlug } from '@/hooks/slugRedirect'
-import { indiaDate } from '@/lib/goldRate'
+import { indiaDate } from '@/lib/india'
 import { addressesNow } from '@/lib/addresses'
 import { normalisePath, redirectProblem } from '@/lib/redirects'
 
@@ -319,6 +319,7 @@ export const Enquiries: CollectionConfig = {
   // Customers' names and numbers are for those who answer them. What the customer sent is a record: staff write beside it, not over it.
   access: { read: isEditorOrOwner, create: nobody, update: isEditorOrOwner, delete: isOwner },
   fields: [
+    { name: 'answer', type: 'ui', admin: { components: { Field: '@/components/admin/Answer#Answer' } } },
     row(sent({ name: 'name', type: 'text', required: true }), sent({ name: 'phone', type: 'text', required: true }), sent({ name: 'email', type: 'email' })),
     { name: 'doubt', label: 'May not be from a person', type: 'text', index: true, access: { update: () => false }, admin: { readOnly: true, condition: (d) => Boolean(d?.doubt), description: 'The site found something unusual in how this was sent. Nothing is thrown away because of it: please look yourself.' } },
     row({ name: 'boutique', type: 'relationship', relationTo: 'boutiques' }, sent({ name: 'boutiqueChoice', label: 'Boutique asked for', type: 'text' })),
