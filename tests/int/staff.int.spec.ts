@@ -349,6 +349,9 @@ describe('several entries changed from the list', () => {
     // Above the list, where nothing but the state is sent, the admin puts the reasons beneath the number by itself.
     const down = await ask('PATCH', `/pieces${several(waits.map((p) => p.id))}`, 'editor', { _status: 'draft' })
     expect([down.json.message, down.json.errors.length, down.says.match(/Take it down on its own page/g)?.length]).toEqual(['Unable to update 3 out of 3 Pieces.', 1, 1])
+    // A script of the house is told of each entry by itself.
+    const own = await payload.update({ collection: 'pieces', where: { id: { in: waits.map((p) => p.id) } }, data: { _status: 'draft' }, user: { ...person.editor, collection: 'users', role: 'editor' } as never, overrideAccess: false })
+    expect(own.errors.map((e) => [e.id, e.message.slice(0, 17)]).sort()).toEqual(waits.map((p) => [p.id, 'This has a change']).sort())
   })
   it('a refusal names the entry it is about, in every list and also when several are deleted', async () => {
     const [good, bad] = [await piece({ name: 'Good words', _status: 'draft' }), await piece({ name: 'Bad words', shortDescription: 'A private consultation.', _status: 'draft' })]
@@ -581,7 +584,7 @@ describe('what was deleted', () => {
     ]
     // Lists in which the form fills some boxes by itself, and an address the site has made.
     const empty: Awaited<ReturnType<typeof make>>[] = []
-    for (const list of CONTENT) empty.push(await make(list))
+    for (const list of CONTENT) empty.push({ list, id: (await ask('POST', `/${list}?draft=true&depth=0`, 'editor', { _status: 'draft' })).json.doc.id, data: '{}' })
     const left = async (all: typeof empty) => (await Promise.all(all.map(async (e) => ((await payload.count({ collection: e.list as 'pieces', where: { id: { equals: e.id } }, trash: true })).totalDocs ? `${e.list} ${e.data}` : null)))).filter(Boolean)
     // One that cannot go today holds up none of the others.
     const remove = payload.delete.bind(payload), stuck = vi.spyOn(payload, 'delete').mockImplementation(((a: { collection: string; id?: number }) => (a.collection === empty[1].list && a.id === empty[1].id ? Promise.reject(new Error('It is needed.')) : remove(a as never))) as never)
