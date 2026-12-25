@@ -7,6 +7,7 @@ import { consent, featured, gallery, lastReviewed, media, NOT_YET, place, seoTab
 import { publishRules } from '@/hooks/publishRules'
 import { indexNow } from '@/hooks/indexNow'
 import { clearRedirectAt, forgetAddresses, redirectOnSlugChange, rememberPublishedSlug } from '@/hooks/slugRedirect'
+import { mailNow } from '@/jobs/mailEnquiry'
 import { addressesNow } from '@/lib/addresses'
 import { takeBackConsent } from '@/lib/consent'
 import { numberProblem, phoneProblem } from '@/lib/contact'
@@ -339,6 +340,7 @@ export const Enquiries: CollectionConfig = {
   admin: { useAsTitle: 'name', group: 'Enquiries', defaultColumns: ['name', 'phone', 'boutique', 'status', 'mail', 'doubt', 'createdAt'], description: 'Consultation requests and piece enquiries sent from the site.', hidden: ({ user }) => (user as { role?: string } | null)?.role === 'contributor' },
   // Customers' names and numbers are for those who answer them. What the customer sent is a record: staff write beside it, not over it.
   access: { read: isEditorOrOwner, create: nobody, update: isEditorOrOwner, delete: isOwner },
+  endpoints: [{ path: '/:id/mail', method: 'post', handler: mailNow }],
   fields: [
     { name: 'answer', type: 'ui', admin: { components: { Field: '@/components/admin/Answer#Answer' } } },
     row(sent({ name: 'name', type: 'text', required: true }), sent({ name: 'phone', type: 'text', required: true }), sent({ name: 'email', type: 'email' })),
@@ -351,7 +353,7 @@ export const Enquiries: CollectionConfig = {
     { name: 'assignedTo', type: 'relationship', relationTo: 'users', admin: { position: 'sidebar' } },
     sent({ name: 'mail', label: 'Mail to the boutique', type: 'select', index: true, admin: { position: 'sidebar' }, options: [
       { label: 'On its way', value: 'waiting' }, { label: 'Sent', value: 'sent' }, { label: 'Could not be sent yet', value: 'failed' }, { label: 'Not sent: very many came at once', value: 'many' },
-      { label: 'Not sent: it may not be from a person', value: 'doubtful' }, { label: 'Not sent: no mail server or address is set', value: 'off' },
+      { label: 'Not sent: it may not be from a person', value: 'doubtful' }, { label: 'Not sent: no mail server or address is set', value: 'off' }, { label: 'Not sent: the mail server did not take it for two days', value: 'given-up' },
     ] }),
     sent({ name: 'mailedTo', label: 'Sent to', type: 'text', admin: { position: 'sidebar', condition: (d) => Boolean(d?.mailedTo) } }),
     { name: 'notes', label: 'Notes for staff', type: 'textarea' },

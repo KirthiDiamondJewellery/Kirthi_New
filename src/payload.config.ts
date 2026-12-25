@@ -15,7 +15,7 @@ import { houseFields } from './fields/house'
 import { Announcements, BannedVocabulary, Facts, GoldRate, Home, Navigation, SiteSettings, Verification } from './globals'
 import { auditChange, auditDelete, auditGlobal } from './hooks/audit'
 import { revalidateGlobal, revalidateOnChange, revalidateOnDelete } from './hooks/revalidate'
-import { mailEnquiry } from './jobs/mailEnquiry'
+import { mailEnquiry, mailHeldBack } from './jobs/mailEnquiry'
 import { pathOf, PREFIX } from './lib/addresses'
 import { isLocalDatabase } from './lib/liveDatabase'
 import { LIMITS, limitUploads, MB } from './lib/storage'
@@ -75,7 +75,7 @@ export default buildConfig({
   // No page needs more than two steps from one entry to another. The default is ten.
   maxDepth: 3,
   // Scheduled publishing and mails that did not get through are run by a timed call from the host (see vercel.json), which proves itself with a secret.
-  jobs: { access: { run: ({ req }) => roleOf(req) === 'owner' || isTimedCall(req.headers) }, tasks: [mailEnquiry] },
+  jobs: { access: { run: ({ req }) => roleOf(req) === 'owner' || isTimedCall(req.headers) }, tasks: [mailEnquiry, mailHeldBack] },
   // No request may bring more than the largest film. Each kind of file has its own, smaller limit.
   upload: { limits: { fileSize: LIMITS.film * MB }, abortOnLimit: true, responseOnLimit: `The largest file that can be uploaded has ${LIMITS.film} MB.` },
   editor,

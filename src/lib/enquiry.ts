@@ -12,7 +12,6 @@ export const CHECK_PHONE = 'Please check the phone number. Landlines in India st
 export const AMONG_ROBOTS = 'Very many automated requests came in today, and this one could not be told from them. It was not stored.'
 
 /** The database takes no control characters, and nobody types them. */
-// eslint-disable-next-line no-control-regex
 const readable = (v: unknown) => (typeof v === 'string' ? v.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim() : '')
 const clean = (v: unknown, max: number) => readable(v).replace(/\s+/g, ' ').slice(0, max + 1)
 
@@ -63,7 +62,15 @@ export function doubtAbout(input: { website?: string; message?: string }, stamp:
   return null
 }
 
-/** Requests nobody was told about by mail, so the admin has to say it. A mail that is on its way for half an hour did not arrive either. */
+/** What became of a mail that has not gone out and does not go out within the next minutes. One that is on its way for half an hour did not arrive either. */
+const NOT_SENT = ['failed', 'given-up', 'many', 'off']
+const longAgo = (now: number) => new Date(now - 30 * 60_000).toISOString()
+const fresh: Where = { status: { equals: 'new' } }
+/** New requests nobody was told about by mail, so the admin has to say it. Written the way the lists of the admin take a filter. */
 export const notTold = (now = Date.now()): Where => ({
-  or: [{ mail: { in: ['failed', 'many', 'off'] } }, { and: [{ mail: { equals: 'waiting' } }, { createdAt: { less_than: new Date(now - 30 * 60_000).toISOString() } }] }],
+  or: [{ and: [fresh, { mail: { in: NOT_SENT } }] }, { and: [fresh, { mail: { equals: 'waiting' } }, { createdAt: { less_than: longAgo(now) } }] }],
 })
+/** New requests that were not mailed because of how they came. They stand apart from the others; a remark alone, such as many links, does not hide a request. */
+export const setApart: Where = { or: [{ and: [fresh, { mail: { in: ['doubtful', 'many'] } }] }] }
+/** Whether staff can send the mail about a request themselves. Also when it was held back because no person seemed to have written: they may see that one did. */
+export const canBeMailed = ({ mail, createdAt }: { mail?: string | null; createdAt?: string }, now = Date.now()) => [...NOT_SENT, 'doubtful'].includes(mail ?? '') || (mail === 'waiting' && Boolean(createdAt && createdAt < longAgo(now)))

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { NextResponse, after, type NextRequest } from 'next/server'
 import type { Payload, Where } from 'payload'
-import { fault } from '@/jobs/mailEnquiry'
+import { dueHeldBack, fault } from '@/jobs/mailEnquiry'
 import { cms } from '@/lib/cms'
 import { AMONG_ROBOTS, doubtAbout, signTime, validateEnquiry, type EnquiryInput } from '@/lib/enquiry'
 import { visitorLine } from '@/lib/visitor'
@@ -13,7 +13,7 @@ const HOUR = 3600_000
 const PER_HOUR = { marked: 5, refused: 30 }
 /** Requests from machines, from anywhere, in a day. Above this the next one of them is refused, so they cannot fill the database. A request with only a remark beside it is a person's, and neither counts nor is refused. */
 const ROBOTS_PER_DAY = 500
-/** From everywhere together in an hour. Above this they are stored and marked, and one mail says that very many are coming in. */
+/** From everywhere together in an hour. Above this they are stored and marked, and one mail every few hours says that very many are coming in. */
 const MANY_PER_HOUR = 60
 
 const inWords = (numbers: { place: string; phone: string }[]) => numbers.map((n) => `${n.place} ${n.phone}`).join(' or ')
@@ -86,18 +86,17 @@ export async function POST(request: NextRequest) {
     const many = !doubt?.robot && (await lately({ mail: { not_equals: 'doubtful' } })) >= MANY_PER_HOUR
     if (many) doubt = { reason: `${doubt ? doubt.reason + ' ' : ''}Very many requests came in within this hour.`, robot: false }
     const mail = doubt?.robot ? 'doubtful' : !process.env.SMTP_HOST ? 'off' : many ? 'many' : 'waiting'
-    const tellThatMany = mail === 'many' && !(await lately({ mail: { equals: 'many' } }))
 
     const doc = await payload.create({ collection: 'enquiries', data: { ...data, boutiqueChoice, boutique: boutique?.id, piece, sender, doubt: doubt?.reason, status: 'new', mail } })
 
     // The next one may find the database gone, and then the numbers have to be known.
     if (numbers === undefined) after(() => numbersToCall(payload))
     // Tell the boutique, once the visitor has their answer. The request is stored by now, whatever happens to the mail.
-    if (mail === 'waiting' || tellThatMany) {
+    if (mail === 'waiting' || mail === 'many') {
       const p = payload
       try {
-        const job = await p.jobs.queue({ task: 'mail-enquiry', input: { enquiry: doc.id, many: tellThatMany } })
-        after(() => p.jobs.runByID({ id: job.id, silent: true }).catch((e) => p.logger.error({ enquiry: doc.id, ...fault(e) }, 'The email about an enquiry waits for the timed call.')))
+        const job = mail === 'many' ? await dueHeldBack(p) : await p.jobs.queue({ task: 'mail-enquiry', input: { enquiry: doc.id } })
+        if (job) after(() => p.jobs.runByID({ id: job.id, silent: true }).catch((e) => p.logger.error({ enquiry: doc.id, ...fault(e) }, 'The email about an enquiry waits for the timed call.')))
       } catch (e) {
         p.logger.error({ enquiry: doc.id, ...fault(e) }, 'The email about an enquiry could not be queued. The enquiry is stored.')
       }

@@ -3,6 +3,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { Answer } from '@/components/admin/Answer'
 import { askAbout, atTheBoutiques, chats, fullNumber, numberProblem, phoneProblem, readable, tel, towns, whatsapp } from '@/lib/contact'
 
+// The library the admin is made of brings stylesheets, which only a browser reads.
+vi.mock('@payloadcms/ui', () => ({ useField: () => ({ setValue: () => undefined }) }))
+
 describe('phone numbers', () => {
   it('reads an Indian number however it is written', () => {
     for (const typed of ['+91 98470 86990', '98470 86990', '098470-86990', '+919847086990', '919847086990', '0091 98470 86990', ' +91 (98470) 86990 ', '(+91) 98470 86990', '+91 098470 86990', '+91 (0)98470 86990', '91-098470-86990', '091 98470 86990', '+091 98470 86990', '98470.86990'])

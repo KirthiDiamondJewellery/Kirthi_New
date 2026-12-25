@@ -1,16 +1,21 @@
 import { readable, tel, whatsapp } from '@/lib/contact'
+import { canBeMailed } from '@/lib/enquiry'
 import type { Enquiry } from '@/payload-types'
+import { SendMail } from './SendMail'
 
-/** Above a request: the ways to answer it, one tap each on the phone. */
+/** Above a request: the ways to answer it, one tap each on the phone, and the mail to the boutique where it has not gone out. */
 export function Answer({ data }: { data?: Partial<Enquiry> }) {
   const phone = data?.phone?.trim(), chat = whatsapp(phone)
   if (!phone && !data?.email) return null
   return (
-    <div className="kd-answer">
-      {phone ? <a className="btn btn--style-primary" href={tel(phone)}>Call {readable(phone)}</a> : null}
-      {chat ? <a className="btn btn--style-secondary" href={chat} target="_blank" rel="noreferrer">WhatsApp</a> : null}
-      {data?.email ? <a className="btn btn--style-secondary" href={`mailto:${data.email}`}>Write a mail</a> : null}
-    </div>
+    <>
+      <div className="kd-answer">
+        {phone ? <a className="btn btn--style-primary" href={tel(phone)}>Call {readable(phone)}</a> : null}
+        {chat ? <a className="btn btn--style-secondary" href={chat} target="_blank" rel="noreferrer">WhatsApp</a> : null}
+        {data?.email ? <a className="btn btn--style-secondary" href={`mailto:${data.email}`}>Write a mail</a> : null}
+      </div>
+      {data?.id && canBeMailed(data) ? <SendMail id={data.id} /> : null}
+    </>
   )
 }
 export default Answer

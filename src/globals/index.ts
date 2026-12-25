@@ -70,6 +70,7 @@ export const SiteSettings: GlobalConfig = {
       row({ name: 'name', type: 'text', required: true, defaultValue: 'Kirthi Diamond Jewellery' }, { name: 'shortName', type: 'text', defaultValue: 'Kirthi', admin: { description: NOT_YET } }),
       media('logo', 'Logo', 'Not used yet: the site shows the logo it was built with.'),
       row({ name: 'whatsapp', label: 'WhatsApp number', type: 'text', validate: numberProblem, admin: { description: 'Used only if no boutique has a WhatsApp number of its own.' } }, { name: 'email', type: 'email', defaultValue: 'info@kirthidiamonds.com', admin: { description: 'Receives a request when no boutique was chosen, or when the boutique has no address of its own.' } }),
+      { name: 'complaints', label: 'Who answers complaints', type: 'group', admin: { description: 'Stands at the foot of the mails about requests, below the name of the house, the boutiques and the email address, and nowhere else. Left empty, the line is left out.' }, fields: [row({ name: 'name', type: 'text' }, { name: 'contact', label: 'How to reach them', type: 'text', admin: { description: 'A telephone number or an email address.' } })] },
       { name: 'social', label: 'Social links', type: 'array', admin: { description: TOLD }, fields: [row({ name: 'network', type: 'text', required: true }, { name: 'url', type: 'text', required: true })] },
     ] },
     { label: 'Search defaults', fields: [
