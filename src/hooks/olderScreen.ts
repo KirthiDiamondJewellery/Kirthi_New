@@ -10,7 +10,7 @@ export const SAVER: Field[] = [
   { name: 'savedFrom', type: 'text', admin: UNSEEN },
 ]
 
-/** How long an answer may be on its way, or lost with the connection, before the same person counts as sitting at another screen. */
+/** How long an answer may be on its way before the same person counts as sitting at another screen, where no name of a screen tells. */
 const onItsWay = (since: string) => Date.now() - Date.parse(since) < 30_000
 const plain = (v: unknown) => JSON.parse(JSON.stringify(v ?? null)) as Record<string, unknown> | null
 
@@ -37,10 +37,12 @@ export const notOverNewer: CollectionBeforeOperationHook = async ({ args, collec
     return autosave && !own && newest.savedItself ? { ...args, autosave: false } : args
   }
   // “Revert to published” sends the entry back exactly as it is on the site, with the time of that. It is meant to go over
-  // what was saved since, also over what the same person has typed. No window that was open before counts as this one then.
+  // what was saved since, also over what the same person has typed. The window that published it does not count as this one.
   const live = plain(await req.payload.findByID({ collection: collection.slug as CollectionSlug, id: id!, depth: 0, overrideAccess: false, user: req.user, req, disableErrors: true }))
   if (live?._status === 'published' && isDeepStrictEqual(plain(sent), live)) { req.context.savedFrom = null; return args }
-  if (own && (window && newest.savedFrom ? window === newest.savedFrom : onItsWay(newest.updatedAt))) return args
+  // The answer to this window's own last save may still be on its way, or be lost with the connection. What the same person did
+  // anywhere else, also in the list or by restoring a version, does not count as that.
+  if (own && (window ? window === newest.savedFrom : onItsWay(newest.updatedAt))) return args
   const message = await tooLate(req, own, newest.savedBy, newest.updatedAt, Boolean(newest.deletedAt))
   // Noted at the name of the screen as well, so that KeepWork.tsx can leave it standing when the message has gone.
   throw new APIError(message, 409, { errors: [{ path: 'savedFrom', message }] }, true)
@@ -81,4 +83,4 @@ export const settingsNotOverNewer: NonNullable<NonNullable<GlobalConfig['hooks']
  * A person at a screen, not what the site does by itself in somebody's name, such as a plan that is carried out. Nor the end
  * of a consent: no form that was open before knows of it, not even their own, and each would put the consent back.
  */
-export const noteSaver: CollectionBeforeChangeHook = ({ data, context, req }) => ({ ...data, savedBy: req.payloadAPI === 'local' || context.takenBack ? null : (req.user?.id ?? null), savedFrom: context.isRestoringVersion ? null : (context.savedFrom ?? null) })
+export const noteSaver: CollectionBeforeChangeHook = ({ data, context, req }) => ({ ...data, savedBy: req.payloadAPI === 'local' || context.takenBack ? null : (req.user?.id ?? null), savedFrom: context.savedFrom ?? null })

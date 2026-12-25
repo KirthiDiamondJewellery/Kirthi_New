@@ -145,9 +145,24 @@ describe('a page that stands open in two places', () => {
     expect((await desk('Half a thought', await open(ring.id))).status).toBe(200)
     const older = await open(ring.id)
     expect((await ask('PATCH', `/pieces/${ring.id}?fallback-locale=null&depth=0`, 'editor', (await ask('GET', `/pieces/${ring.id}?fallback-locale=null&depth=0`, 'editor')).json)).status).toBe(200)
-    await aMinuteAgo(ring.id)
-    expect((await desk('Half a thought more', { ...older, updatedAt: new Date(Date.now() - 120_000).toISOString() })).says).toMatch(/^You changed this .*on another screen/)
+    expect((await desk('Half a thought more', older)).says).toMatch(/^You changed this .*on another screen/)
     expect((await open(ring.id)).shortDescription).toBe('On the site.')
+  })
+  it('what somebody has just done elsewhere stays, such as restoring a version or changing one box in the list', async () => {
+    const ring = await piece({ name: 'Two tabs', shortDescription: 'First.' }), first = (await versions(ring.id))[0].id
+    expect((await ask('PATCH', `/pieces/${ring.id}`, 'editor', { shortDescription: 'Second.', _status: 'published' })).status).toBe(200)
+    for (const elsewhere of [() => ask('POST', `/pieces/versions/${first}`, 'editor'), () => ask('PATCH', `/pieces${several([ring.id], '&draft=true')}`, 'editor', { reference: 'S 2029', _status: 'published' })]) {
+      const form = await open(ring.id)
+      expect((await elsewhere()).status).toBe(200)
+      expect((await ask('PATCH', `/pieces/${ring.id}${TYPING}`, 'editor', { ...form, savedFrom: 'desk', metal: 'Gold', _status: 'draft' })).says).toMatch(/^You changed this .*on another screen/)
+    }
+    expect(await open(ring.id)).toMatchObject({ shortDescription: 'First.', reference: 'S 2029', _status: 'published' })
+  })
+  it('says so when the entry lies in the trash by now', async () => {
+    const ring = await piece({ name: 'Gone meanwhile' }), form = await open(ring.id)
+    expect((await ask('PATCH', `/pieces/${ring.id}`, 'anna', { deletedAt: new Date().toISOString() })).status).toBe(200)
+    const late = await ask('PATCH', `/pieces/${ring.id}${TYPING}`, 'editor', { ...form, savedFrom: 'desk', shortDescription: 'Still typing.', _status: 'draft' })
+    expect([late.status, late.says]).toEqual([409, expect.stringMatching(/^Anna put this in the trash on .*Copy what you have typed, and have the entry brought back first\.$/)])
   })
   it('leaves the reason at the name of the screen, in words the admin does not cut up', async () => {
     const ring = await piece({ name: 'Kept in one piece' }), form = await open(ring.id)
@@ -260,6 +275,14 @@ describe('what is on the site, for a contributor', () => {
         }
       expect([list, (await ask('DELETE', `/${list}/${id}`, 'contributor')).status, await kept()]).toEqual([list, 403, before])
     }
+  })
+})
+
+describe('the log', () => {
+  it('has a line for whatever changes the site, also when it calls itself automatic', async () => {
+    const ring = await piece({ name: 'Said to be automatic' })
+    for (const [path, state] of [['?autosave=true', 'published'], [TYPING, 'published'], ['?autosave=true', 'draft'], [TYPING, 'draft']]) expect((await ask('PATCH', `/pieces/${ring.id}${path}`, 'editor', { shortDescription: `${path} ${state}`, _status: state })).status).toBe(200)
+    expect(await log('pieces', ring.id)).toEqual(['unpublished', 'published', 'published', 'created'])
   })
 })
 
