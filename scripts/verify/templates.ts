@@ -6,6 +6,7 @@ import { PNG } from 'pngjs'
 import sharp from 'sharp'
 import { check, until } from './lib'
 import { lighthouseBudgets, WIDTHS } from './site'
+import { templatesInWebKit } from './webkit'
 
 const BASELINES = 'tests/visual'
 
@@ -223,6 +224,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
     for (const want of ['Full piece', 'Bench card', 'Round brilliant', 'GIA']) if (!t.toLowerCase().includes(want.toLowerCase())) fail(`Without JavaScript the piece page does not show “${want}”`)
     if ((await plain.locator('.gallery-track img').count()) !== 3) fail('Without JavaScript the gallery images are missing')
     await browser.close()
+    await templatesInWebKit(base, paths, '/shop/template-full', shared, fail, note)
 
     await lighthouseBudgets(base, ['/shop/template-full', '/shop/template-minimal'], fail, note)
     note(`Three entries (full, minimal, very long) at ${WIDTHS.join(', ')} px; viewer, compare slider and enquiry sheet at 390 and 1440; axe at 390 and 1440; no-JavaScript read; Lighthouse; visual baselines.`)
@@ -351,6 +353,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
     const plain = await (await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 800 } })).newPage()
     for (const [path, wants] of expect) { await plain.goto(base + path); const t = (await plain.locator('main').innerText()).toLowerCase(); if (!t.includes(wants[0])) fail(`Without JavaScript ${path} does not show “${wants[0]}”`) }
     await browser.close()
+    await templatesInWebKit(base, paths, null, shared, fail, note)
     await lighthouseBudgets(base, ['/shop', '/journal/template-article', '/template-kochi', '/shop/collections/template-collection'], fail, note)
     note(`${paths.length} pages from 30 pieces, 15 articles, 2 collections, 2 boutiques, 2 pages and a policy, at ${WIDTHS.join(', ')} px; paging limits; sitemap; structured data; axe; no-JavaScript read; Lighthouse; visual baselines.`)
   })
