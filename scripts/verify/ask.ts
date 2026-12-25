@@ -186,6 +186,11 @@ export async function requestForm(base: string, admin: { email: string; password
       if (typed.typed.name !== 'Typed Early' || !typed.wrong.phone || /error=/.test(typed.address)) fail(`What was typed before the page listened comes to this: ${JSON.stringify(typed)}`)
       // Sent before the page listened, the form comes back with its marks. Put right, nothing goes on saying that something is wrong. What stands in the way of the whole request does.
       await visit(slow, base + '/contact?error=name,phone')
+      // Staff can put the form on the dark ground. All of it can be read there too.
+      const dark = (on: boolean) => slow.evaluate((on) => { document.getElementById('enquire-form')!.parentElement!.classList.toggle('tone-deep', on) }, on)
+      await dark(true)
+      for (const v of (await new AxeBuilder({ page: slow }).include('#enquire-form').withRules(['color-contrast']).analyze()).violations) fail(`On the dark ground this cannot be read: ${v.nodes.map((x) => x.target.join(' ')).join('; ')}`)
+      await dark(false)
       const says = async () => { const s = await seen(slow, '#enquire-form'); return [Object.keys(s.wrong).join(), s.said] }, one = await says()
       await slow.fill('#enquire-form [name="name"]', 'Typed Early'); const two = await says()
       await slow.fill('#enquire-form [name="phone"]', '98470 55674'); const three = await says()
