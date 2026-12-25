@@ -519,9 +519,10 @@ describe('the picture a page is shared with', () => {
     const choose = async (image: number | null) => (await post('/api/globals/site-settings', { defaultImage: image }, owner)).status
     const card = async (image: number | null) => {
       expect(await choose(image)).toBe(200)
-      const r = await GET(), b = Buffer.from(await r.arrayBuffer()), { data, info } = await sharp(b).removeAlpha().raw().toBuffer({ resolveWithObject: true })
-      const at = (x: number, y: number) => [...data.subarray((y * info.width + x) * 3, (y * info.width + x) * 3 + 3)]
-      return { is: [r.status, r.headers.get('content-type'), info.width, info.height], middle: at(600, 315), edge: at(1190, 315), kb: b.length / 1024 }
+      const r = await GET(), b = Buffer.from(await r.arrayBuffer()), { width, height } = await sharp(b).metadata()
+      // How light a small square is, not one point of it: the photograph has grain.
+      const at = async (left: number) => (await sharp(b).extract({ left, top: 295, width: 40, height: 40 }).stats()).channels.slice(0, 3).map((c) => Math.round(c.mean))
+      return { is: [r.status, r.headers.get('content-type'), width, height], middle: await at(580), edge: await at(1160), kb: b.length / 1024 }
     }
     const plain = await card(null)
     expect(plain.is).toEqual([200, 'image/png', 1200, 630])
