@@ -16,10 +16,10 @@ export const ownerField: FieldAccess = ({ req }) => roleOf(req) === 'owner'
 export const editorField: FieldAccess = ({ req }) => ['owner', 'editor'].includes(roleOf(req) ?? '')
 /** Notes meant for staff. */
 export const staffField: FieldAccess = ({ req }) => Boolean(req.user)
-/** A visitor may load the file of a finished photograph or film while the right to use it lasts, never the record about it. */
+/** A visitor may load the file of a finished photograph or film while the right to use it, and its original, lasts, never the record about it. */
 const openFiles = (): Where => ({ and: [
   { readyToPublish: { equals: true } },
-  { or: [{ rightsExpire: { exists: false } }, { rightsExpire: { greater_than_equal: dayBegins(new Date()) } }] },
+  ...['rightsExpire', 'originalExpires'].map((day) => ({ or: [{ [day]: { exists: false } }, { [day]: { greater_than_equal: dayBegins(new Date()) } }] })),
 ] })
 export const fileOrStaff: Access = ({ req, isReadingStaticFile }) => (req.user ? true : isReadingStaticFile ? openFiles() : false)
 /** Consent forms carry names, addresses and signatures: for the owner and editors. Contributors work with certificates. */

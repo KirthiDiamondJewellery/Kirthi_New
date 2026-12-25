@@ -1,10 +1,10 @@
-import type { CollectionBeforeChangeHook, CollectionConfig } from 'payload'
+import type { CollectionAfterChangeHook, CollectionBeforeChangeHook, CollectionConfig } from 'payload'
 import { APIError } from 'payload'
 import { editorField, fileOrStaff, isEditorOrOwner, isStaff, nobody, ownerField, papersFor, roleOf, staffField } from '@/access'
 import { wordProblems } from '@/hooks/publishRules'
-import { detailProblems, provenanceProblems } from '@/lib/mediaRules'
+import { detailProblems, mayBeShown, standing } from '@/lib/mediaRules'
 import { mediaUsage, paperUsage, restingOn, type Usage } from '@/lib/mediaUsage'
-import { forgetDeleted, forgetHidden } from '@/lib/pictures'
+import { forgetCopies, forgetDeleted, forgetHidden } from '@/lib/pictures'
 import { fileDoor, folder, forgetUpload, keepOnlyOurs, MEDIA_TYPES, PAPER_TYPES, uploadRules } from '@/lib/storage'
 
 const isAi = (_: unknown, s: { provenance?: string }) => s?.provenance === 'ai-extended'
@@ -30,6 +30,16 @@ const approval: CollectionBeforeChangeHook = async ({ data, originalDoc: before,
   if (given) return { ...data, approvedBy: req.user ? (req.user as { name?: string | null }).name || (req.user as { email?: string }).email : null, approvedOn: new Date().toISOString() }
   const stands = now.approved === true && !other
   return { ...data, approved: stands, approvedBy: stands ? before?.approvedBy : null, approvedOn: stands ? before?.approvedOn : null }
+}
+
+/** What was made from an original leaves the site with it, and comes back with it. Nothing else about it changes, so it is not saved as if somebody had done so. */
+const passOn: CollectionAfterChangeHook = async ({ doc, operation, req }) => {
+  if (operation !== 'update') return doc
+  const made = (await req.payload.find({ collection: 'media', where: { sourceOriginal: { equals: doc.id } }, limit: 0, pagination: false, depth: 0, req, overrideAccess: true })).docs
+  const changed = made.map((m) => ({ m, now: standing(m, doc) })).filter(({ m, now }) => m.readyToPublish !== now.readyToPublish || (m.originalExpires ?? null) !== now.originalExpires)
+  for (const { m, now } of changed) await req.payload.db.updateOne({ collection: 'media', id: m.id, data: now, req })
+  await forgetCopies(req.payload, changed.filter(({ m, now }) => mayBeShown(m) && !mayBeShown({ ...m, ...now })).map(({ m }) => m))
+  return doc
 }
 
 export const Media: CollectionConfig = {
@@ -79,8 +89,10 @@ export const Media: CollectionConfig = {
       async ({ data, originalDoc, req, operation, collection }) => {
         const merged = { ...(originalDoc ?? {}), ...data }
         const missing = detailProblems(merged)
-        data.readyToPublish = provenanceProblems(merged).length === 0
-        const words = await wordProblems(req, collection.fields, { alt: merged.alt, title: merged.title, caption: merged.caption, credit: merged.credit })
+        const from = merged.provenance === 'ai-extended' && idOf(merged.sourceOriginal)
+        Object.assign(data, standing(merged, from ? await req.payload.findByID({ collection: 'media', id: from, depth: 0, disableErrors: true, req, overrideAccess: true }) : null))
+        // What nobody can see may keep a word that was banned since: it has to leave the site at once.
+        const words = merged.withheld ? [] : await wordProblems(req, collection.fields, { alt: merged.alt, title: merged.title, caption: merged.caption, credit: merged.credit })
         if (words.length) throw new APIError(words.join(' '), 400, undefined, true)
         const contributor = roleOf(req) === 'contributor'
         if (operation === 'update' && originalDoc && (contributor || (missing.length && !detailProblems(originalDoc).length))) {
@@ -91,7 +103,7 @@ export const Media: CollectionConfig = {
         return data
       },
     ],
-    afterChange: [forgetHidden],
+    afterChange: [forgetHidden, passOn],
     afterDelete: [forgetDeleted],
     beforeDelete: [
       async ({ id, req }) => {
@@ -122,7 +134,9 @@ export const Media: CollectionConfig = {
       { name: 'approvedOn', label: 'Approved on', type: 'date', admin: { readOnly: true } },
     ] },
     { name: 'readyToPublish', label: 'Ready to appear on the site', type: 'checkbox', admin: { readOnly: true, position: 'sidebar' } },
-    { name: 'withheld', label: 'Take it off the site', type: 'checkbox', access: { create: editorField, update: editorField }, admin: { position: 'sidebar', description: 'At once and everywhere, whatever pages use it. For example when somebody no longer wants to be shown.' } },
+    { name: 'whyNot', type: 'ui', admin: { position: 'sidebar', components: { Field: '@/components/admin/WhyNot#WhyNot' } } },
+    { name: 'withheld', label: 'Take it off the site', type: 'checkbox', access: { create: editorField, update: editorField }, admin: { position: 'sidebar', description: 'At once and everywhere, whatever pages use it, and with it every picture that was made from it. For example when somebody no longer wants to be shown.' } },
+    { name: 'originalExpires', type: 'date', admin: { hidden: true } },
     { name: 'poster', label: 'Poster frame (film only)', type: 'upload', relationTo: 'media', filterOptions: { mimeType: { contains: 'image/' } }, admin: { description: 'A real frame from the film, with its own alt text and provenance.', condition: (d) => String(d?.mimeType ?? '').startsWith('video/') } },
     { name: 'captions', label: 'Captions file text (film only)', type: 'textarea', admin: { description: 'Not shown on the site yet.', condition: (d) => String(d?.mimeType ?? '').startsWith('video/') } },
     { type: 'collapsible', label: 'Details', admin: { initCollapsed: true, description: 'The caption and the credit stand below the picture where a page shows them. Everything else here is for your own records.' }, fields: [

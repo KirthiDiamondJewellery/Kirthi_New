@@ -4,7 +4,7 @@ import { addressesNow } from '@/lib/addresses'
 import { notTold } from '@/lib/enquiry'
 import { warningAbout } from '@/lib/goldRate'
 import { dayBegins } from '@/lib/india'
-import { detailProblems, rightsEnded } from '@/lib/mediaRules'
+import { originalProblems, provenanceProblems, rightsEnded } from '@/lib/mediaRules'
 import { isFile, normalisePath } from '@/lib/redirects'
 
 const when = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
@@ -20,8 +20,8 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
     answers ? payload.find({ collection: 'enquiries', where: { and: [fresh, { doubt: { exists: false } }] }, sort: '-createdAt', limit: 5, depth: 0 }) : null,
     answers ? payload.count({ collection: 'enquiries', where: { and: [fresh, { doubt: { exists: true } }] } }) : null,
     answers ? payload.count({ collection: 'enquiries', where: { and: [fresh, notTold()] } }) : null,
-    // What was taken off the site on purpose is not waiting for anybody.
-    payload.find({ collection: 'media', where: { and: [{ readyToPublish: { not_equals: true } }, { withheld: { not_equals: true } }] }, sort: '-createdAt', limit: 5, depth: 0 }),
+    // What was taken off the site on purpose is not waiting for anybody, nor what was made from it.
+    payload.find({ collection: 'media', where: { and: [{ readyToPublish: { not_equals: true } }, { withheld: { not_equals: true } }, { 'sourceOriginal.withheld': { not_equals: true } }] }, sort: '-createdAt', limit: 5, depth: 1 }),
     payload.find({ collection: 'media', where: { and: [{ rightsExpire: { less_than: dayBegins(new Date(), 31) } }, { withheld: { not_equals: true } }] }, sort: 'rightsExpire', limit: 5, depth: 0 }),
     payload.findGlobal({ slug: 'verification', depth: 0 }),
   ])
@@ -84,7 +84,7 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
         </section> : null}
         <section className="kd-card">
           <h3>Media that cannot be shown yet <b>{media.totalDocs}</b></h3>
-          {media.docs.length ? <ul>{media.docs.map((m) => <li key={m.id}><Link href={`/admin/collections/media/${m.id}`}>{m.filename}<span>{(detailProblems(m)[0] ?? 'Open it and save it once.').replace(/\.$/, '')}</span></Link></li>)}</ul> : <p>Every image and film has alt text and complete provenance.</p>}
+          {media.docs.length ? <ul>{media.docs.map((m) => <li key={m.id}><Link href={`/admin/collections/media/${m.id}`}>{m.filename}<span>{(provenanceProblems(m)[0] ?? (m.sourceOriginal && typeof m.sourceOriginal === 'object' && originalProblems(m.sourceOriginal).length ? 'Its original is not ready' : 'Open it and save it once')).replace(/\.$/, '')}</span></Link></li>)}</ul> : <p>Every image and film has alt text and complete provenance.</p>}
           <p>An item appears on the site once it has alt text and its provenance is complete.</p>
         </section>
         {rights.totalDocs ? <section className="kd-card">

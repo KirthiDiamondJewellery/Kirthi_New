@@ -1554,9 +1554,10 @@ export interface Media {
   approvedOn?: string | null;
   readyToPublish?: boolean | null;
   /**
-   * At once and everywhere, whatever pages use it. For example when somebody no longer wants to be shown.
+   * At once and everywhere, whatever pages use it, and with it every picture that was made from it. For example when somebody no longer wants to be shown.
    */
   withheld?: boolean | null;
+  originalExpires?: string | null;
   /**
    * A real frame from the film, with its own alt text and provenance.
    */
@@ -9640,6 +9641,7 @@ export interface MediaSelect<T extends boolean = true> {
   approvedOn?: T;
   readyToPublish?: T;
   withheld?: T;
+  originalExpires?: T;
   poster?: T;
   captions?: T;
   title?: T;

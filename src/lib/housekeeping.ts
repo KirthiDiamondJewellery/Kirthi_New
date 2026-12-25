@@ -11,7 +11,7 @@ import { forgetCopies } from './pictures'
  * Last of all, storage is asked again to delete what it did not delete before.
  */
 export async function keepHouse(payload: Payload, now = new Date()) {
-  const ended = (await payload.find({ collection: 'media', where: { and: [{ rightsExpire: { less_than: dayBegins(now) } }, { rightsExpire: { greater_than_equal: dayBegins(now, -7) } }] }, pagination: false, depth: 0 })).docs
+  const ended = (await payload.find({ collection: 'media', where: { or: ['rightsExpire', 'originalExpires'].map((day) => ({ and: [{ [day]: { less_than: dayBegins(now) } }, { [day]: { greater_than_equal: dayBegins(now, -7) } }] })) }, pagination: false, depth: 0 })).docs
   await refresh()
   await forgetCopies(payload, ended)
   return { rightsEnded: ended.length, filesLeft: await clearLeftovers(payload, now) }
