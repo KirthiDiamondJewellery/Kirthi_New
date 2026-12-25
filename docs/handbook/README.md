@@ -252,6 +252,8 @@ This works once the website is hosted.
 
 A page may stand open on two screens: yours and a colleague's, or your phone and your computer. If it was changed after you opened it, the admin saves nothing from the older screen. It says who changed the page, and when. Copy what you typed, open the page again and put it in there.
 
+The same holds for photographs, for the lists without drafts and for the settings. When you go on writing in a colleague's draft, their words stay under **Versions**.
+
 ## Changing several at once
 
 Tick the entries in a list. The buttons above the list then publish them, take them down, change one box in all of them, or delete them. An entry with a change that is still waiting stays as it is, and the admin names it. Publish it, or take it down, on its own page.

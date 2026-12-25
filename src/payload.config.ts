@@ -16,7 +16,7 @@ import { houseFields } from './fields/house'
 import { Announcements, BannedVocabulary, Facts, GoldRate, Home, Navigation, SiteSettings, Verification } from './globals'
 import { auditChange, auditDelete, auditGlobal } from './hooks/audit'
 import { withoutTheGone, withoutTheGoneInSettings } from './hooks/gone'
-import { noteSaver, notOverNewer, SAVER } from './hooks/olderScreen'
+import { listNotOverNewer, noteSaver, notOverNewer, SAVER, settingsNotOverNewer } from './hooks/olderScreen'
 import { revalidateGlobal, revalidateOnChange, revalidateOnDelete } from './hooks/revalidate'
 import { wholeSentence } from './hooks/wholeSentence'
 import { mailEnquiry } from './jobs/mailEnquiry'
@@ -48,7 +48,7 @@ const withHouseRules = (c: CollectionConfig): CollectionConfig => {
     admin: { ...c.admin, hideAPIURL: true, ...(written ? { components: { ...c.admin?.components, edit: { ...c.admin?.components?.edit, beforeDocumentControls: ['@/components/admin/KeepWork#KeepWork'] } } } : {}) },
     hooks: {
       ...c.hooks,
-      beforeOperation: [...(written ? [notOverNewer] : []), ...(c.hooks?.beforeOperation ?? [])],
+      beforeOperation: [written ? notOverNewer : listNotOverNewer, ...(c.hooks?.beforeOperation ?? [])],
       beforeValidate: [...(c.hooks?.beforeValidate ?? []), ...(written ? [withoutTheGone] : [])],
       beforeChange: [...(c.hooks?.beforeChange ?? []), ...(written ? [noteSaver] : [])],
       afterChange: [...(c.hooks?.afterChange ?? []), auditChange, ...(['audit-log', 'enquiries', 'problems', 'users'].includes(c.slug) ? [] : [revalidateOnChange])],
@@ -56,7 +56,7 @@ const withHouseRules = (c: CollectionConfig): CollectionConfig => {
     },
   }
 }
-const withGlobalRules = (g: GlobalConfig): GlobalConfig => ({ ...g, fields: houseFields(g.fields), admin: { ...g.admin, hideAPIURL: true }, hooks: { ...g.hooks, beforeValidate: [...(g.hooks?.beforeValidate ?? []), withoutTheGoneInSettings], afterChange: [...(g.hooks?.afterChange ?? []), auditGlobal, revalidateGlobal] } })
+const withGlobalRules = (g: GlobalConfig): GlobalConfig => ({ ...g, fields: houseFields(g.fields), admin: { ...g.admin, hideAPIURL: true }, hooks: { ...g.hooks, beforeOperation: [settingsNotOverNewer, ...(g.hooks?.beforeOperation ?? [])], beforeValidate: [...(g.hooks?.beforeValidate ?? []), withoutTheGoneInSettings], afterChange: [...(g.hooks?.afterChange ?? []), auditGlobal, revalidateGlobal] } })
 
 export default buildConfig({
   admin: {

@@ -23,7 +23,7 @@ async function write(req: Parameters<CollectionAfterChangeHook>[0]['req'], entry
   const own = isolateObjectProperty(req, 'context')
   own.context = {}
   try {
-    await req.payload.create({ collection: 'audit-log', data: { ...entry, user: req.user?.id ?? null, userEmail: req.user?.email ?? 'system', at: new Date().toISOString() } as never, req: own, overrideAccess: true })
+    await req.payload.create({ collection: 'audit-log', data: { at: new Date().toISOString(), ...entry, user: req.user?.id ?? null, userEmail: req.user?.email ?? 'system' } as never, req: own, overrideAccess: true })
   } catch (e) {
     req.payload.logger.error({ code: (e as { cause?: { code?: string } }).cause?.code, area: entry.area }, 'The audit log could not be written, so the change was not made.')
     throw new APIError('Nothing was saved, because this change could not be written into the log. Please try again.', 500, undefined, true)
@@ -33,12 +33,14 @@ async function write(req: Parameters<CollectionAfterChangeHook>[0]['req'], entry
 export const auditChange: CollectionAfterChangeHook = async ({ doc, previousDoc, operation, collection, req, context }) => {
   const trash = operation === 'update' && Boolean(doc.deletedAt) !== Boolean(previousDoc?.deletedAt) ? (doc.deletedAt ? 'put in the trash' : 'brought back from the trash') : null
   // A draft that saves itself while somebody types is not a decision, nor is what the site or its storage notes down for
-  // itself. That a request calls itself automatic is not enough: whatever changes the site is recorded.
-  const typing = operation === 'update' && !trash && String(req.query?.autosave) === 'true' && savesDraft(req, doc._status)
+  // itself. That a request calls itself automatic is not enough: whatever changes the site is recorded, and so is who goes
+  // on writing in somebody else's draft.
+  const typing = operation === 'update' && !trash && !context.takesOver && String(req.query?.autosave) === 'true' && savesDraft(req, doc._status)
   if (collection.slug === 'audit-log' || typing || context.ownNote || context.skipCloudStorage) return doc
   const takenDown = operation === 'update' && doc._status === 'draft' && !savesDraft(req, doc._status) && wasLive(req, collection.slug, doc.id)
   const action = context.takenBack ? 'consent taken back' : operation === 'create' ? 'created' : trash ?? (context.isRestoringVersion ? 'restored' : doc._status === 'published' ? 'published' : takenDown ? 'unpublished' : 'updated')
-  await write(req, { action, area: collection.slug, document: String(doc.id), title: titleOf(doc, collection.slug) })
+  // The time is that of the save itself: olderScreen.ts compares it with the time a form was opened with.
+  await write(req, { at: doc.updatedAt, action, area: collection.slug, document: String(doc.id), title: titleOf(doc, collection.slug) })
   return doc
 }
 export const auditDelete: CollectionAfterDeleteHook = async ({ doc, collection, req }) => {
@@ -58,6 +60,6 @@ export const auditGlobal: GlobalAfterChangeHook = async ({ doc, previousDoc, glo
     if (!changes.length) return doc
     title = `${title}: ${changes.join(', ')}`
   }
-  await write(req, { action: context.isRestoringVersion ? 'restored' : 'updated', area: global.slug, document: global.slug, title })
+  await write(req, { at: doc.updatedAt, action: context.isRestoringVersion ? 'restored' : 'updated', area: global.slug, document: global.slug, title })
   return doc
 }

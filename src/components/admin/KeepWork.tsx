@@ -104,11 +104,11 @@ export function KeepWork() {
     }
   }, [go, openModal])
 
-  const late = useLate(modified && !saving)
+  const late = useLate(modified && !saving, `/${collectionSlug}/${id}?draft=true&depth=0&select[updatedAt]=true`)
   return (
     <>
       {refused ? <p className="kd-unsaved" role="alert">{refused}</p>
-        : late ? <p className="kd-unsaved" role="status">{late === 'offline' ? 'No connection. What you typed is saved as soon as it is back. Leave this page open.' : 'The last change is not saved yet. Try “Save Draft”.'}</p> : null}
+        : late ? <p className="kd-unsaved" role="status">{LATE[late]}</p> : null}
       <ConfirmationModal
         modalSlug={asking} heading="Leave without saving?" body="What you typed last could not be saved. Stay on this page to try again, or to copy it."
         cancelLabel="Stay on this page" confirmLabel="Leave without it" onConfirm={() => go(leaving.current)}
@@ -117,18 +117,38 @@ export function KeepWork() {
   )
 }
 
-/** Whether something has been waiting to be saved for a while although nobody is typing, and whether that is for want of a connection. */
-function useLate(waiting: boolean): 'offline' | 'late' | null {
-  const [late, setLate] = useState<'offline' | 'late' | null>(null)
-  const typed = useRef(0)
+const LATE = {
+  offline: 'No connection. What you typed is saved as soon as it is back. Leave this page open.',
+  signedOut: 'You are no longer signed in, so nothing is saved. Sign in again in another tab, then press “Save Draft” here.',
+  gone: 'This entry has been deleted, so nothing can be saved here any more. Copy what you have typed.',
+  unknown: 'The last change is not saved yet. Try “Save Draft”.',
+}
+type Late = keyof typeof LATE
+
+/** Whether something has been waiting to be saved for a while although nobody is typing, and what keeps it, if the site can say. */
+function useLate(waiting: boolean, entry: string): Late | null {
+  const { config: { routes: { api } } } = useConfig()
+  const [late, setLate] = useState<Late | null>(null)
   useEffect(() => {
     if (!waiting) return
-    typed.current = Date.now()
-    const onKey = () => { typed.current = Date.now() }
+    let typed = Date.now(), asked = false
+    const onKey = () => { typed = Date.now() }
+    const ask = async (): Promise<Late> => {
+      const me = await fetch(`${api}/users/me`)
+      if (me.ok && !((await me.json()) as { user?: unknown }).user) return 'signedOut'
+      return (await fetch(`${api}${entry}`)).status === 404 ? 'gone' : 'unknown'
+    }
+    const clock = setInterval(() => {
+      const quiet = Date.now() - typed >= 4000
+      if (!quiet || !navigator.onLine) { asked = false; return setLate(quiet ? 'offline' : null) }
+      if (asked) return
+      asked = true
+      setLate('unknown')
+      ask().then((why) => { if (asked) setLate(why) }, () => null)
+    }, 1000)
     document.addEventListener('input', onKey, true)
-    const clock = setInterval(() => setLate(Date.now() - typed.current < 4000 ? null : navigator.onLine ? 'late' : 'offline'), 1000)
-    return () => { document.removeEventListener('input', onKey, true); clearInterval(clock); setLate(null) }
-  }, [waiting])
+    return () => { asked = false; document.removeEventListener('input', onKey, true); clearInterval(clock); setLate(null) }
+  }, [api, entry, waiting])
   return waiting ? late : null
 }
 export default KeepWork

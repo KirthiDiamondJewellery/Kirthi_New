@@ -45,6 +45,8 @@ const aMinuteAgo = async (id: number) => {
 }
 const plans = async (id: number) => (await payload.find({ collection: 'payload-jobs', where: { 'input.doc.value': { equals: String(id) } }, sort: 'waitUntil', pagination: false })).docs.map((j) => (j.input as { type: string }).type)
 
+const versions = async (id: number) => (await payload.findVersions({ collection: 'pieces', where: { parent: { equals: id } }, sort: '-updatedAt', pagination: false, depth: 0 })).docs as unknown as { id: number; autosave: boolean; version: Entry }[]
+const paper = () => payload.create({ collection: 'documents', data: { title: 'Signed', kind: 'Consent' } as never, file: { data: png, mimetype: 'image/png', name: `staff-consent-${++n}.png`, size: png.length } })
 const CONTENT = ['pieces', 'collections', 'journal', 'pages', 'bridal-stories', 'case-studies', 'faqs', 'policies', 'boutiques'] as const
 beforeAll(async () => {
   payload = await getPayload({ config: await config })
@@ -137,6 +139,16 @@ describe('a page that stands open in two places', () => {
   })
   it('leaves the reason at the name of the screen, in words the admin does not cut up', async () => {
     const ring = await piece({ name: 'Kept in one piece' }), form = await open(ring.id)
+  it('“Revert to published” on the phone is not undone by the desk from which the page was published', async () => {
+    const ring = await piece({ name: 'Reverted on the phone' }), desk = async (shortDescription: string, form: Entry, state = 'draft') => ask('PATCH', `/pieces/${ring.id}${state === 'draft' ? TYPING : ''}`, 'editor', { ...form, savedFrom: 'desk', shortDescription, _status: state })
+    expect((await desk('On the site.', await open(ring.id), 'published')).status).toBe(200)
+    expect((await desk('Half a thought', await open(ring.id))).status).toBe(200)
+    const older = await open(ring.id)
+    expect((await ask('PATCH', `/pieces/${ring.id}?fallback-locale=null&depth=0`, 'editor', (await ask('GET', `/pieces/${ring.id}?fallback-locale=null&depth=0`, 'editor')).json)).status).toBe(200)
+    await aMinuteAgo(ring.id)
+    expect((await desk('Half a thought more', { ...older, updatedAt: new Date(Date.now() - 120_000).toISOString() })).says).toMatch(/^You changed this .*on another screen/)
+    expect((await open(ring.id)).shortDescription).toBe('On the site.')
+  })
     await ask('PATCH', `/pieces/${ring.id}${TYPING}`, 'anna', { ...form, savedFrom: 'desk', shortDescription: 'Newer.', _status: 'draft' })
     const late = await ask('PATCH', `/pieces/${ring.id}${TYPING}`, 'editor', { ...form, savedFrom: 'phone', shortDescription: 'Older.', _status: 'draft' })
     expect(late.json.errors[0].data.errors).toEqual([{ path: 'savedFrom', message: late.says }])
@@ -145,6 +157,28 @@ describe('a page that stands open in two places', () => {
   })
   it('asks nothing of the buttons that change only the state', async () => {
     const ring = await piece({ name: 'Only the state' })
+  it('somebody who goes on in another person’s draft leaves that one’s words in the list of versions, and a line in the log', async () => {
+    const ring = (await ask('POST', '/pieces?draft=true&depth=0', 'anna', { name: 'Anna’s ring', _status: 'draft' })).json.doc as Entry
+    const types = async (who: string, savedFrom: string, shortDescription: string) => expect((await ask('PATCH', `/pieces/${ring.id}${TYPING}`, who, { ...(await open(ring.id)), savedFrom, shortDescription, _status: 'draft' })).status).toBe(200)
+    for (const t of ['An hour', 'An hour of work', 'An hour of work, and more.']) await types('anna', 'desk', t)
+    const before = (await versions(ring.id)).length
+    for (const t of ['x', '', 'Short.']) await types('contributor', 'phone', t)
+    expect((await versions(ring.id)).map((v) => v.version.shortDescription).slice(0, 3)).toEqual(['Short.', 'x', 'An hour of work, and more.'])
+    expect((await versions(ring.id)).length).toBe(before + 2)
+    const said = (await payload.find({ collection: 'audit-log', where: { document: { equals: String(ring.id) }, area: { equals: 'pieces' } }, sort: 'id' })).docs.map((d) => `${d.userEmail?.split('@')[0]} ${d.action}`)
+    expect(said).toEqual(['anna created', 'contributor updated'])
+  })
+  it('the end of a consent is not undone by a form that was open before, not even by the same person’s', async () => {
+    const hero = (await photo()).id, story = (await ask('POST', '/bridal-stories?depth=0', 'editor', { title: 'A wedding', hero, consent: { confirmed: true, document: (await paper()).id }, _status: 'published' })).json.doc
+    const read = async () => (await payload.findByID({ collection: 'bridal-stories', id: story.id, draft: true, depth: 0 }))
+    const form = await read()
+    expect((await ask('POST', `/bridal-stories/${story.id}/consent-taken-back`, 'editor')).status).toBe(200)
+    for (const [path, state] of [[TYPING, 'draft'], ['', 'published']] as const) {
+      const late = await ask('PATCH', `/bridal-stories/${story.id}${path}`, 'editor', { ...form, savedFrom: 'desk', location: 'Kochi', _status: state })
+      expect([late.status, late.says]).toEqual([409, expect.stringMatching(/^This was changed on /)])
+    }
+    expect([(await read()).consent?.takenBackOn, (await read())._status]).toEqual([expect.stringMatching(/T12:00/), 'draft'])
+  })
     expect((await ask('PATCH', `/pieces/${ring.id}`, 'editor', { _status: 'draft' })).status).toBe(200)
     expect((await ask('PATCH', `/pieces/${ring.id}`, 'editor', { _status: 'published' })).status).toBe(200)
   })
@@ -152,6 +186,83 @@ describe('a page that stands open in two places', () => {
 
 describe('several entries changed from the list', () => {
   const several = (ids: number[], more = '') => `?${ids.map((id, i) => `where[id][in][${i}]=${id}`).join('&')}${more}`
+describe('settings, photographs and the short lists, which are on the site as soon as they are saved', () => {
+  const sooner = (iso: string, seconds = 60) => new Date(Date.parse(iso) - seconds * 1000).toISOString()
+  const opened = async (path: string) => { const f = (await ask('GET', `${path}?depth=0`, 'editor')).json; return { ...f, updatedAt: sooner(f.updatedAt) } }
+  it('a form that was open before does not write over what somebody else has saved since', async () => {
+    const author = (await ask('POST', '/authors', 'editor', { name: 'A writer', credentials: 'Writes' })).json.doc
+    await ask('POST', '/globals/navigation', 'editor', { menu: [] })
+    for (const [path, method, mine, hers] of [
+      ['/globals/navigation', 'POST', { footer: [] }, { menu: [{ label: 'The Boutique', link: '/shop' }] }],
+      [`/authors/${author.id}`, 'PATCH', { credentials: 'Writer' }, { name: 'A better name' }],
+      [`/media/${(await photo()).id}`, 'PATCH', { alt: 'Another ring' }, { withheld: true }],
+    ] as const) {
+      const form = await opened(path)
+      expect((await ask(method, path, 'anna', { ...(await ask('GET', `${path}?depth=0`, 'anna')).json, ...hers })).status, path).toBe(200)
+      const late = await ask(method, path, 'editor', { ...form, ...mine })
+      expect([path, late.status, late.says, late.json.message]).toEqual([path, 409, expect.stringMatching(/^Anna changed this on .*Nothing was saved from this screen/), late.says])
+      const now = (await ask('GET', `${path}?depth=0`, 'editor')).json
+      expect(now).toMatchObject('menu' in hers ? { menu: [{ link: '/shop' }] } : hers)
+      expect((await ask(method, path, 'editor', { ...now, ...mine })).says, path).toBe('')
+    }
+    await ask('POST', '/globals/navigation', 'editor', { menu: [] })
+  })
+  it('one’s own saves overtake one another, but not from a second screen; and what the site notes down puts nobody off', async () => {
+    await ask('POST', '/globals/facts', 'editor', {})
+    const form = await opened('/globals/facts'), save = (more: object) => ask('POST', '/globals/facts', 'editor', { ...form, ...more })
+    expect([(await save({ history: 'Once.' })).status, (await save({ history: 'Twice.' })).status]).toEqual([200, 200])
+    for (const line of (await payload.find({ collection: 'audit-log', where: { area: { equals: 'facts' } }, pagination: false })).docs) await payload.db.updateOne({ collection: 'audit-log', id: line.id, data: { ...line, at: sooner(line.at!, 40) } as never })
+    expect((await save({ history: 'Old.', updatedAt: sooner(form.updatedAt) })).says).toMatch(/^You changed this on .* on another screen/)
+    await ask('POST', '/globals/gold-rate', 'editor', { rate22: 10900 })
+    const rate = await opened('/globals/gold-rate')
+    await payload.updateGlobal({ slug: 'gold-rate', data: { rate22: 11000, rateDate: `${indiaDate(new Date())}T00:00:00.000Z` }, context: { internal: true } })
+    expect((await ask('POST', '/globals/gold-rate', 'editor', { ...rate, keepDays: 4 })).says).toBe('')
+  })
+})
+
+describe('what is on the site comes off it', () => {
+  it('whatever its boxes say by now, alone and with others, and is kept as it was in the list of versions', async () => {
+    // A box is needed that was not when these were published.
+    const without = async (name: string) => {
+      const ring = await piece({ name, shortDescription: 'As it was.' })
+      await payload.db.updateOne({ collection: 'pieces', id: ring.id, data: { name: null } as never })
+      for (const v of await versions(ring.id)) await payload.db.updateVersion({ collection: 'pieces', id: v.id, versionData: { ...v, version: { ...v.version, name: null } } as never })
+      return ring
+    }
+    const [alone, one, two] = [await without('Alone'), await without('One of two'), await without('Two of two')]
+    expect((await ask('PATCH', `/pieces/${alone.id}`, 'editor', { _status: 'published' })).status).toBe(400)
+    for (const r of [await ask('PATCH', `/pieces/${alone.id}`, 'editor', { _status: 'draft' }), await ask('PATCH', `/pieces?where[id][in][0]=${one.id}&where[id][in][1]=${two.id}`, 'editor', { _status: 'draft' })]) expect([r.status, r.says]).toEqual([200, ''])
+    for (const ring of [alone, one, two]) {
+      expect((await onSite(ring.id))?._status).toBe('draft')
+      expect((await versions(ring.id)).map((v) => v.version._status)).toEqual(['draft', 'published'])
+    }
+  })
+})
+
+describe('what is on the site, for a contributor', () => {
+  it('stays as it is in every list that is written in drafts, also where there is a text with links and headings', async () => {
+    const run = text(words('As it is.')), signed = { confirmed: true, document: (await paper()).id }, author = (await payload.create({ collection: 'authors', data: { name: 'Signs these', credentials: 'Writes' } })).id
+    const shop = { streetAddress: 'A road', locality: 'Kochi', phone: '+91 90000 00000', hours: [{ days: ['Monday'], opens: '10:00', closes: '19:00' }] }
+    const lists: Record<string, Record<string, unknown>> = {
+      pieces: { name: 'Guarded', description: run }, collections: { name: 'Guarded', concept: run }, boutiques: { name: 'Guarded', ...shop }, faqs: { question: 'Guarded?', answer: 'Yes.', detail: run }, policies: { title: 'Guarded', body: run },
+      pages: { title: 'Guarded', layout: [{ blockType: 'richText', body: run }] }, journal: { title: 'Guarded', summary: 'S.', directAnswer: 'A.', author }, 'bridal-stories': { title: 'Guarded', consent: signed }, 'case-studies': { title: 'Guarded', consent: signed, brief: run },
+    }
+    // Every list with drafts there is, so that a new one is not forgotten here.
+    expect(payload.config.collections.filter((c) => typeof c.versions === 'object' && c.versions.drafts).map((c) => c.slug).sort()).toEqual(Object.keys(lists).sort())
+    for (const [list, data] of Object.entries(lists)) {
+      const { id } = await payload.create({ collection: list as 'pieces', data: { ...data, _status: 'published' } as never })
+      const kept = async () => { const now = await payload.findByID({ collection: list as 'pieces', id, depth: 0, trash: true }); return [now._status, now.deletedAt ?? null, now.updatedAt] }
+      const before = await kept()
+      for (const sent of [{ _status: 'draft' }, { sort: 7 }, { ...data, _status: 'draft' }, { ...data, _status: 'published' }, { deletedAt: new Date().toISOString() }])
+        for (const address of [`/${list}/${id}`, `/${list}/${id}?autosave=true`, `/${list}${several([id])}`]) {
+          const r = await ask('PATCH', address, 'contributor', sent)
+          expect([address, JSON.stringify(sent).slice(0, 60), r.status >= 400, await kept()]).toEqual([address, JSON.stringify(sent).slice(0, 60), true, before])
+        }
+      expect([list, (await ask('DELETE', `/${list}/${id}`, 'contributor')).status, await kept()]).toEqual([list, 403, before])
+    }
+  })
+})
+
   it('one with a change that waits is left alone and named; the others are changed', async () => {
     const [one, two] = [await piece({ name: 'List one' }), await piece({ name: 'List two' })]
     await ask('PATCH', `/pieces/${two.id}${TYPING}`, 'anna', { ...(await open(two.id)), shortDescription: 'Half a sen', _status: 'draft' })
