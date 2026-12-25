@@ -69,7 +69,7 @@ export async function onPaper(page: Page, url: string, fail: Say) {
 export async function sheetCloses(page: Page, url: string, fail: Say) {
   for (const width of [390, 1180, 1440]) {
     await visit(page, url, width)
-    await page.locator(':is(.dock, header) [data-open="enquire"]:visible').first().click()
+    await page.locator('[data-open="enquire"]:visible').first().click()
     await page.waitForTimeout(600)
     const closer = page.locator('#enquire .sheet-grip'), height = Math.round((await closer.boundingBox())?.height ?? 0)
     if (height < 44) fail(`at ${width} px what closes the panel for requests is ${height} px high`)

@@ -200,6 +200,12 @@ People and techniques follow their **Sort order**, lowest number first. Dates fo
 
 A page has a title, a line above it (**Kicker**), an introduction and as many sections as you like, in any order. For a large picture at the top, make **Image** the first section. **Main film** puts one film above all sections.
 
+Under **Layout** each section has settings of its own:
+
+- **Width** is for pictures, films and tables. On a large screen "Wide" gives them the whole width of the page. "Full bleed" takes pictures and films to the edges of every screen. Leave long text at "Text width".
+- **Background** lays the section on a dark or a pale ground. "Deep" is the dark one, "Stone" the pale one.
+- **Hide this section** takes it off the page and keeps it here.
+
 The website makes three pages itself: The Boutique, The Journal and Contact. Their lists and the form are always there. To give one of them words of your own:
 
 1. Open **Pages** and choose **Create new**.
