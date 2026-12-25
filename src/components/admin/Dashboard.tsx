@@ -13,7 +13,7 @@ const DRAFTABLE = [['pieces', 'Piece', 'name'], ['collections', 'Collection', 'n
 
 /** A card names the next twelve of what is waiting. That there are more is said, and where they can be seen. */
 const TWELVE = 12
-const More = ({ n, href }: { n: number; href?: string }) => (n > TWELVE ? <p>{href ? <Link href={href}>And {n - TWELVE} more</Link> : `And ${n - TWELVE} more`}.</p> : null)
+const More = ({ n, href }: { n: number; href?: string }) => (n <= TWELVE ? null : href ? <Link className="kd-more" href={href}>And {n - TWELVE} more</Link> : <p>And {n - TWELVE} more.</p>)
 
 /** The first thing staff see: what needs a reply, what is waiting to be published, and what cannot be shown yet. */
 export async function Dashboard({ payload, user }: { payload: Payload; user?: { name?: string | null; email?: string; role?: string } | null }) {
