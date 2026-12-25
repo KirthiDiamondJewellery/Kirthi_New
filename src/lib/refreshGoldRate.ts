@@ -1,21 +1,32 @@
 import type { Payload } from 'payload'
-import { decideRate, GOLD_RATE_SOURCE, ratesFrom22, readKeralaGold } from './goldRate'
+import { decideRate, GOLD_RATE_SOURCE, indiaDate, indiaHour, ratesFrom22, readingsIn, type Reading } from './goldRate'
 
 /**
  * Reads the day's rate and applies it, holds it, or records why it could not be read.
  * Prices never move on a reading that failed or looks wrong: they stay at the last good rate.
  */
-export async function refreshGoldRate(payload: Payload, fetcher: typeof fetch = fetch): Promise<{ outcome: 'applied' | 'unchanged' | 'held' | 'failed' | 'off'; detail: string }> {
+export async function refreshGoldRate(payload: Payload, fetcher: typeof fetch = fetch, now = new Date()): Promise<{ outcome: 'applied' | 'unchanged' | 'held' | 'waiting' | 'failed' | 'off'; detail: string }> {
   const current = await payload.findGlobal({ slug: 'gold-rate', depth: 0 })
   if (current.automatic === false) return { outcome: 'off', detail: 'Automatic reading is switched off.' }
-  const now = new Date()
   const save = (data: Record<string, unknown>) => payload.updateGlobal({ slug: 'gold-rate', data: { readAt: now.toISOString(), ...data } as never, context: { internal: true } })
-  let read: ReturnType<typeof readKeralaGold> = null
+  let read: Reading | undefined
   try {
     const res = await fetcher(GOLD_RATE_SOURCE, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; jewellery-site daily rate reader)' }, signal: AbortSignal.timeout(15000), cache: 'no-store' })
     if (!res.ok) throw new Error(`The rate page answered ${res.status}.`)
-    read = readKeralaGold(await res.text(), now)
-    if (!read) throw new Error('The rate page had no reading for today, or its layout has changed.')
+    const readings = readingsIn(await res.text())
+    const last = readings.at(-1)
+    if (!last) throw new Error('The rate page could not be understood: its layout has changed.')
+    const today = indiaDate(now)
+    read = readings.filter((r) => r.date === today).at(-1)
+    if (!read) {
+      const lastDay = new Date(last.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', timeZone: 'UTC' })
+      // The day's rate comes out during the morning. Until then the page ends with yesterday's, and nothing is wrong.
+      if (indiaHour(now) < 12 && Date.parse(today) - Date.parse(last.date) === 86400_000) {
+        await save({ problem: null })
+        return { outcome: 'waiting', detail: `Today's rate is not out yet. Prices stay at the rate for ${lastDay}.` }
+      }
+      throw new Error(`The rate page has no reading for today; its last is for ${lastDay}.`)
+    }
   } catch (e) {
     const detail = (e as Error).message
     await save({ problem: `${now.toISOString().slice(0, 16).replace('T', ' ')} UTC: ${detail}` })

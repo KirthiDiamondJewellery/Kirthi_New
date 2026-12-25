@@ -4,6 +4,7 @@ import { decideRate, readKeralaGold, ratesFrom22 } from '@/lib/goldRate'
 import { priceOf } from '@/lib/pricing'
 
 const page = fs.readFileSync('tests/fixtures/keralagold-table.html', 'utf8')
+const month = fs.readFileSync('tests/fixtures/keralagold-table-month.html', 'utf8')
 
 describe('reading the Kerala gold rate', () => {
   it('takes the latest of today’s readings for 22-carat gold', () => {
@@ -15,6 +16,14 @@ describe('reading the Kerala gold rate', () => {
   it('returns nothing for a page it does not recognise', () => {
     expect(readKeralaGold('<html><body>Service unavailable</body></html>', new Date('2026-12-02T10:00:00+05:30'))).toBeNull()
     expect(readKeralaGold('<td>2-Dec-26</td><td>Today » (Morning)</td><td>Rs. 12</td>', new Date('2026-12-02T10:00:00+05:30'))).toBeNull()
+  })
+  it('reads a day with a single reading, which the page gives without a word for the time of day', () => {
+    expect(readKeralaGold(month, new Date('2026-12-25T10:00:00+05:30'))).toEqual({ rate22: 11665, date: '2026-12-25', session: null })
+  })
+  it('finds a rate for every day of the month so far, and never one day’s for another', () => {
+    const last: Record<number, number> = { 1: 11670, 2: 11615, 3: 11910, 4: 11655, 5: 12100, 6: 12100, 7: 11995, 8: 12010, 9: 12010, 10: 12025, 11: 11780, 12: 11865, 13: 11865, 14: 11775, 15: 11725, 16: 11710, 17: 11700, 18: 11675, 19: 11685, 20: 11685, 21: 11645, 22: 11540, 23: 11560, 24: 11640, 25: 11665 }
+    for (const [d, rate] of Object.entries(last)) expect([d, readKeralaGold(month, new Date(`2026-12-${d.padStart(2, '0')}T18:00:00+05:30`))?.rate22]).toEqual([d, rate])
+    expect(readKeralaGold(month, new Date('2026-12-26T09:00:00+05:30'))).toBeNull()
   })
   it('works out the other purities from the 22-carat rate', () => {
     expect(ratesFrom22(11615)).toEqual({ rate24: 12680, rate22: 11615, rate18: 9510 })

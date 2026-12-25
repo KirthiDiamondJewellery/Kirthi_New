@@ -3,27 +3,31 @@ export const GOLD_RATE_SOURCE = 'https://www.keralagold.com/kerala-gold-rate-per
 export type Rates = { rate24: number; rate22: number; rate18: number }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-/** The date in India, whatever clock the server keeps. */
-const indiaDate = (now: Date) => new Date(now.getTime() + 5.5 * 3600_000).toISOString().slice(0, 10)
+/** The clock in India, whatever clock the server keeps. */
+const inIndia = (now: Date) => new Date(now.getTime() + 5.5 * 3600_000)
+export const indiaDate = (now: Date) => inIndia(now).toISOString().slice(0, 10)
+export const indiaHour = (now: Date) => inIndia(now).getUTCHours()
+
+export type Reading = { rate22: number; date: string; session: string | null }
 
 /**
- * Finds today's 22-carat rate per gram in the page. The page lists several readings a day (morning, afternoon,
- * evening); the last one for today is the current rate. If today has no row, or the page is not what was
- * expected, nothing is returned: yesterday's rate is never passed off as today's.
+ * Every reading in the page's table, in its order. When the rate is set more than once in a day the page names each
+ * reading ("Morning", "Afternoon", "Evening"); on most days there is one, and it stands beside its date without a word.
+ * Anything outside a plausible price for a gram of 22-carat gold means the page was misread, and is left out.
  */
-export function readKeralaGold(html: string, now = new Date()): { rate22: number; date: string; session: string } | null {
+export function readingsIn(html: string): Reading[] {
   const text = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/gi, ' ').replace(/\s+/g, ' ')
-  const today = indiaDate(now)
-  const [y, m, d] = today.split('-').map(Number)
-  const label = `${d}-${MONTHS[m - 1]}-${String(y).slice(2)}`
-  let found: { rate22: number; date: string; session: string } | null = null
-  const row = /(\d{1,2}-[A-Z][a-z]{2}-\d{2})\s+(?:Today|Yesterday)?\s*»?\s*\((Morning|Afternoon|Evening)\)\s*(?:Rs\.?\s*)?([\d,]{4,7})/g
-  for (const match of text.matchAll(row)) {
-    const rate = Number(match[3].replace(/,/g, ''))
-    // A gram of 22-carat gold outside this range means the page was misread.
-    if (match[1] === label && rate >= 2000 && rate <= 100000) found = { rate22: rate, date: today, session: match[2] }
-  }
-  return found
+  const row = /(\d{1,2})-([A-Z][a-z]{2})-(\d{2})\s+(?:(?:Today|Yesterday)\s*»?\s*)?(?:\(([A-Z][a-z]+)\)\s*)?(?:Rs\.?\s*)?([\d,]{4,7})(?![\d,])/g
+  return [...text.matchAll(row)].flatMap(([, day, month, year, session, price]) => {
+    const rate22 = Number(price.replace(/,/g, ''))
+    const m = MONTHS.indexOf(month) + 1
+    return m && rate22 >= 2000 && rate22 <= 100000 ? [{ rate22, date: `20${year}-${String(m).padStart(2, '0')}-${day.padStart(2, '0')}`, session: session ?? null }] : []
+  })
+}
+
+/** Today's rate: the last reading given for today. If today has no row there is none, and yesterday's is never passed off as today's. */
+export function readKeralaGold(html: string, now = new Date()): Reading | null {
+  return readingsIn(html).filter((r) => r.date === indiaDate(now)).at(-1) ?? null
 }
 
 /** 24-carat is pure; 22-carat is 916 parts in 1000, 18-carat 750. Rounded to the nearest five rupees, as rates are quoted. */

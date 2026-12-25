@@ -6,6 +6,7 @@ import { refreshGoldRate } from '@/lib/refreshGoldRate'
 
 let payload: Payload
 const table = fs.readFileSync('tests/fixtures/keralagold-table.html', 'utf8')
+const month = fs.readFileSync('tests/fixtures/keralagold-table-month.html', 'utf8')
 // The fixture is the page as it stood on 2 December 2026; these tests are run "on" a day by rewriting its dates.
 const today = () => { const d = new Date(Date.now() + 5.5 * 3600_000); return `${d.getUTCDate()}-${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()]}-${String(d.getUTCFullYear()).slice(2)}` }
 const pageWith = (rate: string) => table.replaceAll('2-Dec-26', today()).replace('Rs. 11,615', `Rs. ${rate}`)
@@ -43,6 +44,20 @@ describe('the daily gold rate', () => {
     const r = await rate()
     expect(r.rate22).toBe(12400)
     expect(r.problem).toMatch(/no reading for today|layout has changed/)
+  })
+  it('waits without an alarm until the day’s rate comes out, and says so if it is still missing at noon', async () => {
+    const before = (await rate()).rate22
+    expect((await refreshGoldRate(payload, serve(month), new Date('2026-12-26T09:00:00+05:30'))).outcome).toBe('waiting')
+    expect([(await rate()).rate22, (await rate()).problem ?? null]).toEqual([before, null])
+    expect((await refreshGoldRate(payload, serve(month), new Date('2026-12-26T13:00:00+05:30'))).outcome).toBe('failed')
+    expect([(await rate()).rate22, (await rate()).problem]).toEqual([before, expect.stringContaining('its last is for 25 December')])
+  })
+  it('applies the reading of a day that has only one, and leaves the time of day empty', async () => {
+    await payload.updateGlobal({ slug: 'gold-rate', data: { rate22: 11640 } })
+    expect((await refreshGoldRate(payload, serve(month), new Date('2026-12-25T10:30:00+05:30'))).outcome).toBe('applied')
+    const r = await rate()
+    expect([r.rate22, r.rateDate?.slice(0, 10), r.session ?? null, r.problem ?? null]).toEqual([11665, '2026-12-25', null, null])
+    await payload.updateGlobal({ slug: 'gold-rate', data: { rate22: 12400 } })
   })
   it('keeps the owner’s own 18kt figure when he sets one', async () => {
     await payload.updateGlobal({ slug: 'gold-rate', data: { own18: true, rate18: 10000 } })
