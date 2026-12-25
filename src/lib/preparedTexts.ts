@@ -136,9 +136,11 @@ export async function loadTexts(payload: Payload, texts: Texts, { write = false 
   const made = async (collection: Drafted | AtOnce, draft: boolean) => (await payload.find({ collection: collection as 'pages', draft, where: { prepared: { exists: true } }, pagination: false, depth: 0, trash: true })).docs as unknown as (Row & { id: number })[]
   for (const collection of DRAFTS) {
     const live = new Set((await made(collection, false)).filter((d) => d._status === 'published').map((d) => d.id))
+    // The last save tells of nobody when it was a plan that was carried out. The words may have been somebody's all the same.
+    const touched = new Set((await payload.findVersions({ collection, where: { 'version.savedBy': { exists: true } }, pagination: false, depth: 0, select: { parent: true } })).docs.map((v) => v.parent))
     for (const d of await made(collection, true)) {
       const [key, mark] = String(d.prepared).split(' ')
-      known.set(`${collection}/${key}`, { id: d.id, mark, byHand: Boolean(d.savedBy), live: live.has(d.id), trashed: Boolean(d.deletedAt) })
+      known.set(`${collection}/${key}`, { id: d.id, mark, byHand: touched.has(d.id), live: live.has(d.id), trashed: Boolean(d.deletedAt) })
     }
   }
   for (const kind of AT_ONCE) for (const d of await made(kind, false)) {
