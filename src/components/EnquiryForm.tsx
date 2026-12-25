@@ -1,7 +1,7 @@
 import { boutiques, facts } from '@/lib/cms'
-import { signTime } from '@/lib/enquiry'
+import { AMONG_ROBOTS, CHECK_PHONE, signTime } from '@/lib/enquiry'
 
-const MESSAGES: Record<string, string> = { name: 'Please give your name.', phone: 'Please check the phone or WhatsApp number.', email: 'Please check the email address.', message: 'Please keep the message shorter.', many: 'Too many requests have come from this connection.', down: 'Your request could not be stored just now.' }
+const MESSAGES: Record<string, string> = { name: 'Please give your name.', phone: CHECK_PHONE, email: 'Please check the email address.', message: 'Please keep the message shorter.', many: 'Too many requests have come from this connection.', robots: AMONG_ROBOTS, down: 'Your request could not be stored just now.' }
 
 /** What somebody reads after sending: when they will hear from the house, as far as the house has said it, and that they can call. */
 export async function Afterwards() {
@@ -30,7 +30,7 @@ export async function EnquiryForm({ page, context, piece, sent, errors = [], inS
       {errors.length > 0 && (
         <div className="errors" role="alert">
           <p>Please check the following.</p>
-          <ul>{errors.map((e) => <li key={e}>{MESSAGES[e] ?? 'Please check the form.'}{e === 'many' || e === 'down' ? ` ${call}` : null}</li>)}</ul>
+          <ul>{errors.map((e) => <li key={e}>{MESSAGES[e] ?? 'Please check the form.'}{['many', 'robots', 'down'].includes(e) ? ` ${call}` : null}</li>)}</ul>
         </div>
       )}
       {piece ? <p className="meta">{context}</p> : null}

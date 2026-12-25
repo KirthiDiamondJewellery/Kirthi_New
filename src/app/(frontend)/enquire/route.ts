@@ -3,7 +3,7 @@ import { NextResponse, after, type NextRequest } from 'next/server'
 import type { Payload, Where } from 'payload'
 import { fault } from '@/jobs/mailEnquiry'
 import { cms } from '@/lib/cms'
-import { doubtAbout, signTime, validateEnquiry, type EnquiryInput } from '@/lib/enquiry'
+import { AMONG_ROBOTS, doubtAbout, signTime, validateEnquiry, type EnquiryInput } from '@/lib/enquiry'
 import { visitorLine } from '@/lib/visitor'
 
 export const dynamic = 'force-dynamic'
@@ -11,19 +11,33 @@ const secret = () => process.env.PAYLOAD_SECRET || 'dev'
 const HOUR = 3600_000
 /** From one connection in an hour: above the first figure a request is stored and marked, above the second it is refused. Whole towns share one address on a mobile network. */
 const PER_HOUR = { marked: 5, refused: 30 }
-/** Requests that look automated, from anywhere, in a day. Above this they are refused, so nobody can fill the database. */
-const DOUBTFUL_PER_DAY = 500
+/** Requests from machines, from anywhere, in a day. Above this the next one of them is refused, so they cannot fill the database. A request with only a remark beside it is a person's, and neither counts nor is refused. */
+const ROBOTS_PER_DAY = 500
 /** From everywhere together in an hour. Above this they are stored and marked, and one mail says that very many are coming in. */
 const MANY_PER_HOUR = 60
 
-/** The numbers to call when a request cannot be taken. Kept from the last time they were read, in case the database is what failed. */
-let numbers = ''
+const inWords = (numbers: { place: string; phone: string }[]) => numbers.map((n) => `${n.place} ${n.phone}`).join(' or ')
+let numbers: string | undefined
+/**
+ * The numbers to call when a request cannot be taken. Often the database is what failed, so they are kept from the last
+ * time they were read, and until then they are those the site was built with. A visitor does not wait long for newer ones.
+ */
 async function numbersToCall(payload?: Payload) {
   try {
-    const shops = payload ? (await payload.find({ collection: 'boutiques', where: { _status: { equals: 'published' } }, sort: 'name', limit: 5, depth: 0 })).docs : []
-    if (shops.length) numbers = shops.map((b) => `${b.locality} ${b.phone}`).join(' or ')
+    const shops = payload && (await Promise.race([
+      payload.find({ collection: 'boutiques', where: { _status: { equals: 'published' } }, sort: 'name', limit: 5, depth: 0 }),
+      new Promise<never>((_, reject) => { setTimeout(reject, 3000).unref() }),
+    ])).docs
+    if (shops?.length) numbers = inWords(shops.map((b) => ({ place: b.locality, phone: b.phone })))
   } catch {}
-  return numbers ? `Please call ${numbers}.` : 'Please call the boutique.'
+  return `Please call ${numbers || inWords(JSON.parse(process.env.HOUSE_NUMBERS || '[]')) || 'the boutique'}.`
+}
+
+/** What was sent, in words. Anything else that somebody puts into a request, a list, a file or nothing at all, is left out. */
+async function sentWith(request: NextRequest) {
+  const json = (request.headers.get('content-type') ?? '').includes('application/json')
+  const all: unknown = json ? await request.json().catch(() => null) : Object.fromEntries((await request.formData().catch(() => new FormData())).entries())
+  return Object.fromEntries(Object.entries(all ?? {}).filter(([, v]) => typeof v === 'string')) as Record<string, string>
 }
 
 /**
@@ -33,11 +47,10 @@ async function numbersToCall(payload?: Payload) {
  */
 export async function POST(request: NextRequest) {
   const wantsJson = (request.headers.get('accept') ?? '').includes('application/json')
-  const raw = (request.headers.get('content-type') ?? '').includes('application/json')
-    ? ((await request.json().catch(() => ({}))) as Record<string, string>)
-    : (Object.fromEntries((await request.formData().catch(() => new FormData())).entries()) as Record<string, string>)
+  const raw = await sentWith(request)
   // Asked about a piece, the page goes on showing which one.
-  const about = raw.piece && /^\d{1,9}$/.test(raw.piece) ? `&piece=${raw.piece}` : ''
+  const pieceId = /^\d{1,9}$/.test(raw.piece ?? '') ? Number(raw.piece) : null
+  const about = pieceId ? `&piece=${pieceId}` : ''
   const reply = (status: number, body: Record<string, unknown>, query: string) =>
     wantsJson ? NextResponse.json(body, { status }) : NextResponse.redirect(new URL(`/contact?${query}${about}#enquire-form`, request.nextUrl.origin), 303)
   const thanks = () => reply(200, { ok: true }, `sent=${signTime(secret())}`)
@@ -52,14 +65,21 @@ export async function POST(request: NextRequest) {
     let doubt = doubtAbout({ website: raw.website, message: raw.message }, raw.t, secret())
     const ago = (ms: number) => ({ greater_than: new Date(Date.now() - ms).toISOString() })
 
-    // The same words from the same number a moment ago: a second tap, or a retry after the reply was lost on the way.
-    const same = await payload.count({ collection: 'enquiries', where: { and: [{ phone: { equals: data.phone } }, { name: { equals: data.name } }, { createdAt: ago(HOUR / 6) }, data.message ? { message: { equals: data.message } } : { message: { exists: false } }, data.context ? { context: { equals: data.context } } : { context: { exists: false } }] } })
+    const boutique = boutiqueChoice ? (await payload.find({ collection: 'boutiques', where: { and: [{ slug: { equals: boutiqueChoice } }, { _status: { equals: 'published' } }] }, limit: 1, depth: 0 })).docs[0] : null
+    // A piece that has been taken away since the page was opened must not stop the request.
+    const piece = pieceId ? (await payload.find({ collection: 'pieces', where: { id: { equals: pieceId } }, limit: 1, depth: 0, select: { name: true } })).docs[0]?.id : undefined
+
+    // The very same request a moment ago: a second tap, or a retry after the reply was lost on the way. With anything
+    // changed it is a correction, and a request of its own. The number counts as it is dialled, not as it was typed.
+    const { phoneTyped: _, ...said } = data
+    const same = await payload.count({ collection: 'enquiries', where: { and: [{ createdAt: ago(HOUR / 6) }, ...Object.entries({ ...said, boutiqueChoice, piece }).map(([field, v]): Where => ({ [field]: v ? { equals: v } : { exists: false } }))] } })
     if (same.totalDocs) return thanks()
 
     const sender = createHash('sha256').update(`${secret()}:${visitorLine(request.headers)}`).digest('hex').slice(0, 32)
     const recent = (await payload.count({ collection: 'enquiries', where: { and: [{ sender: { equals: sender } }, { createdAt: ago(HOUR) }] } })).totalDocs
-    const flood = recent >= PER_HOUR.refused || (doubt && (await payload.count({ collection: 'enquiries', where: { and: [{ doubt: { exists: true } }, { createdAt: ago(24 * HOUR) }] } })).totalDocs >= DOUBTFUL_PER_DAY)
-    if (flood) return reply(429, { ok: false, errors: { form: `Too many requests have come from this connection. ${await numbersToCall(payload)}` } }, 'error=many')
+    const refused = recent >= PER_HOUR.refused ? ['many', 'Too many requests have come from this connection.']
+      : doubt?.robot && (await payload.count({ collection: 'enquiries', where: { and: [{ mail: { equals: 'doubtful' } }, { createdAt: ago(24 * HOUR) }] } })).totalDocs >= ROBOTS_PER_DAY ? ['robots', AMONG_ROBOTS] : null
+    if (refused) return reply(429, { ok: false, errors: { form: `${refused[1]} ${await numbersToCall(payload)}` } }, `error=${refused[0]}`)
     if (!doubt && recent >= PER_HOUR.marked) doubt = { reason: `Request number ${recent + 1} from this connection within an hour.`, robot: false }
     // From everywhere together. Robots are left out, or they could stop the mails about everybody else.
     const lately = (where: Where) => payload!.count({ collection: 'enquiries', where: { and: [{ createdAt: ago(HOUR) }, where] } }).then((r) => r.totalDocs)
@@ -68,11 +88,10 @@ export async function POST(request: NextRequest) {
     const mail = doubt?.robot ? 'doubtful' : !process.env.SMTP_HOST ? 'off' : many ? 'many' : 'waiting'
     const tellThatMany = mail === 'many' && !(await lately({ mail: { equals: 'many' } }))
 
-    const boutique = boutiqueChoice ? (await payload.find({ collection: 'boutiques', where: { and: [{ slug: { equals: boutiqueChoice } }, { _status: { equals: 'published' } }] }, limit: 1, depth: 0 })).docs[0] : null
-    // A piece that has been taken away since the page was opened must not stop the request.
-    const piece = raw.piece && /^\d{1,9}$/.test(raw.piece) ? (await payload.find({ collection: 'pieces', where: { id: { equals: Number(raw.piece) } }, limit: 1, depth: 0, select: { name: true } })).docs[0]?.id : undefined
     const doc = await payload.create({ collection: 'enquiries', data: { ...data, boutiqueChoice, boutique: boutique?.id, piece, sender, doubt: doubt?.reason, status: 'new', mail } })
 
+    // The next one may find the database gone, and then the numbers have to be known.
+    if (numbers === undefined) after(() => numbersToCall(payload))
     // Tell the boutique, once the visitor has their answer. The request is stored by now, whatever happens to the mail.
     if (mail === 'waiting' || tellThatMany) {
       const p = payload

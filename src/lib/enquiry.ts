@@ -8,7 +8,13 @@ type Result = { ok: true; data: EnquiryData } | { ok: false; errors: Record<stri
 
 /** Said when a number cannot be dialled from anywhere: what is most often missing. */
 export const CHECK_PHONE = 'Please check the phone number. Landlines in India start with 0, and numbers from abroad start with + and the country code.'
-const clean = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max + 1) : '')
+/** Said when a request is refused because it cannot be told from the machines. */
+export const AMONG_ROBOTS = 'Very many automated requests came in today, and this one could not be told from them. It was not stored.'
+
+/** The database takes no control characters, and nobody types them. */
+// eslint-disable-next-line no-control-regex
+const readable = (v: unknown) => (typeof v === 'string' ? v.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim() : '')
+const clean = (v: unknown, max: number) => readable(v).replace(/\s+/g, ' ').slice(0, max + 1)
 
 /** Checks a request on the server. Only the fields a visitor may set are kept; anything else is dropped. */
 export function validateEnquiry(input: EnquiryInput): Result {
@@ -16,7 +22,7 @@ export function validateEnquiry(input: EnquiryInput): Result {
   const name = clean(input.name, 120)
   const typed = clean(input.phone, 120).replace(/\p{Cf}/gu, '')
   const email = clean(input.email, 160)
-  const message = typeof input.message === 'string' ? input.message.trim() : ''
+  const message = readable(input.message)
   if (!name) errors.name = 'Please give your name.'
   else if (name.length > 120) errors.name = 'That name is too long.'
   const number = fullNumber(typed), phone = `+${number}`
@@ -39,7 +45,7 @@ export function verifyTime(secret: string, stamp?: string | null): number | null
   return sig.length === want.length && timingSafeEqual(Buffer.from(sig), Buffer.from(want)) ? Number(at) : null
 }
 
-/** Something unusual about a request, in words for staff. `robot` means that it is almost certainly not a person. */
+/** Something unusual about a request, in words for staff. `robot` means that it is almost certainly not a person, and only then is it not mailed. */
 export type Doubt = { reason: string; robot: boolean }
 
 /**
@@ -48,7 +54,7 @@ export type Doubt = { reason: string; robot: boolean }
  */
 export function doubtAbout(input: { website?: string; message?: string }, stamp: string | undefined | null, secret: string, now = Date.now()): Doubt | null {
   if (input.website) return { reason: 'A field that people cannot see was filled in.', robot: true }
-  if ((input.message?.match(/https?:\/\//gi) ?? []).length > 2) return { reason: 'The message holds more than two links.', robot: true }
+  if ((input.message?.match(/https?:\/\//gi) ?? []).length > 2) return { reason: 'The message holds more than two links. People also send them to show what they like.', robot: false }
   if (!stamp) return { reason: 'The form came without its time stamp. This can happen on a weak connection.', robot: false }
   const at = verifyTime(secret, stamp)
   if (at === null) return { reason: 'The time stamp of the form is not one of ours.', robot: true }

@@ -54,6 +54,35 @@ describe('the form without JavaScript', () => {
   })
 })
 
+describe('whatever a stranger sends instead of the form', () => {
+  const raw = async (type: string, body: BodyInit) => {
+    const r = await POST(new NextRequest('http://localhost/enquire', { method: 'POST', headers: { 'content-type': type, accept: 'application/json', 'x-forwarded-for': `10.2.0.${++line}` }, body }))
+    return { status: r.status, body: await r.json() }
+  }
+  const asks = { ok: false, errors: { name: 'Please give your name.', phone: 'Please give a phone or WhatsApp number.' } }
+  it('is answered like an empty form', async () => {
+    for (const body of ['null', '5', '"words"', '[]', '[null]', 'true', '{', '']) expect(await raw('application/json', body), body).toEqual({ status: 400, body: asks })
+    expect(await raw('text/plain', 'null')).toEqual({ status: 400, body: asks })
+    expect(await raw('application/json', JSON.stringify({ name: { a: 1 }, phone: 919000000001 }))).toEqual({ status: 400, body: asks })
+  })
+  it('and beside a name and a number it is left out, never a fault of the site', async () => {
+    const log = vi.spyOn(payload.logger, 'error').mockImplementation(() => undefined as never)
+    for (const [i, odd] of [null, 5, ['a'], { a: 'b' }, true].entries())
+      expect(await send({ name: `Odd ${i}`, phone: '+91 90000 00001', message: odd, t: odd, piece: odd, website: odd, email: odd, boutique: odd, context: odd, page: odd }), JSON.stringify(odd)).toMatchObject({ status: 200, body: { ok: true } })
+    expect(await send({ ...person, name: 'Null\u0000 Byte', message: 'A ring\u0000.\r\nFor my sister.', t: minutes(1) })).toMatchObject({ status: 200 })
+    const form = new FormData()
+    for (const [k, v] of Object.entries({ ...person, name: 'A File', t: minutes(1) })) form.append(k, v)
+    form.set('message', new File(['x'], 'ring.png')); form.set('piece', new File(['x'], 'ring.png'))
+    expect((await POST(new NextRequest('http://localhost/enquire', { method: 'POST', headers: { accept: 'application/json', 'x-forwarded-for': '10.2.1.1' }, body: form }))).status).toBe(200)
+    expect(log).not.toHaveBeenCalled()
+    log.mockRestore()
+    const docs = await stored()
+    expect(docs).toHaveLength(7)
+    expect(docs[5]).toMatchObject({ name: 'Null Byte', message: 'A ring.\nFor my sister.' })
+    expect(docs[6].message ?? null).toBeNull()
+  })
+})
+
 describe('nobody is thanked for a request that is not stored', () => {
   const cases: [string, () => Record<string, unknown>, RegExp | null][] = [
     ['an ordinary request', () => ({ t: minutes(1) }), null],
@@ -83,6 +112,22 @@ describe('nobody is thanked for a request that is not stored', () => {
     expect((await send(same, '10.9.9.9')).body.ok).toBe(true)
     expect(await stored()).toHaveLength(1)
   })
+  it('a correction a moment later is a request of its own, whatever was corrected', async () => {
+    const [one, two] = await Promise.all(['one', 'two'].map((n) => payload.create({ collection: 'pieces', data: { name: 'Solitaire ring', slug: `solitaire-${n}`, _status: 'published' } as never })))
+    const first = { ...person, t: minutes(1), email: 'anita@visitr.test', boutique: 'kochi', page: '/shop/solitaire-one', piece: String(one.id), context: 'Enquiry: Solitaire ring' }
+    for (const change of [{}, { email: 'anita@visitor.test' }, { boutique: 'calicut' }, { boutique: '' }, { piece: String(two.id) }, { page: '/shop/solitaire-two' }, { message: 'A ring for my mother.' }, { message: '' }, { name: 'Anita Tester' }, { phone: '+91 90000 00009' }])
+      for (const _ of ['sent', 'sent again']) expect(await send({ ...first, ...change }), JSON.stringify(change)).toMatchObject({ status: 200, body: { ok: true } })
+    const docs = await stored()
+    expect(docs).toHaveLength(10)
+    expect(docs.map((d) => [d.email, d.boutiqueChoice ?? null, d.piece, d.page]).slice(0, 6)).toEqual([
+      ['anita@visitr.test', 'kochi', one.id, '/shop/solitaire-one'], ['anita@visitor.test', 'kochi', one.id, '/shop/solitaire-one'], ['anita@visitr.test', 'calicut', one.id, '/shop/solitaire-one'],
+      ['anita@visitr.test', null, one.id, '/shop/solitaire-one'], ['anita@visitr.test', 'kochi', two.id, '/shop/solitaire-one'], ['anita@visitr.test', 'kochi', one.id, '/shop/solitaire-two'],
+    ])
+  })
+  it('the same number written in another way is still the same request', async () => {
+    for (const phone of ['+91 90000 00001', '90000 00001', '090000-00001']) await send({ ...person, phone, t: minutes(1) })
+    expect((await stored()).map((d) => [d.phone, d.phoneTyped ?? null])).toEqual([['+919000000001', null]])
+  })
   it('many people behind one mobile network are all stored; the later ones are marked, and a flood is refused in plain words', async () => {
     const all = []
     for (let i = 0; i < 31; i++) all.push(await send({ ...person, name: `Visitor ${i}`, t: minutes(1) }, '10.1.1.1'))
@@ -92,6 +137,20 @@ describe('nobody is thanked for a request that is not stored', () => {
     expect(docs.filter((d) => d.doubt)).toHaveLength(25)
     expect(all[30]).toMatchObject({ status: 429, body: { ok: false } })
     expect(all[30].body.errors!.form).toContain('+91 98470 86990')
+  })
+  it('five hundred machines in a day keep out the next machine, and nobody else', async () => {
+    const past = async (mail: string, doubt: string) => { for (let i = 0; i < 500; i += 50) await Promise.all(Array.from({ length: 50 }, (_, n) => payload.create({ collection: 'enquiries', data: { name: `Early ${i + n}`, phone: '+919000000002', status: 'new', mail, doubt, sender: 'one line' } as never }))) }
+    // Marked, but taken for people. One line alone can send as many in seventeen hours.
+    await past('sent', 'The form came without its time stamp. This can happen on a weak connection.')
+    expect(await send({ ...person, name: 'No Stamp' })).toMatchObject({ status: 200, body: { ok: true } })
+    expect(await send({ ...person, name: 'Extension', website: 'x', t: minutes(1) })).toMatchObject({ status: 200, body: { ok: true } })
+    await payload.db.updateMany({ collection: 'enquiries', where: { name: { like: 'Early' } }, data: { mail: 'doubtful' } } as never)
+    expect(await send({ ...person, name: 'No Stamp either' })).toMatchObject({ status: 200, body: { ok: true } })
+    const refused = await send({ ...person, name: 'Extension again', website: 'x', t: minutes(1) })
+    expect(refused.status).toBe(429)
+    expect(refused.body.errors!.form).not.toMatch(/connection/)
+    expect(refused.body.errors!.form).toMatch(/^Very many automated requests came in today, .*It was not stored\. Please call Calicut \+91 98470 86002 or Kochi \+91 98470 86990\.$/)
+    expect((await payload.find({ collection: 'enquiries', where: { sender: { not_equals: 'one line' } }, sort: 'createdAt' })).docs.map((d) => d.name)).toEqual(['No Stamp', 'Extension', 'No Stamp either'])
   })
   it('a sender cannot pretend to be somebody new each time', async () => {
     // Anybody can write this line into a request. It counts only when the house says that Cloudflare stands in front.
@@ -136,6 +195,44 @@ describe('nobody is thanked for a request that is not stored', () => {
   })
 })
 
+describe('when the database is gone, a visitor is given the numbers all the same', () => {
+  const built = [{ place: 'Kochi', phone: '+91 98470 86990' }, { place: 'Calicut', phone: '+91 98470 86002' }]
+  const pool = () => (payload.db as unknown as { pool: { connect: () => unknown; query: () => unknown } }).pool
+  const gone = () => { for (const way of ['connect', 'query'] as const) vi.spyOn(pool(), way).mockRejectedValue(Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' })) }
+  /** The route in a process that has just begun and has read nothing yet, with the numbers it was built with. */
+  const begun = async (numbers: object[]) => {
+    vi.resetModules(); vi.stubEnv('HOUSE_NUMBERS', JSON.stringify(numbers)); later.length = 0
+    const route = await import('@/app/(frontend)/enquire/route')
+    return async (name: string) => {
+      const r = await route.POST(new NextRequest('http://localhost/enquire', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json', 'x-forwarded-for': `10.5.0.${++line}` }, body: JSON.stringify({ ...person, name, t: minutes(1) }) }))
+      return [r.status, ((await r.json()) as { errors?: { form: string } }).errors?.form]
+    }
+  }
+  beforeEach(() => { vi.spyOn(payload.logger, 'error').mockImplementation(() => undefined as never) })
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs() })
+
+  it('those the site was built with, as long as nothing has been read', async () => {
+    const ask = await begun(built)
+    gone()
+    expect(await ask('Early')).toEqual([503, 'Your request could not be stored just now. Please call Kochi +91 98470 86990 or Calicut +91 98470 86002.'])
+  })
+  it('those of the boutiques, once a request went well', async () => {
+    const ask = await begun([])
+    expect(await ask('Before')).toEqual([200, undefined])
+    for (const work of later.splice(0)) await work()
+    gone()
+    expect(await ask('After')).toEqual([503, 'Your request could not be stored just now. Please call Calicut +91 98470 86002 or Kochi +91 98470 86990.'])
+  })
+  it('without waiting long for a database that does not answer', async () => {
+    const ask = await begun(built)
+    vi.spyOn(payload, 'create').mockRejectedValue(new Error('gone'))
+    vi.spyOn(payload, 'find').mockReturnValue(new Promise(() => undefined) as never)
+    const began = Date.now()
+    expect(await ask('Hanging')).toEqual([503, expect.stringContaining('Kochi +91 98470 86990')])
+    expect(Date.now() - began).toBeLessThan(4000)
+  })
+})
+
 describe('telling the boutique', () => {
   const mail = vi.spyOn({ send: async (m: Record<string, unknown>) => void m }, 'send')
   const settle = async () => { while (later.length) await later.shift()!() }
@@ -157,15 +254,24 @@ describe('telling the boutique', () => {
     await settle()
     await send({ ...person, name: 'No Stamp' })
     await send({ ...person, name: 'Robot', website: 'http://spam.test', t: minutes(1) })
+    // Links to pictures are what people send who want something made.
+    await send({ ...person, name: 'Three Links', message: 'A ring like one of these: https://a.test/1 https://a.test/2 https://b.test/3', t: minutes(1) })
     await settle()
-    expect(mail.mock.calls.map(([m]) => m.subject)).toEqual(['Consultation request: Anita Test', 'Consultation request: No Stamp'])
+    expect(mail.mock.calls.map(([m]) => m.subject)).toEqual(['Consultation request: Anita Test', 'Consultation request: No Stamp', 'Consultation request: Three Links'])
     expect(mail.mock.calls[0][0]).toMatchObject({ to: 'house@house.test', replyTo: { address: 'anita@visitor.test' } })
     const docs = await stored()
     // The link leads to the site itself, whatever name the host gave the machine that answered.
     expect(mail.mock.calls[0][0].text).toContain(`https://house.test/admin/collections/enquiries/${docs[0].id}`)
     expect(mail.mock.calls[1][0].text).toMatch(/time stamp/)
-    expect(docs.map((d) => [d.name, d.mail, d.mailedTo ?? null])).toEqual([['Anita Test', 'sent', 'house@house.test'], ['No Stamp', 'sent', 'house@house.test'], ['Robot', 'doubtful', null]])
-    expect(await seen()).not.toMatch(/did not go out by mail/)
+    expect(mail.mock.calls[2][0].text).toMatch(/Note: The message holds more than two links/)
+    expect(docs.map((d) => [d.name, d.mail, d.mailedTo ?? null])).toEqual([['Anita Test', 'sent', 'house@house.test'], ['No Stamp', 'sent', 'house@house.test'], ['Robot', 'doubtful', null], ['Three Links', 'sent', 'house@house.test']])
+    // What was mailed like every other request is named on the first screen like every other request.
+    const first = await seen()
+    expect(first).not.toMatch(/did not go out by mail/)
+    expect(first).toMatch(/New enquiries <b>3<\/b>/)
+    for (const name of ['Anita Test', 'No Stamp', 'Three Links']) expect(first).toContain(name)
+    expect(first).not.toContain('Robot')
+    expect(first).toMatch(/1 more may not be from a person/)
   })
   it('is tried again when the mail server is down, the admin says so meanwhile, and the log holds no name', async () => {
     const log = vi.spyOn(payload.logger, 'error').mockImplementation(() => undefined as never)

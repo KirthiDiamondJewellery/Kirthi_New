@@ -15,10 +15,12 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
   // Customers' names and numbers are for those who answer them.
   const answers = user?.role === 'owner' || user?.role === 'editor'
   const fresh = { status: { equals: 'new' } } as const
+  // Only what was not mailed because of how it came stands apart. A remark alone, such as many links, does not hide a request.
+  const apart = { mail: { in: ['doubtful', 'many'] } }, plain = { or: [{ mail: { exists: false } }, { mail: { not_in: apart.mail.in } }] }
   const [rate, enquiries, unsure, unsent, media, rights, verification] = await Promise.all([
     payload.findGlobal({ slug: 'gold-rate', depth: 0 }),
-    answers ? payload.find({ collection: 'enquiries', where: { and: [fresh, { doubt: { exists: false } }] }, sort: '-createdAt', limit: 5, depth: 0 }) : null,
-    answers ? payload.count({ collection: 'enquiries', where: { and: [fresh, { doubt: { exists: true } }] } }) : null,
+    answers ? payload.find({ collection: 'enquiries', where: { and: [fresh, plain] }, sort: '-createdAt', limit: 5, depth: 0 }) : null,
+    answers ? payload.count({ collection: 'enquiries', where: { and: [fresh, apart] } }) : null,
     answers ? payload.count({ collection: 'enquiries', where: { and: [fresh, notTold()] } }) : null,
     // What was taken off the site on purpose is not waiting for anybody.
     payload.find({ collection: 'media', where: { and: [{ readyToPublish: { not_equals: true } }, { withheld: { not_equals: true } }] }, sort: '-createdAt', limit: 5, depth: 0 }),
@@ -56,7 +58,7 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
         {enquiries ? <section className="kd-card">
           <h3>New enquiries <b>{enquiries.totalDocs}</b></h3>
           {enquiries.docs.length ? <ul>{enquiries.docs.map((e) => <li key={e.id}><Link href={`/admin/collections/enquiries/${e.id}`}>{e.name}<span>{e.context ?? 'Enquiry'} · {when(e.createdAt)}</span></Link></li>)}</ul> : <p>Nothing waiting for a reply.</p>}
-          {unsure?.totalDocs ? <p><Link href="/admin/collections/enquiries?where[or][0][and][0][doubt][exists]=true">{unsure.totalDocs} more may not be from a person</Link>. Please look: nothing is thrown away.</p> : null}
+          {unsure?.totalDocs ? <p><Link href="/admin/collections/enquiries?where[or][0][and][0][mail][in]=doubtful,many">{unsure.totalDocs} more may not be from a person</Link>. Please look: nothing is thrown away.</p> : null}
           {unsent?.totalDocs ? <p><strong>{unsent.totalDocs} of them did not go out by mail.</strong> <Link href="/admin/collections/enquiries?sort=mail">Please look at them here</Link>.</p> : null}
           <Link className="kd-more" href="/admin/collections/enquiries">All enquiries</Link>
         </section> : null}
