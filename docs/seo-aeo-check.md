@@ -2,7 +2,7 @@
 
 Checked 2026-12-02 against the foundation build (`phase-2-foundation`) and section 8 of the brief. Three lists: what is in place and tested, what was added in this check, and what is still needed, with who has to do it.
 
-How AI assistants find a business, in short: they read the same pages a search engine reads, through their own crawlers or through a search index. ChatGPT search leans on Bing's index; Google's AI Overviews and AI Mode use Google's own index and need nothing beyond ordinary search eligibility; Claude and Perplexity run their own crawlers and search partners. So the work is: let every reader in, give each page a clear answer in plain HTML, state facts identically everywhere, and be mentioned by other sites. No special file makes a site appear in answers. `llms.txt` is cheap and harmless, but there is no good evidence it changes citations, so it is treated as a courtesy, not a strategy.
+How AI assistants find a business, in short: they read the same pages a search engine reads, through their own crawlers or through a search index. ChatGPT search has a reader of its own, OAI-SearchBot, and sometimes uses other providers, Microsoft among them; Google's AI Overviews and AI Mode use Google's own index and need ordinary search eligibility and, in Search Console, the setting "Search generative AI" at "Include", which is where it starts; Claude and Perplexity run their own crawlers and search partners. So the work is: let every reader in, give each page a clear answer in plain HTML, state facts identically everywhere, and be mentioned by other sites. No special file makes a site appear in answers. `llms.txt` is cheap and harmless, but there is no good evidence it changes citations, so it is treated as a courtesy, not a strategy.
 
 ## 1. In place and tested by `verify`
 
@@ -21,7 +21,7 @@ How AI assistants find a business, in short: they read the same pages a search e
 
 | Gap found | What was done |
 |---|---|
-| `robots.txt` named only 9 AI agents | It now names 28 agents from 17 companies (table below), each admitted. Two switches in Site settings: one for assistants finding and quoting the site, one for model training. |
+| `robots.txt` named only 9 AI agents | It now names 28 agents from 17 companies (table below), each admitted. Two switches in Site settings: one for assistants finding and quoting the site, one for model training. Google-Extended belongs to the second, and also decides whether the Gemini app looks the site up for its answers. |
 | Preview and test copies were open to crawlers | Any deployment that is not the live site now disallows everything. |
 | No sharing image on any page | A 1200×630 image is composed from the logo and name, over the default sharing photograph once one is uploaded. |
 | No permission for large previews | Pages now allow full snippets and large image and film previews in results. |
@@ -29,7 +29,7 @@ How AI assistants find a business, in short: they read the same pages a search e
 | Organization data was name and logo only | Founding date, description, email, a contact point per boutique phone, and links to each boutique are added when they exist. |
 | List pages had no list data | The Boutique and The Journal emit CollectionPage with an ordered ItemList when they have entries, and nothing when empty. |
 | No feed | `/journal/feed.xml`, linked from every page. |
-| IndexNow not built | Publishing a page notifies IndexNow (Bing, and through it ChatGPT search and Copilot). Needs a key in the live environment. |
+| IndexNow not built | Publishing a page notifies IndexNow (Bing, and through it Copilot). Needs a key in the live environment. |
 | The icon was the tall logo file | Square site icon and Apple touch icon made from the logo. |
 | Film and people had no structured data | Builders for VideoObject and Person, with tests, ready for the templates. |
 | Nothing checked any of this | New `verify` check, "Found by search engines and AI assistants". |
@@ -64,7 +64,7 @@ Any agent not named here is still admitted by the general rule. The names are fr
 
 1. **Cloudflare on the live domain: checked, not blocking.** An earlier version of this note said Cloudflare was turning AI crawlers away. That was an inference from decoy links found in Phase 0 and it was wrong as stated. On 2026-12-02 the live home page, the sitemap and all eleven journal addresses were fetched presenting as GPTBot, OAI-SearchBot, ClaudeBot, PerplexityBot, Googlebot and Bingbot: every one returned 200 with full text readable without JavaScript, and `robots.txt` admits them. The limit of that test: it came from one data-centre address using each crawler's name, and Cloudflare can treat verified crawlers differently. The decoy-link feature should still be reviewed by whoever holds the Cloudflare login, and at launch the new site should be confirmed in Bing Webmaster Tools and Google Search Console, which show what the real crawlers received.
 2. **Search Console export.** Needed to redirect every address Google still knows, including old Wix ones. Without it, some existing rankings will be lost at the changeover.
-3. **Facts that disagree on the current site** (PIN code 682024 or 682025, the policy's name, "15+ years"). AI assistants repeat inconsistencies. One value each, entered once in Facts.
+3. **Facts that disagree on the current site.** AI assistants repeat inconsistencies. The PIN code (682024) and the years are settled; the PIN code is typed into the record of the boutique, the years into Facts. Only the name of the policy is open (B6).
 
 ### Content, built in Phases 4 and 5
 
@@ -80,13 +80,13 @@ Any agent not named here is still admitted by the general rule. The names are fr
 
 ### Off the site: only the owner can do these
 
-13. **Google Search Console and Bing Webmaster Tools**, verified for the domain, sitemap submitted to both. Bing matters more than its share of searches suggests, because ChatGPT and Copilot read its index.
-14. **Google Business Profile for each boutique**, with name, address, phone and hours identical to the site, real photographs, and replies to reviews. Also Bing Places and Apple Business Connect.
+13. **Google Search Console and Bing Webmaster Tools**, verified for the domain, sitemap submitted to both. Bing matters more than its share of searches suggests, because Copilot reads its index, and ChatGPT sometimes does.
+14. **Google Business Profile for each boutique**, with name, address, phone and hours identical to the site, real photographs, and replies to reviews. Also Bing Places and Apple Business (its name since April 2026). `docs/listings.md` goes through them one by one.
 15. **The same name, address and phone on every listing**: Justdial, Sulekha, Instagram, Facebook, WedMeGood, WeddingWire and any other. The site states them once; the listings must match to the character.
 16. **Mentions on other sites.** The strongest single signal for being cited by AI assistants is being written about elsewhere: local and wedding press, bridal blogs, trade bodies, GIA or IGI retailer listings if eligible. Real coverage only.
 17. **Reviews** on Google, from real clients. The site will never invent ratings; Google's are shown where Google shows them.
 18. **YouTube** for the workshop and bridal films, each described in words and linked to its page. Video is heavily used by answer engines.
-19. An **IndexNow key** and the verification codes for Google and Bing, entered in the live settings at launch.
+19. An **IndexNow key**, entered in the live settings at launch. No verification codes are needed: Google is shown a line in the domain's records, and Bing takes the proof from Search Console (`docs/listings.md`, parts 2 and 4).
 
 ### Worth considering, not yet decided
 

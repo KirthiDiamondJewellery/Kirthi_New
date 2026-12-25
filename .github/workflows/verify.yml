@@ -6,7 +6,8 @@ on:
     branches: [main, phase-4-templates]
 jobs:
   verify:
-    # Every pull request and every change to main is checked, and a failure there blocks.
+    # Every pull request and every change to main is checked. A failure holds back a merge only if the repository's
+    # settings require this check; in a private repository that setting needs a paid plan.
     # On the working branch the checks run when the commit message contains [verify]. A failure is then written
     # into the run's summary without failing the run, so nobody is sent an e-mail about work in progress.
     if: github.event_name != 'push' || github.ref == 'refs/heads/main' || contains(github.event.head_commit.message, '[verify]')

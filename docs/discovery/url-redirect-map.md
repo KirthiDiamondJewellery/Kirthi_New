@@ -1,5 +1,7 @@
 # URL and redirect map (proposal for Gate 0)
 
+> A record of December 2026. Where it differs from the code, the code is right. Decisions: `docs/decisions.md`. What is still open: `docs/decisions-needed.md`.
+
 Rule: every URL that exists today keeps working, either at the same path or through one 301 straight to its replacement. Canonical host is `https://kirthidiamonds.com` (no www, no trailing slash).
 
 Sources: the five live sitemaps, a full link crawl, the redirect rules in the old repo's `server.ts`, and direct probes of the live site. Legacy Wix URLs beyond those listed here need the Search Console export requested at Gate 0.

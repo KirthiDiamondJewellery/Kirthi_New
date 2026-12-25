@@ -1,5 +1,7 @@
 # Content model (proposal for Gate 0)
 
+> A record of December 2026. Where it differs from the code, the code is right. Decisions: `docs/decisions.md`. What is still open: `docs/decisions-needed.md`.
+
 Status: proposal. Nothing is built. Field lists follow section 7 of the brief; this file records structure, relationships and the rules that the CMS will enforce. The FigJam board shows the same model as a diagram.
 
 ## Principles

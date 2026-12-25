@@ -1,5 +1,7 @@
 # Gate 0: discovery findings and decisions needed
 
+> A record of December 2026. Where it differs from the code, the code is right. Decisions: `docs/decisions.md`. What is still open: `docs/decisions-needed.md`.
+
 Phase 0 of the kirthidiamonds.com rebuild. Nothing has been built. This file records what the live site and old repo show, what the new site must do better, and what the owner needs to decide or supply before Phase 1 starts.
 
 Evidence: a crawl of the live site at 390 px (42 real URLs), direct probes of 31 legacy and variant URLs, a menu audit at phone and desktop width, a throttled-phone load test of the home page, and a read of the old repo at commit `ac9bf33`. Raw data is in `pages.json`, `menu.json` and `raw/`.

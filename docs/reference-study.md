@@ -1,5 +1,7 @@
 # Reference study: Awwwards winners at phone width
 
+> A record of December 2026. Where it differs from the code, the code is right. Decisions: `docs/decisions.md`. What is still open: `docs/decisions-needed.md`.
+
 Phase 1, step 1. Written before any design work, as the brief requires.
 
 ## How this was done, and its limits

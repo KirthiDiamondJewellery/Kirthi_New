@@ -2,6 +2,8 @@
 
 The new site for Kirthi Diamond Jewellery: the public site, the admin at `/admin`, and the verification engine. Next.js (App Router), React 19, TypeScript strict, Payload CMS 3 and Postgres, in one app.
 
+The site is not live yet. Start with [docs/launch.md](docs/launch.md): it says what comes when, and who does it. [PRODUCT.md](PRODUCT.md) says what the site does and does not do, [DESIGN.md](DESIGN.md) how it looks, [docs/runbook.md](docs/runbook.md) how it is run. [docs/mail.md](docs/mail.md) and [docs/listings.md](docs/listings.md) cover one subject each.
+
 ## Run it
 
 Node 22.23.5 (see `.nvmrc`), pnpm 10 and a Postgres 16 database.
@@ -30,7 +32,7 @@ On your own machine the first account created at `/admin` becomes the owner. On 
 pnpm verify
 ```
 
-One command. It type-checks, lints, runs the tests, creates a throwaway database, builds, starts the app and checks it: crawl, addresses and redirects, structured data, content rules, security, script size, every page at six widths, accessibility, Lighthouse, and the empty Boutique. It writes `verify-report/index.html` and `report.json`, then deletes the database. Test pieces exist only there.
+One command. It type-checks, lints, runs the tests, creates a throwaway database, builds, starts the app and checks it: crawl, addresses and redirects, structured data, content rules, security, script size, every page at six widths, accessibility, the keyboard, Lighthouse, the empty Boutique, and every kind of page full and nearly empty. It opens pages in Safari's engine where that is installed, asks as each crawler by name, does what staff do in the admin, rehearses a deployment and the loss of the database, looks up known faults in the packages, and plants faults on purpose to see whether the checks notice them. It writes `verify-report/index.html` and `report.json`, then deletes the database. Test pieces exist only there.
 
 ```bash
 pnpm verify --url https://example.com
@@ -44,7 +46,7 @@ checks a deployed site without building or creating anything.
 |---|---|
 | `src/collections`, `src/globals`, `src/blocks` | Content types, settings and the shared content blocks |
 | `src/access`, `src/hooks` | Roles and the rules that guard publishing |
-| `src/lib` | Logic with unit tests: vocabulary, redirects, provenance, structured data |
+| `src/lib` | Logic, most of it with tests: vocabulary, redirects, provenance, what may be shown, gold rate and prices, requests, storage, health, deployment, structured data |
 | `src/app/(frontend)` | Public pages |
 | `src/proxy.ts` | Redirects, one host, one spelling per address |
 | `scripts/verify` | The verification engine |
@@ -54,8 +56,8 @@ checks a deployed site without building or creating anything.
 
 ## Rules the code enforces
 
-- Nothing is published with a banned word, an image without alt text, or media without complete provenance.
+- Nothing is published with a banned word, an image without alt text, or media without complete provenance. A word that is banned later stays on the pages that already hold it, and the admin lists them.
 - Provenance has two values, "original" and "AI-extended from an original". There is no third.
 - The Boutique has no pieces until someone adds one. Nothing is seeded.
 - Bridal stories and commissions need recorded consent.
-- A changed address leaves a one-hop redirect behind.
+- When the address of a published page changes, the old one leads to the new one in one step, unless another page has been given the old address.
