@@ -117,7 +117,11 @@ export function run(cmd: string, args: string[], env: Record<string, string> = {
   const late = p.status === 124 || p.status === 137 || (p.error as { code?: string } | undefined)?.code === 'ETIMEDOUT'
   return { ok: p.status === 0, out: ((p.stdout ?? '') + (p.stderr ?? '')).trim() + (late ? `\n${cmd} ${args.join(' ')} was stopped: it had not finished after ${minutes} minutes.` : '') }
 }
-/** The same for a command that speaks to this very program, where the stand-in for the storage lies: meanwhile it has to be able to answer. */
+/**
+ * The same while this program goes on: for a command that speaks to it, because the stand-in for the storage lies here, and
+ * for every command beside a running server. After a long wait in which nothing could happen, the next question would go out
+ * on a connection the server has closed meanwhile, and fail.
+ */
 export const runBeside = (cmd: string, args: string[], env: Record<string, string> = {}, minutes = 12) => new Promise<ReturnType<typeof run>>((done) => {
   const [first, ...rest] = [...(stopper ? ['timeout', '-k', '10', `${minutes * 60}`] : []), cmd, ...args]
   execFile(first, rest, { env: { ...process.env, ...env }, maxBuffer: 64 * 1024 * 1024, timeout: (minutes + 1) * 60_000, killSignal: 'SIGKILL' }, (e, stdout, stderr) =>

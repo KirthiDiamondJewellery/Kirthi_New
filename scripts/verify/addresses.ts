@@ -1,5 +1,5 @@
 import { KEPT_ADDRESSES, OLD_ADDRESSES } from '../../src/data/oldAddresses'
-import { check, run, tail } from './lib'
+import { check, runBeside, tail } from './lib'
 
 type Admin = { email: string; password: string }
 const body = { root: { type: 'root', format: '', indent: 0, version: 1, direction: 'ltr', children: [{ type: 'paragraph', format: '', indent: 0, version: 1, direction: 'ltr', children: [{ type: 'text', text: 'Written by the check.', format: 0, detail: 0, mode: 'normal', style: '', version: 1 }] }] } }
@@ -18,7 +18,7 @@ export async function addressChecks(base: string, admin: Admin | undefined, env:
     const waitFor = async (ok: () => Promise<boolean>) => { for (let i = 0; i < 40; i++) { if (await ok()) return true; await new Promise((r) => setTimeout(r, 1000)) } return false }
     if (admin) {
       auth = { authorization: `JWT ${(await post('/api/users/login', admin)).json.token}` }
-      const loaded = run('pnpm', ['-s', 'load:addresses'], env)
+      const loaded = await runBeside('pnpm', ['-s', 'load:addresses'], env)
       if (!/^\d+ old addresses added/m.test(loaded.out)) throw new Error('The old addresses could not be loaded: ' + tail(loaded.out))
       // While nothing is published the rules rest: an old address says that there is no page, and does not lead to an empty one.
       if ((await hop(base + '/about')).status !== 404) fail('/about leads to /maison although that page is not published')

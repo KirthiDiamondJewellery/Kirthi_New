@@ -18,7 +18,7 @@ import path from 'node:path'
 import pg from 'pg'
 import { isLocalDatabase } from '../src/lib/liveDatabase'
 import { storageStandIn } from '../tests/storageStandIn'
-import { run, startServer, tail, until } from './verify/lib'
+import { run, runBeside, startServer, tail, until } from './verify/lib'
 import { MARKERS } from './verify/onlyHere'
 
 const given = (name: string) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : undefined }
@@ -56,9 +56,9 @@ async function main() {
     const env = { DATABASE_URL: postgres.replace(/\/[^/]*$/, `/${name}`), PAYLOAD_SECRET: `try-${name}-${randomBytes(12).toString('hex')}`, NEXT_PUBLIC_SITE_URL: site, INTERNAL_ORIGIN: site, NODE_ENV: 'production', CRON_SECRET: MARKERS.CRON_SECRET,
       SMTP_HOST: '', SMTP_PASS: '', INDEXNOW_KEY: '', FILES_DIR: files, ...store.env }
     // While somebody works on the code the tables follow it, so this makes them, and the owner's link with them.
-    const link = run('pnpm', ['-s', 'owner:link', who.email], { ...env, NODE_ENV: 'development' }), token = link.out.match(/\/admin\/reset\/([0-9a-f]{40})/)?.[1]
+    const link = await runBeside('pnpm', ['-s', 'owner:link', who.email], { ...env, NODE_ENV: 'development' }), token = link.out.match(/\/admin\/reset\/([0-9a-f]{40})/)?.[1]
     if (!token) throw new Error(`The tables could not be made.\n${tail(link.out, 40)}`)
-    if (texts) { const load = run('pnpm', ['-s', 'load:texts', path.resolve(texts), 'write'], env); console.log(tail(load.out, 12)); if (!load.ok) throw new Error('The texts could not be loaded.') }
+    if (texts) { const load = await runBeside('pnpm', ['-s', 'load:texts', path.resolve(texts), 'write'], env); console.log(tail(load.out, 12)); if (!load.ok) throw new Error('The texts could not be loaded.') }
     if (dev) running = await working(env)
     else {
       console.log('Building. This takes a minute or two.')

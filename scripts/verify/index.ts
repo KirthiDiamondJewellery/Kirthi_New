@@ -169,7 +169,7 @@ async function main() {
       await check('first-account', 'The first account: not for whoever comes first, but by a link for the owner', async ({ fail, note }) => {
         const send = (path: string, body: object) => fetch(local + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
         if ((await send('/api/users/first-register', { email: 'stranger@test.invalid', password: admin.password })).ok) fail('A stranger could make the first account and own the site')
-        const made = run('pnpm', ['-s', 'owner:link', admin.email], env)
+        const made = await runBeside('pnpm', ['-s', 'owner:link', admin.email], env)
         const token = made.out.match(/\/admin\/reset\/([0-9a-f]{40})/)?.[1]
         if (!token) throw new Error('No link was made: ' + tail(made.out))
         const set = await send('/api/users/reset-password', { token, password: admin.password })
