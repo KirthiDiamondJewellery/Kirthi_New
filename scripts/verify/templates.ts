@@ -6,6 +6,8 @@ import { PNG } from 'pngjs'
 import sharp from 'sharp'
 import { indiaDate } from '../../src/lib/goldRate'
 import { check, openChromium, until } from './lib'
+import { viewerByKeys } from './keys'
+import { reading } from './reading'
 import { lighthouseBudgets, WIDTHS } from './site'
 import { templatesInWebKit } from './webkit'
 
@@ -65,15 +67,15 @@ function compare(name: string, shot: Buffer, fail: (m: string) => void, note: (m
 }
 
 async function shared(page: Page, path: string, width: number, fail: (m: string) => void) {
+  const { cut } = await reading(page)
+  if (cut.length) fail(`${path} @${width}: words are cut off: ${cut.slice(0, 3).join('; ')}`)
   const info = await page.evaluate(() => ({
-    hscroll: document.documentElement.scrollWidth > innerWidth + 1,
     h1: document.querySelectorAll('h1').length,
     small: [...document.querySelectorAll('main a, main button, main input:not([type=hidden]):not([type=range]), .dock a, header a')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.height < 44 && !e.closest('p:not(.actions), .richtext, li p') }).map((e) => `${(e.textContent ?? '').trim().slice(0, 24)} (${Math.round(e.getBoundingClientRect().height)}px)`),
     junk: (document.querySelector('main') as HTMLElement).innerText.match(/\bundefined\b|\bnull\b|\[object Object\]|NaN/)?.[0] ?? null,
     emptyHeads: [...document.querySelectorAll('main h1, main h2, main h3')].filter((h) => !(h.textContent ?? '').trim()).length,
     emptySections: [...document.querySelectorAll('main section')].filter((s) => (s as HTMLElement).innerText.trim().length === 0 && !s.querySelector('img, video')).length,
   }))
-  if (info.hscroll) fail(`${path} @${width}: the page scrolls sideways`)
   if (info.h1 !== 1) fail(`${path} @${width}: ${info.h1} h1 elements`)
   if (width < 1024 && info.small.length) fail(`${path} @${width}: touch targets under 44px: ${info.small.slice(0, 4).join(', ')}`)
   if (info.junk) fail(`${path} @${width}: the page prints “${info.junk}”`)
@@ -228,6 +230,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
         await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(300)
         for (const src of await settle(page)) fail(`@${width}: a picture on the full piece never came: ${src}`)
         compare(`piece-full-${width}`, await page.screenshot({ fullPage: true, animations: 'disabled' }), fail, note)
+        await viewerByKeys(page, base + '/shop/template-full', (m) => fail(`@${width}: ${m}`))
       }
 
       // The minimal piece: nothing that was left out leaves a trace.

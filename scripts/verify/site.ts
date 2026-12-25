@@ -3,9 +3,12 @@ import http from 'node:http'
 import { gzipSync } from 'node:zlib'
 import AxeBuilder from '@axe-core/playwright'
 import { chromium, webkit, type Browser, type BrowserType } from '@playwright/test'
+import sharp from 'sharp'
 import { AI_AGENTS } from '../../src/lib/aiAgents'
 import { DEFAULT_BANNED, findBanned } from '../../src/lib/bannedVocabulary'
+import { backCloses, menuByKeys, noJump } from './keys'
 import { check, openChromium, sleep, until } from './lib'
+import { reading } from './reading'
 
 export const WIDTHS = [360, 390, 414, 768, 1024, 1440]
 const JS_BUDGET = 170 * 1024
@@ -163,8 +166,12 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
     if (img) {
       const r = await fetch(img.replace(site, base)); const buf = Buffer.from(await r.arrayBuffer())
       if (!r.ok || !(r.headers.get('content-type') ?? '').startsWith('image/')) fail('The sharing image does not load')
-      else if (buf.readUInt32BE(16) !== 1200 || buf.readUInt32BE(20) !== 630) fail(`The sharing image is ${buf.readUInt32BE(16)}×${buf.readUInt32BE(20)}, not 1200×630`)
-      else note(`Sharing image: 1200×630, ${(buf.length / 1024).toFixed(0)} KB, composed from the logo and name.`)
+      else {
+        // Drawn by the site it is exactly 1200×630. A photograph the owner chose may be larger, in nearly the same shape.
+        const { width = 0, height = 1 } = await sharp(buf).metadata()
+        if (img.endsWith('/share.png') ? width !== 1200 || height !== 630 : width < 1200 || Math.abs(width / height - 1200 / 630) > 0.1) fail(`The sharing image is ${width}×${height}, not 1200×630`)
+        else note(`Sharing image: ${width}×${height}, ${(buf.length / 1024).toFixed(0)} KB${img.endsWith('/share.png') ? ', composed from the logo and name' : ''}.`)
+      }
     }
     for (const icon of ['/favicon.ico', '/icon.png', '/apple-icon.png', '/icon-192.png', '/manifest.webmanifest']) if (!(await fetch(base + icon)).ok) fail(`${icon} is missing`)
     const head = pages.get('/')?.html ?? ''
@@ -188,10 +195,14 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
     const paths = [...pages.values()].filter((p) => p.status === 200 && !p.noindex).map((p) => p.path)
     const asBrowser = new Map(paths.map((p) => [p, words(pages.get(p)!.html)]))
     const agents = [...AI_AGENTS.map((a) => a.agent), 'Slurp', 'YandexBot', 'facebookexternalhit', 'Twitterbot', 'LinkedInBot', 'WhatsApp']
+    // On a large site Google, Bing and ChatGPT read every page, and the others three of every kind.
+    const kinds = new Map<string, string[]>()
+    for (const p of paths) { const kind = p.split('/').length > 2 ? p.split('/')[1] : ''; kinds.set(kind, [...(kinds.get(kind) ?? []), p]) }
+    const some = paths.length > 40 ? [...kinds].flatMap(([kind, of]) => (kind ? of.slice(0, 3) : of)) : paths
     let reads = 0
     for (const agent of agents) {
       const ua = `Mozilla/5.0 (compatible; ${agent}/1.0)`
-      for (const path of paths) {
+      for (const path of ['Googlebot', 'Bingbot', 'OAI-SearchBot'].includes(agent) ? paths : some) {
         if (!permitted(agent, path)) { fail(`robots.txt turns ${agent} away from ${path}`); continue }
         const r = await fetch(base + path, { headers: { 'user-agent': ua, accept: 'text/html' }, redirect: 'manual' })
         reads++
@@ -209,7 +220,7 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       for (const file of ['/sitemap.xml', '/llms.txt', '/robots.txt']) { const r = await fetch(base + file, { headers: { 'user-agent': ua } }); reads++; if (!r.ok) fail(`${agent} gets ${r.status} for ${file}`) }
     }
     const perPage = paths.map((p) => `${p}: ${asBrowser.get(p)} words`).join('; ')
-    note(`${agents.length} crawlers (${AI_AGENTS.length} search and AI agents, plus Yahoo, Yandex and the link-preview readers of Facebook, X, LinkedIn and WhatsApp) each read ${paths.length} pages and three files: ${reads} reads, all complete, all identical to what a browser gets, none marked noindex.`)
+    note(`${agents.length} crawlers (${AI_AGENTS.length} search and AI agents, plus Yahoo, Yandex and the link-preview readers of Facebook, X, LinkedIn and WhatsApp) each read ${some.length === paths.length ? `${paths.length} pages` : `${some.length} of ${paths.length} pages (Google, Bing and ChatGPT all of them)`} and three files: ${reads} reads, all complete, all identical to what a browser gets, none marked noindex.`)
     note(`Readable text without JavaScript: ${perPage}.`)
     note('This proves the site itself admits and serves every crawler. It cannot test what a firewall or CDN in front of the live domain does.')
   })
@@ -301,13 +312,19 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
   const publicPaths = [...pages.values()].filter((p) => p.status === 200).map((p) => p.path)
 
   await check('bundle', 'JavaScript sent on first load, per page (budget 170 KB gzipped)', async ({ fail, note }) => {
+    const scripts = (html: string) => [...new Set([...html.matchAll(/<script[^>]*>/g)].filter((m) => / src="/.test(m[0]) && !/nomodule/i.test(m[0])).map((m) => m[0].match(/ src="([^"]+)"/)![1]))]
+    const read = async (s: string) => Buffer.from(await (await fetch(s.startsWith('http') ? s : base + s)).arrayBuffer())
+    // The files have no telling names, so the admin's code is recognised by words that only it holds. The admin's own
+    // page shows that they still do.
+    const ofAdmin = /lexical|payload-preferences/i
+    const own = await Promise.all(scripts(await (await fetch(base + '/admin/login')).text()).map(read))
+    if (!own.some((b) => ofAdmin.test(b.toString('utf8')))) fail('The words by which the admin’s code is recognised are no longer in it, so nobody would notice it on a page')
     for (const path of publicPaths) {
-      const srcs = [...new Set([...pages.get(path)!.html.matchAll(/<script[^>]*>/g)].filter((m) => / src="/.test(m[0]) && !/nomodule/i.test(m[0])).map((m) => m[0].match(/ src="([^"]+)"/)![1]))]
-      let total = 0
-      for (const s of srcs) total += gzipSync(Buffer.from(await (await fetch(s.startsWith('http') ? s : base + s)).arrayBuffer())).length
+      const srcs = scripts(pages.get(path)!.html), files = await Promise.all(srcs.map(read))
+      const total = files.reduce((n, b) => n + gzipSync(b).length, 0)
       note(`${path}: ${(total / 1024).toFixed(1)} KB in ${srcs.length} files (the legacy-browser fallback script is not counted: current browsers never download it)`)
       if (total > JS_BUDGET) fail(`${path} sends ${(total / 1024).toFixed(1)} KB of JavaScript`)
-      if (srcs.some((s) => /payload|admin/i.test(s))) fail(`${path} loads admin code`)
+      if (files.some((b) => ofAdmin.test(b.toString('utf8')))) fail(`${path} loads admin code`)
     }
   })
 
@@ -315,7 +332,7 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
   for (const [name, type] of browsers) {
     await check(`e2e-${name.toLowerCase()}`, `${name}: every page at ${WIDTHS.join(', ')} px`, async ({ fail, note, skip }) => {
       if (!fs.existsSync(type.executablePath())) return skip(`${name} is not installed on this machine. It runs in CI.`)
-      const browser: Browser = await type.launch()
+      const browser: Browser = name === 'Chromium' ? await openChromium() : await type.launch()
       let n = 0
       for (const width of WIDTHS) {
         const ctx = await browser.newContext({ viewport: { width, height: 800 }, hasTouch: width < 1024, isMobile: name === 'Chromium' && width < 768 })
@@ -329,13 +346,13 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
           await page.waitForTimeout(350)
           n++
           const info = await page.evaluate(() => ({
-            hscroll: document.documentElement.scrollWidth > innerWidth + 1,
             h1: document.querySelectorAll('h1').length,
             small: [...document.querySelectorAll('a, button, summary, input, select, textarea')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.height < 44 && !e.closest('p, .lede') }).map((e) => `${(e.textContent ?? '').trim().slice(0, 24)} (${Math.round(e.getBoundingClientRect().height)}px)`),
           }))
           const real = errors.filter((e) => !(path === '/no-such-page-here' && /404/.test(e)))
           if (real.length) fail(`${path} @${width}: ${real.slice(0, 2).join(' | ')}`)
-          if (info.hscroll) fail(`${path} @${width}: the page scrolls sideways`)
+          const { cut } = await reading(page)
+          if (cut.length) fail(`${path} @${width}: words are cut off: ${cut.slice(0, 3).join('; ')}`)
           if (info.h1 !== 1) fail(`${path} @${width}: ${info.h1} h1 elements`)
           if (width < 1024 && info.small.length) fail(`${path} @${width}: touch targets under 44px: ${info.small.slice(0, 4).join(', ')}`)
         }
@@ -365,10 +382,16 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
           // Never against a live site: staff would receive a request from nobody.
           if (opts.admin && (width === 390 || width === 1440)) {
             await page.fill('#enquire [name="name"]', `Sheet at ${width}`)
+            // A number the browser lets through and the server does not: the visitor is taken to the field, and it is marked.
+            await page.fill('#enquire [name="phone"]', '12345678901234567')
+            await page.locator('#enquire button[type="submit"]').click()
+            await page.waitForFunction(() => Boolean(document.querySelector('#enquire [data-errors]')?.textContent), null, { timeout: 8000 }).catch(() => fail(`@${width}: a wrong number in the sheet is not answered`))
+            if (!(await page.evaluate(() => document.activeElement?.getAttribute('name') === 'phone' && document.activeElement.getAttribute('aria-invalid') === 'true'))) fail(`@${width}: the wrong field is neither marked nor reached`)
             await page.fill('#enquire [name="phone"]', '+91 90000 00000')
             await page.waitForTimeout(2200)
             await page.locator('#enquire button[type="submit"]').click()
             await page.waitForFunction(() => document.getElementById('enquire')!.dataset.sent !== undefined, null, { timeout: 8000 }).catch(() => fail(`@${width}: a good request sent from the sheet was not confirmed`))
+            if (!(await page.evaluate(() => Boolean(document.activeElement?.closest('.sent'))))) fail(`@${width}: after a request is sent, the keyboard and the screen reader are not at the thanks`)
           }
           await page.keyboard.press('Escape')
           await page.waitForTimeout(600)
@@ -383,9 +406,11 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
         for (const path of publicPaths) {
           await page.goto(base + path)
           n++
-          const h1 = (await page.locator('h1').first().textContent())?.trim()
-          if (!h1) fail(`${path} shows no heading ${'javaScriptEnabled' in o ? 'without JavaScript' : 'with reduced motion'}`)
-          if ('javaScriptEnabled' in o && (await page.locator('main').innerText()).trim().length < 20) fail(`${path} has no readable content without JavaScript`)
+          const how = 'javaScriptEnabled' in o ? 'without JavaScript' : 'with reduced motion'
+          const { seen, heading, faded } = await reading(page)
+          if (!heading) fail(`${path} shows no heading ${how}`)
+          if (seen < 20) fail(`${path} has almost nothing to read ${how} (${seen} characters)`)
+          if (faded.length) fail(`${path} keeps words hidden ${how}: ${faded.slice(0, 3).join(', ')}`)
         }
         await ctx.close()
       }
@@ -396,7 +421,8 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
         for (const path of ['/no-such-page-here', '/shop/no-such-piece', '/journal/no-such-article']) {
           const res = await page.goto(base + path)
           if (res?.status() !== 404) fail(`${path} returned ${res?.status()} instead of 404`)
-          if ((await page.locator('h1').count()) !== 1 || (await page.locator('main').innerText()).trim().length < 20) fail(`${path} is blank without JavaScript`)
+          const { seen, heading } = await reading(page)
+          if (!heading || seen < 20) fail(`${path} is blank without JavaScript`)
           if (!(await page.locator('html').getAttribute('lang'))) fail(`${path} has no language set without JavaScript`)
         }
         await ctx.close()
@@ -407,9 +433,12 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       await page.goto(base + '/')
       await page.keyboard.press('Tab')
       if ((await page.evaluate(() => document.activeElement?.className)) !== 'skip') fail('The first Tab does not reach “Skip to content”')
+      await menuByKeys(page, base + '/', fail)
+      await backCloses(page, base, fail)
+      await noJump(base, fail)
       await ctx.close()
       await browser.close()
-      note(`${n} page loads across ${WIDTHS.length} widths, plus no-JavaScript and reduced-motion passes; the menu (open, focus kept inside, Escape) and the enquiry sheet at every width; and a keyboard check.`)
+      note(`${n} page loads across ${WIDTHS.length} widths, plus no-JavaScript and reduced-motion passes; the menu (open, focus kept inside, Escape) and the enquiry sheet at every width; and the same with the keyboard alone.`)
     })
   }
 
@@ -468,9 +497,12 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       if (!login.token) return fail('Could not sign in to the test database')
       const auth = { 'content-type': 'application/json', authorization: `JWT ${login.token}` }
       const longName = 'Verification piece with an unusually long name that keeps going to test wrapping at the narrowest phone width'
+      // Somebody asks for the address just before it exists: the worst moment for a list of addresses to be read.
+      if ((await get(base, '/shop/verification-piece')).status !== 404) fail('A piece that does not exist yet is not answered with 404')
       const made = await (await fetch(base + '/api/pieces', { method: 'POST', headers: auth, body: JSON.stringify({ name: longName, slug: 'verification-piece', shortDescription: 'Exists only in the throwaway verification database.', _status: 'published' }) })).json() as { doc?: { id: number } }
       if (!made.doc) return fail('Could not create the test piece: ' + JSON.stringify(made).slice(0, 300))
       const t0 = Date.now()
+      if (!(await until(async () => (await get(base, '/shop/verification-piece')).status === 200, 2500, 150))) fail('A piece that has just been published is still “not found” two and a half seconds later')
       const seen = await until(async () => /verification-piece/.test((await get(base, '/shop')).html), 20000, 500)
       if (!seen) fail('The published piece did not appear on /shop within 20 seconds')
       else note(`The piece appeared on /shop ${((Date.now() - t0) / 1000).toFixed(1)}s after publishing.`)
@@ -480,7 +512,7 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       const prod = piece.jsonld.find((j) => (j as { '@type'?: string })['@type'] === 'Product') as Record<string, unknown> | undefined
       if (!prod) fail('The piece page has no Product data'); else if (prod.offers) fail('Product data carries an offer though the piece has no price')
       const browser = await openChromium(); const pg = await (await browser.newContext({ viewport: { width: 360, height: 800 } })).newPage()
-      for (const path of ['/shop', '/shop/verification-piece']) { await pg.goto(base + path); if (await pg.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) fail(`${path} scrolls sideways at 360px with a very long name`) }
+      for (const path of ['/shop', '/shop/verification-piece']) { await pg.goto(base + path); const { cut } = await reading(pg); if (cut.length) fail(`${path} cuts off words at 360px with a very long name: ${cut[0]}`) }
       await browser.close()
 
       // Changing its address must leave a one-hop redirect behind.

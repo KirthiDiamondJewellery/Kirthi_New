@@ -4,6 +4,7 @@
  *   pnpm verify                      build on a throwaway database, start the app, check it, clean up
  *   pnpm verify --url https://…      check a deployed candidate or production (no build, no test data)
  *   pnpm verify --skip performance   leave a named check out (it is reported as not run)
+ *   pnpm verify --only a11y          run the named checks alone, and what they stand on
  */
 import 'dotenv/config'
 import { execSync } from 'node:child_process'
@@ -11,7 +12,8 @@ import fs from 'node:fs'
 import pg from 'pg'
 import { addressChecks } from './addresses'
 import { adminJourneys } from './admin'
-import { check, results, run, startServer, tail } from './lib'
+import { check, NEEDED, plan, results, run, startServer, tail } from './lib'
+import { plantedFaults } from './planted'
 import { outageCheck } from './outage'
 import { writeReport } from './report'
 import { siteChecks } from './site'
@@ -20,7 +22,10 @@ import { templateChecks } from './templates'
 const args = process.argv.slice(2)
 const flag = (name: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined }
 const remote = flag('--url')?.replace(/\/$/, '')
-const skips = new Set(args.flatMap((a, i) => (a === '--skip' ? [args[i + 1]] : [])))
+const named = (name: string) => args.flatMap((a, i) => (a === name ? (args[i + 1] ?? '').split(',') : []))
+plan.skip = new Set(named('--skip'))
+if (args.includes('--only')) plan.only = new Set(named('--only'))
+for (const id of NEEDED) if (plan.skip.has(id)) { console.error(`“${id}” cannot be left out: the other checks stand on it.`); process.exit(2) }
 const started = new Date()
 const PORT = 3210
 const adminDb = process.env.VERIFY_ADMIN_DATABASE_URL || 'postgres://postgres:postgres@127.0.0.1:5432/postgres'
@@ -34,14 +39,24 @@ const env = { DATABASE_URL: dbUrl, TEST_DATABASE_URL: dbUrl, PAYLOAD_SECRET: 've
 const secrets = { PAYLOAD_SECRET: env.PAYLOAD_SECRET, DATABASE_URL: dbUrl, BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_verifymarker_0123456789abcdef', SMTP_PASS: 'verify-marker-of-the-mail-password', CRON_SECRET: 'verify-marker-of-the-timed-calls' }
 const admin = { email: 'verify@test.invalid', password: 'verify-' + Math.random().toString(36).slice(2) + 'A1' }
 
-async function sql(statement: string) {
-  const c = new pg.Client({ connectionString: adminDb })
+async function ask(connectionString: string, statement: string) {
+  const c = new pg.Client({ connectionString })
   await c.connect()
-  try { await c.query(statement) } finally { await c.end() }
+  try { return (await c.query(statement)).rows } finally { await c.end() }
 }
+const sql = async (statement: string) => { await ask(adminDb, statement) }
+
+let server: Awaited<ReturnType<typeof startServer>> | null = null
+const cleanUp = async () => { server?.stop(); if (!remote) await sql(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`).catch(() => {}) }
+// Stopped by hand or by GitHub's own limit: nothing is left running, and the report keeps what was found.
+for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => { void cleanUp().then(() => process.exit(130)) })
+
+let commit = 'no commit'
+try { commit = execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim() + (execSync('git status --porcelain', { encoding: 'utf8' }).trim() ? ' (with uncommitted changes)' : '') } catch { /* not a repository */ }
+const report = (finished: boolean) => writeReport('verify-report', { target: remote ?? 'Local build on a throwaway database', when: started.toISOString().replace('T', ' ').slice(0, 16) + ' UTC', node: process.versions.node, commit }, results, finished)
+plan.after = () => { report(false) }
 
 async function main() {
-  let server: Awaited<ReturnType<typeof startServer>> | null = null
   try {
     if (!remote) {
       await check('node', 'Node version matches the pinned version', ({ fail, note }) => {
@@ -79,13 +94,26 @@ async function main() {
         }
         note('Asked twice: once with the pictures in a folder, once with them in storage.')
       })
-      const built = await check('build', 'Database migration and production build', ({ fail, note }) => {
-        // The same steps as on the host, and first the two mistakes that must stop before anything is changed.
-        const deploy = (stage: string, more = {}) => run('pnpm', ['exec', 'tsx', 'scripts/deploy-database.ts'], { ...env, VERCEL_ENV: stage, NEW_DATABASE: '', ...more })
+      const built = await check('build', 'Database migration and production build', async ({ fail, note }) => {
+        // The same steps as on the host, and first the mistakes that must stop before anything is changed.
+        const settings = { ...env, ...secrets, NEXT_PUBLIC_SITE_URL: 'https://house.test' }
+        const deploy = (stage: string, more: Record<string, string> = {}) => run('pnpm', ['exec', 'tsx', 'scripts/deploy-database.ts'], { ...settings, VERCEL_ENV: stage, NEW_DATABASE: '', ...more })
+        const bare = deploy('production', { NEXT_PUBLIC_SITE_URL: '', CRON_SECRET: '', BLOB_READ_WRITE_TOKEN: '' })
+        if (bare.ok || !['NEXT_PUBLIC_SITE_URL', 'CRON_SECRET', 'BLOB_READ_WRITE_TOKEN'].every((n) => bare.out.includes(n))) fail('A deployment without the settings it needs does not stop and name them: ' + tail(bare.out, 6))
         if (deploy('production').ok) fail('The live site would start over in an empty database without asking')
         const m = deploy('production', { NEW_DATABASE: 'yes' }); if (!m.ok) return fail(tail(m.out))
         const again = deploy('production'); if (!again.ok) fail('The next deployment of the live site is refused: ' + tail(again.out, 5))
         if (deploy('preview').ok) fail('A preview may change the live database')
+        // Tables that cannot be made: the last step is asked for a second time, and finds its own tables in the way.
+        const shape = async () => (await ask(dbUrl, `SELECT md5(string_agg(table_name || '.' || column_name || ' ' || data_type, ',' ORDER BY table_name, column_name)) AS shape FROM information_schema.columns WHERE table_schema = 'public'`))[0].shape
+        const before = await shape(), last = '(SELECT max(id) FROM payload_migrations)'
+        await ask(dbUrl, `UPDATE payload_migrations SET name = name || ' (put aside)' WHERE id = ${last}`)
+        const broken = deploy('production')
+        if (broken.ok || !/stays as it is/.test(broken.out)) fail('A deployment whose tables cannot be made goes on: ' + tail(broken.out, 6))
+        if ((await shape()) !== before) fail('A deployment that failed has changed the tables')
+        await ask(dbUrl, `UPDATE payload_migrations SET name = replace(name, ' (put aside)', '')`)
+        const cured = deploy('production'); if (!cured.ok) fail('After a deployment that failed, the next one is refused: ' + tail(cured.out, 6))
+        note('Rehearsed: missing settings, an empty database, a second deployment, a preview with the live address, tables that cannot be made. Each stopped before it changed anything, and the next right one went through.')
         const b = run('pnpm', ['run', 'build'], { ...env, ...secrets }); if (!b.ok) return fail(tail(b.out, 40))
         note(tail(b.out, 22))
       })
@@ -106,6 +134,7 @@ async function main() {
     const base = remote ?? local
     await siteChecks(base, remote ?? local, { admin: remote ? undefined : admin, build: remote ? undefined : { dir: '.next', secrets } })
 
+    if (!remote) await plantedFaults(base, local, secrets)
     if (!remote) await templateChecks(base, admin)
     await addressChecks(base, remote ? undefined : admin, env)
     if (!remote) await adminJourneys(base, admin, 'verify-report/screens')
@@ -125,14 +154,12 @@ async function main() {
   } catch (e) {
     await check('engine', 'The verification run itself', ({ fail }) => fail(String((e as Error).stack ?? e) + (server ? '\n\nServer log:\n' + tail(server.log()) : '')))
   } finally {
-    server?.stop()
-    if (!remote) await sql(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`).catch(() => {})
+    await cleanUp()
   }
 
-  for (const r of results) if (skips.has(r.id)) { r.status = 'skipped'; r.reason = 'Left out with --skip.' }
-  let commit = 'no commit'
-  try { commit = execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim() + (execSync('git status --porcelain', { encoding: 'utf8' }).trim() ? ' (with uncommitted changes)' : '') } catch { /* not a repository */ }
-  const summary = writeReport('verify-report', { target: remote ?? 'Local build on a throwaway database', when: started.toISOString().replace('T', ' ').slice(0, 16) + ' UTC', node: process.versions.node, commit }, results)
+  const unknown = [...plan.skip, ...(plan.only ?? [])].filter((id) => !results.some((r) => r.id === id))
+  if (unknown.length) await check('engine', 'The names given with --skip and --only', ({ fail }) => fail(`There is no check called ${unknown.join(', ')} in this run.`))
+  const summary = report(true)
   console.log(`\n${summary.passed} passed, ${summary.failed} failed, ${summary.waiting} waiting, ${summary.notRun} not run. Report: verify-report/index.html`)
   process.exit(summary.ok ? 0 : 1)
 }

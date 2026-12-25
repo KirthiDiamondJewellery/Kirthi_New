@@ -12,7 +12,7 @@ export const hasWebKit = () => fs.existsSync(webkit.executablePath())
  * Each page is opened at every width; what a visitor does with a finger on a piece page is done once on a phone.
  */
 export async function templatesInWebKit(base: string, paths: string[], piece: string | null, look: (page: Page, path: string, width: number, fail: Say) => Promise<void>, fail: Say, note: Say) {
-  if (!hasWebKit()) return note('Safari’s engine is not installed on this machine; these pages are opened in it on GitHub.')
+  if (!hasWebKit()) return (process.env.CI ? fail : note)('Safari’s engine is not installed on this machine, so these pages were not opened in it.')
   const say = (m: string) => fail('WebKit: ' + m)
   const browser = await webkit.launch()
   try {

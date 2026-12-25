@@ -19,6 +19,10 @@ const word = { pass: 'Passed', fail: 'Failed', waiting: 'Waiting', skipped: 'Not
 const cell = (s) => String(s).replace(/\|/g, '\\|').replace(/\s*\n\s*/g, '<br>')
 const failures = (r) => r.notes.filter((n) => n.startsWith('FAIL: ')).map((n) => n.slice(6))
 
+if (summary.finished === false) {
+  write('**The run stopped before the end.** The table shows how far it came; the step "pnpm verify" shows why.\n')
+  console.log('::error title=verify::The run stopped before the end')
+}
 write(`**${summary.passed} passed, ${summary.failed} failed, ${summary.waiting} waiting, ${summary.notRun} not run.** Commit ${summary.commit}, Node ${summary.node}.\n`)
 write('| | Check | Time | What was found |\n|---|---|---|---|')
 for (const r of results) {
