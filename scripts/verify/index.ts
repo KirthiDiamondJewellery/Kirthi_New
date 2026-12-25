@@ -8,12 +8,16 @@
 import 'dotenv/config'
 import { execSync } from 'node:child_process'
 import fs from 'node:fs'
+import path from 'node:path'
 import pg from 'pg'
 import { adminJourneys } from './admin'
 import { check, results, run, startServer, tail } from './lib'
 import { writeReport } from './report'
 import { siteChecks } from './site'
 import { templateChecks } from './templates'
+
+// Every browser started below draws letters by this file, so a picture taken here can be compared with one taken on GitHub.
+process.env.FONTCONFIG_FILE = path.resolve('scripts/verify/fonts.conf')
 
 const args = process.argv.slice(2)
 const flag = (name: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined }

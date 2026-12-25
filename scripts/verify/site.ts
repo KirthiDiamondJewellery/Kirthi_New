@@ -329,8 +329,12 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
         await page.waitForTimeout(500)
         if (!(await page.evaluate(() => (document.getElementById('menu') as HTMLDialogElement).open))) fail(`@${width}: the menu did not open`)
         if (!(await page.evaluate(() => document.activeElement?.closest('dialog')?.id === 'menu'))) fail(`@${width}: focus did not move into the menu`)
-        for (let i = 0; i < 14; i++) await page.keyboard.press('Tab')
-        if (!(await page.evaluate(() => document.activeElement?.closest('dialog')?.id === 'menu'))) fail(`@${width}: focus escaped the open menu`)
+        // Tabbing on past the last entry may leave the page for the browser's own bar (Safari does this), but never reaches the page behind the menu.
+        for (let i = 0; i < 14; i++) {
+          await page.keyboard.press('Tab')
+          const stray = await page.evaluate(() => { const a = document.activeElement; return a && a !== document.body && a !== document.documentElement && a.closest('dialog')?.id !== 'menu' ? a.outerHTML.slice(0, 90) : null })
+          if (stray) { fail(`@${width}: after ${i + 1} tabs the focus is behind the open menu, on ${stray}`); break }
+        }
         await page.keyboard.press('Escape')
         await page.waitForTimeout(600)
         if (await page.evaluate(() => (document.getElementById('menu') as HTMLDialogElement).open)) fail(`@${width}: the menu did not close on Escape`)

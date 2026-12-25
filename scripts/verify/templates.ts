@@ -24,6 +24,8 @@ async function settle(page: Page) {
   await page.evaluate(async () => {
     for (let y = 0; y < document.documentElement.scrollHeight; y += innerHeight) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)) }
     await Promise.all([...document.images].map((i) => (i.complete ? null : new Promise((r) => { i.onload = i.onerror = r; setTimeout(r, 4000) }))))
+    // Arrived is not yet drawn: until a picture is decoded the page shows its blurred stand-in.
+    await Promise.all([...document.images].map((i) => i.decode().catch(() => {})))
     scrollTo(0, 0)
   })
   await page.waitForTimeout(250)
