@@ -24,7 +24,7 @@ The first screen shows what is waiting for somebody. Some of its cards appear on
 | **Old addresses that lead nowhere yet** | Each starts to work by itself once its page is published. |
 | **Last check of the site** | Once the site is live, a program opens every page each night and looks for faults. Here stands what it found last. If something failed, press **See what it found** and pass it on to whoever looks after the site. |
 
-A mail goes out when that check finds something new, again after a week if it was not repaired, and once all is right again. Under **Settings**, **Last check of the site** you choose who gets it, and whether it should come every night. If the address there is empty, the mail goes to the one in the site settings.
+A mail goes out when that check finds something new or stops before its end, again after a week if it was not repaired, and once all is right again. Under **Settings**, **Last check of the site** you choose who gets it, and whether it should come every night. If the address there is empty, the mail goes to the one in the site settings.
 
 Below that is everything you can edit, in groups: The Boutique, Writing, Stories, Pages, The house, Library, Enquiries and Settings.
 
@@ -142,6 +142,7 @@ The owner or an editor is needed only when one of these happens. The first scree
 | The new rate is more than 3% above or below the last one | It keeps the last rate | Compare the figure with another source. If it is right, open **A reading waiting for you**, tick **Use this rate** and save. If it is wrong, type the right one into **22kt, per gram (Rs)** and save |
 | The rate of the day could not be read | It keeps the last rate and tries again every hour until the evening | Type today's rate into **22kt, per gram (Rs)** and save |
 | Your own 18kt figure has grown old: 22kt has moved more than 3% since you entered it | It keeps your figure | Type a new one, or untick **Use my own 18kt figure**. If yours is still right, tick **My 18kt figure is right** and save |
+| You keep the rate by hand, and today is the last day for the one you typed | It works with your rate until midnight | Type today's rate and save, also when it has not changed |
 | There has been no newer rate for more than three days | Pieces priced by the gold rate show "Price on request" | Type today's rate and save. The prices are back at once |
 
 - The three days can be changed under **Days a rate may be used**.

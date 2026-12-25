@@ -76,6 +76,8 @@ export default buildConfig({
     dateFormat: 'd MMMM yyyy, HH:mm',
     // Whoever plans a publication means the time in India, wherever the phone thinks it is.
     timezones: { supportedTimezones: [{ label: 'India', value: 'Asia/Kolkata' }], defaultTimezone: 'Asia/Kolkata' },
+    // The usual picture beside a name is fetched from another company, with a mark that is made from the person's email address.
+    avatar: 'default',
     importMap: { baseDir: path.resolve(dirname) },
     components: {
       beforeDashboard: ['@/components/admin/Dashboard#Dashboard'],
@@ -93,6 +95,8 @@ export default buildConfig({
     toast: { duration: 15_000 },
     meta: { titleSuffix: ' · Kirthi admin', icons: [{ rel: 'icon', type: 'image/png', url: '/icon.png' }, { rel: 'apple-touch-icon', url: '/apple-icon.png' }] },
   },
+  // Payload would tell its makers how this site is built, and how often its admin is opened.
+  telemetry: false,
   // The site also answers at the addresses the host gives it, so the admin names none: it speaks to the one it was opened at.
   // A sign-in is taken from the site's own address, and from the one that is asked (src/lib/signIn.ts), and from no other.
   // The list is never empty: that would let in every site there is.

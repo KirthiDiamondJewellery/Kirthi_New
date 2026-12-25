@@ -19,6 +19,11 @@ describe('the colours of the site', () => {
     for (const c of [colour('paper'), plate]) expect(admin).toContain(`--theme-bg: ${c}`)
     for (const rule of [`background:${colour('card')}`, `background:${plate}`]) expect(failure).toContain(rule)
   })
+  it('are those of the card that stands for a page without a picture', () => {
+    const card = read('src/app/(frontend)/share.png/route.tsx')
+    expect(card).toContain(`background: '${plate}', color: '#edf1f2'`)
+    expect(read('src/app/(frontend)/styles.css')).toContain('--plate); --behind: #26333c; --ink: #edf1f2;')
+  })
   it('lie behind the logo in every icon', async () => {
     const ico = fs.readFileSync('src/app/favicon.ico')
     const icons = [...['src/app/icon.png', 'src/app/apple-icon.png', 'public/icon-192.png', 'public/icon-maskable-512.png'].map((f) => fs.readFileSync(f)), ...Array.from({ length: ico.readUInt16LE(4) }, (_, i) => ico.subarray(ico.readUInt32LE(18 + 16 * i)))]

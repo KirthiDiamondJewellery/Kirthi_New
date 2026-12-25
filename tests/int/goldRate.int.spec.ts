@@ -157,6 +157,11 @@ describe('what a reading sets off', () => {
     await refreshGoldRate(payload, serve('gone', 500))
     expect(await count()).toBe(before + 1)
   })
+  it('writes into the log that the address for warnings was changed, and not the address', async () => {
+    await start()
+    await payload.updateGlobal({ slug: 'gold-rate', data: { warnTo: 'anita@home.invalid' } as never })
+    expect((await rows()).title).toBe('Gold rate: address for warnings changed')
+  })
   it('writes into the log that somebody let the same rate count for another day, and who it was', async () => {
     await payload.updateGlobal({ slug: 'gold-rate', data: { automatic: false, rate22: 11700, rateDate: '2026-12-22T00:00:00.000Z' } as never, context: { internal: true } })
     const user = (await payload.create({ collection: 'users', data: { email: `rates-${Date.now()}@test.invalid`, password: 'a-long-phrase-A1', name: 'Rates', role: 'owner' } as never })) as { id: number; email: string }

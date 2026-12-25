@@ -47,7 +47,7 @@ export const auditDelete: CollectionAfterDeleteHook = async ({ doc, collection, 
   if (collection.slug !== 'audit-log') await write(req, { action: 'deleted', area: collection.slug, document: String(doc.id), title: titleOf(doc, collection.slug) })
   return doc
 }
-/** What a person or a reading decides about the gold rate. The rest is the site's own notes, written every hour. */
+/** What a person or a reading decides about the gold rate. The rest is the site's own notes, written every hour. The address can be somebody's own, and this record is kept for ever, so it says only that it was changed. */
 const RATE = { rate22: '22kt', rate18: '18kt', automatic: 'automatic reading', own18: 'own 18kt figure', keepDays: 'days a rate may be used', warnTo: 'address for warnings' }
 const said = (v: unknown) => (typeof v === 'number' ? v.toLocaleString('en-IN') : v === true ? 'on' : /^\d{4}-\d\d-\d\dT/.test(String(v)) ? dayInWords(String(v)) : v ? String(v) : typeof v === 'boolean' ? 'off' : 'nothing')
 
@@ -56,7 +56,7 @@ export const auditGlobal: GlobalAfterChangeHook = async ({ doc, previousDoc, glo
   if (global.slug === 'gold-rate') {
     // That a rate goes on for another day is a person's decision, or one more reading that found nothing new.
     const names = { ...RATE, ...(req.user ? { rateDate: 'day of the rate' } : {}) }
-    const changes = Object.entries(names).filter(([k]) => (doc[k] || null) !== (previousDoc?.[k] || null)).map(([k, name]) => `${name} ${said(previousDoc?.[k])} to ${said(doc[k])}`)
+    const changes = Object.entries(names).filter(([k]) => (doc[k] || null) !== (previousDoc?.[k] || null)).map(([k, name]) => (k === 'warnTo' ? `${name} changed` : `${name} ${said(previousDoc?.[k])} to ${said(doc[k])}`))
     if (!changes.length) return doc
     title = `${title}: ${changes.join(', ')}`
   }

@@ -50,6 +50,10 @@ describe('a fault of the site', () => {
     expect(await seen('owner')).toMatch(/Faults the site noted/)
     for (const role of ['editor', 'contributor']) expect(await seen(role)).not.toMatch(/Faults the site noted/)
   })
+  it('does not name the client of a story by its address', async () => {
+    await fails(new Error('x'), '/brides/anita-and-ravi?from=home')
+    expect((await noted()).map((p) => p.example)).toEqual(['/brides/…'])
+  })
   it('is for the owner alone, who may take it away', async () => {
     await fails(new Error('x'))
     const [p] = await noted()

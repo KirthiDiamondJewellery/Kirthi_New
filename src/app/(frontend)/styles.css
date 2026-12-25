@@ -284,8 +284,7 @@ input:focus, select:focus, textarea:focus { border-color: currentColor; outline:
   .rows p { font-size: 16.5px; }
   .places { grid-template-columns: 1fr 1fr; gap: 20px; }
   /* Address, hours, number and buttons of two boutiques stand on the same lines, however long the address of one is. */
-  .place { grid-row: span 5; grid-template-rows: subgrid; padding: 28px; transition: border-color 200ms ease-out; }
-  .place:hover { border-color: #bf934c; }
+  .place { grid-row: span 5; grid-template-rows: subgrid; padding: 28px; }
   .people { grid-template-columns: repeat(4, 1fr); gap: 24px; }
   .years { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 40px; }
   .years b { font-size: clamp(72px, 8vw, 128px); }
@@ -296,8 +295,7 @@ input:focus, select:focus, textarea:focus { border-color: currentColor; outline:
   .cert { grid-template-columns: 180px 1fr; gap: 32px; }
   .gallery.wrap, .gallery { max-width: 760px; }
   .compare, .ends { max-width: 760px; }
-  .back-home { width: fit-content; margin: 24px var(--pad) 72px; padding-right: 28px; cursor: pointer; transition: border-color 200ms ease-out, transform 160ms ease-out; }
-  .back-home:hover { border-color: #bf934c; }
+  .back-home { width: fit-content; margin: 24px var(--pad) 72px; padding-right: 28px; cursor: pointer; }
   .foot { padding-block: 96px 48px; }
 
   .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px 32px; }
@@ -410,8 +408,9 @@ hr.rule { border: 0; border-top: 1px solid var(--rule); margin: 0 var(--pad); }
   .pair, .grid-gallery { gap: 24px; }
   .quote { font-size: 44px; }
   /* A piece: the gallery stays in place on the left while the details scroll on the right. */
-  .piece-top { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: clamp(32px, 5vw, 88px); align-items: start; padding-inline: var(--pad); }
-  .piece-top .gallery { position: sticky; top: 104px; max-width: none; padding: 0; }
+  .piece-top { --between: clamp(32px, 5vw, 88px); display: grid; grid-template-columns: 1.05fr 0.95fr; gap: var(--between); align-items: start; padding-inline: var(--pad); }
+  /* A picture that is taller than the window stays with its lower edge in sight, and with it the buttons beneath: its height is 5/4 of the column, and they take 60 px. */
+  .piece-top .gallery { position: sticky; top: min(104px, calc(100svh - 84px - (100vw - 2 * var(--pad) - var(--between)) * 0.65625)); max-width: none; padding: 0; }
   /* The words beside the gallery are one column of their own. They have no place for a heading on the left, as other sections do. */
   .piece-top section.piece-info { padding: 0; }
   .piece-top { margin-bottom: 72px; }
@@ -575,7 +574,7 @@ input, select, textarea { border-radius: 4px; }
   }
 }
 html, body, .tone-stone, .tone-deep, .page-head, [data-kind="home"], .bar.top, .skip, dialog .panel { background: var(--bg); color: var(--ink); }
-/* A field is the same everywhere. Its edge can be told from the field and from every ground it lies on. */
+/* A field is the same everywhere. Its edge can be told from the field and from the light grounds. On the dark one the field itself stands out. */
 input, select, textarea { background: #f4f7f8; border-color: #5a676f; color: #16202a; }
 
 /* Section headings: one size, in the heading face. Not a label. A headline typed into a text is as large, and no larger. */
@@ -606,6 +605,7 @@ input, select, textarea { background: #f4f7f8; border-color: #5a676f; color: #16
 }
 @media (hover: hover) and (pointer: fine) {
   .tile:hover h3, .story:hover h3, a.card:hover h3, .strip a:hover h3, .questions summary:hover h3 { text-decoration: underline; text-decoration-color: var(--line); text-decoration-thickness: 1px; text-underline-offset: 4px; }
+  .place:hover, .back-home:hover { border-color: #bf934c; }
   .menu-list a:hover .t { color: #e2bd7c; }
   .back-home:hover b { text-decoration: underline; text-decoration-color: var(--line); text-decoration-thickness: 1px; text-underline-offset: 4px; }
 }
@@ -731,7 +731,7 @@ figcaption > span, .byline > span { min-width: 0; }
 }
 
 /* "Full bleed": pictures and films reach both edges of the window, on a phone as well. The words keep their place. */
-section.wrap.full > :is(figure, .media, .gallery, .embed, .compare, div:not(.cert):has(> :is(figure, .media))) { width: calc(100% + 2 * var(--pad)); max-width: none; margin-inline: calc(var(--pad) * -1); }
+section.wrap.full > :is(figure, .media, .gallery, .embed, .compare, div:not(.cert):has(> :is(figure, .media, .loop))) { width: calc(100% + 2 * var(--pad)); max-width: none; margin-inline: calc(var(--pad) * -1); }
 .full .gallery-track { gap: 0; padding-inline: 0; margin-inline: 0; }
 section.wrap.full > :is(.richtext, blockquote) { grid-column: 2; }
 .bleed :is(.gallery-track > *, .compare .media) { max-height: 84svh; }
@@ -755,7 +755,7 @@ section.wrap.full > :is(.richtext, blockquote) { grid-column: 2; }
 @media print {
   :root { --bg: #fff; --behind: #fff; }
   .bar.top { position: static; }
-  .thread, .skip, .dock, .bar-actions, .menu-btn, .back-home, .gallery-meta, [data-block="jumps"] { display: none !important; }
+  .thread, .skip, .dock, .bar-actions, .menu-btn, .back-home, .gallery-meta, .btn, .loop button, [data-block="jumps"] { display: none !important; }
   /* The answers that are closed on the screen are printed too. */
   .questions ::details-content { content-visibility: visible; }
   .questions summary::after { content: none !important; }

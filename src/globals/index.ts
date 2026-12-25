@@ -123,7 +123,7 @@ export const Verification: GlobalConfig = {
     { name: 'unfinished', label: 'The check stopped before the end', type: 'checkbox', admin: { readOnly: true, condition: (d) => Boolean(d?.unfinished) } },
     { name: 'found', label: 'What it found', type: 'textarea', admin: { readOnly: true, rows: 10, condition: (d) => Boolean(d?.found) } },
     { name: 'reportUrl', label: 'The whole report', type: 'text', admin: { readOnly: true, description: 'It lies at GitHub, for whoever looks after the site.', condition: (d) => Boolean(d?.reportUrl) } },
-    row({ name: 'mailTo', label: 'Send the result to', type: 'email', admin: { description: 'A mail goes out when something new fails, again after a week, and when all is right again. Empty: the address in the site settings.' } }, { name: 'everyNight', label: 'Send it every night, also when nothing failed', type: 'checkbox' }),
+    row({ name: 'mailTo', label: 'Send the result to', type: 'email', admin: { description: 'A mail goes out when something new fails, when the check stopped before its end, again after a week, and when all is right again. Empty: the address in the site settings.' } }, { name: 'everyNight', label: 'Send it every night, also when nothing failed', type: 'checkbox' }),
     { name: 'told', type: 'text', ...hidden },
   ],
 }

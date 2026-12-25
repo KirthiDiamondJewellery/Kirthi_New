@@ -11867,7 +11867,7 @@ export interface Verification {
    */
   reportUrl?: string | null;
   /**
-   * A mail goes out when something new fails, again after a week, and when all is right again. Empty: the address in the site settings.
+   * A mail goes out when something new fails, when the check stopped before its end, again after a week, and when all is right again. Empty: the address in the site settings.
    */
   mailTo?: string | null;
   everyNight?: boolean | null;

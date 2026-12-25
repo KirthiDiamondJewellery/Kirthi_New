@@ -151,7 +151,7 @@ export const Media: CollectionConfig = {
         condition: (d) => String(d?.mimeType ?? '').startsWith('video/'), components: { beforeInput: ['@/components/admin/CaptionsFile#CaptionsFile'] },
       },
     },
-    { type: 'collapsible', label: 'Details', admin: { initCollapsed: true, description: 'The caption and the credit stand below the picture where a page shows them. Everything else here is for your own records.' }, fields: [
+    { type: 'collapsible', label: 'Details', admin: { initCollapsed: true, description: 'The caption and the credit stand below the picture where a page shows them. The title of a film is told to search engines. Everything else here is for your own records.' }, fields: [
       { name: 'title', type: 'text' }, { name: 'caption', type: 'text' }, { name: 'credit', type: 'text' },
       { type: 'row', fields: [{ name: 'location', type: 'text' }, { name: 'peopleShown', type: 'text', access: { read: staffField } }] },
       { name: 'consentPaper', label: 'The paper in which they agree', type: 'upload', relationTo: 'documents', access: { read: editorField }, filterOptions: { kind: { equals: 'Consent' } }, admin: { description: 'For your own records, when people can be recognised. The paper is kept as long as the photograph is there.' } },
