@@ -1,8 +1,8 @@
-import { after } from 'next/server'
 import { addDataAndFileToRequest, APIError, type CollectionConfig, type PayloadRequest } from 'payload'
 import { isOwner, ownerField, roleOf } from '@/access'
 import { mailLink, TEN_MINUTES } from '@/lib/ownerLink'
-import { atThisAddress, beforeSignIn, knowDevice, noteUnlock, refuseAlike } from '@/lib/signIn'
+import { afterwards } from '@/lib/problems'
+import { beforeSignIn, knowDevice, noteUnlock, refuseAlike, signedIn } from '@/lib/signIn'
 import { siteOrigin } from '@/lib/site'
 
 const refuse = (message: string, status = 400) => { throw new APIError(message, status, undefined, true) }
@@ -19,7 +19,7 @@ export const Users: CollectionConfig = {
     maxLoginAttempts: 5, lockTime: 15 * 60 * 1000, tokenExpiration: 60 * 60 * 8,
     // On the real site the browser sends the sign-in only over a safe connection.
     cookies: { sameSite: 'Lax', secure: siteOrigin().startsWith('https:') },
-    strategies: [atThisAddress],
+    strategies: [signedIn],
     // The page for a forgotten password shows this time as a clock before it lets anybody ask again.
     forgotPassword: { minRequestInterval: TEN_MINUTES },
   },
@@ -30,8 +30,7 @@ export const Users: CollectionConfig = {
       await addDataAndFileToRequest(req)
       const email = String(req.data?.email ?? '')
       if (!email.trim()) refuse('Please give your e-mail address.')
-      const work = () => mailLink(req.payload, email, siteOrigin()).catch((e) => req.payload.logger.error({ code: (e as { code?: string }).code }, 'A link for a new password could not be made.'))
-      try { after(work) } catch { void work() }
+      afterwards(() => mailLink(req.payload, email, siteOrigin()).catch((e) => req.payload.logger.error({ err: e }, 'A link for a new password could not be made.')))
       return Response.json({ message: req.t('general:success') })
     },
   }],

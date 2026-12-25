@@ -1,4 +1,5 @@
 import config from '@payload-config'
+import { after } from 'next/server'
 import { getPayload } from 'payload'
 
 type Fault = { page: string; example: string; kind: string; message: string }
@@ -6,8 +7,8 @@ type Fault = { page: string; example: string; kind: string; message: string }
 const pending = new Map<string, { fault: Fault; times: number; writtenAt: number }>()
 const MINUTE = 60_000
 
-/** What an error says about the site, without what it says about a visitor: a database error repeats the whole request behind "params". */
-const plain = (message: string) => message.split(/\bparams\b/)[0].replace(/[^\s@]+@[^\s@]+/g, '…').replace(/\+?\d[\d\s-]{6,}\d/g, '…').slice(0, 200).trim()
+/** What an error says about the site, without what it says about a person: a database error repeats all that was to be written behind "params", and in quotes what it could not read. */
+export const plain = (message: string, length = 200) => message.split(/\bparams\b/)[0].replace(/: "[^"]*"/g, ': …').replace(/[^\s@]+@[^\s@]+/g, '…').replace(/\+?\d[\d\s-]{6,}\d/g, '…').slice(0, length).trim()
 
 /** Notes a fault for the owner's first screen. It must never cause a second one, so whatever goes wrong here ends here. */
 export async function noteProblem(error: unknown, at: { page: string; path: string }) {
@@ -37,3 +38,6 @@ export async function noteProblem(error: unknown, at: { page: string; path: stri
 }
 /** Writes what is still only counted the next time the same fault comes. For tests. */
 export const flushProblems = () => pending.forEach((p) => { p.writtenAt = 0 })
+
+/** Done once the answer is out. Outside a request, in a script or a test, it is done at once. */
+export const afterwards = (work: () => Promise<unknown>) => { try { after(work) } catch { void work() } }

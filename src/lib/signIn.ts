@@ -13,17 +13,18 @@ const YEAR = 365 * 24 * 3600
 
 /**
  * Payload takes a sign-in only from pages of the address in the setting. The site has others, which the host gives it, and
- * there everything could be read and nothing saved. This takes it as well when the page and the request have the same
- * address: a browser says so by itself, and no other site can make it.
+ * there everything could be read and nothing saved. So a sign-in counts as well when the page and the request have the
+ * same address: a browser says so by itself, and no other site can make it.
+ * It stands in the place of the one Payload brings along, which would only ask a silent database a second time.
  */
-export const atThisAddress: AuthStrategy = {
+export const signedIn: AuthStrategy = {
   name: 'local-jwt',
   authenticate: (args) => {
     const headers = new Headers(args.headers), from = headers.get('origin')
-    if (!from || !URL.canParse(from) || new URL(from).host !== headers.get('host')) return { user: null }
-    headers.delete('origin')
-    headers.set('sec-fetch-site', 'same-origin')
-    return JWTAuthentication({ ...args, headers })
+    if (from && URL.canParse(from) && new URL(from).host === headers.get('host')) { headers.delete('origin'); headers.set('sec-fetch-site', 'same-origin') }
+    // A person who could not be looked up is nobody to Payload. That the database failed is kept, so that they are told so.
+    const findByID: Payload['findByID'] = (asked) => args.payload.findByID(asked).catch((e) => { if (args.req && e.status !== 404) args.req.context.unanswered = e; throw e })
+    return JWTAuthentication({ ...args, headers, payload: Object.create(args.payload, { findByID: { value: findByID } }) })
   },
 }
 

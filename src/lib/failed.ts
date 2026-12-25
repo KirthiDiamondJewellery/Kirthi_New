@@ -1,0 +1,55 @@
+import { type AfterErrorHook, type Endpoint, Forbidden, type PayloadRequest } from 'payload'
+import { afterwards, noteProblem, plain } from './problems'
+
+type Broken = { name?: string; message?: string; stack?: string; code?: string; status?: number; isPublic?: boolean; constraint?: string; table?: string; column?: string; cause?: unknown }
+
+/** An error as it goes into the host's log: its kind, and where in the code it happened. Never what somebody typed. */
+export function forTheLog(error: unknown): Record<string, unknown> {
+  const e = (error ?? {}) as Broken
+  const where = String(e.stack ?? '').split('\n').filter((l) => /^\s*at /.test(l)).join('\n')
+  return { type: e.name ?? 'Error', message: plain(String(e.message ?? error), 600), stack: where, status: e.status, code: e.code, constraint: e.constraint, table: e.table, column: e.column, ...(e.cause ? { cause: forTheLog(e.cause) } : {}) }
+}
+
+/** Notes a fault at one of the admin's own addresses, without the number or the name in it, which can be a client's. */
+function note(req: PayloadRequest, error: unknown) {
+  const page = (req.pathname ?? '/api').replace(/\/\d+(?=\/|$)/g, '/[id]').replace(/(\/file\/).+/, '$1[name]')
+  afterwards(() => noteProblem(error, { page, path: page }))
+}
+
+/** What does not work and what to do about it, as far as the site knows. */
+function reason(error: unknown): [string, string] | null {
+  const all: Broken[] = []
+  for (let e = error as Broken | undefined; e && all.length < 5; e = e.cause as Broken | undefined) all.push(e)
+  const codes = all.map((e) => e.code).join(' '), words = all.map((e) => e.message).join(' '), later = 'Please try again in a few minutes.'
+  if (/\b(25006|53100|42501)\b/.test(codes)) return ['the database takes nothing new', 'Please tell whoever looks after the site.']
+  if (/\b(ECONN\w+|ETIMEDOUT|ENOTFOUND|EPIPE|EAI_AGAIN|08\w{3}|57P\d\d|53300|55000)\b/.test(codes) || /read timeout|timeout exceeded|connection timeout|connection terminated|not queryable|cannot (connect|begin)/i.test(words)) return ['the database does not answer', later]
+  return /Vercel Blob/.test(words) ? ['the storage for photographs and papers does not answer', later] : null
+}
+
+/**
+ * When the site itself has failed, staff hear what does not work and what to do, and the owner finds the fault on the
+ * first screen. Where the database did not answer who is signed in, Payload would say that they are not allowed to do this.
+ */
+export const sayWhatFailed: AfterErrorHook = ({ error, req, result }) => {
+  const { status = 500, isPublic } = error as Broken
+  const unknown = [401, 403].includes(status) ? req.context.unanswered : undefined
+  if (!unknown && status < 500) return
+  note(req, unknown ?? error)
+  // Whoever threw it with words for the reader has said it already.
+  if (!unknown && isPublic) return
+  const [what, then] = reason(unknown ?? error) ?? [], nothing = req.method === 'GET' ? '' : ' Nothing was saved.'
+  const message = what ? `At the moment ${what}, so this could not be done.${nothing} ${then}` : `A fault in the site stopped this.${nothing} Please try again. If it happens again, tell whoever looks after the site.`
+  return { status: what ? 503 : 500, response: { ...result, errors: [{ message }] } }
+}
+
+/**
+ * Every record is closed to visitors, but asked for one by its number, Payload says at some doors whether there is such a
+ * record, and so how many requests, papers or colleagues there are. Whoever is not signed in is turned away before it
+ * looks. And a door that answers with a fault of its own, as the one for photographs does, tells the owner too.
+ */
+export const guarded = (e: Endpoint): Endpoint => ({ ...e, handler: async (req) => {
+  if (/:id\b/.test(e.path) && !req.user) throw new Forbidden(req.t)
+  const answer = await e.handler(req)
+  if (answer.status >= 500) note(req, new Error(`This address answered ${answer.status}.`))
+  return answer
+} })

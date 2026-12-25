@@ -5,10 +5,12 @@
  */
 import config from '@payload-config'
 import { getPayload } from 'payload'
+import { thisIsForTheLiveSite } from '../src/lib/liveDatabase'
 import { ownerLink } from '../src/lib/ownerLink'
 
 const email = process.argv.slice(2).find((a) => a.includes('@'))
 if (!email) { console.error('Say for whom: pnpm owner:link name@example.com'); process.exit(1) }
+thisIsForTheLiveSite()
 const payload = await getPayload({ config })
 try {
   const { link, made } = await ownerLink(payload, email, process.env.NEXT_PUBLIC_SITE_URL || '')

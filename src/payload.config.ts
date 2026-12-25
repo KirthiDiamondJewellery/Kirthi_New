@@ -2,7 +2,7 @@ import { postgresAdapter } from '@payloadcms/db-postgres'
 import { nodemailerAdapter } from '@payloadcms/email-nodemailer'
 import { vercelBlobStorage } from '@payloadcms/storage-vercel-blob'
 import path from 'path'
-import { buildConfig, type CollectionConfig, Forbidden, type GlobalConfig, type SanitizedConfig } from 'payload'
+import { buildConfig, type CollectionConfig, defaultLoggerOptions, type GlobalConfig, JWTAuthentication, type SanitizedConfig } from 'payload'
 import sharp from 'sharp'
 import { fileURLToPath } from 'url'
 
@@ -17,6 +17,8 @@ import { auditChange, auditDelete, auditGlobal } from './hooks/audit'
 import { revalidateGlobal, revalidateOnChange, revalidateOnDelete } from './hooks/revalidate'
 import { mailEnquiry } from './jobs/mailEnquiry'
 import { pathOf, PREFIX } from './lib/addresses'
+import { pool } from './lib/database'
+import { forTheLog, guarded, sayWhatFailed } from './lib/failed'
 import { isLocalDatabase } from './lib/liveDatabase'
 import { siteOrigin } from './lib/site'
 import { LIMITS, limitUploads, MB } from './lib/storage'
@@ -45,12 +47,8 @@ const withHouseRules = (c: CollectionConfig): CollectionConfig => ({
 })
 const withGlobalRules = (g: GlobalConfig): GlobalConfig => ({ ...g, fields: houseFields(g.fields), admin: { ...g.admin, hideAPIURL: true }, hooks: { ...g.hooks, afterChange: [...(g.hooks?.afterChange ?? []), auditGlobal, revalidateGlobal] } })
 
-/**
- * Every record is closed to visitors, but asked for one by its number, Payload says at some doors whether there is such a
- * record, and so how many requests, papers or colleagues there are. Whoever is not signed in is turned away before it looks.
- */
-const closedToStrangers = (config: SanitizedConfig) => {
-  for (const c of config.collections) if (c.endpoints) c.endpoints = c.endpoints.map((e) => (/:id\b/.test(e.path) ? { ...e, handler: (req) => { if (!req.user) throw new Forbidden(req.t); return e.handler(req) } } : e))
+const withGuardedDoors = (config: SanitizedConfig) => {
+  for (const c of config.collections) if (c.endpoints) c.endpoints = c.endpoints.map(guarded)
   return config
 }
 
@@ -94,17 +92,25 @@ export default buildConfig({
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
   db: postgresAdapter({
-    // Few connections per instance: on serverless hosting many instances share one database. Use the host's pooled address.
-    // Without an answer in ten seconds the visitor is told so, instead of waiting until the host gives up.
-    pool: { connectionString: process.env.DATABASE_URL || '', max: Number(process.env.DATABASE_POOL_MAX || 5), connectionTimeoutMillis: 10_000 },
+    // The address of the database is the pooled one of its host.
+    pool: pool(),
     push: isLocalDatabase(process.env.DATABASE_URL),
     // A mistyped name is an error, not a new and empty database.
     disableCreateDatabase: true,
   }),
   sharp,
-  // Database hosts close idle connections. Unless somebody listens, that ends the whole server.
-  onInit: (payload) => { (payload.db as unknown as { pool?: { on?: (event: 'error', heard: (e: { code?: string }) => void) => void } }).pool?.on?.('error', (e) => payload.logger.warn({ code: e.code }, 'The database closed a connection that was not in use.')) },
-  // Email goes out only when a mail server is configured; without one, notifications are written to the log.
+  // The host keeps what is logged, so it holds no person's words. What a colleague is told on the screen is no fault of the
+  // site, and may name a client: it is not logged at all.
+  logger: { options: { serializers: { err: forTheLog } }, destination: defaultLoggerOptions },
+  loggingLevels: { APIError: false },
+  hooks: { afterError: [sayWhatFailed] },
+  onInit: (payload) => {
+    // Database hosts close idle connections. Unless somebody listens, that ends the whole server.
+    payload.db.pool.on('error', (e: Error & { code?: string }) => payload.logger.warn({ code: e.code }, 'The database closed a connection that was not in use.'))
+    // One way to tell who is signed in is enough: src/lib/signIn.ts.
+    payload.authStrategies = payload.authStrategies.filter((s) => s.authenticate !== JWTAuthentication)
+  },
+  // Mail goes out only when a mail server is configured. Without one nobody is told by mail, and the admin says so.
   // The site does not ask the mail server for its health when it starts, because every visitor would wait for the answer. A
   // server that is slow or gone is given up within seconds, and the mail is tried again later.
   ...(process.env.SMTP_HOST ? { email: nodemailerAdapter({ skipVerify: true, defaultFromAddress: process.env.SMTP_FROM || 'website@kirthidiamonds.com', defaultFromName: 'Kirthi Diamond Jewellery website',
@@ -116,4 +122,4 @@ export default buildConfig({
     vercelBlobStorage({ ...storage, collections: { documents: true }, addRandomSuffix: true }),
     limitUploads('papers'),
   ],
-}).then(closedToStrangers)
+}).then(withGuardedDoors)

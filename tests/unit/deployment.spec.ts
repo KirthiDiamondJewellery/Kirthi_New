@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { notReady, worthKnowing } from '@/lib/deployment'
 
 const node = { running: '22.30.1', pinned: '22.23.5\n' }
-const live = { VERCEL_ENV: 'production', DATABASE_URL: 'postgres://x', PAYLOAD_SECRET: 'x'.repeat(32), NEXT_PUBLIC_SITE_URL: 'https://kirthidiamonds.com', CRON_SECRET: 'y'.repeat(16), BLOB_READ_WRITE_TOKEN: 'z' }
+const live = { VERCEL_ENV: 'production', DATABASE_URL: 'postgres://house:word@db.example.com:6543/postgres?sslmode=require&uselibpqcompat=true', PAYLOAD_SECRET: 'x'.repeat(32), NEXT_PUBLIC_SITE_URL: 'https://kirthidiamonds.com', CRON_SECRET: 'y'.repeat(16), BLOB_READ_WRITE_TOKEN: 'z' }
 const named = (settings: Record<string, string | undefined>, n = node) => notReady(settings, n).map((g) => g.split(' ')[0])
 
 describe('a deployment', () => {
@@ -21,6 +21,13 @@ describe('a deployment', () => {
     expect(named({ ...live, VERCEL_ENV: 'preview', NEXT_PUBLIC_SITE_URL })).toEqual(['NEXT_PUBLIC_SITE_URL'])
   })
   it('takes the address of the host, which is the only one before the move', () => { expect(notReady({ ...live, NEXT_PUBLIC_SITE_URL: 'https://kirthi-new.vercel.app' }, node)).toEqual([]) })
+  it('speaks to a database on another machine only in code', () => {
+    const at = (DATABASE_URL: string, VERCEL_ENV = 'production') => named({ ...live, DATABASE_URL, VERCEL_ENV })
+    for (const end of ['', '?sslmode=disable', '?sslmode=prefer', '?sslmode=', '?pgbouncer=true']) for (const stage of ['production', 'preview']) expect(at(`postgres://a:b@db.example.com:5432/x${end}`, stage), end).toEqual(['DATABASE_URL'])
+    for (const end of ['?sslmode=require', '?sslmode=no-verify', '?sslmode=verify-full&sslrootcert=ca.crt', '?ssl=true']) expect(at(`postgres://a:b@db.example.com:5432/x${end}`), end).toEqual([])
+    expect(at('postgres://a:b@127.0.0.1:5432/x')).toEqual([])
+    expect(at('db.example.com')).toEqual(['DATABASE_URL'])
+  })
   it('says what will be missing without stopping for it', () => {
     expect(worthKnowing(live)).toHaveLength(2)
     expect(worthKnowing({ ...live, SMTP_HOST: 'm', INDEXNOW_KEY: 'k', NEW_DATABASE: 'yes' })).toEqual([expect.stringMatching(/^NEW_DATABASE/)])
@@ -43,7 +50,7 @@ describe('.env.example', () => {
   it('lists every setting the code reads, and no other', () => {
     const files = ['src', 'scripts'].flatMap((d) => (readdirSync(d, { recursive: true }) as string[]).filter((f) => /\.(ts|tsx|mts)$/.test(f)).map((f) => path.join(d, f))).concat('next.config.ts', 'vitest.setup.ts')
     // Set by the machine, the host or the tools themselves; nobody types them.
-    const given = /^(CI|NODE_ENV|NEXT_RUNTIME|GITHUB_STEP_SUMMARY|HOUSE_NUMBERS|VERCEL(_\w+)?)$/
+    const given = /^(CI|NODE_ENV|NEXT_RUNTIME|NEXT_PHASE|GITHUB_STEP_SUMMARY|HOUSE_NUMBERS|VERCEL(_\w+)?)$/
     const read = new Set(files.flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/(?:process\.env|settings|env)\.([A-Z][A-Z_0-9]+)\b/g)].map((m) => m[1])).filter((n) => !given.test(n)))
     const listed = [...readFileSync('.env.example', 'utf8').matchAll(/^#? ?([A-Z][A-Z_0-9]+)=/gm)].map((m) => m[1])
     expect(listed.sort()).toEqual([...read].sort())
