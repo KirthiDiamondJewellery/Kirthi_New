@@ -16,7 +16,7 @@ const serif = localFont({ src: [{ path: '../../fonts/newsreader-latin-400-normal
 const sans = localFont({ src: '../../fonts/instrument-sans-latin-wght-normal.woff2', variable: '--font-sans', weight: '400 700', display: 'swap', fallback: ['system-ui', 'Arial', 'sans-serif'], adjustFontFallback: 'Arial' })
 
 export const revalidate = 300
-export const viewport: Viewport = { themeColor: '#1a242b', width: 'device-width', initialScale: 1, viewportFit: 'cover' }
+export const viewport: Viewport = { themeColor: '#18222a', width: 'device-width', initialScale: 1, viewportFit: 'cover' }
 
 export async function generateMetadata(): Promise<Metadata> {
   const [s, journal] = await Promise.all([settings(), journalTitle()])

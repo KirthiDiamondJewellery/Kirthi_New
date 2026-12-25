@@ -1,17 +1,17 @@
-/* The admin wears the house's colours: stone and deep slate from the logo file, gold for the things that matter. */
+/* The admin wears the colours of the site (styles.css): the paper of its reading pages, or its dark plate, and gold for the things that matter. */
 @font-face { font-family: 'Instrument Sans'; src: url('../../fonts/instrument-sans-latin-wght-normal.woff2') format('woff2'); font-weight: 400 700; font-display: swap; }
 :root {
   --font-body: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --style-radius-s: 10px; --style-radius-m: 14px; --style-radius-l: 20px;
-  --kirthi-gold: #bf934c; --kirthi-gold-deep: #73501f; --kirthi-deep: #1b262d; --kirthi-stone: #f2f2ea;
+  --kirthi-gold-deep: #73501f; --kirthi-deep: #18222a;
 }
-html[data-theme='light'] { --theme-bg: #f2f2ea; --theme-input-bg: #fbfbf6; --theme-elevation-0: #f2f2ea; --theme-elevation-50: #ebebe2; --theme-elevation-100: #e2e2d8; --theme-elevation-150: #d6d6cb; --theme-elevation-400: #62686a; --theme-text: #1b262d; --theme-success-500: #73501f; }
-html[data-theme='dark'] { --theme-bg: #1b262d; --theme-input-bg: #131b20; --theme-elevation-0: #1b262d; --theme-elevation-50: #202c34; --theme-elevation-100: #24323b; --theme-elevation-150: #31434e; --theme-elevation-400: #a3b3bb; --theme-text: #deeef3; --theme-success-500: #e6b863; }
-.btn--style-primary { --bg-color: var(--kirthi-deep); --hover-bg: #31434e; --color: #f2f2ea; border-radius: 999px; }
-html[data-theme='dark'] .btn--style-primary { --bg-color: #e6b863; --hover-bg: #deaf5e; --color: #1b262d; }
+html[data-theme='light'] { --theme-bg: #e4eaec; --theme-input-bg: #f4f7f8; --theme-elevation-0: #e4eaec; --theme-elevation-50: #dce3e6; --theme-elevation-100: #d3dcdf; --theme-elevation-150: #c3ced2; --theme-elevation-400: #46555d; --theme-text: #1b262d; --theme-success-500: #73501f; }
+html[data-theme='dark'] { --theme-bg: #18222a; --theme-input-bg: #111a20; --theme-elevation-0: #18222a; --theme-elevation-50: #1f2a33; --theme-elevation-100: #26333c; --theme-elevation-150: #33434e; --theme-elevation-400: #a7b4ba; --theme-text: #edf1f2; --theme-success-500: #d9b06a; }
+.btn--style-primary { --bg-color: var(--kirthi-deep); --hover-bg: #2c3b45; --color: #eef2f3; border-radius: 999px; }
+html[data-theme='dark'] .btn--style-primary { --bg-color: #f1efe7; --hover-bg: #dfe6e8; --color: #18222a; }
 .btn { border-radius: 999px; }
 .nav__link.active, .nav__link:hover { color: var(--kirthi-gold-deep); }
-html[data-theme='dark'] .nav__link.active, html[data-theme='dark'] .nav__link:hover { color: #e6b863; }
+html[data-theme='dark'] .nav__link.active, html[data-theme='dark'] .nav__link:hover { color: #d9b06a; }
 
 /* A box to tick is a square; the round ones are for one choice out of several. */
 .checkbox-input__input, .checkbox-input__input input { border-radius: 5px !important; }
@@ -26,7 +26,7 @@ html[data-theme='dark'] .nav__link.active, html[data-theme='dark'] .nav__link:ho
 .kd-card { border: 1px solid var(--theme-elevation-150); border-radius: 6px; padding: 18px; background: var(--theme-input-bg); display: grid; gap: 10px; align-content: start; }
 .kd-card h3 { margin: 0; font-size: 15px; font-weight: 600; display: flex; justify-content: space-between; gap: 8px; }
 .kd-card h3 b { font-variant-numeric: tabular-nums; color: var(--kirthi-gold-deep); }
-html[data-theme='dark'] .kd-card h3 b { color: #e6b863; }
+html[data-theme='dark'] .kd-card h3 b { color: #d9b06a; }
 .kd-card ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px; }
 .kd-card li a { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; min-height: 44px; align-items: center; border-top: 1px solid var(--theme-elevation-100); text-decoration: none; }
 .kd-card li span { opacity: 0.7; font-size: 13px; white-space: nowrap; }
