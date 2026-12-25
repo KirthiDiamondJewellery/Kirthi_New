@@ -5295,6 +5295,7 @@ export interface Policy {
   };
   savedBy?: number | null;
   savedFrom?: string | null;
+  prepared?: string | null;
   updatedAt: string;
   createdAt: string;
   deletedAt?: string | null;
@@ -9147,6 +9148,7 @@ export interface PoliciesSelect<T extends boolean = true> {
       };
   savedBy?: T;
   savedFrom?: T;
+  prepared?: T;
   updatedAt?: T;
   createdAt?: T;
   deletedAt?: T;

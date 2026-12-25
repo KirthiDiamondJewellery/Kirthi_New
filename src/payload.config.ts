@@ -44,7 +44,7 @@ const withHouseRules = (c: CollectionConfig): CollectionConfig => {
   // What is written over hours, by more than one person: nobody's work is lost, by them or by another screen.
   const written = typeof c.versions === 'object' && Boolean(c.versions.drafts)
   return {
-    ...c, fields: houseFields([...c.fields, ...(written ? SAVER : []), ...(['faqs', 'journal', 'pages', 'boutiques', 'timeline', 'techniques'].includes(c.slug) ? [prepared] : [])]),
+    ...c, fields: houseFields([...c.fields, ...(written ? SAVER : []), ...(['faqs', 'journal', 'pages', 'policies', 'boutiques', 'timeline', 'techniques'].includes(c.slug) ? [prepared] : [])]),
     admin: { ...c.admin, hideAPIURL: true, ...(written ? { components: { ...c.admin?.components, edit: { ...c.admin?.components?.edit, beforeDocumentControls: ['@/components/admin/KeepWork#KeepWork'] } } } : {}) },
     hooks: {
       ...c.hooks,

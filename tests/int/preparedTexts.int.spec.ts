@@ -23,7 +23,7 @@ type Loose = any
 type Entry = Record<string, Loose> & { id: number }
 const newest = async (collection: string) => (await payload.find({ collection: collection as 'pages', draft: true, pagination: false, depth: 0, sort: 'id', trash: true })).docs as unknown as Entry[]
 const one = async (collection: string, slug: string) => (await newest(collection)).find((d) => d.slug === slug || d.question === slug || d.name === slug || d.title === slug)!
-const versions = async () => (await Promise.all((['pages', 'journal', 'faqs', 'boutiques'] as const).map(async (collection) => (await payload.countVersions({ collection })).totalDocs))).reduce((a, b) => a + b)
+const versions = async () => (await Promise.all((['pages', 'policies', 'journal', 'faqs', 'boutiques'] as const).map(async (collection) => (await payload.countVersions({ collection })).totalDocs))).reduce((a, b) => a + b)
 /** The words of a running text, and the addresses its links lead to. */
 const wordsOf = (n: Loose): string => (typeof n?.text === 'string' ? n.text : [...(n?.children ?? n?.root?.children ?? [])].map(wordsOf).join(n?.type === 'root' || n?.root ? '\n' : ''))
 const photo = async (name: string, colour: string) => { const data = await sharp({ create: { width: 60, height: 40, channels: 3, background: colour } }).png().toBuffer(); return (await payload.create({ collection: 'media', data: { alt: 'A ring', provenance: 'original', source: 'Studio', takenOn: '2026-01-01' } as never, file: { data, mimetype: 'image/png', name, size: data.length } })).id }
@@ -40,6 +40,7 @@ const files: Record<string, unknown> = {
   'pages/home.json': page('/', [{ block: 'richText', body: 'Welcome.' }]),
   'journal/first.json': { slug: 'first', title: 'The first article', summary: 'In short.', directAnswer: 'Yes.', body: 'Read [the second](/journal/second).\n\n## A heading\n\n| Colour | What shows |\n| --- | --- |\n| **D** | [Nothing](https://example.com) |\n\n- one\n- two', takeaways: ['Ask.'], faqs: [{ question: 'Is it so?', answer: 'It is.' }], sources: [{ title: 'A paper', url: 'https://example.com/a_(b)' }], category: 'Buying', tags: ['gold'], related: ['second'], publishedOn: '2026-05-19' },
   'journal/second.json': { slug: 'second', title: 'The second article', summary: 'In short.', directAnswer: 'No.', body: 'Read [the first](/journal/first).', related: ['first'] },
+  'policies/privacy.json': { slug: 'pages/privacy', title: 'Privacy', summary: 'What we keep.', body: '## What we keep\n\nYour name, [13 months] long. [More](/faq).' },
   'questions.json': { questions: [{ id: 'q-1', category: 'Visiting', question: 'Where are you?', answer: 'In Kochi.', detail: 'Opposite **the bank**.' }, { id: 'q-2', category: 'Visiting', question: 'When are you open?', answer: 'From ten to seven.' }, { id: 'q-3', question: 'May I return it?', answer: 'Ask.', heldBack: 'It waits for the terms.' }] },
   'boutiques.json': { kochi: { name: 'The house, Kochi', streetAddress: 'By Pass Road', locality: 'Kochi', region: 'Kerala', phone: '+91 484 123 4567', hours: [{ days: ['Monday'], opens: '10:00', closes: '19:00' }] } },
 }
@@ -52,7 +53,7 @@ beforeAll(async () => {
   await payload.create({ collection: 'users', data: { ...account, role: 'owner' } })
   token = (await ask('POST', '/users/login', account)).json.token
   folder = await mkdtemp(path.join(tmpdir(), 'prepared-texts-'))
-  for (const d of ['pages', 'journal']) await mkdir(path.join(folder, d))
+  for (const d of ['pages', 'journal', 'policies']) await mkdir(path.join(folder, d))
   for (const [name, d] of Object.entries(files)) await writeFile(path.join(folder, name), JSON.stringify(d))
 }, 120_000)
 afterAll(async () => { await rm(folder, { recursive: true, force: true }); await payload.db.destroy?.() })
@@ -60,17 +61,17 @@ afterAll(async () => { await rm(folder, { recursive: true, force: true }); await
 describe('texts that were prepared outside the admin', () => {
   it('are only looked at until somebody says that they are to be written', async () => {
     const before = await versions(), report = await loadTexts(payload, await read())
-    expect(report.made).toHaveLength(3 + 2 + 2 + 3)
+    expect(report.made).toHaveLength(3 + 2 + 2 + 3 + 1)
     expect(report.waits.find((w) => w.what === '/heritage')?.for[0]).toBe('Not in the library yet: heritage-1.')
     expect([await versions(), (await newest('timeline')).length, (await newest('techniques')).length]).toEqual([before, 0, 0])
   })
 
   it('become drafts with everything that belongs to them, and nothing of them is on the site', async () => {
     const report = await loadTexts(payload, await read(), { write: true })
-    expect(report.made.sort()).toEqual(['/faq', '/heritage', '/journal/first', '/journal/second', '/kochi', 'Date: 1975, The first stone', 'Question: Is it so?', 'Question: When are you open?', 'Question: Where are you?', 'Technique: Drawing wire'])
+    expect(report.made.sort()).toEqual(['/faq', '/heritage', '/journal/first', '/journal/second', '/kochi', '/pages/privacy', 'Date: 1975, The first stone', 'Question: Is it so?', 'Question: When are you open?', 'Question: Where are you?', 'Technique: Drawing wire'])
     expect(report.left.map((l) => l.what)).toEqual(['Question: May I return it?', 'Home'])
-    for (const c of ['pages', 'journal', 'faqs', 'boutiques']) expect((await newest(c)).map((d) => d._status), c).not.toContain('published')
-    expect([...(await addressesNow(payload))].filter((a) => /heritage|kochi|faq|journal\//.test(a))).toEqual([])
+    for (const c of ['pages', 'policies', 'journal', 'faqs', 'boutiques']) expect((await newest(c)).map((d) => d._status), c).not.toContain('published')
+    expect([...(await addressesNow(payload))].filter((a) => /heritage|kochi|faq|privacy|journal\//.test(a))).toEqual([])
     expect((await payload.findGlobal({ slug: 'home', depth: 0 })).layout ?? []).toEqual([])
 
     const first = await one('journal', 'first'), second = await one('journal', 'second')
@@ -88,6 +89,10 @@ describe('texts that were prepared outside the admin', () => {
     // A page that asks its visitor nothing ends with its next step. A boutique has its own invitation.
     expect((await one('pages', 'heritage')).layout.map((b: Entry) => b.blockType)).toEqual(['imageText', 'timeline', 'techniques', 'callToAction'])
     expect(await one('boutiques', 'kochi')).toMatchObject({ name: 'The house, Kochi', introduction: 'A few words.', phone: '+91 484 123 4567', layout: [{ blockType: 'comparisonTable' }] })
+
+    const privacy = await one('policies', 'pages/privacy')
+    expect([privacy.summary, privacy.body.root.children.map((n: Entry) => n.tag ?? n.type)]).toEqual(['What we keep.', ['h2', 'paragraph']])
+    expect(report.waits.find((w) => w.what === '/pages/privacy')?.for).toEqual([expect.stringContaining('Last reviewed'), expect.stringContaining('[13 months]')])
 
     // The rules for publishing are asked at the end, so a link to a page that came later is no fault.
     expect(report.waits.find((w) => w.what === '/heritage')).toEqual({ what: '/heritage', for: ['Not in the library yet: heritage-1.'] })
@@ -153,10 +158,11 @@ describe('texts that were prepared outside the admin', () => {
   it('are not loaded at all while there is a mistake in the files, and every mistake is named', async () => {
     await changed('pages/faq.json', (d) => { d.blocks[0].questions.push('q-9'); d.blocks.push({ block: 'carousel' }, { block: 'imageText', picture: 'x' }) })
     await changed('journal/first.json', (d) => { d.related = ['third']; d.summary = '' })
+    await changed('policies/privacy.json', (d) => { d.body = '| What | How long |\n| --- | --- |\n| Your name | A year |' })
     const before = await versions()
     await expect(loadTexts(payload, await read(), { write: true })).rejects.toThrow([
       'Nothing was loaded.', '/faq, section 1 (faqGroup): there is no question “q-9”.', '/faq, section 4 (carousel): there is no such section.', '/faq, section 5 (imageText): it has no box “picture”.',
-      'journal/first: “summary” is empty.', 'journal/first: there is no article “third”.',
+      'policies/pages/privacy: a policy has no room for a table.', 'journal/first: “summary” is empty.', 'journal/first: there is no article “third”.',
     ].join('\n'))
     expect(await versions()).toBe(before)
     await writeFile(path.join(folder, 'journal/first.json'), '{ "slug": ')

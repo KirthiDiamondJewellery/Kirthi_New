@@ -1,6 +1,6 @@
 /**
  * pnpm load:texts <folder>         says what it would do, and writes nothing
- * pnpm load:texts <folder> write   puts the prepared pages, articles, questions and dates into the admin as drafts
+ * pnpm load:texts <folder> write   puts the prepared pages, policies, articles, questions and dates into the admin as drafts
  *
  * How the files have to look stands in src/lib/preparedTexts.ts. Nothing goes on the site, and what somebody in the house
  * has written or changed is left alone.

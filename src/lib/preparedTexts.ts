@@ -15,6 +15,7 @@ import { entryAt, PREFIX } from './addresses'
  *                    blocks: [{ block, … }], next: { label, action, link } }
  *   journal/*.json   one article each: { slug, title, summary, directAnswer, body, takeaways, faqs: [{ question, answer }],
  *                    sources: [{ title, url }], category, tags, related, publishedOn }
+ *   policies/*.json  one policy each: { slug, title, summary, body }
  *   questions.json   { questions: [{ id, category, question, answer, detail }] }: a page names them by their id
  *   boutiques.json   { kochi: { name, streetAddress, …, hours } }: a page with that address is the text of that boutique
  *
@@ -28,8 +29,9 @@ type Row = Record<string, unknown>
 type Section = Row & { block: string }
 type PageText = { path: string; title: string; kicker?: string; introduction?: string; seo?: Row; blocks: Section[]; next?: { label: string; action: string; link?: string } }
 type ArticleText = { slug: string; title: string; summary: string; directAnswer: string; body: string; takeaways?: string[]; faqs?: { question: string; answer: string }[]; sources?: Row[]; category?: string; tags?: string[]; related?: string[]; publishedOn?: string }
+type PolicyText = { slug: string; title: string; summary: string; body: string }
 type QuestionText = { id: string; category?: string; question: string; answer: string; detail?: string; heldBack?: string }
-export type Texts = { pages: PageText[]; articles: ArticleText[]; questions: QuestionText[]; boutiques: Record<string, Row> }
+export type Texts = { pages: PageText[]; articles: ArticleText[]; policies: PolicyText[]; questions: QuestionText[]; boutiques: Record<string, Row> }
 
 /** The boxes a prepared section may fill, by the name of the section. */
 const BOXES: Record<string, string[]> = {
@@ -43,7 +45,7 @@ const EVERYWHERE = ['block', 'caption', 'credit', 'width', 'alignment', 'tone']
 /** Boxes that hold the name of a picture. */
 const PICTURES = ['media', 'first', 'second', 'film', 'poster', 'before', 'after']
 /** Lists with drafts, and two without: what is entered there is there at once. */
-const DRAFTS = ['faqs', 'journal', 'pages', 'boutiques'] as const, AT_ONCE = ['timeline', 'techniques'] as const
+const DRAFTS = ['faqs', 'journal', 'pages', 'policies', 'boutiques'] as const, AT_ONCE = ['timeline', 'techniques'] as const
 type Drafted = (typeof DRAFTS)[number]
 type AtOnce = (typeof AT_ONCE)[number]
 
@@ -51,16 +53,16 @@ export async function readTexts(folder: string): Promise<Texts> {
   const json = async (name: string) => { try { return JSON.parse(await readFile(path.join(folder, name), 'utf8')) } catch (e) { throw new Error(`${name}: ${(e as Error).message}`) } }
   const there = new Set(await readdir(folder))
   const all = async (sub: string) => (there.has(sub) ? Promise.all((await readdir(path.join(folder, sub))).filter((f) => f.endsWith('.json')).sort().map((f) => json(`${sub}/${f}`))) : [])
-  const texts = { pages: await all('pages'), articles: await all('journal'), questions: there.has('questions.json') ? (await json('questions.json')).questions : [], boutiques: there.has('boutiques.json') ? await json('boutiques.json') : {} }
-  if (!texts.pages.length && !texts.articles.length && !texts.questions.length) throw new Error(`There are no texts in ${folder}.`)
+  const texts = { pages: await all('pages'), articles: await all('journal'), policies: await all('policies'), questions: there.has('questions.json') ? (await json('questions.json')).questions : [], boutiques: there.has('boutiques.json') ? await json('boutiques.json') : {} }
+  if (!texts.pages.length && !texts.articles.length && !texts.policies.length && !texts.questions.length) throw new Error(`There are no texts in ${folder}.`)
   return texts
 }
 
 /** What is wrong with the files themselves. As long as there is anything, nothing is loaded. */
-export function mistakesIn({ pages, articles, questions, boutiques }: Texts): string[] {
+export function mistakesIn({ pages, articles, policies, questions, boutiques }: Texts): string[] {
   const out: string[] = [], known = new Set(questions.map((q) => q.id)), written = new Set(articles.map((a) => a.slug))
   const twice = (what: string, names: string[]) => { for (const n of new Set(names.filter((x, i) => names.indexOf(x) !== i))) out.push(`${what} ${n} is there twice.`) }
-  twice('The address', [...pages.map((p) => p.path), ...articles.map((a) => `/journal/${a.slug}`)])
+  twice('The address', [...pages.map((p) => p.path), ...policies.map((p) => `/${p.slug}`), ...articles.map((a) => `/journal/${a.slug}`)])
   twice('The question', questions.map((q) => q.id))
   for (const p of pages) {
     if (!p.title || !/^\/[a-z0-9/-]*$/.test(p.path ?? '')) out.push(`${p.path ?? 'A page'}: it needs a title and an address.`)
@@ -72,6 +74,10 @@ export function mistakesIn({ pages, articles, questions, boutiques }: Texts): st
       for (const q of (b.block === 'faqGroup' ? (b.questions ?? []) : []) as string[]) if (!known.has(q)) out.push(`${at}: there is no question “${q}”.`)
       for (const a of (b.ids ?? []) as string[]) if (!written.has(a)) out.push(`${at}: there is no article “${a}”.`)
     }
+  }
+  for (const p of policies) {
+    for (const k of ['slug', 'title', 'summary', 'body'] as const) if (!p[k]) out.push(`policies/${p.slug}: “${k}” is empty.`)
+    if (sectionsOf(p.body ?? '').some((s) => s.block !== 'richText')) out.push(`policies/${p.slug}: a policy has no room for a table.`)
   }
   for (const q of questions) if (!q.id || !q.question || !q.answer) out.push(`questions.json, ${q.id ?? 'a question without an id'}: it needs a question and an answer.`)
   for (const a of articles) {
@@ -229,11 +235,17 @@ export async function loadTexts(payload: Payload, texts: Texts, { write = false 
     category: a.category, tags: a.tags ?? [], publishedOn: a.publishedOn ? `${a.publishedOn}T12:00:00.000Z` : undefined, faqs: ids('faqs', (a.faqs ?? []).map((_, i) => `${a.slug}/${i + 1}`)), relatedArticles: ids('journal', a.related),
   }, ['It needs an author, and under “Updated on” the day on which its new words go online.'])
 
-  // 4. Pages and boutiques.
+  // 4. Pages, boutiques and policies.
+  const taken = async (collection: Drafted, slug: string) => {
+    if (known.has(`${collection}/${slug}`) || !(await entryAt(payload, `/${slug}`, req))) return false
+    report.left.push({ what: `/${slug}`, why: 'there is already an entry with this address' })
+    return true
+  }
+  for (const { slug, title, summary, body } of texts.policies) if (!(await taken('policies', slug))) await draft('policies', slug, `/${slug}`, { title, slug, summary, body: words(body) }, ['It needs, under “Last reviewed”, the day on which its wording was last checked.'])
   for (const p of texts.pages) {
     const slug = p.path.slice(1), boutique = texts.boutiques[slug], collection = boutique ? 'boutiques' : 'pages'
     if (!slug) { report.left.push({ what: 'Home', why: 'the home page has no drafts, and its words would be on the site at once. They are put in by hand' }); continue }
-    if (!known.has(`${collection}/${slug}`) && (await entryAt(payload, p.path, req))) { report.left.push({ what: p.path, why: 'there is already an entry with this address' }); continue }
+    if (await taken(collection, slug)) continue
     // A page that asks its visitor nothing ends with its next step. A boutique has its own invitation.
     const asks = boutique || !p.next || p.blocks.some((b) => ['callToAction', 'enquiryForm'].includes(b.block))
     const layout = [...p.blocks, ...(asks ? [] : [{ block: 'callToAction', ...p.next!, link: p.next!.link || undefined }])].map(section)
