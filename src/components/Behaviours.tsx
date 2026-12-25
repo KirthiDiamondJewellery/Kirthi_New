@@ -65,6 +65,11 @@ export function Behaviours() {
       if (closer) return close(closer.closest('dialog'))
       if (t instanceof HTMLDialogElement && t.open) return close(t)
       if (t.closest('dialog.menu a[href]')) return (t.closest('dialog') as HTMLDialogElement).close()
+      const turn = t.closest<HTMLElement>('.gallery [data-turn]')
+      if (turn) {
+        const track = $('.gallery-track', turn.closest('.gallery')!)!, n = track.childElementCount
+        return track.scrollTo({ left: ((Math.round(track.scrollLeft / track.clientWidth) + Number(turn.dataset.turn) + n) % n) * track.clientWidth, behavior: reduce ? 'instant' : 'smooth' })
+      }
       const zoom = t.closest<HTMLElement>('[data-zoom]')
       if (zoom) openViewer(zoom)
     }
@@ -102,24 +107,30 @@ export function Behaviours() {
     }
 
     // Viewer: pinch, double-tap or scroll to come nearer, always to the point that was touched; drag to move. The keyboard can do the same.
+    // It goes through the pictures of a gallery, or else of the whole page, and leaves the page at the one seen last.
     const viewer = document.getElementById('viewer') as HTMLDialogElement | null
-    function openViewer(el: HTMLElement) {
+    let inView: HTMLElement | undefined
+    function openViewer(from: HTMLElement) {
       if (!viewer) return
       const stage = $('.viewer-stage', viewer)!, img = $('.viewer-img', viewer)!
-      const shown = $<HTMLImageElement>('img', el)
-      img.style.cssText = `background:url("${shown?.currentSrc || el.dataset.zoom}") center/contain no-repeat;aspect-ratio:${shown ? `${shown.naturalWidth || 4}/${shown.naturalHeight || 5}` : '4/5'}`
-      const full = new Image()
-      full.onload = () => (img.style.backgroundImage = `url("${el.dataset.zoom}")`)
-      full.src = el.dataset.zoom!
-      $('.viewer-caption', viewer)!.textContent = el.dataset.caption ?? ''
-      let s = 1, x = 0, y = 0, startDist = 0, startS = 1, lastTap = 0, sx = 0, sy = 0, ox = 0, oy = 0
+      const write = (part: string, words = '') => { $(`.viewer-${part}`, viewer)!.textContent = words }
+      const all = [...from.closest('.gallery, main')!.querySelectorAll<HTMLElement>('[data-zoom]')]
       const pts = new Map<number, PointerEvent>()
-      const apply = (animate: boolean) => {
-        const maxX = (img.offsetWidth * (s - 1)) / 2, maxY = (img.offsetHeight * (s - 1)) / 2
-        x = Math.max(-maxX, Math.min(maxX, x)); y = Math.max(-maxY, Math.min(maxY, y))
+      /** Where the fingers are: the point in the middle of the first two, and how far those are apart. */
+      const grip = () => { const [a, b = a] = [...pts.values()]; return { clientX: (a.clientX + b.clientX) / 2, clientY: (a.clientY + b.clientY) / 2, apart: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1 } }
+      let place = all.indexOf(from), ratio = 1, s = 1, x = 0, y = 0, lastTap = 0
+      let start = { clientX: 0, clientY: 0, apart: 1 }, last = start
+      const draw = (animate: boolean, dx = x) => {
         img.style.transition = animate && !reduce ? 'transform 220ms cubic-bezier(0.23,1,0.32,1)' : 'none'
-        img.style.transform = `translate(${x}px, ${y}px) scale(${s})`
-        $('.viewer-zoom', viewer)!.textContent = Math.round(s * 100) + '%'
+        img.style.transform = `translate(${dx}px, ${y}px) scale(${s})`
+      }
+      /** The picture stands whole in the stage. Enlarged, it moves as far as something of it lies outside, and no further. */
+      const apply = (animate: boolean) => {
+        const { clientWidth: w, clientHeight: h } = stage, wide = Math.min(w, h * ratio)
+        const maxX = Math.max(0, (wide * s - w) / 2), maxY = Math.max(0, ((wide / ratio) * s - h) / 2)
+        x = Math.max(-maxX, Math.min(maxX, x)); y = Math.max(-maxY, Math.min(maxY, y))
+        write('zoom', Math.round(s * 100) + '%')
+        draw(animate)
       }
       /** Changes the size and keeps what lies under the given point of the screen where it is. */
       const zoom = (to: number, at?: { clientX: number; clientY: number }, animate = false) => {
@@ -128,29 +139,57 @@ export function Behaviours() {
         x = px - ((px - x) * n) / s; y = py - ((py - y) * n) / s; s = n
         apply(animate)
       }
-      apply(false)
+      const turn = (by: number) => {
+        place = (place + by + all.length) % all.length
+        const el = all[place], small = $<HTMLImageElement>('img', el), full = new Image()
+        inView = el
+        if (by) el.scrollIntoView({ block: 'nearest', inline: 'center' })
+        ratio = small?.naturalWidth ? small.naturalWidth / small.naturalHeight : 0.8
+        img.style.backgroundImage = `url("${small?.currentSrc || el.dataset.zoom}")`
+        // The large version takes its place when it has come, unless another picture is shown by then.
+        full.onload = () => { if (inView === el) { ratio = full.naturalWidth / full.naturalHeight; img.style.backgroundImage = `url("${full.src}")` } }
+        full.src = el.dataset.zoom!
+        write('caption', el.dataset.caption); write('credit', el.dataset.credit); write('count', all.length > 1 ? `${place + 1} of ${all.length}` : '')
+        s = 1; x = y = 0
+        apply(false)
+      }
+      viewer.querySelectorAll<HTMLButtonElement>('[data-turn]').forEach((b) => { b.hidden = all.length < 2; b.onclick = () => turn(Number(b.dataset.turn)) })
+      // Whenever a finger is laid down or lifted, the movement starts anew from where the fingers are, so that nothing jumps.
+      const hold = () => { if (pts.size) start = last = grip() }
       stage.onpointerdown = (e) => {
-        stage.setPointerCapture(e.pointerId); pts.set(e.pointerId, e)
-        if (pts.size === 2) { const [a, b] = [...pts.values()]; startDist = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); startS = s }
-        else { sx = e.clientX; sy = e.clientY; ox = x; oy = y; if (e.timeStamp - lastTap < 280) { zoom(s > 1 ? 1 : 2.5, e, true); ox = x; oy = y } lastTap = e.timeStamp }
+        stage.setPointerCapture(e.pointerId); pts.set(e.pointerId, e); hold()
+        if (pts.size > 1) return
+        if (e.timeStamp - lastTap < 280) zoom(s > 1 ? 1 : 2.5, e, true)
+        lastTap = e.timeStamp
       }
       stage.onpointermove = (e) => {
         if (!pts.has(e.pointerId)) return
         pts.set(e.pointerId, e)
-        if (pts.size === 2) { const [a, b] = [...pts.values()]; zoom((startS * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)) / startDist, { clientX: (a.clientX + b.clientX) / 2, clientY: (a.clientY + b.clientY) / 2 }) }
-        else if (s > 1) { x = ox + e.clientX - sx; y = oy + e.clientY - sy; apply(false) }
+        const now = grip()
+        if (s === 1 && pts.size === 1) draw(false, all.length > 1 ? now.clientX - start.clientX : 0)
+        else { x += now.clientX - last.clientX; y += now.clientY - last.clientY; zoom((s * now.apart) / last.apart, now) }
+        last = now
       }
-      stage.onpointerup = stage.onpointercancel = (e) => { pts.delete(e.pointerId); if (s === 1) { x = y = 0; apply(true) } }
+      stage.onpointerup = stage.onpointercancel = (e) => {
+        const across = last.clientX - start.clientX
+        if (Math.abs(across) > 10) lastTap = 0
+        pts.delete(e.pointerId)
+        // The whole picture, pushed aside with one finger, makes room for the next.
+        if (s === 1 && !pts.size) { if (e.type === 'pointerup' && all.length > 1 && Math.abs(across) > 60) turn(across < 0 ? 1 : -1); else apply(true) }
+        hold()
+      }
       stage.onwheel = (e) => { e.preventDefault(); zoom(s - e.deltaY * 0.004, e) }
       viewer.onkeydown = (e) => {
         const step = { ArrowLeft: [80, 0], ArrowRight: [-80, 0], ArrowUp: [0, 80], ArrowDown: [0, -80] }[e.key]
-        if (step) { x += step[0]; y += step[1]; apply(true) } else if (e.key === '+' || e.key === '=') zoom(s * 1.5, undefined, true)
+        if (step && s === 1) { if (step[0] && all.length > 1) turn(step[0] < 0 ? 1 : -1) } else if (step) { x += step[0]; y += step[1]; apply(true) } else if (e.key === '+' || e.key === '=') zoom(s * 1.5, undefined, true)
         else if (e.key === '-') zoom(s / 1.5, undefined, true)
         else if (e.key === '0') zoom(1, undefined, true)
         else return
         e.preventDefault()
       }
+      viewer.onclose = () => all[place].focus({ preventScroll: true })
       show(viewer)
+      turn(0)
     }
 
     // Sheet: follows the finger exactly, and closes on distance or speed.

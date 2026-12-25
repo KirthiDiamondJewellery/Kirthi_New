@@ -5,7 +5,7 @@ import { PNG } from 'pngjs'
 import sharp from 'sharp'
 import { indiaDate } from '../../src/lib/india'
 import { check, openChromium, until } from './lib'
-import { viewerByKeys } from './keys'
+import { viewerByFingers, viewerByKeys, viewerWhole } from './keys'
 import { difference } from './pictures'
 import { reading } from './reading'
 import { lighthouseBudgets, WIDTHS } from './site'
@@ -216,6 +216,9 @@ export async function templateChecks(base: string, admin: { email: string; passw
         if (!og || og.endsWith('/share.png')) fail('The piece is shared with the generic image instead of its own photograph')
       }
       if (/"offers"/.test(f.ld)) fail(`@${width}: a piece sold by enquiry emits an offer`)
+      // Beside the pictures the words have the whole column, not a strip in the middle of it.
+      const strip = await page.evaluate(() => { const column = document.querySelector('.piece-info')!, words = column.querySelector('.lede')!.getBoundingClientRect(), box = column.getBoundingClientRect(); return innerWidth < 900 ? 0 : Math.round(words.left - box.left) })
+      if (strip > 1) fail(`@${width}: the words beside the pictures begin ${strip} px inside their column`)
 
       if (width === 390 || width === 1440) {
         // Tap the hero: the viewer opens with the picture, zooms, and closes.
@@ -236,6 +239,12 @@ export async function templateChecks(base: string, admin: { email: string; passw
         for (const src of await settle(page)) fail(`@${width}: a picture on the full piece never came: ${src}`)
         compare(`piece-full-${width}`, await page.screenshot({ fullPage: true, animations: 'disabled' }), fail, note)
         await viewerByKeys(page, base + '/shop/template-full', (m) => fail(`@${width}: ${m}`))
+        if (width === 390) await viewerByFingers(page, base + '/shop/template-full', (m) => fail(`@${width}: ${m}`))
+        // A mouse cannot swipe, so there it has two buttons. A finger needs none.
+        await page.goto(base + '/shop/template-full', { waitUntil: 'load' })
+        const next = page.locator('.gallery-meta [data-turn="1"]')
+        if ((await next.isVisible()) !== (width === 1440)) fail(`@${width}: the buttons beneath the gallery are ${width === 1440 ? 'missing for a mouse' : 'shown to a finger, which swipes'}`)
+        else if (width === 1440) { await next.click(); await page.waitForTimeout(1000); if ((await page.locator('.gallery [data-count]').innerText()) !== '2') fail(`@${width}: “Next” beneath the gallery does not lead to the second picture`) }
       }
 
       // The minimal piece: nothing that was left out leaves a trace.
@@ -256,6 +265,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
         for (const v of res.violations) fail(`${path} @${width}: ${v.id} (${v.impact}): ${v.help}. ${v.nodes.slice(0, 2).map((x) => x.target.join(' ')).join('; ')}`)
       }
     }
+    await viewerWhole(browser, base + '/shop/template-full', fail)
     // Without JavaScript the whole piece is still there to read.
     const plain = await (await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 800 } })).newPage()
     await plain.goto(base + '/shop/template-full')

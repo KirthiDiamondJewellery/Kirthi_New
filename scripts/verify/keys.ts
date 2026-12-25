@@ -1,4 +1,4 @@
-import { chromium, type Page } from '@playwright/test'
+import { chromium, type Browser, type Page } from '@playwright/test'
 
 type Say = (m: string) => void
 const open = (page: Page) => page.evaluate(() => [...document.querySelectorAll('dialog[open]')].map((d) => d.id).join(', '))
@@ -68,30 +68,77 @@ export async function noJump(base: string, fail: Say) {
   } finally { await browser.close() }
 }
 
-/** The picture viewer of a piece, used with nothing but a keyboard. */
+/** What the viewer shows: how near, which picture of how many, which file, and where it stands. */
+const inViewer = (page: Page) => page.evaluate(() => {
+  const img = getComputedStyle(document.querySelector('.viewer-img')!), at = new DOMMatrix(img.transform)
+  return { zoom: document.querySelector('.viewer-zoom')?.textContent ?? '', count: document.querySelector('.viewer-count')?.textContent ?? '', file: img.backgroundImage, x: at.e, y: at.f, near: at.a }
+})
+
+/** The picture viewer of a piece with several photographs, used with nothing but a keyboard. */
 export async function viewerByKeys(page: Page, url: string, fail: Say) {
   await page.goto(url, { waitUntil: 'load' })
   await page.waitForTimeout(400)
-  const picture = page.locator('main [data-zoom]').first()
-  const state = () => page.evaluate(() => ({ zoom: document.querySelector('.viewer-zoom')?.textContent ?? '', at: getComputedStyle(document.querySelector('.viewer-img')!).transform }))
-  await picture.focus()
+  const picture = (n: number) => page.locator('main [data-zoom]').nth(n)
+  const press = async (key: string) => { await page.keyboard.press(key); await page.waitForTimeout(350); return inViewer(page) }
+  await picture(0).focus()
   await page.keyboard.press('Enter')
   if (!(await until(page, 'viewer'))) return fail('the picture viewer does not open with the keyboard')
-  const first = await state()
-  await page.keyboard.press('+'); await page.keyboard.press('+')
-  await page.waitForTimeout(350)
-  const near = await state()
+  const first = await inViewer(page)
+  await press('+')
+  const near = await press('+')
   if (near.zoom === first.zoom) fail('“+” does not bring a picture nearer')
-  await page.keyboard.press('ArrowRight')
-  await page.waitForTimeout(350)
-  if ((await state()).at === near.at) fail('the arrow keys do not move an enlarged picture')
-  await page.keyboard.press('-')
-  await page.waitForTimeout(350)
-  if ((await state()).zoom === near.zoom) fail('“-” does not take a picture further away')
-  await page.keyboard.press('0')
-  await page.waitForTimeout(350)
-  if ((await state()).zoom !== '100%') fail('“0” does not show the whole picture again')
+  if ((await press('ArrowDown')).y === near.y) fail('the arrow keys do not move an enlarged picture')
+  if ((await press('-')).zoom === near.zoom) fail('“-” does not take a picture further away')
+  if ((await press('0')).zoom !== '100%') fail('“0” does not show the whole picture again')
+  // The whole picture makes room for the next one, and the visitor comes back to the one seen last.
+  const next = await press('ArrowRight')
+  if (next.file === first.file || !next.count.startsWith('2 of ')) fail(`the arrow keys do not go on to the next picture: the viewer says “${next.count}”`)
   await page.keyboard.press('Escape')
   if (!(await until(page, ''))) fail('the picture viewer does not close on Escape')
-  if (!(await picture.evaluate((p) => p === document.activeElement))) fail('after the viewer closes, the keyboard does not return to the picture')
+  if (!(await picture(1).evaluate((p) => p === document.activeElement))) fail('after the viewer closes, the keyboard does not return to the picture seen last')
+}
+
+/** On a phone: two fingers bring a picture nearer, and it stays where it is when one of them is lifted. One finger pushes the whole picture on to the next. */
+export async function viewerByFingers(page: Page, url: string, fail: Say) {
+  await page.goto(url, { waitUntil: 'load' })
+  await page.waitForTimeout(400)
+  await page.locator('main [data-zoom]').first().click()
+  if (!(await until(page, 'viewer'))) return fail('the picture viewer does not open on a tap')
+  await page.waitForTimeout(500)
+  const cdp = await page.context().newCDPSession(page)
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...fingers: [number, number, number][]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: fingers.map(([x, y, id]) => ({ x, y, id })) })
+  await touch('touchStart', [300, 400, 0])
+  for (let x = 280; x >= 160; x -= 20) await touch('touchMove', [x, 400, 0])
+  await touch('touchEnd')
+  await page.waitForTimeout(350)
+  const pushed = await inViewer(page)
+  if (!pushed.count.startsWith('2 of ')) fail(`a push with one finger does not show the next picture: the viewer says “${pushed.count}”`)
+  await touch('touchStart', [230, 460, 0]); await touch('touchStart', [230, 460, 0], [270, 440, 1])
+  for (let i = 1; i <= 6; i++) await touch('touchMove', [230 - i * 8, 460 + i * 4, 0], [270 + i * 8, 440 - i * 4, 1])
+  const pinched = await inViewer(page)
+  if (pinched.near < 2) fail('two fingers do not bring a picture nearer')
+  await touch('touchEnd', [182, 484, 0]); await touch('touchMove', [184, 484, 0])
+  const held = await inViewer(page)
+  if (Math.hypot(held.x - pinched.x, held.y - pinched.y) > 10) fail(`when one of two fingers is lifted, the picture jumps by ${Math.round(held.x - pinched.x)} and ${Math.round(held.y - pinched.y)} px`)
+  await touch('touchEnd')
+  await page.keyboard.press('Escape')
+  await until(page, '')
+}
+
+/** The viewer shows a photograph whole: on a laptop, on a phone, and on a phone lying on its side. */
+export async function viewerWhole(browser: Browser, url: string, fail: Say) {
+  for (const [width, height] of [[1280, 720], [390, 844], [844, 390]]) {
+    const page = await browser.newPage({ viewport: { width, height } })
+    await page.goto(url, { waitUntil: 'load' })
+    await page.waitForTimeout(400)
+    await page.locator('main [data-zoom]').first().click()
+    if (!(await until(page, 'viewer'))) { fail(`the picture viewer does not open at ${width}×${height}`); continue }
+    await page.waitForTimeout(500)
+    const over = await page.evaluate(() => {
+      const [img, stage, hint] = ['.viewer-img', '.viewer-stage', '.viewer-bottom'].map((s) => document.querySelector(s)!.getBoundingClientRect())
+      return Math.round(Math.max(stage.top - img.top, img.bottom - stage.bottom, stage.left - img.left, img.right - stage.right, hint.bottom - innerHeight))
+    })
+    if (over > 1) fail(`at ${width}×${height} the viewer cuts off ${over} px of the photograph or of the words beneath it`)
+    await page.close()
+  }
 }

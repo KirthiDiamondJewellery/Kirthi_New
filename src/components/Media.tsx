@@ -23,8 +23,8 @@ const srcset = (m: MediaDoc) => WIDTHS.filter((w, i) => i === 0 || !m.width || w
  * Film never plays with sound by itself. If there is no media, nothing is rendered at all.
  * "plain" leaves the placeholder out: browsers fetch every one of them at once, which a page of sixty photographs cannot afford.
  */
-export function Media({ media, sizes = '(min-width: 900px) 50vw, 100vw', priority, ratio, natural, loop, className = '', zoom, caption, plain }: {
-  media: unknown; sizes?: string; priority?: boolean; ratio?: string; natural?: boolean; loop?: boolean; className?: string; zoom?: boolean; caption?: string | null; plain?: boolean
+export function Media({ media, sizes = '(min-width: 900px) 50vw, 100vw', priority, ratio, natural, loop, className = '', zoom, caption, credit, plain }: {
+  media: unknown; sizes?: string; priority?: boolean; ratio?: string; natural?: boolean; loop?: boolean; className?: string; zoom?: boolean; caption?: string | null; credit?: string | null; plain?: boolean
 }) {
   const m = asMedia(media)
   if (!m?.url) return null
@@ -47,7 +47,7 @@ export function Media({ media, sizes = '(min-width: 900px) 50vw, 100vw', priorit
   // The first picture on a page is announced in the page head, so the browser fetches it before anything else it finds.
   if (priority) preload(sized(m.url, 1200), { as: 'image', imageSrcSet: srcset(m), imageSizes: sizes, fetchPriority: 'high' })
   return (
-    <span className={cls} style={style} {...(zoom ? { 'data-zoom': sized(m.url, 1920), 'data-caption': caption ?? m.caption ?? m.alt ?? '', tabIndex: 0, role: 'button', 'aria-label': `Enlarge: ${m.alt ?? 'photograph'}` } : {})}>
+    <span className={cls} style={style} {...(zoom ? { 'data-zoom': sized(m.url, 1920), 'data-caption': caption ?? m.caption ?? m.alt ?? '', 'data-credit': credit ?? m.credit ?? undefined, tabIndex: 0, role: 'button', 'aria-label': `Enlarge: ${m.alt ?? 'photograph'}` } : {})}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={sized(m.url, 1200)} srcSet={srcset(m)} sizes={sizes} alt={m.alt ?? ''} width={m.width ?? undefined} height={m.height ?? undefined} loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : undefined} decoding="async"
         style={m.focalX != null && m.focalY != null ? { objectPosition: `${m.focalX}% ${m.focalY}%` } : undefined} />
@@ -69,7 +69,7 @@ export function Figure({ media, caption, credit, ...rest }: Parameters<typeof Me
   if (!asMedia(media)?.url) return null
   return (
     <figure className="fig">
-      <Media media={media} caption={caption} {...rest} />
+      <Media media={media} caption={caption} credit={credit} {...rest} />
       <Caption media={media} caption={caption} credit={credit} />
     </figure>
   )

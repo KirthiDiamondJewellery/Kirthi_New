@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { Blocks, Compare, PieceTile } from '@/components/Blocks'
+import { Blocks, Compare, GalleryMeta, PieceTile } from '@/components/Blocks'
 import { JsonLd } from '@/components/JsonLd'
 import { asMedia, Media } from '@/components/Media'
 import { hasText, Rich } from '@/components/Rich'
@@ -77,7 +77,7 @@ export default async function PiecePage({ params }: Props) {
               {images.map((i, n) => <Media key={i.id ?? n} media={i.image} zoom priority={n === 0} ratio="4 / 5" sizes="(min-width: 900px) 50vw, 100vw" />)}
               {film ? <Media media={film} ratio="4 / 5" /> : null}
             </div>
-            {images.length + (film ? 1 : 0) > 1 ? <div className="gallery-meta"><span className="mono"><span data-count>1</span> of {images.length + (film ? 1 : 0)}</span><span className="mono">Swipe. Tap to enlarge</span></div> : null}
+            <GalleryMeta count={images.length + (film ? 1 : 0)} />
           </div>
         ) : null}
         <section className="wrap piece-info" style={{ paddingTop: 26 }}>

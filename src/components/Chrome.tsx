@@ -105,9 +105,13 @@ export function Viewer() {
   return (
     <dialog className="viewer" id="viewer" aria-label="Image viewer">
       <div className="panel">
-        <div className="viewer-top"><span className="viewer-zoom">100%</span><button data-close aria-label="Close viewer">Close</button></div>
+        <div className="viewer-top"><span className="viewer-zoom">100%</span><span className="viewer-count" /><button data-close aria-label="Close viewer">Close</button></div>
         <div className="viewer-stage"><div className="viewer-img" /></div>
-        <p className="viewer-bottom"><span className="viewer-caption" /><span className="viewer-hint">Pinch or double-tap to zoom. Drag to move.</span></p>
+        <div className="viewer-bottom">
+          <button data-turn="-1">Previous</button>
+          <p><span aria-live="polite"><span className="viewer-caption" /> <span className="viewer-credit" /></span> <span className="viewer-hint"><span className="by-finger">Pinch or double-tap to zoom. Drag to move.</span><span className="by-mouse">Scroll or double-click to zoom. Drag to move.</span></span></p>
+          <button data-turn="1">Next</button>
+        </div>
       </div>
     </dialog>
   )

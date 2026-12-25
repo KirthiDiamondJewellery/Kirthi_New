@@ -78,7 +78,7 @@ async function render(b: Block, { here, priority, form }: Place): Promise<ReactN
           <Section b={b}>
             <div className="gallery">
               <div className="gallery-track">{items.map((i, n) => <Media key={i.id ?? n} media={i.item} zoom sizes="100vw" priority={priority && n === 0} />)}</div>
-              {items.length > 1 ? <div className="gallery-meta"><span className="mono"><span data-count>1</span> of {items.length}</span><span className="mono">Swipe. Tap to enlarge</span></div> : null}
+              <GalleryMeta count={items.length} />
             </div>
           </Section>
         )
@@ -274,6 +274,15 @@ async function Films({ parts }: { parts: { title: string; media: unknown }[] }) 
   const site = await siteInfo()
   return <JsonLd data={filmsIn(parts, { title: site.name, createdAt: '' }).map((f) => videoObject(site, f))} />
 }
+
+/** Beneath a gallery: which picture this is, and the way to the others. A finger swipes; a mouse or a keyboard has two buttons. */
+export const GalleryMeta = ({ count }: { count: number }) => (count > 1 ? (
+  <div className="gallery-meta mono">
+    <span><span data-count>1</span> of {count}</span>
+    <span className="by-finger">Swipe. Tap to enlarge</span>
+    <span className="turns"><button type="button" data-turn="-1">Previous</button><button type="button" data-turn="1">Next</button></span>
+  </div>
+) : null)
 
 /** Two pictures of the same size, one over the other, with a handle to slide between them. */
 export function Compare({ before, after, label, ratio = '1', priority }: { before: unknown; after: unknown; label: string; ratio?: string; priority?: boolean }) {
