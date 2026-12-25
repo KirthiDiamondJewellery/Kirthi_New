@@ -16,6 +16,11 @@ export function Behaviours() {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
     const $ = <T extends Element = HTMLElement>(s: string, r: ParentNode = document) => r.querySelector<T>(s)
 
+    const show = (d: HTMLDialogElement) => {
+      const root = document.documentElement
+      root.style.setProperty('--room', `${innerWidth - root.clientWidth}px`)
+      d.showModal()
+    }
     const close = (d: HTMLDialogElement | null) => {
       if (!d?.open) return
       if (reduce) return d.close()
@@ -52,7 +57,7 @@ export function Behaviours() {
           if (out) out.textContent = context ?? ''
           void stamp(form)
         }
-        return d.showModal()
+        return show(d)
       }
       const closer = t.closest('[data-close]')
       if (closer) return close(closer.closest('dialog'))
@@ -143,7 +148,7 @@ export function Behaviours() {
         else return
         e.preventDefault()
       }
-      viewer.showModal()
+      show(viewer)
     }
 
     // Sheet: follows the finger exactly, and closes on distance or speed.

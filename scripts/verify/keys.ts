@@ -52,14 +52,16 @@ export async function noJump(base: string, fail: Say) {
     const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage()
     await page.goto(base + '/shop', { waitUntil: 'load' })
     await page.waitForTimeout(400)
-    const place = () => page.evaluate(() => { const r = document.querySelector('main')!.getBoundingClientRect(); return { left: r.left, width: r.width, bar: innerWidth - document.documentElement.clientWidth } })
+    const place = () => page.evaluate(() => Object.fromEntries([['the page', 'main'], ['the Menu button', '.bar.top [data-open="menu"]'], ['the button for enquiries', '.dock .btn']].map(([name, at]) => { const r = document.querySelector(at)!.getBoundingClientRect(); return [name, [r.left, r.width]] })))
+    if (await page.evaluate(() => innerWidth - document.documentElement.clientWidth) < 5) return fail('This browser shows no scrollbar that takes room, so the test says nothing')
     const before = await place()
-    if (before.bar < 5) return fail('This browser shows no scrollbar that takes room, so the test says nothing')
     for (const id of ['menu', 'enquire']) {
       await page.locator(`[data-open="${id}"]:visible`).first().click()
       if (!(await until(page, id))) { fail(`“${id}” did not open`); continue }
-      const now = await place()
-      if (Math.abs(now.left - before.left) > 0.5 || Math.abs(now.width - before.width) > 0.5) fail(`opening “${id}” moves the page by ${(now.width - before.width).toFixed(0)} px where the scrollbar takes room`)
+      for (const [name, [left, width]] of Object.entries(await place())) {
+        const moved = Math.max(Math.abs(left - before[name][0]), Math.abs(width - before[name][1]))
+        if (moved > 0.5) fail(`where the scrollbar takes room, opening “${id}” moves ${name} by ${moved.toFixed(0)} px`)
+      }
       await page.keyboard.press('Escape')
       await until(page, '')
     }
