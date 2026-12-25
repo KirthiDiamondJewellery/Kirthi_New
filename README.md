@@ -26,6 +26,14 @@ pnpm dev
 
 On your own machine the first account created at `/admin` becomes the owner. On the real site nobody can take it by coming first: see [docs/runbook.md](docs/runbook.md).
 
+## Try something out
+
+```bash
+pnpm try
+```
+
+opens a copy of the site that nobody else sees: with a database of its own, a stand-in for the file store and somebody to sign in as. It says where the copy is and which password it has. No mail leaves it, and when it is stopped with Ctrl and C, its database and its files go with it. `pnpm try --dev` is the same for work on the code, where every change is seen at once. `pnpm try --texts <folder>` loads prepared texts as drafts first.
+
 ## Check it
 
 ```bash

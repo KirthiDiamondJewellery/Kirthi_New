@@ -19,6 +19,7 @@
     "load:addresses": "cross-env NODE_OPTIONS=--no-deprecation payload run scripts/load-addresses.ts",
     "load:texts": "cross-env NODE_OPTIONS=--no-deprecation payload run scripts/load-texts.ts",
     "owner:link": "cross-env NODE_OPTIONS=--no-deprecation payload run scripts/owner-link.ts",
+    "try": "tsx scripts/try.ts",
     "typecheck": "next typegen && tsc --noEmit",
     "verify": "tsx scripts/verify/index.ts"
   },
