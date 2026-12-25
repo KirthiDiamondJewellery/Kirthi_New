@@ -41,6 +41,11 @@ html[data-theme='dark'] .nav__link.active, html[data-theme='dark'] .nav__link:ho
   .collection-list__list-selection .btn { margin: 0; min-height: 44px; }
 }
 
+/* A long message, such as why several entries were refused, keeps its lines and is pushed up within itself. It would run out at the top of the screen. Its cross can be hit with a finger. */
+.payload-toast-container .toast-content { max-height: 50vh; overflow-y: auto; overscroll-behavior: contain; }
+.payload-toast-container :is(.toast-title, [data-description]) { white-space: pre-line; }
+.payload-toast-container .payload-toast-close-button::after { content: ''; position: absolute; inset: -12px; }
+
 /* The lines around the settings of one's own account reach further than a phone is wide, and the page could be pushed aside. */
 .collection-edit--users { overflow-x: clip; }
 

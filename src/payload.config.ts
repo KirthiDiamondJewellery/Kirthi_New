@@ -18,7 +18,7 @@ import { auditChange, auditDelete, auditGlobal } from './hooks/audit'
 import { withoutTheGone, withoutTheGoneInSettings } from './hooks/gone'
 import { listNotOverNewer, noteSaver, notOverNewer, SAVER, settingsNotOverNewer } from './hooks/olderScreen'
 import { revalidateGlobal, revalidateOnChange, revalidateOnDelete } from './hooks/revalidate'
-import { nameTheRefused, wholeSentence } from './hooks/wholeSentence'
+import { nameTheRefused, UNKNOWN, wholeSentence } from './hooks/wholeSentence'
 import { mailEnquiry } from './jobs/mailEnquiry'
 import { pathOf, PREFIX } from './lib/addresses'
 import { noteOn } from './lib/leadsToNote'
@@ -86,7 +86,7 @@ export default buildConfig({
   i18n: { translations: { en: {
     // Not “by another user”: it may have been the same person at another screen, or the hourly reading of the gold rate.
     general: { documentModified: 'This page has changed', documentOutOfDate: 'It was saved after you opened it here. Load it again, then make your change.', reloadDocument: 'Load it again' },
-    error: { notAllowedToPerformAction: 'You are not allowed to do this, or you are no longer signed in. Sign in again in another tab, then try here once more.' },
+    error: { notAllowedToPerformAction: 'You are not allowed to do this, or you are no longer signed in. Sign in again in another tab, then try here once more.', unknown: UNKNOWN, unspecific: UNKNOWN },
     version: { problemRestoringVersion: 'This version was not restored. If it was to go on the site at once, restore it as a draft instead. When you publish that, you are told what is missing.' },
   } } },
   collections: [

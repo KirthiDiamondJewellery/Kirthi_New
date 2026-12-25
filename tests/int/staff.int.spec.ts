@@ -83,6 +83,16 @@ describe('what the site has to say about a save', () => {
     expect([empty.status, empty.json.message]).toEqual([400, undefined])
     expect(empty.json.errors[0].data.errors.map((e: { path: string }) => e.path)).toContain('name')
   })
+  it('says what to do also where the reason is not known, for one entry and for several', async () => {
+    const [one, two] = [await payload.create({ collection: 'authors', data: { name: 'Known by name', credentials: 'Writes' } }), await payload.create({ collection: 'authors', data: { name: 'Another', credentials: 'Writes' } })]
+    const lost = vi.spyOn(payload.db, 'updateOne').mockRejectedValue(new Error('connection to 10.0.0.7 lost')), next = 'The site could not do this. Try once more. If it happens again, tell whoever looks after the site.'
+    const [alone, both] = [await ask('PATCH', `/authors/${one.id}`, 'editor', { credentials: 'Draws' }), await ask('PATCH', `/authors${several([one.id, two.id])}`, 'editor', { credentials: 'Draws' })]
+    lost.mockRestore()
+    expect([alone.status, alone.json.message, both.json.errors.length]).toEqual([500, next, 1])
+    expect(both.says).toMatch(new RegExp(`^(“Known by name”, “Another”|“Another”, “Known by name”): ${next}$`))
+    expect(both.json.message).toBe(`Unable to update 2 out of 2 Authors.\n${both.says}`)
+    expect(alone.text + both.text).not.toContain('10.0.0.7')
+  })
 })
 
 describe('a page that stands open in two places', () => {
@@ -300,7 +310,7 @@ describe('several entries changed from the list', () => {
     const r = await ask('PATCH', `/pieces${several([one.id, two.id], '&draft=true')}`, 'editor', { reference: 'S 2027', _status: 'published' })
     expect(r.says).toMatch(/^“List two”: This has a change that is not published yet/)
     // The window for one box shows this line and nothing else.
-    expect(r.json.message).toBe(`Unable to update 1 out of 2 Pieces. ${r.says}`)
+    expect(r.json.message).toBe(`Unable to update 1 out of 2 Pieces.\n${r.says}`)
     expect([await onSite(one.id), await onSite(two.id)]).toMatchObject([{ reference: 'S 2027' }, { reference: null, shortDescription: null }])
     // “Publish” above the list sends nothing but the state: it is meant for exactly what waits.
     expect((await ask('PATCH', `/pieces${several([one.id, two.id], '&draft=true')}`, 'editor', { _status: 'published' })).says).toBe('')
@@ -326,6 +336,20 @@ describe('several entries changed from the list', () => {
     expect((await ask('PATCH', `/pieces${several([half.id], '&draft=true')}`, 'editor', { _status: 'published' })).says).toBe('')
     expect(await onSite(half.id)).toMatchObject({ _status: 'published', reference: 'S 2028' })
   })
+  it('many refusals are one message: each reason once, after the names of all it holds for', async () => {
+    const half = [], waits = []
+    for (const n of [1, 2, 3]) half.push(await piece({ name: `Half ${n}`, _status: 'draft' }))
+    for (const n of [1, 2, 3]) { waits.push(await piece({ name: `Waits ${n}` })); await ask('PATCH', `/pieces/${waits.at(-1)!.id}?draft=true`, 'editor', { shortDescription: 'A change waiting', _status: 'draft' }) }
+    const free = await piece({ name: 'Free' }), all = [...half, ...waits, free].map((p) => p.id)
+    const names = (list: Entry[]) => expect.arrayContaining(list.map((p) => `“${p.name}”`))
+    const box = await ask('PATCH', `/pieces${several(all, '&draft=true')}`, 'editor', { reference: 'S 2031', _status: 'published' }), [count, ...lines] = box.json.message.split('\n') as string[]
+    expect([box.status, count, lines.length, box.json.errors.length, box.json.docs.length]).toEqual([400, 'Unable to update 6 out of 7 Pieces.', 2, 1, 1])
+    const said = Object.fromEntries(lines.map((l) => { const [who, why] = l.split('”: '); return [why, `${who}”`.split(', ')] }))
+    expect(said).toEqual({ [Object.keys(said).find((w) => w.startsWith('This is not on the site yet.'))!]: names(half), [Object.keys(said).find((w) => w.startsWith('This has a change'))!]: names(waits) })
+    // Above the list, where nothing but the state is sent, the admin puts the reasons beneath the number by itself.
+    const down = await ask('PATCH', `/pieces${several(waits.map((p) => p.id))}`, 'editor', { _status: 'draft' })
+    expect([down.json.message, down.json.errors.length, down.says.match(/Take it down on its own page/g)?.length]).toEqual(['Unable to update 3 out of 3 Pieces.', 1, 1])
+  })
   it('a refusal names the entry it is about, in every list and also when several are deleted', async () => {
     const [good, bad] = [await piece({ name: 'Good words', _status: 'draft' }), await piece({ name: 'Bad words', shortDescription: 'A private consultation.', _status: 'draft' })]
     const r = await ask('PATCH', `/pieces${several([good.id, bad.id], '&draft=true')}`, 'editor', { _status: 'published' })
@@ -334,7 +358,7 @@ describe('several entries changed from the list', () => {
     const [signs, idle] = [await payload.create({ collection: 'authors', data: { name: 'Signs', credentials: 'Writes' } }), await payload.create({ collection: 'authors', data: { name: 'Idle', credentials: 'Writes' } })]
     const article = await payload.create({ collection: 'journal', data: { title: 'Signed', summary: 'S.', directAnswer: 'A.', author: signs.id, _status: 'published' } as never })
     const gone = await ask('DELETE', `/authors${several([signs.id, idle.id])}`, 'owner')
-    expect(gone.says).toMatch(/^“Signs”: This is in use and cannot be deleted/)
+    expect([gone.says, gone.json.message]).toEqual([expect.stringMatching(/^“Signs”: This is in use and cannot be deleted/), 'Unable to delete 1 out of 2 Authors.'])
     await payload.delete({ collection: 'journal', id: article.id }); await payload.delete({ collection: 'authors', id: signs.id })
   })
 })
