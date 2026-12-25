@@ -5,14 +5,14 @@ import { layout } from '@/blocks'
 import { consent, featured, gallery, lastReviewed, media, seoTab, slug } from '@/fields'
 import { publishRules } from '@/hooks/publishRules'
 import { indexNow } from '@/hooks/indexNow'
-import { clearRedirectAt, redirectOnSlugChange, rememberPublishedSlug } from '@/hooks/slugRedirect'
+import { clearRedirectAt, forgetAddresses, redirectOnSlugChange, rememberPublishedSlug } from '@/hooks/slugRedirect'
 import { normalisePath, redirectProblem } from '@/lib/redirects'
 
 const drafts = { drafts: { autosave: { interval: 2000 }, schedulePublish: true }, maxPerDoc: 50 }
 const page = (pathFor: (slug: string) => string, opts: { consent?: boolean } = {}) => ({
   versions: drafts,
   access: contentAccess,
-  hooks: { beforeChange: [rememberPublishedSlug, publishRules(opts)], afterChange: [redirectOnSlugChange(pathFor), clearRedirectAt(pathFor), indexNow(pathFor)] },
+  hooks: { beforeChange: [rememberPublishedSlug, publishRules(opts)], afterChange: [redirectOnSlugChange(pathFor), clearRedirectAt(pathFor), indexNow(pathFor)], afterDelete: opts.consent ? [forgetAddresses(pathFor)] : [] },
 })
 const tabs = (...t: { label: string; fields: Field[]; description?: string }[]): Field => ({ type: 'tabs', tabs: [...t, seoTab] })
 const row = (...fields: Field[]): Field => ({ type: 'row', fields })
@@ -129,6 +129,8 @@ export const BridalStories: CollectionConfig = {
   slug: 'bridal-stories',
   labels: { singular: 'Bridal story', plural: 'Bridal stories' },
   admin: { useAsTitle: 'title', group: 'Stories' },
+  // What travels with a story when something else points to it. The consent record never does.
+  defaultPopulate: { title: true, slug: true, _status: true },
   ...page((s) => `/brides/${s}`, { consent: true }),
   fields: [
     { name: 'title', type: 'text', required: true },
@@ -137,7 +139,7 @@ export const BridalStories: CollectionConfig = {
       { label: 'The story', fields: [
         { name: 'brideName', label: 'The bride’s name or initials, as she permits', type: 'text' },
         consent,
-        row({ name: 'weddingDate', type: 'date' }, { name: 'location', type: 'text' }, { name: 'venue', type: 'text' }),
+        row({ name: 'weddingDate', type: 'date', admin: { description: 'Day, month, year, with strokes: 15/08/2026. The page shows the month and the year, never the day.' } }, { name: 'location', type: 'text' }, { name: 'venue', type: 'text' }),
         { name: 'tradition', label: 'Tradition and ceremony', type: 'text' },
         media('hero', 'Hero image or film'),
         layout('The story.'),
@@ -147,7 +149,7 @@ export const BridalStories: CollectionConfig = {
       { label: 'The pieces', fields: [
         { name: 'pieces', label: 'Pieces worn', type: 'relationship', relationTo: 'pieces', hasMany: true },
         { name: 'piecesDescribed', label: 'Or describe them', type: 'array', fields: [{ name: 'name', type: 'text', required: true }, { name: 'description', type: 'textarea' }, media('image', 'Photograph')] },
-        { name: 'timeTaken', type: 'text' },
+        { name: 'timeTaken', label: 'How long it took', type: 'text' },
         { name: 'credits', type: 'array', fields: [row({ name: 'role', type: 'text', required: true }, { name: 'name', type: 'text', required: true }, { name: 'link', type: 'text' })] },
       ] },
     ),
@@ -159,6 +161,7 @@ export const CaseStudies: CollectionConfig = {
   slug: 'case-studies',
   labels: { singular: 'Custom commission', plural: 'Custom commissions' },
   admin: { useAsTitle: 'title', group: 'Stories', description: 'A commission told from brief to finished piece. Needs the client’s consent.' },
+  defaultPopulate: { title: true, slug: true, _status: true },
   ...page((s) => `/bespoke/${s}`, { consent: true }),
   fields: [
     { name: 'title', type: 'text', required: true },
@@ -166,11 +169,11 @@ export const CaseStudies: CollectionConfig = {
     tabs({ label: 'The commission', fields: [
       consent,
       { name: 'brief', label: 'The client’s brief', type: 'richText' },
-      gallery('sketches', 'Sketches'), gallery('cad', 'CAD renders from the workshop'),
-      { name: 'stoneSelection', type: 'richText' },
-      { name: 'making', label: 'Making-of, in stages', type: 'array', fields: [{ name: 'title', type: 'text', required: true }, { name: 'text', type: 'textarea' }, media('media', 'Photograph or film')] },
+      gallery('sketches', 'Sketches'), gallery('cad', 'The computer model (CAD renders)'),
+      { name: 'stoneSelection', label: 'The choice of stone', type: 'richText' },
+      { name: 'making', label: 'The making, in stages', type: 'array', fields: [{ name: 'title', type: 'text', required: true }, { name: 'text', type: 'textarea' }, media('media', 'Photograph or film')] },
       gallery('finished', 'The finished piece'),
-      row({ name: 'timeTaken', type: 'text' }, { name: 'clientQuote', type: 'textarea' }),
+      row({ name: 'timeTaken', label: 'How long it took', type: 'text' }, { name: 'clientQuote', label: 'The client’s words', type: 'textarea' }),
       layout(),
     ] }),
     ...featured,
@@ -279,7 +282,7 @@ export const Testimonials = list('testimonials', 'Testimonial or press mention',
 export const Redirects: CollectionConfig = {
   slug: 'redirects',
   admin: { useAsTitle: 'from', group: 'Settings', defaultColumns: ['from', 'to', 'gone', 'note'], description: 'Old addresses that should lead somewhere new. Each must reach its page in one step.' },
-  access: { read: () => true, create: isEditorOrOwner, update: isEditorOrOwner, delete: isEditorOrOwner },
+  access: { read: isStaff, create: isEditorOrOwner, update: isEditorOrOwner, delete: isEditorOrOwner },
   hooks: {
     beforeChange: [
       async ({ data, req, originalDoc, context }) => {

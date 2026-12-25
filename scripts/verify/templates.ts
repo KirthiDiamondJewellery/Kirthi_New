@@ -5,26 +5,29 @@ import pixelmatch from 'pixelmatch'
 import { PNG } from 'pngjs'
 import sharp from 'sharp'
 import { check, until } from './lib'
+import { reading } from './reading'
 import { lighthouseBudgets, WIDTHS } from './site'
 
 const BASELINES = 'tests/visual'
 
 /** A large, detailed test photograph, so image sizes and load times are measured on something realistic. */
-async function testPhoto(hue: number) {
-  const w = 2400, h = 3000
+async function testPhoto(hue: number, w = 2400, h = 3000) {
   const noise = await sharp({ create: { width: w, height: h, channels: 3, background: '#808080', noise: { type: 'gaussian', mean: 128, sigma: 28 } } }).blur(1.2).png().toBuffer()
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><defs><radialGradient id="g" cx="50%" cy="42%" r="60%"><stop offset="0" stop-color="hsl(${hue},25%,78%)"/><stop offset="1" stop-color="hsl(${hue},30%,16%)"/></radialGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><circle cx="${w / 2}" cy="${h * 0.42}" r="${w * 0.2}" fill="none" stroke="#f4f1e8" stroke-width="26"/><path d="M${w * 0.4} ${h * 0.56} L${w / 2} ${h * 0.7} L${w * 0.6} ${h * 0.56} Z" fill="#fff" opacity="0.9"/></svg>`
   return sharp(noise).composite([{ input: Buffer.from(svg), blend: 'overlay' }, { input: Buffer.from(svg), blend: 'soft-light' }]).jpeg({ quality: 90 }).toBuffer()
 }
 
-/** Pictures below the fold load lazily. Walk the page so every one is asked for, wait until each has arrived, and return to the top:
+/** Pictures below the fold load lazily. Walk the page so every one is asked for, wait until each has arrived and can be drawn, and return to the top:
  *  a screenshot then shows the same thing on every run, not whichever pictures happened to be in time. */
-async function settle(page: Page) {
-  await page.evaluate(async () => {
+async function settle(page: Page, patience = 4000) {
+  await page.evaluate(async (patience) => {
     for (let y = 0; y < document.documentElement.scrollHeight; y += innerHeight) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)) }
-    await Promise.all([...document.images].map((i) => (i.complete ? null : new Promise((r) => { i.onload = i.onerror = r; setTimeout(r, 4000) }))))
+    // A picture inside the closed menu is never asked for, so there is nothing to wait for.
+    const shown = [...document.images].filter((i) => i.getClientRects().length)
+    await Promise.all(shown.map((i) => (i.complete ? null : new Promise((r) => { i.onload = i.onerror = r; setTimeout(r, patience) }))))
+    await Promise.all(shown.map((i) => { i.decoding = 'sync'; return Promise.race([i.decode().catch(() => null), new Promise((r) => setTimeout(r, patience))]) }))
     scrollTo(0, 0)
-  })
+  }, patience)
   await page.waitForTimeout(250)
 }
 
@@ -42,15 +45,15 @@ function compare(name: string, shot: Buffer, fail: (m: string) => void, note: (m
 }
 
 async function shared(page: Page, path: string, width: number, fail: (m: string) => void) {
+  const { cut } = await reading(page)
+  if (cut.length) fail(`${path} @${width}: words are cut off: ${cut.slice(0, 3).join('; ')}`)
   const info = await page.evaluate(() => ({
-    hscroll: document.documentElement.scrollWidth > innerWidth + 1,
     h1: document.querySelectorAll('h1').length,
     small: [...document.querySelectorAll('main a, main button, main input:not([type=hidden]):not([type=range]), .dock a, header a')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.height < 44 && !e.closest('p:not(.actions), .richtext, li p') }).map((e) => `${(e.textContent ?? '').trim().slice(0, 24)} (${Math.round(e.getBoundingClientRect().height)}px)`),
     junk: (document.querySelector('main') as HTMLElement).innerText.match(/\bundefined\b|\bnull\b|\[object Object\]|NaN/)?.[0] ?? null,
     emptyHeads: [...document.querySelectorAll('main h1, main h2, main h3')].filter((h) => !(h.textContent ?? '').trim()).length,
     emptySections: [...document.querySelectorAll('main section')].filter((s) => (s as HTMLElement).innerText.trim().length === 0 && !s.querySelector('img, video')).length,
   }))
-  if (info.hscroll) fail(`${path} @${width}: the page scrolls sideways`)
   if (info.h1 !== 1) fail(`${path} @${width}: ${info.h1} h1 elements`)
   if (width < 1024 && info.small.length) fail(`${path} @${width}: touch targets under 44px: ${info.small.slice(0, 4).join(', ')}`)
   if (info.junk) fail(`${path} @${width}: the page prints “${info.junk}”`)
@@ -58,32 +61,44 @@ async function shared(page: Page, path: string, width: number, fail: (m: string)
   if (info.emptySections) fail(`${path} @${width}: ${info.emptySections} empty section(s) left on the page`)
 }
 
+const rich = (...paras: string[]) => ({ root: { type: 'root', format: '', indent: 0, version: 1, direction: 'ltr', children: paras.map((text) => ({ type: 'paragraph', format: '', indent: 0, version: 1, direction: 'ltr', children: [{ type: 'text', text, format: 0, detail: 0, mode: 'normal', style: '', version: 1 }] })) } })
+/** The words of a page as a reader sees them, in order. */
+const words = (html: string) => html.slice(html.indexOf('<main'), html.indexOf('</main>')).replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/&#x27;|&rsquo;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').toLowerCase()
+
+/** Signs in, and gives what a check needs to fill the throwaway database. */
+async function workbench(base: string, admin: { email: string; password: string }) {
+  const login = (await (await fetch(base + '/api/users/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(admin) })).json()) as { token?: string }
+  const auth = { authorization: `JWT ${login.token}` }
+  const post = async (path: string, data: unknown) => (await (await fetch(base + path, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify(data) })).json()) as { doc?: { id: number }; errors?: unknown }
+  const send = async (path: string, file: { name: string; type: string; bytes: Buffer }, data: Record<string, unknown>) => {
+    const form = new FormData()
+    form.append('file', new Blob([new Uint8Array(file.bytes)], { type: file.type }), file.name)
+    form.append('_payload', JSON.stringify(data))
+    const r = (await (await fetch(base + path, { method: 'POST', headers: auth, body: form })).json()) as { doc?: { id: number } }
+    if (!r.doc) throw new Error('Test upload failed: ' + JSON.stringify(r).slice(0, 300))
+    return r.doc.id
+  }
+  const upload = async (name: string, hue: number, data: Record<string, unknown>, w?: number, h?: number) =>
+    send('/api/media', { name, type: 'image/jpeg', bytes: await testPhoto(hue, w, h) }, { provenance: 'original', source: 'Verification run', takenOn: '2026-01-01', ...data })
+  return { auth, post, send, upload }
+}
+
 /**
  * Checks each real page template against content made only for this run, in the throwaway database:
  * one entry with everything filled in, one with only what is required, and one with hostile lengths.
  */
 export async function templateChecks(base: string, admin: { email: string; password: string }) {
-  const login = (await (await fetch(base + '/api/users/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(admin) })).json()) as { token?: string }
-  const auth = { authorization: `JWT ${login.token}` }
-  const post = async (path: string, data: unknown) => (await (await fetch(base + path, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify(data) })).json()) as { doc?: { id: number }; errors?: unknown }
-  const upload = async (name: string, hue: number, data: Record<string, unknown>) => {
-    const form = new FormData()
-    form.append('file', new Blob([new Uint8Array(await testPhoto(hue))], { type: 'image/jpeg' }), name)
-    form.append('_payload', JSON.stringify({ provenance: 'original', source: 'Verification run', takenOn: '2026-01-01', ...data }))
-    const r = (await (await fetch(base + '/api/media', { method: 'POST', headers: auth, body: form })).json()) as { doc?: { id: number } }
-    if (!r.doc) throw new Error('Test upload failed: ' + JSON.stringify(r).slice(0, 300))
-    return r.doc.id
-  }
+  const { auth, post, upload } = await workbench(base, admin)
   const made: [string, number][] = []
 
   await check('template-piece', 'Piece page: full, minimal and stress entries at every width', async ({ fail, note }) => {
     const hero = await upload('piece-hero.jpg', 205, { alt: 'A diamond ring, seen from above' })
     const worn = await upload('piece-worn.jpg', 28, { alt: 'The ring on a hand', caption: 'Shown for scale' })
     const sketch = await upload('piece-sketch.jpg', 60, { alt: 'The pencil sketch for the ring' })
-    const rich = (text: string) => ({ root: { type: 'root', format: '', indent: 0, version: 1, direction: 'ltr', children: [{ type: 'paragraph', format: '', indent: 0, version: 1, direction: 'ltr', children: [{ type: 'text', text, format: 0, detail: 0, mode: 'normal', style: '', version: 1 }] }] } })
     const minimal = await post('/api/pieces', { name: 'Minimal piece', slug: 'template-minimal', _status: 'published' })
-    const media = (await (await fetch(base + `/api/media/${hero}`)).json()) as { url?: string }
-    if (!media.url) fail('A complete image is not readable by visitors')
+    const media = (await (await fetch(base + `/api/media/${hero}`, { headers: auth })).json()) as { url?: string }
+    if (!media.url || !(await fetch(new URL(media.url, base))).ok) fail('A complete photograph does not load for a visitor')
+    if ((await fetch(base + `/api/media/${hero}`)).ok) fail('A visitor can read the record of a photograph')
     const long = await post('/api/pieces', { name: 'A piece with an exceptionally long descriptive name that a real catalogue would never use but an import might produce', slug: 'template-long', reference: 'REFERENCE-NUMBER-OF-UNUSUAL-LENGTH-000000000001', shortDescription: 'Supercalifragilisticexpialidocious'.repeat(6), stones: [{ type: 'Diamond', shape: 'Round brilliant with an unusually long shape description', carat: 12.345, count: 144 }], _status: 'published' })
     const full = await post('/api/pieces', {
       name: 'Full piece', slug: 'template-full', reference: 'KD-0001', category: 'Ring', shortDescription: 'A solitaire ring made for one stone.', description: rich('The ring was drawn for the stone it holds.'), designStory: rich('Four claws, cut by hand, hold the stone above a tapered band.'),
@@ -227,7 +242,6 @@ export async function templateChecks(base: string, admin: { email: string; passw
   })
 
   await check('template-pages', 'Lists, collection, article, boutique, page and policy: full and minimal entries, paging, every width', async ({ fail, note }) => {
-    const rich = (...paras: string[]) => ({ root: { type: 'root', format: '', indent: 0, version: 1, direction: 'ltr', children: paras.map((text) => ({ type: 'paragraph', format: '', indent: 0, version: 1, direction: 'ltr', children: [{ type: 'text', text, format: 0, detail: 0, mode: 'normal', style: '', version: 1 }] })) } })
     const need = async (what: string, path: string, data: unknown) => { const r = await post(path, data); if (!r.doc) throw new Error(`Could not create ${what}: ${JSON.stringify(r).slice(0, 300)}`); made.push([path.replace('/api/', ''), r.doc.id]); return r.doc.id }
     const photo = await upload('pages-photo.jpg', 190, { alt: 'The front of a boutique', caption: 'The entrance', credit: 'Verification run' })
     const second = await upload('pages-second.jpg', 30, { alt: 'A workbench with tools' })
@@ -269,7 +283,6 @@ export async function templateChecks(base: string, admin: { email: string; passw
 
     if (!(await until(async () => (await fetch(base + '/template-heritage')).status === 200 && (await fetch(base + '/shop/page/2')).status === 200, 20000, 500))) return fail('The test pages did not appear')
     const read = async (path: string) => { const r = await fetch(base + path, { redirect: 'manual' }); return { status: r.status, html: r.status === 200 ? await r.text() : '' } }
-    const words = (html: string) => html.slice(html.indexOf('<main'), html.indexOf('</main>')).replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/&#x27;|&rsquo;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').toLowerCase()
 
     // What each page must show, and what a minimal entry must not.
     const expect: [string, string[], string[]][] = [
@@ -355,4 +368,349 @@ export async function templateChecks(base: string, admin: { email: string; passw
 
   // Pages first, then the media they showed.
   for (const [collection, id] of [...made.filter(([c]) => c !== 'media'), ...made.filter(([c]) => c === 'media')]) await fetch(base + `/api/${collection}/${id}`, { method: 'DELETE', headers: auth }).catch(() => {})
+}
+
+/**
+ * Bridal stories, commissions, and the four blocks that show the house: entries with everything filled in, with only what
+ * is required, with hostile lengths and with sixty photographs; then the client's consent, and taking a page down.
+ * "dev" is for running this function alone against a development server while working on a template. The picture
+ * comparisons and Lighthouse are left out there, because they mean nothing.
+ */
+export async function storyChecks(base: string, admin: { email: string; password: string }, { dev = false } = {}) {
+  const { auth, post, send, upload } = await workbench(base, admin)
+  const made: [string, number][] = [], id: Record<string, number> = {}
+  const need = async (collection: string, data: { slug?: string; [field: string]: unknown }) => {
+    const r = await post('/api/' + collection, data)
+    if (!r.doc) throw new Error(`Could not create ${data.slug ?? collection}: ${JSON.stringify(r).slice(0, 300)}`)
+    made.push([collection, r.doc.id]); if (data.slug) id[data.slug] = r.doc.id
+    return r.doc.id
+  }
+  const picture = async (name: string, hue: number, w: number, h: number, data = {}) => { const m = await upload(`${name}.jpg`, hue, { alt: `Test picture ${name}`, ...data }, w, h); made.push(['media', m]); return m }
+  const change = (collection: string, slug: string, data: unknown, { flags = '', who = auth } = {}) => fetch(`${base}/api/${collection}/${id[slug]}${flags}`, { method: 'PATCH', headers: { ...who, 'content-type': 'application/json' }, body: JSON.stringify(data) })
+  const read = async (path: string, headers = {}) => { const r = await fetch(base + path, { redirect: 'manual', headers }); return { status: r.status, text: await r.text() } }
+  const names = (text: string, path: string) => new RegExp(`${path}(?![\\w-])`).test(text)
+  const word = 'Supercalifragilisticexpialidocious'
+  // The consent record and the blocks hidden by the house hold words that are used nowhere else, and one wedding has a known day, so one trace of them anywhere is found.
+  const trace = (text: string) => { const i = text.search(/"consent\\?"|(consent.note|consent.paper|hidden.block|not.finished).4821|2026-02-14/i); return i < 0 ? null : text.slice(Math.max(0, i - 40), i + 120) }
+  const hiddenBlock = { blockType: 'richText', body: rich('HIDDEN-BLOCK-4821'), hidden: true }
+
+  await check('template-stories', 'Bridal stories, commissions and the house blocks: full, minimal, hostile and sixty photographs, at every width', async ({ fail, note }) => {
+    const paper = await send('/api/documents', { name: 'consent-paper-4821.png', type: 'image/png', bytes: await sharp({ create: { width: 40, height: 40, channels: 3, background: '#ffffff' } }).png().toBuffer() }, { title: 'Consent paper 4821' })
+    const consent = { confirmed: true, document: paper, notes: 'CONSENT-NOTE-4821' }
+    const hero = await picture('story-hero', 28, 2400, 3000), one = await picture('story-one', 340, 2000, 3000), two = await picture('story-two', 12, 2400, 3000), lone = await picture('story-lone', 300, 1200, 1600)
+    const wide = await picture('story-wide', 200, 3000, 2000, { caption: 'From the library' }), sketch = await picture('story-sketch', 60, 2000, 2600), still = await picture('story-still', 220, 1920, 1080)
+    const film = await send('/api/media', { name: 'story-film.webm', type: 'video/webm', bytes: fs.readFileSync('scripts/verify/film.webm') }, { alt: 'A short film of the bench', caption: 'At the bench', poster: still, provenance: 'original', source: 'Verification run', takenOn: '2026-01-01' })
+    made.push(['media', film], ['documents', paper])
+    Object.assign(id, { hero, paper })
+    const shapes = [[900, 600], [600, 900], [600, 900], [600, 800], [900, 600], [900, 500], [600, 900]]
+    const sixty: { item: number }[] = []
+    for (let i = 0; i < 60; i++) sixty.push({ item: await picture(`many-${i + 1}`, i * 6, shapes[i % 7][0], shapes[i % 7][1]) })
+    id.many = sixty[0].item
+
+    const worn = await need('pieces', { name: 'A linked ring', slug: 'template-worn', images: [{ image: sketch }], _status: 'published' })
+    const unshown = await need('pieces', { name: 'A piece in draft', slug: 'template-unshown', _status: 'draft' })
+    await need('bridal-stories', {
+      title: 'Full story', slug: 'template-story', sortOrder: 1, brideName: 'A. N.', venue: 'Family home', location: 'Thrissur', weddingDate: '2026-02-14T12:00:00.000Z', tradition: 'Nair ceremony', featured: true,
+      hero, gallery: [{ item: hero, caption: 'On the steps' }, { item: one }, { item: two, caption: 'Before the ceremony' }, { item: wide, caption: 'The chain, laid out', credit: 'Test studio' }, { item: lone }],
+      films: [{ item: film }], pieces: [worn, unshown], piecesDescribed: [{ name: 'Earrings', description: 'Made from two stones left over.\nWorn once.', image: two }, { name: 'The older chain', description: 'It belongs to the family.' }],
+      sketches: [{ item: sketch, caption: 'The third drawing' }], quote: 'She held it up to the window before she would say anything.', timeTaken: 'Eleven weeks from the first drawing',
+      credits: [{ role: 'Photographs', name: 'Test studio', link: 'https://studio.example/' }, { role: 'Film', name: 'Second studio', link: 'second-studio.example/weddings' }, { role: 'Flowers', name: 'A family friend' }, { role: 'Henna', name: 'An artist', link: 'javascript:alert(1)' }],
+      layout: [{ blockType: 'richText', body: rich('The first paragraph of the story.', 'The second paragraph.') }, hiddenBlock, { blockType: 'image', media: wide }], consent, _status: 'published',
+    })
+    await need('bridal-stories', { title: 'Told in blocks', slug: 'template-story-blocks', layout: [{ blockType: 'richText', body: rich('Words before the first picture.') }, { blockType: 'image', media: one, hidden: true }, { blockType: 'richText', body: rich('Words on a dark ground.'), tone: 'deep' }, { blockType: 'image', media: wide }, { blockType: 'bridalSelection', heading: 'Other stories', mode: 'latest', limit: 24 }], gallery: [{ item: two }, { item: lone }, { item: wide }, { item: still }, { item: wide }], consent, _status: 'published' })
+    await need('bridal-stories', { title: 'Hidden story', slug: 'template-story-hidden', sortOrder: 2, hero: wide, location: 'Calicut', weddingDate: '2025-12-20T12:00:00.000Z', seo: { noindex: true }, consent, _status: 'published' })
+    await need('bridal-stories', { title: 'Minimal story', slug: 'template-story-minimal', consent, _status: 'published' })
+    await need('bridal-stories', { title: 'Sixty pictures', slug: 'template-story-sixty', gallery: sixty, consent, _status: 'published' })
+    await need('bridal-stories', { title: 'A film of one afternoon', slug: 'template-story-film', hero: film, films: [{ item: film, caption: 'The afternoon, in two minutes' }], consent, _status: 'published' })
+    await need('bridal-stories', { title: 'Draft story', slug: 'template-story-draft', quote: 'Only for the house.', consent, _status: 'draft' })
+    await change('pieces', 'template-worn', { bridalStories: [id['template-story'], id['template-story-draft']], _status: 'published' })
+    await need('bridal-stories', {
+      title: `A story with a title far longer than anyone would choose, written at the end of a hurried evening ${word}`, slug: 'template-story-long', brideName: `A bride and every one of her family names ${word}`, venue: 'A venue with a long name', location: word.repeat(3), weddingDate: '2024-05-04T12:00:00.000Z', tradition: 'The ceremonies of three days, in the order they were held',
+      hero: one, gallery: [{ item: two, caption: word.repeat(6), credit: word.repeat(3) }, { item: lone, caption: 'Short' }, { item: wide, caption: 'A caption of many words. '.repeat(20) }], quote: `${word.repeat(3)} ${'A quotation that goes on. '.repeat(40)}`,
+      piecesDescribed: [{ name: word.repeat(2), description: `${word.repeat(3)} ${'A long description. '.repeat(40)}`, image: lone }, { name: 'A ring' }], sketches: [{ item: sketch }], timeTaken: word.repeat(4), credits: [{ role: word, name: word.repeat(2), link: `https://${'long-address.'.repeat(8)}example/` }], consent, _status: 'published',
+    })
+
+    await need('case-studies', {
+      title: 'Full commission', slug: 'template-commission', sortOrder: 1, featured: true, brief: rich('The client brought nine stones and an old photograph.'), sketches: [{ item: sketch, caption: 'The drawing she agreed to' }, { item: lone, caption: 'An early idea' }], stoneSelection: rich('Seven of the nine stones were used.'),
+      making: [{ title: 'The structure', text: 'Each link was made flat.\nThen it was curved.', media: wide }, { title: 'Polish', text: 'The inside first.' }, { title: 'The last day', media: film }], cad: [{ item: wide, caption: 'The clasp' }], finished: [{ item: hero, caption: 'The collar, finished' }],
+      timeTaken: 'Four weeks from the agreed drawing', clientQuote: 'I asked for something quiet, and it is.', layout: [{ blockType: 'richText', body: rich('It came back once, a year later.') }, hiddenBlock], consent, _status: 'published',
+    })
+    await need('case-studies', { title: 'Told only in blocks', slug: 'template-commission-blocks', brief: rich('One ring, for every day.'), layout: [{ blockType: 'richText', body: rich('Words on a coloured ground.'), tone: 'stone' }, { blockType: 'image', media: wide }], consent, _status: 'published' })
+    await need('case-studies', { title: 'Still on paper', slug: 'template-commission-drawn', sortOrder: 2, sketches: [{ item: sketch }], consent, _status: 'published' })
+    await need('case-studies', { title: 'Minimal commission', slug: 'template-commission-minimal', consent, _status: 'published' })
+    await need('case-studies', { title: 'Draft commission', slug: 'template-commission-draft', consent, _status: 'draft' })
+    await need('case-studies', {
+      title: `A commission with a title far longer than anyone would choose ${word}`, slug: 'template-commission-long', brief: rich(word.repeat(6), 'A long brief. '.repeat(60)), sketches: [{ item: wide, caption: word.repeat(4) }], stoneSelection: rich(word.repeat(5)),
+      making: [{ title: word.repeat(2), text: `${word.repeat(3)} ${'Words. '.repeat(90)}`, media: lone }, ...Array.from({ length: 11 }, (_, i) => ({ title: `Stage ${i + 2}` }))], finished: [{ item: one }], timeTaken: word.repeat(4), clientQuote: 'A long quotation. '.repeat(40), consent, _status: 'published',
+    })
+
+    await need('people', { name: 'Second Person', role: 'Polisher', credentials: word.repeat(3), sortOrder: 2 })
+    const first = await need('people', { name: 'First Person', role: 'Setter', credentials: 'Thirty years at the bench', biography: 'Sets every stone above one carat.', portrait: two, sortOrder: 1 })
+    const today = await need('timeline', { year: 'Today', title: 'Two boutiques.' })
+    await need('timeline', { year: '2006', title: 'The house is established.', text: 'The first year of the house.', media: wide })
+    const early = await need('timeline', { year: '1975', title: 'The family enters the trade.', media: film })
+    const grains = await need('techniques', { name: 'Granulation', explanation: 'Grains of gold are joined with heat alone.', photographs: [{ item: one }, { item: two }], sortOrder: 2 })
+    await need('techniques', { name: 'Hand setting', explanation: 'Each prong is cut for the one stone it holds.', photographs: [{ item: wide, caption: 'Under the loupe' }], film, sortOrder: 1 })
+    const house = (slug: string, title: string, layout: unknown[]) => need('pages', { title, slug, layout, _status: 'published' })
+    await house('template-house', 'The four blocks', [
+      { blockType: 'commissionSelection', heading: 'Commissions', mode: 'manual', commissions: [id['template-commission-drawn'], id['template-commission-draft'], id['template-commission']] },
+      { blockType: 'timeline', heading: 'Dates', mode: 'all' }, { blockType: 'people', heading: 'The people', mode: 'all' }, { blockType: 'techniques', heading: 'How it is done', mode: 'all' },
+    ])
+    await house('template-house-chosen', 'Chosen by hand', [{ blockType: 'commissionSelection', mode: 'featured' }, { blockType: 'timeline', mode: 'manual', entries: [today, early] }, { blockType: 'people', mode: 'manual', people: [first] }, { blockType: 'techniques', mode: 'manual', techniques: [grains] }])
+    await house('template-house-empty', 'Nothing chosen', [{ blockType: 'commissionSelection', heading: 'Commissions', mode: 'manual' }, { blockType: 'timeline', heading: 'Dates', mode: 'manual' }, { blockType: 'people', heading: 'The people', mode: 'manual' }, { blockType: 'techniques', heading: 'How it is done', mode: 'manual' }])
+
+    // The way back leads home until the page that lists these entries exists, and to that page from then on.
+    const back = async (path: string) => (await read(path)).text.match(/<nav class="wrap crumbs"[^>]*><a class="back mono" href="([^"]*)"/)?.[1]
+    if (!(await until(async () => (await read('/brides/template-story')).status === 200 && (await read('/bespoke/template-commission')).status === 200, 30000, 500))) return fail('The test story and commission did not appear')
+    for (const path of ['/brides/template-story', '/bespoke/template-commission']) if ((await back(path)) !== '/') fail(`${path} should lead back to the home page while the page that lists it does not exist`)
+    await house('brides', 'Kirthi Brides', [{ blockType: 'bridalSelection', heading: 'Stories', mode: 'latest', limit: 24 }])
+    await house('bespoke', 'Custom Jewellery', [{ blockType: 'commissionSelection', heading: 'Commissions', mode: 'latest', limit: 24 }])
+    if (!(await until(async () => (await back('/brides/template-story')) === '/brides' && (await back('/bespoke/template-commission')) === '/bespoke', 30000, 500))) fail('The way back does not lead to the page that lists the stories, or the commissions, once it is published')
+
+    // What each page must show, in this order from top to bottom, and what it must not show.
+    const expect: [string, string[], string[]][] = [
+      ['/brides/template-story', ['kirthi brides', 'full story', 'a. n. family home, thrissur february 2026 nair ceremony', 'on the steps', 'the first paragraph of the story', 'the second paragraph', 'from the library', 'she held it up to the window', 'photographs', 'before the ceremony', 'the chain, laid out', 'test studio', 'film', 'at the bench', 'the pieces', 'a linked ring', 'earrings', 'made from two stones left over', 'the older chain', 'it belongs to the family', 'drawings and notes', 'the third drawing', 'details', 'how long it took', 'eleven weeks from the first drawing', 'photographs', 'test studio', 'second studio', 'a family friend', 'an artist', 'next story', 'hidden story', 'calicut, 2025', 'start with a conversation', 'the ceremony, the tradition', 'request a bridal consultation'], ['a piece in draft', 'draft story']],
+      ['/brides/template-story-minimal', ['minimal story', 'next story', 'start with a conversation'], ['photographs', 'at the bench', 'the pieces', 'drawings', 'how long', 'details']],
+      ['/brides/template-story-sixty', ['sixty pictures', 'photographs', 'next story'], ['the pieces', 'drawings', 'how long', 'details']],
+      ['/brides/template-story-blocks', ['told in blocks', 'words before the first picture', 'words on a dark ground', 'from the library', 'other stories', 'full story', 'photographs', 'next story'], ['the pieces', 'drawings', 'how long', 'details']],
+      ['/brides/template-story-film', ['a film of one afternoon', 'the afternoon, in two minutes', 'next story'], ['photographs', 'the pieces', 'at the bench']],
+      ['/brides/template-story-long', ['a story with a title far longer', 'a bride and every one of her family names', 'may 2024', 'a quotation that goes on', 'photographs', 'short', 'the pieces', 'a ring', 'drawings and notes', 'details', 'how long it took', 'next story'], []],
+      ['/bespoke/template-commission', ['custom jewellery', 'full commission', 'the brief', 'nine stones and an old photograph', 'from sketch to piece', 'the drawing she agreed to', 'an early idea', 'the choice of stone', 'seven of the nine stones', 'the computer model', 'the clasp', 'the making', '1', 'the structure', 'each link was made flat', '2', 'polish', '3', 'the last day', 'the finished piece', 'the collar, finished', 'how long it took', 'four weeks from the agreed drawing', 'i asked for something quiet', 'it came back once', 'next commission', 'still on paper', 'start with a conversation', 'request a consultation'], ['draft commission']],
+      ['/bespoke/template-commission-drawn', ['still on paper', 'sketches', 'next commission'], ['from sketch to piece', 'the brief', 'the finished piece', 'the making', 'the computer model']],
+      ['/bespoke/template-commission-minimal', ['minimal commission', 'next commission', 'start with a conversation'], ['the brief', 'from sketch', 'sketches', 'the choice of stone', 'the making', 'the computer model', 'the finished piece', 'how long']],
+      ['/bespoke/template-commission-blocks', ['told only in blocks', 'the brief', 'one ring, for every day', 'words on a coloured ground', 'from the library', 'next commission'], ['sketches', 'the making', 'the finished piece']],
+      ['/bespoke/template-commission-long', ['a commission with a title far longer', 'the brief', 'from sketch to piece', 'the choice of stone', 'the making', 'stage 12', 'how long it took', 'a long quotation', 'next commission'], ['the computer model', 'the finished piece']],
+      ['/brides', ['kirthi brides', 'stories', 'full story', 'thrissur, 2026', 'hidden story'], ['draft story']],
+      ['/bespoke', ['custom jewellery', 'commissions', 'full commission', 'four weeks from the agreed drawing', 'still on paper'], ['draft commission']],
+      ['/template-house', ['the four blocks', 'commissions', 'still on paper', 'full commission', 'dates', '1975', 'the family enters the trade', '2006', 'the first year of the house', 'today', 'two boutiques', 'the people', 'first person', 'setter. thirty years at the bench', 'sets every stone', 'second person', 'polisher', 'how it is done', 'hand setting', 'each prong is cut', 'under the loupe', 'granulation', 'joined with heat alone'], ['draft commission']],
+      ['/template-house-chosen', ['chosen by hand', 'commissions', 'full commission', 'timeline', 'today', '1975', 'people', 'first person', 'craft techniques', 'granulation'], ['still on paper', '2006', 'second person', 'hand setting']],
+      ['/template-house-empty', ['nothing chosen'], ['commissions', 'dates', 'the people', 'how it is done']],
+    ]
+    const pages: Record<string, string> = {}
+    for (const [path, wants, gones] of expect) {
+      const r = await read(path)
+      if (r.status !== 200) { fail(`${path} returned ${r.status}`); continue }
+      const t = words((pages[path] = r.text))
+      let at = 0
+      for (const w of wants) { const i = t.indexOf(w, at); if (i < 0) fail(t.includes(w) ? `${path} shows “${w}” out of its place` : `${path} does not show “${w}”`); else at = i + w.length }
+      for (const g of gones) if (t.includes(g)) fail(`${path} shows “${g}”, which it should not`)
+      if (/href="javascript:/i.test(r.text)) fail(`${path} carries a link that runs a script`)
+    }
+    if (/data-block=/.test(pages['/template-house-empty'] ?? '')) fail('Blocks with nothing to show leave an empty section behind')
+    for (const [path, sections] of [['/brides/template-story-minimal', 3], ['/bespoke/template-commission-minimal', 3]] as const) { const n = (pages[path]?.match(/<section/g) ?? []).length; if (n !== sections) fail(`${path} has ${n} sections; only its title, the next one and the invitation should remain`) }
+    // The slider lays the drawing over the piece only when both have the same shape. If they do not, both are shown whole, side by side.
+    for (const [path, slider] of [['/bespoke/template-commission', true], ['/bespoke/template-commission-long', false]] as const) if (Boolean(pages[path]?.includes('class="compare"')) !== slider) fail(`${path} ${slider ? 'has no slider though the drawing and the piece have one shape' : 'has a slider though the drawing and the piece have different shapes, so one of them is cut'}`)
+    if (pages['/brides/template-story-blocks']?.includes('<a class="story" href="/brides/template-story-blocks"')) fail('A selection of stories inside a story lists that story itself')
+    for (const link of ['https://studio.example/', 'https://second-studio.example/weddings']) if (!pages['/brides/template-story']?.includes(`href="${link}"`)) fail(`The credits do not link to ${link}`)
+    for (const slug of ['/brides/template-story-draft', '/bespoke/template-commission-draft']) if ((await read(slug)).status !== 404) fail(`${slug} is a draft, and a visitor can open it`)
+    const wornPage = (await read('/shop/template-worn')).text
+    if (!wornPage.includes('href="/brides/template-story"') || wornPage.includes('template-story-draft')) fail('The piece should link to the story it was worn in, and not to a draft')
+
+    // Every story can be reached from any other by following "next", and so can every commission.
+    const nextOf = async (path: string) => (await read(path)).text.match(/<div class="next"><a[^>]* href="([^"]+)"/)?.[1]
+    for (const [start, prefix] of [['/brides/template-story', '/brides/'], ['/bespoke/template-commission', '/bespoke/']]) {
+      const seen = [start]
+      for (let p = await nextOf(start); p && !seen.includes(p); p = await nextOf(p)) seen.push(p)
+      for (const [p] of expect) if (p.startsWith(prefix) && !seen.includes(p)) fail(`${p} cannot be reached from ${start} by following “next”`)
+    }
+
+    // Search engines and assistants: what is open is listed, what is hidden is live but listed nowhere.
+    const [sitemap, llms, live] = await Promise.all(['/sitemap.xml', '/llms.txt', '/site-index'].map(async (p) => (await read(p)).text))
+    for (const [p] of expect) {
+      if (!names(live, p)) fail(`${p} is not in the list of live addresses`)
+      if (!names(sitemap, p)) fail(`${p} is not in the sitemap`)
+      if (!names(llms, p)) fail(`${p} is not in llms.txt`)
+    }
+    const hidden = '/brides/template-story-hidden'
+    if (!/<meta name="robots" content="noindex/.test((await read(hidden)).text)) fail('A story hidden from search engines does not tell them so')
+    if (names(sitemap, hidden) || names(llms, hidden)) fail('A story hidden from search engines is in the sitemap or in llms.txt')
+    if (!names(live, hidden)) fail('A story hidden from search engines is not in the list of live addresses, so visitors would not find it either')
+
+    // Structured data and sharing: from the fields, and nothing the fields do not say.
+    const data = (path: string, type: string) => [...(pages[path] ?? '').matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].flatMap((m) => JSON.parse(m[1]) as Record<string, unknown>[]).filter((j) => j['@type'] === type)
+    for (const [path, title, trail] of [['/brides/template-story', 'Full story', ['Kirthi Brides', '/brides']], ['/bespoke/template-commission', 'Full commission', ['Custom Jewellery', '/bespoke']]] as const) {
+      const [a] = data(path, 'Article') as { headline?: string; image?: string; author?: unknown; datePublished?: unknown }[], films = data(path, 'VideoObject'), [crumbs] = data(path, 'BreadcrumbList') as { itemListElement: { name: string; item: string }[] }[]
+      if (a?.headline !== title || !a.image?.includes('story-hero')) fail(`${path} has no Article with its title and its own photograph`)
+      if (a?.author || a?.datePublished) fail(`${path} claims an author or a publishing date, which it has no field for`)
+      if (a?.image) { const r = await fetch(a.image.replace(/^https?:\/\/[^/]+/, base)); if (!r.ok || /noindex/.test(r.headers.get('x-robots-tag') ?? '')) fail(`The photograph named in the data of ${path} cannot be read by a search engine (${r.status})`) }
+      if (films.length !== 1 || !/story-still/.test(String(films[0].thumbnailUrl)) || !/story-film/.test(String(films[0].contentUrl)) || !films[0].uploadDate || !films[0].name) fail(`${path} should describe its one film, with its poster frame, address, name and date; it describes ${films.length}`)
+      if (crumbs?.itemListElement.length !== 3 || crumbs.itemListElement[1].name !== trail[0] || !crumbs.itemListElement[1].item.endsWith(trail[1])) fail(`${path} does not say where it stands on the site`)
+      if (!/<meta property="og:image" content="[^"]*story-hero/.test(pages[path] ?? '')) fail(`${path} is shared with the generic image instead of its own photograph`)
+    }
+    if (!/<meta name="description" content="A\. N\., Family home, Thrissur, February 2026/.test(pages['/brides/template-story'] ?? '')) fail('The description of a story does not come from the story')
+    if (data('/brides/template-story-minimal', 'VideoObject').length || data('/brides/template-story-minimal', 'Article')[0]?.image) fail('A story with no photograph and no film claims one')
+    const persons = data('/template-house', 'Person') as { name: string; jobTitle: string }[]
+    if (!['First Person, Setter', 'Second Person, Polisher'].every((p) => persons.some((x) => `${x.name}, ${x.jobTitle}` === p))) fail('The People block does not describe each person with the role')
+    if (data('/template-house', 'VideoObject').length !== 2) fail('The film of a date and the film of a technique are not both described')
+    if (/"https?:\/\/[^"]*https?:\/\//.test(Object.values(pages).join(''))) fail('Structured data carries a doubled address')
+
+    const browser = await chromium.launch()
+    const paths = expect.map(([p]) => p)
+    for (const width of WIDTHS) {
+      const ctx = await browser.newContext({ viewport: { width, height: 800 }, hasTouch: width < 1024, isMobile: width < 768 })
+      await ctx.addInitScript('globalThis.__name = (f) => f') // the TypeScript runner wraps functions in this, also those handed to the page
+      const page = await ctx.newPage()
+      const errors: string[] = []
+      // React needs eval in development only, and the site forbids it. That one notice is not the page's.
+      page.on('console', (m) => { if ((m.type() === 'error' || /hydrat/i.test(m.text())) && !(dev && /unsafe-eval/.test(m.text()))) errors.push(m.text()) })
+      page.on('pageerror', (e) => errors.push(String(e)))
+      await page.addInitScript(() => { const w = window as unknown as { shift: number }; w.shift = 0; new PerformanceObserver((l) => { for (const e of l.getEntries() as unknown as { value: number; hadRecentInput: boolean }[]) if (!e.hadRecentInput) w.shift += e.value }).observe({ type: 'layout-shift', buffered: true }) })
+      for (const path of paths) {
+        errors.length = 0
+        await page.goto(base + path, { waitUntil: 'load' })
+        await page.waitForTimeout(300)
+        await shared(page, path, width, fail)
+        const asked = await page.evaluate(() => performance.getEntriesByType('resource').filter((r) => r.name.includes('/_next/image')).length)
+        if (path.endsWith('sixty') && asked > 25) fail(`${path} @${width}: ${asked} pictures are fetched before anyone scrolls`)
+        await settle(page, 20000) // a slow machine needs a while to make sixty pictures
+        const p = await page.evaluate(() => {
+          const out: string[] = [], box = (e: Element) => e.getBoundingClientRect(), all = [...document.querySelectorAll<HTMLImageElement>('main img')]
+          const photos = [...document.querySelectorAll<HTMLImageElement>('.photos figure > .media > img')]
+          for (const i of photos) {
+            const { width: w, height: h } = box(i), frame = box(i.parentElement!), ratio = Number(i.getAttribute('width')) / Number(i.getAttribute('height'))
+            if (!ratio) out.push('a photograph has no width and height, so the page can shift as it loads')
+            else if (Math.abs(w / h / ratio - 1) > 0.02) out.push(`a photograph is cropped or stretched: ${Math.round(w)} by ${Math.round(h)}, though its shape is ${ratio.toFixed(2)}`)
+            if (Math.abs(frame.width - w) > 1 || Math.abs(frame.height - h) > 1) out.push(`a photograph of ${Math.round(w)} by ${Math.round(h)} stands in a frame of ${Math.round(frame.width)} by ${Math.round(frame.height)}, so it is cut or leaves an empty strip`)
+            if (!i.alt) out.push('a photograph has no alt text')
+          }
+          for (const pair of document.querySelectorAll('.photos .pair')) {
+            const [a, b] = [...pair.querySelectorAll('.media')].map(box)
+            // On a narrow screen two wide ones stand one under the other, each across the page.
+            if (innerWidth < 900 && pair.matches('.wide')) { if (b.top < a.bottom || Math.abs(a.width - b.width) > 1) out.push('two landscape photographs are squeezed side by side on a narrow screen') }
+            else if (Math.abs(a.height - b.height) > 2 || a.top !== b.top) out.push('two photographs side by side do not line up')
+          }
+          const parts = [...document.querySelectorAll('main article section')].filter((e) => box(e).height > 1)
+          parts.forEach((e, i) => { const after = [...(parts[i + 1]?.children ?? [])].filter((c) => !c.matches('.vh')); if (/tone-/.test(e.className) && after.length && Math.min(...after.map((c) => box(c).top)) - box(e).bottom < 40) out.push('the part after a coloured band stands right under its edge') })
+          for (const w of document.querySelectorAll('.photos .wide')) { const s = w.closest('.photos')!, c = getComputedStyle(s); if (box(w).width < s.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) - 2) out.push('a landscape photograph does not go across the page') }
+          for (const a of document.querySelectorAll('.photos .alone .media')) if (box(a).height > 702) out.push(`an upright photograph on its own is ${Math.round(box(a).height)}px high`)
+          return { out: [...new Set(out)], photos: photos.length, unseen: all.filter((i) => !i.naturalWidth).length, first: all.findIndex((i) => i.loading !== 'lazy'), eager: all.filter((i) => i.loading !== 'lazy' || i.getAttribute('fetchpriority') === 'high').length, shift: (window as unknown as { shift: number }).shift }
+        })
+        if (errors.length) fail(`${path} @${width}: ${errors.slice(0, 2).join(' | ')}`)
+        for (const m of p.out) fail(`${path} @${width}: ${m}`)
+        if (p.unseen) fail(`${path} @${width}: ${p.unseen} picture(s) did not load`)
+        if (p.shift > 0.02) fail(`${path} @${width}: the page moved while it loaded (${p.shift.toFixed(3)})`)
+        if (/^\/(brides|bespoke)\/template-(story|commission)(-long|-sixty|-drawn|-blocks)?$/.test(path) && (p.eager !== 1 || p.first !== 0)) fail(`${path} @${width}: ${p.eager} pictures are loaded with priority; it should be the first one alone`)
+        if (path.endsWith('sixty') && p.photos !== 60) fail(`${path} @${width}: ${p.photos} of 60 photographs are shown`)
+        const shot = { '/brides/template-story': 'template-story', '/bespoke/template-commission': 'template-commission', ...(width === 390 ? { '/template-house': 'template-house-blocks' } : {}) }[path]
+        if (!dev && shot && (width === 390 || width === 1440)) compare(`${shot}-${width}`, await page.screenshot({ fullPage: true, animations: 'disabled' }), fail, note)
+      }
+
+      if (width === 390 || width === 1440) {
+        const viewer = () => page.evaluate(() => { const v = document.getElementById('viewer') as HTMLDialogElement; return v.open ? (v.querySelector('.viewer-caption')?.textContent ?? '') : null })
+        await page.goto(base + '/brides/template-story', { waitUntil: 'load' })
+        await page.waitForTimeout(500)
+        // By tap, and then by keyboard alone: a photograph opens in the viewer with its own caption, and closing it returns to the photograph.
+        await page.locator('.photos [data-zoom]').first().click(); await page.waitForTimeout(400)
+        if ((await viewer()) !== 'On the steps') fail(`@${width}: the main photograph did not open in the viewer with its caption`)
+        await page.keyboard.press('Escape'); await page.waitForTimeout(500)
+        await page.locator('.photos [data-zoom]').first().focus()
+        await page.keyboard.press('Tab')
+        const reached = await page.evaluate(() => { const e = document.activeElement as HTMLElement; const s = getComputedStyle(e); return { zoom: e.matches('[data-zoom]'), ring: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0 } })
+        if (!reached.zoom) fail(`@${width}: the next photograph cannot be reached with the Tab key`)
+        else if (!reached.ring) fail(`@${width}: a photograph reached with the Tab key does not show that it is selected`)
+        await page.keyboard.press('Enter'); await page.waitForTimeout(400)
+        if ((await viewer()) === null) fail(`@${width}: Enter does not open the photograph`)
+        await page.keyboard.press('Escape'); await page.waitForTimeout(500)
+        if ((await viewer()) !== null) fail(`@${width}: Escape does not close the viewer`)
+        if (!(await page.evaluate(() => document.activeElement?.matches('.photos [data-zoom], [data-block] [data-zoom]')))) fail(`@${width}: closing the viewer does not return to the photograph`)
+        await page.locator('main [data-open="enquire"]').click(); await page.waitForTimeout(600)
+        if (!((await page.locator('#enquire [data-context-out]').textContent()) ?? '').includes('Bridal consultation')) fail(`@${width}: the request from a story does not say it is about a bridal consultation`)
+
+        await page.goto(base + '/bespoke/template-commission', { waitUntil: 'load' })
+        await page.waitForTimeout(500)
+        const split = () => page.locator('.compare').evaluate((c) => getComputedStyle(c).getPropertyValue('--split'))
+        const start = await split()
+        await page.locator('.compare input').focus()
+        for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowLeft')
+        if ((await split()) === start) fail(`@${width}: the arrow keys do not move the slider between the sketch and the piece`)
+      }
+      await ctx.close()
+    }
+
+    for (const width of [390, 1440]) {
+      const page = await (await browser.newContext({ viewport: { width, height: 800 } })).newPage()
+      for (const path of paths) {
+        await page.goto(base + path, { waitUntil: dev ? 'load' : 'networkidle' })
+        const res = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze()
+        for (const v of res.violations) fail(`${path} @${width}: ${v.id} (${v.impact}): ${v.help}. ${v.nodes.slice(0, 2).map((x) => x.target.join(' ')).join('; ')}`)
+      }
+    }
+    // Without JavaScript everything is there to read and to see, and a film can still be played.
+    const plain = await (await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 800 } })).newPage()
+    for (const [path, wants] of expect) {
+      await plain.goto(base + path)
+      const t = (await plain.locator('main').innerText()).toLowerCase().replace(/\s+/g, ' ')
+      for (const w of wants) if (!t.includes(w)) fail(`Without JavaScript ${path} does not show “${w}”`)
+    }
+    for (const [path, what, count] of [['/brides/template-story', '.photos img', 6], ['/brides/template-story-sixty', '.photos img', 60], ['/brides/template-story', 'video[controls][poster]', 1], ['/brides/template-story-film', 'video', 1], ['/bespoke/template-commission', '.compare img', 2]] as const) { await plain.goto(base + path); const n = await plain.locator(what).count(); if (n !== count) fail(`Without JavaScript ${path} has ${n} of ${count} ${what}`) }
+    await browser.close()
+
+    if (!dev) await lighthouseBudgets(base, ['/brides/template-story', '/brides/template-story-sixty', '/bespoke/template-commission'], fail, note)
+    note(`${paths.length} pages at ${WIDTHS.join(', ')} px: the order of the parts, what a minimal entry leaves out, whole photographs laid out in rows, air around coloured bands, sixty of them on one page, nothing moving while they load, one picture with priority, also when it stands in a block; the viewer and the slider by touch and by keyboard; “next” from every story; sitemap, llms.txt and structured data; axe; no-JavaScript read${dev ? '. Picture comparisons and Lighthouse left out on a development server.' : '; Lighthouse; visual baselines.'}`)
+  })
+
+  await check('consent', 'Consent: no trace of the consent record, of a hidden block or of the day of a wedding reaches a visitor', async ({ fail, note }) => {
+    const types = ['bridal-stories', 'case-studies']
+    const asked = [
+      ...['template-story', 'template-story-hidden', 'template-story-minimal'].map((s) => '/brides/' + s), '/bespoke/template-commission', '/brides', '/bespoke', '/template-house', '/shop/template-worn', '/', '/llms.txt', '/sitemap.xml', '/site-index', '/journal/feed.xml',
+      ...types.flatMap((t) => ['', '?depth=5', '?draft=true&depth=2', '?select[consent]=true&depth=2', '?select[consent][notes]=true', '/versions?depth=2', '/versions?select[version]=true'].map((q) => `/api/${t}${q}`)), `/api/bridal-stories/${id['template-story']}?depth=3`, `/api/case-studies/${id['template-commission']}?depth=3`,
+      '/api/pieces?depth=4', '/api/pieces?depth=4&populate[bridal-stories][consent]=true', '/api/pages?depth=5', '/api/pages?depth=5&populate[bridal-stories][consent]=true&populate[case-studies][consent]=true', '/api/documents', '/api/documents?depth=2', '/api/media?limit=300&depth=2', '/api/redirects', '/api/audit-log', '/api/documents/file/consent-paper-4821.png',
+    ]
+    for (const path of asked) {
+      const r = await read(encodeURI(path)), found = trace(r.text)
+      if (found) fail(`${path} gives away what is not for visitors: ${found}`)
+      if (r.status >= 500) fail(`${path} returned ${r.status}`)
+      // The pages are made from the database directly. Nobody outside the house needs the API, so it answers nobody outside the house.
+      if (path.startsWith('/api/') ? r.status < 400 : r.status !== 200) fail(path.startsWith('/api/') ? `${path} is answered for a visitor (${r.status})` : `${path} returned ${r.status}, so this page was not looked at`)
+    }
+    // Nor can it be guessed at: asking for entries by what the record says is refused, whether the guess is right or wrong.
+    const guesses = types.flatMap((t) => ['where[consent.notes][like]=CONSENT', 'where[consent.confirmed][equals]=true', 'where[consent.document.title][like]=Consent', 'sort=consent.notes'].map((q) => `/api/${t}?${q}`)).concat('/api/pieces?where[bridalStories.consent.notes][like]=CONSENT')
+    for (const path of guesses) { const r = await read(encodeURI(path)); if (r.status === 200) fail(`${path} is answered, so what the record says can be guessed`) }
+    // Staff see a draft in preview, on the page as it will be. The record is not part of that page either.
+    const enter = await fetch(base + '/preview?path=/brides/template-story-draft', { headers: auth, redirect: 'manual' })
+    const draft = await read('/brides/template-story-draft', { cookie: enter.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ') })
+    if (draft.status !== 200 || !draft.text.includes('Only for the house.')) fail(`Staff cannot preview a draft story (${draft.status})`)
+    if (trace(draft.text)) fail(`The preview of a story carries its consent record: ${trace(draft.text)}`)
+    note(`${asked.length} pages, lists and API requests, ${guesses.length} attempts to guess, and the preview: the tick, the document, the notes, the hidden blocks and the day appear in none, and the API answers no visitor.`)
+  })
+
+  await check('taking-down', 'Taking down a story and a commission: gone within seconds from everywhere', async ({ fail, note }) => {
+    const person = { email: 'contributor@stories.invalid', password: 'verify-stories-C1' }
+    await need('users', { ...person, role: 'contributor' })
+    const contributor = (await workbench(base, person)).auth
+    const places = ['/brides', '/bespoke', '/template-house', '/template-house-chosen', '/shop/template-worn', '/brides/template-story-blocks', '/bespoke/template-commission-blocks', '/sitemap.xml', '/llms.txt', '/site-index']
+    for (const [collection, slug, path] of [['bridal-stories', 'template-story', '/brides/template-story'], ['case-studies', 'template-commission', '/bespoke/template-commission']]) {
+      const left = async () => { const on = await Promise.all(places.map(async (p) => (names((await read(p)).text, path) ? p : null))); return [...((await read(path)).status === 404 ? [] : [path]), ...on.filter((p): p is string => Boolean(p))] }
+      const before = await left()
+      if (before.length < 6) fail(`${path} should be shown in more places before it is taken down; it is only at ${before.join(', ')}`)
+      // Somebody has begun to change it, and the admin has saved that by itself. The page stays as it is, and it can still be taken down at once.
+      const waiting = await change(collection, slug, { title: 'NOT-FINISHED-4821', _status: 'draft' }, { flags: '?draft=true&autosave=true' })
+      if (!waiting.ok) fail(`A draft of a change to ${path} cannot be saved (${waiting.status})`)
+      if (trace((await read(path)).text)) fail(`${path} shows a change that is only a draft`)
+      const byContributor = await change(collection, slug, { _status: 'draft' }, { who: contributor })
+      if (byContributor.ok || (await read(path)).status !== 200) fail(`A contributor can take ${path} down (${byContributor.status})`)
+      for (const [what, file] of [['photograph', `media/${id.hero}`], ['signed consent', `documents/${id.paper}`]]) { const r = await fetch(`${base}/api/${file}`, { method: 'DELETE', headers: auth }); if (r.ok) fail(`The ${what} of ${path} can be deleted while the page is on the site and a change is waiting`) }
+      const t0 = Date.now()
+      const r = await change(collection, slug, { _status: 'draft' })
+      if (!r.ok) { fail(`${path} could not be taken down (${r.status})`); continue }
+      const gone = await until(async () => !(await left()).length, 15000, 500)
+      if (!gone) fail(`${path} was taken down, and 15 seconds later it is still at ${(await left()).join(', ')}`)
+      else note(`${path} was gone from its own address and ${before.length - 1} other places ${((Date.now() - t0) / 1000).toFixed(1)}s after it was taken down.`)
+    }
+    // A new address leaves one redirect behind, for these two as for every other page.
+    for (const [collection, slug] of [['bridal-stories', 'template-story-minimal'], ['case-studies', 'template-commission-minimal']]) if (!(await change(collection, slug, { slug: slug + '-renamed', _status: 'published' })).ok) fail(`${slug} could not be renamed`)
+    for (const path of ['/brides/template-story-minimal', '/bespoke/template-commission-minimal']) if (!(await until(async () => { const r = await fetch(base + path, { redirect: 'manual' }); return r.status === 301 && r.headers.get('location')?.endsWith(path + '-renamed') }, 45000, 1500))) fail(`The old address ${path} does not redirect to the new one`)
+    // Once a renamed entry is down, nobody is told any more what it was called: its old address leads nowhere and stands in no list.
+    for (const [collection, slug] of [['bridal-stories', 'template-story-minimal'], ['case-studies', 'template-commission-minimal']]) await change(collection, slug, { _status: 'draft' })
+    for (const path of ['/brides/template-story-minimal', '/bespoke/template-commission-minimal']) if (!(await until(async () => (await read(path)).status === 404 && !(await read('/site-index')).text.includes(path), 45000, 1500))) fail(`The old address ${path} is still answered or listed after the entry was taken down`)
+    // A deleted photograph is gone with the smaller copies the site made of it.
+    const file = new URL(((await (await fetch(`${base}/api/media/${id.many}`, { headers: auth })).json()) as { url: string }).url, base).pathname, copy = `/_next/image?url=${encodeURIComponent(file)}&w=640&q=75`
+    if ((await read(copy)).status !== 200) fail(`The photograph ${file} is not served to visitors before it is deleted`)
+    for (const path of [`bridal-stories/${id['template-story-sixty']}`, `media/${id.many}`]) { const r = await fetch(`${base}/api/${path}`, { method: 'DELETE', headers: auth }); if (!r.ok) fail(`${path} could not be deleted (${r.status})`) }
+    if (!(await until(async () => (await read(file)).status !== 200 && (await read(copy)).status !== 200, 15000, 500))) fail(`${file} was deleted, and visitors still get it or a smaller copy of it`)
+  })
+
+  // What shows a thing goes before the thing itself: pages, then entries, then the film, the pictures and the paper.
+  const order = ['pages', 'bridal-stories', 'case-studies', 'pieces', 'people', 'timeline', 'techniques', 'media', 'documents']
+  for (const [collection, n] of made.reverse().sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]))) await fetch(`${base}/api/${collection}/${n}`, { method: 'DELETE', headers: auth }).catch(() => {})
 }

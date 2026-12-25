@@ -1,5 +1,5 @@
 import type { Field, GlobalConfig } from 'payload'
-import { anyone, isEditorOrOwner, isOwner, isStaff } from '@/access'
+import { isEditorOrOwner, isOwner, isStaff } from '@/access'
 import { layout } from '@/blocks'
 import { media, seoTab } from '@/fields'
 import { globalPublishRules } from '@/hooks/publishRules'
@@ -8,7 +8,7 @@ import { ratesFrom22 } from '@/lib/goldRate'
 
 const row = (...fields: Field[]): Field => ({ type: 'row', fields })
 const link = (extra: Field[] = []): Field[] => [row({ name: 'label', type: 'text', required: true }, { name: 'link', type: 'text', required: true }), ...extra]
-const editable = { read: anyone, update: isEditorOrOwner }
+const editable = { read: isStaff, update: isEditorOrOwner }
 
 /** The parts of the necklace on the home page. Each opens one part of the house. */
 export const NECKLACE_PARTS = [
@@ -49,7 +49,7 @@ export const Navigation: GlobalConfig = {
 }
 
 export const SiteSettings: GlobalConfig = {
-  slug: 'site-settings', label: 'Site settings', admin: { group: 'Settings' }, access: { read: anyone, update: isOwner }, hooks: { beforeChange: [globalPublishRules] },
+  slug: 'site-settings', label: 'Site settings', admin: { group: 'Settings' }, access: { read: isStaff, update: isOwner }, hooks: { beforeChange: [globalPublishRules] },
   fields: [{ type: 'tabs', tabs: [
     { label: 'The house', fields: [
       row({ name: 'name', type: 'text', required: true, defaultValue: 'Kirthi Diamond Jewellery' }, { name: 'shortName', type: 'text', defaultValue: 'Kirthi' }),
@@ -90,7 +90,7 @@ export const Announcements: GlobalConfig = {
 }
 
 export const BannedVocabulary: GlobalConfig = {
-  slug: 'banned-vocabulary', label: 'Banned vocabulary', admin: { group: 'Settings', description: 'Words the house never uses. Anything containing one cannot be published.' }, access: { read: anyone, update: isOwner },
+  slug: 'banned-vocabulary', label: 'Banned vocabulary', admin: { group: 'Settings', description: 'Words the house never uses. Anything containing one cannot be published.' }, access: { read: isStaff, update: isOwner },
   fields: [{ name: 'terms', type: 'array', defaultValue: DEFAULT_BANNED.map((term) => ({ term })), fields: [row({ name: 'term', type: 'text', required: true }, { name: 'useInstead', type: 'text' })] }],
 }
 
@@ -110,7 +110,7 @@ export const Verification: GlobalConfig = {
  */
 export const GoldRate: GlobalConfig = {
   slug: 'gold-rate', label: 'Gold rate', admin: { group: 'The Boutique', description: 'Every piece is priced from this rate. It is read from keralagold.com during the day. If a reading looks wrong, prices hold at the last good rate until you confirm.' },
-  access: { read: anyone, update: isEditorOrOwner },
+  access: { read: isStaff, update: isEditorOrOwner },
   fields: [
     row({ name: 'rate22', label: '22kt, per gram (Rs)', type: 'number', min: 0 }, { name: 'rate18', label: '18kt, per gram (Rs)', type: 'number', min: 0, admin: { description: 'Worked out from the 22kt rate by purity (750 parts in 1000 against 916). Type a figure to use your own.' } }, { name: 'rate24', label: '24kt, per gram (Rs)', type: 'number', min: 0 }),
     row({ name: 'rateDate', label: 'Rate for', type: 'date' }, { name: 'session', type: 'text', admin: { readOnly: true } }, { name: 'readAt', label: 'Last read', type: 'date', admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } } }),

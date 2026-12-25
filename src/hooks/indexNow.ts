@@ -1,4 +1,5 @@
 import type { CollectionAfterChangeHook } from 'payload'
+import { wasLive } from '@/lib/live'
 
 /**
  * Tells IndexNow the moment a page is published or changed, so Bing (and the assistants that read
@@ -6,10 +7,13 @@ import type { CollectionAfterChangeHook } from 'payload'
  */
 export const indexNow =
   (pathFor: (slug: string) => string): CollectionAfterChangeHook =>
-  async ({ doc, req }) => {
+  async ({ doc, collection, req }) => {
     const key = process.env.INDEXNOW_KEY
     const site = (process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/$/, '')
     if (!key || !site.startsWith('https://') || process.env.VERCEL_ENV === 'preview' || doc._status !== 'published' || !doc.slug) return doc
+    // A page hidden from search engines is not announced, except when it is being hidden: they must come back once to see that.
+    const before = wasLive(req, collection.slug, doc.id) as { seo?: { noindex?: boolean | null } } | null
+    if (doc.seo?.noindex && (!before || before.seo?.noindex)) return doc
     const send = () =>
       fetch('https://api.indexnow.org/indexnow', {
         method: 'POST', headers: { 'content-type': 'application/json; charset=utf-8' }, signal: AbortSignal.timeout(4000),

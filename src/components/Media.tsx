@@ -7,6 +7,11 @@ const SITE = (process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/$/, '')
 
 export const asMedia = (m: unknown): MediaDoc | null => (m && typeof m === 'object' && 'url' in m ? (m as MediaDoc) : null)
 export const isFilm = (m: MediaDoc | null) => Boolean(m?.mimeType?.startsWith('video/'))
+/** What a photograph shows, or the poster frame of a film: for a list, a sharing image, or anywhere nothing should play. */
+export const stillOf = (m: unknown): MediaDoc | null => { const x = asMedia(m); return isFilm(x) ? asMedia(x!.poster) : x }
+export const firstStill = (items: { item?: unknown }[] | null | undefined) => (items ?? []).map((i) => stillOf(i.item)).find((m) => m?.url) ?? null
+/** The proportions of a photograph. A film has those of its poster frame, which is a real frame of it. */
+export const shapeOf = (m: unknown): Size | null => stillOf(m) ?? (isFilm(asMedia(m)) ? { width: 16, height: 9 } : null)
 
 /** The image service makes each width on first request, in AVIF or WebP as the browser prefers, and keeps it. */
 const sized = (url: string, w: number) => `/_next/image?url=${encodeURIComponent(SITE && url.startsWith(SITE + '/') ? url.slice(SITE.length) : url)}&w=${w}&q=75`
@@ -16,17 +21,21 @@ const srcset = (m: MediaDoc) => WIDTHS.filter((w, i) => i === 0 || !m.width || w
  * One photograph or film from the media library. Photographs are served in AVIF and WebP at the width the
  * screen needs, over a blurred placeholder, with their real proportions so nothing shifts as they load.
  * Film never plays with sound by itself. If there is no media, nothing is rendered at all.
+ * "plain" leaves the placeholder out: browsers fetch every one of them at once, which a page of sixty photographs cannot afford.
  */
-export function Media({ media, sizes = '(min-width: 900px) 50vw, 100vw', priority, ratio, natural, loop, className = '', zoom }: {
-  media: unknown; sizes?: string; priority?: boolean; ratio?: string; natural?: boolean; loop?: boolean; className?: string; zoom?: boolean
+export function Media({ media, sizes = '(min-width: 900px) 50vw, 100vw', priority, ratio, natural, loop, className = '', zoom, caption, plain }: {
+  media: unknown; sizes?: string; priority?: boolean; ratio?: string; natural?: boolean; loop?: boolean; className?: string; zoom?: boolean; caption?: string | null; plain?: boolean
 }) {
   const m = asMedia(media)
   if (!m?.url) return null
-  const blur = ((m.sizes ?? {}) as Record<string, Size>).blur?.url
-  const style = { ...(ratio ? { ['--ratio' as string]: ratio } : m.width && m.height ? { ['--ratio' as string]: `${m.width} / ${m.height}` } : {}), ...(blur ? { backgroundImage: `url(${blur})` } : {}) }
-  const cls = `media${natural ? ' natural' : ''}${className ? ' ' + className : ''}`
+  const blur = plain ? null : ((m.sizes ?? {}) as Record<string, Size>).blur?.url
+  const shape = shapeOf(m)
+  const style = { ...(ratio ? { ['--ratio' as string]: ratio } : shape?.width && shape.height ? { ['--ratio' as string]: `${shape.width} / ${shape.height}` } : {}), ...(blur ? { backgroundImage: `url(${blur})` } : {}) }
+  const cls = `media${natural && !isFilm(m) ? ' natural' : ''}${className ? ' ' + className : ''}`
   if (isFilm(m)) {
-    const poster = asMedia(m.poster)?.url ?? undefined
+    const still = stillOf(m)?.url
+    const poster = still ? sized(still, 1200) : undefined
+    if (priority && poster) preload(poster, { as: 'image', fetchPriority: 'high' })
     return (
       <span className={cls} style={style}>
         {loop
@@ -38,7 +47,7 @@ export function Media({ media, sizes = '(min-width: 900px) 50vw, 100vw', priorit
   // The first picture on a page is announced in the page head, so the browser fetches it before anything else it finds.
   if (priority) preload(sized(m.url, 1200), { as: 'image', imageSrcSet: srcset(m), imageSizes: sizes, fetchPriority: 'high' })
   return (
-    <span className={cls} style={style} {...(zoom ? { 'data-zoom': sized(m.url, 1920), 'data-caption': m.caption ?? m.alt ?? '', tabIndex: 0, role: 'button', 'aria-label': `Enlarge: ${m.alt ?? 'photograph'}` } : {})}>
+    <span className={cls} style={style} {...(zoom ? { 'data-zoom': sized(m.url, 1920), 'data-caption': caption ?? m.caption ?? m.alt ?? '', tabIndex: 0, role: 'button', 'aria-label': `Enlarge: ${m.alt ?? 'photograph'}` } : {})}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={sized(m.url, 1200)} srcSet={srcset(m)} sizes={sizes} alt={m.alt ?? ''} width={m.width ?? undefined} height={m.height ?? undefined} loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : undefined} decoding="async"
         style={m.focalX != null && m.focalY != null ? { objectPosition: `${m.focalX}% ${m.focalY}%` } : undefined} />
@@ -46,16 +55,22 @@ export function Media({ media, sizes = '(min-width: 900px) 50vw, 100vw', priorit
   )
 }
 
-/** A photograph or film with its caption and credit, when it has them. */
-export function Figure({ media, caption, credit, ...rest }: Parameters<typeof Media>[0] & { caption?: string | null; credit?: string | null }) {
+type Credited = { media: unknown; caption?: string | null; credit?: string | null }
+
+/** The words beneath a picture: those given where it is used, or else those kept with it in the library. */
+export function Caption({ media, caption, credit }: Credited) {
   const m = asMedia(media)
-  if (!m?.url) return null
-  const cap = caption ?? m.caption
-  const by = credit ?? m.credit
+  const cap = caption ?? m?.caption, by = credit ?? m?.credit
+  return cap || by ? <figcaption>{cap ? <span>{cap}</span> : null}{by ? <span>{by}</span> : null}</figcaption> : null
+}
+
+/** A photograph or film with its caption and credit, when it has them. */
+export function Figure({ media, caption, credit, ...rest }: Parameters<typeof Media>[0] & Credited) {
+  if (!asMedia(media)?.url) return null
   return (
     <figure className="fig">
-      <Media media={m} {...rest} />
-      {cap || by ? <figcaption>{cap ? <span>{cap}</span> : null}{by ? <span className="mono">{by}</span> : null}</figcaption> : null}
+      <Media media={media} caption={caption} {...rest} />
+      <Caption media={media} caption={caption} credit={credit} />
     </figure>
   )
 }

@@ -3,6 +3,8 @@ import { APIError } from 'payload'
 import { roleOf } from '@/access'
 import { DEFAULT_BANNED, scanDocument } from '@/lib/bannedVocabulary'
 import { collectUploads } from '@/lib/collectUploads'
+import { savesDraft } from '@/lib/draftSave'
+import { readLive } from '@/lib/live'
 import { provenanceProblems } from '@/lib/mediaRules'
 
 async function bannedList(req: PayloadRequest): Promise<string[]> {
@@ -42,8 +44,9 @@ export async function checkPublishable(req: PayloadRequest, fields: Field[], dat
 export const publishRules =
   (opts: { consent?: boolean; always?: boolean } = {}): CollectionBeforeChangeHook =>
   async ({ data, req, collection, originalDoc }) => {
+    const live = originalDoc?.id && collection.versions?.drafts ? await readLive(req, collection.slug, originalDoc.id) : null
     // A contributor writes drafts. Anything already on the site is changed, or taken down, by an editor or the owner.
-    if (roleOf(req) === 'contributor' && originalDoc?._status === 'published' && req.query?.draft !== 'true' && !req.context?.internal)
+    if (roleOf(req) === 'contributor' && live && !savesDraft(req, data._status) && !req.context?.internal)
       throw new APIError('This is published. Contributors can save a draft of a change; an editor or the owner publishes or unpublishes it.', 403, undefined, true)
     if (opts.always || data._status === 'published') await checkPublishable(req, collection.fields, { ...(originalDoc ?? {}), ...data }, opts)
     return data

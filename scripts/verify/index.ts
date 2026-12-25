@@ -13,7 +13,7 @@ import { adminJourneys } from './admin'
 import { check, results, run, startServer, tail } from './lib'
 import { writeReport } from './report'
 import { siteChecks } from './site'
-import { templateChecks } from './templates'
+import { storyChecks, templateChecks } from './templates'
 
 const args = process.argv.slice(2)
 const flag = (name: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined }
@@ -74,10 +74,11 @@ async function main() {
     await siteChecks(base, remote ?? local, { admin: remote ? undefined : admin, buildDir: remote ? undefined : '.next' })
 
     if (!remote) await templateChecks(base, admin)
+    if (!remote) await storyChecks(base, admin)
     if (!remote) await adminJourneys(base, admin, 'verify-report/screens')
 
     for (const [id, title, why] of [
-      ['visual', 'Visual regression: baselines for the templates still to be built', 'Piece, lists, collection, article, boutique and page have baselines. The home page, bridal stories and commissions get theirs as each is built.'],
+      ['visual', 'Visual regression: baselines for the templates still to be built', 'Piece, lists, collection, article, boutique, page, bridal story, commission and the blocks that show the house have baselines. The home page gets its own when it is built.'],
       ['legacy-urls', 'Every address in the old sitemap and the legacy redirect map resolves in one hop', 'The redirect map is loaded with the content in Phase 5. Until then most old addresses have no page to go to.'],
       ['sharing-photo', 'Sharing images carry a real photograph', 'Until the owner uploads a default sharing photograph, the sharing image shows the logo and name on the brand ground.'],
       ['media-rules', 'Every published image and film has alt text and complete provenance', 'There is no media yet. The rule is enforced at publish and covered by the integration tests.'],

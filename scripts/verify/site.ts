@@ -6,6 +6,7 @@ import { chromium, webkit, type Browser, type BrowserType } from '@playwright/te
 import { AI_AGENTS } from '../../src/lib/aiAgents'
 import { DEFAULT_BANNED, findBanned } from '../../src/lib/bannedVocabulary'
 import { check, sleep, until } from './lib'
+import { reading } from './reading'
 
 export const WIDTHS = [360, 390, 414, 768, 1024, 1440]
 const JS_BUDGET = 170 * 1024
@@ -215,7 +216,8 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
   })
 
   await check('structured-data', 'Structured data: valid, and the same facts on every page', async ({ fail, note }) => {
-    const need: Record<string, string[]> = { Organization: ['name', 'url'], WebSite: ['name', 'url'], BreadcrumbList: ['itemListElement'], Product: ['name', 'url'], BlogPosting: ['headline', 'datePublished', 'author'], JewelryStore: ['name', 'address', 'telephone'], FAQPage: ['mainEntity'] }
+    const need: Record<string, string[]> = { Organization: ['name', 'url'], WebSite: ['name', 'url'], BreadcrumbList: ['itemListElement'], Product: ['name', 'url'], BlogPosting: ['headline', 'datePublished', 'author'], JewelryStore: ['name', 'address', 'telephone'], FAQPage: ['mainEntity'],
+      CollectionPage: ['name', 'mainEntity'], Article: ['headline', 'publisher'], VideoObject: ['name', 'thumbnailUrl', 'uploadDate'], Person: ['name'] }
     const orgs = new Set<string>(); let n = 0
     for (const p of pages.values()) for (const raw of p.jsonld) {
       const j = raw as Record<string, unknown>; n++
@@ -244,7 +246,9 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       for (const re of [/lorem ipsum/i, /\bTODO\b/, /\bplaceholder\b/i, /\bcoming soon\b/i, /\bsample (piece|product)\b/i, /!/]) {
         const m = t.match(re); if (m) fail(`${p.path} contains “${m[0]}”${m[0] === '!' ? ' (the house does not use exclamation marks)' : ''}`)
       }
-      for (const m of p.html.matchAll(/(?:src|href)="(https?:\/\/[^"]+)"/g)) {
+      // The words of a page may link anywhere: a photographer in the credits, a source under an article. Everything the page loads, and its header and footer, stays on the list.
+      const main = p.html.slice(p.html.indexOf('<main'), p.html.indexOf('</main>'))
+      for (const m of p.html.replace(main, () => main.replace(/<a\s[^>]*>/g, '')).matchAll(/(?:src|href)="(https?:\/\/[^"]+)"/g)) {
         const u = m[1]
         if (!u.startsWith(site) && !u.startsWith(base) && !/^https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\//.test(u) && !/^https:\/\/(wa\.me|www\.google\.com\/maps|maps\.app\.goo\.gl)\//.test(u)) fail(`${p.path} loads or links ${u}, which is not on the allowlist`)
       }
@@ -312,13 +316,13 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
           await page.waitForTimeout(350)
           n++
           const info = await page.evaluate(() => ({
-            hscroll: document.documentElement.scrollWidth > innerWidth + 1,
             h1: document.querySelectorAll('h1').length,
             small: [...document.querySelectorAll('a, button, summary, input, select, textarea')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.height < 44 && !e.closest('p, .lede') }).map((e) => `${(e.textContent ?? '').trim().slice(0, 24)} (${Math.round(e.getBoundingClientRect().height)}px)`),
           }))
           const real = errors.filter((e) => !(path === '/no-such-page-here' && /404/.test(e)))
           if (real.length) fail(`${path} @${width}: ${real.slice(0, 2).join(' | ')}`)
-          if (info.hscroll) fail(`${path} @${width}: the page scrolls sideways`)
+          const { cut } = await reading(page)
+          if (cut.length) fail(`${path} @${width}: words are cut off: ${cut.slice(0, 3).join('; ')}`)
           if (info.h1 !== 1) fail(`${path} @${width}: ${info.h1} h1 elements`)
           if (width < 1024 && info.small.length) fail(`${path} @${width}: touch targets under 44px: ${info.small.slice(0, 4).join(', ')}`)
         }

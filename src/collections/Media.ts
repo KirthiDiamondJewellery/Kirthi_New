@@ -1,9 +1,15 @@
 import type { CollectionConfig } from 'payload'
 import { APIError } from 'payload'
-import { isEditorOrOwner, isStaff, ownerField, readyOrStaff, roleOf, staffField } from '@/access'
+import { fileOrStaff, isEditorOrOwner, isStaff, ownerField, papersFor, roleOf, staffField } from '@/access'
+import { forgetCopies } from '@/hooks/pictureCopies'
 import { DEFAULT_BANNED, scanDocument } from '@/lib/bannedVocabulary'
 import { provenanceProblems } from '@/lib/mediaRules'
-import { mediaUsage } from '@/lib/mediaUsage'
+import { mediaUsage, paperUsage, type Usage } from '@/lib/mediaUsage'
+
+/** What somebody reads who tries to delete a file that an entry still needs. */
+const refuseWhileUsed = (used: Usage[]) => {
+  if (used.length) throw new APIError(`This is in use and cannot be deleted. Remove it first from: ${used.slice(0, 8).map((u) => `${u.title} (${u.area})`).join(', ')}${used.length > 8 ? ` and ${used.length - 8} more` : ''}.`, 400, { used }, true)
+}
 
 const isAi = (_: unknown, s: { provenance?: string }) => s?.provenance === 'ai-extended'
 const isOriginal = (_: unknown, s: { provenance?: string }) => s?.provenance === 'original'
@@ -15,7 +21,7 @@ export const Media: CollectionConfig = {
     useAsTitle: 'filename', group: 'Library', defaultColumns: ['filename', 'alt', 'provenance', 'readyToPublish', 'updatedAt'],
     description: 'Real photographs and film of Kirthi’s work, people and premises. An item can appear on the site once it has alt text and complete provenance.',
   },
-  access: { read: readyOrStaff, create: isStaff, update: isStaff, delete: isEditorOrOwner },
+  access: { read: fileOrStaff, create: isStaff, update: isStaff, delete: isEditorOrOwner },
   endpoints: [
     {
       // Where an item appears, for the media library's usage view.
@@ -64,10 +70,10 @@ export const Media: CollectionConfig = {
       async ({ id, req }) => {
         const derived = await req.payload.count({ collection: 'media', where: { sourceOriginal: { equals: id } }, req, overrideAccess: true })
         if (derived.totalDocs > 0) throw new APIError('This original has items made from it. Delete those first, or keep the original.', 400, undefined, true)
-        const used = await mediaUsage(req.payload, id)
-        if (used.length) throw new APIError(`This is in use and cannot be deleted. Remove it first from: ${used.slice(0, 8).map((u) => `${u.title} (${u.area})`).join(', ')}${used.length > 8 ? ` and ${used.length - 8} more` : ''}.`, 400, { used }, true)
+        refuseWhileUsed(await mediaUsage(req.payload, id))
       },
     ],
+    afterDelete: [forgetCopies],
   },
   fields: [
     { name: 'alt', label: 'Alt text', type: 'text', admin: { description: 'Say what the picture shows, for someone who cannot see it. Required before it can appear on the site.' } },
@@ -99,12 +105,24 @@ export const Media: CollectionConfig = {
   ],
 }
 
-/** Certificates, consent forms and other files. Never public: staff only. */
+/** Certificates, consent forms and other files. Never public. */
 export const Documents: CollectionConfig = {
   slug: 'documents',
   labels: { singular: 'Document', plural: 'Documents' },
-  admin: { useAsTitle: 'filename', group: 'Library', description: 'Consent forms and certificate files. Not visible to the public unless placed on a page.' },
-  access: { read: isStaff, create: isStaff, update: isStaff, delete: isEditorOrOwner },
-  upload: { mimeTypes: ['application/pdf', 'image/jpeg', 'image/png'] },
-  fields: [{ name: 'title', type: 'text' }, { name: 'kind', type: 'select', options: ['Consent', 'Certificate', 'Other'] }],
+  admin: { useAsTitle: 'filename', group: 'Library', defaultColumns: ['filename', 'title', 'kind', 'createdAt'], description: 'Consent forms and certificate files. Visitors never see them. Contributors see and add certificates only.' },
+  access: { read: papersFor, create: isStaff, update: papersFor, delete: isEditorOrOwner },
+  hooks: {
+    beforeValidate: [({ data, req }) => {
+      if (roleOf(req) === 'contributor' && data?.kind !== 'Certificate') throw new APIError('Contributors can add certificates: choose “Certificate” as the kind. Consent forms are added by an editor or the owner.', 403, undefined, true)
+      return data
+    }],
+    // A story stays on the site only as long as the house can show the signed consent for it.
+    beforeDelete: [async ({ id, req }) => refuseWhileUsed(await paperUsage(req.payload, id))],
+  },
+  upload: {
+    mimeTypes: ['application/pdf', 'image/jpeg', 'image/png'],
+    // Nothing on the way to the reader, and no browser on a shared computer, may keep a copy.
+    modifyResponseHeaders: ({ headers }) => { headers.set('Cache-Control', 'private, no-store'); return headers },
+  },
+  fields: [{ name: 'title', type: 'text' }, { name: 'kind', type: 'select', options: ['Consent', 'Certificate', 'Other'], admin: { description: 'Say what it is. A consent form stays between the owner and the editors.' } }],
 }

@@ -12,7 +12,7 @@ const fields: Field[] = [
 ]
 
 describe('collectUploads', () => {
-  it('finds media in every kind of field, as ids or populated documents, without duplicates', () => {
+  it('finds media in every kind of field, as ids or populated documents, without duplicates, and papers when asked for papers', () => {
     const data = {
       hero: 1, file: 99,
       gallery: [{ image: { id: 2 } }, { image: 1 }, { image: null }],
@@ -22,6 +22,7 @@ describe('collectUploads', () => {
       body: { root: { children: [{ type: 'upload', relationTo: 'media', value: 7 }, { type: 'upload', relationTo: 'documents', value: 98 }, { children: [{ type: 'upload', relationTo: 'media', value: { id: 8 } }] }] } },
     }
     expect(collectUploads(fields, data)).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
+    expect(collectUploads(fields, data, 'documents')).toEqual([99, 98])
   })
   it('returns nothing for an empty document', () => expect(collectUploads(fields, {})).toEqual([]))
 })

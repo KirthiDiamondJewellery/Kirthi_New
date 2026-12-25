@@ -12,6 +12,8 @@ export const gallery = (name: string, label: string, description?: string): Fiel
 })
 
 const ROOT = ['pages', 'policies', 'boutiques'] as const
+/** What an entry is called in the address the site makes for it, where that is not the name of its list. */
+const KIND: Record<string, string> = { 'bridal-stories': 'story', 'case-studies': 'commission', policies: 'policy' }
 
 /**
  * The address of a document. Made from its title when left empty; given a short code when the title has no
@@ -22,15 +24,16 @@ const ROOT = ['pages', 'policies', 'boutiques'] as const
 export const slug = (from = 'title', opts: { root?: boolean } = {}): Field[] => [
   {
     name: 'slug', type: 'text', index: true, unique: true, required: true,
-    admin: { position: 'sidebar', description: opts.root ? 'The page address, for example heritage or pages/policies. Made from the title if left empty. If you change it after publishing, the old address redirects to the new one.' : 'The last part of the page address. Made from the title if left empty. If you change it after publishing, the old address redirects to the new one.' },
+    admin: { position: 'sidebar', description: opts.root ? 'The page address, for example heritage or pages/policies. Made from the title if left empty. If you change it after publishing, the old address redirects to the new one.' : 'The last part of the page address. Made from the title if left empty. For a title in Malayalam, type a short one in Latin letters. If you change it after publishing, the old address redirects to the new one.' },
     hooks: {
       beforeValidate: [
         async ({ value, data, req, originalDoc, collection }) => {
           const typed = String(value || '')
           const tidy = opts.root ? rootSlug : (s: string) => slugify(s)
-          const base = tidy(typed) || tidy(String(data?.[from] || '')) || `${(collection?.slug ?? 'item').replace(/s$/, '')}-${Date.now().toString(36)}`
+          const base = tidy(typed) || tidy(String(data?.[from] || '')) || `${KIND[collection?.slug ?? ''] ?? (collection?.slug ?? 'item').replace(/s$/, '')}-${Date.now().toString(36)}`
           if (!req?.payload || !collection) return base
-          if (opts.root) { const problem = reservedProblem(base); if (problem) throw new APIError(problem, 400, undefined, true) }
+          // Asked only of a new address: a page that has had such an address for years can still be saved and taken down.
+          if (opts.root && base !== originalDoc?.slug) { const problem = reservedProblem(base); if (problem) throw new APIError(problem, 400, undefined, true) }
           if (!opts.root && ['pieces', 'journal'].includes(collection.slug) && LIST_RESERVED.includes(base)) throw new APIError(`The address “${base}” is used by the site itself. Choose another.`, 400, undefined, true)
           const taken = async (candidate: string) => {
             for (const c of opts.root ? ROOT : [collection.slug as 'pieces'])
@@ -78,3 +81,13 @@ export const consent: Field = {
 }
 
 export const lastReviewed: Field = { name: 'lastReviewed', type: 'date', admin: { position: 'sidebar', description: 'Shown publicly. Update it whenever the wording is checked.' } }
+
+/**
+ * Days are typed and shown as 15/08/2026 everywhere in the admin. Left to itself it puts the month first, and
+ * 04/05/2026 is kept as the fifth of April. Dates with a time of day spell the month out and stay as they are.
+ */
+export const dayFirst = (fields: Field[]): Field[] => fields.map((f): Field => {
+  if (f.type === 'date') return f.admin?.date ? f : { ...f, admin: { ...f.admin, date: { displayFormat: 'dd/MM/yyyy' } } }
+  if (f.type === 'tabs') return { ...f, tabs: f.tabs.map((t) => ({ ...t, fields: dayFirst(t.fields) })) }
+  return 'fields' in f ? ({ ...f, fields: dayFirst(f.fields) } as Field) : f
+})

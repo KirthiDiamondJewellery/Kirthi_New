@@ -10,6 +10,7 @@ import { fileURLToPath } from 'url'
 import * as content from './collections/content'
 import { Documents, Media } from './collections/Media'
 import { Users } from './collections/Users'
+import { dayFirst } from './fields'
 import { Announcements, BannedVocabulary, Facts, GoldRate, Home, Navigation, SiteSettings, Verification } from './globals'
 import { auditChange, auditDelete, auditGlobal } from './hooks/audit'
 import { revalidateGlobal, revalidateOnChange, revalidateOnDelete } from './hooks/revalidate'
@@ -20,13 +21,14 @@ const site = (process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/$/, '')
 /** Every collection and global is audited, and every published change refreshes the public pages. */
 const withHouseRules = (c: CollectionConfig): CollectionConfig => ({
   ...c,
+  fields: dayFirst(c.fields),
   hooks: {
     ...c.hooks,
     afterChange: [...(c.hooks?.afterChange ?? []), auditChange, ...(['audit-log', 'enquiries', 'users'].includes(c.slug) ? [] : [revalidateOnChange])],
     afterDelete: [...(c.hooks?.afterDelete ?? []), auditDelete, revalidateOnDelete],
   },
 })
-const withGlobalRules = (g: GlobalConfig): GlobalConfig => ({ ...g, hooks: { ...g.hooks, afterChange: [...(g.hooks?.afterChange ?? []), auditGlobal, revalidateGlobal] } })
+const withGlobalRules = (g: GlobalConfig): GlobalConfig => ({ ...g, fields: dayFirst(g.fields), hooks: { ...g.hooks, afterChange: [...(g.hooks?.afterChange ?? []), auditGlobal, revalidateGlobal] } })
 
 export default buildConfig({
   admin: {
@@ -40,11 +42,11 @@ export default buildConfig({
     livePreview: {
       url: ({ data, collectionConfig, globalConfig }) => {
         const slug = String((data as { slug?: string })?.slug ?? '')
-        const prefix: Record<string, string> = { pieces: '/shop/', journal: '/journal/', pages: '/', policies: '/', boutiques: '/' }
+        const prefix: Record<string, string> = { pieces: '/shop/', journal: '/journal/', 'bridal-stories': '/brides/', 'case-studies': '/bespoke/', pages: '/', policies: '/', boutiques: '/' }
         const target = globalConfig?.slug === 'home' ? '/' : collectionConfig && prefix[collectionConfig.slug] && slug ? prefix[collectionConfig.slug] + slug : '/'
         return `${site}/preview?path=${encodeURIComponent(target)}`
       },
-      collections: ['pieces', 'journal', 'pages', 'policies', 'boutiques'],
+      collections: ['pieces', 'journal', 'bridal-stories', 'case-studies', 'pages', 'policies', 'boutiques'],
       breakpoints: [{ name: 'phone', label: 'Phone', width: 390, height: 844 }, { name: 'tablet', label: 'Tablet', width: 820, height: 1180 }, { name: 'desktop', label: 'Desktop', width: 1440, height: 900 }],
     },
     meta: { titleSuffix: ' · Kirthi admin', icons: [{ rel: 'icon', type: 'image/png', url: '/icon.png' }, { rel: 'apple-touch-icon', url: '/apple-icon.png' }] },

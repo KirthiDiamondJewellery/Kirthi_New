@@ -14,3 +14,20 @@ export function safeCanonical(site: string, value?: string | null): string | nul
 // eslint-disable-next-line no-control-regex
 export const oneLine = (s?: string | null) => (s ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim()
 export const clip = (s: string, max: number) => (s.length > max ? s.slice(0, max - 1).trimEnd() + '…' : s)
+/** The first words of a longer text, on one line and cut after a whole word. */
+export function gist(s: string, max = 160): string {
+  const line = oneLine(s)
+  if (line.length <= max) return line
+  const cut = line.slice(0, max)
+  return (cut.includes(' ') ? cut.slice(0, cut.lastIndexOf(' ')) : cut.slice(0, max - 1)).replace(/[\s,;:.]+$/, '') + '…'
+}
+
+/** A web address typed by hand, made complete. Anything else gives nothing, so a name is then shown without a link. */
+export function webAddress(value?: string | null): string | null {
+  const v = (value ?? '').trim()
+  const url = /^https?:\/\//i.test(v) ? v : /^[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(v) ? `https://${v}` : ''
+  return URL.canParse(url) ? url : null
+}
+
+/** Malayalam on an English page is marked as such: a screen reader then reads it as Malayalam, and its lines get the height the letters need. */
+export const langOf = (s?: string | null) => (/[\u0d00-\u0d7f]/.test(s ?? '') ? 'ml' : undefined)
