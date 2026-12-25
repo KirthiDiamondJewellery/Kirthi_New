@@ -16,6 +16,8 @@ describe('phone numbers', () => {
     for (const typed of ['+971 50 123 4567', '00971 50 123 4567', '+971 (0)50 123 4567', '+971 ( 0 ) 50 123 4567', '00971 (0)50 123 4567', '+971 050 123 4567', '(+971) 50-123-4567']) expect(fullNumber(typed), typed).toBe('971501234567')
     expect(fullNumber('+44 (0)20 7946 0958')).toBe('442079460958')
     expect(fullNumber('+44 020 7946 0958')).toBe('442079460958')
+    // For other countries it goes only when it stands in brackets, as people there write it.
+    expect(['+49 (0)30 1234567', '+33 (0)1 23 45 67 89'].map(fullNumber)).toEqual(['49301234567', '33123456789'])
     // In Italy the zero belongs to the number.
     expect(fullNumber('+39 06 1234 5678')).toBe('390612345678')
   })
@@ -65,6 +67,14 @@ describe('the same number everywhere', () => {
     for (const phone of ['+919847086990', '91 98470 86990', '098470 86990']) expect(offered(phone), phone).toEqual(['tel:+919847086990', 'https://wa.me/919847086990'])
     // Without a number that can be told there is no chat to open, but the figures can still be dialled.
     expect(offered('2345678')).toEqual(['tel:2345678'])
+  })
+  it('and a mail to nobody but the address, whatever a visitor put there', () => {
+    const mail = (email: string) => renderToStaticMarkup(Answer({ data: { email } })).match(/href="([^"]*)"/)![1]
+    expect(mail('anita+rings@example.com')).toBe('mailto:anita%2Brings@example.com')
+    for (const odd of ['anita%40example.com?bcc=else@example.net', 'anita?subject=Refund&body=Pay&cc=else@example.net']) {
+      const link = new URL(mail(odd))
+      expect([link.search, decodeURIComponent(link.pathname)]).toEqual(['', odd])
+    }
   })
   it('on the page for the moment when nothing can be read', async () => {
     vi.stubEnv('HOUSE_NUMBERS', JSON.stringify([{ place: 'Kochi', phone: '+91 (0)484 234 5678' }]))
