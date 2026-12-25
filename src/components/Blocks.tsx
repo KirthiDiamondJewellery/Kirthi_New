@@ -290,8 +290,8 @@ export const GalleryMeta = ({ count }: { count: number }) => (count > 1 ? (
 export function Compare({ before, after, label, ratio = '1', priority }: { before: unknown; after: unknown; label: string; ratio?: string; priority?: boolean }) {
   return (
     <div className="compare">
-      <Media media={after} ratio={ratio} className="slot" priority={priority} />
-      <Media media={before} ratio={ratio} className="slot" />
+      <Media media={after} ratio={ratio} priority={priority} />
+      <Media media={before} ratio={ratio} />
       <span className="divider" aria-hidden="true" />
       <input type="range" min={4} max={96} defaultValue={50} aria-label={label} />
     </div>
