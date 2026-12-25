@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { decideRate, readKeralaGold, ratesFrom22 } from '@/lib/goldRate'
-import { priceOf } from '@/lib/pricing'
+import { priceOf, priceToday } from '@/lib/pricing'
 
 const page = fs.readFileSync('tests/fixtures/keralagold-table.html', 'utf8')
 const month = fs.readFileSync('tests/fixtures/keralagold-table-month.html', 'utf8')
@@ -60,8 +60,27 @@ describe('the price of a piece', () => {
     expect(priceOf({}, rates, 3)).toBeNull()
     expect(priceOf({ goldWeight: 4, goldPurity: '18kt' }, null, 3)).toBeNull()
   })
-  it('says when a purchase needs the buyer’s PAN or ID', () => {
-    expect(priceOf({ diamondValue: 250000 }, rates, 3)!.needsId).toBe(true)
-    expect(priceOf({ diamondValue: 150000 }, rates, 3)!.needsId).toBe(false)
+})
+
+describe('what stands beneath the figures of a piece in the admin', () => {
+  const now = new Date('2026-12-26T06:00:00Z'), rate = { rate22: 11615, rate18: 9510, rate24: 12680, rateDate: '2026-12-26T00:00:00.000Z' }
+  const says = (piece: Parameters<typeof priceToday>[0], r: Parameters<typeof priceToday>[1] = rate, facts = {}) => { const { shown, says } = priceToday(piece, r, facts, now); return [shown, ...says] }
+  const ring = { goldWeight: 10, goldPurity: '22kt', labour: 5000 }
+  it('is the price of the page, with the day of the rate and the tax the house has set', () => {
+    expect(says(ring)).toEqual([124785, 'Gold rate for 26 December.'])
+    expect(says(ring, rate, { gstPercent: 0 })[0]).toBe(121150)
+  })
+  it('names the limit the house has set for a PAN, for a fixed price as well', () => {
+    expect(says(ring, rate, { idThreshold: 100000 })).toContain('Above ₹1,00,000: the buyer’s PAN or another ID is taken at purchase.')
+    expect(says({ price: 250000 })).toEqual([250000, 'A fixed price is set, so the site shows ₹2,50,000.', 'Above ₹2,00,000: the buyer’s PAN or another ID is taken at purchase.'])
+    expect(says({ ...ring, price: 99000 })).toEqual([99000, 'A fixed price is set, so the site shows ₹99,000 and the figures above are for your reference.'])
+  })
+  it('says why there is no price, and says nothing of a rate it has not heard of yet', () => {
+    expect(says({ goldPurity: '18kt' })).toEqual([null, 'Enter a gold weight, or a value for stones or labour, to see the price.'])
+    expect(says({ goldWeight: 4 })).toEqual([null, 'Choose the purity of the gold to see the price.'])
+    expect(says(ring, null)).toEqual([null])
+    expect(says(ring, {})[1]).toMatch(/^No gold rate has been read yet/)
+    expect(says(ring, { ...rate, rateDate: '2026-12-20T00:00:00.000Z' })[1]).toMatch(/^The last gold rate is too old/)
+    expect(says({ ...ring, availability: 'sold' })).toContain('The piece is sold, so its page shows no price.')
   })
 })

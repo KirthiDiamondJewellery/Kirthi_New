@@ -96,7 +96,7 @@ The website works the price out from what you enter in the tab **Price**:
 
 1. The **gold weight to charge**, in grams, and the **gold purity**.
 2. The **diamonds**, the **coloured stones** and the **labour**, in rupees, without GST.
-3. The box **Price today** adds the gold at today's rate and the GST, and shows every line as visitors will see it. Read it before you publish: whatever you leave empty counts as nothing, so a stone you forgot makes the price too low.
+3. The box **Price today** adds the gold at today's rate and the GST, and shows every line as visitors will see it. Read it before you publish: whatever you leave empty counts as nothing, so a stone you forgot makes the price too low. When there is no price, it says why.
 
 Visitors see the total, its parts, and the day of the gold rate. From then on the price follows the gold rate by itself.
 
