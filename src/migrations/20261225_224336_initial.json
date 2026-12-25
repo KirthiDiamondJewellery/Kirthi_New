@@ -3790,6 +3790,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "prepared": {
+          "name": "prepared",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp(3) with time zone",
@@ -4724,6 +4730,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "version_prepared": {
+          "name": "version_prepared",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "version_updated_at": {
           "name": "version_updated_at",
           "type": "timestamp(3) with time zone",
@@ -5370,6 +5382,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "prepared": {
+          "name": "prepared",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp(3) with time zone",
@@ -5528,6 +5546,12 @@
         },
         "version_saved_from": {
           "name": "version_saved_from",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version_prepared": {
+          "name": "version_prepared",
           "type": "varchar",
           "primaryKey": false,
           "notNull": false
@@ -10231,6 +10255,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "prepared": {
+          "name": "prepared",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp(3) with time zone",
@@ -10555,6 +10585,12 @@
         },
         "version_saved_from": {
           "name": "version_saved_from",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version_prepared": {
+          "name": "version_prepared",
           "type": "varchar",
           "primaryKey": false,
           "notNull": false
@@ -10957,6 +10993,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "prepared": {
+          "name": "prepared",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp(3) with time zone",
@@ -11189,6 +11231,12 @@
         },
         "version_saved_from": {
           "name": "version_saved_from",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version_prepared": {
+          "name": "version_prepared",
           "type": "varchar",
           "primaryKey": false,
           "notNull": false
@@ -12196,9 +12244,21 @@
           "primaryKey": false,
           "notNull": false
         },
+        "introduction": {
+          "name": "introduction",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "enquiry_email": {
           "name": "enquiry_email",
           "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sort_order": {
+          "name": "sort_order",
+          "type": "numeric",
           "primaryKey": false,
           "notNull": false
         },
@@ -12246,6 +12306,12 @@
         },
         "saved_from": {
           "name": "saved_from",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "prepared": {
+          "name": "prepared",
           "type": "varchar",
           "primaryKey": false,
           "notNull": false
@@ -13387,9 +13453,21 @@
           "primaryKey": false,
           "notNull": false
         },
+        "version_introduction": {
+          "name": "version_introduction",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "version_enquiry_email": {
           "name": "version_enquiry_email",
           "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version_sort_order": {
+          "name": "version_sort_order",
+          "type": "numeric",
           "primaryKey": false,
           "notNull": false
         },
@@ -13437,6 +13515,12 @@
         },
         "version_saved_from": {
           "name": "version_saved_from",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version_prepared": {
+          "name": "version_prepared",
           "type": "varchar",
           "primaryKey": false,
           "notNull": false
@@ -14089,6 +14173,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "prepared": {
+          "name": "prepared",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp(3) with time zone",
@@ -14349,6 +14439,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "prepared": {
+          "name": "prepared",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp(3) with time zone",
@@ -14533,6 +14629,12 @@
         "withheld": {
           "name": "withheld",
           "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "original_expires": {
+          "name": "original_expires",
+          "type": "timestamp(3) with time zone",
           "primaryKey": false,
           "notNull": false
         },
@@ -15337,6 +15439,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "phone_typed": {
+          "name": "phone_typed",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "doubt": {
           "name": "doubt",
           "type": "varchar",
@@ -15824,6 +15932,12 @@
           "notNull": true,
           "default": "'contributor'"
         },
+        "strangers_locked_until": {
+          "name": "strangers_locked_until",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp(3) with time zone",
@@ -16198,6 +16312,119 @@
         },
         "problems_created_at_idx": {
           "name": "problems_created_at_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.leftovers": {
+      "name": "leftovers",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "path": {
+          "name": "path",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "library": {
+          "name": "library",
+          "type": "enum_leftovers_library",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tries": {
+          "name": "tries",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "leftovers_path_idx": {
+          "name": "leftovers_path_idx",
+          "columns": [
+            {
+              "expression": "path",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "leftovers_tries_idx": {
+          "name": "leftovers_tries_idx",
+          "columns": [
+            {
+              "expression": "tries",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "leftovers_updated_at_idx": {
+          "name": "leftovers_updated_at_idx",
+          "columns": [
+            {
+              "expression": "updated_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "leftovers_created_at_idx": {
+          "name": "leftovers_created_at_idx",
           "columns": [
             {
               "expression": "created_at",
@@ -16858,6 +17085,12 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": false
+        },
+        "leftovers_id": {
+          "name": "leftovers_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -17220,6 +17453,21 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "payload_locked_documents_rels_leftovers_id_idx": {
+          "name": "payload_locked_documents_rels_leftovers_id_idx",
+          "columns": [
+            {
+              "expression": "leftovers_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -17502,6 +17750,19 @@
           "tableTo": "problems",
           "columnsFrom": [
             "problems_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "payload_locked_documents_rels_leftovers_fk": {
+          "name": "payload_locked_documents_rels_leftovers_fk",
+          "tableFrom": "payload_locked_documents_rels",
+          "tableTo": "leftovers",
+          "columnsFrom": [
+            "leftovers_id"
           ],
           "columnsTo": [
             "id"
@@ -19182,6 +19443,18 @@
           "notNull": false,
           "default": "'info@kirthidiamonds.com'"
         },
+        "complaints_name": {
+          "name": "complaints_name",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "complaints_contact": {
+          "name": "complaints_contact",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "default_title": {
           "name": "default_title",
           "type": "varchar",
@@ -19861,6 +20134,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "target": {
+          "name": "target",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "passed": {
           "name": "passed",
           "type": "numeric",
@@ -19879,8 +20158,38 @@
           "primaryKey": false,
           "notNull": false
         },
+        "unfinished": {
+          "name": "unfinished",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "found": {
+          "name": "found",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "report_url": {
           "name": "report_url",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mail_to": {
+          "name": "mail_to",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "every_night": {
+          "name": "every_night",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "told": {
+          "name": "told",
           "type": "varchar",
           "primaryKey": false,
           "notNull": false
@@ -20215,7 +20524,8 @@
         "failed",
         "many",
         "doubtful",
-        "off"
+        "off",
+        "given-up"
       ]
     },
     "public.enum_users_role": {
@@ -20227,12 +20537,21 @@
         "contributor"
       ]
     },
+    "public.enum_leftovers_library": {
+      "name": "enum_leftovers_library",
+      "schema": "public",
+      "values": [
+        "documents",
+        "media"
+      ]
+    },
     "public.enum_payload_jobs_log_task_slug": {
       "name": "enum_payload_jobs_log_task_slug",
       "schema": "public",
       "values": [
         "inline",
         "mail-enquiry",
+        "mail-held-back",
         "schedulePublish"
       ]
     },
@@ -20250,6 +20569,7 @@
       "values": [
         "inline",
         "mail-enquiry",
+        "mail-held-back",
         "schedulePublish"
       ]
     },
@@ -20290,6 +20610,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "6aaac439-132c-4be2-a50e-455b4893a9c7",
+  "id": "e8c3e9a7-8360-4c72-8bf8-d32dfd2093d8",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }

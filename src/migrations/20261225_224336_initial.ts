@@ -36,11 +36,12 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE TYPE "public"."enum_media_provenance" AS ENUM('original', 'ai-extended');
   CREATE TYPE "public"."enum_documents_kind" AS ENUM('Consent', 'Certificate', 'Other');
   CREATE TYPE "public"."enum_enquiries_status" AS ENUM('new', 'in-hand', 'done');
-  CREATE TYPE "public"."enum_enquiries_mail" AS ENUM('waiting', 'sent', 'failed', 'many', 'doubtful', 'off');
+  CREATE TYPE "public"."enum_enquiries_mail" AS ENUM('waiting', 'sent', 'failed', 'many', 'doubtful', 'off', 'given-up');
   CREATE TYPE "public"."enum_users_role" AS ENUM('owner', 'editor', 'contributor');
-  CREATE TYPE "public"."enum_payload_jobs_log_task_slug" AS ENUM('inline', 'mail-enquiry', 'schedulePublish');
+  CREATE TYPE "public"."enum_leftovers_library" AS ENUM('documents', 'media');
+  CREATE TYPE "public"."enum_payload_jobs_log_task_slug" AS ENUM('inline', 'mail-enquiry', 'mail-held-back', 'schedulePublish');
   CREATE TYPE "public"."enum_payload_jobs_log_state" AS ENUM('failed', 'succeeded');
-  CREATE TYPE "public"."enum_payload_jobs_task_slug" AS ENUM('inline', 'mail-enquiry', 'schedulePublish');
+  CREATE TYPE "public"."enum_payload_jobs_task_slug" AS ENUM('inline', 'mail-enquiry', 'mail-held-back', 'schedulePublish');
   CREATE TYPE "public"."enum_home_parts_part" AS ENUM('boutique', 'custom', 'brides', 'methodology', 'heritage', 'maison', 'journal');
   CREATE TYPE "public"."enum__home_v_version_parts_part" AS ENUM('boutique', 'custom', 'brides', 'methodology', 'heritage', 'maison', 'journal');
   CREATE TABLE "pieces_images" (
@@ -365,6 +366,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"sort_order" numeric,
   	"saved_by" numeric,
   	"saved_from" varchar,
+  	"prepared" varchar,
   	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
   	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
   	"deleted_at" timestamp(3) with time zone,
@@ -441,6 +443,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"version_sort_order" numeric,
   	"version_saved_by" numeric,
   	"version_saved_from" varchar,
+  	"version_prepared" varchar,
   	"version_updated_at" timestamp(3) with time zone,
   	"version_created_at" timestamp(3) with time zone,
   	"version_deleted_at" timestamp(3) with time zone,
@@ -479,6 +482,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"last_reviewed" timestamp(3) with time zone,
   	"saved_by" numeric,
   	"saved_from" varchar,
+  	"prepared" varchar,
   	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
   	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
   	"deleted_at" timestamp(3) with time zone,
@@ -496,6 +500,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"version_last_reviewed" timestamp(3) with time zone,
   	"version_saved_by" numeric,
   	"version_saved_from" varchar,
+  	"version_prepared" varchar,
   	"version_updated_at" timestamp(3) with time zone,
   	"version_created_at" timestamp(3) with time zone,
   	"version_deleted_at" timestamp(3) with time zone,
@@ -881,6 +886,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"seo_noindex" boolean,
   	"saved_by" numeric,
   	"saved_from" varchar,
+  	"prepared" varchar,
   	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
   	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
   	"deleted_at" timestamp(3) with time zone,
@@ -909,6 +915,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"version_seo_noindex" boolean,
   	"version_saved_by" numeric,
   	"version_saved_from" varchar,
+  	"version_prepared" varchar,
   	"version_updated_at" timestamp(3) with time zone,
   	"version_created_at" timestamp(3) with time zone,
   	"version_deleted_at" timestamp(3) with time zone,
@@ -934,6 +941,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"seo_noindex" boolean,
   	"saved_by" numeric,
   	"saved_from" varchar,
+  	"prepared" varchar,
   	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
   	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
   	"deleted_at" timestamp(3) with time zone,
@@ -956,6 +964,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"version_seo_noindex" boolean,
   	"version_saved_by" numeric,
   	"version_saved_from" varchar,
+  	"version_prepared" varchar,
   	"version_updated_at" timestamp(3) with time zone,
   	"version_created_at" timestamp(3) with time zone,
   	"version_deleted_at" timestamp(3) with time zone,
@@ -1037,7 +1046,9 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"directions_url" varchar,
   	"parking" varchar,
   	"landmarks" varchar,
+  	"introduction" varchar,
   	"enquiry_email" varchar,
+  	"sort_order" numeric,
   	"layout" jsonb,
   	"seo_title" varchar,
   	"seo_description" varchar,
@@ -1046,6 +1057,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"seo_noindex" boolean,
   	"saved_by" numeric,
   	"saved_from" varchar,
+  	"prepared" varchar,
   	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
   	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
   	"deleted_at" timestamp(3) with time zone,
@@ -1145,7 +1157,9 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"version_directions_url" varchar,
   	"version_parking" varchar,
   	"version_landmarks" varchar,
+  	"version_introduction" varchar,
   	"version_enquiry_email" varchar,
+  	"version_sort_order" numeric,
   	"version_layout" jsonb,
   	"version_seo_title" varchar,
   	"version_seo_description" varchar,
@@ -1154,6 +1168,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"version_seo_noindex" boolean,
   	"version_saved_by" numeric,
   	"version_saved_from" varchar,
+  	"version_prepared" varchar,
   	"version_updated_at" timestamp(3) with time zone,
   	"version_created_at" timestamp(3) with time zone,
   	"version_deleted_at" timestamp(3) with time zone,
@@ -1199,6 +1214,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"title" varchar NOT NULL,
   	"text" varchar,
   	"media_id" integer,
+  	"prepared" varchar,
   	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
   	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
   	"deleted_at" timestamp(3) with time zone
@@ -1219,6 +1235,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"explanation" varchar NOT NULL,
   	"film_id" integer,
   	"sort_order" numeric,
+  	"prepared" varchar,
   	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
   	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
   	"deleted_at" timestamp(3) with time zone
@@ -1238,6 +1255,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"approved_on" timestamp(3) with time zone,
   	"ready_to_publish" boolean,
   	"withheld" boolean,
+  	"original_expires" timestamp(3) with time zone,
   	"poster_id" integer,
   	"captions" varchar,
   	"title" varchar,
@@ -1316,6 +1334,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"name" varchar NOT NULL,
   	"phone" varchar NOT NULL,
   	"email" varchar,
+  	"phone_typed" varchar,
   	"doubt" varchar,
   	"boutique_id" integer,
   	"boutique_choice" varchar,
@@ -1356,6 +1375,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"id" serial PRIMARY KEY NOT NULL,
   	"name" varchar,
   	"role" "enum_users_role" DEFAULT 'contributor' NOT NULL,
+  	"strangers_locked_until" timestamp(3) with time zone,
   	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
   	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
   	"email" varchar NOT NULL,
@@ -1391,6 +1411,15 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"kind" varchar,
   	"message" varchar,
   	"key" varchar,
+  	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
+  	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL
+  );
+  
+  CREATE TABLE "leftovers" (
+  	"id" serial PRIMARY KEY NOT NULL,
+  	"path" varchar NOT NULL,
+  	"library" "enum_leftovers_library" NOT NULL,
+  	"tries" numeric,
   	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
   	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL
   );
@@ -1462,7 +1491,8 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"redirects_id" integer,
   	"users_id" integer,
   	"audit_log_id" integer,
-  	"problems_id" integer
+  	"problems_id" integer,
+  	"leftovers_id" integer
   );
   
   CREATE TABLE "payload_preferences" (
@@ -1638,6 +1668,8 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"logo_id" integer,
   	"whatsapp" varchar,
   	"email" varchar DEFAULT 'info@kirthidiamonds.com',
+  	"complaints_name" varchar,
+  	"complaints_contact" varchar,
   	"default_title" varchar DEFAULT 'Kirthi Diamond Jewellery',
   	"default_description" varchar,
   	"default_image_id" integer,
@@ -1718,10 +1750,16 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE TABLE "verification" (
   	"id" serial PRIMARY KEY NOT NULL,
   	"checked_at" timestamp(3) with time zone,
+  	"target" varchar,
   	"passed" numeric,
   	"failed" numeric,
   	"waiting" numeric,
+  	"unfinished" boolean,
+  	"found" varchar,
   	"report_url" varchar,
+  	"mail_to" varchar,
+  	"every_night" boolean,
+  	"told" varchar,
   	"updated_at" timestamp(3) with time zone,
   	"created_at" timestamp(3) with time zone
   );
@@ -1918,6 +1956,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   ALTER TABLE "payload_locked_documents_rels" ADD CONSTRAINT "payload_locked_documents_rels_users_fk" FOREIGN KEY ("users_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "payload_locked_documents_rels" ADD CONSTRAINT "payload_locked_documents_rels_audit_log_fk" FOREIGN KEY ("audit_log_id") REFERENCES "public"."audit_log"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "payload_locked_documents_rels" ADD CONSTRAINT "payload_locked_documents_rels_problems_fk" FOREIGN KEY ("problems_id") REFERENCES "public"."problems"("id") ON DELETE cascade ON UPDATE no action;
+  ALTER TABLE "payload_locked_documents_rels" ADD CONSTRAINT "payload_locked_documents_rels_leftovers_fk" FOREIGN KEY ("leftovers_id") REFERENCES "public"."leftovers"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "payload_preferences_rels" ADD CONSTRAINT "payload_preferences_rels_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."payload_preferences"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "payload_preferences_rels" ADD CONSTRAINT "payload_preferences_rels_users_fk" FOREIGN KEY ("users_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "home_parts" ADD CONSTRAINT "home_parts_parent_id_fk" FOREIGN KEY ("_parent_id") REFERENCES "public"."home"("id") ON DELETE cascade ON UPDATE no action;
@@ -2341,6 +2380,10 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE UNIQUE INDEX "problems_key_idx" ON "problems" USING btree ("key");
   CREATE INDEX "problems_updated_at_idx" ON "problems" USING btree ("updated_at");
   CREATE INDEX "problems_created_at_idx" ON "problems" USING btree ("created_at");
+  CREATE INDEX "leftovers_path_idx" ON "leftovers" USING btree ("path");
+  CREATE INDEX "leftovers_tries_idx" ON "leftovers" USING btree ("tries");
+  CREATE INDEX "leftovers_updated_at_idx" ON "leftovers" USING btree ("updated_at");
+  CREATE INDEX "leftovers_created_at_idx" ON "leftovers" USING btree ("created_at");
   CREATE UNIQUE INDEX "payload_kv_key_idx" ON "payload_kv" USING btree ("key");
   CREATE INDEX "payload_jobs_log_order_idx" ON "payload_jobs_log" USING btree ("_order");
   CREATE INDEX "payload_jobs_log_parent_id_idx" ON "payload_jobs_log" USING btree ("_parent_id");
@@ -2380,6 +2423,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "payload_locked_documents_rels_users_id_idx" ON "payload_locked_documents_rels" USING btree ("users_id");
   CREATE INDEX "payload_locked_documents_rels_audit_log_id_idx" ON "payload_locked_documents_rels" USING btree ("audit_log_id");
   CREATE INDEX "payload_locked_documents_rels_problems_id_idx" ON "payload_locked_documents_rels" USING btree ("problems_id");
+  CREATE INDEX "payload_locked_documents_rels_leftovers_id_idx" ON "payload_locked_documents_rels" USING btree ("leftovers_id");
   CREATE INDEX "payload_preferences_key_idx" ON "payload_preferences" USING btree ("key");
   CREATE INDEX "payload_preferences_updated_at_idx" ON "payload_preferences" USING btree ("updated_at");
   CREATE INDEX "payload_preferences_created_at_idx" ON "payload_preferences" USING btree ("created_at");
@@ -2515,6 +2559,7 @@ export async function down({ db, payload, req }: MigrateDownArgs): Promise<void>
   DROP TABLE "users" CASCADE;
   DROP TABLE "audit_log" CASCADE;
   DROP TABLE "problems" CASCADE;
+  DROP TABLE "leftovers" CASCADE;
   DROP TABLE "payload_kv" CASCADE;
   DROP TABLE "payload_jobs_log" CASCADE;
   DROP TABLE "payload_jobs" CASCADE;
@@ -2578,6 +2623,7 @@ export async function down({ db, payload, req }: MigrateDownArgs): Promise<void>
   DROP TYPE "public"."enum_enquiries_status";
   DROP TYPE "public"."enum_enquiries_mail";
   DROP TYPE "public"."enum_users_role";
+  DROP TYPE "public"."enum_leftovers_library";
   DROP TYPE "public"."enum_payload_jobs_log_task_slug";
   DROP TYPE "public"."enum_payload_jobs_log_state";
   DROP TYPE "public"."enum_payload_jobs_task_slug";
