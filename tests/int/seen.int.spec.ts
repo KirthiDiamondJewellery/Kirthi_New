@@ -22,7 +22,7 @@ beforeAll(async () => {
   await make('pages', { title: 'Shown page', slug: 'shown-page', _status: 'published' })
   await make('pages', { title: 'Hidden page', slug: 'hidden-page', seo: { noindex: true }, _status: 'published' })
   await make('pages', { title: 'Unfinished page', slug: 'unfinished-page', introduction: 'Words nobody has read yet.', _status: 'draft' })
-  await make('faqs', { question: 'Is this answer agreed?', directAnswer: 'Nobody has agreed to it yet.', _status: 'draft' })
+  await make('faqs', { question: 'Is this answer agreed?', answer: 'Nobody has agreed to it yet.', _status: 'draft' })
   await make('bridal-stories', { title: 'Devika and Arjun', slug: 'devika-and-arjun', location: 'Kochi', _status: 'draft' })
   await payload.updateGlobal({ slug: 'gold-rate', data: { rateDate: new Date().toISOString(), ...RATE } as never, context: { internal: true } })
   await payload.updateGlobal({ slug: 'facts', data: { gstPercent: 5 } as never })

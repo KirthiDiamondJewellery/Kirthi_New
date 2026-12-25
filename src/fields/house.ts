@@ -10,6 +10,8 @@ const wordsOf = (fields: Field[]): string[] => fields
 /** What a field is called on the screen when nobody has said it: "Use instead", not "Use Instead", and no computer words. */
 const SAID: Record<string, string> = { faqs: 'Questions and answers', url: 'Web address', reportUrl: 'Address of the report', whatsapp: 'WhatsApp', analyticsId: 'Analytics ID' }
 const called = (name: string) => SAID[name] ?? toWords(name).replace(/(?<=\s)[A-Z]/g, (c) => c.toLowerCase())
+/** What one line of a list is called, on the button that adds it and while it is empty. Without this it is “Add Child” and “Add Hour”. */
+const ONE: Record<string, string> = { menu: 'Entry', children: 'Link', footer: 'Link', social: 'Link', hours: 'Line', exceptions: 'Special day', piecesDescribed: 'Piece', making: 'Stage' }
 
 /** A block used in several places stays one and the same. */
 const seen = new WeakMap<Block, Block>()
@@ -29,9 +31,10 @@ export function houseFields(fields: Field[]): Field[] {
       return { ...f, admin: { placeholder: hour ? undefined : 'dd/mm/yyyy', ...f.admin, date: hour ? { pickerAppearance: 'dayAndTime', displayFormat: 'dd/MM/yyyy HH:mm', timeFormat: 'HH:mm' } : { pickerAppearance: 'dayOnly', displayFormat: 'dd/MM/yyyy' } } }
     }
     if (f.type === 'array') {
-      const from = wordsOf(f.fields), label = typeof f.labels?.singular === 'string' ? f.labels.singular : toWords(f.name).replace(/s$/, '')
-      const RowLabel = f.admin?.components?.RowLabel ?? (from.length ? { path: '@/components/admin/RowName#RowName', clientProps: { label, from } } : undefined)
-      return { ...f, fields: houseFields(f.fields), admin: { ...f.admin, components: { ...f.admin?.components, RowLabel } } }
+      const from = wordsOf(f.fields), label = typeof f.labels?.singular === 'string' ? f.labels.singular : (ONE[f.name] ?? called(f.name).replace(/s$/, ''))
+      const RowLabel = f.admin?.components?.RowLabel ?? { path: '@/components/admin/RowName#RowName', clientProps: { label, from } }
+      // “Add special day”: in the middle of the button's words it begins small.
+      return { ...f, labels: { singular: label.charAt(0).toLowerCase() + label.slice(1), plural: f.labels?.plural ?? called(f.name) }, fields: houseFields(f.fields), admin: { ...f.admin, components: { ...f.admin?.components, RowLabel } } }
     }
     return 'fields' in f ? ({ ...f, fields: houseFields(f.fields) } as Field) : f
   })

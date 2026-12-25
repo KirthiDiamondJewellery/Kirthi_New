@@ -23,7 +23,7 @@ const leavingBy = (e: MouseEvent) => {
  * that the house rule in src/hooks/olderScreen.ts can tell a slow answer to this one from work done on the other.
  */
 export function KeepWork() {
-  const { id, collectionSlug, mostRecentVersionIsAutosaved, setMostRecentVersionIsAutosaved, setUnpublishedVersionCount } = useDocumentInfo()
+  const { id, collectionSlug, hasPublishedDoc, mostRecentVersionIsAutosaved, setMostRecentVersionIsAutosaved, setUnpublishedVersionCount, unpublishedVersionCount } = useDocumentInfo()
   const { config } = useConfig()
   const { setBackgroundProcessing, submit } = useForm()
   const modified = useFormModified(), saving = useFormBackgroundProcessing()
@@ -32,15 +32,25 @@ export function KeepWork() {
   const router = useRouter()
   const asking = `kd-leave-${useId()}`
 
-  // This screen's own name. After “Unpublish” and “Revert to published” the form is filled anew and has lost it.
+  // This screen's own name. The form fills itself in once more just after it has appeared, and what was set before that is
+  // lost without a sign: hence the wait. After “Unpublish” and “Revert to published” it is filled anew as well. And as soon
+  // as there is something to save, the name is looked at again.
   const [name] = useState(() => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`)
+  const [filled, setFilled] = useState(false)
+  useEffect(() => { const soon = setTimeout(() => setFilled(true)); return () => clearTimeout(soon) }, [])
   const { value: sent, setValue } = useField<string>({ path: 'savedFrom' })
-  useEffect(() => { if (sent !== name) setValue(name, true) }, [name, sent, setValue])
+  useEffect(() => { if (filled && sent !== name) setValue(name, true) }, [filled, modified, name, sent, setValue])
+
+  // What has never been on the site is still to be published. The admin counts nothing there, and the window for a plan would
+  // begin with “Unpublish”: whoever only sets the day would find nothing on the site when it comes.
+  useEffect(() => { if (id && !hasPublishedDoc && !unpublishedVersionCount) setUnpublishedVersionCount(1) }, [hasPublishedDoc, id, setUnpublishedVersionCount, unpublishedVersionCount])
 
   const save = async () => {
     // One after the other, so that an older save never lands last.
     for (let i = 0; i < 150 && now.current.saving; i++) await pause(100)
     if (!now.current.modified) return true
+    // Without a connection there is nothing to try, and the browser's own “Failed to fetch” helps nobody.
+    if (!navigator.onLine) return false
     setBackgroundProcessing(true)
     try {
       // The same as the admin's own saving in between.

@@ -234,7 +234,7 @@ The admin stops a page from being published and tells you why, in a sentence:
 
 ## Publishing at a set time
 
-The small arrow beside **Publish changes** opens **Schedule Publish**. Choose the day and the hour, by the clock of your phone or computer. The page goes online within about ten minutes after that, and the same way a page can be taken down. Everything the admin asks before publishing is asked again at that moment. If something is missing then, nothing happens, and the first screen says so under **Plans that did not happen**, with the reason.
+The small arrow beside **Publish changes** opens **Schedule Publish**. Choose **Publish** or **Unpublish**, then the day and the hour in Indian time, wherever you are. The page goes online within about ten minutes after that, and the same way a page can be taken down. Everything the admin asks before publishing is asked again at that moment. If something is missing then, nothing happens, and the first screen says so under **Plans that did not happen**, with the reason.
 
 The first screen lists what is to come under **Planned**. If you publish or take down the page yourself before its time, the plan for it is gone.
 

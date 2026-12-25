@@ -8,7 +8,7 @@ import { isFrame } from '@/lib/slug'
  * The address of a page. It follows the title until the first publish, so it is closed until someone asks to
  * write their own; after that it changes only on purpose, and the old address leads to the new one.
  */
-export function AddressField({ path = 'slug', root }: { path?: string; root?: boolean }) {
+export function AddressField({ path = 'slug', root, readOnly }: { path?: string; root?: boolean; readOnly?: boolean }) {
   const { value, setValue, showError } = useField<string>({ path })
   const { collectionSlug } = useDocumentInfo()
   const published = useFormFields(([f]) => Boolean(f.publishedSlug?.value))
@@ -28,7 +28,7 @@ export function AddressField({ path = 'slug', root }: { path?: string; root?: bo
       <FieldLabel htmlFor={`field-${path}`} label="Address" path={path} />
       <TextInput path={path} value={value ?? ''} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setValue(e.target.value)} readOnly={!open} showError={showError} />
       <p>{note}</p>
-      <Button buttonStyle="none" onClick={toggle}>{open ? 'Leave it as it was' : published ? 'Change the address' : 'Write my own'}</Button>
+      {readOnly ? null : <Button buttonStyle="none" onClick={toggle}>{open ? 'Leave it as it was' : published ? 'Change the address' : 'Write my own'}</Button>}
     </div>
   )
 }

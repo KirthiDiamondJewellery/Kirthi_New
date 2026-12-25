@@ -31,6 +31,10 @@ describe('what holds for every field in the admin', async () => {
     expect(rows.length).toBeGreaterThan(10)
     expect(named).toEqual(expect.arrayContaining(['home.parts', 'banned-vocabulary.terms', 'journal.takeaways', 'boutiques.exceptions'].map((w) => expect.stringContaining(w.split('.')[1]))))
   })
+  it('the button that adds a line says what it adds', () => {
+    const adds = Object.fromEntries(all.flatMap(({ field }) => (field.type === 'array' ? [[field.name, field.labels?.singular]] : [])))
+    expect(adds).toMatchObject({ menu: 'entry', children: 'link', footer: 'link', social: 'link', hours: 'line', exceptions: 'special day', piecesDescribed: 'piece', making: 'stage', leadTimes: 'lead time', gallery: 'image or film' })
+  })
   it('fields are called by words: no capitals in the middle, no computer words', () => {
     const labels = all.flatMap(({ where, field }) => ('label' in field && typeof field.label === 'string' ? [[where, field.label] as const] : []))
     expect(labels.length).toBeGreaterThan(200)

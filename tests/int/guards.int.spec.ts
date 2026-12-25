@@ -31,7 +31,7 @@ describe('the words the house does not use', () => {
   const word = 'concierge'
   it.each([
     ['the facts', () => payload.updateGlobal({ slug: 'facts', data: { pricingBasis: `Ask our ${word}.` } as never })],
-    ['an answer', () => make('faqs', { question: 'Who helps me?', directAnswer: `Our ${word}.`, _status: 'published' })],
+    ['an answer', () => make('faqs', { question: 'Who helps me?', answer: `Our ${word}.`, _status: 'published' })],
     ['a small list without drafts', () => make('authors', { name: 'A writer', credentials: `Your ${word}` })],
   ])('are stopped in %s', async (_, save) => { await expect(save()).rejects.toThrow(/concierge/i) })
 })

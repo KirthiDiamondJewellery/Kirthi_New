@@ -60,6 +60,8 @@ export default buildConfig({
   admin: {
     user: Users.slug,
     dateFormat: 'd MMMM yyyy, HH:mm',
+    // Whoever plans a publication means the time in India, wherever the phone thinks it is.
+    timezones: { supportedTimezones: [{ label: 'India', value: 'Asia/Kolkata' }], defaultTimezone: 'Asia/Kolkata' },
     importMap: { baseDir: path.resolve(dirname) },
     components: {
       beforeDashboard: ['@/components/admin/Dashboard#Dashboard'],
