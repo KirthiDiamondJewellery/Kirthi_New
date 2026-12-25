@@ -54,6 +54,9 @@ Owner decisions, in the order given. Each entry cites where it was given.
 | 2026-12-02 | No face on the home screen. The home screen tells the story through jewellery itself: one necklace, or several articles of jewellery. | Owner, chat |
 | 2026-12-02 | The home screen stays with the one necklace, taken apart. The owner will share more photographs; one of the house's necklaces, alone and face-on, replaces the stock picture. | Owner, chat |
 | 2026-12-02 | The owner supplies a jeweller's rendering of a diamond necklace (by Crivelli) as the stand-in for the home screen. It is fitted to all seven states in the preview. It is another house's design: preview only, credited on screen, never on the real site. What it shows is the kind of picture wanted: a rendering of a Kirthi necklace on card, part finished and part drawn. | Owner, chat |
+| 2026-12-25 | The owner asks for better motion graphics. Three versions are built in the preview on one shared engine and shown side by side; the real site is not changed until one is chosen. In all three the one necklace stays on one dark ground from page to page, and the part that was touched is carried into the page it opens. | Owner, chat |
+| 2026-12-25 | The owner's photographs and films come from their computer through the shared Google Drive folder. As before, they stay out of this repository while it is public. | Owner, chat |
+| 2026-12-25 | Hosting account: a Vercel team on the Pro plan is recommended, because Vercel's free plan does not allow business use and runs timed jobs only once a day (the gold rate is read hourly). Awaiting the account. | Recommendation; owner asked for the steps |
 
 ## Still open from Gate 0
 
