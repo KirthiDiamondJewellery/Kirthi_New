@@ -40,8 +40,9 @@ export const signTime = (secret: string, at = Date.now()) => `${at}.${createHmac
 export function verifyTime(secret: string, stamp?: string | null): number | null {
   const [at, sig] = (stamp ?? '').split('.')
   if (!at || !sig || !/^\d+$/.test(at)) return null
-  const want = createHmac('sha256', secret).update(at).digest('hex').slice(0, 32)
-  return sig.length === want.length && timingSafeEqual(Buffer.from(sig), Buffer.from(want)) ? Number(at) : null
+  // Compared as bytes, and so are the lengths: an accented letter has two, and two lengths that differ throw.
+  const want = Buffer.from(createHmac('sha256', secret).update(at).digest('hex').slice(0, 32)), got = Buffer.from(sig)
+  return got.length === want.length && timingSafeEqual(got, want) ? Number(at) : null
 }
 
 /** Something unusual about a request, in words for staff. `robot` means that it is almost certainly not a person, and only then is it not mailed. */
