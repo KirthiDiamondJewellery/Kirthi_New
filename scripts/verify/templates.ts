@@ -1,12 +1,11 @@
 import fs from 'node:fs'
-import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import { PNG } from 'pngjs'
 import sharp from 'sharp'
 import { indiaDate } from '../../src/lib/india'
 import { check, openChromium, until } from './lib'
 import { viewerByFingers, viewerByKeys, viewerWhole } from './keys'
-import { beneathBar, beneathHead, besidePictures, bigLetters, bothEnds, keptTogether, linesToPress, oneFace, oneMainButton, onOneLevel, onPaper, seenWhole, standsOut, stopsInSight, toldClosely, wholeWords, widthSettings, yearsWhole } from './look'
+import { barriers, beneathBar, beneathHead, besidePictures, bigLetters, bothEnds, keptTogether, linesToPress, oneFace, oneMainButton, onOneLevel, onPaper, seenWhole, standsOut, stopsInSight, toldClosely, wholeWords, widthSettings, yearsWhole } from './look'
 import { difference } from './pictures'
 import { reading, tooSmall } from './reading'
 import { lighthouseBudgets, WIDTHS } from './site'
@@ -197,7 +196,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
           slides: document.querySelectorAll('.gallery-track > *').length, counter: document.querySelector('.gallery-meta')?.textContent ?? '',
           first: first ? { alt: first.alt, w: first.getAttribute('width'), h: first.getAttribute('height'), eager: first.loading === 'eager', prio: first.getAttribute('fetchpriority'), srcset: first.srcset.split(',').length, shown: first.currentSrc } : null,
           lazy: [...document.querySelectorAll<HTMLImageElement>('main img')].slice(1).every((i) => i.loading === 'lazy'),
-          text: (document.querySelector('main') as HTMLElement).innerText,
+          text: (document.querySelector('main') as HTMLElement).innerText.replace(/\u00a0/g, ' '), // which ties a number to its unit
           ld: [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => s.textContent ?? '').join(''),
         }
       })
@@ -270,8 +269,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
       const page = await (await browser.newContext({ viewport: { width, height: 800 } })).newPage()
       for (const path of paths) {
         await page.goto(base + path, { waitUntil: 'networkidle' })
-        const res = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze()
-        for (const v of res.violations) fail(`${path} @${width}: ${v.id} (${v.impact}): ${v.help}. ${v.nodes.slice(0, 2).map((x) => x.target.join(' ')).join('; ')}`)
+        for (const m of await barriers(page)) fail(`${path} @${width}: ${m}`)
       }
     }
     await viewerWhole(browser, base + '/shop/template-full', fail)
@@ -433,8 +431,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
       const page = await (await browser.newContext({ viewport: { width, height: 800 } })).newPage()
       for (const path of paths) {
         await page.goto(base + path, { waitUntil: 'networkidle' })
-        const res = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze()
-        for (const v of res.violations) fail(`${path} @${width}: ${v.id} (${v.impact}): ${v.help}. ${v.nodes.slice(0, 2).map((x) => x.target.join(' ')).join('; ')}`)
+        for (const m of await barriers(page)) fail(`${path} @${width}: ${m}`)
       }
     }
     const plain = await (await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 800 } })).newPage()
@@ -496,8 +493,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
       for (const path of ['/', '/shop', '/journal', '/contact']) {
         await page.goto(base + path, { waitUntil: 'networkidle' })
         await shared(page, `${path} with words of its own`, 390, fail)
-        const res = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze()
-        for (const v of res.violations) fail(`${path} with words of its own: ${v.id} (${v.impact}): ${v.help}. ${v.nodes.slice(0, 2).map((x) => x.target.join(' ')).join('; ')}`)
+        for (const m of await barriers(page)) fail(`${path} with words of its own: ${m}`)
       }
       // The sheet, opened for a piece, hands the same words to WhatsApp; opened from the bar, none.
       await page.goto(base + '/shop/list-piece-1', { waitUntil: 'load' })
@@ -781,8 +777,7 @@ export async function storyChecks(base: string, admin: { email: string; password
       const page = await (await browser.newContext({ viewport: { width, height: 800 } })).newPage()
       for (const path of paths) {
         await page.goto(base + path, { waitUntil: dev ? 'load' : 'networkidle' })
-        const res = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze()
-        for (const v of res.violations) fail(`${path} @${width}: ${v.id} (${v.impact}): ${v.help}. ${v.nodes.slice(0, 2).map((x) => x.target.join(' ')).join('; ')}`)
+        for (const m of await barriers(page)) fail(`${path} @${width}: ${m}`)
       }
     }
     // Without JavaScript everything is there to read and to see, and a film can still be played.

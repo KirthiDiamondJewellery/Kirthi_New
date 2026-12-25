@@ -106,6 +106,8 @@ export async function viewerByFingers(page: Page, url: string, fail: Say) {
   if (!(await until(page, 'viewer'))) return fail('the picture viewer does not open on a tap')
   await page.waitForTimeout(500)
   const cdp = await page.context().newCDPSession(page)
+  // The browser hands on the moves of a finger from one drawing to the next, so the place of the picture counts once it has come to rest.
+  const atRest = async () => { let at = await inViewer(page); for (let n = 0; n < 20; n++) { await page.waitForTimeout(80); const now = await inViewer(page); if (now.x === at.x && now.y === at.y && now.near === at.near) break; at = now } return at }
   const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...fingers: [number, number, number][]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: fingers.map(([x, y, id]) => ({ x, y, id })) })
   await touch('touchStart', [300, 400, 0])
   for (let x = 280; x >= 160; x -= 20) await touch('touchMove', [x, 400, 0])
@@ -115,10 +117,10 @@ export async function viewerByFingers(page: Page, url: string, fail: Say) {
   if (!pushed.count.startsWith('2 of ')) fail(`a push with one finger does not show the next picture: the viewer says “${pushed.count}”`)
   await touch('touchStart', [230, 460, 0]); await touch('touchStart', [230, 460, 0], [270, 440, 1])
   for (let i = 1; i <= 6; i++) await touch('touchMove', [230 - i * 8, 460 + i * 4, 0], [270 + i * 8, 440 - i * 4, 1])
-  const pinched = await inViewer(page)
+  const pinched = await atRest()
   if (pinched.near < 2) fail('two fingers do not bring a picture nearer')
   await touch('touchEnd', [182, 484, 0]); await touch('touchMove', [184, 484, 0])
-  const held = await inViewer(page)
+  const held = await atRest()
   if (Math.hypot(held.x - pinched.x, held.y - pinched.y) > 10) fail(`when one of two fingers is lifted, the picture jumps by ${Math.round(held.x - pinched.x)} and ${Math.round(held.y - pinched.y)} px`)
   await touch('touchEnd')
   await page.keyboard.press('Escape')

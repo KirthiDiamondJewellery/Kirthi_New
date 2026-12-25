@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 
 /**
@@ -116,7 +117,8 @@ export async function standsOut(page: Page, url: string, fail: Say) {
         let around = e.parentElement, cut = false
         for (let box = e.parentElement; box && box !== document.body; box = box.parentElement) {
           const r = box.getBoundingClientRect(), { overflowX, overflowY } = getComputedStyle(box)
-          if ((overflowX !== 'visible' && (b.left - ring < r.left - 1 || b.right + ring > r.right + 1)) || (overflowY !== 'visible' && (b.top - ring < r.top - 1 || b.bottom + ring > r.bottom + 1))) cut = true
+          // A picture as wide as the window has its ring above and beneath it: at the sides there is no room for one.
+          if ((overflowX !== 'visible' && (Math.max(0, b.left - ring) < r.left - 1 || Math.min(innerWidth, b.right + ring) > r.right + 1)) || (overflowY !== 'visible' && (b.top - ring < r.top - 1 || b.bottom + ring > r.bottom + 1))) cut = true
         }
         while (around && /^rgba\(.*, 0\)$/.test(getComputedStyle(around).backgroundColor)) around = around.parentElement
         return {
@@ -326,4 +328,15 @@ export async function beneathBar(page: Page, url: string, fail: Say) {
     const is = await page.evaluate(() => Math.round(document.querySelector('main h1')!.getBoundingClientRect().top - document.querySelector('.bar.top')!.getBoundingClientRect().bottom))
     if (is < room - 1) fail(`at ${width} px the title has ${is} px of room beneath the bar instead of ${room}`)
   }
+}
+
+/**
+ * What the accessibility engine finds on the page as it stands, a line for each kind of fault. For it the bar at the head and
+ * the buttons at the foot take their own places in the page: a row that slips beneath one of them for a moment is no small
+ * target, and what lies there would not be looked at.
+ */
+export async function barriers(page: Page) {
+  await page.evaluate(() => { for (const bar of document.querySelectorAll<HTMLElement>('.bar, .dock')) bar.style.position = 'static' })
+  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze()
+  return violations.map((v) => `${v.id} (${v.impact}): ${v.help}. ${v.nodes.slice(0, 2).map((x) => x.target.join(' ')).join('; ')}`)
 }
