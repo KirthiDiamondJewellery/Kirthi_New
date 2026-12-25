@@ -5,7 +5,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { chromium, webkit, type Browser, type BrowserType } from '@playwright/test'
 import { AI_AGENTS } from '../../src/lib/aiAgents'
 import { DEFAULT_BANNED, findBanned } from '../../src/lib/bannedVocabulary'
-import { check, sleep, until } from './lib'
+import { check, openChromium, sleep, until } from './lib'
 
 export const WIDTHS = [360, 390, 414, 768, 1024, 1440]
 const JS_BUDGET = 170 * 1024
@@ -396,7 +396,7 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
   }
 
   await check('a11y', 'Accessibility: axe on every page (WCAG 2.2 AA)', async ({ fail, note }) => {
-    const browser = await chromium.launch()
+    const browser = await openChromium()
     let n = 0
     for (const width of [390, 1440]) {
       const ctx = await browser.newContext({ viewport: { width, height: 800 } })
@@ -461,7 +461,7 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       if (piece.status !== 200) fail(`The piece page returned ${piece.status}`)
       const prod = piece.jsonld.find((j) => (j as { '@type'?: string })['@type'] === 'Product') as Record<string, unknown> | undefined
       if (!prod) fail('The piece page has no Product data'); else if (prod.offers) fail('Product data carries an offer though the piece has no price')
-      const browser = await chromium.launch(); const pg = await (await browser.newContext({ viewport: { width: 360, height: 800 } })).newPage()
+      const browser = await openChromium(); const pg = await (await browser.newContext({ viewport: { width: 360, height: 800 } })).newPage()
       for (const path of ['/shop', '/shop/verification-piece']) { await pg.goto(base + path); if (await pg.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) fail(`${path} scrolls sideways at 360px with a very long name`) }
       await browser.close()
 

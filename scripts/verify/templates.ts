@@ -1,10 +1,10 @@
 import fs from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
-import { chromium, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
 import pixelmatch from 'pixelmatch'
 import { PNG } from 'pngjs'
 import sharp from 'sharp'
-import { check, until } from './lib'
+import { check, openChromium, until } from './lib'
 import { lighthouseBudgets, WIDTHS } from './site'
 import { templatesInWebKit } from './webkit'
 
@@ -19,34 +19,48 @@ async function testPhoto(hue: number) {
 }
 
 /** Pictures below the fold load lazily. Walk the page so every one is asked for, wait until each has arrived, and return to the top:
- *  a screenshot then shows the same thing on every run, not whichever pictures happened to be in time. */
-export async function settle(page: Page) {
+ *  a screenshot then shows the same thing on every run, not whichever pictures happened to be in time.
+ *  Returns the pictures on show that never came. */
+export async function settle(page: Page): Promise<string[]> {
   // No named function in here: the runner would wrap it in a helper that does not exist in the page.
-  await page.evaluate(async () => {
+  const missing = await page.evaluate(async () => {
     for (let y = 0; y < document.documentElement.scrollHeight; y += innerHeight) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)) }
     // A picture inside a closed menu is never asked for, so only those on show are waited for, and none for ever.
     const shown = [...document.images].filter((i) => i.getClientRects().length)
-    await Promise.all(shown.map((i) => Promise.race([i.complete ? null : new Promise((r) => { i.onload = i.onerror = r }), new Promise((r) => setTimeout(r, 4000))])))
+    await Promise.all(shown.map((i) => Promise.race([i.complete ? null : new Promise((r) => { i.onload = i.onerror = r }), new Promise((r) => setTimeout(r, 20000))])))
     // Arrived is not yet drawn: until a picture is decoded the page shows its blurred stand-in.
-    await Promise.all(shown.map((i) => Promise.race([i.decode().catch(() => {}), new Promise((r) => setTimeout(r, 4000))])))
+    await Promise.all(shown.map((i) => Promise.race([i.decode().catch(() => {}), new Promise((r) => setTimeout(r, 10000))])))
     scrollTo(0, 0)
+    return shown.filter((i) => !i.complete || !i.naturalWidth).map((i) => i.currentSrc || i.src)
   })
   await page.waitForTimeout(250)
+  return missing
 }
+
+/** Side of the squares a picture is compared in. A page is tall: one missing photograph is lost in a share of the whole, not in its own square. */
+const TILE = 40
 
 /** Compares a screenshot with its stored baseline. A missing baseline is created and reported, never silently passed. */
 function compare(name: string, shot: Buffer, fail: (m: string) => void, note: (m: string) => void) {
-  fs.mkdirSync(BASELINES, { recursive: true })
   const file = `${BASELINES}/${name}.png`
-  // On GitHub nobody could keep a new baseline, so there a missing one is a failure.
-  if (!fs.existsSync(file) && process.env.CI) return fail(`${name}: there is no baseline in ${BASELINES}. Run the checks on a computer and commit the picture.`)
-  if (!fs.existsSync(file) || process.env.UPDATE_BASELINES) { fs.writeFileSync(file, shot); note(`Baseline ${process.env.UPDATE_BASELINES ? 'updated' : 'created'}: ${file}`); return }
+  const keep = (what: string, data: Buffer) => { fs.mkdirSync('verify-report/screens', { recursive: true }); fs.writeFileSync(`verify-report/screens/${name}.${what}.png`, data) }
+  if (process.env.UPDATE_BASELINES || (!fs.existsSync(file) && !process.env.CI)) {
+    fs.mkdirSync(BASELINES, { recursive: true })
+    fs.writeFileSync(file, shot)
+    return note(`Baseline ${process.env.UPDATE_BASELINES ? 'updated' : 'created'}: ${file}`)
+  }
+  // On GitHub nobody could keep a new baseline, so there a missing one is a failure. The picture waits in the report.
+  if (!fs.existsSync(file)) { keep('now', shot); return fail(`${name}: there is no baseline in ${BASELINES}. Look at the picture in the report and, if it is right, keep it there.`) }
   const a = PNG.sync.read(fs.readFileSync(file)), b = PNG.sync.read(shot)
-  if (a.width !== b.width || a.height !== b.height) return fail(`${name}: size changed from ${a.width}×${a.height} to ${b.width}×${b.height}`)
+  if (a.width !== b.width || a.height !== b.height) { keep('now', shot); return fail(`${name}: size changed from ${a.width}×${a.height} to ${b.width}×${b.height}`) }
   const diff = new PNG({ width: a.width, height: a.height })
-  const changed = pixelmatch(a.data, b.data, diff.data, a.width, a.height, { threshold: 0.2 })
-  const share = changed / (a.width * a.height)
-  if (share > 0.01) { fs.mkdirSync('verify-report/screens', { recursive: true }); fs.writeFileSync(`verify-report/screens/${name}.now.png`, shot); fs.writeFileSync(`verify-report/screens/${name}.diff.png`, PNG.sync.write(diff)); fail(`${name}: ${(share * 100).toFixed(1)}% of the picture differs from its baseline (see verify-report/screens)`) }
+  const share = pixelmatch(a.data, b.data, diff.data, a.width, a.height, { threshold: 0.2 }) / (a.width * a.height)
+  const tiles = new Map<string, number>()
+  for (let i = 0; i < diff.data.length; i += 4) if (diff.data[i] === 255 && !diff.data[i + 1] && !diff.data[i + 2]) { const n = i / 4, k = `${Math.floor((n % a.width) / TILE) * TILE},${Math.floor(n / a.width / TILE) * TILE}`; tiles.set(k, (tiles.get(k) ?? 0) + 1) }
+  const [where, most] = [...tiles].sort((x, y) => y[1] - x[1])[0] ?? ['', 0]
+  if (share <= 0.005 && most <= TILE * TILE * 0.3) return
+  keep('now', shot); keep('diff', PNG.sync.write(diff))
+  fail(`${name}: ${(share * 100).toFixed(2)}% of the picture differs from its baseline, most of all near ${where} (see verify-report/screens)`)
 }
 
 async function shared(page: Page, path: string, width: number, fail: (m: string) => void) {
@@ -126,7 +140,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
       if (!(await until(async () => (await page1()).includes('₹3,17,483'), 20000, 500))) fail('After the gold rate moved from 11,615 to 11,700 the price did not move to ₹3,17,483 within 20 seconds')
       else note('Priced piece: ₹3,17,180 at a 22kt rate of 11,615 (18kt 9,510), then ₹3,17,483 within seconds of the rate moving to 11,700.')
     }
-    const browser = await chromium.launch()
+    const browser = await openChromium()
     const paths = ['/shop/template-full', '/shop/template-minimal', '/shop/template-long', '/shop/template-priced']
     for (const width of WIDTHS) {
       const ctx = await browser.newContext({ viewport: { width, height: 800 }, hasTouch: width < 1024, isMobile: width < 768 })
@@ -199,7 +213,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
         if (!((await page.locator('#enquire [data-context-out]').textContent()) ?? '').includes('Full piece')) fail(`@${width}: the enquiry sheet does not name the piece`)
         await page.keyboard.press('Escape'); await page.waitForTimeout(500)
         await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(300)
-        await settle(page)
+        for (const src of await settle(page)) fail(`@${width}: a picture on the full piece never came: ${src}`)
         compare(`piece-full-${width}`, await page.screenshot({ fullPage: true, animations: 'disabled' }), fail, note)
       }
 
@@ -209,7 +223,6 @@ export async function templateChecks(base: string, admin: { email: string; passw
       for (const gone of ['bench card', 'certificate', 'from sketch', 'related pieces', 'the design', 'worn by', '₹', 'ref.', 'gst']) if (m.text.toLowerCase().includes(gone)) fail(`@${width}: the minimal piece still shows “${gone}”`)
       if (m.imgs || m.gallery) fail(`@${width}: the minimal piece shows an empty gallery or image`)
       if (m.sections !== 1) fail(`@${width}: the minimal piece has ${m.sections} sections; only its heading block should remain`)
-      await settle(page)
       if (width === 390) compare('piece-minimal-390', await page.screenshot({ fullPage: true, animations: 'disabled' }), fail, note)
       await ctx.close()
     }
@@ -323,7 +336,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
     for (const [what, re] of [['JewelryStore with an image', /"@type":"JewelryStore"[^<]*"image":"http/], ['opening hours', /"openingHoursSpecification"/], ['coordinates', /"@type":"GeoCoordinates","latitude":10/], ['the postal code 682024', /"postalCode":"682024"/]] as const) if (!re.test(kochi)) fail(`The boutique page is missing ${what}`)
     if (/https?:\/\/[^"]*https?:\/\//.test(art + kochi)) fail('Structured data carries a doubled address')
 
-    const browser = await chromium.launch()
+    const browser = await openChromium()
     const paths = expect.map(([p]) => p)
     for (const width of WIDTHS) {
       const ctx = await browser.newContext({ viewport: { width, height: 800 }, hasTouch: width < 1024, isMobile: width < 768 })
@@ -337,7 +350,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
         await page.waitForTimeout(300)
         await shared(page, path, width, fail)
         if (errors.length) fail(`${path} @${width}: ${errors.slice(0, 2).join(' | ')}`)
-        await settle(page)
+        for (const src of await settle(page)) fail(`${path} @${width}: a picture never came: ${src}`)
         if (width === 390 && ['/shop', '/journal/template-article', '/template-kochi', '/template-heritage', '/shop/collections/template-collection'].includes(path)) compare(`${path.replace(/^\//, '').replace(/\//g, '-')}-390`, await page.screenshot({ fullPage: true, animations: 'disabled' }), fail, note)
         if (width === 1440 && ['/shop', '/journal/template-article'].includes(path)) compare(`${path.replace(/^\//, '').replace(/\//g, '-')}-1440`, await page.screenshot({ fullPage: true, animations: 'disabled' }), fail, note)
       }

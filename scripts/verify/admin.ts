@@ -1,13 +1,12 @@
 import fs from 'node:fs'
-import { chromium } from '@playwright/test'
-import { check, until } from './lib'
+import { check, openChromium, until } from './lib'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64')
 
 /** The journeys staff make in the admin, driven through the real screens and the same API the screens use. */
 export async function adminJourneys(base: string, admin: { email: string; password: string }, shotsDir?: string) {
   await check('admin-journeys', 'Admin journeys: sign in, enquiry, upload, blocked publish, publish, edit, preview, restore, unpublish', async ({ fail, note }) => {
-    const browser = await chromium.launch()
+    const browser = await openChromium()
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } })
     const page = await ctx.newPage()
     const errors: string[] = []

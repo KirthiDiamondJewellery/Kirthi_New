@@ -1,9 +1,17 @@
 import { spawn, spawnSync } from 'node:child_process'
+import { chromium } from '@playwright/test'
 
 export type Status = 'pass' | 'fail' | 'waiting' | 'skipped'
 export type Result = { id: string; title: string; status: Status; ms: number; notes: string[]; reason?: string }
 
 export const results: Result[] = []
+
+/**
+ * Chromium for the checks. The small build used on GitHub rounds the width of every letter unless it is told not to:
+ * lines then break in other places than on a full Chromium, and no picture can be compared with its baseline.
+ */
+export const openChromium = () => chromium.launch({ args: ['--font-render-hinting=none'] })
+
 /** One check that hangs must not take the others with it. The longest takes about seven minutes. */
 const LIMIT = 15 * 60_000
 
