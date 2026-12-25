@@ -207,3 +207,121 @@ export async function oneFace(page: Page, url: string, fail: Say) {
   const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId })
   if (fonts.length !== 1) fail(`the price is set in ${fonts.length} typefaces: ${fonts.map((f) => f.familyName).join(', ')}`)
 }
+
+/** A number and what belongs to it stand on one line: "2 weeks", "4.2 g", "10:00 to 19:00", a telephone number, a town and its code. */
+export async function keptTogether(page: Page, url: string, fail: Say) {
+  for (const width of [320, 390, 820, 1366]) {
+    await visit(page, url, width)
+    const apart = await page.evaluate(() => {
+      const found: string[] = [], texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), r = document.createRange()
+      while (texts.nextNode()) {
+        const node = texts.currentNode, text = node.textContent ?? ''
+        for (const m of text.matchAll(/\d(?=(\s(?:to\s)?(?:\d|%|(?:g|ct|mm|cm|karat|weeks?|days?|months?|years?|pieces?)\b)))|[a-z](?=(\s\d{6}\b))/gi)) {
+          const end = m.index + 1 + (m[1] ?? m[2]).length
+          r.setStart(node, m.index); r.setEnd(node, end)
+          if (new Set([...r.getClientRects()].map((b) => Math.round(b.top))).size > 1) found.push(text.slice(Math.max(0, m.index - 9), end + 5).trim())
+        }
+      }
+      return found
+    })
+    if (apart.length) fail(`at ${width} px a number is parted from what belongs to it: ${apart.slice(0, 5).map((w) => `“${w}”`).join(', ')}`)
+  }
+}
+
+/** The parts of an article follow one another as closely as paragraphs and pictures do: 32 px, and 44 before a heading. The number of a source stands beside its first line. */
+export async function toldClosely(page: Page, url: string, fail: Say) {
+  for (const width of [390, 1366]) {
+    await visit(page, url, width)
+    const { parts, late } = await page.evaluate(() => ({
+      parts: [...document.querySelectorAll('article[data-kind="article"] section[data-block]')].map((s) => {
+        const b = s.getBoundingClientRect(), c = getComputedStyle(s), first = s.querySelector('.sec') ?? s.querySelector('.richtext > :first-child')
+        return { what: s.getAttribute('data-block'), band: /tone-/.test(s.className), room: first?.matches('h2, h3') ? 44 : 32, top: b.top + parseFloat(c.paddingTop), bottom: b.bottom - parseFloat(c.paddingBottom) }
+      }),
+      late: [...document.querySelectorAll('.sources li')].filter((li) => {
+        const lines = document.createRange(), mark = document.createElement('i')
+        lines.selectNodeContents(li)
+        const first = lines.getClientRects()[li.querySelector('a') ? 1 : 0] ?? lines.getClientRects()[0]
+        mark.textContent = '\u200b'; li.prepend(mark)
+        const off = mark.getBoundingClientRect().top - first.top; mark.remove()
+        return off > 12
+      }).length,
+    }))
+    if (parts.length < 2) fail('there is no article of several parts here')
+    parts.slice(1).forEach((p, i) => { const gap = Math.round(p.top - parts[i].bottom); if (!p.band && !parts[i].band && Math.abs(gap - p.room) > 1) fail(`at ${width} px ${gap} px lie between ${parts[i].what} and ${p.what} of an article instead of ${p.room}`) })
+    if (late) fail(`at ${width} px the number of ${late} source(s) stands beside a later line than the first`)
+  }
+}
+
+/** A question is a line to press, with the keyboard too, and only the first of a group is open. From three groups on, links lead to their headings, which come to stand beneath the bar. On paper every answer is there. */
+export async function linesToPress(page: Page, url: string, fail: Say) {
+  for (const width of [390, 1366]) {
+    await visit(page, url, width)
+    const groups = await page.evaluate(() => [...document.querySelectorAll('main .questions')].map((g) => [...g.querySelectorAll('details')].map((d) => d.open)))
+    if (!groups.length || groups.some((g) => g.some((open, i) => open !== (i === 0)))) { fail(`at ${width} px the answers are not closed except the first of each group`); continue }
+    const links = await page.locator('[data-block="jumps"] a').all()
+    if (links.length !== (groups.length > 2 ? groups.length : 0)) fail(`at ${width} px ${links.length} links lead to ${groups.length} groups of questions`)
+    for (const link of links) {
+      await link.click(); await page.waitForTimeout(150)
+      const at = await page.evaluate(() => ({ heading: document.querySelector(':target .sec')?.getBoundingClientRect().top ?? -1, bar: document.querySelector('.bar.top')!.getBoundingClientRect().bottom, end: innerHeight - 140 }))
+      if (at.heading < at.bar || at.heading > at.end) fail(`at ${width} px the link “${await link.innerText()}” does not lead to its heading, which stands at ${Math.round(at.heading)}`)
+    }
+    const next = page.locator('main .questions details:not([open]) summary').first()
+    await next.focus(); await page.keyboard.press('Enter')
+    if (!(await page.evaluate(() => (document.activeElement?.parentElement as HTMLDetailsElement).open))) fail(`at ${width} px the keyboard does not open an answer`)
+    await page.emulateMedia({ media: 'print' })
+    const shut = await page.evaluate(() => [...document.querySelectorAll('main .questions details')].filter((d) => d.getBoundingClientRect().height < d.firstElementChild!.getBoundingClientRect().height + 20).length)
+    if (shut) fail(`printed, ${shut} answers are missing`)
+    await page.emulateMedia({ media: null })
+  }
+}
+
+/** What stands at the two ends of a comparison is written beneath them, not only read aloud. */
+export async function bothEnds(page: Page, url: string, fail: Say) {
+  for (const width of [390, 1366]) {
+    await visit(page, url, width)
+    const all = await page.evaluate(() => [...document.querySelectorAll('main .compare')].map((c) => {
+      const b = c.getBoundingClientRect(), ends = [...(c.nextElementSibling?.matches('.ends') ? c.nextElementSibling.children : [])].map((e) => ({ words: e.textContent, box: e.getBoundingClientRect() }))
+      return { name: c.querySelector('input')?.getAttribute('aria-label') ?? '', words: ends.map((e) => e.words), off: ends.length === 2 ? Math.max(Math.abs(ends[0].box.left - Math.max(b.left, 22)), Math.abs(ends[1].box.right - Math.min(b.right, innerWidth - 22))) : 0, below: (ends[0]?.box.top ?? 0) - b.bottom }
+    }))
+    if (!all.length) fail('there is no comparison here')
+    for (const c of all) if (c.words.length !== 2 || !c.words.every((w) => w && c.name.includes(w)) || c.off > 60 || c.below < 4 || c.below > 20) fail(`at ${width} px “${c.name}” does not say beneath its pictures, at either end, what they are. It says: ${c.words.join(', ') || 'nothing'}`)
+  }
+}
+
+/** On a wide screen a photograph by itself is no taller than the window, so that it is seen whole. */
+export async function seenWhole(page: Page, url: string, fail: Say) {
+  for (const [width, height] of [[900, 700], [1366, 768], [1920, 1080]]) {
+    await visit(page, url, width, height)
+    const all = await page.evaluate(() => [...document.querySelectorAll('main .natural')].filter((e) => !e.closest('.bleed, .photos')).map((e) => e.getBoundingClientRect().height))
+    if (!all.length) fail('no photograph stands by itself here')
+    for (const h of all) if (h > height * 0.87) fail(`at ${width}×${height} a photograph by itself is ${Math.round(h)} px high`)
+  }
+}
+
+/** Address, hours, number and buttons of the boutiques beside each other stand on the same lines, however long one address is. */
+export async function onOneLevel(page: Page, url: string, fail: Say) {
+  for (const width of [900, 1366]) {
+    await visit(page, url, width)
+    const rows = await page.evaluate(() => [...document.querySelectorAll('main .place + .place')].map((b) => [b.previousElementSibling!, b].map((p) => [...p.children].map((c) => Math.round(c.getBoundingClientRect().top)))))
+    if (!rows.length) fail('there are no two boutiques here')
+    for (const [a, b] of rows) if (Math.abs(a[0] - b[0]) < 2 && a.some((top, i) => i in b && Math.abs(top - b[i]) > 1)) fail(`at ${width} px the lines of two boutiques stand at ${a.join(', ')} and at ${b.join(', ')}`)
+  }
+}
+
+/** A date of the house stands on one line, in figures or in words. */
+export async function yearsWhole(page: Page, url: string, fail: Say) {
+  for (const width of [390, 900, 1366]) {
+    await visit(page, url, width)
+    const broken = await page.evaluate(() => [...document.querySelectorAll('main .years b')].filter((b) => { const r = document.createRange(); r.selectNodeContents(b); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1 }).map((b) => b.textContent))
+    if (broken.length) fail(`at ${width} px these dates take more than one line: ${broken.join(', ')}`)
+  }
+}
+
+/** The title of a policy, the first thing beneath the dark bar, has the room of every first thing. */
+export async function beneathBar(page: Page, url: string, fail: Say) {
+  for (const [width, room] of [[390, 44], [1366, 72]]) {
+    await visit(page, url, width)
+    const is = await page.evaluate(() => Math.round(document.querySelector('main h1')!.getBoundingClientRect().top - document.querySelector('.bar.top')!.getBoundingClientRect().bottom))
+    if (is < room - 1) fail(`at ${width} px the title has ${is} px of room beneath the bar instead of ${room}`)
+  }
+}

@@ -108,6 +108,7 @@ const faults = (site: string, secret: string): [string, Fault[]][] => [
     { what: 'a button that opens a second copy of the form', at: '/contact', says: /\/contact: at 390 px a button opens a second copy/, change: style('.dock{display:flex!important}') },
     { what: 'a field whose edge cannot be seen', at: '/contact', says: /\/contact: .*the edge 1\./, change: style('main input{border-color:#c3ced2!important}') },
     { what: 'a line right beneath a dark head', at: '/journal', says: /\/journal: at 390 px a line stands 0 px beneath/, change: style('.page-head+*{border-top:1px solid!important}') },
+    { what: 'a number parted from what belongs to it', at: '/contact', says: /\/contact: at 320 px a number is parted from what belongs to it/, change: (a) => { swap(/\u00a0/g, ' ')(a); style('address span{max-width:9ch}')(a) } },
     { what: 'two ways home, one beneath the other', at: '/no-such-page-here', says: /\/no-such-page-here: the page offers 2 ways home/, change: style('.back-home{display:flex!important}') },
   ]],
   ['a11y', [
