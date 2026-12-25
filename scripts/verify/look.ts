@@ -197,3 +197,13 @@ export async function oneWayHome(page: Page, url: string, fail: Say) {
   const ways = await page.locator(':is(main a[href="/"], .back-home):visible').allInnerTexts()
   if (ways.length !== 1) fail(`the page offers ${ways.length} ways home: ${ways.map((w) => `“${w.replace(/\s+/g, ' ').trim()}”`).join(', ')}`)
 }
+
+/** A price is set in one typeface, its rupee sign too. That of the device is heavier than the thin figures beside it. */
+export async function oneFace(page: Page, url: string, fail: Say) {
+  await visit(page, url, 390)
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('DOM.enable'); await cdp.send('CSS.enable')
+  const { root } = await cdp.send('DOM.getDocument'), { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '.price' })
+  const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId })
+  if (fonts.length !== 1) fail(`the price is set in ${fonts.length} typefaces: ${fonts.map((f) => f.familyName).join(', ')}`)
+}

@@ -6,7 +6,7 @@ import sharp from 'sharp'
 import { indiaDate } from '../../src/lib/india'
 import { check, openChromium, until } from './lib'
 import { viewerByFingers, viewerByKeys, viewerWhole } from './keys'
-import { beneathHead, besidePictures, bigLetters, oneMainButton, onPaper, standsOut, stopsInSight, wholeWords, widthSettings } from './look'
+import { beneathHead, besidePictures, bigLetters, oneFace, oneMainButton, onPaper, standsOut, stopsInSight, wholeWords, widthSettings } from './look'
 import { difference } from './pictures'
 import { reading } from './reading'
 import { lighthouseBudgets, WIDTHS } from './site'
@@ -271,7 +271,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
     }
     await viewerWhole(browser, base + '/shop/template-full', fail)
     const eye = await browser.newPage()
-    for (const look of [besidePictures, bigLetters, onPaper, standsOut]) await look(eye, base + '/shop/template-full', (m) => fail(`The full piece: ${m}`))
+    for (const look of [besidePictures, bigLetters, oneFace, onPaper, standsOut]) await look(eye, base + '/shop/template-full', (m) => fail(`The full piece: ${m}`))
     // Without JavaScript the whole piece is still there to read.
     const plain = await (await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 800 } })).newPage()
     await plain.goto(base + '/shop/template-full')

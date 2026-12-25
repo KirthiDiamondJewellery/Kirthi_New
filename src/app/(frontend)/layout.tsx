@@ -11,7 +11,8 @@ import { organization, webSite } from '@/lib/structuredData'
 import { withHouse } from '@/lib/text'
 import './styles.css'
 
-// Two families, self-hosted: a book serif for headings and a plain sans for everything else.
+// Two families, self-hosted: a book serif for headings and a plain sans for everything else. The rupee sign was put into the
+// serif from the family's own file of further letters (latin-ext), so that a price is set in one face. The sans has none.
 const serif = localFont({ src: [{ path: '../../fonts/newsreader-latin-400-normal.woff2', weight: '400', style: 'normal' }, { path: '../../fonts/newsreader-latin-400-italic.woff2', weight: '400', style: 'italic' }], variable: '--font-serif', display: 'swap', fallback: ['Georgia', 'Times New Roman', 'serif'], adjustFontFallback: 'Times New Roman' })
 const sans = localFont({ src: '../../fonts/instrument-sans-latin-wght-normal.woff2', variable: '--font-sans', weight: '400 700', display: 'swap', fallback: ['system-ui', 'Arial', 'sans-serif'], adjustFontFallback: 'Arial' })
 
