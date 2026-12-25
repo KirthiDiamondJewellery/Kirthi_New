@@ -12,7 +12,8 @@ import { entryAt, PREFIX } from './addresses'
  * publishes them. They lie in a folder that is never part of this repository:
  *
  *   pages/*.json     one page each: { path, title, kicker, introduction, seo: { title, description },
- *                    blocks: [{ block, … }], next: { label, action, link } }
+ *                    blocks: [{ block, … }], next: { label, action, link } }, and for /shop and /journal
+ *                    whenEmpty: { title, text }, shown in place of the list as long as nothing is in it
  *   journal/*.json   one article each: { slug, title, summary, directAnswer, body, takeaways, faqs: [{ question, answer }],
  *                    sources: [{ title, url }], category, tags, related, publishedOn }
  *   policies/*.json  one policy each: { slug, title, summary, body }
@@ -27,7 +28,7 @@ import { entryAt, PREFIX } from './addresses'
  */
 type Row = Record<string, unknown>
 type Section = Row & { block: string }
-type PageText = { path: string; title: string; kicker?: string; introduction?: string; seo?: Row; blocks: Section[]; next?: { label: string; action: string; link?: string } }
+type PageText = { path: string; title: string; kicker?: string; introduction?: string; whenEmpty?: { title?: string; text?: string }; seo?: Row; blocks: Section[]; next?: { label: string; action: string; link?: string } }
 type ArticleText = { slug: string; title: string; summary: string; directAnswer: string; body: string; takeaways?: string[]; faqs?: { question: string; answer: string }[]; sources?: Row[]; category?: string; tags?: string[]; related?: string[]; publishedOn?: string }
 type PolicyText = { slug: string; title: string; summary: string; body: string }
 type QuestionText = { id: string; category?: string; question: string; answer: string; detail?: string; heldBack?: string }
@@ -67,6 +68,8 @@ export function mistakesIn({ pages, articles, policies, questions, boutiques }: 
   for (const p of pages) {
     if (!p.title || !/^\/[a-z0-9/-]*$/.test(p.path ?? '')) out.push(`${p.path ?? 'A page'}: it needs a title and an address.`)
     if (String(p.seo?.title ?? '').length > 70 || String(p.seo?.description ?? '').length > 200) out.push(`${p.path}: the text for search engines is too long.`)
+    if (p.whenEmpty && p.path !== '/shop' && p.path !== '/journal') out.push(`${p.path}: only the Boutique and the Journal have words for an empty list.`)
+    else for (const k of Object.keys(p.whenEmpty ?? {})) if (k !== 'title' && k !== 'text') out.push(`${p.path}: the words for an empty list have no box “${k}”.`)
     for (const [i, b] of (p.blocks ?? []).entries()) {
       const at = `${p.path}, section ${i + 1} (${b.block})`
       if (!BOXES[b.block]) { out.push(`${at}: there is no such section.`); continue }
@@ -246,10 +249,10 @@ export async function loadTexts(payload: Payload, texts: Texts, { write = false 
     const slug = p.path.slice(1), boutique = texts.boutiques[slug], collection = boutique ? 'boutiques' : 'pages'
     if (!slug) { report.left.push({ what: 'Home', why: 'the home page has no drafts, and its words would be on the site at once. They are put in by hand' }); continue }
     if (await taken(collection, slug)) continue
-    // A page that asks its visitor nothing ends with its next step. A boutique has its own invitation.
-    const asks = boutique || !p.next || p.blocks.some((b) => ['callToAction', 'enquiryForm'].includes(b.block))
+    // A page that asks its visitor nothing ends with its next step. A boutique has its own invitation, and the card with both boutiques has their numbers already.
+    const asks = boutique || !p.next || p.blocks.some((b) => ['callToAction', 'enquiryForm'].includes(b.block)) || (p.blocks.at(-1)?.block === 'boutiqueCard' && ['call', 'whatsapp', 'directions'].includes(p.next.action))
     const layout = [...p.blocks, ...(asks ? [] : [{ block: 'callToAction', ...p.next!, link: p.next!.link || undefined }])].map(section)
-    await draft(collection, slug, p.path, { ...(boutique ?? { title: p.title, kicker: p.kicker }), slug, introduction: p.introduction, seo: p.seo, layout }, lacking(p.blocks))
+    await draft(collection, slug, p.path, { ...(boutique ?? { title: p.title, kicker: p.kicker, whenEmpty: p.whenEmpty }), slug, introduction: p.introduction, seo: p.seo, layout }, lacking(p.blocks))
   }
 
   // 5. What the rules for publishing would say now, when everything the texts point to is there.
