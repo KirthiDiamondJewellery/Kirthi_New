@@ -23,12 +23,12 @@ afterAll(async () => { for (const f of folders) await rm(f, { recursive: true, f
 const page = (address: string, blocks: unknown = [{ block: 'richText', body: 'Words.' }], rest = {}) => ({ path: address, title: 'A page', blocks, ...rest })
 const article = (body: string, rest = {}) => ({ slug: 'a', title: 'An article', summary: 'In short.', directAnswer: 'Yes.', body, ...rest })
 
-/** What a visitor sees of the body of an article, or why it is not loaded. */
+/** What a visitor sees of the body of an article, or why it is not loaded. Whether a figure is tied to its unit is not asked here. */
 async function drawn(body: string) {
   const form = await formsOf(c, { picture: () => undefined, entry: () => null }), { layout } = form.article(article(body), 'journal/a')
   if (form.wrong.length) return form.wrong
   return (form.finished(layout) as Loose[]).map((s) => (s.blockType === 'richText'
-    ? renderToStaticMarkup(<Rich data={s.body} />).replace(/^<div[^>]*>|<\/div>$/g, '').replace(/ (class|style|value)="[^"]*"/g, '')
+    ? renderToStaticMarkup(<Rich data={s.body} />).replace(/^<div[^>]*>|<\/div>$/g, '').replace(/ (class|style|value)="[^"]*"/g, '').replaceAll('\u00a0', ' ')
     : [[s.corner, ...s.columns.map((x: Loose) => x.label)], ...s.rows.map((r: Loose) => [r.label, ...(r.cells ?? []).map((x: Loose) => x.value)])].map((r) => r.join(' / ')).join('; '))).join('')
 }
 
