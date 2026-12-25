@@ -1,6 +1,7 @@
 /* The design system, carried over from the approved direction preview (prototypes/directions). */
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-behavior: auto; }
+/* What the keyboard reaches stops clear of the bar at the top and the buttons at the bottom. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-behavior: auto; scroll-padding: 84px 0 calc(84px + env(safe-area-inset-bottom)); }
 body { margin: 0; min-height: 100dvh; overflow-x: clip; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
 h1, h2, h3, h4, p, figure, blockquote, ul, ol, dl, dd, table { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
@@ -40,10 +41,8 @@ dialog { border: 0; padding: 0; margin: 0; max-width: none; max-height: none; co
 dialog::backdrop { background: var(--scrim, rgba(0, 0, 0, 0.4)); opacity: 1; transition: opacity 240ms ease-out; }
 @starting-style { dialog[open]::backdrop { opacity: 0; } }
 dialog[data-closing]::backdrop { opacity: 0; }
-/* Where the scrollbar takes room of its own, an open window takes the bar away and keeps its room (--room), so the page does not jump. */
+/* Where the scrollbar takes room of its own, an open window takes the scrollbar away and keeps its room (--room), so the page does not jump. */
 html:has(dialog[open]) { overflow: hidden; padding-right: var(--room, 0px); }
-html:has(dialog[open]) .bar.top { padding-right: calc(var(--pad) + var(--room, 0px)); }
-html:has(dialog[open]) .dock { margin-right: var(--room, 0px); }
 
 /* Full-screen menu */
 dialog.menu { position: fixed; inset: 0; width: 100%; height: 100dvh; }
@@ -73,6 +72,7 @@ dialog.sheet[data-closing] .panel { transform: translateY(100%); transition-dura
 dialog.sheet[data-dragging] .panel { transition: none; }
 .sheet-grip { display: block; width: 100%; height: 44px; touch-action: none; cursor: grab; position: relative; }
 .sheet-grip::after { content: ""; position: absolute; left: 50%; top: 12px; width: 40px; height: 4px; margin-left: -20px; border-radius: 4px; background: currentColor; opacity: 0.25; }
+.sheet-grip span { display: none; }
 
 /* Gallery */
 .gallery { position: relative; }
@@ -99,7 +99,7 @@ dialog.viewer[data-closing] .panel { opacity: 0; }
 .compare .slot + .slot { position: absolute; inset: 0; clip-path: inset(0 calc(100% - var(--split)) 0 0); }
 .compare input[type="range"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
 .compare .divider { position: absolute; top: 0; bottom: 0; left: var(--split); width: 1px; background: currentColor; pointer-events: none; }
-.compare:has(input:focus-visible) .divider { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+.compare:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 3px; }
 
 /* Reveal */
 [data-reveal] { opacity: 0; transform: translateY(18px); transition: opacity 600ms ease-out, transform 800ms cubic-bezier(0.23, 1, 0.32, 1); transition-delay: calc(var(--i, 0) * 70ms); }
@@ -133,18 +133,14 @@ dialog.viewer[data-closing] .panel { opacity: 0; }
   --diamond: polygon(23.75% 0, 76.25% 0, 100% 26%, 50% 100%, 0 26%);
   --cut: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 0 100%);
 }
-/* Reading is done on the stone of the logo file's own artboard. */
-html:has(main [data-ground="stone"]) { --bg: var(--stone); --ink: var(--deep); --mute: #46555d; --rule: rgba(27, 38, 45, 0.18); --panel: rgba(242, 242, 234, 0.6); --gold-text: var(--gold-5); --focus: var(--deep); }
-html { background: var(--bg); }
-body { color: var(--ink); font: 400 16.5px/1.5 var(--sans); padding-bottom: 96px; background: radial-gradient(130% 70vh at 50% 32vh, #2f414c, var(--deep) 58%, #131b20) fixed, var(--deep); transition: color 300ms ease-out; }
-html:has(main [data-ground="stone"]) body { background: radial-gradient(130% 70vh at 50% 34vh, var(--stone-lit), var(--stone) 58%, var(--stone-deep)) fixed, var(--stone); }
+body { color: var(--ink); font: 400 16.5px/1.5 var(--sans); }
 .mono { font: 400 12.5px/1.4 var(--mono); letter-spacing: 0.01em; text-transform: uppercase; color: var(--mute); }
 h1 { font: 500 44px/0.94 var(--sans); letter-spacing: -0.04em; text-wrap: balance; }
 h2 { font: 500 30px/1.02 var(--sans); letter-spacing: -0.03em; text-wrap: balance; }
 h3 { font: 500 19px/1.2 var(--sans); letter-spacing: -0.012em; }
 p { text-wrap: pretty; }
 .wrap { padding-inline: var(--pad); }
-section { padding-block: 44px; }
+section { padding-block: var(--space); }
 .sub { color: var(--mute); max-width: 34ch; }
 .note { font-size: 14px; color: var(--mute); }
 .gold-num { font: 500 15px/1 var(--mono); color: var(--gold-text); }
@@ -152,27 +148,32 @@ section { padding-block: 44px; }
 .foot img { filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.3)); }
 .link { display: inline-flex; align-items: center; min-height: 44px; font-weight: 500; background: var(--gold) 0 calc(100% - 9px) / 100% 2px no-repeat; }
 
-/* Header: the logo sits directly on the stone. */
-.bar.top { position: fixed; inset: 0 0 auto 0; z-index: 10; height: 60px; display: flex; align-items: center; justify-content: space-between; padding: 0 var(--pad); transition: background-color 200ms ease-out; }
-[data-scrolled] .bar.top { background: color-mix(in srgb, var(--bg) 88%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
-.wordmark { display: inline-flex; align-items: center; gap: 10px; font: 500 16px/1 var(--sans); letter-spacing: -0.015em; min-height: 44px; }
-.mark { height: 42px; width: auto; }
-.menu-btn { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: flex-end; gap: 10px; font: 400 12.5px/1 var(--mono); text-transform: uppercase; }
-.menu-btn i { display: block; width: 22px; height: 8px; border-top: 1.5px solid; border-bottom: 1.5px solid; transition: height 200ms cubic-bezier(0.23, 1, 0.32, 1); }
-.menu-btn:active i { height: 2px; }
-.thread { position: fixed; z-index: 11; inset: 0 0 auto 0; height: 3px; background: var(--gold); transform: scaleX(var(--page, 0)); transform-origin: left; }
+/* The bar at the top and the dock at the bottom stand in the flow of the page and stay at its edges. So they have the room they need, however large the letters are. The name gives way before the buttons do. */
+.bar.top { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 16px; min-height: 58px; padding: 4px var(--pad); }
+.wordmark { display: inline-flex; align-items: center; gap: 10px; min-width: 0; min-height: 44px; margin-right: auto; font: 500 16px/1.15 var(--sans); overflow-wrap: anywhere; }
+.mark { flex: none; height: 38px; width: auto; }
+.menu-btn { flex: none; min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.menu-btn i { display: block; width: 22px; height: 8px; border-top: 1.5px solid; border-bottom: 1.5px solid; }
+.menu-btn:active i { opacity: 0.6; }
+.thread { position: fixed; z-index: 11; inset: 0 0 auto 0; height: 2px; background: #c9a55f; transform: scaleX(var(--page, 0)); transform-origin: left; }
 
-/* Dock */
-.dock { position: fixed; z-index: 10; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; gap: 8px; padding: 8px; background: rgba(49, 67, 78, 0.94); border-radius: 34px; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+/* The button that leads to the house: in the dock on a phone, in the bar on a wide screen. */
+.bar-actions { display: none; }
+.dock { position: sticky; bottom: 0; z-index: 10; display: flex; flex-wrap: wrap; gap: 8px; padding: 10px var(--pad) calc(10px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--rule); }
+/* A page that carries the form itself needs no button that leads to it. */
+html:has(main form) :is(.dock, .bar-actions) { display: none; }
+/* While the page's own main button is in sight, the one at the foot of a phone steps back: two of them, one above the other, are one too many (Behaviours.tsx). */
+@media (max-width: 899px) {
+  .dock { transition: opacity 150ms ease, visibility 150ms; }
+  [data-own-button] .dock:not(:focus-within) { opacity: 0; visibility: hidden; }
+}
 .btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; min-height: 50px; padding: 0 20px; border-radius: 999px; border: 1px solid var(--rule); font: 500 15px/1 var(--sans); letter-spacing: -0.01em; transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease-out; }
-.btn.primary { background: var(--gold); border-color: transparent; color: var(--deep); }
-.dock .btn:not(.primary) { color: var(--ice-1); border-color: rgba(222, 238, 243, 0.3); }
 .btn:active { transform: scale(0.97); }
 [data-only] { display: none; }
 html:has(main [data-kind="piece"]) [data-only="piece"] { display: inline-flex; }
 .short { display: none; }
-html:has(main [data-kind="piece"]) .dock .long { display: none; }
-html:has(main [data-kind="piece"]) .dock .short { display: inline; }
+html:has(main [data-kind="piece"]) .long { display: none; }
+html:has(main [data-kind="piece"]) .short { display: inline; }
 
 /* Media: a dark facet holding a photograph. */
 .slot { --tone: var(--deep-3); border-radius: 20px; }
@@ -229,8 +230,7 @@ html:has(main [data-kind="piece"]) .dock .short { display: inline; }
 .pn-cap .sub { margin-top: 6px; font-size: 15.5px; }
 .hero-home { padding: 66px 0 22px; }
 .hero-home h1 { margin: 8px 0 12px; font-size: 38px; }
-.page-head { padding: 76px 0 18px; }
-.page-head h1 { margin: 8px 0 0; }
+.page-head { padding: 18px 0 26px; }
 .back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
 
 /* Blocks */
@@ -257,8 +257,9 @@ html:has(main [data-kind="piece"]) .dock .short { display: inline; }
 .back-home img { flex: none; width: 56px; height: 56px; border-radius: 50%; object-fit: cover; object-position: 50% 62%; background: var(--deep); }
 .back-home b { display: block; font: 500 17px/1.2 var(--sans); }
 .back-home span span { display: block; font-size: 14px; color: var(--mute); margin-top: 2px; }
-html:has(main [data-kind="home"]) .back-home { display: none; }
-.foot { text-align: center; padding-block: 56px 28px; }
+/* The home page needs no way home, nor does a page that offers it among its buttons. */
+main:has([data-kind="home"], .page a[href="/"]) .back-home { display: none; }
+.foot { text-align: center; padding-block: 56px 52px; }
 .foot img { height: 150px; width: auto; margin: 0 auto 18px; }
 
 /* Lists with several entries, read in rows: the second entry stands beside the first, not beneath it. */
@@ -314,9 +315,12 @@ html:has(main [data-kind="home"]) .back-home { display: none; }
 .compare .divider::after { content: ""; position: absolute; top: 50%; left: 50%; width: 40px; height: 40px; margin: -20px; border-radius: 50%; background: var(--gold-1); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); }
 
 /* Article */
-.prose { font-size: 18px; line-height: 1.58; }
+/* Articles and policies are set in one size, larger than the rest of the site. */
+[data-ground="stone"] .richtext { font-size: 18.5px; line-height: 1.62; }
 .prose > * + * { margin-top: 1.05em; }
-.prose h2 { font-size: 26px; margin-top: 1.7em; }
+.prose .richtext > :is(h2, h3):first-child { margin-top: 1.6em; }
+/* A quotation within a text stands behind the thin line, like the answer at the head of an article. */
+.richtext blockquote { border-left: 1px solid var(--line); padding: 2px 0 2px 16px; }
 .answer { border-left: 3px solid var(--gold-3); padding: 4px 0 4px 16px; font-size: 21px; line-height: 1.34; letter-spacing: -0.015em; font-weight: 500; }
 .byline { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 18px; }
 /* A table wider than the page is pushed sideways in a frame of its own, which reaches both edges of a phone: what is cut there goes on. */
@@ -339,9 +343,10 @@ main { transition: opacity 240ms ease-out; }
 [data-swirling] main { opacity: 0.35; }
 
 /* Dialogs */
-dialog.menu .panel { background: radial-gradient(120% 60% at 50% 20%, var(--deep-3), var(--deep) 70%); color: var(--ice-1); padding: 0 var(--pad) 28px; display: grid; grid-template-rows: 64px 1fr auto; }
-.menu-top { display: flex; justify-content: space-between; align-items: center; }
-.menu-close { min-height: 44px; padding-left: 16px; font: 400 12.5px/1 var(--mono); text-transform: uppercase; }
+dialog.menu .panel { padding: 0 var(--pad) 28px; display: grid; grid-template: auto 1fr auto / minmax(0, 1fr); }
+/* As high as the bar it covers, so that the logo and the button stay where they are. */
+.menu-top { display: flex; align-items: center; min-height: 58px; padding: 4px 0; }
+.menu-close { flex: none; min-height: 44px; padding-left: 16px; }
 .menu-list { align-self: center; }
 .menu-list a { display: grid; grid-template-columns: 36px 1fr; padding: 6px 0; }
 .menu-list .n { font: 400 12.5px/3 var(--mono); color: var(--gold-1); grid-row: span 2; }
@@ -351,14 +356,12 @@ dialog.menu .panel { background: radial-gradient(120% 60% at 50% 20%, var(--deep
 .menu-list a[aria-current] .t { background: var(--gold); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .menu-actions, .sheet-alt { display: flex; gap: 8px; flex-wrap: wrap; }
 .menu-actions .btn.primary { flex-basis: 100%; }
-dialog.menu .btn:not(.primary) { color: var(--ice-1); border-color: rgba(222, 238, 243, 0.3); }
-dialog.sheet .panel { --ink: var(--deep); --mute: #46555d; --rule: rgba(27, 38, 45, 0.2); color: var(--deep); background: var(--stone-lit); border-radius: 28px 28px 0 0; }
 .sheet-body { padding: 0 var(--pad) 24px; }
 .sheet-kicker { font: 400 12.5px/1.4 var(--mono); text-transform: uppercase; color: var(--gold-5); margin-bottom: 6px; }
 form { display: grid; gap: 14px; margin-top: 18px; }
 label span { display: block; font-size: 14px; color: var(--mute); margin-bottom: 6px; }
-input, select, textarea { width: 100%; min-height: 50px; padding: 12px 14px; border: 1px solid rgba(27, 38, 45, 0.35); border-radius: 16px; background: #fbfbf6; font: 400 17px/1.3 var(--sans); transition: border-color 160ms ease-out; }
-input:focus, select:focus, textarea:focus { border-color: var(--deep); outline: 2px solid var(--gold-3); outline-offset: 1px; }
+input, select, textarea { width: 100%; min-height: 50px; padding: 12px 14px; border: 1px solid; font: 400 17px/1.3 var(--sans); transition: border-color 160ms ease-out; }
+input:focus, select:focus, textarea:focus { border-color: currentColor; outline: 2px solid var(--line); outline-offset: 1px; }
 .sheet-note { font-size: 13px; color: var(--mute); }
 .sent { padding: 18px 0; display: grid; gap: 12px; justify-items: start; }
 .sent .btn { flex: none; }
@@ -375,22 +378,18 @@ input:focus, select:focus, textarea:focus { border-color: var(--deep); outline: 
 .viewer-top button { justify-self: end; padding-left: 16px; }
 /* ---------- Wide screens. The phone layout is the base; this rearranges it, adds nothing. ---------- */
 @media (min-width: 900px) {
-  :root { --pad: clamp(36px, 5vw, 88px); }
-  body { padding-bottom: 0; font-size: 17.5px; }
+  body { font-size: 17.5px; }
   h1 { font-size: clamp(60px, 6vw, 104px); }
   h2 { font-size: clamp(34px, 3vw, 46px); }
   h3 { font-size: 22px; }
-  .wrap { padding-inline: max(var(--pad), calc((100vw - 1360px) / 2)); }
-  section { padding-block: 72px; }
   .sub { max-width: 44ch; }
 
-  /* Header: the consultation button moves up from the bottom of the screen. */
-  .bar.top { height: 84px; }
-  .mark { height: 52px; }
-  .wordmark { font-size: 18px; }
-  .menu-btn { font-size: 13.5px; cursor: pointer; }
-  .dock { left: auto; right: calc(var(--pad) + 104px); top: 17px; bottom: auto; padding: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 0; z-index: 11; }
-  .dock .btn { flex: none; }
+  .bar.top { gap: 24px; min-height: 72px; }
+  .mark { height: 44px; }
+  .menu-btn { cursor: pointer; }
+  .dock { display: none; }
+  .bar-actions { display: flex; flex: none; gap: 8px; }
+  .bar-actions .btn { min-height: 46px; }
   .btn { cursor: pointer; }
   .btn:hover { transform: translateY(-2px); }
   .btn:active { transform: scale(0.97); }
@@ -403,7 +402,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--deep); outline: 
   .hero-home h1 { font-size: clamp(54px, 5.4vw, 92px); max-width: 8ch; margin-top: 14px; }
   .hero-home .mono { max-width: 30ch; }
   .hero-home .stage { width: min(44vw, (100svh - 210px) * 0.909); margin-top: 84px; translate: 4vw 0; }
-  .pn-cap { position: absolute; z-index: 3; right: max(var(--pad), calc((100vw - 1360px) / 2)); bottom: 48px; width: min(27vw, 380px); min-height: 190px; padding: 22px 24px; border-radius: 26px; background: rgba(27, 38, 45, 0.55); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+  .pn-cap { position: absolute; z-index: 3; right: var(--pad); bottom: 48px; width: min(27vw, 380px); min-height: 190px; padding: 22px 24px; border-radius: 26px; background: rgba(27, 38, 45, 0.55); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
   .hero-home .pn[data-state="maison"] .pn-piece { --z: 2; --py: 26%; }
   .pn-dot { cursor: pointer; }
   .hero-home .pn:not([data-state="whole"]) { cursor: pointer; }
@@ -411,21 +410,19 @@ input:focus, select:focus, textarea:focus { border-color: var(--deep); outline: 
   .pn-notes span { font-size: 12.5px; }
   .pn-years { font-size: 132px; }
 
-  /* Inner pages open on two columns: the words, and the piece in the state that led here. */
-  .page-head { display: grid; grid-template-columns: 1.15fr 0.85fr; align-items: center; min-height: min(86svh, 860px); padding: 120px 0 40px; }
+  .page-head { padding: 48px 0 36px; }
   .page-head .gold-num b { font-size: 64px; }
   .page-head .sub { font-size: 21px; line-height: 1.4; margin-top: 20px !important; }
-  .page-head { overflow: clip; }
   .page-head .stage.small { width: min(100% - var(--pad), 460px); margin: 0 auto; }
   /* A zoomed state fades out at its edges instead of meeting a hard frame. */
   .page-head .stage.small .pn-clip { -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent); mask-image: radial-gradient(closest-side, #000 72%, transparent); }
   section.wrap > .slot { max-width: 560px; }
 
-  /* Sections: a label that stays in place on the left while its content scrolls on the right. */
-  section.wrap:not(.foot, .prose) { display: grid; grid-template-columns: minmax(180px, 0.3fr) minmax(0, 1fr); column-gap: clamp(32px, 5vw, 96px); align-items: start; }
-  section.wrap:not(.foot, .prose) > * { grid-column: 2; }
-  section.wrap:not(.foot, .prose) > .mono:first-child { grid-column: 1; grid-row: 1 / span 12; position: sticky; top: 112px; padding-top: 18px; border-top: 1px solid var(--gold-3); color: var(--ink); }
-  section.wrap > .mono:first-child + * { margin-top: 0 !important; }
+  /* Sections: a heading that stays in place on the left while its content scrolls on the right. What opens a page begins at the left margin, and a reading page is one column. */
+  section.wrap:not(.hero, .page, .piece-info, [data-ground="stone"] *) { display: grid; grid-template-columns: minmax(180px, 0.3fr) minmax(0, 1fr); column-gap: clamp(32px, 5vw, 96px); align-items: start; }
+  section.wrap:not(.hero, .page, .piece-info, [data-ground="stone"] *) > * { grid-column: 2; }
+  section.wrap:not(.hero, .page, .piece-info, [data-ground="stone"] *) > .sec:first-child { grid-column: 1; grid-row: 1 / span 12; position: sticky; top: 104px; margin: 0; padding-top: 14px; border-top: 1px solid var(--ink); }
+  section.wrap:not(.hero, .page, .piece-info, [data-ground="stone"] *) > .sec:first-child + * { margin-top: 0 !important; }
   .rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); column-gap: 40px; }
   .rows > * { grid-template-columns: 40px 1fr; padding: 22px 0 26px; }
   .rows p { font-size: 16.5px; }
@@ -443,7 +440,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--deep); outline: 
   .gallery.wrap, .gallery { max-width: 760px; }
   .compare { max-width: 760px; }
   .banner { max-width: 760px; }
-  .back-home { width: fit-content; margin: 24px max(var(--pad), calc((100vw - 1360px) / 2)) 72px; padding-right: 28px; cursor: pointer; transition: border-color 200ms ease-out, transform 160ms ease-out; }
+  .back-home { width: fit-content; margin: 24px var(--pad) 72px; padding-right: 28px; cursor: pointer; transition: border-color 200ms ease-out, transform 160ms ease-out; }
   .back-home:hover { border-color: var(--gold-3); }
   .foot { padding-block: 96px 48px; }
 
@@ -460,23 +457,22 @@ input:focus, select:focus, textarea:focus { border-color: var(--deep); outline: 
   .card.lead h3 { font-size: 44px; }
 
   /* Five stages: the words on the left, the plates dealt on the right. */
-  .stages .pin { grid-template-columns: 0.9fr 1.1fr; grid-template-rows: auto 1fr; column-gap: clamp(40px, 6vw, 112px); padding: 124px max(var(--pad), calc((100vw - 1360px) / 2)) 64px; }
+  .stages .pin { grid-template-columns: 0.9fr 1.1fr; grid-template-rows: auto 1fr; column-gap: clamp(40px, 6vw, 112px); padding: 124px var(--pad) 64px; }
   .stage-head { grid-column: 1; display: block; }
   .stack { grid-column: 2; grid-row: 1 / 3; margin-top: 18px; }
   .stage-text { grid-column: 1; grid-row: 2; align-self: center; min-height: 220px; }
   .stage-text h3 { font: 500 clamp(40px, 4vw, 64px)/1 var(--sans); letter-spacing: -0.035em; }
   .stage-text p { font-size: 19px; max-width: 30ch; margin-top: 14px; }
 
-  /* Reading: one column on the stone, at a comfortable measure. */
-  [data-ground="stone"] .page-head { display: block; min-height: 0; padding-bottom: 0; }
-  [data-ground="stone"] .wrap, [data-ground="stone"] section.wrap { display: block; max-width: 800px; margin-inline: auto; padding-inline: 40px; }
+  /* Reading: one column of 720 px on the stone, in the middle of the window. */
+  [data-ground="stone"] { --pad: max(var(--margin), (100vw - 720px) / 2); }
   [data-ground="stone"] h1 { font-size: clamp(48px, 4.6vw, 72px); }
-  .prose { font-size: 20px; }
   .answer { font-size: 25px; }
   table.cmp { font-size: 16.5px; }
 
   /* Menu: the seven parts in two columns. Enquiry: a panel at the side instead of a sheet from below. */
-  dialog.menu .panel { padding: 0 max(var(--pad), calc((100vw - 1360px) / 2)) 48px; grid-template-rows: 84px 1fr auto; }
+  dialog.menu .panel { padding-bottom: 48px; }
+  .menu-top { min-height: 72px; }
   .menu-list { columns: 2; column-gap: 72px; }
   .menu-list li { break-inside: avoid; }
   .menu-list a { padding: 14px 0; grid-template-columns: 48px 1fr; }
@@ -487,18 +483,20 @@ input:focus, select:focus, textarea:focus { border-color: var(--deep); outline: 
   .menu-actions { max-width: 620px; flex-wrap: nowrap; }
   .menu-actions .btn.primary { flex-basis: auto; }
   dialog.sheet { inset: 0 0 0 auto; width: min(520px, 100%); height: 100dvh; }
-  dialog.sheet .panel { height: 100%; max-height: none; overflow: auto; border-radius: 32px 0 0 32px; padding-top: 28px; }
+  dialog.sheet .panel { height: 100%; max-height: none; overflow: auto; padding-top: 14px; }
   @starting-style { dialog.sheet[open] .panel { transform: translateX(100%); } }
   dialog.sheet[data-closing] .panel { transform: translateX(100%); }
-  .sheet-grip { height: 28px; cursor: pointer; }
-  .sheet-grip::after { display: none; }
+  /* Nobody drags a panel at the side. The word stands where Menu stands in the bar, and takes the place of the grip. */
+  .sheet-grip { width: auto; margin: 0 24px 0 auto; padding: 0 16px; cursor: pointer; font: 500 15px/1.4 var(--sans); }
+  .sheet-grip::after { content: none; }
+  .sheet-grip span { display: inline; }
   .sheet-body { padding-inline: 40px; }
 }
 @media (min-width: 900px) and (max-height: 720px) { .hero-home h1 { font-size: 54px; } .pn-cap { bottom: 32px; } }
 @media (prefers-reduced-motion: reduce) { .pn-piece, .pn-tiles i, .pn-lines { transition-duration: 0.01ms !important; } }
 
 /* ---------- Additions for the real site ---------- */
-.skip { position: absolute; left: -999px; top: 8px; padding: 12px 16px; background: var(--ice-1); color: var(--deep); border-radius: 999px; z-index: 50; }
+.skip { position: absolute; left: -999px; top: 7px; display: flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 4px; z-index: 50; }
 .skip:focus { left: 8px; }
 /* The footer starts below the first screen, so a page's own heading or picture is always what paints first. */
 main { display: block; min-height: 100svh; }
@@ -522,13 +520,12 @@ html:has(main [data-ground="stone"]) .lede { color: #31434e; }
 .richtext a { text-decoration: underline; text-underline-offset: 3px; }
 .quote { font: 500 28px/1.15 var(--sans); letter-spacing: -0.025em; text-wrap: balance; }
 .quote + p { margin-top: 12px; }
-.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.grid-gallery { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.split { display: grid; gap: 18px; }
-.tone-deep { background: #131b20; }
-.tone-stone { background: var(--stone); color: var(--deep); --ink: var(--deep); --mute: #46555d; --rule: rgba(27, 38, 45, 0.18); --gold-text: var(--gold-5); }
+.pair, .grid-gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.split, .sequence { display: grid; gap: 18px; }
 .align-center { text-align: center; justify-items: center; }
 .align-end { text-align: end; justify-items: end; }
+/* Words move to the middle or the end. Pictures and lists keep the whole column. */
+:is(.align-center, .align-end) > :is(:has(.media), .tiles, .stories, .strip, .journal-list, ul, ol, dl) { justify-self: stretch; }
 .space-s { height: 24px; } .space-m { height: 56px; } .space-l { height: 104px; }
 hr.rule { border: 0; border-top: 1px solid var(--rule); margin: 0 var(--pad); }
 .embed { position: relative; aspect-ratio: 16 / 9; border-radius: 20px; overflow: hidden; }
@@ -536,7 +533,10 @@ hr.rule { border: 0; border-top: 1px solid var(--rule); margin: 0 var(--pad); }
 .map-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .map-links .btn, .actions .btn, .empty .btn, .cta .btn { flex: 0 1 auto; padding-block: 12px; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; }
-.crumbs { display: flex; gap: 0 18px; flex-wrap: wrap; padding-top: 64px; }
+.crumbs { display: flex; gap: 0 18px; flex-wrap: wrap; padding-top: 6px; }
+/* Between the bar and a picture the ring has room only inside the link. */
+.crumbs a { margin-inline: -5px; padding-inline: 5px; }
+.crumbs a:focus-visible { outline-offset: -2px; }
 .crumbs a + a { text-decoration: underline; text-decoration-color: var(--line); text-decoration-thickness: 1px; text-underline-offset: 5px; }
 .foot-places { display: grid; gap: 16px; text-align: left; margin: 0 auto 28px; max-width: 760px; }
 .foot-places address { font-style: normal; display: grid; gap: 2px; color: var(--mute); }
@@ -547,23 +547,23 @@ hr.rule { border: 0; border-top: 1px solid var(--rule); margin: 0 var(--pad); }
 .errors { padding: 14px 16px; border: 1px solid #b3402f; border-radius: 16px; }
 .errors ul { list-style: disc; padding-left: 20px; margin-top: 4px; }
 .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
-main form:not(dialog form) input, main form:not(dialog form) select, main form:not(dialog form) textarea { background: rgba(19, 27, 32, 0.6); border-color: rgba(222, 238, 243, 0.35); color: var(--ink); }
 .previewbar { position: relative; z-index: 20; display: flex; gap: 16px; justify-content: center; align-items: center; min-height: 44px; padding: 0 var(--pad); background: var(--gold-1); color: var(--deep); font-size: 14px; }
 .previewbar a { text-decoration: underline; display: inline-flex; align-items: center; min-height: 44px; }
 @media (min-width: 900px) {
   .foot-places { grid-template-columns: 1fr 1fr; }
-  .split { grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; }
+  .split { grid-template-columns: 1fr 1fr; align-items: center; }
+  .split, .sequence { gap: 48px; }
   .split.flip > :first-child { order: 2; }
-  .grid-gallery { grid-template-columns: repeat(3, 1fr); gap: 24px; }
-  .pair { gap: 24px; }
+  .grid-gallery { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pair, .grid-gallery { gap: 24px; }
   .quote { font-size: 44px; }
   /* A piece: the gallery stays in place on the left while the details scroll on the right. */
-  .piece-top { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: clamp(32px, 5vw, 88px); align-items: start; padding-inline: max(var(--pad), calc((100vw - 1360px) / 2)); }
+  .piece-top { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: clamp(32px, 5vw, 88px); align-items: start; padding-inline: var(--pad); }
   .piece-top .gallery { position: sticky; top: 104px; max-width: none; padding: 0; }
   /* The words beside the gallery are one column of their own. They have no place for a heading on the left, as other sections do. */
-  .piece-top section.piece-info { padding: 0; display: block; }
+  .piece-top section.piece-info { padding: 0; }
   .piece-top { margin-bottom: 72px; }
-  .crumbs { padding-top: 104px; }
+  .crumbs { padding-top: 32px; }
 }
 dialog.sheet .sent { display: none; }
 dialog.sheet[data-sent] .sent { display: grid; }
@@ -571,8 +571,8 @@ dialog.sheet[data-sent] form, dialog.sheet[data-sent] [data-errors] { display: n
 [data-errors]:empty { display: none; }
 [data-errors] { color: #8a2415; }
 /* Shell pages still waiting for their own template. */
-.page { padding-top: 84px; padding-bottom: 40px; display: grid; gap: 14px; align-content: start; }
-.hero { padding-top: 84px; }
+.page { padding-top: 26px; padding-bottom: 40px; display: grid; gap: 14px; align-content: start; }
+.hero { padding-top: 26px; }
 .hero h1 { margin-top: 10px; }
 .parts ol { border-top: 1px solid var(--rule); }
 .parts a, .pieces a { display: grid; grid-template-columns: 40px 1fr; gap: 2px 8px; padding: 16px 0; border-bottom: 1px solid var(--rule); }
@@ -581,7 +581,7 @@ dialog.sheet[data-sent] form, dialog.sheet[data-sent] [data-errors] { display: n
 .parts .t, .pieces .t { font: 500 24px/1.1 var(--sans); letter-spacing: -0.03em; }
 .parts .d, .pieces .d { color: var(--mute); font-size: 15px; }
 .empty p { color: var(--mute); max-width: 34em; }
-@media (min-width: 900px) { .page, .hero { padding-top: 124px; } }
+@media (min-width: 900px) { .page, .hero { padding-top: 52px; } }
 /* Long unbroken words (a reference number, a web address) wrap instead of pushing the page sideways. */
 body { overflow-wrap: break-word; }
 h1, h2, h3, .mono, dd, .lede, .sub, .quote, .note, .rows p { overflow-wrap: anywhere; }
@@ -608,13 +608,8 @@ h2.mono { text-wrap: initial; }
 .author { display: grid; grid-template-columns: 72px 1fr; gap: 16px; align-items: start; margin-top: 12px; }
 .author .media { border-radius: 50%; }
 .author:not(:has(.media)) { grid-template-columns: 1fr; }
-html:has(main [data-ground="stone"]) .media { background-color: var(--stone-deep); }
-html:has(main [data-ground="stone"]) main .btn:not(.primary) { color: var(--deep); border-color: rgba(27, 38, 45, 0.3); }
 .strip > a { min-height: 44px; }
 @media (min-width: 900px) {
-  [data-ground="stone"] .wrap, [data-ground="stone"] section.wrap { display: block; max-width: 800px; margin-inline: auto; padding-inline: 40px; }
-  [data-ground="stone"] .page-head { display: block; min-height: 0; padding-bottom: 0; }
-  [data-kind="boutique"] .page-head, [data-kind="journal"] .page-head, [data-kind="page"] .page-head, [data-kind="boutique-page"] .page-head { display: block; min-height: 0; padding-bottom: 24px; }
   .pager { grid-template-columns: 1fr auto 1fr; }
   .pager .mono { grid-area: auto; }
 }
@@ -632,17 +627,12 @@ html:has(main [data-ground="stone"]) main .btn:not(.primary) { color: var(--deep
   --paper: #f1efe7; --paper-2: #e6e3d8; --plate: #1a242b;
   --bg: var(--paper); --ink: #1a242b; --mute: #56636a; --rule: rgba(26, 36, 43, 0.16); --panel: transparent; --gold-text: #7a5620; --line: #b08a48;
   --focus: #1a242b; --slot-font: 13px/1.35 var(--sans); --slot-ink: rgba(26, 36, 43, 0.55);
-  --pad: 22px;
+  /* The margin of the page at both sides. On a phone lying on its side it reaches past the camera. */
+  --margin: max(min(22px, 7vw), env(safe-area-inset-left), env(safe-area-inset-right)); --pad: var(--margin);
+  /* The space above and below a section. */
+  --space: 44px;
 }
-html, html:has(main [data-ground="stone"]) { background: var(--paper); }
-body, html:has(main [data-ground="stone"]) body { background: var(--paper); color: var(--ink); font: 400 17px/1.55 var(--sans); }
-/* The dark plate: wherever the piece itself is shown. */
-.hero-home, [data-kind="home"], .page-head, .stages, .tone-deep, dialog.menu .panel, .bar.top, dialog.viewer .panel {
-  --ink: #edf1f2; --mute: #a7b4ba; --rule: rgba(237, 241, 242, 0.2); --gold-text: #d9b06a; --focus: #d9b06a; --slot-ink: rgba(237, 241, 242, 0.7);
-  background: var(--plate); color: var(--ink);
-}
-[data-ground="stone"] .page-head { background: none; --ink: #1a242b; --mute: #56636a; --rule: rgba(26, 36, 43, 0.16); --gold-text: #7a5620; color: var(--ink); }
-
+body { color: var(--ink); font: 400 17px/1.55 var(--sans); }
 h1, h2, .menu-list .t, .quote, .answer, .card.lead h3, .story h3, .years b, .stage-text h3, .pn-years { font-family: var(--serif); font-weight: 400; letter-spacing: -0.012em; }
 h1 { font-size: 46px; line-height: 1.02; }
 h2 { font-size: 31px; line-height: 1.08; }
@@ -661,19 +651,9 @@ h3 { font: 600 17px/1.3 var(--sans); letter-spacing: 0; }
 .rows .n { font: italic 400 19px/1.3 var(--serif); color: var(--gold-text); }
 .rows p { font-size: 16px; }
 
-/* Header: a slim solid bar. */
-.bar.top, [data-scrolled] .bar.top { background: var(--plate); -webkit-backdrop-filter: none; backdrop-filter: none; height: 58px; }
-.wordmark { font: 500 16px/1 var(--sans); letter-spacing: 0; }
-.mark { height: 38px; }
-.thread { height: 2px; background: var(--line); }
-
 /* Buttons: rounded, as asked, and flat. One dark, one outlined. */
-.btn { min-height: 50px; border: 1px solid currentColor; border-color: rgba(26, 36, 43, 0.35); background: none; color: var(--ink); font: 500 15.5px/1.2 var(--sans); letter-spacing: 0; text-align: center; }
-.btn.primary { background: var(--plate); border-color: var(--plate); color: #f1efe7; }
-.hero-home .btn, .page-head .btn, dialog.menu .btn:not(.primary), .stages .btn { border-color: rgba(237, 241, 242, 0.4); color: #edf1f2; }
-dialog.menu .btn.primary, .hero-home .btn.primary, .page-head .btn.primary { background: #f1efe7; border-color: #f1efe7; color: var(--plate); }
-.dock { background: var(--paper); border-top: 1px solid var(--rule); left: 0; right: 0; bottom: 0; border-radius: 0; padding: 10px var(--pad) calc(10px + env(safe-area-inset-bottom)); -webkit-backdrop-filter: none; backdrop-filter: none; }
-.dock .btn:not(.primary) { color: var(--plate); border-color: rgba(26, 36, 43, 0.35); }
+.btn { min-height: 50px; border: 1px solid var(--edge); background: none; color: var(--ink); font: 500 15.5px/1.2 var(--sans); letter-spacing: 0; text-align: center; }
+.btn.primary { background: var(--main); border-color: var(--main); color: var(--on-main); }
 .link { background: none; text-decoration: underline; text-decoration-color: var(--line); text-decoration-thickness: 1px; text-underline-offset: 5px; font-weight: 500; }
 
 /* Pictures are rectangles. Empty ones are a plain tint with a small note, not a rounded tile. */
@@ -691,6 +671,7 @@ dialog.menu .btn.primary, .hero-home .btn.primary, .page-head .btn.primary { bac
 
 /* No boxes. Space and a rule do the dividing. */
 .empty, .place { border: 0; border-top: 1px solid var(--rule); border-radius: 0; background: none; padding: 22px 0 6px; }
+.place { align-content: start; padding-bottom: 22px; }
 .empty h2 { font-size: 28px; }
 .places { gap: 0; }
 .banner { border: 0; border-left: 0; border-radius: 0; background: none; padding: 0; font-size: 14.5px; }
@@ -707,8 +688,6 @@ dialog.menu .btn.primary, .hero-home .btn.primary, .page-head .btn.primary { bac
 .years b { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--ink); font-size: 64px; letter-spacing: -0.02em; }
 .quote { font-style: italic; }
 .answer { border-left: 1px solid var(--line); font: 400 23px/1.36 var(--serif); letter-spacing: -0.005em; }
-.prose { font-size: 18.5px; line-height: 1.62; }
-.prose h2 { font-size: 27px; }
 sup { font: 500 12px/1 var(--sans); }
 table.cmp thead th { font: 600 16px/1.2 var(--sans); }
 
@@ -723,17 +702,15 @@ table.cmp thead th { font: 600 16px/1.2 var(--sans); }
 .pn-cap { min-height: 104px; }
 .pn-cap h2 { margin-top: 0; font-size: 30px; }
 .hero-home { padding-bottom: 30px; }
-.page-head { padding-bottom: 26px; }
-.page-head h1 { margin-top: 0; }
 .swirl .body { stroke-width: 3.5; }
 
 /* Menu and sheet */
-.menu-list .t { font-size: 38px; line-height: 1.04; }
+.menu-list .t { font-size: 38px; line-height: 1.04; overflow-wrap: anywhere; }
 .menu-list .d { color: var(--mute); font-size: 14.5px; }
 .menu-list a[aria-current] .t { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: #e2bd7c; font-style: italic; }
 .menu-home::before { background: #e2bd7c; }
-dialog.sheet .panel { background: var(--paper); border-radius: 18px 18px 0 0; }
-input, select, textarea { border-radius: 4px; background: #fbfaf5; }
+dialog.sheet .panel { border-radius: 18px 18px 0 0; }
+input, select, textarea { border-radius: 4px; }
 .sheet-kicker { color: var(--gold-text); }
 
 /* Methodology deck sits on the plate. */
@@ -741,19 +718,14 @@ input, select, textarea { border-radius: 4px; background: #fbfaf5; }
 .ruler { opacity: 0.5; }
 
 @media (min-width: 900px) {
-  :root { --pad: clamp(40px, 6vw, 104px); }
+  /* The bar, the page and its foot begin at one line, also where the window is wider than the page. */
+  :root { --margin: max(clamp(40px, 6vw, 104px), (100vw - 1360px) / 2, env(safe-area-inset-left), env(safe-area-inset-right)); --space: 72px; }
   body { font-size: 18px; }
   h1 { font-size: clamp(64px, 5.8vw, 100px); line-height: 0.98; }
   h2 { font-size: clamp(36px, 3.1vw, 50px); }
   .hero-home h1 { font-size: clamp(60px, 5.6vw, 96px); max-width: 9ch; }
-  .bar.top { height: 72px; }
-  .mark { height: 44px; }
-  .dock { left: auto; right: calc(var(--pad) + 96px); top: 12px; bottom: auto; border: 0; padding: 0; background: none; }
-  .dock .btn, .dock .btn:not(.primary) { min-height: 46px; color: #edf1f2; border-color: rgba(237, 241, 242, 0.4); }
-  .dock .btn.primary { background: #f1efe7; border-color: #f1efe7; color: var(--plate); }
   .pn-cap { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 0; padding: 0; border-top: 1px solid var(--rule); padding-top: 16px; min-height: 150px; }
-  section.wrap:not(.foot, .prose) > .mono:first-child { border-top: 1px solid var(--ink); color: var(--ink); font-size: 14.5px; }
-  .place { padding: 26px 0 10px; }
+  .place { padding-top: 26px; }
   .places { gap: 0 40px; }
   .empty { padding: 30px 0 10px; }
   .bench { grid-template-columns: repeat(4, 1fr); }
@@ -764,31 +736,35 @@ input, select, textarea { border-radius: 4px; background: #fbfaf5; }
   .stories > :first-child h3 { font-size: 44px; }
   .stage-text h3 { font-size: clamp(44px, 4vw, 66px); }
   .answer { font-size: 28px; }
-  .prose { font-size: 20.5px; }
+  [data-ground="stone"] .richtext { font-size: 20.5px; }
   dialog.sheet .panel { border-radius: 0; }
 }
 /* ============ By hand. What a designer would take out, and the ground the trade itself uses. ============
    Jewellery designers paint their renderings on mid-grey card, so that both the white of a diamond and the
    dark of a shadow can be shown. That card, in the blue-grey of the logo's diamond, is the ground here.
-   The piece itself is shown on the dark plate; long reading is done on the palest tint of the same grey. */
+   The piece itself is shown on the dark plate; long reading is done on the palest tint of the same grey.
+   Each ground brings its own ink, lines, buttons and ring for the keyboard. Whatever lies on it takes its colours from here. */
 :root {
-  --card: #b5c2c7; --card-2: #a5b3b9; --paper: #e4eaec; --paper-2: #d3dcdf; --plate: #18222a;
-  --bg: var(--card); --ink: #16202a; --mute: #3b4850; --rule: rgba(22, 32, 42, 0.24); --gold-text: #5b4012; --line: #7d6128;
-  --slot-ink: rgba(22, 32, 42, 0.62);
+  --card: #b5c2c7; --paper: #e4eaec; --plate: #18222a;
+  --bg: var(--card); --behind: #a5b3b9; --ink: #16202a; --mute: #3b4850; --rule: rgba(22, 32, 42, 0.24); --gold-text: #5b4012; --line: #7d6128; --focus: var(--plate);
+  --main: var(--plate); --on-main: #eef2f3; --main-over: #2c3b45; --edge: rgba(22, 32, 42, 0.35);
 }
-html, body { background: var(--card); }
-html:has(main [data-ground="stone"]), html:has(main [data-ground="stone"]) body { background: var(--paper); --bg: var(--paper); }
-.dock { background: var(--bg); }
-.slot:not([data-standin]) { background: var(--card-2) !important; }
-html:has(main [data-ground="stone"]) .slot:not([data-standin]) { background: var(--paper-2) !important; }
-.hero-home .slot:not([data-standin]), .page-head .slot:not([data-standin]), .stages .slot:not([data-standin]) { background: #26333c !important; }
-dialog.sheet .panel { background: var(--paper); }
-input, select, textarea { background: #f4f7f8; }
-.btn.primary { background: var(--plate); border-color: var(--plate); color: #eef2f3; }
-.thread { background: #c9a55f; }
+@media screen {
+  html:has(main [data-ground="stone"]), .tone-stone, dialog.sheet .panel {
+    --bg: var(--paper); --behind: #d3dcdf; --ink: #1b262d; --mute: #46555d; --rule: rgba(27, 38, 45, 0.18); --gold-text: #73501f;
+  }
+  [data-kind="home"], .page-head:not([data-ground="stone"] *), .tone-deep, .bar.top, .skip, dialog:is(.menu, .viewer) .panel {
+    --bg: var(--plate); --behind: #26333c; --ink: #edf1f2; --mute: #a7b4ba; --rule: rgba(237, 241, 242, 0.2); --gold-text: #d9b06a; --line: #d9b06a; --focus: #d9b06a;
+    --main: #f1efe7; --on-main: var(--plate); --main-over: #dfe6e8; --edge: rgba(237, 241, 242, 0.4);
+  }
+}
+html, body, .tone-stone, .tone-deep, .page-head, [data-kind="home"], .bar.top, .skip, dialog .panel { background: var(--bg); color: var(--ink); }
+/* A field is the same everywhere. Its edge can be told from the field and from every ground it lies on. */
+input, select, textarea { background: #f4f7f8; border-color: #5a676f; color: #16202a; }
 
-/* Section headings: one size, in the heading face. Not a label. */
-.sec { font: 400 27px/1.12 var(--serif); letter-spacing: -0.012em; text-wrap: balance; }
+/* Section headings: one size, in the heading face. Not a label. A headline typed into a text is as large, and no larger. */
+.sec, .richtext h2 { font-size: clamp(27px, 2vw, 32px); line-height: 1.12; }
+.richtext h3 { font-size: 1em; }
 .sec + * { margin-top: 14px !important; }
 .sec .count { font: 400 15px/1 var(--sans); color: var(--mute); margin-left: 6px; vertical-align: middle; }
 .meta { font-size: 14.5px; color: var(--mute); margin-top: 3px; }
@@ -812,7 +788,7 @@ main { transition: opacity 130ms ease-out; }
 }
 @media (hover: hover) and (pointer: fine) and (scripting: enabled) {
   .turns { display: flex; }
-  .gallery-meta { padding-top: 0; }
+  .gallery-meta { padding-top: 6px; }
 }
 @media (hover: hover) and (pointer: fine) {
   .tile:hover .slot, .story:hover .slot, .strip a:hover .slot, a.card:hover .slot { filter: brightness(1.06); }
@@ -823,12 +799,6 @@ main { transition: opacity 130ms ease-out; }
 }
 .btn:active { transform: scale(0.97); }
 .pn-dot[data-on="true"]::before { background: #e2bd7c; }
-
-@media (min-width: 900px) {
-  section.wrap:not(.foot, .prose) > .sec:first-child { grid-column: 1; grid-row: 1 / span 12; position: sticky; top: 104px; margin: 0; padding-top: 14px; border-top: 1px solid var(--ink); font-size: clamp(24px, 2vw, 32px); }
-  section.wrap:not(.foot, .prose) > .sec:first-child + * { margin-top: 0 !important; }
-  .dock { background: none; }
-}
 /* ---- Motion, after review ----
    The necklace changing is the one long movement on the site, because it explains where each part leads.
    It is quicker than it was, and quicker still on the way back. Everything else is short or still. */
@@ -839,20 +809,16 @@ main { transition: opacity 130ms ease-out; }
 .pn[data-state="whole"] .pn-tiles i { transition-duration: 400ms; transition-delay: 0ms; }
 .pn[data-state="whole"] .pn-lines { transition-duration: 300ms; }
 /* Leftovers with no purpose. */
-body, .bar.top, .card, .back-home, .place, .link, .menu-btn i { transition: none; }
-.menu-btn:active i { height: 8px; opacity: 0.6; }
+.card, .back-home, .place, .link { transition: none; }
 /* The menu's entries arrive together, briefly; they do not parade in. */
 dialog.menu .stagger > * { transition: opacity 200ms ease-out, transform 260ms cubic-bezier(0.23, 1, 0.32, 1); transition-delay: calc(var(--i, 0) * 16ms); }
 @starting-style { dialog.menu[open] .stagger > * { opacity: 0; transform: translateY(8px); } }
 .stack .slot { transition: transform 450ms cubic-bezier(0.32, 0.72, 0, 1), filter 300ms ease-out, opacity 200ms ease-out; }
 .stage-text > div { transition: opacity 200ms ease-out, transform 260ms cubic-bezier(0.23, 1, 0.32, 1); }
 @media (hover: hover) and (pointer: fine) {
-  .btn:hover { background: var(--plate); color: #eef2f3; border-color: var(--plate); }
-  .btn.primary:hover { background: #2c3b45; border-color: #2c3b45; }
-  .bar.top ~ .dock .btn:hover, .dock .btn:hover, .hero-home .btn:hover, .page-head .btn:hover, dialog.menu .btn:hover { background: #eef2f3; color: var(--plate); border-color: #eef2f3; }
-  .dock .btn.primary:hover, dialog.menu .btn.primary:hover, .page-head .btn.primary:hover { background: #dfe6e8; border-color: #dfe6e8; color: var(--plate); }
+  .btn:hover { background: var(--main); border-color: var(--main); color: var(--on-main); }
+  .btn.primary:hover { background: var(--main-over); border-color: var(--main-over); }
 }
-@media (max-width: 899px) and (hover: hover) and (pointer: fine) { .dock .btn:not(.primary):hover { background: var(--plate); color: #eef2f3; border-color: var(--plate); } .dock .btn.primary:hover { background: #2c3b45; border-color: #2c3b45; color: #eef2f3; } }
 /* Reduced motion: nothing moves, but things still fade so a change is not a jolt. */
 @media (prefers-reduced-motion: reduce) {
   dialog.menu .panel, dialog.viewer .panel, dialog::backdrop, main { transition: opacity 150ms ease !important; }
@@ -860,15 +826,10 @@ dialog.menu .stagger > * { transition: opacity 200ms ease-out, transform 260ms c
 
 /* ---- The same look, applied to what the real site adds ---- */
 .lede, html:has(main [data-ground="stone"]) .lede { color: var(--mute); font-size: 19.5px; }
-.media { border-radius: 0; background-color: var(--card-2); transition: filter 150ms ease; }
-.page-head .media, .tone-deep .media { background-color: #26333c; }
-html:has(main [data-ground="stone"]) .media { background-color: var(--paper-2); }
+.media { border-radius: 0; background-color: var(--behind); transition: filter 150ms ease; }
 .gallery-track > *, .embed { border-radius: 0; }
-html:has(main [data-ground="stone"]) main .btn:not(.primary) { color: var(--ink); border-color: rgba(22, 32, 42, 0.35); }
-main form:not(dialog form) input, main form:not(dialog form) select, main form:not(dialog form) textarea { background: #f4f7f8; border-color: rgba(22, 32, 42, 0.4); color: var(--ink); }
 .errors { border-color: #9c2f20; color: #7a1f12; border-radius: 4px; background: rgba(255, 255, 255, 0.35); }
 [data-errors] { color: #7a1f12; }
-.tone-stone { background: var(--paper); }
 .price { font: 400 30px/1.1 var(--serif); letter-spacing: -0.01em; }
 .author .media { border-radius: 50%; }
 .previewbar { background: #e2bd7c; }
@@ -876,18 +837,24 @@ main form:not(dialog form) input, main form:not(dialog form) select, main form:n
 .parts a { grid-template-columns: 1fr; }
 .parts .t, .pieces .t { font: 400 27px/1.1 var(--serif); letter-spacing: -0.012em; }
 [data-kind="home"] { padding-bottom: 28px; }
-[data-kind="home"] + .parts { padding-top: 12px; }
+[data-kind="home"] + .parts { padding-top: calc(var(--space) - 16px); }
+[data-kind="home"] + .parts ol { border-top: 0; }
 .pager .mono { color: var(--mute); }
 .foot-places a, .foot-links a { text-decoration-color: var(--line); }
-.skip { background: var(--plate); color: #eef2f3; border-radius: 4px; }
-.page-head h1 + .sub, .page-head h1 + .meta { margin-top: 12px; }
+.page-head h1 + .sub { margin-top: 12px; }
+/* A short line above a title keeps its distance from it. */
+.page-head .meta + h1, section > .meta:first-child + h2 { margin-top: 10px; }
+/* The first section beneath a dark head keeps the space above it, whatever it is. So does the link home beneath a coloured band. What says that a list is empty needs no line of its own there. */
+.page-head:not([data-ground="stone"] *) + section { padding-top: var(--space) !important; }
+.page-head:not([data-ground="stone"] *) + :is(section, div:has(> section)) .empty:first-child { border-top: 0; padding-top: 0; }
+section > .form:first-child, section > .ask:first-child > .form { margin-top: 0; }
+main > :has(> div:nth-last-child(1 of :not(script)) > [class*="tone-"]) + .back-home { margin-top: var(--space); }
 .piece-info h1 + .meta { margin-top: 8px; }
 @media (hover: hover) and (pointer: fine) {
   .tile:hover .media, .story:hover .media, .strip a:hover .media, a.card:hover .media { filter: brightness(1.06); }
 }
 @media (min-width: 900px) {
   .piece-top .piece-info h1 { font-size: clamp(44px, 4vw, 68px); }
-  [data-kind="boutique"] .page-head, [data-kind="journal"] .page-head, [data-kind="page"] .page-head, [data-kind="boutique-page"] .page-head { padding-bottom: 36px; }
 }
 
 /* ---- Bridal stories, commissions, and the people, dates and techniques of the house ---- */
@@ -932,7 +899,10 @@ figcaption > span, .byline > span { min-width: 0; }
 }
 @media (min-width: 900px) {
   .photos > :not(h2) + * { margin-top: 24px; }
+  /* "Wide": from one margin of the page to the other. On a reading page the words keep their column. */
   section.wrap.photos > .wide, section.wrap.bleed > :not(.sec) { grid-column: 1 / -1; }
+  .bleed > :is(.gallery, .compare) { max-width: none; }
+  [data-ground="stone"] .bleed > :not(.sec, .richtext, blockquote, p, h2, .empty, form, .cert) { width: calc(100% + 2 * (var(--pad) - var(--margin))); margin-inline: calc(var(--margin) - var(--pad)); }
   section.wrap:is(.photos, .bleed) > .sec:first-child { grid-row: auto; position: static; padding-bottom: 24px; }
   /* Upright photographs that stand alone take turns, at the right-hand edge and at the left. */
   .photos > .vh ~ :nth-child(odd of .upright) { justify-self: end; width: 100%; }
@@ -944,4 +914,38 @@ figcaption > span, .byline > span { min-width: 0; }
   .years:has(> :last-child:is(:nth-child(2), :nth-child(4))) { grid-template-columns: 1fr 1fr; }
   .techniques { gap: 72px; }
   .cta { max-width: none; }
+}
+
+/* "Full bleed": pictures and films reach both edges of the window, on a phone as well. The words keep their place. */
+section.wrap.full > :is(figure, .media, .gallery, .embed, .compare, div:not(.cert):has(> :is(figure, .media))) { width: calc(100% + 2 * var(--pad)); max-width: none; margin-inline: calc(var(--pad) * -1); }
+.full .gallery-track { gap: 0; padding-inline: 0; margin-inline: 0; }
+section.wrap.full > :is(.richtext, blockquote) { grid-column: 2; }
+.bleed :is(.gallery-track > *, .compare .media) { max-height: 84svh; }
+.full :is(figcaption, .gallery-meta) { padding-inline: var(--pad); }
+.full :is(.pair, .grid-gallery) figcaption { padding-inline: 12px; }
+.full .split > :not(.media) { padding-inline: var(--margin); }
+@media (min-width: 900px) {
+  .full .split > :not(.media) { padding-left: 0; }
+  .full .split.flip > :not(.media) { padding: 0 0 0 var(--margin); }
+}
+
+/* A phone that shows everything at twice its size has about 200 px across. The name and the photograph need that room most. */
+@media (max-width: 299px) {
+  html { scroll-padding: 110px 0 140px; }
+  .menu-btn i { display: none; }
+  .viewer-bottom { grid-template-columns: 1fr 1fr; row-gap: 0; }
+  .viewer-bottom p { grid-area: 2 / 1 / auto / -1; }
+  .viewer-bottom button:last-child { justify-self: end; }
+}
+/* On paper: dark letters on white, all pictures of a piece, and nothing that only works on a screen. The bar stands once, at the head of the first sheet. */
+@media print {
+  :root { --bg: #fff; --behind: #fff; }
+  .bar.top { position: static; }
+  .thread, .skip, .dock, .bar-actions, .menu-btn, .back-home, .gallery-meta { display: none !important; }
+  main { min-height: 0; }
+  .gallery-track { flex-wrap: wrap; }
+  .gallery-track > * { flex-basis: calc(50% - 6px); }
+  .gallery-track > :nth-child(n + 3) { flex-basis: calc(25% - 9px); }
+  h1, h2, h3 { break-after: avoid; }
+  figure, .media, .compare, .tile, .story, tr, .rows > * { break-inside: avoid; }
 }

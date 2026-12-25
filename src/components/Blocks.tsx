@@ -25,7 +25,7 @@ const rich = (v: unknown) => (hasText(v) ? <Rich data={v} /> : null)
  * A list whose heading was left empty still has a name for screen readers, so the headings inside it follow on.
  */
 function Section({ b, label, name, children }: { b: Block; label?: string | null; name?: string; children: ReactNode }) {
-  const cls = ['wrap', b.width === 'wide' || b.width === 'full' ? 'bleed' : '', b.tone && b.tone !== 'page' ? `tone-${b.tone}` : '', b.alignment && b.alignment !== 'start' ? `align-${b.alignment}` : ''].filter(Boolean).join(' ')
+  const cls = ['wrap', b.width === 'wide' ? 'bleed' : b.width === 'full' ? 'bleed full' : '', b.tone && b.tone !== 'page' ? `tone-${b.tone}` : '', b.alignment && b.alignment !== 'start' ? `align-${b.alignment}` : ''].filter(Boolean).join(' ')
   return (
     <section className={cls} data-block={b.blockType}>
       {label ? <h2 className="sec">{label}</h2> : name ? <h2 className="vh">{name}</h2> : null}
@@ -40,9 +40,9 @@ function Section({ b, label, name, children }: { b: Block; label?: string | null
  * The page the block stands on is never one of them: "here" is its address, and "root" that of its kind.
  */
 async function pick(b: Block, key: string, all: () => Promise<any[]>, root: string, here?: string, day?: string): Promise<any[]> {
-  const other = (d: any) => `${root}/${d.slug}` !== here, dayOf = (d: any) => (day ? d[day] : null)
-  if (b.mode === 'manual') return ((b[key] ?? []) as any[]).filter((x) => x && typeof x === 'object' && x._status !== 'draft' && other(x))
-  const docs = (await all()).filter(other)
+  const dayOf = (d: any) => (day ? d[day] : null)
+  if (b.mode === 'manual') return ((b[key] ?? []) as any[]).filter((x) => x && typeof x === 'object' && x._status !== 'draft')
+  const docs = (await all()).filter((d) => `${root}/${d.slug}` !== here)
   return (b.mode === 'featured' ? inOrder(docs.filter((d) => d.featured), dayOf) : newestFirst(docs, dayOf)).slice(0, b.limit ?? 6)
 }
 
@@ -72,7 +72,7 @@ async function render(b: Block, { here, priority, form }: Place): Promise<ReactN
         </Section>
       )
     case 'richText': { const body = rich(b.body); return body ? <Section b={b}>{body}</Section> : null }
-    case 'image': return asMedia(b.media) ? <Section b={b}><Figure media={b.media} natural zoom sizes="(min-width: 900px) 70vw, 100vw" priority={priority} /></Section> : null
+    case 'image': return asMedia(b.media) ? <Section b={b}><Figure media={b.media} natural zoom sizes={b.width === 'full' ? '100vw' : '(min-width: 900px) 70vw, 100vw'} priority={priority} /></Section> : null
     case 'imagePair': return asMedia(b.first) || asMedia(b.second) ? <Section b={b}><div className={asMedia(b.first) && asMedia(b.second) ? 'pair' : undefined}><Figure media={b.first} zoom priority={priority} /><Figure media={b.second} zoom priority={priority && !asMedia(b.first)} /></div></Section> : null
     case 'gallery': {
       const items = ((b.items ?? []) as any[]).filter((i) => asMedia(i.item))
@@ -86,7 +86,7 @@ async function render(b: Block, { here, priority, form }: Place): Promise<ReactN
             </div>
           </Section>
         )
-      return <Section b={b}><div className={b.style === 'sequence' ? 'split' : items.length > 1 ? 'grid-gallery' : undefined} style={b.style === 'sequence' ? { gridTemplateColumns: '1fr' } : undefined}>{items.map((i, n) => <Figure key={i.id ?? n} media={i.item} caption={i.caption} credit={i.credit} zoom natural={b.style === 'sequence'} priority={priority && n === 0} />)}</div></Section>
+      return <Section b={b}><div className={b.style === 'sequence' ? 'sequence' : items.length > 1 ? 'grid-gallery' : undefined}>{items.map((i, n) => <Figure key={i.id ?? n} media={i.item} caption={i.caption} credit={i.credit} zoom natural={b.style === 'sequence'} priority={priority && n === 0} />)}</div></Section>
     }
     case 'film': {
       const film = asMedia(b.film)

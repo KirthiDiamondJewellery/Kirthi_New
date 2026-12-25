@@ -38,7 +38,7 @@ export async function backCloses(page: Page, base: string, fail: Say) {
   await page.goto(base + '/shop', { waitUntil: 'load' })
   await page.locator('footer a[href="/journal"], dialog.menu a[href="/journal"]').first().evaluate((a: HTMLAnchorElement) => a.click())
   await page.waitForURL('**/journal')
-  await page.locator('.dock [data-open="enquire"]:visible').first().click()
+  await page.locator(':is(.dock, header) [data-open="enquire"]:visible').first().click()
   if (!(await until(page, 'enquire'))) return fail('the enquiry sheet did not open')
   await page.evaluate(() => history.back())
   await page.waitForURL('**/shop')
@@ -52,7 +52,7 @@ export async function noJump(base: string, fail: Say) {
     const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage()
     await page.goto(base + '/shop', { waitUntil: 'load' })
     await page.waitForTimeout(400)
-    const place = () => page.evaluate(() => Object.fromEntries([['the page', 'main'], ['the Menu button', '.bar.top [data-open="menu"]'], ['the button for enquiries', '.dock .btn']].map(([name, at]) => { const r = document.querySelector(at)!.getBoundingClientRect(); return [name, [r.left, r.width]] })))
+    const place = () => page.evaluate(() => Object.fromEntries([['the page', 'main'], ['the Menu button', '.bar.top [data-open="menu"]'], ['the button for enquiries', '.bar.top .btn.primary']].map(([name, at]) => { const r = document.querySelector(at)!.getBoundingClientRect(); return [name, [r.left, r.width]] })))
     if (await page.evaluate(() => innerWidth - document.documentElement.clientWidth) < 5) return fail('This browser shows no scrollbar that takes room, so the test says nothing')
     const before = await place()
     for (const id of ['menu', 'enquire']) {
@@ -125,9 +125,9 @@ export async function viewerByFingers(page: Page, url: string, fail: Say) {
   await until(page, '')
 }
 
-/** The viewer shows a photograph whole: on a laptop, on a phone, and on a phone lying on its side. */
+/** The viewer shows a photograph whole: on a laptop, on a tablet and a phone lying on their side, and on a phone held upright. */
 export async function viewerWhole(browser: Browser, url: string, fail: Say) {
-  for (const [width, height] of [[1280, 720], [390, 844], [844, 390]]) {
+  for (const [width, height] of [[1280, 720], [1180, 820], [844, 390], [390, 844]]) {
     const page = await browser.newPage({ viewport: { width, height } })
     await page.goto(url, { waitUntil: 'load' })
     await page.waitForTimeout(400)

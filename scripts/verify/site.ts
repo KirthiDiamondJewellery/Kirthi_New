@@ -8,6 +8,7 @@ import { AI_AGENTS } from '../../src/lib/aiAgents'
 import { DEFAULT_BANNED, findBanned } from '../../src/lib/bannedVocabulary'
 import { backCloses, menuByKeys, noJump } from './keys'
 import { check, openChromium, sleep, until } from './lib'
+import { beneathHead, bigLetters, oneForm, oneWayHome, onPaper, sheetCloses, standsOut, stopsInSight } from './look'
 import { reading } from './reading'
 
 export const WIDTHS = [360, 390, 414, 768, 1024, 1440]
@@ -378,8 +379,8 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
         await page.keyboard.press('Escape')
         await page.waitForTimeout(600)
         if (await page.evaluate(() => (document.getElementById('menu') as HTMLDialogElement).open)) fail(`@${width}: the menu did not close on Escape`)
-        // The enquiry sheet opens from the dock, refuses an empty form, accepts a good one, and closes.
-        await page.locator('.dock [data-open="enquire"]:visible').first().click()
+        // The enquiry sheet opens from the button at the foot of a phone or in the header of a wide screen, refuses an empty form, accepts a good one, and closes.
+        await page.locator(':is(.dock, header) [data-open="enquire"]:visible').first().click()
         await page.waitForTimeout(600)
         if (!(await page.evaluate(() => (document.getElementById('enquire') as HTMLDialogElement).open))) fail(`@${width}: the enquiry sheet did not open`)
         else {
@@ -442,6 +443,11 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       await menuByKeys(page, base + '/', fail)
       await backCloses(page, base, fail)
       await noJump(base, fail)
+      // How the pages look when nobody compares a picture: with the keyboard, with large letters, on paper. The rules are the same in both engines, so they are measured in one.
+      if (name === 'Chromium') {
+        for (const [look, paths] of [[stopsInSight, ['/contact']], [bigLetters, ['/']], [onPaper, ['/']], [sheetCloses, ['/shop']], [oneForm, ['/contact']], [standsOut, ['/', '/contact', '/journal']], [beneathHead, ['/', '/shop', '/journal', '/contact']], [oneWayHome, ['/shop', '/no-such-page-here']]] as const)
+          for (const path of paths) await look(page, base + path, (m) => fail(`${path}: ${m}`))
+      }
       await ctx.close()
       await browser.close()
       note(`${n} page loads across ${WIDTHS.length} widths, plus no-JavaScript and reduced-motion passes; the menu (open, focus kept inside, Escape) and the enquiry sheet at every width; and the same with the keyboard alone.`)

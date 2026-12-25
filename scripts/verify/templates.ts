@@ -6,6 +6,7 @@ import sharp from 'sharp'
 import { indiaDate } from '../../src/lib/india'
 import { check, openChromium, until } from './lib'
 import { viewerByFingers, viewerByKeys, viewerWhole } from './keys'
+import { beneathHead, besidePictures, bigLetters, oneMainButton, onPaper, standsOut, stopsInSight, wholeWords, widthSettings } from './look'
 import { difference } from './pictures'
 import { reading } from './reading'
 import { lighthouseBudgets, WIDTHS } from './site'
@@ -223,11 +224,12 @@ export async function templateChecks(base: string, admin: { email: string; passw
         if (!og || og.endsWith('/share.png')) fail('The piece is shared with the generic image instead of its own photograph')
       }
       if (/"offers"/.test(f.ld)) fail(`@${width}: a piece sold by enquiry emits an offer`)
-      // Beside the pictures the words have the whole column, not a strip in the middle of it.
-      const strip = await page.evaluate(() => { const column = document.querySelector('.piece-info')!, words = column.querySelector('.lede')!.getBoundingClientRect(), box = column.getBoundingClientRect(); return innerWidth < 900 ? 0 : Math.round(words.left - box.left) })
-      if (strip > 1) fail(`@${width}: the words beside the pictures begin ${strip} px inside their column`)
 
       if (width === 390 || width === 1440) {
+        // A mouse cannot swipe, so there the gallery has two buttons. A finger needs none.
+        const next = page.locator('.gallery-meta [data-turn="1"]')
+        if ((await next.isVisible()) !== (width === 1440)) fail(`@${width}: the buttons beneath the gallery are ${width === 1440 ? 'missing for a mouse' : 'shown to a finger, which swipes'}`)
+        else if (width === 1440) { await next.click(); await page.waitForTimeout(1000); if ((await page.locator('.gallery [data-count]').innerText()) !== '2') fail(`@${width}: “Next” beneath the gallery does not lead to the second picture`); await page.goto(base + '/shop/template-full', { waitUntil: 'load' }) }
         // Tap the hero: the viewer opens with the picture, zooms, and closes.
         await page.locator('.gallery-track [data-zoom]').first().click()
         await page.waitForTimeout(500)
@@ -247,11 +249,6 @@ export async function templateChecks(base: string, admin: { email: string; passw
         compare(`piece-full-${width}`, await page.screenshot({ fullPage: true, animations: 'disabled' }), fail, note)
         await viewerByKeys(page, base + '/shop/template-full', (m) => fail(`@${width}: ${m}`))
         if (width === 390) await viewerByFingers(page, base + '/shop/template-full', (m) => fail(`@${width}: ${m}`))
-        // A mouse cannot swipe, so there it has two buttons. A finger needs none.
-        await page.goto(base + '/shop/template-full', { waitUntil: 'load' })
-        const next = page.locator('.gallery-meta [data-turn="1"]')
-        if ((await next.isVisible()) !== (width === 1440)) fail(`@${width}: the buttons beneath the gallery are ${width === 1440 ? 'missing for a mouse' : 'shown to a finger, which swipes'}`)
-        else if (width === 1440) { await next.click(); await page.waitForTimeout(1000); if ((await page.locator('.gallery [data-count]').innerText()) !== '2') fail(`@${width}: “Next” beneath the gallery does not lead to the second picture`) }
       }
 
       // The minimal piece: nothing that was left out leaves a trace.
@@ -273,6 +270,8 @@ export async function templateChecks(base: string, admin: { email: string; passw
       }
     }
     await viewerWhole(browser, base + '/shop/template-full', fail)
+    const eye = await browser.newPage()
+    for (const look of [besidePictures, bigLetters, onPaper, standsOut]) await look(eye, base + '/shop/template-full', (m) => fail(`The full piece: ${m}`))
     // Without JavaScript the whole piece is still there to read.
     const plain = await (await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 800 } })).newPage()
     await plain.goto(base + '/shop/template-full')
@@ -438,6 +437,23 @@ export async function templateChecks(base: string, admin: { email: string; passw
 
     // The words of The Boutique, The Journal and Contact, written in Pages, take the place of the standard ones.
     const words2 = async (path: string) => words((await read(path)).html)
+
+    // Every ground a section can have, and every width, with the things that can go wrong on them.
+    const looks = [
+      ...['page', 'stone', 'deep'].map((tone) => ({ blockType: 'callToAction', heading: 'Come and see', label: 'Ask about the setting, the stone and the time', action: 'consultation', tone })),
+      ...['wide', 'full'].flatMap((width) => [{ blockType: 'image', media: photo }, { blockType: 'imagePair', first: photo, second }, { blockType: 'gallery', style: 'swipe', items: [{ item: photo }, { item: second }] }, { blockType: 'gallery', style: 'grid', items: [{ item: photo }, { item: second }] }, { blockType: 'richText', body: rich('Words keep their measure.') }, { blockType: 'comparisonTable', columns: [{ label: 'GIA' }, { label: 'IGI' }], rows: [{ label: 'Founded', cells: [{ value: '1931' }, { value: '1975' }] }] }].map((b) => ({ ...b, width }))),
+    ]
+    await need('a page with every ground and width', '/api/pages', { title: 'Every ground and width', slug: 'template-looks', layout: looks, _status: 'published' })
+    await need('an article with every ground and width', '/api/journal', { title: 'Every ground and width', slug: 'template-article-looks', summary: 'A test of the looks.', directAnswer: 'A test of the looks.', author, publishedOn: '2020-01-01T00:00:00.000Z', layout: looks, _status: 'published' })
+    if (!(await until(async () => (await read('/template-looks')).status === 200 && (await read('/journal/template-article-looks')).status === 200, 20000, 500))) return fail('The pages with every ground and width did not appear')
+    const eye = await browser.newPage()
+    for (const [look, at] of [[standsOut, ['/template-looks', '/journal/template-article-looks']], [widthSettings, ['/template-looks', '/journal/template-article-looks']], [beneathHead, ['/shop', '/journal', '/contact', '/template-heritage']], [stopsInSight, ['/template-kochi']], [oneMainButton, ['/template-heritage']], [wholeWords, ['/shop']]] as const)
+      for (const path of at) await look(eye, base + path, (m) => fail(`${path}: ${m}`))
+    for (const width of [320, 360, 412]) for (const path of ['/template-table', '/template-looks', '/journal/template-article-looks']) {
+      await eye.setViewportSize({ width, height: 800 }); await eye.goto(base + path, { waitUntil: 'load' })
+      const is = await eye.evaluate(() => Math.max(innerWidth, document.documentElement.scrollWidth))
+      if (is > width) fail(`${path} @${width}: the page is ${is} px wide`)
+    }
     await need('the words of The Boutique', '/api/pages', { title: 'What we make', slug: 'shop', kicker: 'From the bench', introduction: 'Words written for the list of pieces.', layout: [{ blockType: 'callToAction', heading: 'Ask beneath the list', action: 'whatsapp' }], _status: 'published' })
     await need('the words of The Journal', '/api/pages', { title: 'Notes from the bench', slug: 'journal', introduction: 'Words written for the list of articles.', _status: 'published' })
     await need('the words of Contact', '/api/pages', { title: 'Talk to us', slug: 'contact', layout: [{ blockType: 'boutiqueCard' }, { blockType: 'enquiryForm', heading: 'What to write', text: 'Words above the form.' }], _status: 'published' })
@@ -471,6 +487,8 @@ export async function templateChecks(base: string, admin: { email: string; passw
       await page.goto(base + '/shop/list-piece-1', { waitUntil: 'load' })
       const inSheet = async (open: string) => { await page.locator(open).first().click(); await page.waitForTimeout(500); const href = await page.locator('#enquire a[data-chat]').first().getAttribute('href'); await page.keyboard.press('Escape'); await page.waitForTimeout(500); return href ?? '' }
       if (!decodeURIComponent(await inSheet('main [data-open="enquire"]')).includes('List piece 01')) fail('The WhatsApp button in the sheet does not name the piece the sheet was opened for')
+      // The button at the foot steps back while the one of the piece is in sight.
+      await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: 'instant' })); await page.waitForTimeout(500)
       if ((await inSheet('.dock [data-context="Consultation request"]')).includes('text=')) fail('The WhatsApp button in the sheet still names a piece although the sheet was opened from the bar')
     }
     await post('/api/globals/home', { layout: homeLayout })

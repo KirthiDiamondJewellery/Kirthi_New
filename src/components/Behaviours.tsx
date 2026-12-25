@@ -192,10 +192,10 @@ export function Behaviours() {
       turn(0)
     }
 
-    // Sheet: follows the finger exactly, and closes on distance or speed.
+    // Sheet: follows the finger exactly, and closes on distance or speed. On a wide screen it stands at the side and has a word to press.
     const sheet = $<HTMLDialogElement>('dialog.sheet'), grip = sheet && $('.sheet-grip', sheet), panel = sheet && $('.panel', sheet)
     let startY = 0, lastY = 0, lastT = 0, v = 0, dragging = false
-    const down = (e: PointerEvent) => { dragging = true; startY = lastY = e.clientY; lastT = e.timeStamp; v = 0; grip!.setPointerCapture(e.pointerId); sheet!.dataset.dragging = '' }
+    const down = (e: PointerEvent) => { if (matchMedia('(min-width: 900px)').matches) return; dragging = true; startY = lastY = e.clientY; lastT = e.timeStamp; v = 0; grip!.setPointerCapture(e.pointerId); sheet!.dataset.dragging = '' }
     const move = (e: PointerEvent) => { if (!dragging) return; const dy = e.clientY - startY; v = (e.clientY - lastY) / (e.timeStamp - lastT || 16); lastY = e.clientY; lastT = e.timeStamp; panel!.style.transform = `translateY(${dy < 0 ? dy * 0.2 : dy}px)` }
     const up = (e: PointerEvent) => { if (!dragging) return; dragging = false; delete sheet!.dataset.dragging; if (e.clientY - startY > panel!.offsetHeight * 0.35 || v > 0.6) close(sheet); else panel!.style.transform = '' }
     grip?.addEventListener('pointerdown', down); grip?.addEventListener('pointermove', move); grip?.addEventListener('pointerup', up); grip?.addEventListener('pointercancel', up)
@@ -210,7 +210,6 @@ export function Behaviours() {
         ticking = false
         const doc = document.documentElement
         doc.style.setProperty('--page', (scrollY / Math.max(1, doc.scrollHeight - innerHeight)).toFixed(4))
-        doc.toggleAttribute('data-scrolled', scrollY > 24)
         for (const el of document.querySelectorAll<HTMLElement>('[data-progress]')) {
           const r = el.getBoundingClientRect()
           const c = Math.max(0, Math.min(1, -r.top / Math.max(1, r.height - innerHeight)))
@@ -233,13 +232,15 @@ export function Behaviours() {
       const count = track.parentElement?.querySelector('[data-count]')
       if (count) count.textContent = String(Math.round(track.scrollLeft / track.clientWidth) + 1)
     }
+    // The browser lets an entry that is half in sight stay so when the Tab key reaches it.
+    const onFocus = (e: FocusEvent) => { const t = e.target as HTMLElement; if (t.matches('.strip > :focus-visible')) t.scrollIntoView({ block: 'nearest', inline: 'start' }) }
 
     document.addEventListener('click', onClick); document.addEventListener('keydown', onKey); document.addEventListener('cancel', onCancel, true)
-    document.addEventListener('submit', onSubmit); document.addEventListener('input', onInput); document.addEventListener('scroll', onTrack, { capture: true, passive: true })
+    document.addEventListener('submit', onSubmit); document.addEventListener('input', onInput); document.addEventListener('scroll', onTrack, { capture: true, passive: true }); document.addEventListener('focusin', onFocus)
     addEventListener('scroll', onScroll, { passive: true }); addEventListener('resize', onScroll)
     return () => {
       document.removeEventListener('click', onClick); document.removeEventListener('keydown', onKey); document.removeEventListener('cancel', onCancel, true)
-      document.removeEventListener('submit', onSubmit); document.removeEventListener('input', onInput); document.removeEventListener('scroll', onTrack, true)
+      document.removeEventListener('submit', onSubmit); document.removeEventListener('input', onInput); document.removeEventListener('scroll', onTrack, true); document.removeEventListener('focusin', onFocus)
       removeEventListener('scroll', onScroll); removeEventListener('resize', onScroll)
     }
   }, [])
@@ -254,6 +255,12 @@ export function Behaviours() {
     })
     document.querySelectorAll<HTMLElement>('[data-deck] > *').forEach((c, i) => c.style.setProperty('--d', String(i)))
     dispatchEvent(new Event('scroll'))
+    // The main buttons of the page itself, between the bar and the dock. While one is in sight, the dock steps back (styles.css).
+    const seen = new Set<Element>()
+    const own = (is: boolean) => document.documentElement.toggleAttribute('data-own-button', is)
+    const watch = new IntersectionObserver((all) => { for (const e of all) if (e.isIntersecting) seen.add(e.target); else seen.delete(e.target); own(seen.size > 0) }, { rootMargin: '-60px 0px -72px' })
+    document.querySelectorAll('main .btn.primary[data-open="enquire"]').forEach((b) => watch.observe(b))
+    return () => { watch.disconnect(); own(false) }
   }, [path])
 
   return null

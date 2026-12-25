@@ -61,16 +61,16 @@ describe('a list', () => {
     const ways = async (page: number) => [...(await draw(BoutiqueList({ page }))).matchAll(/<a class="btn" [^>]*href="([^"]+)"[^>]*>([^<]*page)</g)].map((m) => `${m[2]}: ${m[1]}`)
     expect([await ways(1), await ways(2)]).toEqual([['Next page: /shop/page/2'], ['Previous page: /shop']])
   })
-  it('within an article or a piece does not lead back to the page it stands on', async () => {
+  it('of the latest entries leaves out the page it stands on, and what was chosen by hand stays as it was chosen', async () => {
     const author = await make('authors', { name: 'A writer', credentials: 'Test' })
     const article = (title: string, more = {}) => make('journal', { title, summary: 's', directAnswer: 'a', author: author.id, ...more })
     const [one, two, three] = [await article('One'), await article('Two'), await article('Three')]
     const lists = (own: number, other: number) => [{ blockType: 'journalSelection', mode: 'latest', limit: 2 }, { blockType: 'journalSelection', mode: 'manual', articles: [own, other] }]
     await payload.update({ collection: 'journal', id: three.id, data: { layout: lists(three.id, one.id), relatedArticles: [three.id, two.id] } as never })
-    expect(tiles(await draw(ArticlePage(at('three'))))).toEqual(['/journal/two', '/journal/one', '/journal/one', '/journal/two'])
+    expect(tiles(await draw(ArticlePage(at('three'))))).toEqual(['/journal/two', '/journal/one', '/journal/three', '/journal/one', '/journal/two'])
     const [x, y] = [await make('pieces', { name: 'X' }), await make('pieces', { name: 'Y' })]
     await payload.update({ collection: 'pieces', id: y.id, data: { layout: [{ blockType: 'pieceSelection', mode: 'latest', limit: 1 }, { blockType: 'pieceSelection', mode: 'manual', pieces: [y.id, x.id] }], relatedPieces: [y.id, x.id] } as never })
-    expect(tiles(await draw(PiecePage(at('y'))))).toEqual(['/shop/x', '/shop/x', '/shop/x'])
+    expect(tiles(await draw(PiecePage(at('y'))))).toEqual(['/shop/x', '/shop/y', '/shop/x', '/shop/x'])
     expect(tiles(await draw(JournalList({ page: 1 })))).toEqual(['/journal/three', '/journal/two', '/journal/one'])
   })
 })

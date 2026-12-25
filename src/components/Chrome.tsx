@@ -17,6 +17,7 @@ export async function Header() {
       <div className="thread" aria-hidden="true" />
       <header className="bar top">
         <Link className="wordmark" href="/"><Image className="mark" src="/logo.png" alt="" width={507} height={640} priority sizes="52px" />{s.name}</Link>
+        <Dock place="bar-actions" />
         <a className="menu-btn" href="#site-menu" data-open="menu" role="button" aria-haspopup="dialog">Menu<i aria-hidden="true" /></a>
       </header>
     </>
@@ -61,11 +62,12 @@ export async function Menu() {
   )
 }
 
-export async function Dock() {
+/** The button that leads to the house stands at the foot of a phone and in the header of a wide screen. It is written in both places, and each screen shows one (styles.css). */
+export async function Dock({ place = 'dock' }: { place?: 'dock' | 'bar-actions' }) {
   const nav = await navigation()
   const action = nav.primaryActionLabel || STANDARD_ACTION
   return (
-    <nav className="bar dock" aria-label="Actions">
+    <nav className={place} aria-label="Actions">
       <a className="btn" href="/contact" data-only="piece" data-open="enquire" data-context="piece">Enquire</a>
       <a className="btn primary" href="/contact" data-open="enquire" data-context="Consultation request"><span className="long">{action}</span><span className="short">{action === STANDARD_ACTION ? 'Consultation' : action}</span></a>
     </nav>
@@ -78,7 +80,7 @@ export async function Sheet() {
   return (
     <dialog className="sheet" id="enquire" aria-labelledby="enquire-title">
       <div className="panel">
-        <button className="sheet-grip" data-close aria-label="Close. Drag down or press to dismiss" />
+        <button className="sheet-grip" data-close aria-label="Close"><span>Close</span></button>
         <div className="sheet-body">
           <p className="sheet-kicker" data-context-out />
           <h2 id="enquire-title">{nav.primaryActionLabel || STANDARD_ACTION}</h2>
