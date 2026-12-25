@@ -4,6 +4,7 @@ import { addressesNow } from '@/lib/addresses'
 import { notTold } from '@/lib/enquiry'
 import { warningAbout } from '@/lib/goldRate'
 import { dayBegins, momentInWords } from '@/lib/india'
+import { checkInWords, checkIsLate } from '@/lib/lastCheck'
 import { detailProblems } from '@/lib/mediaRules'
 import { comingPlans, missedPlans } from '@/lib/plans'
 import { isFile, normalisePath } from '@/lib/redirects'
@@ -100,9 +101,10 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
         <section className="kd-card">
           <h3>Last check of the site</h3>
           {verification.checkedAt
-            ? <p>{when(verification.checkedAt)}: {verification.failed ? `${verification.failed} check${verification.failed === 1 ? '' : 's'} failed` : 'nothing failed'}, {verification.passed ?? 0} passed{verification.waiting ? `, ${verification.waiting} waiting` : ''}.</p>
+            ? <p>{when(verification.checkedAt)}: {checkInWords(verification)}.</p>
             : <p>No check has been recorded yet.</p>}
-          {verification.reportUrl ? <a className="kd-more" href={verification.reportUrl}>Open the report</a> : null}
+          {checkIsLate(verification) ? <p><strong>It should run every night, and has not reported since.</strong> Please tell whoever looks after the site.</p> : null}
+          {verification.failed || verification.unfinished ? <Link className="kd-more" href="/admin/globals/verification">See what it found</Link> : null}
         </section>
       </div>
     </div>

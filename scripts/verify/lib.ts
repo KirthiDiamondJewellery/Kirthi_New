@@ -2,7 +2,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import { closeSync, mkdtempSync, openSync, readFileSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { chromium } from '@playwright/test'
+import { chromium, type Browser } from '@playwright/test'
 
 export type Status = 'pass' | 'fail' | 'waiting' | 'skipped'
 /** "apart" marks a check that has no place in this kind of run. It is listed like the others that did not run, but nobody has left it out. */
@@ -24,7 +24,29 @@ export const NEEDED = ['build', 'first-account', 'crawl', 'engine']
  * It also shows a page before its large photographs are drawn, which is good for a reader and wrong in a screenshot:
  * of 96 heavy photographs 10 were missing. With checker imaging switched off, none.
  */
-export const openChromium = async () => closeWithCheck(await chromium.launch({ args: ['--font-render-hinting=none', '--disable-checker-imaging'] }))
+export const openChromium = async () => withKey(closeWithCheck(await chromium.launch({ args: ['--font-render-hinting=none', '--disable-checker-imaging'] })))
+
+/**
+ * The host locks the addresses of single deployments, and opens them to whoever brings this key. Everything the checks ask
+ * of the site they look at carries it: their own calls, the browsers and Lighthouse. The host also offers a cookie for this;
+ * it comes with a redirect of its own, in which the answers the checks wait for would be lost.
+ */
+export const key: { headers: Record<string, string> } = { headers: {} }
+export function bringKey(site: string, value: string) {
+  key.headers = { 'x-vercel-protection-bypass': value }
+  const plain = globalThis.fetch, own = new URL(site).origin
+  globalThis.fetch = (input, init) => {
+    const to = input instanceof Request ? input : null
+    if (new URL(to ? to.url : String(input)).origin !== own) return plain(input, init)
+    return plain(input, { ...init, headers: { ...Object.fromEntries(new Headers(init?.headers ?? to?.headers)), ...key.headers } })
+  }
+}
+/** A browser that brings the key wherever it goes. No page of the site loads anything from elsewhere, so it goes nowhere else. */
+export function withKey<B extends Browser>(browser: B): B {
+  const make = browser.newContext.bind(browser)
+  browser.newContext = (how) => make({ ...how, extraHTTPHeaders: { ...how?.extraHTTPHeaders, ...key.headers } })
+  return browser
+}
 
 /** What a check has opened is closed with it, whether it came to its end, stopped half way or ran out of time. A browser left over takes its share of the machine from every check after it. */
 const opened: (() => unknown)[] = []
@@ -42,7 +64,7 @@ export function apart(id: string, title: string, why: string) { results.push({ i
  * "skipped" that this machine lacks something, or that it was left out on the command line. Both are listed plainly
  * and never counted as a pass. On GitHub everything has to run, so there a check that cannot run has failed.
  */
-export async function check(id: string, title: string, fn: (c: Say) => Promise<void> | void) {
+export async function check(id: string, title: string, fn: (c: Say) => Promise<void> | void, limit = plan.limit) {
   const r: Result = { id, title, status: 'pass', ms: 0, notes: [] }
   const out = plan.skip.has(id) ? 'Left out with --skip.' : plan.only && !plan.only.has(id) && !NEEDED.includes(id) ? 'Left out with --only.' : null
   if (out) { r.status = 'skipped'; r.reason = out; results.push(r); return r }
@@ -60,7 +82,7 @@ export async function check(id: string, title: string, fn: (c: Say) => Promise<v
   }))()
   work.catch(() => {}) // after the limit nobody waits for it any more
   try {
-    await Promise.race([work, new Promise((_, stop) => { clock = setTimeout(() => stop(new Error(`it was not finished after ${plan.limit / 60_000} minutes`)), plan.limit) })])
+    await Promise.race([work, new Promise((_, stop) => { clock = setTimeout(() => stop(new Error(`it was not finished after ${limit / 60_000} minutes`)), limit) })])
   } catch (e) {
     failures.push(`The check itself stopped: ${(e as Error).stack ?? e}`)
   } finally {

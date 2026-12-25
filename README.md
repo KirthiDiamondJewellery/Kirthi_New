@@ -38,7 +38,7 @@ One command. It type-checks, lints, runs the tests, creates a throwaway database
 pnpm verify --url https://example.com
 ```
 
-checks a deployed site without building or creating anything.
+checks the live site, or a version that waits to go live, without building or creating anything. [docs/runbook.md](docs/runbook.md) says how this runs by itself every night ("The nightly check").
 
 ## Where things are
 

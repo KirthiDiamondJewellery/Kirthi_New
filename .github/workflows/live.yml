@@ -1,0 +1,72 @@
+name: live
+# The check of the live site, every night. It opens every page, reads and measures it, and tells the site what it found.
+# That stands on the first page of the admin, and the house gets a mail when something is wrong (src/lib/lastCheck.ts).
+#
+# It does nothing until the settings of this repository (Secrets and variables, Actions) hold these two:
+#   variable  LIVE_URL       the address of the site: https://… and nothing behind it
+#   secret    CRON_SECRET    the same value as at the host
+# With the secret VERCEL_AUTOMATION_BYPASS_SECRET, also the same as at the host, the host does not take the check for an attack.
+#
+# Started by hand it also checks a version that waits to go live: give its address, https://….vercel.app. The host locks
+# such an address, so this needs VERCEL_AUTOMATION_BYPASS_SECRET. What it finds there is not told to the site.
+on:
+  schedule:
+    - cron: '17 2 * * *'
+      timezone: 'Asia/Kolkata'
+  workflow_dispatch:
+    inputs:
+      address:
+        description: 'Address of a version that waits to go live. Empty: the live site.'
+        required: false
+        type: string
+concurrency:
+  group: live
+  cancel-in-progress: false
+jobs:
+  live:
+    if: github.event_name == 'workflow_dispatch' || vars.LIVE_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    permissions:
+      contents: read
+    env:
+      ADDRESS: ${{ inputs.address || vars.LIVE_URL }}
+    steps:
+      - name: Is there an address, and does the report stay in the house
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "$ADDRESS" in
+            https://?*) echo "Checking $ADDRESS" ;;
+            *) echo "::error title=live site::There is no address to check. Give one, or set the variable LIVE_URL to https://…"; exit 1 ;;
+          esac
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" != true ]; then
+            echo "::error title=live site::This repository is public, so everybody could read what is wrong with the site. Make it private first."; exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 10 }
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium webkit
+      - name: Check the site
+        timeout-minutes: 80
+        run: pnpm verify --url "$ADDRESS"
+        env:
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      - name: Write the result into the run's summary
+        if: always()
+        run: node scripts/verify/summary.mjs verify-report/report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: verify-report, path: verify-report, if-no-files-found: ignore }
+      - name: Tell the site
+        if: always() && vars.LIVE_URL != '' && (inputs.address == '' || inputs.address == vars.LIVE_URL)
+        run: node scripts/verify/tell.mjs verify-report/report.json
+        env:
+          SITE: ${{ vars.LIVE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          REPORT_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

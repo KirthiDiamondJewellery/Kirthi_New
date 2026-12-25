@@ -22,6 +22,7 @@ import { wholeSentence } from './hooks/wholeSentence'
 import { mailEnquiry } from './jobs/mailEnquiry'
 import { pathOf, PREFIX } from './lib/addresses'
 import { noteOn } from './lib/leadsToNote'
+import { noteCheck } from './lib/lastCheck'
 import { isLocalDatabase } from './lib/liveDatabase'
 import { LIMITS, limitUploads, MB } from './lib/storage'
 import { isTimedCall } from './lib/timedCall'
@@ -90,6 +91,14 @@ export default buildConfig({
   endpoints: [{ path: '/leads-to', method: 'get', handler: async (req) => {
     if (!roleOf(req)) throw new APIError('Please sign in.', 403, undefined, true)
     return Response.json(await noteOn(req.payload, String(req.query?.link ?? '').slice(0, 2000)), { headers: { 'cache-control': 'no-store' } })
+  } },
+  // The nightly check of the live site says here what it has found (.github/workflows/live.yml).
+  { path: '/last-check', method: 'post', handler: async (req) => {
+    if (!isTimedCall(req.headers)) throw new APIError('Not allowed.', 401, undefined, true)
+    const said = (await req.text?.()) ?? ''
+    if (said.length > 50_000) throw new APIError('This is too long for the result of a check.', 413, undefined, true)
+    let sent; try { sent = JSON.parse(said) } catch { sent = null }
+    return Response.json(await noteCheck(req.payload, sent), { headers: { 'cache-control': 'no-store' } })
   } }],
   // Nothing uses GraphQL, so it is switched off rather than left as another door.
   graphQL: { disable: true },

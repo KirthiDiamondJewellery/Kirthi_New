@@ -10963,7 +10963,7 @@ export interface BannedVocabulary {
   createdAt?: string | null;
 }
 /**
- * Filled in by the check that will run every night once the site is live. Not edited by hand.
+ * Once the site is live, a program opens every page of it each night and looks for faults: a page or a link that is gone, a photograph that does not open, a word the house does not use, a page that is slow or cannot be read. What it found last stands here.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "verification".
@@ -10971,10 +10971,22 @@ export interface BannedVocabulary {
 export interface Verification {
   id: number;
   checkedAt?: string | null;
+  target?: string | null;
   passed?: number | null;
   failed?: number | null;
   waiting?: number | null;
+  unfinished?: boolean | null;
+  found?: string | null;
+  /**
+   * It lies at GitHub, for whoever looks after the site.
+   */
   reportUrl?: string | null;
+  /**
+   * A mail goes out when something new fails, again after a week, and when all is right again. Empty: the address in the site settings.
+   */
+  mailTo?: string | null;
+  everyNight?: boolean | null;
+  told?: string | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -11705,10 +11717,16 @@ export interface BannedVocabularySelect<T extends boolean = true> {
  */
 export interface VerificationSelect<T extends boolean = true> {
   checkedAt?: T;
+  target?: T;
   passed?: T;
   failed?: T;
   waiting?: T;
+  unfinished?: T;
+  found?: T;
   reportUrl?: T;
+  mailTo?: T;
+  everyNight?: T;
+  told?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

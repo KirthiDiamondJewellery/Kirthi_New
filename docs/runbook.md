@@ -73,6 +73,27 @@ It never changes what that person may do.
 - Every night, ten minutes past midnight in India, the host calls `/housekeeping`. All pages are made new, so that nothing that follows the calendar stays behind on a page that is seldom opened, and photographs whose right has ended are forgotten.
 - Nothing is saved without its line in the audit log. When the log cannot be written, the person is told that nothing was saved.
 
+## The nightly check
+
+Every night at 2:17, India time, GitHub opens the live site and looks for faults (`.github/workflows/live.yml`): every page and link, the words, the pictures, what strangers may do, six screen sizes, the browser of the iPhone, the speed. What it found stands on the first screen of the admin and under **Settings**, **Last check of the site**. There the house also says who gets a mail. It sends no request from the form and changes nothing in the content.
+
+It does nothing until it is switched on, once the site is live, the repository is private and the file is in the branch `main`:
+
+1. In the repository at GitHub open **Settings**, **Secrets and variables**, **Actions**. Under **Variables** add `LIVE_URL`, the address of the site: `https://` and nothing behind the name.
+2. Under **Secrets** add `CRON_SECRET`, the same value as at the host. Without it the site does not listen to the check.
+3. At the host open **Settings**, **Deployment Protection**, **Protection Bypass for Automation** and make a secret. Add it at GitHub too, as `VERCEL_AUTOMATION_BYPASS_SECRET`. With it the host does not take the check for an attack.
+4. Open **Actions**, **live**, **Run workflow** and leave the address empty. When the run is through, look at the first screen of the admin.
+
+| It says | What to do |
+|---|---|
+| A check failed | Open the report: the address stands in the mail and in the admin, and the report itself at the foot of that page at GitHub, as `verify-report`. The summary above it says the same in short |
+| It stopped before the end | The same page shows how far it came and why. Start it again there |
+| It has not reported since | At GitHub under **Actions**, **live**: did it run? If a run is red at **Tell the site**, one of the two values of steps 1 and 2 is wrong or missing |
+
+**A version that waits to go live** is checked in the same place before it is let through: **Run workflow**, with its address, `https://….vercel.app`. The result stands in the summary of that run alone, never in the admin. In the project folder it is `pnpm verify --url https://….vercel.app`, with the secret of step 3 in `VERCEL_AUTOMATION_BYPASS_SECRET`. The check wants such an address to keep search engines away, and says so when it does not.
+
+One page of every kind is measured for speed each night, and at least two others; the others take turns.
+
 ## Back to the version before
 
 When a deployment has broken something, go back first and look for the reason afterwards.
