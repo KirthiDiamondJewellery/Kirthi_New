@@ -12,7 +12,7 @@ import { ratesToday } from '@/lib/goldRate'
 import { inr, priceOf } from '@/lib/pricing'
 import { pageMeta } from '@/lib/meta'
 import { breadcrumbList, product } from '@/lib/structuredData'
-import { absoluteUrl, sentences } from '@/lib/text'
+import { absoluteUrl, sentences, tie } from '@/lib/text'
 
 // Built on first visit, then kept and refreshed when its content changes. Never worked out afresh for every visitor.
 export const generateStaticParams = async () => []
@@ -83,9 +83,9 @@ export default async function PiecePage({ params }: Props) {
           </div>
         ) : null}
         <section className="wrap piece-info" style={{ paddingTop: 26 }}>
-          <h1>{piece.name}</h1>
+          <h1>{tie(piece.name)}</h1>
           {about ? <p className="meta">{about.replace(/^./, (c) => c.toUpperCase())}</p> : null}
-          {piece.shortDescription ? <p className="lede" style={{ marginTop: 12 }}>{piece.shortDescription}</p> : null}
+          {piece.shortDescription ? <p className="lede" style={{ marginTop: 12 }}>{tie(piece.shortDescription)}</p> : null}
           {showPrice ? (
             <div className="pricing" style={{ marginTop: 18 }}>
               <p className="price">{inr(total!)}<span className="note" style={{ marginLeft: 10, fontWeight: 400, letterSpacing: 0 }}>{piece.priceNote || 'including GST'}</span></p>
@@ -113,13 +113,13 @@ export default async function PiecePage({ params }: Props) {
       {bench.length > 1 || stones.length ? (
         <section className="wrap" style={{ paddingTop: 0 }}>
           <h2 className="sec">The details</h2>
-          <dl className="bench">{bench.map(([k, v, wide]) => <div key={k} className={wide ? 'wide' : undefined}><dt className="mono">{k}</dt><dd>{v}</dd></div>)}</dl>
+          <dl className="bench">{bench.map(([k, v, wide]) => <div key={k} className={wide ? 'wide' : undefined}><dt className="mono">{k}</dt><dd>{tie(v)}</dd></div>)}</dl>
           {stones.length ? (
             <ul className="stones" style={{ marginTop: 18 }}>
               {stones.map((s, i) => (
                 <li key={s.id ?? i}>
-                  <h3>{[s.count && s.count > 1 ? `${s.count} ×` : null, s.shape, s.type].filter(Boolean).join(' ')}</h3>
-                  {s.carat ? <span className="mono">{s.carat} ct</span> : <span />}
+                  <h3>{tie([s.count && s.count > 1 ? `${s.count} ×` : null, s.shape, s.type].filter(Boolean).join(' '))}</h3>
+                  {s.carat ? <span className="mono">{tie(`${s.carat} ct`)}</span> : <span />}
                   {[s.colour && `Colour ${s.colour}`, s.clarity && `Clarity ${s.clarity}`, s.cut && `Cut ${s.cut}`, s.setting && `${s.setting} setting`].some(Boolean) ? <p>{[s.colour && `Colour ${s.colour}`, s.clarity && `Clarity ${s.clarity}`, s.cut && `Cut ${s.cut}`, s.setting && `${s.setting} setting`].filter(Boolean).join(', ')}</p> : null}
                 </li>
               ))}
@@ -132,7 +132,7 @@ export default async function PiecePage({ params }: Props) {
         <section className="wrap" style={{ paddingTop: 0 }}>
           <h2 className="sec">Certificate</h2>
           <h3>{[piece.certificateLab ? `${piece.certificateLab} report` : 'Report', piece.certificateNumber].filter(Boolean).join(' ')}</h3>
-          {f.certification ? <p className="sub" style={{ fontSize: 15, marginTop: 4 }}>{f.certification}</p> : null}
+          {f.certification ? <p className="sub" style={{ fontSize: 15, marginTop: 4 }}>{tie(f.certification)}</p> : null}
         </section>
       ) : null}
 

@@ -25,6 +25,19 @@ export const withHouse = (title: string, house: string) => (title.includes(house
 export const street = (s: string) => oneLine(s.replace(/[\s,]*\n[\s,]*/g, ', ')).replace(/^[\s,]+|[\s,]+$/g, '')
 export const addressLine = (b: { streetAddress: string; locality: string; postalCode?: string | null }) => `${street(b.streetAddress)}, ${b.locality}${b.postalCode ? ` ${b.postalCode}` : ''}`
 
+/**
+ * What belongs to a number stays on its line: "2 to 4 weeks", "4.2 g", "10:00 to 19:00", a phone number, a town and its code.
+ * For words that are about to be drawn, never for what is kept or sent. Given an entry, it ties every text in it, and leaves its addresses alone.
+ */
+export function tie<T>(x: T): T {
+  if (typeof x === 'string') return (/^(\/|[a-z]+:\S)/i.test(x) ? x : x
+    .replace(/(\b\d{1,4}(?:[.:,]\d+)*(?:\s?[ap]m)?) (to|or|and|x|×|–) (?=\d{1,4}(?!\d))/g, '$1\u00a0$2\u00a0')
+    .replace(/(\d|₹|\b(?:Rs\.?|INR|No\.)|\S(?= [1-9]\d{5}(?!\d))) (?=\d)/g, '$1\u00a0')
+    .replace(/(?<![\d.,:])(\d{1,3}(?:[.,]\d+)*) (?=[\p{L}%×])/gu, '$1\u00a0')) as T
+  if (Array.isArray(x)) return x.map((y) => tie(y)) as T
+  return x && typeof x === 'object' && !(x instanceof Date) ? (Object.fromEntries(Object.entries(x).map(([k, v]) => [k, tie(v)])) as T) : x
+}
+
 /** The first words of a longer text, on one line and cut after a whole word. */
 export function gist(s: string, max = 160): string {
   const line = oneLine(s)

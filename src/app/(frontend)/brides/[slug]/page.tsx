@@ -11,7 +11,7 @@ import { filmsIn } from '@/lib/films'
 import { pageMeta } from '@/lib/meta'
 import { nextAfter, storyFacts, storyGist } from '@/lib/stories'
 import { article, breadcrumbList, videoObject } from '@/lib/structuredData'
-import { langOf, webAddress } from '@/lib/text'
+import { langOf, tie, webAddress } from '@/lib/text'
 
 // Built on first visit, then kept and refreshed when its content changes.
 export const generateStaticParams = async () => []
@@ -50,12 +50,12 @@ export default async function StoryPage({ params }: Props) {
     <article data-kind="story">
       <nav className="wrap crumbs" aria-label="Breadcrumb"><Link className="back mono" href={back.path}><span aria-hidden="true">&larr;</span> {back.name}</Link></nav>
       <section className="wrap" style={{ paddingTop: 12 }}>
-        <h1 lang={langOf(story.title)}>{story.title}</h1>
+        <h1 lang={langOf(story.title)}>{tie(story.title)}</h1>
         {facts.length ? <p className="meta byline">{facts.map((f, i) => <span key={i}>{f} </span>)}</p> : null}
       </section>
       {main ? <section className="wrap photos"><Photographs items={[main]} priority /></section> : null}
       <Blocks blocks={story.layout} here={path} priority={!main} />
-      {story.quote ? <section className="wrap"><blockquote lang={langOf(story.quote)}><p className="quote">{story.quote}</p></blockquote></section> : null}
+      {story.quote ? <section className="wrap"><blockquote lang={langOf(story.quote)}><p className="quote">{tie(story.quote)}</p></blockquote></section> : null}
       {photographs.length ? <section className="wrap photos"><h2 className="vh">Photographs</h2><Photographs items={photographs} priority={!main && !hasPicture(story.layout)} /></section> : null}
       {films.length ? <section className="wrap photos"><h2 className="vh">Film</h2><Photographs items={films} priority={!main && !hasPicture(story.layout) && !photographs.length} /></section> : null}
       {pieces.length || described.length ? (
@@ -63,7 +63,7 @@ export default async function StoryPage({ params }: Props) {
           <h2 className="sec">The pieces</h2>
           <div className="tiles">
             {pieces.map((p) => <PieceTile key={(p as { id: number }).id} piece={p} />)}
-            {described.map((p, i) => <div key={p.id ?? i}><Figure media={p.image} zoom plain sizes="(min-width: 900px) 22vw, 50vw" /><h3>{p.name}</h3>{p.description ? <p className="note">{p.description}</p> : null}</div>)}
+            {described.map((p, i) => <div key={p.id ?? i}><Figure media={p.image} zoom plain sizes="(min-width: 900px) 22vw, 50vw" /><h3>{tie(p.name)}</h3>{p.description ? <p className="note">{tie(p.description)}</p> : null}</div>)}
           </div>
         </section>
       ) : null}
@@ -72,7 +72,7 @@ export default async function StoryPage({ params }: Props) {
         <section className="wrap">
           <h2 className="vh">Details</h2>
           <dl className="bench">
-            {story.timeTaken ? <div><dt className="mono">How long it took</dt><dd>{story.timeTaken}</dd></div> : null}
+            {story.timeTaken ? <div><dt className="mono">How long it took</dt><dd>{tie(story.timeTaken)}</dd></div> : null}
             {credits.map((c, i) => { const link = webAddress(c.link); return <div key={c.id ?? i}><dt className="mono">{c.role}</dt><dd>{link ? <a href={link} rel="noopener">{c.name}</a> : c.name}</dd></div> })}
           </dl>
         </section>

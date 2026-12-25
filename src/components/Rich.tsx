@@ -3,6 +3,7 @@ import Link from 'next/link'
 import type { ComponentProps, ReactNode } from 'react'
 import { Figure } from '@/components/Media'
 import { pathOf } from '@/lib/addresses'
+import { tie } from '@/lib/text'
 
 type Target = { linkType?: string | null; url?: string | null; newTab?: boolean | null; doc?: { relationTo: string; value: unknown } | null }
 
@@ -41,5 +42,5 @@ export const hasText = (v: unknown) => Boolean((v as { root?: Node } | null)?.ro
 
 export function Rich({ data, className = '', style }: { data: unknown; className?: string; style?: ComponentProps<'div'>['style'] }) {
   if (!hasText(data)) return null
-  return <div className={`richtext${className ? ' ' + className : ''}`} style={style}><RichText data={data as Data} converters={converters} disableContainer /></div>
+  return <div className={`richtext${className ? ' ' + className : ''}`} style={style}><RichText data={tie(data) as Data} converters={converters} disableContainer /></div>
 }

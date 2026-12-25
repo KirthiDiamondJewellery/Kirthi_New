@@ -13,7 +13,7 @@ import { pageMeta } from '@/lib/meta'
 import { isWide, ratioOf } from '@/lib/photoLayout'
 import { commissionGist, nextAfter } from '@/lib/stories'
 import { article, breadcrumbList, videoObject } from '@/lib/structuredData'
-import { langOf } from '@/lib/text'
+import { langOf, tie } from '@/lib/text'
 
 // Built on first visit, then kept and refreshed when its content changes.
 export const generateStaticParams = async () => []
@@ -53,7 +53,7 @@ export default async function CommissionPage({ params }: Props) {
   return (
     <article data-kind="commission">
       <nav className="wrap crumbs" aria-label="Breadcrumb"><Link className="back mono" href={back.path}><span aria-hidden="true">&larr;</span> {back.name}</Link></nav>
-      <section className="wrap" style={{ paddingTop: 12 }}><h1 lang={langOf(commission.title)}>{commission.title}</h1></section>
+      <section className="wrap" style={{ paddingTop: 12 }}><h1 lang={langOf(commission.title)}>{tie(commission.title)}</h1></section>
       {hasText(commission.brief) ? <section className="wrap"><h2 className="sec">The brief</h2><Rich data={commission.brief} className="lede" /></section> : null}
       {sketches.length ? (
         <section className="wrap photos">
@@ -77,7 +77,7 @@ export default async function CommissionPage({ params }: Props) {
             {making.map((m, i) => (
               <li key={m.id ?? i}>
                 <span className="n">{i + 1}</span>
-                <div><h3>{m.title}</h3>{m.text ? <p>{m.text}</p> : null}</div>
+                <div><h3>{tie(m.title)}</h3>{m.text ? <p>{tie(m.text)}</p> : null}</div>
                 {asMedia(m.media) ? <Media media={m.media} zoom plain sizes="(min-width: 900px) 32vw, 100vw" priority={m === lead?.[0]} /> : null}
               </li>
             ))}
@@ -85,8 +85,8 @@ export default async function CommissionPage({ params }: Props) {
         </section>
       ) : null}
       {end.length ? <section className="wrap photos"><h2 className="sec">The finished piece</h2><Photographs items={end} priority={lead === finished} /></section> : null}
-      {commission.timeTaken ? <section className="wrap"><h2 className="sec">How long it took</h2><p className="lede">{commission.timeTaken}</p></section> : null}
-      {commission.clientQuote ? <section className="wrap"><blockquote lang={langOf(commission.clientQuote)}><p className="quote">{commission.clientQuote}</p></blockquote></section> : null}
+      {commission.timeTaken ? <section className="wrap"><h2 className="sec">How long it took</h2><p className="lede">{tie(commission.timeTaken)}</p></section> : null}
+      {commission.clientQuote ? <section className="wrap"><blockquote lang={langOf(commission.clientQuote)}><p className="quote">{tie(commission.clientQuote)}</p></blockquote></section> : null}
       <Blocks blocks={commission.layout} here={path} priority={!lead} />
       {next ? <section className="wrap"><h2 className="sec">Next commission</h2><div className="next"><CommissionCard commission={next} /></div></section> : null}
       <Invitation words={nav.endOfCommission} context="Custom jewellery" label={nav.primaryActionLabel} />

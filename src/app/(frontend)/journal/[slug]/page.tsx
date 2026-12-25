@@ -1,14 +1,14 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { ArticleCard, Blocks, PieceTile } from '@/components/Blocks'
+import { ArticleCard, Blocks, PieceTile, Questions } from '@/components/Blocks'
 import { JsonLd } from '@/components/JsonLd'
 import { asMedia, Figure, isFilm } from '@/components/Media'
 import { bySlug, journalTitle, publishedArticles, siteInfo } from '@/lib/cms'
 import { dayInWords } from '@/lib/india'
 import { pageMeta } from '@/lib/meta'
 import { blogPosting, breadcrumbList, faqPage, person } from '@/lib/structuredData'
-import { absoluteUrl } from '@/lib/text'
+import { absoluteUrl, tie } from '@/lib/text'
 
 // Built on first visit, then kept and refreshed when its content changes. Never worked out afresh for every visitor.
 export const generateStaticParams = async () => []
@@ -63,8 +63,8 @@ export default async function ArticlePage({ params }: Props) {
     <article data-ground="stone" data-kind="article">
       <section className="page-head"><div className="wrap">
         <Link className="back mono" href="/journal"><span aria-hidden="true">&larr;</span> {journal}</Link>
-        <h1>{a.title}</h1>
-        {a.subtitle ? <p className="sub" style={{ marginTop: 10, fontSize: 19 }}>{a.subtitle}</p> : null}
+        <h1>{tie(a.title)}</h1>
+        {a.subtitle ? <p className="sub" style={{ marginTop: 10, fontSize: 19 }}>{tie(a.subtitle)}</p> : null}
         <p className="byline mono">
           {a.category ? <span>{a.category}</span> : null}
           {author ? <span>{author.name}</span> : null}
@@ -74,20 +74,20 @@ export default async function ArticlePage({ params }: Props) {
         </p>
       </div></section>
       {cover ? <section className="wrap" style={{ paddingTop: 0 }}><Figure media={cover} priority natural={!isFilm(cover)} ratio={isFilm(cover) ? '16 / 9' : undefined} sizes="(min-width: 900px) 800px, 100vw" zoom={!isFilm(cover)} /></section> : null}
-      <section className="wrap prose" style={{ paddingTop: 0 }}>
-        <p className="answer">{a.directAnswer}</p>
-      </section>
-      <Blocks blocks={a.layout} here={path} />
+      <div className="told">
+        <section className="wrap"><p className="answer">{tie(a.directAnswer)}</p></section>
+        <Blocks blocks={a.layout} here={path} />
+      </div>
       {films.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Film</h2><div style={{ marginTop: 12, display: 'grid', gap: 16 }}>{films.map((f, i) => <Figure key={f.id ?? i} media={f.item} caption={f.caption} credit={f.credit} ratio="16 / 9" />)}</div></section> : null}
-      {(a.takeaways ?? []).length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">In short</h2><ol className="rows" style={{ marginTop: 12 }}>{a.takeaways!.map((t, i) => <li key={t.id ?? i}><div><p style={{ color: 'inherit', fontSize: 'inherit' }}>{t.text}</p></div></li>)}</ol></section> : null}
-      {faqs.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Questions</h2><div className="rows" style={{ marginTop: 12 }}>{faqs.map((f) => <div key={f.id}><div><h3>{f.question}</h3><p>{f.answer}</p></div></div>)}</div></section> : null}
-      {(a.sources ?? []).length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Sources</h2><ol className="sources">{a.sources!.map((s, i) => <li key={s.id ?? i} id={`source-${i + 1}`}>{s.url ? <a href={s.url} rel="noopener">{s.title}</a> : s.title}</li>)}</ol></section> : null}
+      {(a.takeaways ?? []).length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">In short</h2><ol className="rows" style={{ marginTop: 12 }}>{a.takeaways!.map((t, i) => <li key={t.id ?? i}><div><p style={{ color: 'inherit', fontSize: 'inherit' }}>{tie(t.text)}</p></div></li>)}</ol></section> : null}
+      {faqs.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Questions</h2><Questions faqs={faqs} /></section> : null}
+      {(a.sources ?? []).length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Sources</h2><ol className="sources">{a.sources!.map((s, i) => <li key={s.id ?? i} id={`source-${i + 1}`}>{s.url ? <a href={s.url} rel="noopener">{tie(s.title)}</a> : tie(s.title)}</li>)}</ol></section> : null}
       {author ? (
         <section className="wrap" style={{ paddingTop: 0 }}>
           <h2 className="sec">Written by</h2>
           <div className="author">
             {asMedia(author.portrait) ? <Figure media={author.portrait} ratio="1" sizes="96px" /> : null}
-            <div><h3>{author.name}</h3><p className="sub">{author.credentials}</p>{author.biography ? <p className="sub" style={{ marginTop: 6 }}>{author.biography}</p> : null}</div>
+            <div><h3>{author.name}</h3><p className="sub">{author.credentials}</p>{author.biography ? <p className="sub" style={{ marginTop: 6 }}>{tie(author.biography)}</p> : null}</div>
           </div>
         </section>
       ) : null}

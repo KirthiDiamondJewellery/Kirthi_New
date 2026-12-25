@@ -12,7 +12,7 @@ import { longDay, specialDays, specialTimes, weekLines } from '@/lib/hours'
 import { dayInWords } from '@/lib/india'
 import { pageMeta } from '@/lib/meta'
 import { breadcrumbList, jewelryStore, person } from '@/lib/structuredData'
-import { absoluteUrl, sentences, street } from '@/lib/text'
+import { absoluteUrl, sentences, street, tie } from '@/lib/text'
 import type { Boutique, Page, Policy } from '@/payload-types'
 
 // Built on first visit, then kept and refreshed when its content changes. Never worked out afresh for every visitor.
@@ -53,11 +53,11 @@ function PolicyView({ policy, site, path }: { policy: Policy; site: Awaited<Retu
   return (
     <article data-ground="stone" data-kind="policy">
       <section className="page-head"><div className="wrap">
-        <h1>{policy.title}</h1>
+        <h1>{tie(policy.title)}</h1>
         {policy.lastReviewed ? <p className="byline mono"><span>Last reviewed <time dateTime={policy.lastReviewed}>{dayInWords(policy.lastReviewed)}</time></span></p> : null}
       </div></section>
       <section className="wrap prose" style={{ paddingTop: 0 }}>
-        {policy.summary ? <p className="answer">{policy.summary}</p> : null}
+        {policy.summary ? <p className="answer">{tie(policy.summary)}</p> : null}
         <Rich data={policy.body} />
       </section>
       <JsonLd data={breadcrumbList(site, [{ name: 'Home', path: '/' }, { name: policy.title, path }])} />
@@ -78,9 +78,12 @@ async function BoutiqueView({ b, site, path }: { b: Boutique; site: Awaited<Retu
     <article data-kind="boutique-page">
       <section className="page-head"><div className="wrap">
         <h1>{b.name}</h1>
-        <address className="sub" style={{ margin: '12px 0 0', fontStyle: 'normal', whiteSpace: 'pre-line' }}>{b.streetAddress}{'\n'}{[b.locality, b.region].filter(Boolean).join(', ')}{b.postalCode ? ` ${b.postalCode}` : ''}</address>
+        <address className="sub" style={{ margin: '12px 0 0', fontStyle: 'normal', whiteSpace: 'pre-line' }}>
+          {tie(`${b.streetAddress}\n${[b.locality, b.region].filter(Boolean).join(', ')}${b.postalCode ? ` ${b.postalCode}` : ''}`)}
+          {b.email ? <a href={`mailto:${b.email}`}>{b.email}</a> : null}
+        </address>
         <p className="actions" style={{ margin: '18px 0' }}>
-          <a className="btn primary" href={tel(b.phone)}>Call {b.phone}</a>
+          <a className="btn primary" href={tel(b.phone)}>Call {tie(b.phone)}</a>
           {chat ? <a className="btn" href={chat}>WhatsApp</a> : null}
           {b.directionsUrl ? <a className="btn" href={b.directionsUrl}>Directions</a> : b.mapUrl ? <a className="btn" href={b.mapUrl}>Open the map</a> : null}
         </p>
@@ -89,17 +92,16 @@ async function BoutiqueView({ b, site, path }: { b: Boutique; site: Awaited<Retu
       <section className="wrap" style={{ paddingTop: 0 }}>
         <h2 className="sec">Opening hours</h2>
         <dl className="bench" style={{ marginTop: 12 }}>
-          {weekLines(b.hours).map((l) => <div key={l.days} className="wide"><dt className="mono">{l.days}</dt><dd>{l.times}</dd></div>)}
-          {special.map((d, i) => <div key={d.id ?? i} className="wide"><dt className="mono">{longDay(d.date)}</dt><dd>{specialTimes(d)}{d.note ? `. ${d.note}` : ''}</dd></div>)}
+          {weekLines(b.hours).map((l) => <div key={l.days} className="wide"><dt className="mono">{l.days}</dt><dd>{tie(l.times)}</dd></div>)}
+          {special.map((d, i) => <div key={d.id ?? i} className="wide"><dt className="mono">{tie(longDay(d.date))}</dt><dd>{tie(specialTimes(d))}{d.note ? `. ${tie(d.note)}` : ''}</dd></div>)}
         </dl>
       </section>
-      {b.parking || b.landmarks || b.email ? (
+      {b.parking || b.landmarks ? (
         <section className="wrap" style={{ paddingTop: 0 }}>
           <h2 className="sec">Finding us</h2>
           <div className="rows" style={{ marginTop: 12 }}>
-            {b.landmarks ? <div><div><h3>Landmarks</h3><p>{b.landmarks}</p></div></div> : null}
-            {b.parking ? <div><div><h3>Parking</h3><p>{b.parking}</p></div></div> : null}
-            {b.email ? <div><div><h3>Email</h3><p><a href={`mailto:${b.email}`}>{b.email}</a></p></div></div> : null}
+            {b.landmarks ? <div><div><h3>Landmarks</h3><p>{tie(b.landmarks)}</p></div></div> : null}
+            {b.parking ? <div><div><h3>Parking</h3><p>{tie(b.parking)}</p></div></div> : null}
           </div>
         </section>
       ) : null}

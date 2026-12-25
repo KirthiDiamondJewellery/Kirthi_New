@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { Blocks } from '@/components/Blocks'
 import { home, isLive } from '@/lib/cms'
 import { pageMeta } from '@/lib/meta'
+import { tie } from '@/lib/text'
 
 export async function generateMetadata(): Promise<Metadata> {
   const h = await home()
@@ -11,7 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function HomePage() {
-  const h = await home()
+  const h = tie(await home())
   const parts = (await Promise.all((h.parts ?? []).map(async (p) => ((await isLive(p.link)) ? p : null)))).filter((p) => p !== null)
   return (
     <>
