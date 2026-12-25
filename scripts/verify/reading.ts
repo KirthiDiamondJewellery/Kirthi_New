@@ -44,3 +44,8 @@ export const reading = (page: Page) => page.evaluate(() => {
   }
   return { cut, faded, seen, heading }
 })
+
+/** What a finger may miss: everything to be tapped that is lower than 44 px. A link within running text is as high as its line, which the guidelines allow. */
+export const tooSmall = (page: Page) => page.evaluate(() => [...document.querySelectorAll('a, button, summary, input, select, textarea')]
+  .filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.height < 44 && !e.closest('p:not(.actions, .map-links), .richtext') })
+  .map((e) => `${(e.textContent ?? '').trim().slice(0, 24)} (${Math.round(e.getBoundingClientRect().height)}px)`))

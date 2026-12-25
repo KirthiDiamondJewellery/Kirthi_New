@@ -15,10 +15,11 @@ const { BoutiqueList, JournalList } = await import('@/components/Lists')
 
 /** The pages as a visitor gets them, drawn from the database. */
 let payload: Payload
-type Name = 'pieces' | 'collections' | 'journal' | 'authors' | 'boutiques' | 'pages'
+type Name = 'pieces' | 'collections' | 'journal' | 'authors' | 'boutiques' | 'pages' | 'faqs'
 const make = (collection: Name, data: object) => payload.create({ collection, data: { _status: 'published', ...data } as never }) as unknown as Promise<{ id: number; slug: string }>
 const draw = async (page: ReactNode | Promise<ReactNode>) => { let html = ''; for await (const part of (await prerenderToNodeStream(await page)).prelude) html += part; return html.replaceAll('<!-- -->', '') }
 const at = (slug: string) => ({ params: Promise.resolve({ slug }) })
+const page = (slug: string) => ({ params: Promise.resolve({ slug: [slug] }) })
 const words = (html: string) => html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
 /** The entries a page leads to, in the order of the page. */
 const tiles = (html: string) => [...html.matchAll(/<a class="(?:tile|card[^"]*)"[^>]*href="([^"]+)"/g)].map((m) => m[1])
@@ -75,6 +76,27 @@ describe('a list', () => {
   })
 })
 
+describe('questions', () => {
+  it('that are many have their answers folded, the first of each group open; a few stand open', async () => {
+    const asked: number[] = []
+    for (let i = 1; i <= 9; i++) asked.push((await make('faqs', { question: `Question ${i}?`, answer: `Answer ${i}.` })).id)
+    const group = (heading: string, faqs: number[]) => ({ blockType: 'faqGroup', heading, faqs })
+    await make('pages', { title: 'Questions', slug: 'faq', layout: [group('Visiting', asked.slice(0, 5)), group('Price', asked.slice(5))] }); await make('pages', { title: 'A few', slug: 'a-few', layout: [group('Price', asked.slice(0, 8))] })
+    const [many, few] = [await draw(AnyPage(page('faq'))), await draw(AnyPage(page('a-few')))]
+    expect([...many.matchAll(/<details( open="")?>/g)].map((m) => Boolean(m[1]))).toEqual([true, false, false, false, false, true, false, false, false])
+    for (const html of [many, few]) expect(words(html)).toMatch(/Question 1\? Answer 1\. .*Question 8\? Answer 8\./)
+    expect(few).not.toContain('<details')
+  })
+  it('in three groups or more have links to them, each to its own, also when two have the same heading', async () => {
+    const asked = (await payload.find({ collection: 'faqs', limit: 9 })).docs.map((f) => f.id), group = (heading: string, from: number) => ({ blockType: 'faqGroup', heading, faqs: asked.slice(from, from + 3) })
+    await make('pages', { title: 'Groups', slug: 'groups', layout: [group('Visiting us', 0), group('Price', 3), group('Price', 6)] })
+    const html = await draw(AnyPage(page('groups'))), places = [...html.matchAll(/<section[^>]* id="([^"]+)"/g)].map((m) => m[1])
+    expect([...html.matchAll(/<a href="#([^"]+)">([^<]+)</g)].map((m) => [m[1], m[2]])).toEqual([[places[0], 'Visiting us'], [places[1], 'Price'], [places[2], 'Price']])
+    expect(places.slice(0, 2)).toEqual(['questions-visiting-us', 'questions-price'])
+    expect(new Set(places).size).toBe(3)
+  })
+})
+
 describe('words that come from several boxes', () => {
   it('a title that ends with a question mark has no full stop behind it', async () => {
     const author = await make('authors', { name: 'Another writer', credentials: 'Test' })
@@ -86,7 +108,6 @@ describe('words that come from several boxes', () => {
     const shop = await make('boutiques', { name: 'Kirthi, Calicut', slug: 'calicut', streetAddress: '61/11508A, Opposite Federal Bank\nPuthiyara', locality: 'Calicut', postalCode: '673004', phone: '+91 98470 00002', hours: [{ days: ['Monday'], opens: '10:00', closes: '19:00' }] })
     await make('pages', { title: 'Visit', slug: 'visit', layout: [{ blockType: 'boutiqueCard' }, { blockType: 'map', boutique: shop.id }] })
     const whole = '61/11508A, Opposite Federal Bank, Puthiyara, Calicut'
-    const page = (slug: string) => ({ params: Promise.resolve({ slug: [slug] }) })
     expect(words(await draw(Footer()))).toContain(`${whole} 673004`)
     expect(words(await draw(AnyPage(page('visit')))).split(`${whole} 673004`)).toHaveLength(3)
     expect((await aboutPage(page('calicut'))).description).toContain(whole)

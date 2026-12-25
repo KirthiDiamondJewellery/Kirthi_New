@@ -60,7 +60,7 @@ export default async function CommissionPage({ params }: Props) {
           <h2 className="sec">{both ? 'From sketch to piece' : 'Sketches'}</h2>
           {both && slider ? (
             <figure className="fig alone" style={{ ['--across' as string]: frame.toFixed(3) }}>
-              <Compare before={both.sketch.item} after={both.piece.item} ratio={frame.toFixed(3)} label="Slide between the sketch and the finished piece" priority />
+              <Compare before={both.sketch.item} after={both.piece.item} ratio={frame.toFixed(3)} names={['Sketch', 'Finished piece']} priority />
               <Caption media={both.sketch.item} caption={both.sketch.caption} credit={both.sketch.credit} />
             </figure>
           ) : null}

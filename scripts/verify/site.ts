@@ -9,7 +9,7 @@ import { DEFAULT_BANNED, findBanned } from '../../src/lib/bannedVocabulary'
 import { backCloses, menuByKeys, noJump } from './keys'
 import { check, openChromium, sleep, until } from './lib'
 import { beneathHead, bigLetters, keptTogether, oneForm, oneWayHome, onPaper, sheetCloses, standsOut, stopsInSight } from './look'
-import { reading } from './reading'
+import { reading, tooSmall } from './reading'
 
 export const WIDTHS = [360, 390, 414, 768, 1024, 1440]
 const JS_BUDGET = 170 * 1024
@@ -352,16 +352,13 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
           await page.goto(base + path, { waitUntil: 'load' })
           await page.waitForTimeout(350)
           n++
-          const info = await page.evaluate(() => ({
-            h1: document.querySelectorAll('h1').length,
-            small: [...document.querySelectorAll('a, button, summary, input, select, textarea')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.height < 44 && !e.closest('p, .lede') }).map((e) => `${(e.textContent ?? '').trim().slice(0, 24)} (${Math.round(e.getBoundingClientRect().height)}px)`),
-          }))
+          const heads = await page.locator('h1').count(), small = await tooSmall(page)
           const real = errors.filter((e) => !(path === '/no-such-page-here' && /404/.test(e)))
           if (real.length) fail(`${path} @${width}: ${real.slice(0, 2).join(' | ')}`)
           const { cut } = await reading(page)
           if (cut.length) fail(`${path} @${width}: words are cut off: ${cut.slice(0, 3).join('; ')}`)
-          if (info.h1 !== 1) fail(`${path} @${width}: ${info.h1} h1 elements`)
-          if (width < 1024 && info.small.length) fail(`${path} @${width}: touch targets under 44px: ${info.small.slice(0, 4).join(', ')}`)
+          if (heads !== 1) fail(`${path} @${width}: ${heads} h1 elements`)
+          if (width < 1024 && small.length) fail(`${path} @${width}: touch targets under 44px: ${small.slice(0, 4).join(', ')}`)
         }
         // The menu opens, shows its links, and closes.
         await page.goto(base + '/', { waitUntil: 'load' })

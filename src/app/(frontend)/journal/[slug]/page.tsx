@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { ArticleCard, Blocks, PieceTile, Questions } from '@/components/Blocks'
+import { ArticleCard, Blocks, PieceTile } from '@/components/Blocks'
 import { JsonLd } from '@/components/JsonLd'
 import { asMedia, Figure, isFilm } from '@/components/Media'
 import { bySlug, journalTitle, publishedArticles, siteInfo } from '@/lib/cms'
@@ -80,7 +80,7 @@ export default async function ArticlePage({ params }: Props) {
       </div>
       {films.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Film</h2><div style={{ marginTop: 12, display: 'grid', gap: 16 }}>{films.map((f, i) => <Figure key={f.id ?? i} media={f.item} caption={f.caption} credit={f.credit} ratio="16 / 9" />)}</div></section> : null}
       {(a.takeaways ?? []).length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">In short</h2><ol className="rows" style={{ marginTop: 12 }}>{a.takeaways!.map((t, i) => <li key={t.id ?? i}><div><p style={{ color: 'inherit', fontSize: 'inherit' }}>{tie(t.text)}</p></div></li>)}</ol></section> : null}
-      {faqs.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Questions</h2><Questions faqs={faqs} /></section> : null}
+      {faqs.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Questions</h2><div className="rows" style={{ marginTop: 12 }}>{faqs.map((f) => <div key={f.id}><div><h3>{tie(f.question)}</h3><p>{tie(f.answer)}</p></div></div>)}</div></section> : null}
       {(a.sources ?? []).length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Sources</h2><ol className="sources">{a.sources!.map((s, i) => <li key={s.id ?? i} id={`source-${i + 1}`}>{s.url ? <a href={s.url} rel="noopener">{tie(s.title)}</a> : tie(s.title)}</li>)}</ol></section> : null}
       {author ? (
         <section className="wrap" style={{ paddingTop: 0 }}>

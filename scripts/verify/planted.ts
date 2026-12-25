@@ -101,7 +101,7 @@ const faults = (site: string, secret: string): [string, Fault[]][] => [
   ['e2e-chromium', [
     { what: 'a menu that lets the keyboard escape behind it', at: '/', says: /the focus is behind the open menu/, change: script('addEventListener("keydown",(e)=>{const m=document.getElementById("menu");if(e.key==="Tab"&&m.open){m.close();m.setAttribute("open","");document.querySelector("header a").focus();e.preventDefault()}},true)') },
     { what: 'something before the way past the menu', at: '/', says: /does not reach “Skip to content”/, change: script('addEventListener("keydown",(e)=>{if(e.key==="Tab"&&!document.querySelector("dialog[open]")){document.querySelector("header a").focus();e.preventDefault()}},true)') },
-    { what: 'a link the keyboard reaches beneath the bar', at: '/contact', says: /\/contact: .* key stops at “.*”, which lies beneath/, change: style('html{scroll-padding:0!important}') },
+    { what: 'a link the keyboard reaches beneath the bar', at: '/contact', says: /\/contact: .* key stops at “.*”, which lies beneath/, change: style('html{scroll-padding:0!important}.bar.top{height:220px!important}') },
     { what: 'a bar without room for large letters', at: '/', says: /\/: .*with large letters “.*” on the page/, change: style('.wordmark{white-space:nowrap;flex:none!important}') },
     { what: 'a bar that is printed on every sheet', at: '/', says: /\/: printed, header\.bar top stands on every sheet/, change: style('@media print{.bar.top{position:sticky!important}}') },
     { what: 'a panel that does not say how to close it', at: '/shop', says: /\/shop: at 1180 px no word says how to close/, change: style('.sheet-grip span{display:none!important}') },

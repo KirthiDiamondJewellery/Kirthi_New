@@ -8,7 +8,7 @@ import { check, openChromium, until } from './lib'
 import { viewerByFingers, viewerByKeys, viewerWhole } from './keys'
 import { beneathBar, beneathHead, besidePictures, bigLetters, bothEnds, keptTogether, linesToPress, oneFace, oneMainButton, onOneLevel, onPaper, seenWhole, standsOut, stopsInSight, toldClosely, wholeWords, widthSettings, yearsWhole } from './look'
 import { difference } from './pictures'
-import { reading } from './reading'
+import { reading, tooSmall } from './reading'
 import { lighthouseBudgets, WIDTHS } from './site'
 import { templatesInWebKit } from './webkit'
 
@@ -60,15 +60,20 @@ function compare(name: string, shot: Buffer, fail: (m: string) => void, note: (m
 }
 
 async function shared(page: Page, path: string, width: number, fail: (m: string) => void) {
-  const { cut } = await reading(page)
+  const { cut } = await reading(page), small = await tooSmall(page)
   if (cut.length) fail(`${path} @${width}: words are cut off: ${cut.slice(0, 3).join('; ')}`)
   const info = await page.evaluate(() => ({
     h1: document.querySelectorAll('h1').length,
-    small: [...document.querySelectorAll('main a, main button, main input:not([type=hidden]):not([type=range]), .dock a, header a')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.height < 44 && !e.closest('p:not(.actions), .richtext, li p') }).map((e) => `${(e.textContent ?? '').trim().slice(0, 24)} (${Math.round(e.getBoundingClientRect().height)}px)`),
     junk: (document.querySelector('main') as HTMLElement).innerText.match(/\bundefined\b|\bnull\b|\[object Object\]|NaN/)?.[0] ?? null,
     emptyHeads: [...document.querySelectorAll('main h1, main h2, main h3')].filter((h) => !(h.textContent ?? '').trim()).length,
     emptySections: [...document.querySelectorAll('main section')].filter((s) => (s as HTMLElement).innerText.trim().length === 0 && !s.querySelector('img, video')).length,
+    // A section ends where the last of its parts ends. A strip of nothing after it looks like a larger distance to the next one.
+    strips: [...document.querySelectorAll('main section:not(.page-head, .hero)')].flatMap((s) => {
+      const inner = s.getBoundingClientRect().bottom - parseFloat(getComputedStyle(s).paddingBottom), last = Math.max(...[...s.children].filter((e) => e.getClientRects().length && getComputedStyle(e).position !== 'absolute').map((e) => e.getBoundingClientRect().bottom + parseFloat(getComputedStyle(e).marginBottom)))
+      return Number.isFinite(last) && inner - last > 2 ? [`${s.getAttribute('data-block') ?? (s.className || 'a section')} (${Math.round(inner - last)} px)`] : []
+    }),
   }))
+  if (info.strips.length) fail(`${path} @${width}: nothing stands at the end of ${info.strips.slice(0, 4).join(', ')}`)
   // Lists are read in rows: the second piece stands beside the first, and whatever stands to the right of an entry begins at its height, with a picture or without.
   const rows = await page.evaluate(() => [...document.querySelectorAll('.tiles, .strip, .stories')].flatMap((list) => {
     const at = [...list.children].map((e) => e.getBoundingClientRect()), name = `.${list.className.split(' ').join('.')}`
@@ -77,7 +82,7 @@ async function shared(page: Page, path: string, width: number, fail: (m: string)
   }))
   for (const r of rows) fail(`${path} @${width}: ${r}`)
   if (info.h1 !== 1) fail(`${path} @${width}: ${info.h1} h1 elements`)
-  if (width < 1024 && info.small.length) fail(`${path} @${width}: touch targets under 44px: ${info.small.slice(0, 4).join(', ')}`)
+  if (width < 1024 && small.length) fail(`${path} @${width}: touch targets under 44px: ${small.slice(0, 4).join(', ')}`)
   if (info.junk) fail(`${path} @${width}: the page prints “${info.junk}”`)
   if (info.emptyHeads) fail(`${path} @${width}: ${info.emptyHeads} empty heading(s)`)
   if (info.emptySections) fail(`${path} @${width}: ${info.emptySections} empty section(s) left on the page`)
@@ -443,7 +448,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
       ...['page', 'stone', 'deep'].map((tone) => ({ blockType: 'callToAction', heading: 'Come and see', label: 'Ask about the setting, the stone and the time', action: 'consultation', tone })),
       ...['wide', 'full'].flatMap((width) => [{ blockType: 'image', media: photo }, { blockType: 'imagePair', first: photo, second }, { blockType: 'gallery', style: 'swipe', items: [{ item: photo }, { item: second }] }, { blockType: 'gallery', style: 'grid', items: [{ item: photo }, { item: second }] }, { blockType: 'richText', body: rich('Words keep their measure.') }, { blockType: 'comparisonTable', columns: [{ label: 'GIA' }, { label: 'IGI' }], rows: [{ label: 'Founded', cells: [{ value: '1931' }, { value: '1975' }] }] }].map((b) => ({ ...b, width }))),
     ]
-    // With them what a reader meets inside a text: numbers, an upright photograph, a comparison, a date in words, three groups of questions, a source of several lines.
+    // With them what a reader meets inside a text: numbers, an upright photograph, a comparison, a date in words, more than eight questions in five groups, two of one heading, a source of several lines.
     const upright = await upload('pages-upright.jpg', 260, { alt: 'An upright picture' }, 900, 1200)
     made.push(['media', upright])
     const long = await need('a question with more to read', '/api/faqs', { question: 'How long does a ring take?', answer: 'A solitaire takes 2 weeks, a bridal set 2 to 4 weeks.', detail: rich('A repair takes 3 to 5 days.'), _status: 'published' })
@@ -451,7 +456,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
     const inText = [
       { blockType: 'richText', body: rich('It weighs 4.2 g and took 2 weeks. The next weighed 12 g and took 3 weeks, open from 10:00 to 19:00, and the third had 24 stones of 1.2 mm, seen in Kochi 682024 within 2 to 4 weeks of the first, or asked about on +91 98470 00001 in 3 days.') },
       { blockType: 'image', media: upright }, { blockType: 'beforeAfter', heading: 'From paper to gold', before: photo, after: second, beforeLabel: 'Drawing', afterLabel: 'Finished piece' }, { blockType: 'timeline', mode: 'manual', entries: [ago] },
-      ...['Visiting', 'Price', 'Certificates'].map((heading) => ({ blockType: 'faqGroup', heading, faqs: [faq, long] })),
+      ...['Visiting', 'Price', 'Certificates', 'Price', 'Repairs'].map((heading) => ({ blockType: 'faqGroup', heading, faqs: [faq, long] })),
     ]
     await need('a page with every ground and width', '/api/pages', { title: 'Every ground and width', slug: 'template-looks', layout: [...looks, ...inText], _status: 'published' })
     await need('an article with every ground and width', '/api/journal', { title: 'Every ground and width', slug: 'template-article-looks', summary: 'A test of the looks.', directAnswer: 'A test of the looks.', author, publishedOn: '2020-01-01T00:00:00.000Z', layout: [...looks, ...inText], sources: [{ title: 'A source whose title is so long that it takes more than one line of an article, on a wide screen as well as on a phone', url: 'https://example.com/report' }, { title: 'A short source' }], _status: 'published' })
@@ -578,7 +583,7 @@ export async function storyChecks(base: string, admin: { email: string; password
       making: [{ title: 'The structure', text: 'Each link was made flat.\nThen it was curved.', media: wide }, { title: 'Polish', text: 'The inside first.' }, { title: 'The last day', media: film }], cad: [{ item: wide, caption: 'The clasp' }], finished: [{ item: hero, caption: 'The collar, finished' }],
       timeTaken: 'Four weeks from the agreed drawing', clientQuote: 'I asked for something quiet, and it is.', layout: [{ blockType: 'richText', body: rich('It came back once, a year later.') }, hiddenBlock], consent, _status: 'published',
     })
-    await need('case-studies', { title: 'Told only in blocks', slug: 'template-commission-blocks', brief: rich('One ring, for every day.'), layout: [{ blockType: 'richText', body: rich('Words on a coloured ground.'), tone: 'stone' }, { blockType: 'image', media: wide }], consent, _status: 'published' })
+    await need('case-studies', { title: 'Told only in blocks', slug: 'template-commission-blocks', brief: rich('One ring, for every day.'), layout: [{ blockType: 'richText', body: rich('Words on a coloured ground.'), tone: 'stone' }, { blockType: 'image', media: wide }, { blockType: 'divider' }, { blockType: 'richText', body: rich('Words after a line.') }], consent, _status: 'published' })
     await need('case-studies', { title: 'Still on paper', slug: 'template-commission-drawn', sortOrder: 2, sketches: [{ item: sketch }], consent, _status: 'published' })
     await need('case-studies', { title: 'Minimal commission', slug: 'template-commission-minimal', consent, _status: 'published' })
     await need('case-studies', { title: 'Draft commission', slug: 'template-commission-draft', consent, _status: 'draft' })
@@ -621,7 +626,7 @@ export async function storyChecks(base: string, admin: { email: string; password
       ['/bespoke/template-commission', ['custom jewellery', 'full commission', 'the brief', 'nine stones and an old photograph', 'from sketch to piece', 'the drawing she agreed to', 'an early idea', 'the choice of stone', 'seven of the nine stones', 'the computer model', 'the clasp', 'the making', '1', 'the structure', 'each link was made flat', '2', 'polish', '3', 'the last day', 'the finished piece', 'the collar, finished', 'how long it took', 'four weeks from the agreed drawing', 'i asked for something quiet', 'it came back once', 'next commission', 'still on paper', 'start with a conversation', 'request a consultation'], ['draft commission']],
       ['/bespoke/template-commission-drawn', ['still on paper', 'sketches', 'next commission'], ['from sketch to piece', 'the brief', 'the finished piece', 'the making', 'the computer model']],
       ['/bespoke/template-commission-minimal', ['minimal commission', 'next commission', 'start with a conversation'], ['the brief', 'from sketch', 'sketches', 'the choice of stone', 'the making', 'the computer model', 'the finished piece', 'how long']],
-      ['/bespoke/template-commission-blocks', ['told only in blocks', 'the brief', 'one ring, for every day', 'words on a coloured ground', 'from the library', 'next commission'], ['sketches', 'the making', 'the finished piece']],
+      ['/bespoke/template-commission-blocks', ['told only in blocks', 'the brief', 'one ring, for every day', 'words on a coloured ground', 'from the library', 'words after a line', 'next commission'], ['sketches', 'the making', 'the finished piece']],
       ['/bespoke/template-commission-long', ['a commission with a title far longer', 'the brief', 'from sketch to piece', 'the choice of stone', 'the making', 'stage 12', 'how long it took', 'a long quotation', 'next commission'], ['the computer model', 'the finished piece']],
       ['/brides', ['kirthi brides', 'stories', 'full story', 'thrissur, 2026', 'hidden story', 'a story with a title far longer', 'minimal story'], ['draft story']],
       // “Latest” is the newest first, whatever number an entry has in its own list.
@@ -725,6 +730,7 @@ export async function storyChecks(base: string, admin: { email: string; password
           }
           const parts = [...document.querySelectorAll('main article section')].filter((e) => box(e).height > 1)
           parts.forEach((e, i) => { const after = [...(parts[i + 1]?.children ?? [])].filter((c) => !c.matches('.vh')); if (/tone-/.test(e.className) && after.length && Math.min(...after.map((c) => box(c).top)) - box(e).bottom < 40) out.push('the part after a coloured band stands right under its edge') })
+          for (const line of document.querySelectorAll('main article hr')) { const next = parts.find((e) => line.compareDocumentPosition(e) & 4); if (next && Math.min(...[...next.children].map((c) => box(c).top)) - box(line).bottom < 40) out.push('the part after a line stands right under it') }
           for (const w of document.querySelectorAll('.photos .wide')) { const s = w.closest('.photos')!, c = getComputedStyle(s); if (box(w).width < s.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) - 2) out.push('a landscape photograph does not go across the page') }
           for (const a of document.querySelectorAll('.photos .alone .media')) if (box(a).height > 702) out.push(`an upright photograph on its own is ${Math.round(box(a).height)}px high`)
           return { out: [...new Set(out)], photos: photos.length, unseen: all.filter((i) => !i.naturalWidth).length, first: all.findIndex((i) => i.loading !== 'lazy'), eager: all.filter((i) => i.loading !== 'lazy' || i.getAttribute('fetchpriority') === 'high').length, shift: (window as unknown as { shift: number }).shift }

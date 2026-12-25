@@ -58,17 +58,16 @@ const listed = <T extends { id: number }>(b: Block, key: string, all: T[]) => (b
 /** How wide a photograph by itself is drawn: as wide as was asked for, else its column, and then no taller than the window (styles.css). */
 const alone = (b: Block, m: unknown) => (b.width === 'full' ? '100vw' : `(min-width: 900px) ${b.width === 'wide' ? '88vw' : `min(70vw, ${Math.round(86 * ratioOf(shapeOf(m)))}vh)`}, 100vw`)
 
-/** The questions of a group that are on the site, and the name its heading has as the target of a link. */
+/** The questions of a group that are on the site. */
 const asked = (b: Block) => (b.blockType === 'faqGroup' ? ((b.faqs ?? []) as any[]).filter((f) => f && typeof f === 'object' && f._status !== 'draft') : [])
-const placeOf = (b: Block) => (b.heading ? `questions-${slugify(b.heading) || b.id}` : undefined)
 
 /** Whether any of these blocks shows a photograph or film of its own. The entries a block lists do not count. */
 const pictured = (b: Block) => !b.hidden && [b.media, b.first, b.second, b.film, b.image, b.before, b.after, ...(b.items ?? []).map((i: any) => i.item), ...(b.steps ?? []).map((s: any) => s.media)].some((m) => asMedia(m)?.url)
 export const hasPicture = (blocks: unknown) => ((blocks ?? []) as Block[]).some(pictured)
 
-/** "here" is the address of the page the blocks stand on, so that a list of entries does not lead back to it. "priority" is for the block with the first picture. */
+/** "here" is the address of the page the blocks stand on, so that a list of entries does not lead back to it. "priority" is for the block with the first picture. "folded" is for questions, when the page has many. */
 type Place = { here?: string; priority?: boolean; form?: ReactNode }
-async function render(b: Block, { here, priority, form }: Place): Promise<ReactNode> {
+async function render(b: Block, { here, priority, form, id, folded }: Place & { id?: string; folded?: boolean }): Promise<ReactNode> {
   switch (b.blockType) {
     case 'hero':
       return (
@@ -137,8 +136,7 @@ async function render(b: Block, { here, priority, form }: Place): Promise<ReactN
       if (!before || !after) return <Section b={b} label={b.heading}><Figure media={before ?? after} zoom priority={priority} /></Section>
       return (
         <Section b={b} label={b.heading}>
-          <Compare before={before} after={after} label={`Slide between ${b.beforeLabel || 'before'} and ${b.afterLabel || 'after'}`} priority={priority} />
-          {b.beforeLabel || b.afterLabel ? <div className="ends" aria-hidden="true"><span>{b.beforeLabel}</span><span>{b.afterLabel}</span></div> : null}
+          <Compare before={before} after={after} names={[b.beforeLabel || 'Before', b.afterLabel || 'After']} priority={priority} />
         </Section>
       )
     }
@@ -221,8 +219,10 @@ async function render(b: Block, { here, priority, form }: Place): Promise<ReactN
       const faqs = asked(b)
       if (!faqs.length) return null
       return (
-        <Section b={b} id={placeOf(b)} label={b.heading || 'Questions'}>
-          <Questions faqs={faqs} />
+        <Section b={b} id={id} label={b.heading || 'Questions'}>
+          {folded
+            ? <div className="questions">{faqs.map((f, i) => <details key={f.id} open={i === 0}><summary><h3>{f.question}</h3></summary><p>{f.answer}</p>{rich(f.detail)}</details>)}</div>
+            : <div className="rows" style={{ marginTop: 12 }}>{faqs.map((f) => <div key={f.id}><div><h3>{f.question}</h3><p>{f.answer}</p>{rich(f.detail)}</div></div>)}</div>}
           <JsonLd data={faqPage(faqs.map((f) => ({ question: f.question, answer: f.answer })))} />
         </Section>
       )
@@ -287,11 +287,6 @@ async function Films({ parts }: { parts: { title: string; media: unknown }[] }) 
   return <JsonLd data={filmsIn(parts, { title: site.name, createdAt: '' }).map((f) => videoObject(site, f))} />
 }
 
-/** Questions, each with its answer beneath it once it is pressed. The first is open, so that nobody has to guess what a press does. */
-export const Questions = ({ faqs }: { faqs: any[] }) => (
-  <div className="questions">{faqs.map((f, i) => <details key={f.id} open={i === 0}><summary><h3>{tie(f.question)}</h3></summary><p>{tie(f.answer)}</p>{rich(f.detail)}</details>)}</div>
-)
-
 /** Beneath a gallery: which picture this is, and the way to the others. A finger swipes; a mouse or a keyboard has two buttons. */
 export const GalleryMeta = ({ count }: { count: number }) => (count > 1 ? (
   <div className="gallery-meta mono">
@@ -301,15 +296,18 @@ export const GalleryMeta = ({ count }: { count: number }) => (count > 1 ? (
   </div>
 ) : null)
 
-/** Two pictures of the same size, one over the other, with a handle to slide between them. */
-export function Compare({ before, after, label, ratio = '1', priority }: { before: unknown; after: unknown; label: string; ratio?: string; priority?: boolean }) {
+/** Two pictures of the same size, one over the other, with a handle to slide between them, and beneath each end what that one is. */
+export function Compare({ before, after, names: [left, right], ratio = '1', priority }: { before: unknown; after: unknown; names: [string, string]; ratio?: string; priority?: boolean }) {
   return (
-    <div className="compare">
-      <Media media={after} ratio={ratio} priority={priority} />
-      <Media media={before} ratio={ratio} />
-      <span className="divider" aria-hidden="true" />
-      <input type="range" min={4} max={96} defaultValue={50} aria-label={label} />
-    </div>
+    <>
+      <div className="compare">
+        <Media media={after} ratio={ratio} priority={priority} />
+        <Media media={before} ratio={ratio} />
+        <span className="divider" aria-hidden="true" />
+        <input type="range" min={4} max={96} defaultValue={50} aria-label={`Slide between ${left} and ${right}`} />
+      </div>
+      <p className="ends" aria-hidden="true"><span>{left}</span><span>{right}</span></p>
+    </>
   )
 }
 
@@ -351,17 +349,19 @@ export const visible = (blocks: unknown) => ((blocks ?? []) as Block[]).filter((
  * Renders a page's content blocks in order. Hidden blocks, and blocks with nothing in them, leave no trace.
  * With "priority", the first picture among them is fetched before anything else: for a page with no picture above its blocks.
  * With "form", the first enquiry form stands in the page itself instead of opening from a button.
- * Three groups of questions and more begin with links to their headings: on a phone one group fills the screen.
+ * On a page of more than eight questions the answers are folded, so that a reader sees all the questions within a few screens, and links lead to the headings of three groups and more. A second group of the same heading goes by its number, so that every link has a place of its own.
+ * Numbers are tied to what belongs to them, but not in a table: a cell that cannot break takes the room of its neighbours.
  */
 export async function Blocks({ blocks, here, priority, form }: Place & { blocks: unknown }) {
-  const list = tie(visible(blocks)), first = priority ? list.find(pictured) : null, place = form ? list.find((b) => b.blockType === 'enquiryForm') : null
-  const groups = list.filter((b) => b.heading && asked(b).length), begin = groups.length > 2 ? groups[0] : null
-  const out = await Promise.all(list.map(async (b, i) => ({ key: b.id ?? i, begins: b === begin, node: await render(b, { here, priority: b === first, form: b === place ? form : undefined }) })))
+  const list = visible(blocks).map((b) => (b.blockType === 'comparisonTable' ? b : tie(b))), first = priority ? list.find(pictured) : null, place = form ? list.find((b) => b.blockType === 'enquiryForm') : null
+  const folded = list.reduce((n, b) => n + asked(b).length, 0) > 8, groups = folded ? list.filter((b) => b.heading && asked(b).length) : [], slugs = groups.map((g) => slugify(g.heading)), begin = groups.length > 2 ? groups[0] : null
+  const places = new Map(groups.map((g, i) => [g, `questions-${slugs.indexOf(slugs[i]) === i && slugs[i] ? slugs[i] : (g.id ?? i)}`]))
+  const out = await Promise.all(list.map(async (b, i) => ({ key: b.id ?? i, begins: b === begin, node: await render(b, { here, priority: b === first, form: b === place ? form : undefined, id: places.get(b), folded }) })))
   return (
     <>
       {out.filter((o) => has(o.node)).map((o) => (
         <div key={o.key} style={{ display: 'contents' }}>
-          {o.begins ? <section className="wrap" data-block="jumps"><nav aria-label="Groups of questions"><ul className="foot-links">{groups.map((g, i) => <li key={g.id ?? i}><a href={`#${placeOf(g)}`}>{g.heading}</a></li>)}</ul></nav></section> : null}
+          {o.begins ? <section className="wrap" data-block="jumps"><nav aria-label="Groups of questions"><ul className="foot-links">{groups.map((g, i) => <li key={g.id ?? i}><a href={`#${places.get(g)}`}>{g.heading}</a></li>)}</ul></nav></section> : null}
           {o.node}
         </div>
       ))}
