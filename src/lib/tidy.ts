@@ -1,5 +1,4 @@
 import type { CollectionSlug, Field, Payload, SanitizedCollectionConfig } from 'payload'
-import { NOT_TEXT } from './bannedVocabulary'
 import { forgetSettled } from './plans'
 import { kindOf, madeFrom } from './slug'
 
@@ -15,14 +14,14 @@ const says = (n: unknown): boolean => {
   return Boolean(node && (node.text?.trim() || node.type === 'upload' || says(node.root ?? null) || node.children?.some(says)))
 }
 
-/** Whether somebody has put anything into one of these boxes. What the form fills in by itself does not count. */
+/** Whether somebody has put anything into one of these boxes. What the form fills in by itself does not count, nor what the site notes for itself where nobody sees it. */
 export function touched(fields: Field[], doc: Doc | null | undefined): boolean {
   if (!doc) return false
   return fields.some((f): boolean => {
     if (f.type === 'tabs') return f.tabs.some((t) => touched(t.fields, 'name' in t && t.name ? (doc[t.name] as Doc) : doc))
     if (f.type === 'row' || f.type === 'collapsible') return touched(f.fields, doc)
     if (f.type === 'group') return touched(f.fields, 'name' in f && f.name ? (doc[f.name] as Doc) : doc)
-    if (!('name' in f) || !f.name || f.type === 'ui' || f.type === 'join' || NOT_TEXT.has(f.name) || f.name === 'slug') return false
+    if (!('name' in f) || !f.name || f.type === 'ui' || f.type === 'join' || f.name === 'slug' || ('admin' in f && f.admin && 'hidden' in f.admin && f.admin.hidden)) return false
     const v = doc[f.name]
     if (f.type === 'richText') return says(v)
     if (empty(v)) return false

@@ -560,6 +560,24 @@ describe('what was deleted', () => {
     await keepHouse(payload, new Date(Date.now() + 25 * 3600_000))
     expect([await there(empty.id), await there(begun.id)]).toEqual([0, 1])
   })
+  it('of what somebody has begun nothing is cleared away, whichever box it stands in', async () => {
+    const make = async (list: string, data = {}) => ({ list, id: (await payload.create({ collection: list as 'pieces', data: { ...data, _status: 'draft' } as never, draft: true })).id, data: JSON.stringify(data).slice(0, 60) })
+    const picture = { type: 'upload', version: 3, format: '', id: 'one', relationTo: 'media', value: (await photo()).id, fields: null }
+    const begun = [
+      await make('boutiques', { email: 'calicut@staff.invalid' }), await make('pieces', { description: text(words('Only this.')) }), await make('pieces', { images: [{ image: (await photo()).id }] }), await make('pieces', { sellingMode: 'enquire' }),
+      await make('pages', { slug: 'an-address-somebody-typed' }), await make('pages', { layout: [{ blockType: 'divider' }] }), await make('policies', { body: { root: { ...text().root, children: [picture] } } }), await make('journal', { seo: { title: 'For search engines' } }),
+    ]
+    // Lists in which the form fills some boxes by itself, and an address the site has made.
+    const empty: Awaited<ReturnType<typeof make>>[] = []
+    for (const list of CONTENT) empty.push(await make(list))
+    const left = async (all: typeof empty) => (await Promise.all(all.map(async (e) => ((await payload.count({ collection: e.list as 'pieces', where: { id: { equals: e.id } }, trash: true })).totalDocs ? `${e.list} ${e.data}` : null)))).filter(Boolean)
+    // One that cannot go today holds up none of the others.
+    const remove = payload.delete.bind(payload), stuck = vi.spyOn(payload, 'delete').mockImplementation(((a: { collection: string; id?: number }) => (a.collection === empty[1].list && a.id === empty[1].id ? Promise.reject(new Error('It is needed.')) : remove(a as never))) as never)
+    await keepHouse(payload, new Date(Date.now() + 25 * 3600_000))
+    stuck.mockRestore()
+    expect(await left(begun)).toEqual(begun.map((e) => `${e.list} ${e.data}`))
+    expect(await left(empty)).toEqual([`${empty[1].list} {}`])
+  })
 })
 
 describe('a copy', () => {
