@@ -316,14 +316,21 @@ describe('texts that are loaded again', () => {
   }, 60_000)
 
   it('leave alone what a day is planned for, and what was on the site and was taken down by itself', async () => {
-    const own = (answer: string) => asked(question('plan-1', 'Planned one?', answer), question('plan-2', 'Planned two?', answer))
+    const own = (answer: string) => asked(...['one', 'two', 'three'].map((n) => question(`plan-${n}`, `Planned ${n}?`, answer)))
     await load(own('Yes.'))
-    const [one, two] = await some('faqs', 'Planned')
-    await payload.jobs.queue({ task: 'schedulePublish', input: { type: 'publish', doc: { relationTo: 'faqs', value: one.id } }, waitUntil: new Date(Date.now() + 3_600_000) } as never)
-    for (const _status of ['published', 'draft'] as const) await payload.update({ collection: 'faqs', id: two.id, data: { _status } })
+    const [one, two, three] = await some('faqs', 'Planned'), user = { relationTo: 'users', value: (await payload.find({ collection: 'users', limit: 1 })).docs[0].id }
+    const plan = (type: string, value: number, inSeconds: number) => payload.jobs.queue({ task: 'schedulePublish', input: { type, user, doc: { relationTo: 'faqs', value } }, waitUntil: new Date(Date.now() + inSeconds * 1000) } as never)
+    await plan('publish', one.id, 3600)
+    // The third one has been changed by a person first. The last save, by the plan, tells nothing of that.
+    expect(await status('PATCH', `/faqs/${three.id}?draft=true`, { answer: 'As the house says it.', _status: 'draft' })).toBe(200)
+    for (const [type, now] of [['publish', 'published'], ['unpublish', 'draft']]) {
+      for (const { id } of [two, three]) await plan(type, id, -1)
+      await payload.jobs.run()
+      expect((await some('faqs', 'Planned')).map((d) => d._status)).toEqual(['draft', now, now])
+    }
     const report = await load(own('No.'))
-    expect([why(report, 'Question: Planned one?'), why(report, 'Question: Planned two?')]).toEqual([`a day is planned for it. ${NEWER}`, `it is on the site, or has been. ${NEWER}`])
-    expect((await some('faqs', 'Planned')).map((d) => d.answer)).toEqual(['Yes.', 'Yes.'])
+    expect(['one', 'two', 'three'].map((n) => why(report, `Question: Planned ${n}?`))).toEqual([`a day is planned for it. ${NEWER}`, `it is on the site, or has been. ${NEWER}`, `it is on the site, or has been. ${NEWER}`])
+    expect((await some('faqs', 'Planned')).map((d) => d.answer)).toEqual(['Yes.', 'Yes.', 'As the house says it.'])
   }, 60_000)
 
   it('do not bring back what was deleted for good, until somebody names it', async () => {
