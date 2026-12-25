@@ -2,18 +2,11 @@ import { randomUUID } from 'node:crypto'
 import { generateClientTokenFromReadWriteToken, getPayloadFromClientToken } from '@vercel/blob/client'
 import type { CollectionAfterErrorHook, CollectionAfterOperationHook, CollectionBeforeOperationHook, Config, Endpoint, PayloadRequest } from 'payload'
 import { APIError, Forbidden, isolateObjectProperty } from 'payload'
+import { kindOf, type Library, LIMITS, MB, MEDIA_TYPES, PAPER_TYPES } from './fileKinds'
 import { remember, sentIn, type Shelf, takeOut } from './leftovers'
 
 /** Where files are kept on a machine without storage. Tests name a folder of their own, so that nothing of theirs stays behind. */
 export const folder = (name: string) => (process.env.FILES_DIR ? `${process.env.FILES_DIR}/${name}` : name)
-
-export const MB = 1024 * 1024
-/** The largest files, in MB. A phone's photograph has 3 to 12, one from a camera up to 45. A minute of film for a page has 20 to 60. */
-export const LIMITS = { photograph: 60, film: 200, paper: 15 }
-export const MEDIA_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/tiff', 'video/mp4', 'video/quicktime', 'video/webm']
-export const PAPER_TYPES = ['application/pdf', 'image/jpeg', 'image/png']
-type Library = 'media' | 'papers'
-const kindOf = (library: Library, type: string): keyof typeof LIMITS => (library === 'papers' ? 'paper' : type.startsWith('video/') ? 'film' : 'photograph')
 
 const DOOR = '/file/:filename'
 /** Payload's own way of handing out a file, from a folder or from storage. It stands behind the door below. */
@@ -65,11 +58,24 @@ export function plainName(name: string, kind: string) {
   return (/[A-Za-z0-9]/.test(plain) ? plain : kind) + (dot > 0 ? name.slice(dot).replace(/[^.A-Za-z0-9]/g, '') : '')
 }
 
+/**
+ * A photograph is kept as WebP, so “image.jpg” and “image.png” become the same name, and a phone calls every picture
+ * “image.jpg”. In storage each lies in a folder of its own, where Payload sees no other. The library has one of each name.
+ */
+async function freeName(req: PayloadRequest, name: string) {
+  const dot = name.lastIndexOf('.'), stem = dot > 0 ? name.slice(0, dot) : name, end = name.slice(stem.length)
+  const { docs } = await req.payload.db.find<{ filename: string }>({ collection: 'media', where: { filename: { like: stem } }, select: { filename: true }, pagination: false, req })
+  const taken = new Set(docs.map((d) => d.filename))
+  let n = 0
+  while (taken.has(`${stem}${n ? `-${n}` : ''}.webp`)) n++
+  return n ? `${stem}-${n}${end}` : name
+}
+
 const FRESH = 'freshUpload'
 type Fresh = { path: string; name: string }
 
 /** Says plainly when a file is too large, and notes where a file lies that the browser has sent to storage ahead of the form. */
-export const uploadRules = (library: Library): CollectionBeforeOperationHook => ({ args, operation, req }) => {
+export const uploadRules = (library: Library): CollectionBeforeOperationHook => async ({ args, operation, req }) => {
   if (req.file && ['create', 'update', 'updateByID'].includes(operation)) {
     const sent = (req.file as { clientUploadContext?: { prefix?: string; _objectKey?: string } }).clientUploadContext
     const kind = kindOf(library, req.file.mimetype)
@@ -78,11 +84,19 @@ export const uploadRules = (library: Library): CollectionBeforeOperationHook => 
     // Only a file under a new key of its own: one that takes the place of another is still in use.
     if (sent?._objectKey) req.context[FRESH] = { path: [sent.prefix, sent._objectKey, req.file.name].filter(Boolean).join('/'), name: req.file.name } satisfies Fresh
     if (req.file.size > LIMITS[kind] * MB) throw new APIError(`This ${kind} has ${Math.ceil(req.file.size / MB)} MB. The largest that can be uploaded has ${LIMITS[kind]} MB.`, 413, undefined, true)
+    if (kind === 'photograph') req.file.name = await freeName(req, req.file.name)
   }
   return args
 }
 
 const freshIn = (req: PayloadRequest) => req.context[FRESH] as Fresh | undefined
+/** What Payload says when the form comes without its file, or storage does not give out what a browser has sent there, means nothing to anybody here. */
+export const sayPlainly = (library: Library): CollectionAfterErrorHook => ({ error, req }) => {
+  if (!/client upload reference|response from the upload handler/i.test(error.message)) return
+  const kinds = library === 'papers' ? 'Papers can be PDF, JPEG or PNG files.' : 'Photographs can be JPEG, PNG, WebP, AVIF or TIFF files, and film MP4, MOV or WebM.'
+  const why = req.user ? `the file did not arrive. ${kinds} If yours is one of these, please try again in a few minutes.` : 'you are no longer signed in. Please sign in, then upload the file again.'
+  return { response: { errors: [{ message: `Nothing was saved, because ${why}` }] }, status: req.user ? 400 : 401 }
+}
 /** The form was refused, so nothing in the library points to its files. They must not lie in storage for ever, least of all a paper. */
 export const forgetUpload: CollectionAfterErrorHook = async ({ collection, req }) => {
   const fresh = freshIn(req)

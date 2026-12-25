@@ -3,10 +3,11 @@ import { APIError } from 'payload'
 import { editorField, fileOrStaff, isEditorOrOwner, isStaff, nobody, ownerField, papersFor, roleOf, staffField } from '@/access'
 import { wordProblems } from '@/hooks/publishRules'
 import { copyHere, edges, LONGEST } from '@/lib/edits'
+import { MEDIA_TYPES, PAPER_TYPES } from '@/lib/fileKinds'
 import { detailProblems, mayBeShown, standing } from '@/lib/mediaRules'
 import { mediaUsage, paperUsage, restingOn, type Usage } from '@/lib/mediaUsage'
 import { forgetCopies, forgetDeleted, forgetHidden } from '@/lib/pictures'
-import { fileDoor, folder, forgetUpload, keepOnlyOurs, MEDIA_TYPES, PAPER_TYPES, uploadRules } from '@/lib/storage'
+import { fileDoor, folder, forgetUpload, keepOnlyOurs, sayPlainly, uploadRules } from '@/lib/storage'
 
 const isAi = (_: unknown, s: { provenance?: string }) => s?.provenance === 'ai-extended'
 const isOriginal = (_: unknown, s: { provenance?: string }) => s?.provenance === 'original'
@@ -84,7 +85,7 @@ export const Media: CollectionConfig = {
   hooks: {
     beforeOperation: [copyHere, uploadRules('media'), edges],
     afterOperation: [keepOnlyOurs],
-    afterError: [forgetUpload],
+    afterError: [forgetUpload, sayPlainly('media')],
     beforeChange: [
       approval,
       async ({ data, originalDoc, req, operation, collection }) => {
@@ -164,7 +165,7 @@ export const Documents: CollectionConfig = {
   endpoints: [fileDoor('papers')],
   hooks: {
     beforeOperation: [uploadRules('papers')],
-    afterError: [forgetUpload],
+    afterError: [forgetUpload, sayPlainly('papers')],
     beforeValidate: [({ data, req }) => {
       if (roleOf(req) === 'contributor' && data?.kind !== 'Certificate') throw new APIError('Contributors can add certificates: choose “Certificate” as the kind. Consent forms are added by an editor or the owner.', 403, undefined, true)
       return data

@@ -83,8 +83,13 @@ export const keepTrack = (config: Config): Config => ({
       return now
     }
     const afterDelete: CollectionAfterDeleteHook = async ({ doc, req }) => { await takeOut(req, library, placesOf(doc)); return doc }
+    // What a browser has sent ahead is read back from storage. The text of a refusal must not be taken for the photograph.
+    const handlers = c.upload.handlers?.map((give): typeof give => async (req, asked) => {
+      const answer = (await give(req, asked)) as Response
+      return !asked.params.clientUploadContext || [200, 206].includes(answer?.status) ? answer : (undefined as never)
+    })
     // Whoever asks for a deletion may want only a few boxes in the answer. Where the files lie is read in any case.
     const forceSelect = { ...c.forceSelect, ...Object.fromEntries(['filename', 'prefix', '_objectKey', ...(c.upload.imageSizes ? ['sizes'] : [])].map((f) => [f, true as const])) }
-    return { ...c, forceSelect, hooks: { ...c.hooks, afterChange: [...c.hooks!.afterChange!.slice(0, -1), afterChange], afterDelete: [...c.hooks!.afterDelete!.slice(0, -1), afterDelete] } }
+    return { ...c, forceSelect, upload: { ...c.upload, handlers }, hooks: { ...c.hooks, afterChange: [...c.hooks!.afterChange!.slice(0, -1), afterChange], afterDelete: [...c.hooks!.afterDelete!.slice(0, -1), afterDelete] } }
   }),
 })

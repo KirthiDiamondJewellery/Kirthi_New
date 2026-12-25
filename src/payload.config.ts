@@ -17,9 +17,10 @@ import { auditChange, auditDelete, auditGlobal } from './hooks/audit'
 import { revalidateGlobal, revalidateOnChange, revalidateOnDelete } from './hooks/revalidate'
 import { mailEnquiry } from './jobs/mailEnquiry'
 import { pathOf, PREFIX } from './lib/addresses'
+import { LIMITS, MB } from './lib/fileKinds'
 import { keepTrack } from './lib/leftovers'
 import { isLocalDatabase } from './lib/liveDatabase'
-import { LIMITS, limitUploads, MB } from './lib/storage'
+import { limitUploads } from './lib/storage'
 import { isTimedCall } from './lib/timedCall'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -53,6 +54,7 @@ export default buildConfig({
     importMap: { baseDir: path.resolve(dirname) },
     components: {
       beforeDashboard: ['@/components/admin/Dashboard#Dashboard'],
+      providers: ['@/components/admin/Uploads#Uploads'],
       graphics: { Logo: '@/components/admin/Logo#Logo', Icon: '@/components/admin/Logo#Icon' },
     },
     // See a draft on the real page, at phone, tablet and desktop widths, beside the editor.

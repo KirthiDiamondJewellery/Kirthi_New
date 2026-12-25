@@ -5,6 +5,7 @@ import sharp from 'sharp'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Dashboard } from '@/components/admin/Dashboard'
+import { type Send, sending } from '@/lib/fileKinds'
 import { permissionIn, storageStandIn } from '../storageStandIn'
 
 /** What the site puts off until its answer is given. Outside Next.js nothing can be put off, unless a test collects it here. */
@@ -274,6 +275,17 @@ describe('a second file with the same name', () => {
     await remove('media', first)
     expect(kept()).toEqual([])
   })
+  it('can be a photograph of its own, or take the place of another', async () => {
+    const add = async (tone: number) => (await upload('media', 'IMG 0001.jpg', 'image/jpeg', await photograph(300, 400, tone), ready, editor)).body
+    const one = await add(10), two = await add(240), three = await add(120)
+    expect([one.errors, two.errors, three.errors]).toEqual([undefined, undefined, undefined])
+    const again = (await upload('media', 'IMG 0001.png', 'image/png', await sharp(await photograph(300, 400, 60)).png().toBuffer(), {}, editor, three.doc!.id)).body
+    expect(again.errors).toBeUndefined()
+    expect([one, two, again].map((d) => d.doc!.filename)).toEqual(['IMG 0001.webp', 'IMG 0001-1.webp', 'IMG 0001-3.webp'])
+    expect([await open('media', one.doc!.filename), await open('media', two.doc!.filename), await open('media', again.doc!.filename)]).toEqual([200, 200, 200])
+    await remove('media', one.doc, two.doc, three.doc)
+    expect(kept()).toEqual([])
+  })
   it('can be a paper of its own, as well hidden as the first', async () => {
     const scan = async (tone: number, fields: object, who = editor) => (await upload('documents', 'scan.png', 'image/png', await sharp(await photograph(300, 400, tone)).png().toBuffer(), fields, who)).body
     const one = await scan(10, { title: 'One', kind: 'Consent' }), two = await scan(240, { title: 'Two', kind: 'Consent' }), certificate = await scan(120, { title: 'Three', kind: 'Certificate' }, contributor)
@@ -402,6 +414,53 @@ describe('while storage is busy', () => {
     expect([await seen(doc.filename), await left()]).toEqual([200, []])
     await remove('media', doc.id)
     expect(kept()).toEqual([])
+  })
+})
+
+describe('a file that does not arrive', () => {
+  /** The form as the admin sends it, after the browser has tried to send the file itself to storage. */
+  const saveWith = async (collection: keyof typeof route, name: string, type: string, data: Buffer, fields: object, who = editor) => {
+    const sent: number[] = [], file = new File([new Uint8Array(data)], name, { type })
+    let filename = name
+    // The storage plugin's own part in the browser, step by step.
+    const plugin: Send = async ({ file, updateFilename }) => {
+      const p = await permission(collection, file.name, file.type, who)
+      if (!p.token) throw new Error('Vercel Blob: Failed to retrieve the client token')
+      updateFilename(p.filename!); sent.push(file.size)
+      await put(p.pathname!, file, { access: 'public', token: p.token, contentType: file.type })
+      return p.clientUploadContext
+    }
+    const context = await sending(collection === 'media' ? 'media' : 'papers', plugin, async () => ++asked > 1)({ file, updateFilename: (n) => { filename = n } })
+    const form = new FormData()
+    form.append('file', JSON.stringify({ clientUploadContext: context, collectionSlug: collection, filename, mimeType: type, size: file.size }))
+    form.append('_payload', JSON.stringify(fields))
+    const r = await call(`/api/${collection}`, { method: 'POST', headers: who, body: form })
+    return [r.status, ((await r.json()) as { errors?: { message: string }[] }).errors?.[0].message, sent]
+  }
+  // Without a connection it waits: the first question whether the site can be reached is answered with no.
+  let asked = 0
+  const count = async () => (await payload.count({ collection: 'media' })).totalDocs
+  const again = 'If yours is one of these, please try again in a few minutes.'
+  const picture = `Nothing was saved, because the file did not arrive. Photographs can be JPEG, PNG, WebP, AVIF or TIFF files, and film MP4, MOV or WebM. ${again}`
+
+  it('because it is too large, is refused before it has travelled, with its size', async () => {
+    const before = await count(), heavy = async (mb: number) => Buffer.concat([await photograph(), Buffer.alloc(mb * MB)])
+    expect(await saveWith('media', 'heavy.jpg', 'image/jpeg', await heavy(61), ready)).toEqual([413, 'This photograph has 62 MB. The largest that can be uploaded has 60 MB.', [1]])
+    expect(await saveWith('documents', 'heavy.pdf', 'application/pdf', await heavy(16), { kind: 'Consent' })).toEqual([413, 'This paper has 17 MB. The largest that can be uploaded has 15 MB.', [1]])
+    expect([await count(), kept()]).toEqual([before, []])
+  })
+  it('because storage is busy or the kind of file is not used, is never counted as saved, and the reason is said in plain words', async () => {
+    const before = await count()
+    store.busy.put = /lost/
+    expect(await saveWith('media', 'lost.jpg', 'image/jpeg', await photograph(), ready)).toEqual([400, picture, [expect.any(Number)]])
+    expect(await saveWith('documents', 'lost.pdf', 'application/pdf', Buffer.from('%PDF-1.4'), { kind: 'Consent' })).toEqual([400, `Nothing was saved, because the file did not arrive. Papers can be PDF, JPEG or PNG files. ${again}`, [8]])
+    expect(await saveWith('media', 'IMG 2032.heic', 'image/heic', await photograph(), ready)).toEqual([400, picture, []])
+    // It has arrived, but storage does not give it back for the smaller sizes to be made.
+    store.busy.get = /stuck/
+    expect((await saveWith('media', 'stuck.jpg', 'image/jpeg', await photograph(), ready)).slice(0, 2)).toEqual([400, picture])
+    expect(await saveWith('media', 'late.jpg', 'image/jpeg', await photograph(), ready, {} as typeof editor)).toEqual([401, 'Nothing was saved, because you are no longer signed in. Please sign in, then upload the file again.', []])
+    expect(asked).toBe(5)
+    expect(await count()).toBe(before)
   })
 })
 
