@@ -10687,6 +10687,10 @@ export interface Home {
  */
 export interface GoldRate {
   id: number;
+  heldRate22?: number | null;
+  heldDate?: string | null;
+  heldReason?: string | null;
+  applyHeld?: boolean | null;
   rate22?: number | null;
   /**
    * Worked out from the 22kt rate by purity (750 parts in 1000 against 916). To type your own, tick “Use my own 18kt figure”.
@@ -10720,10 +10724,6 @@ export interface GoldRate {
    * When a reading waits for your yes, when a day passes without one, and when prices are no longer shown. Empty: the address in the site settings.
    */
   warnTo?: string | null;
-  heldRate22?: number | null;
-  heldDate?: string | null;
-  heldReason?: string | null;
-  applyHeld?: boolean | null;
   problem?: string | null;
   heldSession?: string | null;
   seen22?: number | null;
@@ -11529,6 +11529,10 @@ export interface HomeSelect<T extends boolean = true> {
  * via the `definition` "gold-rate_select".
  */
 export interface GoldRateSelect<T extends boolean = true> {
+  heldRate22?: T;
+  heldDate?: T;
+  heldReason?: T;
+  applyHeld?: T;
   rate22?: T;
   rate18?: T;
   rate24?: T;
@@ -11541,10 +11545,6 @@ export interface GoldRateSelect<T extends boolean = true> {
   own18?: T;
   keepDays?: T;
   warnTo?: T;
-  heldRate22?: T;
-  heldDate?: T;
-  heldReason?: T;
-  applyHeld?: T;
   problem?: T;
   heldSession?: T;
   seen22?: T;
