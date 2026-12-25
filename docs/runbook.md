@@ -61,6 +61,7 @@ It never changes what that person may do.
 - The live site leaves a mark in its database. A preview or a laptop that was given the live address finds the mark and stops. Nothing is changed.
 - When the tables cannot be brought up to date, the deployment stops and the site that is running stays as it is.
 - Before a deployment that changes tables, take a backup in the database host's settings.
+- To go back, restore the backup taken before. `pnpm payload migrate:down` undoes everything that was applied in one go, so use it only when the migration to undo was the only one in its batch.
 - Only a database on the same machine is altered while developing. Every other one changes by migration.
 
 ## When something breaks

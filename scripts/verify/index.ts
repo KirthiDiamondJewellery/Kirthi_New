@@ -121,7 +121,12 @@ async function main() {
         if ((await shape()) !== before) fail('A deployment that failed has changed the tables')
         await ask(dbUrl, `UPDATE payload_migrations SET name = replace(name, ' (put aside)', '')`)
         const cured = deploy('production'); if (!cured.ok) fail('After a deployment that failed, the next one is refused: ' + tail(cured.out, 6))
-        note('Rehearsed: missing settings, an empty database, a second deployment, a preview with the live address, tables that cannot be made. Each stopped before it changed anything, and the next right one went through.')
+        // The way back: the newest step is undone and taken again, and the tables are as they were.
+        await ask(dbUrl, `UPDATE payload_migrations SET batch = 1000 WHERE id = ${last}`)
+        const undone = run('pnpm', ['payload', 'migrate:down'], env)
+        if (!undone.ok || (await shape()) === before) fail('The newest migration cannot be undone: ' + tail(undone.out, 8))
+        const redone = deploy('production'); if (!redone.ok || (await shape()) !== before) fail('After the newest migration was undone, taking it again does not make the same tables: ' + tail(redone.out, 6))
+        note('Rehearsed: missing settings, an empty database, a second deployment, a preview with the live address, tables that cannot be made, and the newest migration undone and taken again. Each mistake stopped before it changed anything, and the next right one went through.')
         store = await storageStandIn(PORT + 1)
         Object.assign(env, store.env, { BLOB_READ_WRITE_TOKEN: secrets.BLOB_READ_WRITE_TOKEN })
         const b = run('pnpm', ['run', 'build'], { ...env, ...secrets }); if (!b.ok) return fail(tail(b.out, 40))

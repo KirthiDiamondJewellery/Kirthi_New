@@ -887,8 +887,6 @@ figcaption > span, .byline > span { min-width: 0; }
 .making .media { grid-column: 1 / -1; margin-top: 6px; }
 .story { display: block; }
 .story .media { margin-bottom: 10px; }
-/* The next entry leads away from this one, so its picture is small. */
-.next .media { max-width: calc(var(--ratio) * 420px); }
 .commissions { align-items: start; }
 .commissions .media { margin-bottom: 8px; }
 .story, .commissions > a, .years b { min-width: 0; overflow-wrap: anywhere; }
@@ -907,6 +905,8 @@ figcaption > span, .byline > span { min-width: 0; }
   .stories > :first-child { column-span: all; }
   .stories > :first-child, .next > * { display: grid; grid-template-columns: 1.3fr 1fr; gap: 28px; align-items: end; }
   .stories > :first-child .media, .next .media { margin: 0; }
+  /* The next entry leads away from this one, so its picture is small. On a phone it fills the column like every other. */
+  .next .media { max-width: calc(var(--ratio) * 420px); }
 }
 @media (max-width: 899px) {
   .photos .wide.pair { grid-template-columns: minmax(0, 1fr); }
