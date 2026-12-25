@@ -8,7 +8,7 @@ import { fileURLToPath } from 'url'
 
 import { roleOf } from './access'
 import * as content from './collections/content'
-import { Documents, Media } from './collections/Media'
+import { Documents, Leftovers, Media } from './collections/Media'
 import { Users } from './collections/Users'
 import { prepared } from './fields'
 import { editor } from './fields/editor'
@@ -21,10 +21,12 @@ import { revalidateGlobal, revalidateOnChange, revalidateOnDelete } from './hook
 import { wholeSentence } from './hooks/wholeSentence'
 import { mailEnquiry } from './jobs/mailEnquiry'
 import { pathOf, PREFIX } from './lib/addresses'
-import { noteOn } from './lib/leadsToNote'
+import { LIMITS, MB } from './lib/fileKinds'
 import { noteCheck } from './lib/lastCheck'
+import { noteOn } from './lib/leadsToNote'
+import { keepTrack } from './lib/leftovers'
 import { isLocalDatabase } from './lib/liveDatabase'
-import { LIMITS, limitUploads, MB } from './lib/storage'
+import { fileAddress, limitUploads } from './lib/storage'
 import { isTimedCall } from './lib/timedCall'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -68,6 +70,7 @@ export default buildConfig({
     importMap: { baseDir: path.resolve(dirname) },
     components: {
       beforeDashboard: ['@/components/admin/Dashboard#Dashboard'],
+      providers: ['@/components/admin/Uploads#Uploads'],
       graphics: { Logo: '@/components/admin/Logo#Logo', Icon: '@/components/admin/Logo#Icon' },
     },
     // See a draft on the real page, at phone, tablet and desktop widths, beside the editor.
@@ -83,7 +86,7 @@ export default buildConfig({
   collections: [
     content.Pieces, content.Collections, content.Journal, content.Faqs, content.Authors, content.BridalStories, content.CaseStudies, content.Testimonials,
     content.Pages, content.Policies, content.Boutiques, content.People, content.Timeline, content.Techniques,
-    Media, Documents, content.Enquiries, content.Redirects, Users, content.AuditLog, content.Problems,
+    Media, Documents, content.Enquiries, content.Redirects, Users, content.AuditLog, content.Problems, Leftovers,
   ].map(withHouseRules),
   globals: [Home, GoldRate, Navigation, SiteSettings, Facts, Announcements, BannedVocabulary, Verification].map(withGlobalRules),
   hooks: { afterError: [wholeSentence] },
@@ -132,10 +135,11 @@ export default buildConfig({
   ...(process.env.SMTP_HOST ? { email: nodemailerAdapter({ skipVerify: true, defaultFromAddress: process.env.SMTP_FROM || 'website@kirthidiamonds.com', defaultFromName: 'Kirthi Diamond Jewellery website',
     transportOptions: { host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT || 587), auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }, connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 20_000 } }) } : {}),
   plugins: [
-    vercelBlobStorage({ ...storage, collections: { media: true } }),
+    vercelBlobStorage({ ...storage, collections: { media: { generateFileURL: fileAddress } } }),
     limitUploads('media'),
     // Certificates and consent forms are kept under names that nobody can guess.
-    vercelBlobStorage({ ...storage, collections: { documents: true }, addRandomSuffix: true }),
+    vercelBlobStorage({ ...storage, collections: { documents: { generateFileURL: fileAddress } }, addRandomSuffix: true }),
     limitUploads('papers'),
+    keepTrack,
   ],
 })

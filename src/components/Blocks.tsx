@@ -1,8 +1,7 @@
 import Link from 'next/link'
-import { preload } from 'react-dom'
 import type { ReactNode } from 'react'
 import { JsonLd } from '@/components/JsonLd'
-import { asMedia, Figure, firstStill, Media, stillOf } from '@/components/Media'
+import { asMedia, Figure, Film, firstStill, Media, piecePicture, stillOf } from '@/components/Media'
 import { Photographs } from '@/components/Photographs'
 import { Places } from '@/components/Places'
 import { hasText, Rich } from '@/components/Rich'
@@ -86,19 +85,8 @@ async function render(b: Block, { here, priority, form }: Place): Promise<ReactN
       return <Section b={b}><div className={b.style === 'sequence' ? 'split' : items.length > 1 ? 'grid-gallery' : undefined} style={b.style === 'sequence' ? { gridTemplateColumns: '1fr' } : undefined}>{items.map((i, n) => <Figure key={i.id ?? n} media={i.item} caption={i.caption} credit={i.credit} zoom natural={b.style === 'sequence'} priority={priority && n === 0} />)}</div></Section>
     }
     case 'film': {
-      const film = asMedia(b.film)
-      if (!film && !b.streamUrl) return null
-      const poster = asMedia(b.poster)?.url ?? asMedia(film?.poster)?.url
-      if (priority && poster) preload(poster, { as: 'image', fetchPriority: 'high' })
-      return (
-        <Section b={b}>
-          <span className="media" style={{ ['--ratio' as string]: '16 / 9' }}>
-            {b.loop
-              ? <video src={film?.url ?? b.streamUrl} poster={poster ?? undefined} muted loop playsInline autoPlay preload="metadata" />
-              : <video src={film?.url ?? b.streamUrl} poster={poster ?? undefined} controls playsInline preload="none" />}
-          </span>
-        </Section>
-      )
+      const film = asMedia(b.film) ?? (b.streamUrl ? { url: b.streamUrl as string, alt: null } : null)
+      return film?.url ? <Section b={b}><Film film={film} poster={b.poster} name={film.alt || b.caption} loop={b.loop} /></Section> : null
     }
     case 'imageText': {
       const body = rich(b.body), media = asMedia(b.media)
@@ -146,7 +134,7 @@ async function render(b: Block, { here, priority, form }: Place): Promise<ReactN
       return items.length ? <Section b={b} label={b.heading} name="Pieces"><div className="tiles">{items.map((p) => <PieceTile key={p.id} piece={p} />)}</div></Section> : null
     }
     case 'journalSelection': {
-      const items = await pick<any>(b, 'articles', publishedArticles, 'publishedOn')
+      const items = await pick<any>({ ...b, articles: byHand(b.articles, await publishedArticles()) }, 'articles', publishedArticles, 'publishedOn')
       return items.length ? <Section b={b} label={b.heading} name="Articles"><div className="journal-list">{items.map((a) => <ArticleCard key={a.id} article={a} />)}</div></Section> : null
     }
     case 'bridalSelection': {
@@ -303,10 +291,10 @@ export const StoryCard = ({ story: s }: { story: any }) =>
 export const CommissionCard = ({ commission: c }: { commission: any }) => <Entry href={`/bespoke/${c.slug}`} picture={commissionPicture(c)} title={c.title} line={c.timeTaken} />
 
 export function PieceTile({ piece, priority }: { piece: any; priority?: boolean }) {
-  const first = piece.images?.[0]?.image
+  const first = piecePicture(piece)
   return (
     <Link className="tile" href={`/shop/${piece.slug}`}>
-      {asMedia(first) ? <Media media={first} sizes="(min-width: 900px) 33vw, 50vw" priority={priority} /> : null}
+      {first ? <Media media={first} sizes="(min-width: 900px) 33vw, 50vw" priority={priority} /> : null}
       <h3>{piece.name}</h3>
       <p className="meta">{[piece.reference ? `Ref. ${piece.reference}` : null, piece.availability === 'made-to-order' ? 'made to order' : piece.availability === 'sold' ? 'sold' : 'available'].filter(Boolean).join(', ').replace(/^./, (c: string) => c.toUpperCase())}</p>
     </Link>
@@ -314,9 +302,10 @@ export function PieceTile({ piece, priority }: { piece: any; priority?: boolean 
 }
 
 export function ArticleCard({ article, lead, priority }: { article: any; lead?: boolean; priority?: boolean }) {
+  const cover = stillOf(article.cover)
   return (
-    <Link className={`card${lead ? ' lead' : ''}`} href={`/journal/${article.slug}`} style={asMedia(article.cover) ? undefined : { gridTemplateColumns: '1fr' }}>
-      {asMedia(article.cover) ? <Media media={article.cover} ratio={lead ? '4 / 3' : '1'} sizes={lead ? '(min-width: 900px) 50vw, 100vw' : '160px'} priority={priority} /> : null}
+    <Link className={`card${lead ? ' lead' : ''}`} href={`/journal/${article.slug}`} style={cover ? undefined : { gridTemplateColumns: '1fr' }}>
+      {cover ? <Media media={cover} ratio={lead ? '4 / 3' : '1'} sizes={lead ? '(min-width: 900px) 50vw, 100vw' : '160px'} priority={priority} /> : null}
       <div><h3>{article.title}</h3>{article.category ? <p className="meta">{article.category}</p> : null}{lead ? <p className="sub" style={{ marginTop: 8 }}>{article.summary}</p> : null}</div>
     </Link>
   )

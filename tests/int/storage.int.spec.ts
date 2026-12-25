@@ -2,12 +2,21 @@ import { put } from '@vercel/blob/client'
 import { readFileSync } from 'fs'
 import { getPayload, handleEndpoints, type Payload, type SanitizedConfig } from 'payload'
 import sharp from 'sharp'
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Dashboard } from '@/components/admin/Dashboard'
+import { hasLocalMatch } from 'next/dist/shared/lib/match-local-pattern'
+import { type Send, sending } from '@/lib/fileKinds'
 import { permissionIn, storageStandIn } from '../storageStandIn'
+
+vi.mock('next/headers', () => ({ draftMode: async () => ({ isEnabled: false }), headers: async () => new Headers() }))
+/** What the site puts off until its answer is given. Outside Next.js nothing can be put off, unless a test collects it here. */
+const later: { work: (() => Promise<void>)[] | null } = { work: null }
+vi.mock('next/server', async (original) => ({ ...(await original<object>()), after: (w: () => Promise<void>) => { if (!later.work) throw new Error('outside a request'); later.work.push(w) } }))
 
 /** An upload with storage switched on, step by step as the browser in the admin does it. */
 let payload: Payload, config: Promise<SanitizedConfig>, store: Awaited<ReturnType<typeof storageStandIn>>
-let editor: Record<string, string>, contributor: Record<string, string>
+let owner: Record<string, string>, editor: Record<string, string>, contributor: Record<string, string>
 const PASSWORD = 'a long enough pass phrase', MB = 1024 * 1024
 const call = async (path: string, init: RequestInit = {}) => handleEndpoints({ config, request: new Request(`http://localhost${path}`, init) })
 const post = (path: string, body: unknown, headers: Record<string, string> = {}) => call(path, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) })
@@ -32,18 +41,21 @@ async function upload(collection: keyof typeof route, name: string, type: string
   return { status: r.status, body: (await r.json()) as { doc?: { id: number; filename: string; url: string; sizes?: Record<string, { filename?: string }> }; errors?: { message: string }[] } }
 }
 const kept = () => [...store.files.keys()].map((k) => k.replace(/^([0-9a-f]{8}-[0-9a-f-]{27}\/)+/, '<key>/')).sort()
-afterEach(() => { store.files.clear() })
+const remove = async (c: string, ...docs: ({ id: number } | undefined)[]) => { for (const d of docs) if (d) await call(`/api/${c}/${d.id}`, { method: 'DELETE', headers: editor }) }
+afterEach(() => { store.files.clear(); for (const k of ['put', 'delete', 'get'] as const) delete store.busy[k] })
 
 beforeAll(async () => {
   store = await storageStandIn()
-  Object.assign(process.env, store.env)
+  // One connection to the database is all a small one may have to give: nothing here may need a second while it holds the first.
+  // The site has an address of its own, as on the host. Nothing answers there, because it never needs to ask itself.
+  Object.assign(process.env, store.env, { DATABASE_POOL_MAX: '1', NEXT_PUBLIC_SITE_URL: 'http://localhost' })
   config = (await import('@/payload.config')).default as Promise<SanitizedConfig>
   payload = await getPayload({ config: await config })
   for (const role of ['owner', 'editor', 'contributor'] as const) await payload.create({ collection: 'users', data: { email: `${role}@test.invalid`, password: PASSWORD, role } })
   const signIn = async (email: string) => ({ authorization: `JWT ${((await (await post('/api/users/login', { email, password: PASSWORD })).json()) as { token: string }).token}` })
-  editor = await signIn('editor@test.invalid'); contributor = await signIn('contributor@test.invalid')
+  owner = await signIn('owner@test.invalid'); editor = await signIn('editor@test.invalid'); contributor = await signIn('contributor@test.invalid')
 }, 120_000)
-afterAll(async () => { await payload?.db.destroy?.(); await store?.close(); for (const k of Object.keys(store?.env ?? {})) delete process.env[k] })
+afterAll(async () => { await payload?.db.destroy?.(); await store?.close(); for (const k of [...Object.keys(store?.env ?? {}), 'DATABASE_POOL_MAX', 'NEXT_PUBLIC_SITE_URL']) delete process.env[k] })
 
 describe('a photograph sent straight to storage', () => {
   it('is made ready, shown from the site’s own address, and leaves nothing behind when it is exchanged or deleted', async () => {
@@ -55,6 +67,10 @@ describe('a photograph sent straight to storage', () => {
     const seen = await call('/api/media/file/ring%20one.webp')
     expect([seen.status, seen.headers.get('content-type')]).toEqual([200, 'image/webp'])
     expect((await sharp(Buffer.from(await seen.arrayBuffer())).metadata()).width).toBe(900)
+    // A page asks the image service for it, which takes no address with a question mark. And it is the same file at whatever address the site was opened.
+    const { images } = (await import('../../next.config')).default
+    expect(doc.url).toBe('/api/media/file/ring%20one.webp')
+    expect(hasLocalMatch(images!.localPatterns, doc.url)).toBe(true)
 
     expect((await upload('media', 'ring two.jpg', 'image/jpeg', await photograph(600, 700, 200), {}, editor, doc.id)).body.errors).toBeUndefined()
     expect(kept().filter((k) => !k.startsWith('<key>/ring two'))).toEqual([])
@@ -107,6 +123,144 @@ describe('a photograph sent straight to storage', () => {
   })
 })
 
+describe('the address of a file in storage', () => {
+  it('may be kept by everybody only while everybody may see the file, and never when the answer is a refusal', async () => {
+    const all = 'public, max-age=14400', nobody = 'private, no-store'
+    const asked = async (name: string, headers = {}) => { const r = await call(`/api/media/file/${encodeURIComponent(name)}`, { headers }); await r.arrayBuffer(); return `${r.status} ${r.headers.get('cache-control')}` }
+    const doc = (await upload('media', 'kept.jpg', 'image/jpeg', await photograph(), ready, editor)).body.doc!, hidden = (await upload('media', 'hidden.jpg', 'image/jpeg', await photograph(), {}, editor)).body.doc!
+    for (const who of [{}, editor]) expect([await asked(doc.filename, who), await asked(doc.filename, { ...who, range: 'bytes=0-9' })]).toEqual([`200 ${all}`, `206 ${all}`])
+    const etag = (await call(`/api/media/file/${doc.filename}`)).headers.get('etag')!
+    expect(await asked(doc.filename, { 'if-none-match': etag })).toBe(`304 ${all}`)
+    expect([await asked(hidden.filename), await asked(hidden.filename, editor)]).toEqual([`403 ${nobody}`, `200 ${nobody}`])
+    store.busy.get = /kept/
+    expect(await asked(doc.filename)).toMatch(/^(204|5\d\d) private, no-store$/)
+    store.files.clear()
+    delete store.busy.get
+    expect(await asked(doc.filename)).toBe(`404 ${nobody}`)
+    for (const d of [doc, hidden]) await call(`/api/media/${d.id}`, { method: 'DELETE', headers: editor })
+  })
+  it('is never that of a smaller size of another', async () => {
+    const other = (await upload('media', 'pendant-320x391.jpg', 'image/jpeg', await photograph(400, 400), ready, editor)).body.doc!, doc = (await upload('media', 'pendant.jpg', 'image/jpeg', await photograph(), ready, editor)).body.doc!
+    expect([other.filename, doc.sizes!.thumb.filename]).toEqual(['pendant 320x391.webp', 'pendant-320x391.webp'])
+    for (const d of [doc, other]) await call(`/api/media/${d.id}`, { method: 'DELETE', headers: editor })
+  })
+  it('is made of plain letters, whatever the file was called, so that storage can hand it out', async () => {
+    const name = async (n: string, c: keyof typeof route = 'media', type = 'image/jpeg') => {
+      const { doc, errors } = (await upload(c, n, type, type === 'image/jpeg' ? await photograph() : await sharp(await photograph()).png().toBuffer(), c === 'media' ? ready : { kind: 'Other' }, editor)).body
+      expect(errors, n).toBeUndefined()
+      const seen = await call(`/api/${c}/file/${encodeURIComponent(doc!.filename)}`, { headers: c === 'media' ? {} : editor })
+      expect(seen.status, `${n}, kept as ${doc!.filename}`).toBe(200)
+      await call(`/api/${c}/${doc!.id}`, { method: 'DELETE', headers: editor })
+      return doc!.filename
+    }
+    expect(await name('വിവാഹം.jpg')).toBe('photograph.webp')
+    expect(await name('വിവാഹം 2026 (3).jpg')).toBe('2026 (3).webp')
+    expect(await name('Élan – “Anita’s” ring #2, 50%.jpg')).toBe('Elan Anitas ring 2 50.webp')
+    expect(await name('വിവാഹം-mandap-640x480-.jpg')).toBe('mandap 640x480.webp')
+    expect(await name('_MG_2041.jpg')).toBe('_MG_2041.webp')
+    expect(await name('സമ്മതപത്രം.png', 'documents', 'image/png')).toBe('paper.png')
+    expect(kept()).toEqual([])
+  })
+})
+
+describe('the edges and the middle of a photograph, set in the window of the admin', () => {
+  type Window = { x?: number; y?: number; width?: number; height?: number }
+  /** As that window sends it: always a cut, in percent of what it showed, with its size in whole pixels, and the middle in percent of the whole picture. */
+  const edits = ({ x = 0, y = 0, width = 100, height = 100 }: Window, [w, h]: [number, number], [fx, fy] = [50, 50]) => new URLSearchParams(Object.entries({
+    'crop][x': x, 'crop][y': y, 'crop][width': width, 'crop][height': height, 'crop][unit': '%', 'focalPoint][x': fx, 'focalPoint][y': fy, widthInPixels: ((width / 100) * w).toFixed(0), heightInPixels: ((height / 100) * h).toFixed(0),
+  }).map(([k, v]) => [`uploadEdits[${k}]`, String(v)])).toString()
+  type Doc = { id: number; filename: string; width: number; height: number; focalX: number; focalY: number; mimeType: string; filesize: number; approved: boolean; readyToPublish: boolean; sizes: Record<string, { filename: string }> }
+  /** Somebody at a browser: a cookie, and the address of the site they are on. */
+  const browser = async (who: string) => ({ cookie: `payload-token=${((await (await post('/api/users/login', { email: `${who}@test.invalid`, password: PASSWORD })).json()) as { token: string }).token}`, origin: process.env.NEXT_PUBLIC_SITE_URL! })
+  const save = async (path: string, method: string, fields: object, who: string) => {
+    const form = new FormData()
+    form.append('_payload', JSON.stringify(fields))
+    const r = await call(path, { method, headers: await browser(who), body: form })
+    return { status: r.status, ...((await r.json()) as { doc?: Doc; errors?: { message: string }[] }) }
+  }
+  const bytes = async (name: string) => Buffer.from(await (await call(`/api/media/file/${encodeURIComponent(name)}`, { headers: editor })).arrayBuffer())
+  const add = async (name: string, data: Buffer, fields: object = ready) => (await upload('media', name, 'image/jpeg', data, fields, editor)).body.doc as unknown as Doc
+  const remove = async (...ids: (number | undefined)[]) => { for (const id of ids) if (id) expect((await call(`/api/media/${id}`, { method: 'DELETE', headers: owner })).status).toBe(200) }
+  const box = (left: number, top: number, width: number, height: number, background: string) => sharp({ create: { width, height, channels: 3, background } }).png().toBuffer().then((input) => ({ input, left, top }))
+  /** Four fields of colour, so that one sees which part a cut has taken. */
+  const quarters = async (w: number, h: number) => sharp({ create: { width: w, height: h, channels: 3, background: 'red' } }).composite([await box(w / 2, 0, w / 2, h / 2, 'lime'), await box(0, h / 2, w / 2, h / 2, 'blue'), await box(w / 2, h / 2, w / 2, h / 2, 'white')])
+  const colour = async (data: Buffer, left: number, top: number) => [...await sharp(await sharp(data).extract({ left, top, width: 4, height: 4 }).removeAlpha().toBuffer()).resize(1, 1).raw().toBuffer()].map((v) => Math.round(v / 255)).join('')
+
+  it('the middle alone is only noted: the file stays as it is, and so does what was approved', async () => {
+    const original = await add('bride.jpg', await photograph())
+    const wide = await add('bride wide.jpg', await photograph(1400, 1000), { alt: 'A bride', provenance: 'ai-extended', sourceOriginal: original.id, aiTool: 'A tool', aiNote: 'Wider' })
+    expect((await save(`/api/media/${wide.id}`, 'PATCH', { approved: true }, 'owner')).doc?.readyToPublish).toBe(true)
+    const piece = (await (await post('/api/pieces', { name: 'Ring of the bride', images: [{ image: wide.id }], _status: 'published' }, editor)).json()) as { doc: { id: number } }
+    for (const [doc, size] of [[original, [900, 1100]], [wide, [1400, 1000]]] as [Doc, [number, number]][]) {
+      const before = await bytes(doc.filename), files = kept()
+      const r = await save(`/api/media/${doc.id}?${edits({}, size, [30, 20.4])}`, 'PATCH', { alt: 'Moved', focalX: 50, focalY: 50 }, 'editor')
+      expect([r.errors, r.doc?.filename, r.doc?.focalX, r.doc?.focalY, r.doc?.readyToPublish]).toEqual([undefined, doc.filename, 30, 20, true])
+      expect([(await bytes(doc.filename)).equals(before), kept()]).toEqual([true, files])
+    }
+    await call(`/api/pieces/${piece.doc.id}`, { method: 'DELETE', headers: editor })
+    await remove(wide.id, original.id)
+  })
+  it('a cut and the papers can be saved in one step, also for a picture that nobody may see yet', async () => {
+    const doc = await add('unfinished.jpg', await (await quarters(800, 600)).jpeg().toBuffer(), {})
+    const r = await save(`/api/media/${doc.id}?${edits({ x: 50, width: 50, height: 50 }, [800, 600], [75, 25])}`, 'PATCH', ready, 'editor')
+    expect([r.errors, r.doc?.width, r.doc?.height, r.doc?.readyToPublish]).toEqual([undefined, 400, 300, true])
+    // The middle that was chosen is the middle of what is left.
+    expect([r.doc!.focalX, r.doc!.focalY]).toEqual([50, 50])
+    // A new name, so that no browser goes on showing what it kept under the old one, and nothing of the old one stays.
+    expect(r.doc!.filename).not.toBe(doc.filename)
+    expect(kept()).toEqual([r.doc!.filename, r.doc!.sizes.thumb.filename, r.doc!.sizes.blur.filename].map((n) => `<key>/${n}`).sort())
+    const now = await bytes(r.doc!.filename)
+    expect([(await sharp(now).metadata()).format, await colour(now, 4, 4), await colour(now, 390, 290)]).toEqual(['webp', '010', '010'])
+    await remove(doc.id)
+  })
+  it('a new photograph is cut as it was seen, and becomes like every other: small enough, WebP, and without what the camera wrote', async () => {
+    const camera = async (w: number, h: number, orientation = 1) => (await quarters(w, h)).withMetadata({ orientation, exif: { IFD0: { Model: 'A phone' }, IFD3: { GPSLatitude: '10/1 0/1 0/1', GPSLatitudeRef: 'N' } } }).jpeg().toBuffer()
+    // On the screen it stands upright, 3000 wide and 4000 high: blue, red above, white, lime below.
+    const phone = await camera(4000, 3000, 6)
+    const send = async (name: string, how: string, data = phone) => {
+      const p = await permission('media', name, 'image/jpeg', editor), form = new FormData()
+      await put(p.pathname!, new Blob([new Uint8Array(data)], { type: 'image/jpeg' }), { access: 'public', token: p.token!, contentType: 'image/jpeg' })
+      form.append('file', JSON.stringify({ clientUploadContext: { signedReceipt: p.clientUploadContext!.signedReceipt }, collectionSlug: 'media', filename: p.filename, mimeType: 'image/jpeg', size: data.length }))
+      form.append('_payload', JSON.stringify(ready))
+      const r = (await (await call(`/api/media?${how}`, { method: 'POST', headers: await browser('editor'), body: form })).json()) as { doc: Doc; errors?: unknown }
+      expect(r.errors).toBeUndefined()
+      const made = await bytes(r.doc.filename), { format, width, height, exif } = await sharp(made).metadata()
+      expect([format, exif, r.doc.mimeType, r.doc.filesize], name).toEqual(['webp', undefined, 'image/webp', made.length])
+      expect([width, height], name).toEqual([r.doc.width, r.doc.height])
+      expect(kept(), name).toEqual([r.doc.filename, r.doc.sizes.thumb.filename, r.doc.sizes.blur.filename].map((n) => `<key>/${n}`).sort())
+      await remove(r.doc.id)
+      return { doc: r.doc, data: made }
+    }
+    const flat = await send('camera.jpg', edits({}, [1600, 1200]), await camera(1600, 1200))
+    expect([flat.doc.width, flat.doc.height, await colour(flat.data, 10, 10), await colour(flat.data, 1590, 1190)]).toEqual([1600, 1200, '100', '111'])
+    const whole = await send('phone.jpg', edits({}, [3000, 4000], [50, 20]))
+    expect([whole.doc.width, whole.doc.height, whole.doc.focalY]).toEqual([2160, 2880, 20])
+    expect([await colour(whole.data, 10, 10), await colour(whole.data, 2100, 10), await colour(whole.data, 10, 2800), await colour(whole.data, 2100, 2800)]).toEqual(['001', '100', '111', '010'])
+    const below = await send('phone below.jpg', edits({ y: 50, height: 50 }, [3000, 4000], [25, 75]))
+    expect([below.doc.width, below.doc.height, below.doc.focalX, below.doc.focalY]).toEqual([2880, 1920, 25, 50])
+    expect([await colour(below.data, 10, 10), await colour(below.data, 2800, 1900)]).toEqual(['111', '010'])
+  })
+  it('a copy can be made of a picture that nobody may see yet, and nobody approves one by copying it', async () => {
+    const doc = await add('kept back.jpg', await photograph(), {}), original = await add('groom.jpg', await photograph())
+    const copy = await save(`/api/media/${doc.id}/duplicate`, 'POST', {}, 'editor')
+    expect([copy.errors, copy.doc?.width]).toEqual([undefined, 900])
+    const made = await add('groom wide.jpg', await photograph(1400, 1000), { alt: 'A groom', provenance: 'ai-extended', sourceOriginal: original.id, aiTool: 'A tool', aiNote: 'Wider' })
+    await save(`/api/media/${made.id}`, 'PATCH', { approved: true }, 'owner')
+    const second = await save(`/api/media/${made.id}/duplicate`, 'POST', {}, 'editor')
+    expect([second.errors, second.doc?.approved, second.doc?.readyToPublish]).toEqual([undefined, false, false])
+    await remove(copy.doc?.id, second.doc?.id, made.id, original.id, doc.id)
+  })
+  it('a stranger cannot make the site work, and a store that is busy changes nothing', async () => {
+    const doc = await add('guarded.jpg', await photograph()), how = edits({ width: 50 }, [900, 1100]), files = kept()
+    store.busy.get = /./
+    expect((await call(`/api/media/${doc.id}?${how}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: '{}' })).status).toBe(403)
+    const r = await save(`/api/media/${doc.id}?${how}`, 'PATCH', { alt: 'Another' }, 'editor')
+    expect([r.status, r.errors?.[0].message, kept()]).toEqual([503, expect.stringMatching(/^Nothing was saved, because the file store did not give out the file\./), files])
+    delete store.busy.get
+    await remove(doc.id)
+  })
+})
+
 describe('a film sent straight to storage', () => {
   it('is kept as it came, and can be played in pieces', async () => {
     const film = readFileSync(new URL('../film.mp4', import.meta.url))
@@ -119,12 +273,29 @@ describe('a film sent straight to storage', () => {
     await call(`/api/media/${r.body.doc!.id}`, { method: 'DELETE', headers: editor })
     expect(kept()).toEqual([])
   })
+  it('gives what is said in it to whoever may see it, and takes no captions that a browser could not show', async () => {
+    const still = (await upload('media', 'talk still.jpg', 'image/jpeg', await photograph(), ready, editor)).body.doc!
+    const doc = (await upload('media', 'talk.mp4', 'video/mp4', readFileSync(new URL('../film.mp4', import.meta.url)), { ...ready, alt: 'A talk', poster: still.id }, editor)).body.doc!
+    const write = async (data: object) => { const r = await call(`/api/media/${doc.id}`, { method: 'PATCH', headers: { 'content-type': 'application/json', ...editor }, body: JSON.stringify(data) }); return `${r.status} ${await r.text()}` }
+    const read = async (id: number | string = doc.id, headers = {}) => { const r = await call(`/api/media/captions/${id}?of=1`, { headers }); return [r.status, r.headers.get('cache-control'), await r.text()] }
+    const none = [404, 'private, no-store', '']
+    expect(await read()).toEqual(none)
+    expect(await write({ captions: '1\n00:00:01,000 --> 0:4\nThe wax is cut.' })).toMatch(/^400 .*Line 2 of the captions should have two times/)
+    expect(await write({ captions: '1\r\n00:00:00,100 --> 00:00:00,900\r\nThe wax is cut.\r\n' })).toMatch(/^200 /)
+    const words = 'WEBVTT\n\n1\n00:00:00.100 --> 00:00:00.900\nThe wax is cut.\n'
+    expect(await read()).toEqual([200, 'public, max-age=14400', words])
+    expect((await call(`/api/media/captions/${doc.id}`)).headers.get('content-type')).toBe('text/vtt; charset=utf-8')
+    // Off the site is off the site, for the words as for the film. Staff still read them, and nobody keeps them.
+    expect(await write({ withheld: true })).toMatch(/^200 /)
+    expect([await read(), await read(doc.id, editor)]).toEqual([none, [200, 'private, no-store', words]])
+    for (const id of [still.id, 'x', '0', '99999999999', '1 or 1']) expect(await read(id, editor), String(id)).toEqual(none)
+    await remove('media', doc, still)
+  })
 })
 
 describe('a second file with the same name', () => {
   const film = readFileSync(new URL('../film.mp4', import.meta.url))
   const open = async (c: string, name: string) => (await call(`/api/${c}/file/${encodeURIComponent(name)}`, { headers: editor })).status
-  const remove = async (c: string, ...docs: ({ id: number } | undefined)[]) => { for (const d of docs) if (d) await call(`/api/${c}/${d.id}`, { method: 'DELETE', headers: editor }) }
 
   it('takes the place of a film, and plays', async () => {
     const first = (await upload('media', 'loop.mp4', 'video/mp4', film, { ...ready, alt: 'A film' }, editor)).body.doc!
@@ -133,6 +304,17 @@ describe('a second file with the same name', () => {
     expect(await open('media', again.doc!.filename)).toBe(200)
     expect(kept()).toEqual([`<key>/${again.doc!.filename}`])
     await remove('media', first)
+    expect(kept()).toEqual([])
+  })
+  it('can be a photograph of its own, or take the place of another', async () => {
+    const add = async (tone: number) => (await upload('media', 'IMG 0001.jpg', 'image/jpeg', await photograph(300, 400, tone), ready, editor)).body
+    const one = await add(10), two = await add(240), three = await add(120)
+    expect([one.errors, two.errors, three.errors]).toEqual([undefined, undefined, undefined])
+    const again = (await upload('media', 'IMG 0001.png', 'image/png', await sharp(await photograph(300, 400, 60)).png().toBuffer(), {}, editor, three.doc!.id)).body
+    expect(again.errors).toBeUndefined()
+    expect([one, two, again].map((d) => d.doc!.filename)).toEqual(['IMG 0001.webp', 'IMG 0001-1.webp', 'IMG 0001-3.webp'])
+    expect([await open('media', one.doc!.filename), await open('media', two.doc!.filename), await open('media', again.doc!.filename)]).toEqual([200, 200, 200])
+    await remove('media', one.doc, two.doc, three.doc)
     expect(kept()).toEqual([])
   })
   it('can be a paper of its own, as well hidden as the first', async () => {
@@ -161,6 +343,218 @@ describe('a paper sent straight to storage', () => {
     const r = await upload('documents', 'consent2.png', 'image/png', await sharp(await photograph()).png().toBuffer(), { title: 'Consent', kind: 'Consent' }, contributor)
     expect(r.body.errors![0].message).toMatch(/Contributors can add certificates/)
     expect(kept()).toEqual([])
+  })
+})
+
+describe('while storage is busy', () => {
+  const remove = (c: string, id: number) => call(`/api/${c}/${id}`, { method: 'DELETE', headers: owner })
+  const night = async (days = 0) => (await import('@/lib/housekeeping')).keepHouse(payload, new Date(Date.now() + days * 864e5))
+  const left = async () => (await payload.db.find<{ path: string; library: string; tries: number }>({ collection: 'leftovers', pagination: false, sort: 'path' })).docs.map((d) => `${d.library} ${d.path.replace(/^([0-9a-f]{8}-[0-9a-f-]{27}\/)+/, '')} ${d.tries}`).sort()
+  const paper = async () => (await upload('documents', 'consent.png', 'image/png', await sharp(await photograph()).png().toBuffer(), { title: 'Consent', kind: 'Consent' }, editor)).body.doc!
+  const seen = async (name: string) => (await call(`/api/media/file/${encodeURIComponent(name)}`)).status
+  beforeEach(async () => { await payload.db.deleteMany({ collection: 'leftovers', where: {} }) })
+
+  it('a deleted paper or photograph is remembered, shown to the owner, and tried again every night until it is gone', async () => {
+    const doc = (await upload('media', 'ring six.jpg', 'image/jpeg', await photograph(), ready, editor)).body.doc!, consent = await paper(), files = kept()
+    store.busy.delete = /./
+    expect([(await remove('media', doc.id)).status, (await remove('documents', consent.id)).status]).toEqual([200, 200])
+    expect(kept()).toEqual(files)
+    const names = [doc.filename, doc.sizes!.thumb.filename, doc.sizes!.blur.filename].map((n) => `media ${n}`).concat('documents consent.png').sort()
+    expect(await left()).toEqual(names.map((n) => `${n} 1`))
+    // It is the owner's to see, and nobody writes in it.
+    const list = (await (await call('/api/leftovers', { headers: owner })).json()) as { totalDocs: number }
+    expect([list.totalDocs, (await call('/api/leftovers', { headers: editor })).status, (await call('/api/leftovers')).status, (await post('/api/leftovers', { path: 'x' }, owner)).status]).toEqual([4, 403, 403, 403])
+    const first = async (role: string) => renderToStaticMarkup(await Dashboard({ payload, user: { role } }))
+    expect(await first('owner')).toMatch(/Files that could not be deleted <b>4<\/b>.*1 paper.*3 files of photographs and film/)
+    expect(await first('editor')).not.toContain('could not be deleted')
+    expect((await night()).filesLeft).toBe(4)
+    expect(await left()).toEqual(names.map((n) => `${n} 2`))
+    delete store.busy.delete
+    expect((await night()).filesLeft).toBe(0)
+    expect([kept(), await left()]).toEqual([[], []])
+    expect(await first('owner')).not.toContain('could not be deleted')
+  })
+  it('several deleted at once from the list are remembered as well', async () => {
+    const two = []
+    for (const n of ['ring sixteen.jpg', 'ring seventeen.jpg']) two.push((await upload('media', n, 'image/jpeg', await photograph(), ready, editor)).body.doc!.id)
+    // As the list in the admin asks for it, and as somebody could who wants only one box of each in the answer.
+    for (const [id, only] of [[two[0], ''], [two[1], '&select[alt]=true']] as const) {
+      const gone = await call(`/api/media?limit=0&where[and][0][id][in][0]=${id}${only}`, { method: 'DELETE', headers: owner })
+      expect([gone.status, ((await gone.json()) as { docs: unknown[] }).docs.length]).toEqual([200, 1])
+    }
+    expect([kept(), await left()]).toEqual([[], []])
+  })
+  it('an exchanged photograph is exchanged, and what is left of the old one is remembered', async () => {
+    const doc = (await upload('media', 'ring seven.jpg', 'image/jpeg', await photograph(), ready, editor)).body.doc!
+    store.busy.delete = /seven-24x/
+    const now = await upload('media', 'ring eight.jpg', 'image/jpeg', await photograph(600, 700, 200), {}, editor, doc.id)
+    expect([now.status, now.body.doc?.filename, await seen('ring eight.webp')]).toEqual([200, 'ring eight.webp', 200])
+    expect([kept().filter((k) => k.includes('seven')), await left()]).toEqual([['<key>/ring seven-24x29.webp'], ['media ring seven-24x29.webp 1']])
+    delete store.busy.delete
+    await night()
+    expect(kept().filter((k) => !k.startsWith('<key>/ring eight'))).toEqual([])
+    await remove('media', doc.id)
+    expect(kept()).toEqual([])
+  })
+  it('an upload that is refused half way leaves the old photograph in its place and nothing of the new one, and says why', async () => {
+    const doc = (await upload('media', 'ring nine.jpg', 'image/jpeg', await photograph(), ready, editor)).body.doc!, before = kept()
+    store.busy.put = /-24x/
+    const again = await upload('media', 'ring ten.jpg', 'image/jpeg', await photograph(600, 700, 200), {}, editor, doc.id), fresh = await upload('media', 'ring eleven.jpg', 'image/jpeg', await photograph(), ready, editor)
+    for (const r of [again, fresh]) expect([r.status, r.body.errors?.[0].message]).toEqual([503, 'Nothing was saved, because the file store did not take the file. Please try again in a few minutes.'])
+    expect([await seen('ring nine.webp'), kept()]).toEqual([200, before])
+    // The three files of a photograph travel at the same time. One that arrives after the refusal is found a day later.
+    const late = (await payload.db.find<{ path: string }>({ collection: 'leftovers', where: { path: { like: 'ring ten.webp' } } })).docs[0].path
+    store.files.set(late, store.files.values().next().value!)
+    await night(2)
+    expect([kept(), await left()]).toEqual([before, []])
+    await remove('media', doc.id)
+  })
+  it('a file that a browser sent, and for which no form ever came, is gone after a day', async () => {
+    store.busy.get = /./
+    const type = 'application/pdf', issued = await (await post(`${route.documents}?issue-client-upload=1`, { collectionSlug: 'documents', filename: 'Consent of a client.pdf', mimeType: type }, editor)).json()
+    store.files.set(issued.pathname, { data: Buffer.from('%PDF-1.4'), type, at: new Date().toISOString() })
+    expect([(await night()).filesLeft, kept()]).toEqual([0, ['<key>/Consent of a client.pdf']])
+    await night(2)
+    expect([kept(), await left()]).toEqual([[], []])
+  })
+  it('a file that has found its entry is on no list', async () => {
+    const all = [['media', 'ring eighteen.jpg', 'image/jpeg', await photograph()], ['media', 'ring nineteen.webp', 'image/webp', await sharp(await photograph()).webp().toBuffer()], ['media', 'walk.mp4', 'video/mp4', readFileSync('tests/film.mp4')], ['documents', 'consent3.png', 'image/png', await sharp(await photograph()).png().toBuffer()]] as const
+    for (const [c, name, type, data] of all) {
+      const { doc } = (await upload(c, name, type, data, c === 'media' ? ready : { kind: 'Consent' }, editor)).body
+      expect(await left(), name).toEqual([])
+      await remove(c, doc!.id)
+    }
+    expect([kept(), await left()]).toEqual([[], []])
+  })
+  it('nothing is taken out of storage before the change itself is stored', async () => {
+    const doc = (await upload('media', 'ring twelve.jpg', 'image/jpeg', await photograph(), ready, editor)).body.doc!, before = kept()
+    later.work = []
+    try {
+      expect((await upload('media', 'ring thirteen.jpg', 'image/jpeg', await photograph(600, 700, 200), {}, editor, doc.id)).status).toBe(200)
+      expect(kept()).toEqual(expect.arrayContaining(before))
+      expect((await left()).length).toBeGreaterThanOrEqual(3)
+      for (const work of later.work) await work()
+    } finally { later.work = null }
+    expect([kept().filter((k) => !k.startsWith('<key>/ring thirteen')), await left()]).toEqual([[], []])
+    await remove('media', doc.id)
+  })
+  it('a file that an entry uses is never taken away, whatever is written in that list', async () => {
+    const doc = (await upload('media', 'ring fourteen.jpg', 'image/jpeg', await photograph(), ready, editor)).body.doc!
+    for (const path of store.files.keys()) await payload.db.create({ collection: 'leftovers', data: { path, library: 'media', tries: 1 } })
+    await night()
+    expect([await seen(doc.filename), await left()]).toEqual([200, []])
+    await remove('media', doc.id)
+    expect(kept()).toEqual([])
+  })
+})
+
+describe('a file that does not arrive', () => {
+  /** The form as the admin sends it, after the browser has tried to send the file itself to storage. */
+  const saveWith = async (collection: keyof typeof route, name: string, type: string, data: Buffer, fields: object, who = editor) => {
+    const sent: number[] = [], file = new File([new Uint8Array(data)], name, { type })
+    let filename = name
+    // The storage plugin's own part in the browser, step by step.
+    const plugin: Send = async ({ file, updateFilename }) => {
+      const p = await permission(collection, file.name, file.type, who)
+      if (!p.token) throw new Error('Vercel Blob: Failed to retrieve the client token')
+      updateFilename(p.filename!); sent.push(file.size)
+      await put(p.pathname!, file, { access: 'public', token: p.token, contentType: file.type })
+      return p.clientUploadContext
+    }
+    const context = await sending(collection === 'media' ? 'media' : 'papers', plugin, async () => ++asked > 1)({ file, updateFilename: (n) => { filename = n } })
+    const form = new FormData()
+    form.append('file', JSON.stringify({ clientUploadContext: context, collectionSlug: collection, filename, mimeType: type, size: file.size }))
+    form.append('_payload', JSON.stringify(fields))
+    const r = await call(`/api/${collection}`, { method: 'POST', headers: who, body: form })
+    return [r.status, ((await r.json()) as { errors?: { message: string }[] }).errors?.[0].message, sent]
+  }
+  // Without a connection it waits: the first question whether the site can be reached is answered with no.
+  let asked = 0
+  const count = async () => (await payload.count({ collection: 'media' })).totalDocs
+  const again = 'If yours is one of these, please try again in a few minutes.'
+  const picture = `Nothing was saved, because the file did not arrive. Photographs can be JPEG, PNG, WebP, AVIF or TIFF files, and film MP4, MOV or WebM. ${again}`
+
+  // With 413 the form for several files says that it was saved.
+  it('because it is too large, is refused before it has travelled, with its size', async () => {
+    const before = await count(), heavy = async (mb: number) => Buffer.concat([await photograph(), Buffer.alloc(mb * MB)])
+    expect(await saveWith('media', 'heavy.jpg', 'image/jpeg', await heavy(61), ready)).toEqual([400, 'This photograph has 62 MB. The largest that can be uploaded has 60 MB.', [1]])
+    expect(await saveWith('documents', 'heavy.pdf', 'application/pdf', await heavy(16), { kind: 'Consent' })).toEqual([400, 'This paper has 17 MB. The largest that can be uploaded has 15 MB.', [1]])
+    expect([await count(), kept()]).toEqual([before, []])
+  })
+  it('because storage is busy or the kind of file is not used, is never counted as saved, and the reason is said in plain words', async () => {
+    const before = await count()
+    store.busy.put = /lost/
+    expect(await saveWith('media', 'lost.jpg', 'image/jpeg', await photograph(), ready)).toEqual([400, picture, [expect.any(Number)]])
+    expect(await saveWith('documents', 'lost.pdf', 'application/pdf', Buffer.from('%PDF-1.4'), { kind: 'Consent' })).toEqual([400, `Nothing was saved, because the file did not arrive. Papers can be PDF, JPEG or PNG files. ${again}`, [8]])
+    expect(await saveWith('media', 'IMG 2032.heic', 'image/heic', await photograph(), ready)).toEqual([400, picture, []])
+    // It has arrived, but storage does not give it back for the smaller sizes to be made.
+    store.busy.get = /stuck/
+    expect((await saveWith('media', 'stuck.jpg', 'image/jpeg', await photograph(), ready)).slice(0, 2)).toEqual([400, picture])
+    expect(await saveWith('media', 'late.jpg', 'image/jpeg', await photograph(), ready, {} as typeof editor)).toEqual([401, 'Nothing was saved, because you are no longer signed in. Please sign in, then upload the file again.', []])
+    expect(asked).toBe(5)
+    expect(await count()).toBe(before)
+  })
+})
+
+describe('the picture a page is shared with', () => {
+  const film = () => readFileSync(new URL('../film.mp4', import.meta.url))
+  it('is the copy of 1200 points that the site makes anyway, and of a film its poster frame', async () => {
+    const { pageMeta } = await import('@/lib/meta')
+    const shared = async (image: unknown, own?: { url: string; alt: string }) => {
+      const { openGraph, twitter } = await pageMeta('/x', { title: 'X', image: own }, { image })
+      expect(twitter!.images).toEqual(openGraph!.images)
+      return (openGraph!.images as { url: string; alt: string }[]).map((i) => [i.url, i.alt])[0]
+    }
+    const copy = (name: string) => `http://localhost/_next/image?url=${encodeURIComponent(`/api/media/file/${encodeURIComponent(name)}`)}&w=1200&q=75`
+    const still = (await upload('media', 'still (1).jpg', 'image/jpeg', await photograph(), ready, editor)).body.doc!, moving = (await upload('media', 'still.mp4', 'video/mp4', film(), { ...ready, alt: 'A film', poster: still.id }, editor)).body.doc!
+    const [photo, played] = await Promise.all([still, moving].map((d) => payload.findByID({ collection: 'media', id: d.id, depth: 1 })))
+    expect(await shared(null, { url: photo.url!, alt: 'On the page' })).toEqual([copy('still (1).webp'), 'On the page'])
+    expect(await shared(photo, { url: '/another.webp', alt: 'On the page' })).toEqual([copy('still (1).webp'), 'A ring'])
+    expect(await shared(played)).toEqual([copy('still (1).webp'), 'A ring'])
+    expect(await shared({ ...played, poster: null })).toEqual(['/share.png', 'Kirthi Diamond Jewellery'])
+    await remove('media', moving, still)
+  })
+  it('is otherwise the card of the house, drawn over what the owner chose, and light enough for a message', async () => {
+    const { GET } = await import('@/app/(frontend)/share.png/route')
+    const choose = async (image: number | null) => (await post('/api/globals/site-settings', { defaultImage: image }, owner)).status
+    const card = async (image: number | null) => {
+      expect(await choose(image)).toBe(200)
+      const r = await GET(), b = Buffer.from(await r.arrayBuffer()), { width, height } = await sharp(b).metadata()
+      // How light a small square is, not one point of it: the photograph has grain.
+      const at = async (left: number) => (await sharp(b).extract({ left, top: 295, width: 40, height: 40 }).stats()).channels.slice(0, 3).map((c) => Math.round(c.mean))
+      return { is: [r.status, r.headers.get('content-type'), width, height], middle: await at(580), edge: await at(1160), kb: b.length / 1024 }
+    }
+    const plain = await card(null)
+    expect(plain.is).toEqual([200, 'image/png', 1200, 630])
+    // Wide, light on the left and dark on the right, with the grain of a real photograph. Its middle was set to the left.
+    const grain = await sharp({ create: { width: 2800, height: 700, channels: 3, noise: { type: 'gaussian', mean: 128, sigma: 24 }, background: '#000' } }).png().toBuffer()
+    const wide = await sharp(grain).composite([{ input: await sharp({ create: { width: 1400, height: 700, channels: 3, background: '#111' } }).png().toBuffer(), left: 1400, top: 0 }]).jpeg().toBuffer()
+    const still = (await upload('media', 'default.jpg', 'image/jpeg', wide, ready, editor)).body.doc!, moving = (await upload('media', 'default.mp4', 'video/mp4', film(), { ...ready, alt: 'A film', poster: still.id }, editor)).body.doc!
+    expect((await call(`/api/media/${still.id}?uploadEdits[focalPoint][x]=0&uploadEdits[focalPoint][y]=50`, { method: 'PATCH', headers: { ...editor, 'content-type': 'application/json' }, body: '{}' })).status).toBe(200)
+    const over = await card(still.id)
+    expect(over.is).toEqual([200, 'image/jpeg', 1200, 630])
+    for (const at of ['middle', 'edge'] as const) expect(Math.min(...over[at]), at).toBeGreaterThan(Math.max(...plain[at]) + 20)
+    expect(over.kb).toBeLessThan(600)
+    expect(await choose(moving.id)).toBe(400)
+    // While storage does not answer there is a card, only without the photograph.
+    store.busy.get = /default/
+    expect((await card(still.id)).is).toEqual([200, 'image/png', 1200, 630])
+    delete store.busy.get
+    await card(null)
+    await remove('media', moving, still)
+  })
+})
+
+describe('a photograph on a page, with one connection to the database', () => {
+  it('cannot lose its details or be deleted, and the reason is said at once', async () => {
+    const doc = (await upload('media', 'ring fifteen.jpg', 'image/jpeg', await photograph(), ready, editor)).body.doc!
+    const piece = await post('/api/pieces', { name: 'Ring fifteen', images: [{ image: doc.id }], _status: 'published' }, editor)
+    expect(piece.status).toBe(201)
+    const says = async (init: RequestInit) => { const from = Date.now(), r = await call(`/api/media/${doc.id}`, init); return [r.status, ((await r.json()) as { errors?: { message: string }[] }).errors?.[0].message, Date.now() - from < 8000] }
+    expect(await says({ method: 'PATCH', headers: { 'content-type': 'application/json', ...editor }, body: JSON.stringify({ alt: '' }) })).toEqual([400, expect.stringMatching(/shown on the site \(Ring fifteen\)/), true])
+    expect(await says({ method: 'DELETE', headers: editor })).toEqual([400, expect.stringMatching(/in use and cannot be deleted.*Ring fifteen/), true])
+    await call(`/api/pieces/${((await piece.json()) as { doc: { id: number } }).doc.id}`, { method: 'DELETE', headers: editor })
+    expect((await call(`/api/media/${doc.id}`, { method: 'DELETE', headers: editor })).status).toBe(200)
   })
 })
 

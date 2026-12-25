@@ -5,7 +5,7 @@ import { headingOf } from './heading'
 export type Usage = { area: string; id: number | string; title: string; published: boolean }
 type Id = number | string
 
-const LISTS = ['media', 'documents', 'audit-log', 'problems', 'enquiries', 'redirects', 'users', 'payload-preferences', 'payload-migrations', 'payload-locked-documents', 'payload-jobs', 'payload-kv']
+const LISTS = ['media', 'documents', 'leftovers', 'audit-log', 'problems', 'enquiries', 'redirects', 'users', 'payload-preferences', 'payload-migrations', 'payload-locked-documents', 'payload-jobs', 'payload-kv']
 
 /** One line for each entry, under the name it has now. */
 function together(all: Usage[]): Usage[] {
@@ -18,6 +18,10 @@ function together(all: Usage[]): Usage[] {
  * For each of these files, every entry and settings page that refers to it. The site is small, so each is simply read and
  * searched. An entry in the trash still needs its pictures and papers, so that it can be brought back whole; another
  * author can be chosen for it then.
+ *
+ * A rule that asks while something is being saved hands over its request: the database may have no second connection to
+ * give, and what was changed a moment ago is seen only on the first. The price is that each table read stays locked until
+ * the save is over: with the sections of a page in one column about six hundred, of the 6,400 a usual server has room for.
  */
 async function referring(payload: Payload, library: Library, ids: Id[], req?: PayloadRequest): Promise<Map<string, Usage[]>> {
   const trash = library === 'media' || library === 'documents'
@@ -43,10 +47,10 @@ async function referring(payload: Payload, library: Library, ids: Id[], req?: Pa
 }
 
 /** What rests on an item in the library itself: a film whose poster frame it is, a picture that was made from it, and what rests on those. */
-export async function restingOn(payload: Payload, id: Id) {
+export async function restingOn(payload: Payload, id: Id, req?: PayloadRequest) {
   const all = new Map<string, { id: number; filename: string; as: 'poster' | 'original' }>()
   for (let ask: Id[] = [id]; ask.length; ) {
-    const { docs } = await payload.find({ collection: 'media', where: { or: [{ poster: { in: ask } }, { sourceOriginal: { in: ask } }] }, limit: 0, pagination: false, depth: 0, overrideAccess: true })
+    const { docs } = await payload.find({ collection: 'media', where: { or: [{ poster: { in: ask } }, { sourceOriginal: { in: ask } }] }, limit: 0, pagination: false, depth: 0, overrideAccess: true, req })
     const fresh = docs.filter((d) => !all.has(String(d.id)) && String(d.id) !== String(id))
     for (const d of fresh) all.set(String(d.id), { id: d.id, filename: d.filename ?? String(d.id), as: ask.some((a) => String(a) === String(d.poster)) ? 'poster' : 'original' })
     ask = fresh.map((d) => d.id)
@@ -55,13 +59,13 @@ export async function restingOn(payload: Payload, id: Id) {
 }
 
 /** For each of these items, every entry and settings page that shows it, or shows a film or picture that rests on it. The entries are read once, however many items are asked about. */
-export async function mediaUsages(payload: Payload, ids: Id[]): Promise<Map<string, Usage[]>> {
+export async function mediaUsages(payload: Payload, ids: Id[], req?: PayloadRequest): Promise<Map<string, Usage[]>> {
   const families = new Map<string, Id[]>()
-  for (const id of ids) families.set(String(id), [id, ...(await restingOn(payload, id)).map((r) => r.id)])
-  const used = await referring(payload, 'media', [...families.values()].flat())
+  for (const id of ids) families.set(String(id), [id, ...(await restingOn(payload, id, req)).map((r) => r.id)])
+  const used = await referring(payload, 'media', [...families.values()].flat(), req)
   return new Map([...families].map(([id, all]) => [id, together(all.flatMap((i) => used.get(String(i)) ?? []))]))
 }
-export const mediaUsage = async (payload: Payload, id: Id) => (await mediaUsages(payload, [id])).get(String(id)) ?? []
-export const paperUsage = async (payload: Payload, id: Id) => (await referring(payload, 'documents', [id])).get(String(id)) ?? []
+export const mediaUsage = async (payload: Payload, id: Id, req?: PayloadRequest) => (await mediaUsages(payload, [id], req)).get(String(id)) ?? []
+export const paperUsage = async (payload: Payload, id: Id, req?: PayloadRequest) => (await referring(payload, 'documents', [id], req)).get(String(id)) ?? []
 /** The entries and settings pages that need an author, or show a testimonial. */
 export const usageOf = async (payload: Payload, library: 'authors' | 'testimonials', id: Id, req?: PayloadRequest) => (await referring(payload, library, [id], req)).get(String(id)) ?? []

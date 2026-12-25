@@ -245,12 +245,14 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       if (!/<meta name="twitter:image"/.test(p.html)) fail(`${p.path} has no twitter:image`)
       if (!p.noindex && !/max-image-preview:large/.test(p.html)) fail(`${p.path} does not allow large image previews in search results`)
     }
-    // Every page's own picture is opened once. The one of the home page is looked at more closely below.
+    // A message shows the picture of a page only when it is light enough: WhatsApp takes 600 KB, and asks for no modern format.
     const pictures = new Map([...pages.values()].filter((p) => p.status === 200 && p.ogImage).map((p) => [p.ogImage, p.path]))
-    for (const [picture, path] of pictures) {
-      const r = await fetch(picture.replace(site, base)).catch(() => null)
-      await r?.body?.cancel()
-      if (!r?.ok || !(r.headers.get('content-type') ?? '').startsWith('image/')) fail(`The sharing image of ${path} does not load (${r?.status ?? 'no answer'})`)
+    for (const [src, path] of pictures) {
+      const r = await fetch(src.replace(site, base), { headers: { accept: '*/*' } }).catch(() => null)
+      if (!r?.ok) { await r?.body?.cancel(); fail(`The sharing image of ${path} does not load (${r?.status ?? 'no answer'})`); continue }
+      const kb = (await r.arrayBuffer()).byteLength / 1024, kind = r.headers.get('content-type') ?? ''
+      if (!/^image\/(jpeg|png)$/.test(kind)) fail(`${path} is shared with a picture that is not a JPEG or PNG (${kind || 'no kind named'})`)
+      if (kb > 600) fail(`${path} is shared with a picture of ${Math.round(kb)} KB, and WhatsApp takes 600`)
     }
     note(`${pictures.size} sharing image${pictures.size === 1 ? '' : 's'} opened, for ${pages.size} pages.`)
     const img = pages.get('/')?.ogImage
@@ -258,7 +260,7 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       const r = await fetch(img.replace(site, base)); const buf = Buffer.from(await r.arrayBuffer())
       if (!r.ok || !(r.headers.get('content-type') ?? '').startsWith('image/')) fail('The sharing image does not load')
       else {
-        // Drawn by the site it is exactly 1200×630. A photograph the owner chose may be larger, in nearly the same shape.
+        // Drawn by the site it is exactly 1200×630. A photograph the owner chose is as wide, in nearly the same shape.
         const { width = 0, height = 1 } = await sharp(buf).metadata()
         if (img.endsWith('/share.png') ? width !== 1200 || height !== 630 : width < 1200 || Math.abs(width / height - 1200 / 630) > 0.1) fail(`The sharing image is ${width}×${height}, not 1200×630`)
         else note(`Sharing image: ${width}×${height}, ${(buf.length / 1024).toFixed(0)} KB${img.endsWith('/share.png') ? ', composed from the logo and name' : ''}.`)

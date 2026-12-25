@@ -1,11 +1,14 @@
-import type { CollectionBeforeChangeHook, CollectionConfig } from 'payload'
+import type { CollectionAfterChangeHook, CollectionBeforeChangeHook, CollectionConfig } from 'payload'
 import { APIError } from 'payload'
-import { editorField, fileOrStaff, isEditorOrOwner, isStaff, ownerField, papersFor, roleOf, staffField } from '@/access'
+import { editorField, fileOrStaff, isEditorOrOwner, isStaff, nobody, ownerField, papersFor, roleOf, staffField } from '@/access'
 import { wordProblems } from '@/hooks/publishRules'
-import { detailProblems, provenanceProblems } from '@/lib/mediaRules'
+import { captions, captionsDoor } from '@/lib/captions'
+import { copyHere, edges, LONGEST } from '@/lib/edits'
+import { MEDIA_TYPES, PAPER_TYPES } from '@/lib/fileKinds'
+import { detailProblems, mayBeShown, standing } from '@/lib/mediaRules'
 import { mediaUsage, paperUsage, restingOn, type Usage } from '@/lib/mediaUsage'
-import { forgetDeleted, forgetHidden } from '@/lib/pictures'
-import { folder, forgetUpload, keepOnlyOurs, MEDIA_TYPES, PAPER_TYPES, uploadRules } from '@/lib/storage'
+import { forgetCopies, forgetDeleted, forgetHidden } from '@/lib/pictures'
+import { fileDoor, folder, forgetUpload, keepOnlyOurs, sayPlainly, uploadRules } from '@/lib/storage'
 
 const isAi = (_: unknown, s: { provenance?: string }) => s?.provenance === 'ai-extended'
 const isOriginal = (_: unknown, s: { provenance?: string }) => s?.provenance === 'original'
@@ -21,7 +24,7 @@ const approval: CollectionBeforeChangeHook = async ({ data, originalDoc: before,
   const now = { ...(before ?? {}), ...data }
   const newFile = operation === 'update' && (Boolean(req.file) || ['filename', 'filesize', 'width', 'height'].some((k) => (now[k] ?? null) !== (before?.[k] ?? null)))
   if (newFile && before?.id) {
-    const from = (await restingOn(req.payload, before.id)).filter((r) => r.as === 'original')
+    const from = (await restingOn(req.payload, before.id, req)).filter((r) => r.as === 'original')
     if (from.length) throw new APIError(`This is the original of “${from[0].filename}”, so its file stays as it is. Upload the new photograph as an item of its own.`, 400, undefined, true)
   }
   if (now.provenance !== 'ai-extended') return { ...data, approved: false, approvedBy: null, approvedOn: null }
@@ -32,6 +35,16 @@ const approval: CollectionBeforeChangeHook = async ({ data, originalDoc: before,
   return { ...data, approved: stands, approvedBy: stands ? before?.approvedBy : null, approvedOn: stands ? before?.approvedOn : null }
 }
 
+/** What was made from an original leaves the site with it, and comes back with it. Nothing else about it changes, so it is not saved as if somebody had done so. */
+const passOn: CollectionAfterChangeHook = async ({ doc, operation, req }) => {
+  if (operation !== 'update') return doc
+  const made = (await req.payload.find({ collection: 'media', where: { sourceOriginal: { equals: doc.id } }, limit: 0, pagination: false, depth: 0, req, overrideAccess: true })).docs
+  const changed = made.map((m) => ({ m, now: standing(m, doc) })).filter(({ m, now }) => m.readyToPublish !== now.readyToPublish || (m.originalExpires ?? null) !== now.originalExpires)
+  for (const { m, now } of changed) await req.payload.db.updateOne({ collection: 'media', id: m.id, data: now, req })
+  await forgetCopies(req.payload, changed.filter(({ m, now }) => mayBeShown(m) && !mayBeShown({ ...m, ...now })).map(({ m }) => m))
+  return doc
+}
+
 export const Media: CollectionConfig = {
   slug: 'media',
   labels: { singular: 'Image or film', plural: 'Media library' },
@@ -40,9 +53,10 @@ export const Media: CollectionConfig = {
     description: 'Real photographs and film of Kirthi’s work, people and premises. An item can appear on the site once it has alt text and complete provenance.',
   },
   access: { read: fileOrStaff, create: isStaff, update: isStaff, delete: isEditorOrOwner },
-  // What the house notes down about a picture does not travel with it to the pages that show it.
-  defaultPopulate: { peopleShown: false, consentPaper: false, usageRights: false, approvedBy: false, aiNote: false },
+  // What the house notes down about a picture does not travel with it to the pages that show it, nor do the entries it names.
+  defaultPopulate: { peopleShown: false, consentPaper: false, usageRights: false, approvedBy: false, aiNote: false, sourceOriginal: false, piecesShown: false },
   endpoints: [
+    fileDoor('media'), captionsDoor,
     {
       // Where an item appears, for the media library's usage view.
       path: '/:id/usage', method: 'get',
@@ -59,7 +73,7 @@ export const Media: CollectionConfig = {
     pasteURL: false,
     focalPoint: true,
     adminThumbnail: 'thumb',
-    resizeOptions: { width: 2880, height: 2880, fit: 'inside', withoutEnlargement: true },
+    resizeOptions: LONGEST,
     formatOptions: { format: 'webp', options: { quality: 86 } },
     imageSizes: [
       // Only two small sizes are made at upload. Every width a page needs is made on first request, in AVIF or WebP
@@ -70,35 +84,37 @@ export const Media: CollectionConfig = {
     ],
   },
   hooks: {
-    beforeOperation: [uploadRules('media')],
+    beforeOperation: [copyHere, uploadRules('media'), edges],
     afterOperation: [keepOnlyOurs],
-    afterError: [forgetUpload],
+    afterError: [forgetUpload, sayPlainly('media')],
     beforeChange: [
       approval,
       async ({ data, originalDoc, req, operation, collection }) => {
         const merged = { ...(originalDoc ?? {}), ...data }
         const missing = detailProblems(merged)
-        data.readyToPublish = provenanceProblems(merged).length === 0
-        const words = await wordProblems(req, collection.fields, { alt: merged.alt, title: merged.title, caption: merged.caption, credit: merged.credit })
+        const from = merged.provenance === 'ai-extended' && idOf(merged.sourceOriginal)
+        Object.assign(data, standing(merged, from ? await req.payload.findByID({ collection: 'media', id: from, depth: 0, disableErrors: true, req, overrideAccess: true }) : null))
+        // What nobody can see may keep a word that was banned since: it has to leave the site at once.
+        const words = merged.withheld ? [] : await wordProblems(req, collection.fields, { alt: merged.alt, title: merged.title, caption: merged.caption, credit: merged.credit })
         if (words.length) throw new APIError(words.join(' '), 400, undefined, true)
         const contributor = roleOf(req) === 'contributor'
         if (operation === 'update' && originalDoc && (contributor || (missing.length && !detailProblems(originalDoc).length))) {
-          const used = (await mediaUsage(req.payload, originalDoc.id)).filter((u) => u.published)
+          const used = (await mediaUsage(req.payload, originalDoc.id, req)).filter((u) => u.published)
           if (used.length && contributor) throw new APIError('This is shown on the site. An editor or the owner changes it.', 403, undefined, true)
           if (used.length) throw new APIError(`This is shown on the site (${titles(used)}), so it must stay complete. ${missing.join(' ')}${merged.provenance === 'ai-extended' && !merged.approved ? ' Upload a new version as an item of its own, have it approved, and then exchange it on the page.' : ''}`, 400, { used }, true)
         }
         return data
       },
     ],
-    afterChange: [forgetHidden],
+    afterChange: [forgetHidden, passOn],
     afterDelete: [forgetDeleted],
     beforeDelete: [
       async ({ id, req }) => {
-        const resting = await restingOn(req.payload, id)
+        const resting = await restingOn(req.payload, id, req)
         const made = resting.filter((r) => r.as === 'original'), film = resting.find((r) => r.as === 'poster')
         if (made.length) throw new APIError(`This original has items made from it (${made.map((r) => r.filename).join(', ')}). Delete those first, or keep the original.`, 400, undefined, true)
         if (film) throw new APIError(`This is the poster frame of the film “${film.filename}”. Choose another frame there first.`, 400, undefined, true)
-        const used = await mediaUsage(req.payload, id)
+        const used = await mediaUsage(req.payload, id, req)
         if (used.length) throw new APIError(`This is in use and cannot be deleted. Remove it first from: ${used.slice(0, 8).map((u) => `${u.title} (${u.area})`).join(', ')}${used.length > 8 ? ` and ${used.length - 8} more` : ''}.`, 400, { used }, true)
       },
     ],
@@ -121,9 +137,19 @@ export const Media: CollectionConfig = {
       { name: 'approvedOn', label: 'Approved on', type: 'date', admin: { readOnly: true } },
     ] },
     { name: 'readyToPublish', label: 'Ready to appear on the site', type: 'checkbox', admin: { readOnly: true, position: 'sidebar' } },
-    { name: 'withheld', label: 'Take it off the site', type: 'checkbox', access: { create: editorField, update: editorField }, admin: { position: 'sidebar', description: 'At once and everywhere, whatever pages use it. For example when somebody no longer wants to be shown.' } },
+    { name: 'whyNot', type: 'ui', admin: { position: 'sidebar', components: { Field: '@/components/admin/WhyNot#WhyNot' } } },
+    { name: 'withheld', label: 'Take it off the site', type: 'checkbox', access: { create: editorField, update: editorField }, admin: { position: 'sidebar', description: 'At once and everywhere, whatever pages use it, and with it every picture that was made from it. For example when somebody no longer wants to be shown.' } },
+    { name: 'originalExpires', type: 'date', admin: { hidden: true } },
     { name: 'poster', label: 'Poster frame (film only)', type: 'upload', relationTo: 'media', filterOptions: { mimeType: { contains: 'image/' } }, admin: { description: 'A real frame from the film, with its own alt text and provenance.', condition: (d) => String(d?.mimeType ?? '').startsWith('video/') } },
-    { name: 'captions', label: 'Captions file text (film only)', type: 'textarea', admin: { description: 'Not shown on the site yet.', condition: (d) => String(d?.mimeType ?? '').startsWith('video/') } },
+    {
+      name: 'captions', label: 'Captions (film only)', type: 'textarea',
+      hooks: { beforeValidate: [({ value }) => (value && captions(value).words) || value] },
+      validate: (value: string | null | undefined) => (value && captions(value).problem) || true,
+      admin: {
+        description: 'What is said in the film, for whoever cannot hear it. Choose the file that your film programme or a transcriber saves (.vtt or .srt), or paste its text. It is shown on the film. A film in which somebody speaks needs it.',
+        condition: (d) => String(d?.mimeType ?? '').startsWith('video/'), components: { beforeInput: ['@/components/admin/CaptionsFile#CaptionsFile'] },
+      },
+    },
     { type: 'collapsible', label: 'Details', admin: { initCollapsed: true, description: 'The caption and the credit stand below the picture where a page shows them. Everything else here is for your own records.' }, fields: [
       { name: 'title', type: 'text' }, { name: 'caption', type: 'text' }, { name: 'credit', type: 'text' },
       { type: 'row', fields: [{ name: 'location', type: 'text' }, { name: 'peopleShown', type: 'text', access: { read: staffField } }] },
@@ -142,23 +168,35 @@ export const Documents: CollectionConfig = {
   labels: { singular: 'Document', plural: 'Documents' },
   admin: { useAsTitle: 'filename', group: 'Library', defaultColumns: ['filename', 'title', 'kind', 'createdAt'], description: 'Consent forms and certificate files. No page leads to them, but whoever has the exact address of a file can open it. Contributors see and add certificates only.' },
   access: { read: papersFor, create: isStaff, update: papersFor, delete: isEditorOrOwner },
+  // A second copy of somebody’s consent would only be one more to find when it has to go.
+  disableDuplicate: true,
+  // Nothing on the way to the reader, and no browser on a shared computer, may keep a copy.
+  endpoints: [fileDoor('papers')],
   hooks: {
     beforeOperation: [uploadRules('papers')],
-    afterError: [forgetUpload],
+    afterError: [forgetUpload, sayPlainly('papers')],
     beforeValidate: [({ data, req }) => {
       if (roleOf(req) === 'contributor' && data?.kind !== 'Certificate') throw new APIError('Contributors can add certificates: choose “Certificate” as the kind. Consent forms are added by an editor or the owner.', 403, undefined, true)
       return data
     }],
     beforeDelete: [async ({ id, req }) => {
-      const used = await paperUsage(req.payload, id)
+      const used = await paperUsage(req.payload, id, req)
       if (used.length) throw new APIError(`This paper belongs to ${titles(used)}, so it is kept as long as that is there. Delete that first, or choose another paper in it.`, 400, { used }, true)
     }],
   },
-  upload: {
-    mimeTypes: PAPER_TYPES,
-    staticDir: folder('documents'), pasteURL: false,
-    // Nothing on the way to the reader, and no browser on a shared computer, may keep a copy.
-    modifyResponseHeaders: ({ headers }) => { headers.set('Cache-Control', 'private, no-store'); return headers },
-  },
+  upload: { mimeTypes: PAPER_TYPES, staticDir: folder('documents'), pasteURL: false },
   fields: [{ name: 'title', type: 'text' }, { name: 'kind', type: 'select', options: ['Consent', 'Certificate', 'Other'], admin: { description: 'Say what it is. A consent form stays between the owner and the editors.' } }],
+}
+
+/** Written by the site itself (src/lib/leftovers.ts). The owner sees what storage would not delete; the rest is gone within a day. */
+export const Leftovers: CollectionConfig = {
+  slug: 'leftovers',
+  labels: { singular: 'File to be deleted', plural: 'Files to be deleted' },
+  admin: { useAsTitle: 'path', group: 'Settings', defaultColumns: ['path', 'library', 'tries', 'updatedAt'], description: 'Files that nothing uses any more and that the file store did not delete when it was asked. The site asks again every night. A file leaves this list when it is gone.', hidden: ({ user }) => (user as { role?: string } | null)?.role !== 'owner' },
+  access: { read: ({ req }) => roleOf(req) === 'owner' && { tries: { greater_than: 0 } }, create: nobody, update: nobody, delete: nobody },
+  fields: [
+    { name: 'path', label: 'Address in the file store', type: 'text', required: true, index: true },
+    { name: 'library', label: 'What it was', type: 'select', required: true, options: [{ label: 'A paper', value: 'documents' }, { label: 'A photograph or film', value: 'media' }] },
+    { name: 'tries', label: 'How often it was asked', type: 'number', index: true },
+  ],
 }

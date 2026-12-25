@@ -1,4 +1,4 @@
-import { asMedia } from '@/components/Media'
+import { asMedia, Film } from '@/components/Media'
 import { videoObject, type SiteInfo } from '@/lib/structuredData'
 import type { Page } from '@/payload-types'
 
@@ -20,12 +20,12 @@ const filmOf = (page: Page) => {
 
 /** The one film shown large at the top of a page. Without a film there is nothing. */
 export function MainFilm({ page }: { page?: Page | null }) {
-  const { film, src, poster } = page ? filmOf(page) : {}
+  const { film, src } = page ? filmOf(page) : {}
   if (!page || !src) return null
   return (
     <section className="wrap" style={{ paddingTop: 0 }}>
       {page.mainFilmTitle ? <h2 className="sec">{page.mainFilmTitle}</h2> : null}
-      <span className="media" style={{ ['--ratio' as string]: '16 / 9', marginTop: page.mainFilmTitle ? 12 : 0 }}><video src={src} poster={poster ?? undefined} controls playsInline preload="none" aria-label={page.mainFilmTitle ?? film?.alt ?? page.title} /></span>
+      <div style={{ marginTop: page.mainFilmTitle ? 12 : 0 }}><Film film={film ?? { url: src }} poster={page.mainFilmPoster} name={page.mainFilmTitle || film?.alt || page.title} /></div>
     </section>
   )
 }

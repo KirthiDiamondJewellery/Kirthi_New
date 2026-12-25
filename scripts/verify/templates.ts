@@ -8,7 +8,7 @@ import { check, openChromium, until } from './lib'
 import { filled } from './filled'
 import { viewerByKeys } from './keys'
 import { difference, whole } from './pictures'
-import { reading } from './reading'
+import { namedButGone, reading } from './reading'
 import { lighthouseBudgets, WIDTHS } from './site'
 import { templatesInWebKit } from './webkit'
 
@@ -61,6 +61,7 @@ function compare(name: string, shot: Buffer, fail: (m: string) => void, note: (m
 async function shared(page: Page, path: string, width: number, fail: (m: string) => void) {
   const { cut } = await reading(page)
   if (cut.length) fail(`${path} @${width}: words are cut off: ${cut.slice(0, 3).join('; ')}`)
+  if (width === 390) for (const gone of await namedButGone(new URL(page.url()).origin, await page.content())) fail(`${path} names a picture or a film that is not there: ${gone}`)
   const info = await page.evaluate(() => ({
     h1: document.querySelectorAll('h1').length,
     small: [...document.querySelectorAll('main a, main button, main input:not([type=hidden]):not([type=range]), .dock a, header a')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.height < 44 && !e.closest('p:not(.actions), .richtext, li p') }).map((e) => `${(e.textContent ?? '').trim().slice(0, 24)} (${Math.round(e.getBoundingClientRect().height)}px)`),
@@ -80,7 +81,7 @@ const rich = (...paras: string[]) => ({ root: { type: 'root', format: '', indent
 const words = (html: string) => html.slice(html.indexOf('<main'), html.indexOf('</main>')).replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/&#x27;|&rsquo;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').toLowerCase()
 
 /** Signs in, and gives what a check needs to fill the throwaway database. */
-async function workbench(base: string, admin: { email: string; password: string }) {
+export async function workbench(base: string, admin: { email: string; password: string }) {
   const login = (await (await fetch(base + '/api/users/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(admin) })).json()) as { token?: string }
   const auth = { authorization: `JWT ${login.token}` }
   const post = async (path: string, data: unknown) => (await (await fetch(base + path, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify(data) })).json()) as { doc?: { id: number }; errors?: unknown }
@@ -214,6 +215,12 @@ export async function templateChecks(base: string, admin: { email: string; passw
         if (!img) fail('Product data has no image address'); else { const r = await fetch(img.replace(/^https?:\/\/[^/]+/, base)); if (!r.ok) fail(`The Product image address does not load (${r.status})`); if (/noindex/.test(r.headers.get('x-robots-tag') ?? '')) fail('Product images are marked noindex, so image search cannot keep them') }
         const og = await page.locator('meta[property="og:image"]').getAttribute('content')
         if (!og || og.endsWith('/share.png')) fail('The piece is shared with the generic image instead of its own photograph')
+        else {
+          // Whoever draws the message asks for no modern format, and WhatsApp takes no more than 600 KB.
+          const r = await fetch(og.replace(/^https?:\/\/[^/]+/, base), { headers: { accept: '*/*' } }), bytes = Buffer.from(await r.arrayBuffer()), { format, width } = r.ok ? await sharp(bytes).metadata() : {}
+          if (format !== 'jpeg' || width !== 1200 || bytes.length > 600 * 1024) fail(`The piece is shared with a picture of ${Math.round(bytes.length / 1024)} KB, ${width} wide, ${format} (${r.status})`)
+          else note(`The piece is shared with its photograph as a JPEG of ${Math.round(bytes.length / 1024)} KB, 1200 wide.`)
+        }
       }
       if (/"offers"/.test(f.ld)) fail(`@${width}: a piece sold by enquiry emits an offer`)
 
@@ -671,9 +678,9 @@ export async function storyChecks(base: string, admin: { email: string; password
         for (const src of await settle(page, 60000)) fail(`${path} @${width}: a picture never came: ${src}`) // a slow machine needs a while to make sixty pictures
         const p = await page.evaluate(() => {
           const out: string[] = [], box = (e: Element) => e.getBoundingClientRect(), all = [...document.querySelectorAll<HTMLImageElement>('main img')]
-          const photos = [...document.querySelectorAll<HTMLImageElement>('.photos figure > .media > img')]
+          const photos = [...document.querySelectorAll<HTMLImageElement>('.photos figure > .media img')]
           for (const i of photos) {
-            const { width: w, height: h } = box(i), frame = box(i.parentElement!), ratio = Number(i.getAttribute('width')) / Number(i.getAttribute('height'))
+            const { width: w, height: h } = box(i), frame = box(i.closest('.media')!), ratio = Number(i.getAttribute('width')) / Number(i.getAttribute('height'))
             if (!ratio) out.push('a photograph has no width and height, so the page can shift as it loads')
             else if (Math.abs(w / h / ratio - 1) > 0.02) out.push(`a photograph is cropped or stretched: ${Math.round(w)} by ${Math.round(h)}, though its shape is ${ratio.toFixed(2)}`)
             if (Math.abs(frame.width - w) > 1 || Math.abs(frame.height - h) > 1) out.push(`a photograph of ${Math.round(w)} by ${Math.round(h)} stands in a frame of ${Math.round(frame.width)} by ${Math.round(frame.height)}, so it is cut or leaves an empty strip`)

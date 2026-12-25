@@ -1,5 +1,8 @@
 import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import sharp from 'sharp'
+import { LIMITS, MB } from '../../src/lib/fileKinds'
 import { check, openChromium, until } from './lib'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64')
@@ -114,17 +117,39 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
       if (!String(own.takenOn).startsWith('2026-03-05')) fail(`A day typed as 05/03/2026 was kept as ${own.takenOn}`)
       if (!(own.height > own.width) || own.mimeType !== 'image/webp') fail(`The photograph was kept as ${own.width} × ${own.height}, ${own.mimeType}, and not upright in the format of the site`)
       if (!own.readyToPublish) fail('A photograph with all its details is not ready to appear')
+      // A page shows it through the image service, which refuses an address that is not exactly as it expects.
+      const at = new URL(own.url, base), drawn = await fetch(`${base}/_next/image?url=${encodeURIComponent(at.pathname + at.search)}&w=640&q=75`)
+      if (!drawn.ok) fail(`A photograph from the upload screen cannot be shown on a page: the image service answers ${drawn.status} for ${at.pathname}${at.search}`)
       if (stored) {
         const left = [...stored.keys()].filter((name) => name.includes('IMG'))
         if (!left.length) fail('The photograph did not reach the storage')
         if (left.some((name) => !name.endsWith('.webp'))) fail('The file from the phone, with the place and hour it was taken, is still in the storage: ' + left.join(', '))
         await call('DELETE', `/api/media/${own.id}`)
-        const after = [...stored.keys()].filter((name) => name.includes('IMG'))
-        if (after.length) fail('A deleted photograph is still in the storage: ' + after.join(', '))
+        // Its files go a moment after the answer.
+        const after = () => [...stored.keys()].filter((name) => name.includes('IMG'))
+        if (!(await until(async () => !after().length, 5000, 100))) fail('A deleted photograph is still in the storage: ' + after().join(', '))
         note(`A photograph of ${(photograph.length / 1048576).toFixed(1)} MB went from the upload screen of a phone to a stand-in for the storage. ${left.length} files of the site's own remained, the phone's file did not, and deleting it left nothing.`)
       }
     }
     await page.setViewportSize({ width: 1280, height: 900 })
+
+    // Two photographs at once, one of them too large. It is refused with its reason, and only the other is counted as saved.
+    const two = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-two-')), small = await sharp({ create: { width: 900, height: 1200, channels: 3, background: '#8a6a2c' } }).jpeg().toBuffer()
+    fs.writeFileSync(two + '/heavy-one.jpg', Buffer.concat([small, Buffer.alloc(LIMITS.photograph * MB)])); fs.writeFileSync(two + '/light-one.jpg', small)
+    await page.goto(base + '/admin/collections/media')
+    await page.getByRole('button', { name: /bulk upload/i }).click()
+    await page.locator('dialog input[type="file"]').first().setInputFiles([two + '/heavy-one.jpg', two + '/light-one.jpg'])
+    await page.locator('dialog').getByText('heavy-one').first().waitFor()
+    await page.locator('dialog').getByRole('button', { name: /^(save|upload)/i }).last().click()
+    const heard = new Set<string>()
+    await until(async () => { for (const t of await page.locator('[data-sonner-toast]').allInnerTexts()) heard.add(t.replace(/\s+/g, ' ')); return [...heard].some((t) => /Failed to save|Successfully saved/.test(t)) }, 40000, 150)
+    await page.waitForTimeout(600); for (const t of await page.locator('[data-sonner-toast]').allInnerTexts()) heard.add(t.replace(/\s+/g, ' '))
+    const said = [...heard].join(' | ')
+    if (!/Successfully saved 1 file/.test(said) || !/Failed to save 1 file/.test(said) || !said.includes(`The largest that can be uploaded has ${LIMITS.photograph} MB.`)) fail('Of two photographs one was too large, and the admin says: ' + (said || 'nothing'))
+    const list = await call('GET', '/api/media?where[filename][like]=-one&depth=0'), arrived = (list.body.docs ?? []) as { id: number; filename: string }[]
+    if (arrived.map((m) => m.filename).join() !== 'light-one.webp') fail('Of two photographs at once, one of them too large, the library has: ' + arrived.map((m) => m.filename).join(', '))
+    for (const m of arrived) await call('DELETE', `/api/media/${m.id}`)
+    fs.rmSync(two, { recursive: true, force: true })
 
     // 4. Complete the image, publish, and see the piece live.
     await call('PATCH', `/api/media/${mediaId}`, { alt: 'A ring on a bench', provenance: 'original', source: 'Verification', takenOn: '2026-01-01' })
@@ -216,6 +241,6 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
     note('Driven through the screens: the public form, sign-in, the dashboard, the piece edit screen at desktop and phone width, preview and leaving it.')
     note('Driven through the same API the screens use: upload, blocked publish, publish, usage and delete guard, drafts, version restore, unpublish.')
     note('A bridal story: refused without consent, published with it, and taken off the site with its photograph by the button for a client who no longer agrees, on a phone.')
-    note('Not covered yet: bulk upload, film upload and transcoding, and building an article with inline media.')
+    note('Not covered yet: a film chosen on the upload screen, and building an article with inline media.')
   })
 }

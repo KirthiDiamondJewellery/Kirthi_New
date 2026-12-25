@@ -14,6 +14,13 @@ describe('what of an entry may be drawn', () => {
     expect(out.gallery.map((g) => g.id)).toEqual([4, 6])
     expect(page.hero.id).toBe(1)
   })
+  it('keeps the smaller sizes of a picture that may be shown, for the blurred one stands there until it has loaded', () => {
+    const sizes = { thumb: { filename: 'p1-320x400.webp', mimeType: 'image/webp', url: '/p1-320x400.webp' }, blur: { filename: 'p1-24x30.webp', mimeType: 'image/webp', url: '/p1-24x30.webp' } }
+    const out = shown({ hero: picture(1, { sizes }), film: picture(2, { mimeType: 'video/mp4', poster: picture(3, { sizes }) }), other: picture(4, { sizes, withheld: true }), sizes: '52 to 56' }, { now })
+    expect(out.hero).toMatchObject({ sizes })
+    expect(out.film).toMatchObject({ poster: { sizes } })
+    expect([out.other, out.sizes]).toEqual([null, '52 to 56'])
+  })
   it('leaves out the poster frame of a film that is not finished, and keeps the film', () => {
     const film = picture(7, { mimeType: 'video/mp4', poster: picture(8, { readyToPublish: false }) })
     expect(shown({ film }, { now }).film).toMatchObject({ id: 7, poster: null })

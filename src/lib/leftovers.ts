@@ -1,0 +1,95 @@
+import { BlobError, del } from '@vercel/blob'
+import { APIError, type CollectionAfterChangeHook, type CollectionAfterDeleteHook, type Config, type Payload, type PayloadRequest, type Where } from 'payload'
+
+export type Shelf = 'media' | 'documents'
+type Left = { id: number; path: string; library: Shelf; tries?: number | null }
+type Filed = { filename?: string | null; prefix?: string | null; _objectKey?: string | null; sizes?: Record<string, { filename?: string | null } | null> | null }
+
+/** Where the file of an entry and its smaller sizes lie in storage. */
+const placesOf = (d: Filed) => [d.filename, ...Object.values(d.sizes ?? {}).map((s) => s?.filename)].filter(Boolean).map((name) => [d.prefix, d._objectKey, name].filter(Boolean).join('/'))
+
+/** No file of an entry is ever taken away, whatever the list says. */
+async function inUse(payload: Payload, { path, library }: Left, req?: PayloadRequest) {
+  const sizes = payload.collections[library].config.upload.imageSizes ?? [], name = path.split('/').pop()
+  const where = { or: ['filename', ...sizes.map((s) => `sizes.${s.name}.filename`)].map((f) => ({ [f]: { equals: name } })) }
+  return (await payload.db.find<Filed>({ collection: library, where, pagination: false, req })).docs.some((d) => placesOf(d).includes(path))
+}
+
+/** Writes down files in storage that no entry uses, or not yet, so that none of them can lie there forgotten. */
+export async function remember(req: PayloadRequest, library: Shelf, paths: string[]) {
+  const { db } = req.payload
+  const known = (await db.find<Left>({ collection: 'leftovers', where: { path: { in: paths } }, pagination: false, req })).docs.map((d) => d.path)
+  for (const path of new Set(paths)) if (!known.includes(path)) await db.create({ collection: 'leftovers', data: { path, library, tries: 0 }, req })
+}
+
+/** Takes the files on the list out of storage, papers first. What storage does not delete now stays on the list, and the owner sees it. */
+async function clearAway(payload: Payload, where: Where, { req, late }: { req?: PayloadRequest; late?: boolean } = {}) {
+  const { docs } = await payload.db.find<Left>({ collection: 'leftovers', where, sort: 'library', pagination: false, req })
+  const gone: number[] = []
+  for (let i = 0; i < docs.length; i += 20) await Promise.all(docs.slice(i, i + 20).map(async (left) => {
+    try {
+      if (!(await inUse(payload, left, req))) await del(left.path, { token: process.env.BLOB_READ_WRITE_TOKEN })
+      gone.push(left.id)
+    } catch (e) {
+      payload.logger.error({ err: (e as Error).message, library: left.library }, 'Storage did not delete a file. It is written down, and tried again every night.')
+      await payload.db.updateOne({ collection: 'leftovers', id: left.id, data: { tries: (left.tries ?? 0) + 1, updatedAt: new Date().toISOString() }, req })
+    }
+  }))
+  if (gone.length && !late) await payload.db.deleteMany({ collection: 'leftovers', where: { id: { in: gone } }, req })
+  return docs.length - gone.length
+}
+
+/**
+ * Takes files out of storage that nothing needs any more. They are written down in the same step as the change and taken
+ * out once the change is stored, so a change that falls through leaves every file where it was. Files of an upload that
+ * was broken off can still arrive a moment later: those stay on the list until the night.
+ */
+export async function takeOut(req: PayloadRequest, library: Shelf, paths: string[], late = false) {
+  if (!process.env.BLOB_READ_WRITE_TOKEN || !paths.length) return
+  await remember(req, library, paths)
+  const { payload } = req, where = { path: { in: paths } }, { after } = await import('next/server')
+  // Outside a request, in a script or a test, there is no "after": the work is done at once.
+  try { after(async () => { await clearAway(payload, where, { late }) }) } catch { await clearAway(payload, where, { req, late }) }
+}
+
+/** Every night: what storage would not delete, and what a browser sent a day ago for a form that never came. */
+export const clearLeftovers = (payload: Payload, now: Date) => process.env.BLOB_READ_WRITE_TOKEN ? clearAway(payload, { or: [{ tries: { greater_than: 0 } }, { createdAt: { less_than: new Date(now.getTime() - 864e5).toISOString() } }] }) : 0
+
+const SENT = 'sentToStorage'
+/** The files the site itself was about to send to storage in this request. */
+export const sentIn = (req: PayloadRequest) => (req.context[SENT] as string[] | undefined) ?? []
+
+/**
+ * The storage plugin deletes at once: the old photograph is gone although the change can still fall through, and a file
+ * that storage would not delete is forgotten. So its last hooks are taken over here. It stands after the plugin.
+ */
+export const keepTrack = (config: Config): Config => ({
+  ...config,
+  collections: config.collections?.map((c) => {
+    if (typeof c.upload !== 'object' || !c.upload.adapter) return c
+    const library = c.slug as Shelf, send = c.hooks!.afterChange!.at(-1)!
+    const afterChange: CollectionAfterChangeHook = async (args) => {
+      const { doc, previousDoc, req } = args
+      if (!(req.file ?? (req.context._payloadCloudStorage as { file?: unknown } | undefined)?.file) || req.context.skipCloudStorage) return doc
+      req.context[SENT] = placesOf(doc)
+      // The plugin deletes the files of the entry as it was before. It is not told of any.
+      const now = await Promise.resolve(send({ ...args, previousDoc: undefined })).catch((e) => {
+        if (e instanceof BlobError || e instanceof TypeError) throw new APIError('Nothing was saved, because the file store did not take the file. Please try again in a few minutes.', 503, undefined, true)
+        throw e
+      })
+      const places = placesOf(now)
+      await req.payload.db.deleteMany({ collection: 'leftovers', where: { path: { in: places } }, req })
+      await takeOut(req, library, placesOf(previousDoc ?? {}).filter((p) => !places.includes(p)))
+      return now
+    }
+    const afterDelete: CollectionAfterDeleteHook = async ({ doc, req }) => { await takeOut(req, library, placesOf(doc)); return doc }
+    // What a browser has sent ahead is read back from storage. The text of a refusal must not be taken for the photograph.
+    const handlers = c.upload.handlers?.map((give): typeof give => async (req, asked) => {
+      const answer = (await give(req, asked)) as Response
+      return !asked.params.clientUploadContext || [200, 206].includes(answer?.status) ? answer : (undefined as never)
+    })
+    // Whoever asks for a deletion may want only a few boxes in the answer. Where the files lie is read in any case.
+    const forceSelect = { ...c.forceSelect, ...Object.fromEntries(['filename', 'prefix', '_objectKey', ...(c.upload.imageSizes ? ['sizes'] : [])].map((f) => [f, true as const])) }
+    return { ...c, forceSelect, upload: { ...c.upload, handlers }, hooks: { ...c.hooks, afterChange: [...c.hooks!.afterChange!.slice(0, -1), afterChange], afterDelete: [...c.hooks!.afterDelete!.slice(0, -1), afterDelete] } }
+  }),
+})

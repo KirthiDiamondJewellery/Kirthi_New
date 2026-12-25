@@ -16,6 +16,7 @@ import pg from 'pg'
 import { addressChecks } from './addresses'
 import { adminJourneys } from './admin'
 import { editingJourneys } from './editing'
+import { filmChecks } from './films'
 import { apart, check, NEEDED, plan, results, run, startServer, tail, bringKey } from './lib'
 import { MARKERS, ONLY_HERE } from './onlyHere'
 import { plantedFaults } from './planted'
@@ -170,6 +171,7 @@ async function main() {
     if (!remote) await plantedFaults(base, local, secrets, admin)
     if (!remote) await templateChecks(base, admin)
     if (!remote) await storyChecks(base, admin)
+    if (!remote) await filmChecks(base, admin)
     await addressChecks(base, remote ? undefined : admin, env)
     if (!remote) await adminJourneys(base, admin, 'verify-report/screens', store?.files)
     if (!remote) await editingJourneys(base, admin, env, 'verify-report/screens')

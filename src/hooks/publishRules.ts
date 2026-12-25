@@ -10,7 +10,7 @@ import { headingOf } from '@/lib/heading'
 import { dayInWords } from '@/lib/india'
 import { isAddress, leadsTo, linksIn, pathOnly, tidyLink } from '@/lib/links'
 import { readLive } from '@/lib/live'
-import { type MediaLike, originProblems, provenanceProblems } from '@/lib/mediaRules'
+import { type MediaLike, originalProblems, provenanceProblems } from '@/lib/mediaRules'
 import { placeOf } from '@/lib/placeOf'
 import { quoteProblem, testimonialsIn } from '@/lib/testimonials'
 
@@ -73,16 +73,18 @@ export async function checkPublishable(req: PayloadRequest, fields: Field[], dat
   if (ids.length) {
     // The pictures themselves, the poster frame of each film, and the original of each picture that was extended.
     const read = async (wanted: unknown[]) => (await req.payload.find({ collection: 'media', where: { id: { in: [...new Set(wanted.filter(Boolean))] } }, limit: 0, pagination: false, depth: 0, req, overrideAccess: true })).docs as MediaLike[]
-    const items = await read(ids), beneath = await read(items.flatMap((m) => [m.poster, m.sourceOriginal]))
+    const items = await read(ids), next = await read(items.flatMap((m) => [m.poster, m.sourceOriginal])), beneath = [...next, ...(await read(next.map((m) => m.sourceOriginal)))]
     const name = (m: MediaLike) => `“${m.filename ?? m.id}”`
     for (const m of items) {
       if (m.provenance === 'ai-extended') extended.push(name(m))
       const issues = provenanceProblems(m)
       if (issues.length) problems.push(`${name(m)} cannot be shown yet: ${issues.join(' ')}`)
-      const poster = beneath.find((b) => b.id === m.poster), original = beneath.find((b) => b.id === m.sourceOriginal)
-      const still = poster ? provenanceProblems(poster) : [], from = original ? originProblems(original) : []
+      const poster = beneath.find((b) => b.id === m.poster), still = poster ? provenanceProblems(poster) : []
       if (still.length) problems.push(`${name(poster!)}, the poster frame of ${name(m)}, cannot be shown yet: ${still.join(' ')}`)
-      if (from.length) problems.push(`${name(original!)}, the original of ${name(m)}, is not complete: ${from.join(' ')}`)
+      for (const made of poster ? [m, poster] : [m]) {
+        const original = beneath.find((b) => b.id === made.sourceOriginal), from = original ? originalProblems(original) : []
+        if (from.length) problems.push(`${name(made)} cannot be shown because of its original, ${name(original!)}: ${from.join(' ')}`)
+      }
     }
   }
 

@@ -16,6 +16,7 @@ export type MediaLike = {
   mimeType?: string | null
   poster?: unknown
   rightsExpire?: string | null
+  originalExpires?: string | null
   withheld?: boolean | null
   readyToPublish?: boolean | null
 }
@@ -51,16 +52,20 @@ export function detailProblems(m: MediaLike): string[] {
   return out
 }
 
+const closed = (m: MediaLike, now: Date) => [...(m.withheld ? ['It was taken off the site on purpose.'] : []), ...(rightsEnded(m, now) ? [`The right to use it ended on ${longDate(m.rightsExpire!)}.`] : [])]
 /**
  * Why a media item cannot appear on a published page. An empty list means it can.
  * There are two kinds of provenance and no third: nothing made from nothing is ever publishable.
  */
-export function provenanceProblems(m: MediaLike, now = new Date()): string[] {
-  const out = detailProblems(m)
-  if (m.withheld) out.push('It was taken off the site on purpose.')
-  if (rightsEnded(m, now)) out.push(`The right to use it ended on ${longDate(m.rightsExpire!)}.`)
-  return out
-}
+export const provenanceProblems = (m: MediaLike, now = new Date()) => [...detailProblems(m), ...closed(m, now)]
+/** Why nothing that was made from this original may be shown. Whoever no longer wants to be seen in the one is seen in the other too. */
+export const originalProblems = (m: MediaLike, now = new Date()) => [...originProblems(m), ...closed(m, now)]
+
+/** What the library notes down beside a picture for the pages: that nothing stands against it, and until when its original may be used. */
+export const standing = (m: MediaLike, original?: MediaLike | null) => ({
+  readyToPublish: !provenanceProblems(m).length && !(original && originalProblems(original).length),
+  originalExpires: original?.rightsExpire ?? null,
+})
 
 /** Asked each time a page is drawn: a right can end, or a picture be taken off the site, long after the page was published. */
-export const mayBeShown = (m: MediaLike, now = new Date()) => m.readyToPublish === true && !m.withheld && !rightsEnded(m, now)
+export const mayBeShown = (m: MediaLike, now = new Date()) => m.readyToPublish === true && !m.withheld && !rightsEnded(m, now) && !rightsEnded({ rightsExpire: m.originalExpires }, now)

@@ -19,7 +19,8 @@ export function shown<T>(entry: T, { drafts = false, now = new Date() } = {}): T
     if (!value || typeof value !== 'object' || value instanceof Date) return value
     return gone(value as Doc) ? null : within(value as Doc)
   }
-  const within = (o: Doc) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, look(v)]))
+  // The smaller sizes of a picture have the name of a file and no state of their own, as a paper has. They go where the picture goes.
+  const within = (o: Doc) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, k === 'sizes' && 'readyToPublish' in o ? v : look(v)]))
   // The entry itself was already asked for by its state; only what hangs on it is looked at.
   return (Array.isArray(entry) ? entry.map((e) => (e && typeof e === 'object' ? within(e as Doc) : e)) : entry && typeof entry === 'object' ? within(entry as Doc) : entry) as T
 }

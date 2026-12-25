@@ -5,7 +5,7 @@ import { notTold } from '@/lib/enquiry'
 import { warningAbout } from '@/lib/goldRate'
 import { dayBegins, momentInWords } from '@/lib/india'
 import { checkInWords, checkIsLate } from '@/lib/lastCheck'
-import { detailProblems } from '@/lib/mediaRules'
+import { originalProblems, provenanceProblems } from '@/lib/mediaRules'
 import { comingPlans, missedPlans } from '@/lib/plans'
 import { isFile, normalisePath } from '@/lib/redirects'
 
@@ -23,8 +23,8 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
     answers ? payload.find({ collection: 'enquiries', where: { and: [fresh, { doubt: { exists: false } }] }, sort: '-createdAt', limit: 5, depth: 0 }) : null,
     answers ? payload.count({ collection: 'enquiries', where: { and: [fresh, { doubt: { exists: true } }] } }) : null,
     answers ? payload.count({ collection: 'enquiries', where: { and: [fresh, notTold()] } }) : null,
-    // What was taken off the site on purpose is not waiting for anybody.
-    payload.find({ collection: 'media', where: { and: [{ readyToPublish: { not_equals: true } }, { withheld: { not_equals: true } }] }, sort: '-createdAt', limit: 5, depth: 0 }),
+    // What was taken off the site on purpose is not waiting for anybody, nor what was made from it.
+    payload.find({ collection: 'media', where: { and: [{ readyToPublish: { not_equals: true } }, { withheld: { not_equals: true } }, { 'sourceOriginal.withheld': { not_equals: true } }] }, sort: '-createdAt', limit: 5, depth: 1 }),
     payload.find({ collection: 'media', where: { and: [{ rightsExpire: { greater_than_equal: today } }, { rightsExpire: { less_than: dayBegins(new Date(), 31) } }, stillShown] }, sort: 'rightsExpire', pagination: false, depth: 0 }),
     payload.count({ collection: 'media', where: { and: [{ rightsExpire: { less_than: today } }, stillShown] } }),
     payload.findGlobal({ slug: 'verification', depth: 0 }),
@@ -38,6 +38,9 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
 
   // What went wrong lately. The faults are for the owner; a publication that did not happen is for everybody who writes.
   const faults = user?.role === 'owner' ? await payload.find({ collection: 'problems', sort: '-lastAt', limit: 4, depth: 0 }) : null
+  // Files that nothing uses any more, while storage still has them. A paper can carry a client's name and signature.
+  const undeleted = user?.role === 'owner' ? (await payload.find({ collection: 'leftovers', where: { tries: { greater_than: 0 } }, limit: 0, pagination: false, depth: 0 })).docs : []
+  const papers = undeleted.filter((f) => f.library === 'documents').length, pictures = undeleted.length - papers
   const [planned, late] = [await comingPlans(payload), await missedPlans(payload)]
 
   const warning = warningAbout(rate)
@@ -81,9 +84,14 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
           <ul>{faults.docs.map((f) => <li key={f.id}><Link href={`/admin/collections/problems/${f.id}`}>{f.page}<span>{f.times === 1 ? 'once' : `${f.times} times`} · {when(f.lastAt ?? f.createdAt)}</span></Link></li>)}</ul>
           <p>Show these to whoever looks after the site, and delete them once they are dealt with.</p>
         </section> : null}
+        {undeleted.length ? <section className="kd-card">
+          <h3>Files that could not be deleted <b>{undeleted.length}</b></h3>
+          <p>{[papers && `${papers} ${papers === 1 ? 'paper' : 'papers'}`, pictures && `${pictures} ${pictures === 1 ? 'file' : 'files'} of photographs and film`].filter(Boolean).join(' and ')} of deleted or exchanged entries. The file store did not answer. The site asks again every night, and this note goes by itself.</p>
+          <Link className="kd-more" href="/admin/collections/leftovers">See the files</Link>
+        </section> : null}
         <section className="kd-card">
           <h3>Media that cannot be shown yet <b>{media.totalDocs}</b></h3>
-          {media.docs.length ? <ul>{media.docs.map((m) => <li key={m.id}><Link href={`/admin/collections/media/${m.id}`}>{m.filename}<span>{(detailProblems(m)[0] ?? 'Open it and save it once.').replace(/\.$/, '')}</span></Link></li>)}</ul> : <p>Every image and film has alt text and complete provenance.</p>}
+          {media.docs.length ? <ul>{media.docs.map((m) => <li key={m.id}><Link href={`/admin/collections/media/${m.id}`}>{m.filename}<span>{(provenanceProblems(m)[0] ?? (m.sourceOriginal && typeof m.sourceOriginal === 'object' && originalProblems(m.sourceOriginal).length ? 'Its original is not ready' : 'Open it and save it once')).replace(/\.$/, '')}</span></Link></li>)}</ul> : <p>Every image and film has alt text and complete provenance.</p>}
           <p>An item appears on the site once it has alt text and its provenance is complete.</p>
         </section>
         {rights.docs.length || ended.totalDocs ? <section className="kd-card">

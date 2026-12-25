@@ -74,7 +74,7 @@ export const SiteSettings: GlobalConfig = {
       { name: 'social', label: 'Social links', type: 'array', admin: { description: TOLD }, fields: [row({ name: 'network', type: 'text', required: true }, webLink('url', { required: true }))] },
     ] },
     { label: 'Search defaults', fields: [
-      { name: 'defaultTitle', type: 'text', defaultValue: 'Kirthi Diamond Jewellery' }, { name: 'defaultDescription', type: 'textarea' }, media('defaultImage', 'Default sharing image'),
+      { name: 'defaultTitle', type: 'text', defaultValue: 'Kirthi Diamond Jewellery' }, { name: 'defaultDescription', type: 'textarea' }, media('defaultImage', 'Default sharing image', 'A photograph. It stands behind the name of the house on the card that people see when a page without a picture of its own is shared.', { filterOptions: { mimeType: { contains: 'image/' } } }),
       { name: 'aiCrawlers', label: 'AI assistants and answer engines may find and quote the site', type: 'checkbox', defaultValue: true, admin: { description: 'ChatGPT, Claude, Perplexity, Meta AI and others. Turning this off asks their readers to stay away, though ChatGPT and Perplexity may still open a page when a person asks for it. Google, Bing, Copilot and Siri read the site as ordinary search engines do and are not affected.' } },
       { name: 'aiTraining', label: 'AI companies may use the site to train their models', type: 'checkbox', defaultValue: true, admin: { description: 'Separate from the setting above. Turning this off does not remove the site from search, nor from the answers of ChatGPT, Claude and Perplexity. Google then no longer looks the site up for answers in its Gemini app.' } },
     ] },

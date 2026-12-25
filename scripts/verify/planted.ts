@@ -56,6 +56,7 @@ const faults = (site: string, secret: string): [string, Fault[]][] => [
     { what: 'a Journal feed that is down', at: '/journal/feed.xml', says: /feed is missing/, change: answer(500) },
     { what: 'a sharing image of the wrong size', at: '/share.png', says: /sharing image is 1×1/, change: (a) => { a.body = PIXEL } },
     { what: 'a page whose own sharing image is gone', at: '/contact', says: /sharing image of \/contact does not load \(404\)/, change: swap(/<meta property="og:image" content="[^"]*"/, `<meta property="og:image" content="${site}/gone-share.png"`) },
+    { what: 'a sharing image too heavy for a message', at: '/share.png', says: /is shared with a picture of \d+ KB, and WhatsApp takes 600/, change: (a) => { a.body = Buffer.concat([a.body, randomBytes(700_000)]) } },
     { what: 'an icon that is gone', at: '/icon-192.png', says: /\/icon-192\.png is missing/, change: answer(404) },
     { what: 'a house without its founding year', at: ANY, says: /no founding date/, change: swap(/"foundingDate":"[^"]*",?/, '') },
   ]],

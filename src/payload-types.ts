@@ -41,6 +41,7 @@ export interface Config {
     users: User;
     'audit-log': AuditLog;
     problems: Problem;
+    leftovers: Leftover;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
     'payload-locked-documents': PayloadLockedDocument;
@@ -70,6 +71,7 @@ export interface Config {
     users: UsersSelect<false> | UsersSelect<true>;
     'audit-log': AuditLogSelect<false> | AuditLogSelect<true>;
     problems: ProblemsSelect<false> | ProblemsSelect<true>;
+    leftovers: LeftoversSelect<false> | LeftoversSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -375,6 +377,9 @@ export interface Piece {
              * A real frame from the film. Left empty, the one from the media library is used.
              */
             poster?: (number | null) | Media;
+            /**
+             * A button beneath it stops the film. On a device set to show less movement it waits for that button.
+             */
             loop?: boolean | null;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1029,6 +1034,9 @@ export interface Collection {
              * A real frame from the film. Left empty, the one from the media library is used.
              */
             poster?: (number | null) | Media;
+            /**
+             * A button beneath it stops the film. On a device set to show less movement it waits for that button.
+             */
             loop?: boolean | null;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1549,15 +1557,16 @@ export interface Media {
   approvedOn?: string | null;
   readyToPublish?: boolean | null;
   /**
-   * At once and everywhere, whatever pages use it. For example when somebody no longer wants to be shown.
+   * At once and everywhere, whatever pages use it, and with it every picture that was made from it. For example when somebody no longer wants to be shown.
    */
   withheld?: boolean | null;
+  originalExpires?: string | null;
   /**
    * A real frame from the film, with its own alt text and provenance.
    */
   poster?: (number | null) | Media;
   /**
-   * Not shown on the site yet.
+   * What is said in the film, for whoever cannot hear it. Choose the file that your film programme or a transcriber saves (.vtt or .srt), or paste its text. It is shown on the film. A film in which somebody speaks needs it.
    */
   captions?: string | null;
   title?: string | null;
@@ -1787,6 +1796,9 @@ export interface Journal {
              * A real frame from the film. Left empty, the one from the media library is used.
              */
             poster?: (number | null) | Media;
+            /**
+             * A button beneath it stops the film. On a device set to show less movement it waits for that button.
+             */
             loop?: boolean | null;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2470,6 +2482,9 @@ export interface BridalStory {
              * A real frame from the film. Left empty, the one from the media library is used.
              */
             poster?: (number | null) | Media;
+            /**
+             * A button beneath it stops the film. On a device set to show less movement it waits for that button.
+             */
             loop?: boolean | null;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3254,6 +3269,9 @@ export interface CaseStudy {
              * A real frame from the film. Left empty, the one from the media library is used.
              */
             poster?: (number | null) | Media;
+            /**
+             * A button beneath it stops the film. On a device set to show less movement it waits for that button.
+             */
             loop?: boolean | null;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -4113,6 +4131,9 @@ export interface Boutique {
              * A real frame from the film. Left empty, the one from the media library is used.
              */
             poster?: (number | null) | Media;
+            /**
+             * A button beneath it stops the film. On a device set to show less movement it waits for that button.
+             */
             loop?: boolean | null;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -4757,6 +4778,9 @@ export interface Page {
              * A real frame from the film. Left empty, the one from the media library is used.
              */
             poster?: (number | null) | Media;
+            /**
+             * A button beneath it stops the film. On a device set to show less movement it waits for that button.
+             */
             loop?: boolean | null;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5418,6 +5442,20 @@ export interface Problem {
   createdAt: string;
 }
 /**
+ * Files that nothing uses any more and that the file store did not delete when it was asked. The site asks again every night. A file leaves this list when it is gone.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "leftovers".
+ */
+export interface Leftover {
+  id: number;
+  path: string;
+  library: 'documents' | 'media';
+  tries?: number | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
@@ -5616,6 +5654,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'problems';
         value: number | Problem;
+      } | null)
+    | ({
+        relationTo: 'leftovers';
+        value: number | Leftover;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -9814,6 +9856,7 @@ export interface MediaSelect<T extends boolean = true> {
   approvedOn?: T;
   readyToPublish?: T;
   withheld?: T;
+  originalExpires?: T;
   poster?: T;
   captions?: T;
   title?: T;
@@ -9976,6 +10019,17 @@ export interface ProblemsSelect<T extends boolean = true> {
   kind?: T;
   message?: T;
   key?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "leftovers_select".
+ */
+export interface LeftoversSelect<T extends boolean = true> {
+  path?: T;
+  library?: T;
+  tries?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -10196,6 +10250,9 @@ export interface Home {
              * A real frame from the film. Left empty, the one from the media library is used.
              */
             poster?: (number | null) | Media;
+            /**
+             * A button beneath it stops the film. On a device set to show less movement it waits for that button.
+             */
             loop?: boolean | null;
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -10832,6 +10889,9 @@ export interface SiteSetting {
     | null;
   defaultTitle?: string | null;
   defaultDescription?: string | null;
+  /**
+   * A photograph. It stands behind the name of the house on the card that people see when a page without a picture of its own is shared.
+   */
   defaultImage?: (number | null) | Media;
   /**
    * ChatGPT, Claude, Perplexity, Meta AI and others. Turning this off asks their readers to stay away, though ChatGPT and Perplexity may still open a page when a person asks for it. Google, Bing, Copilot and Siri read the site as ordinary search engines do and are not affected.

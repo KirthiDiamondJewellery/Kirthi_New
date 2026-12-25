@@ -1,0 +1,26 @@
+'use client'
+
+import { useFormFields } from '@payloadcms/ui'
+import Link from 'next/link'
+import { useEffect, useState } from 'react'
+import { type MediaLike, originalProblems, provenanceProblems } from '@/lib/mediaRules'
+
+const ASKED = ['alt', 'provenance', 'source', 'takenOn', 'sourceOriginal', 'aiTool', 'aiNote', 'approved', 'approvedBy', 'approvedOn', 'mimeType', 'poster', 'rightsExpire', 'withheld', 'readyToPublish'] as const
+
+/** Beside the box "Ready to appear on the site": what is still in the way, as the form is filled in. */
+export function WhyNot() {
+  const m = JSON.parse(useFormFields(([f]) => JSON.stringify(Object.fromEntries(ASKED.map((k) => [k, f[k]?.value ?? null]))))) as MediaLike
+  const from = m.provenance === 'ai-extended' && m.sourceOriginal ? String(m.sourceOriginal) : null
+  const [original, setOriginal] = useState<MediaLike | null>(null)
+  useEffect(() => { if (from) fetch(`/api/media/${from}?depth=0`).then((r) => (r.ok ? r.json() : null)).then(setOriginal).catch(() => {}) }, [from])
+  const own = provenanceProblems(m), its = original && String(original.id) === from ? originalProblems(original) : []
+  if (!own.length && !its.length) return m.readyToPublish ? null : <div className="kd-why"><p>Nothing is missing. Save it, and it can appear on the site.</p></div>
+  return (
+    <div className="kd-why" role="status">
+      <p>Not ready, because:</p>
+      <ul>{own.map((p) => <li key={p}>{p}</li>)}
+        {its.length ? <li>The original it was made from, <Link href={`/admin/collections/media/${from}`}>{original!.filename}</Link>, may not be shown. {its.join(' ')}</li> : null}</ul>
+    </div>
+  )
+}
+export default WhyNot

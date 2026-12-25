@@ -1,5 +1,7 @@
-import { preload } from 'react-dom'
-import { sourceOf } from '@/lib/pictures'
+import type { CSSProperties } from 'react'
+import { Loop } from '@/components/Loop'
+import { sized } from '@/lib/pictures'
+import { langOf } from '@/lib/text'
 import type { Media as MediaDoc } from '@/payload-types'
 
 type Size = { url?: string | null; width?: number | null; height?: number | null }
@@ -10,17 +12,32 @@ export const isFilm = (m: MediaDoc | null) => Boolean(m?.mimeType?.startsWith('v
 /** What a photograph shows, or the poster frame of a film: for a list, a sharing image, or anywhere nothing should play. */
 export const stillOf = (m: unknown): MediaDoc | null => { const x = asMedia(m); return isFilm(x) ? asMedia(x!.poster) : x }
 export const firstStill = (items: { item?: unknown }[] | null | undefined) => (items ?? []).map((i) => stillOf(i.item)).find((m) => m?.url) ?? null
+/** The picture a piece is known by: its first photograph. */
+export const piecePicture = (p: { images?: { image?: unknown }[] | null }) => firstStill((p.images ?? []).map((i) => ({ item: i.image })))
 /** The proportions of a photograph. A film has those of its poster frame, which is a real frame of it. */
 export const shapeOf = (m: unknown): Size | null => stillOf(m) ?? (isFilm(asMedia(m)) ? { width: 16, height: 9 } : null)
 
-/** The image service makes each width on first request, in AVIF or WebP as the browser prefers, and keeps it. */
-const sized = (url: string, w: number) => `/_next/image?url=${encodeURIComponent(sourceOf(url))}&w=${w}&q=75`
 const srcset = (m: MediaDoc) => WIDTHS.filter((w, i) => i === 0 || !m.width || w <= m.width * 1.5).map((w) => `${sized(m.url!, w)} ${w}w`).join(', ')
+
+/**
+ * A film, whole and in its own proportions: those of its poster frame, which is a real frame of it. Without one it stands
+ * whole in the shape its place has. Nothing plays with sound by itself: a loop is silent, and can be stopped. What is said
+ * in a film stands on it, when the library has the words.
+ */
+export function Film({ film, poster, name, ratio = '16 / 9', loop, className = '' }: { film: Partial<MediaDoc>; poster?: unknown; name?: string | null; ratio?: string; loop?: boolean | null; className?: string }) {
+  const frame = asMedia(poster) ?? asMedia(film.poster), shape = asMedia(film.poster) ?? frame
+  const box = { className: `media film${className ? ' ' + className : ''}`, style: { '--ratio': shape?.width && shape.height ? `${shape.width} / ${shape.height}` : ratio } as CSSProperties }
+  const own = { src: film.url!, poster: frame?.url ? sized(frame.url, 1200) : undefined }, says = name || film.alt || undefined
+  // The time of the last change stands in the address, because a browser keeps the words for some hours.
+  const words = film.captions ? <track kind="captions" src={`/api/media/captions/${film.id}?of=${Date.parse(film.updatedAt!)}`} srcLang={langOf(film.captions) ?? 'en'} label="Captions" default /> : null
+  if (loop) return <Loop frame={box} name={says} {...own}>{words}</Loop>
+  return <span {...box}><video aria-label={says} controls playsInline preload="none" {...own}>{words}</video></span>
+}
 
 /**
  * One photograph or film from the media library. Photographs are served in AVIF and WebP at the width the
  * screen needs, over a blurred placeholder, with their real proportions so nothing shifts as they load.
- * Film never plays with sound by itself. If there is no media, nothing is rendered at all.
+ * If there is no media, nothing is rendered at all.
  * "plain" leaves the placeholder out: browsers fetch every one of them at once, which a page of sixty photographs cannot afford.
  */
 export function Media({ media, sizes = '(min-width: 900px) 50vw, 100vw', priority, ratio, natural, loop, className = '', zoom, caption, plain }: {
@@ -28,29 +45,17 @@ export function Media({ media, sizes = '(min-width: 900px) 50vw, 100vw', priorit
 }) {
   const m = asMedia(media)
   if (!m?.url) return null
+  if (isFilm(m)) return <Film film={m} ratio={ratio} loop={loop} className={className} />
   const blur = plain ? null : ((m.sizes ?? {}) as Record<string, Size>).blur?.url
-  const shape = shapeOf(m)
-  const style = { ...(ratio ? { ['--ratio' as string]: ratio } : shape?.width && shape.height ? { ['--ratio' as string]: `${shape.width} / ${shape.height}` } : {}), ...(blur ? { backgroundImage: `url("${blur}")` } : {}) }
-  const cls = `media${natural && !isFilm(m) ? ' natural' : ''}${className ? ' ' + className : ''}`
-  if (isFilm(m)) {
-    const still = stillOf(m)?.url
-    const poster = still ? sized(still, 1200) : undefined
-    if (priority && poster) preload(poster, { as: 'image', fetchPriority: 'high' })
-    return (
-      <span className={cls} style={style}>
-        {loop
-          ? <video src={m.url} poster={poster} muted loop playsInline autoPlay preload="metadata" aria-label={m.alt ?? undefined} />
-          : <video src={m.url} poster={poster} controls playsInline preload="none" aria-label={m.alt ?? undefined} />}
-      </span>
-    )
-  }
-  // The first picture on a page is announced in the page head, so the browser fetches it before anything else it finds.
-  if (priority) preload(sized(m.url, 1200), { as: 'image', imageSrcSet: srcset(m), imageSizes: sizes, fetchPriority: 'high' })
+  const style = { ...(ratio ? { ['--ratio' as string]: ratio } : m.width && m.height ? { ['--ratio' as string]: `${m.width} / ${m.height}` } : {}), ...(blur ? { backgroundImage: `url("${blur}")` } : {}) }
+  const cls = `media${natural ? ' natural' : ''}${className ? ' ' + className : ''}`
+  // eslint-disable-next-line @next/next/no-img-element
+  const img = <img src={sized(m.url, 1200)} srcSet={srcset(m)} sizes={sizes} alt={m.alt ?? ''} width={m.width ?? undefined} height={m.height ?? undefined} loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : undefined} decoding="async"
+    style={m.focalX != null && m.focalY != null ? { objectPosition: `${m.focalX}% ${m.focalY}%` } : undefined} />
   return (
     <span className={cls} style={style} {...(zoom ? { 'data-zoom': sized(m.url, 1920), 'data-caption': caption ?? m.caption ?? m.alt ?? '', tabIndex: 0, role: 'button', 'aria-label': `Enlarge: ${m.alt ?? 'photograph'}` } : {})}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={sized(m.url, 1200)} srcSet={srcset(m)} sizes={sizes} alt={m.alt ?? ''} width={m.width ?? undefined} height={m.height ?? undefined} loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : undefined} decoding="async"
-        style={m.focalX != null && m.focalY != null ? { objectPosition: `${m.focalX}% ${m.focalY}%` } : undefined} />
+      {/* React announces every picture that is not lazy, also for the pages that links lead to, and a phone would load the first picture of each. It leaves out what stands in a picture element. */}
+      {priority ? <picture style={{ display: 'contents' }}>{img}</picture> : img}
     </span>
   )
 }

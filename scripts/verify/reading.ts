@@ -44,3 +44,12 @@ export const reading = (page: Page) => page.evaluate(() => {
   }
   return { cut, faded, seen, heading }
 })
+
+/** The pictures and films that a page names for search engines and for whoever shares it, and that do not load as such. */
+export async function namedButGone(base: string, html: string) {
+  const named = new Set([...html.matchAll(/<meta property="og:(?:image|video)" content="([^"]+)"/g)].map((m) => m[1].replaceAll('&amp;', '&')))
+  const look = (v: unknown): void => { if (typeof v === 'string') { if (/^https?:.*(\/api\/media\/file\/|\/_next\/image\?|\.(png|jpe?g|webp|svg)$)/.test(v)) named.add(v) } else if (v && typeof v === 'object') Object.values(v).forEach(look) }
+  for (const m of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) look(JSON.parse(m[1]))
+  const asked = await Promise.all([...named].map(async (url) => { const r = await fetch(url.replace(/^https?:\/\/[^/]+/, base)); await r.body?.cancel(); return r.ok && /^(image|video)\//.test(r.headers.get('content-type') ?? '') ? [] : `${url} (${r.status})` }))
+  return asked.flat()
+}

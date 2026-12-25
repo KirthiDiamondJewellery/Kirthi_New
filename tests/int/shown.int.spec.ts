@@ -1,11 +1,15 @@
 import { getPayload, type Payload } from 'payload'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GET as nightly } from '@/app/(frontend)/housekeeping/route'
-import { Media } from '@/components/Media'
+import { Dashboard } from '@/components/admin/Dashboard'
+import { Media, stillOf } from '@/components/Media'
 import { keepHouse } from '@/lib/housekeeping'
+import { mayBeShown } from '@/lib/mediaRules'
+import { sourceOf } from '@/lib/pictures'
 import { flushProblems } from '@/lib/problems'
 import { bannedInPublished } from '@/lib/publishedTexts'
+import { shown } from '@/lib/shown'
 import config from '@/payload.config'
 
 /** The rules about pictures, papers and earlier versions, asked the way somebody would go round them. */
@@ -115,7 +119,94 @@ describe('the owner’s approval of a picture extended with AI', () => {
   })
 })
 
+describe('a picture made from an original', () => {
+  const asked: string[][] = [], context = Symbol.for('@vercel/request-context')
+  beforeEach(() => { asked.length = 0; vi.stubGlobal(context as never, { get: () => ({ purge: { dangerouslyDeleteBySrcImage: async (s: string[]) => { asked.push(s) } } }) }) })
+  afterEach(() => { delete (globalThis as Record<symbol, unknown>)[context]; vi.unstubAllGlobals() })
+  const pair = async (more = {}) => {
+    const original = await picture(more)
+    const made = await picture({ provenance: 'ai-extended', source: undefined, takenOn: undefined, sourceOriginal: original.id, aiTool: 'A tool', aiNote: 'Longer at the top', tags: ['wide', 'hall'] })
+    return { original, made: await payload.update({ collection: 'media', id: made.id, data: { approved: true }, ...as('owner') }) }
+  }
+  const change = (id: number, data: object, role = 'editor') => payload.update({ collection: 'media', id, data, ...as(role) })
+  const now = (id: number) => payload.findByID({ collection: 'media', id, depth: 0 })
+  const fileOpen = async (id: number) => {
+    const { fileOrStaff } = await import('@/access')
+    return (await payload.find({ collection: 'media', where: { and: [{ id: { equals: id } }, (await fileOrStaff({ req: { user: null }, isReadingStaticFile: true } as never)) as never] }, limit: 1 })).totalDocs === 1
+  }
+  const firstScreen = async () => renderToStaticMarkup(await Dashboard({ payload, user: { role: 'editor' } }))
+  const onPage = async (id: number) => {
+    const p = (await payload.find({ collection: 'pages', where: { title: { equals: 'With the wide one' } }, depth: 1 })).docs[0]
+    const block = shown(p).layout![0] as { media?: { id: number } | null }
+    return block.media?.id === id
+  }
+
+  it('leaves the site with it, at once and everywhere, and comes back with it', async () => {
+    const { original, made } = await pair(), p = await page('With the wide one', made.id)
+    expect([await onPage(made.id), await fileOpen(made.id)]).toEqual([true, true])
+    await change(original.id, { withheld: true })
+    expect([await onPage(made.id), await fileOpen(made.id), await fileOpen(original.id)]).toEqual([false, false, false])
+    expect(asked.flat()).toEqual(expect.arrayContaining([made, original].map((m) => sourceOf(m.url!))))
+    expect(await said(payload.update({ collection: 'pages', id: p.id, data: { title: 'With the wide one', _status: 'published' } as never, ...as('editor') }))).toMatch(new RegExp(`${made.filename}.*original.*${original.filename}.*taken off the site on purpose`))
+    // It is not waiting for anybody, so the first screen does not ask for it.
+    expect(await firstScreen()).not.toContain(made.filename)
+    // Saving the picture itself does not bring it back.
+    expect((await change(made.id, { caption: 'In the hall' })).readyToPublish).toBe(false)
+    await change(original.id, { withheld: false })
+    expect([await onPage(made.id), await fileOpen(made.id)]).toEqual([true, true])
+    const after = await now(made.id)
+    expect([after.approved, after.approvedBy, after.tags, after.caption]).toEqual([true, 'Name of the owner', ['wide', 'hall'], 'In the hall'])
+    await payload.delete({ collection: 'pages', id: p.id })
+  })
+  it('waits for the details of its original, and the first screen says so', async () => {
+    const original = await picture({ source: '' }), made = await picture({ provenance: 'ai-extended', source: undefined, takenOn: undefined, sourceOriginal: original.id, aiTool: 'A tool', aiNote: 'Longer at the top' })
+    expect((await change(made.id, { approved: true }, 'owner')).readyToPublish).toBe(false)
+    expect(await firstScreen()).toMatch(new RegExp(`${made.filename}<span>Its original is not ready`))
+    await change(original.id, { source: 'Studio' })
+    expect((await now(made.id)).readyToPublish).toBe(true)
+  })
+  it('goes with the right to the original, on the day it ends', async () => {
+    const { original, made } = await pair({ rightsExpire: '2126-03-10T12:00:00.000Z' })
+    const at = (iso: string) => async () => mayBeShown((await now(made.id)) as never, new Date(iso))
+    const last = at('2126-03-10T10:00:00Z'), over = at('2126-03-10T18:40:00Z')
+    expect([await last(), await over()]).toEqual([true, false])
+    await keepHouse(payload, new Date('2126-03-10T18:40:00Z'))
+    expect(asked.flat().sort()).toEqual([made, original].map((m) => sourceOf(m.url!)).sort())
+    // The right is shortened to a day that is over, then renewed.
+    await change(original.id, { rightsExpire: '2026-03-01T12:00:00.000Z' })
+    expect([await fileOpen(made.id), await said(page('Too late', made.id))]).toEqual([false, expect.stringMatching(/original.*The right to use it ended on 1 March 2026/)])
+    await change(original.id, { rightsExpire: null })
+    expect([await over(), await fileOpen(made.id)]).toEqual([true, true])
+  })
+  it('can be taken down through its original even when a word in its own texts has been banned since', async () => {
+    const { original, made } = await pair()
+    await change(made.id, { caption: 'In the great durbar' })
+    await change(original.id, { caption: 'In the great durbar' })
+    await payload.updateGlobal({ slug: 'banned-vocabulary', data: { terms: [{ term: 'concierge' }, { term: 'great durbar' }] }, ...as('owner') })
+    await change(original.id, { withheld: true })
+    expect([await fileOpen(original.id), await fileOpen(made.id)]).toEqual([false, false])
+    // Before it is shown again, the word has to go.
+    expect(await said(change(original.id, { withheld: false }))).toMatch(/does not use “great durbar”/)
+    await payload.updateGlobal({ slug: 'banned-vocabulary', data: { terms: [{ term: 'concierge' }] }, ...as('owner') })
+  })
+  it('is found out as well when it is the still picture of a film', async () => {
+    const { original, made } = await pair(), m = await picture({ poster: made.id }, movie())
+    await change(original.id, { withheld: true })
+    expect(await said(page('A film with a wide still', m.id))).toMatch(new RegExp(`${original.filename}.*taken off the site on purpose`))
+  })
+})
+
 describe('the still picture of a film', () => {
+  it('comes with the film into every list, where a film stands for itself in no other way', async () => {
+    const poster = await picture(), cover = (await picture({ poster: poster.id }, movie())).id
+    const author = (await payload.create({ collection: 'authors', data: { name: 'A writer', credentials: 'Test' } })).id
+    await payload.create({ collection: 'journal', data: { title: 'Told in a film', slug: 'told-in-a-film', summary: 'A film.', directAnswer: 'A film.', author, cover, _status: 'published' } as never })
+    await payload.create({ collection: 'collections', data: { name: 'Shown in a film', slug: 'shown-in-a-film', hero: cover, _status: 'published' } as never })
+    const { articlesPage, publishedArticles, publishedCollections } = await import('@/lib/cms')
+    for (const [what, film] of [['a page of the journal', (await articlesPage(1)).docs[0].cover], ['the articles', (await publishedArticles())[0].cover], ['the collections', (await publishedCollections()).find((c) => c.slug === 'shown-in-a-film')!.hero]] as const) expect(stillOf(film)?.filename, what).toBe(poster.filename)
+    for (const collection of ['journal', 'collections'] as const) await payload.delete({ collection, where: { slug: { in: ['told-in-a-film', 'shown-in-a-film'] } } })
+    await payload.delete({ collection: 'authors', id: author })
+  })
   it('needs the same details as every picture, and is kept as long as the film uses it', async () => {
     const poster = await picture({ alt: '' })
     const m = await picture({ poster: poster.id }, movie())
@@ -208,7 +299,7 @@ describe('the copies the host keeps of a photograph', () => {
     const [ended, last, long] = [await until('2026-03-09'), await until('2026-03-10'), await until('2026-01-10')]
     hostSays(async () => {})
     // Ten past midnight in India on 10 March: the 9th is over, the 10th has just begun.
-    expect(await keepHouse(payload, new Date('2026-03-09T18:40:00Z'))).toEqual({ rightsEnded: 1 })
+    expect(await keepHouse(payload, new Date('2026-03-09T18:40:00Z'))).toEqual({ rightsEnded: 1, filesLeft: 0 })
     expect(asked).toEqual([[onPage(ended)]])
     await keepHouse(payload, new Date('2026-03-10T18:40:00Z'))
     expect(asked.at(-1)!.sort()).toEqual([onPage(ended), onPage(last)].sort())
