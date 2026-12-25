@@ -129,6 +129,8 @@ export const BridalStories: CollectionConfig = {
   slug: 'bridal-stories',
   labels: { singular: 'Bridal story', plural: 'Bridal stories' },
   admin: { useAsTitle: 'title', group: 'Stories' },
+  // What travels with a story when something else points to it. The consent record never does.
+  defaultPopulate: { title: true, slug: true, _status: true },
   ...page((s) => `/brides/${s}`, { consent: true }),
   fields: [
     { name: 'title', type: 'text', required: true },
@@ -159,6 +161,7 @@ export const CaseStudies: CollectionConfig = {
   slug: 'case-studies',
   labels: { singular: 'Custom commission', plural: 'Custom commissions' },
   admin: { useAsTitle: 'title', group: 'Stories', description: 'A commission told from brief to finished piece. Needs the client’s consent.' },
+  defaultPopulate: { title: true, slug: true, _status: true },
   ...page((s) => `/bespoke/${s}`, { consent: true }),
   fields: [
     { name: 'title', type: 'text', required: true },

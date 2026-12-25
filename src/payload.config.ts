@@ -40,11 +40,11 @@ export default buildConfig({
     livePreview: {
       url: ({ data, collectionConfig, globalConfig }) => {
         const slug = String((data as { slug?: string })?.slug ?? '')
-        const prefix: Record<string, string> = { pieces: '/shop/', journal: '/journal/', pages: '/', policies: '/', boutiques: '/' }
+        const prefix: Record<string, string> = { pieces: '/shop/', journal: '/journal/', 'bridal-stories': '/brides/', 'case-studies': '/bespoke/', pages: '/', policies: '/', boutiques: '/' }
         const target = globalConfig?.slug === 'home' ? '/' : collectionConfig && prefix[collectionConfig.slug] && slug ? prefix[collectionConfig.slug] + slug : '/'
         return `${site}/preview?path=${encodeURIComponent(target)}`
       },
-      collections: ['pieces', 'journal', 'pages', 'policies', 'boutiques'],
+      collections: ['pieces', 'journal', 'bridal-stories', 'case-studies', 'pages', 'policies', 'boutiques'],
       breakpoints: [{ name: 'phone', label: 'Phone', width: 390, height: 844 }, { name: 'tablet', label: 'Tablet', width: 820, height: 1180 }, { name: 'desktop', label: 'Desktop', width: 1440, height: 900 }],
     },
     meta: { titleSuffix: ' · Kirthi admin', icons: [{ rel: 'icon', type: 'image/png', url: '/icon.png' }, { rel: 'apple-touch-icon', url: '/apple-icon.png' }] },

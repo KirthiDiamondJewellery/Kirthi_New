@@ -52,6 +52,43 @@ An original that other items were made from cannot be deleted, and nothing in us
 
 The Boutique shows nothing until a piece is published. Nothing was put there for you.
 
+## Adding a bridal story
+
+1. Open **Bridal stories** and choose **Create new**.
+2. Give it a **title**.
+3. Under **Consent to publish**, tick the confirmation and attach the signed document. A story cannot be published without both. The tick, the document and your notes stay in the admin: they are never sent to the website.
+4. Write the bride's name exactly as she permits it, or leave it empty. The page shows the month and year of the wedding, never the day. **Hero image or film** is the picture at the top of the page, and the one shown wherever the story is listed or shared.
+5. Under **Photographs and film**, add the photographs in the order they should be seen. The page lays them out by itself and never crops them: a wide one goes across the page, two upright ones side by side, a single upright one on its own. To make a pair, put two upright photographs one after the other.
+6. Under **The pieces**, choose the pieces she wore, or describe them with a photograph each. How long it took is there too, and the credits: who photographed and filmed the day, with a link to their website if they have one.
+7. Use the **eye** button to see the page, then choose **Publish changes**.
+
+The title and the consent are all that is required. Whatever you leave empty does not appear.
+
+Each story has its own address, `/brides/` followed by its name, and leads to the next one. To show stories on a page, add the block **Selection of bridal stories** to it. Choose them by hand, or set it to **Latest**: the newest wedding comes first. A story with a number under **Sort order** goes before the others, the lowest number first.
+
+If the family changes its mind, open the story and choose **Unpublish**. Within seconds it is gone from its address, from every page that showed it, and from the lists search engines read. A search engine removes its own copy when it next visits. The photographs stay in the Media library, and someone who kept the address of one can still open it. If the family wants them gone too, delete the story first, then the photographs.
+
+## Adding a commission
+
+1. Open **Custom commissions** and choose **Create new**.
+2. Give it a **title**, and fill in **Consent to publish** as for a bridal story. These two are all that is required.
+3. Add what you have: the client's brief, the sketches, the choice of stone, the making in stages, the workshop's CAD renders, the finished piece, how long it took, and the client's words.
+4. Use the **eye** button to see the page, then choose **Publish changes**.
+
+With at least one sketch and one photograph of the finished piece, the page lays the first of each over one another, with a handle to slide between them. Choose two that show the piece from the same side.
+
+Each commission has its own address, `/bespoke/` followed by its name, and leads to the next one. To show commissions on a page, add the block **Selection of commissions** to it. Order and taking down work as for a bridal story.
+
+## People, dates and techniques
+
+**People**, **Timeline** and **Craft techniques** are three lists under The house. Each entry is written once and can be shown on any page:
+
+1. Add the entry to its list. There are no drafts here: saving an entry publishes it, and a change to it appears on the website within seconds.
+2. Open the page it belongs on, and add the block with the same name as the list.
+3. The block shows the whole list. To show only some of it, set **Show** to **Chosen by hand** and pick them, in the order you want.
+
+People and techniques follow their **Sort order**, lowest number first. Dates follow the year, and one without a year, such as "Today", comes last.
+
 ## Why something will not publish
 
 The admin stops a page from being published and tells you why, in a sentence:

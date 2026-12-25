@@ -574,7 +574,7 @@ dialog.sheet[data-sent] form, dialog.sheet[data-sent] [data-errors] { display: n
 @media (min-width: 900px) { .page, .hero { padding-top: 124px; } }
 /* Long unbroken words (a reference number, a web address) wrap instead of pushing the page sideways. */
 body { overflow-wrap: break-word; }
-h1, h2, h3, .mono, dd, .lede, .sub { overflow-wrap: anywhere; }
+h1, h2, h3, .mono, dd, .lede, .sub, .quote { overflow-wrap: anywhere; }
 .tile, .story { min-height: 44px; }
 .tile h3 { padding-top: 4px; }
 [data-zoom] { cursor: zoom-in; }
@@ -868,3 +868,40 @@ main form:not(dialog form) input, main form:not(dialog form) select, main form:n
   [data-kind="boutique"] .page-head, [data-kind="journal"] .page-head, [data-kind="page"] .page-head, [data-kind="boutique-page"] .page-head { padding-bottom: 36px; }
 }
 .strip { align-items: end; }
+
+/* ---- Bridal stories, commissions, and the people, dates and techniques of the house ---- */
+/* These two pages have many parts, some of them blocks. Every part sits the same distance from the one before. */
+:is([data-kind="story"], [data-kind="commission"]) section:not([class*="tone-"]) { padding-top: 0; }
+:is([data-kind="story"], [data-kind="commission"]) .richtext { max-width: 38em; }
+:is([data-kind="story"], [data-kind="commission"]) .payload-richtext > * + :not(h2, h3, h4) { margin-top: 1em; }
+/* Line breaks typed into a plain text field stay where they were typed. */
+:is([data-kind="story"], [data-kind="commission"]) :is(.quote, .note, .rows p), :is(.people, .years, .techniques) .sub { white-space: pre-line; }
+section > .compare { margin-top: 12px; }
+/* Photographs laid out by hand: a wide one across the page, two upright ones together, one alone no taller than the screen. */
+.photos > * + * { margin-top: 12px; }
+.photos .alone { max-width: calc(var(--across) * min(700px, 84svh)); }
+.photos figcaption { margin-bottom: 8px; }
+figcaption > span { min-width: 0; }
+.photos video { object-fit: contain; }
+.story .media { margin-bottom: 10px; }
+.story, .commissions > a, .years b { min-width: 0; overflow-wrap: anywhere; }
+.commissions { align-items: start; }
+.commissions .media { margin-bottom: 8px; }
+.tiles > div { break-inside: avoid; margin-bottom: 20px; }
+.tiles > div h3 { font-size: 16px; font-weight: 500; padding-top: 4px; }
+.bench a { display: inline-block; min-height: 44px; margin-block: -10px; padding-block: 10px; text-decoration: underline; text-underline-offset: 3px; }
+.people .sub { margin-top: 8px; }
+.people:has(.sub) { grid-template-columns: 1fr; gap: 36px; }
+.years li { align-content: start; }
+.years .media, .techniques .photos > :first-child { margin-top: 12px; }
+.techniques { display: grid; gap: 48px; }
+@media (min-width: 900px) {
+  .photos > * + * { margin-top: 24px; }
+  section.wrap.photos > .wide { grid-column: 1 / -1; }
+  section.wrap.photos > .sec:first-child { grid-row: auto; position: static; padding-bottom: 24px; }
+  .story:first-child .media { margin: 0; }
+  .tiles > div { margin-bottom: 40px; }
+  .commissions { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); }
+  .people:has(.sub) { grid-template-columns: repeat(3, 1fr); gap: 40px 24px; }
+  .techniques { gap: 72px; }
+}

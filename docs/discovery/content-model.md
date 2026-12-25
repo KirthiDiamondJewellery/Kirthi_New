@@ -16,8 +16,8 @@ Status: proposal. Nothing is built. Field lists follow section 7 of the brief; t
 | Pieces | `/shop/[slug]` | name, slug, at least one image with alt text and provenance | Stones as rows. Certificate lab, number and file. Selling mode per piece: enquire or buy online. Price optional. |
 | Collections | to confirm (see open questions) | name, slug | Ordered pieces, concept text, hero, blocks. |
 | Journal articles | `/journal/[slug]` | title, slug, summary, direct answer, author, body | Blocks in body, FAQs, sources, related pieces and articles. |
-| Bridal stories | to confirm | title, consent confirmation with document attached, hero | Gallery, films, pieces worn, credits. Cannot publish without consent. |
-| Bespoke case studies | shown on `/bespoke` (own URL to confirm) | title, consent confirmation | Brief, sketches, making-of, finished piece. |
+| Bridal stories | `/brides/[slug]` | title, consent confirmation with document attached | Gallery, films, pieces worn, credits. Cannot publish without consent. |
+| Bespoke case studies | `/bespoke/[slug]` | title, consent confirmation with document attached | Brief, sketches, making-of, finished piece. |
 | Boutiques | `/kochi`, `/calicut` | name, address, geo, phone, hours | Holiday exceptions, parking, landmarks, team, galleries. |
 | Pages | any path | title, slug | Ordered blocks. Covers Heritage, Methodology, Maison, Bespoke, Brides landing, Contact, Find a store, topic pages, 404, 500. |
 | Policies | `/terms`, `/pages/policies`, `/pages/exchange-policy` | title, body | Dated, with last-reviewed date. |
@@ -39,7 +39,7 @@ Home page (reorderable sections, signature-moment media), Navigation (header, fo
 
 ## Shared blocks
 
-Hero, rich text, image, image pair, gallery, film, image-and-text, pull quote, scroll sequence, process steps, before-and-after, certificate panel, specification table, comparison table, piece selection, journal selection, bridal story selection, testimonial, FAQ group, boutique card, map, call to action, enquiry form, embed, spacer, divider. Each has width, alignment, background tone, caption, credit and a show/hide toggle. Selections that resolve to zero items render nothing.
+Hero, rich text, image, image pair, gallery, film, image-and-text, pull quote, scroll sequence, process steps, before-and-after, certificate panel, specification table, comparison table, piece selection, journal selection, bridal story selection, commission selection, testimonial, FAQ group, people, timeline, craft techniques, boutique card, map, call to action, enquiry form, embed, spacer, divider. Each has width, alignment, background tone, caption, credit and a show/hide toggle. Selections that resolve to zero items render nothing.
 
 ## Media provenance (enforced in the CMS, not by convention)
 

@@ -62,11 +62,14 @@ export type ArticleInfo = { title: string; path: string; description?: string; i
 
 export const blogPosting = (site: SiteInfo, a: ArticleInfo) =>
   clean({
-    '@context': 'https://schema.org', '@type': 'BlogPosting', headline: a.title, url: abs(site, a.path), mainEntityOfPage: abs(site, a.path), description: a.description, image: a.image,
+    '@context': 'https://schema.org', '@type': 'BlogPosting', headline: a.title, url: abs(site, a.path), mainEntityOfPage: abs(site, a.path), description: a.description, image: a.image ? abs(site, a.image) : undefined,
     datePublished: a.published, dateModified: a.modified ?? a.published,
     author: a.author ? { '@type': 'Person', name: a.author.name, url: a.author.path ? abs(site, a.author.path) : undefined } : undefined,
     publisher: { '@id': abs(site, '/') + '/#organization' },
   })
+
+/** A bridal story or a commission. Neither has a writer or a publishing date among its fields, so none is claimed. */
+export const article = (site: SiteInfo, a: Omit<ArticleInfo, 'author' | 'published'>) => ({ ...blogPosting(site, a), '@type': 'Article' })
 
 export const faqPage = (items: { question: string; answer: string }[]) =>
   items.length
@@ -94,5 +97,5 @@ export const videoObject = (site: SiteInfo, v: FilmInfo) =>
 
 /** An author or a member of the house, with real credentials. */
 export const person = (site: SiteInfo, p: { name: string; path?: string; role?: string; credentials?: string; image?: string }) =>
-  clean({ '@context': 'https://schema.org', '@type': 'Person', name: p.name, url: p.path ? abs(site, p.path) : undefined, jobTitle: p.role, description: p.credentials, image: p.image, worksFor: { '@id': abs(site, '/') + '/#organization' } })
+  clean({ '@context': 'https://schema.org', '@type': 'Person', name: p.name, url: p.path ? abs(site, p.path) : undefined, jobTitle: p.role, description: p.credentials, image: p.image ? abs(site, p.image) : undefined, worksFor: { '@id': abs(site, '/') + '/#organization' } })
 

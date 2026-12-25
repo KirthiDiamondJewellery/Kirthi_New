@@ -2,9 +2,11 @@ import { RichText } from '@payloadcms/richtext-lexical/react'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { JsonLd } from '@/components/JsonLd'
-import { asMedia, Figure, Media } from '@/components/Media'
-import { boutiques as allBoutiques, cms, facts, publishedArticles, publishedPieces } from '@/lib/cms'
-import { faqPage } from '@/lib/structuredData'
+import { asMedia, Figure, firstStill, Media, stillOf } from '@/components/Media'
+import { Photographs } from '@/components/Photographs'
+import { boutiques as allBoutiques, facts, people, publishedArticles, publishedCommissions, publishedPieces, publishedStories, siteInfo, techniques, timeline } from '@/lib/cms'
+import { filmsIn } from '@/lib/films'
+import { faqPage, person, videoObject } from '@/lib/structuredData'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Block = Record<string, any> & { blockType: string; id?: string | null }
@@ -12,12 +14,15 @@ const has = (v: unknown) => (Array.isArray(v) ? v.length > 0 : v !== null && v !
 const rich = (v: any) => (v?.root?.children?.length ? <div className="richtext"><RichText data={v} /></div> : null)
 const tel = (n: string) => `tel:${n.replace(/[^\d+]/g, '')}`
 
-/** Wraps a block in its section, with its label on the left on wide screens, and its caption and credit. */
-function Section({ b, label, children }: { b: Block; label?: string | null; children: ReactNode }) {
+/**
+ * Wraps a block in its section, with its label on the left on wide screens, and its caption and credit.
+ * A list whose heading was left empty still has a name for screen readers, so the headings inside it follow on.
+ */
+function Section({ b, label, name, children }: { b: Block; label?: string | null; name?: string; children: ReactNode }) {
   const cls = ['wrap', b.width === 'full' ? 'bleed' : '', b.tone && b.tone !== 'page' ? `tone-${b.tone}` : '', b.alignment && b.alignment !== 'start' ? `align-${b.alignment}` : ''].filter(Boolean).join(' ')
   return (
     <section className={cls} data-block={b.blockType}>
-      {label ? <h2 className="sec">{label}</h2> : null}
+      {label ? <h2 className="sec">{label}</h2> : name ? <h2 className="vh">{name}</h2> : null}
       {children}
       {b.caption || b.credit ? <p className="note" style={{ marginTop: 10 }}>{b.caption}{b.caption && b.credit ? '. ' : ''}{b.credit}</p> : null}
     </section>
@@ -29,6 +34,13 @@ async function pick<T>(b: Block, key: string, all: () => Promise<T[]>): Promise<
   const docs = await all()
   return (b.mode === 'featured' ? docs.filter((d: any) => d.featured) : docs).slice(0, b.limit ?? 6)
 }
+
+/** Entries chosen by hand, in the order chosen. They are looked up in the full list, which has only what is published and brings the poster frame of a film. */
+function byHand<T extends { id: number }>(chosen: unknown, all: T[]): T[] {
+  const ids = ((chosen ?? []) as (T | number)[]).map((c) => (typeof c === 'object' ? c?.id : c))
+  return [...new Set(ids)].flatMap((id) => all.find((e) => e.id === id) ?? [])
+}
+const listed = <T extends { id: number }>(b: Block, key: string, all: T[]) => (b.mode === 'manual' ? byHand(b[key], all) : all)
 
 async function render(b: Block): Promise<ReactNode> {
   switch (b.blockType) {
@@ -98,12 +110,7 @@ async function render(b: Block): Promise<ReactNode> {
       if (!before || !after) return <Section b={b} label={b.heading}><Figure media={before ?? after} zoom /></Section>
       return (
         <Section b={b} label={b.heading}>
-          <div className="compare" style={{ marginTop: 12 }}>
-            <Media media={after} ratio="1" className="slot" />
-            <Media media={before} ratio="1" className="slot" />
-            <span className="divider" aria-hidden="true" />
-            <input type="range" min={4} max={96} defaultValue={50} aria-label={`Slide between ${b.beforeLabel || 'before'} and ${b.afterLabel || 'after'}`} />
-          </div>
+          <Compare before={before} after={after} label={`Slide between ${b.beforeLabel || 'before'} and ${b.afterLabel || 'after'}`} />
         </Section>
       )
     }
@@ -121,16 +128,62 @@ async function render(b: Block): Promise<ReactNode> {
     }
     case 'pieceSelection': {
       const items = await pick<any>(b, 'pieces', publishedPieces)
-      return items.length ? <Section b={b} label={b.heading}><div className="tiles">{items.map((p) => <PieceTile key={p.id} piece={p} />)}</div></Section> : null
+      return items.length ? <Section b={b} label={b.heading} name="Pieces"><div className="tiles">{items.map((p) => <PieceTile key={p.id} piece={p} />)}</div></Section> : null
     }
     case 'journalSelection': {
       const items = await pick<any>(b, 'articles', publishedArticles)
-      return items.length ? <Section b={b} label={b.heading}><div className="journal-list">{items.map((a) => <ArticleCard key={a.id} article={a} />)}</div></Section> : null
+      return items.length ? <Section b={b} label={b.heading} name="Articles"><div className="journal-list">{items.map((a) => <ArticleCard key={a.id} article={a} />)}</div></Section> : null
     }
     case 'bridalSelection': {
-      const all = async () => (await (await cms()).find({ collection: 'bridal-stories', where: { _status: { equals: 'published' } }, sort: '-weddingDate', limit: 24, depth: 1 })).docs
-      const items = await pick<any>(b, 'stories', all)
-      return items.length ? <Section b={b} label={b.heading}><div className="stories">{items.map((s) => <Link key={s.id} className="story" href={`/brides/${s.slug}`}><Media media={s.hero} /><div><h3>{s.title}</h3><p className="meta">{[s.location, s.weddingDate ? new Date(s.weddingDate).getFullYear() : null].filter(Boolean).join(', ')}</p></div></Link>)}</div></Section> : null
+      const items = await pick<any>({ ...b, stories: byHand(b.stories, await publishedStories()) }, 'stories', publishedStories)
+      return items.length ? <Section b={b} label={b.heading} name="Bridal stories"><div className="stories">{items.map((s) => <StoryCard key={s.id} story={s} />)}</div></Section> : null
+    }
+    case 'commissionSelection': {
+      const items = await pick<any>({ ...b, commissions: byHand(b.commissions, await publishedCommissions()) }, 'commissions', publishedCommissions)
+      if (!items.length) return null
+      return (
+        <Section b={b} label={b.heading} name="Commissions">
+          <div className="strip commissions">
+            {items.map((c) => <Link key={c.id} href={`/bespoke/${c.slug}`}><Media media={commissionPicture(c)} ratio="5 / 4" sizes="(min-width: 900px) 22vw, 72vw" /><h3>{c.title}</h3>{c.timeTaken ? <p className="meta">{c.timeTaken}</p> : null}</Link>)}
+          </div>
+        </Section>
+      )
+    }
+    case 'people': {
+      const all = listed(b, 'people', await people())
+      if (!all.length) return null
+      const site = await siteInfo()
+      return (
+        <Section b={b} label={b.heading} name="People">
+          <div className="people" style={{ marginTop: 12 }}>
+            {all.map((p) => (
+              <div key={p.id}>
+                <Media media={stillOf(p.portrait)} ratio="4 / 5" sizes="(min-width: 900px) 25vw, 100vw" />
+                <h3 style={{ marginTop: 8 }}>{p.name}</h3>
+                <p className="note">{[p.role, p.credentials].filter(Boolean).join('. ')}</p>
+                {p.biography ? <p className="sub">{p.biography}</p> : null}
+              </div>
+            ))}
+          </div>
+          <JsonLd data={all.filter((p) => p.role).map((p) => person(site, { name: p.name, role: p.role, credentials: p.credentials ?? undefined, image: stillOf(p.portrait)?.url ?? undefined }))} />
+        </Section>
+      )
+    }
+    case 'timeline': {
+      const all = listed(b, 'entries', await timeline())
+      return all.length ? <Section b={b} label={b.heading} name="Timeline"><ol className="years">{all.map((e) => <li key={e.id}><b>{e.year}</b><h3>{e.title}</h3>{e.text ? <p className="sub">{e.text}</p> : null}<Media media={e.media} zoom sizes="(min-width: 900px) 25vw, 100vw" /></li>)}</ol><Films parts={all.map((e) => ({ title: e.title, media: e.media }))} /></Section> : null
+    }
+    case 'techniques': {
+      const all = listed(b, 'techniques', await techniques())
+      if (!all.length) return null
+      return (
+        <Section b={b} label={b.heading} name="Craft techniques">
+          <div className="techniques">
+            {all.map((t) => <div key={t.id}><h3>{t.name}</h3><p className="sub">{t.explanation}</p><div className="photos"><Photographs items={[...(t.photographs ?? []), { item: t.film }]} /></div></div>)}
+          </div>
+          <Films parts={all.map((t) => ({ title: t.name, media: [t.photographs, t.film] }))} />
+        </Section>
+      )
     }
     case 'testimonial': {
       const t = b.testimonial && typeof b.testimonial === 'object' ? b.testimonial : null
@@ -208,6 +261,35 @@ async function render(b: Block): Promise<ReactNode> {
     default: return null
   }
 }
+
+/** What search engines are told about the films a block shows. */
+async function Films({ parts }: { parts: { title: string; media: unknown }[] }) {
+  const site = await siteInfo()
+  return <JsonLd data={filmsIn(parts, { title: site.name, createdAt: '' }).map((f) => videoObject(site, f))} />
+}
+
+/** Two pictures of the same size, one over the other, with a handle to slide between them. */
+export function Compare({ before, after, label, ratio = '1', priority }: { before: unknown; after: unknown; label: string; ratio?: string; priority?: boolean }) {
+  return (
+    <div className="compare">
+      <Media media={after} ratio={ratio} className="slot" priority={priority} />
+      <Media media={before} ratio={ratio} className="slot" />
+      <span className="divider" aria-hidden="true" />
+      <input type="range" min={4} max={96} defaultValue={50} aria-label={label} />
+    </div>
+  )
+}
+
+/** The picture a commission is known by: the finished piece, or what there is of it. */
+export const commissionPicture = (c: any) => firstStill([...(c.finished ?? []), ...(c.cad ?? []), ...(c.sketches ?? [])])
+
+/** One entry among others of its kind, large: its picture, its title and a quiet line. */
+const Entry = ({ href, picture, title, line }: { href: string; picture: unknown; title: string; line?: string | null }) => (
+  <Link className="story" href={href}><Media media={picture} /><div><h3>{title}</h3>{line ? <p className="meta">{line}</p> : null}</div></Link>
+)
+export const StoryCard = ({ story: s }: { story: any }) =>
+  <Entry href={`/brides/${s.slug}`} picture={stillOf(s.hero)} title={s.title} line={[s.location, s.weddingDate ? new Date(s.weddingDate).getUTCFullYear() : null].filter(Boolean).join(', ')} />
+export const CommissionCard = ({ commission: c }: { commission: any }) => <Entry href={`/bespoke/${c.slug}`} picture={commissionPicture(c)} title={c.title} line={c.timeTaken} />
 
 export function PieceTile({ piece, priority }: { piece: any; priority?: boolean }) {
   const first = piece.images?.[0]?.image

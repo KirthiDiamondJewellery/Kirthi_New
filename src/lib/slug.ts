@@ -18,7 +18,12 @@ export const rootSlug = (input: string) => input.split('/').map((part) => slugif
 /** A piece or article cannot be called "page" or "collections": those addresses hold the numbered pages and the collections. */
 export const LIST_RESERVED = ['page', 'collections', 'feed.xml']
 
+/** The addresses beneath these two pages belong to the entries they list. */
+const BENEATH: Record<string, string> = { brides: 'bridal stories', bespoke: 'custom commissions' }
+
 export function reservedProblem(slug: string): string | null {
-  return RESERVED.includes(slug.split('/')[0]) ? `The address /${slug} is already used by the site itself. Choose another.` : null
+  const [first, ...rest] = slug.split('/')
+  if (rest.length && BENEATH[first]) return `Addresses that begin with /${first}/ are already used by the site itself, for ${BENEATH[first]}. Choose another.`
+  return RESERVED.includes(first) ? `The address /${slug} is already used by the site itself. Choose another.` : null
 }
 
