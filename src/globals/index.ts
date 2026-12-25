@@ -92,7 +92,7 @@ export const Facts: GlobalConfig = {
     { name: 'leadTimes', type: 'array', admin: { description: IN_SECTION }, defaultValue: [{ item: 'Solitaires', duration: '2 weeks' }, { item: 'Engagement rings', duration: '2 weeks' }, { item: 'Bridal sets', duration: '2 to 4 weeks', condition: 'once the design is finalised' }],
       fields: [row({ name: 'item', label: 'What it applies to', type: 'text', required: true }, { name: 'duration', type: 'text', required: true }, { name: 'condition', type: 'text' })] },
     { name: 'pricingBasis', label: 'How a piece is priced', type: 'textarea', defaultValue: 'The certified diamonds and the weight of gold, plus making charges.', admin: { description: IN_SECTION } },
-    row({ name: 'gstPercent', label: 'GST on jewellery (%)', type: 'number', defaultValue: 3, min: 0, max: 28, admin: { description: 'Added to every price. Confirm the rate with your accountant.' } }, { name: 'idThreshold', label: 'PAN or ID needed above (Rs)', type: 'number', defaultValue: 200000, admin: { description: 'The page of a piece that costs more says so.' } }),
+    row({ name: 'gstPercent', label: 'GST on jewellery (%)', type: 'number', defaultValue: 3, min: 0, max: 28, admin: { description: 'Added to every price. Left empty, 3% is added. Confirm the rate with your accountant.' } }, { name: 'idThreshold', label: 'PAN or ID needed above (Rs)', type: 'number', defaultValue: 200000, admin: { description: 'The page of a piece that costs more says so.' } }),
     { name: 'history', label: 'The house, in a sentence', type: 'textarea', defaultValue: 'Dealing in diamonds since 1975, first as diamond cutters, and in jewellery since 2006.', admin: { description: TOLD } },
     { name: 'answerTime', label: 'When a request is answered', type: 'text', admin: { description: 'One sentence for somebody who has just sent a request, for example: The boutique answers by the next working day. Left empty, they read that the request has arrived and that they can call.' } },
     { name: 'orderTerms', label: 'Terms for online orders', type: 'textarea', defaultValue: 'Prices include GST. Delivery is by insured courier, signed for, at no extra charge. Made-to-order pieces are not refundable. Ready pieces may be returned within 7 days, unworn and with their certificate.', admin: { description: 'Not shown yet: it will stand beside the price once pieces can be bought online. Confirm the wording with your accountant.' } },
@@ -107,7 +107,7 @@ export const Announcements: GlobalConfig = {
 }
 
 export const BannedVocabulary: GlobalConfig = {
-  slug: 'banned-vocabulary', label: 'Banned vocabulary', admin: { group: 'Settings', description: 'Words the house never uses. Anything containing one cannot be published.' }, access: { read: isStaff, update: isOwner },
+  slug: 'banned-vocabulary', label: 'Banned vocabulary', admin: { group: 'Settings', description: 'Words the house never uses. Anything containing one cannot be published. If you empty the list, the words it began with still count.' }, access: { read: isStaff, update: isOwner },
   fields: [{ name: 'inUse', type: 'ui', admin: { components: { Field: '@/components/admin/WordsInUse#WordsInUse' } } }, { name: 'terms', type: 'array', defaultValue: DEFAULT_WORDS, fields: [row({ name: 'term', type: 'text', required: true }, { name: 'useInstead', type: 'text', admin: { description: 'Proposed to whoever is refused. Nothing is changed by itself.' } })] }],
 }
 
