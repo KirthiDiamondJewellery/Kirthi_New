@@ -3,12 +3,12 @@ import { getPayload } from 'payload'
 import { draftMode, headers } from 'next/headers'
 import { cache } from 'react'
 import { addressesNow, PER_PAGE, redirectsNow } from './addresses'
-import type { Config } from '@/payload-types'
+import type { Collection, Config, Piece } from '@/payload-types'
 import { followLinks, leadsTo, type Ways } from './links'
 import { shown } from './shown'
 import { siteOrigin } from './site'
 import { type FRAMES } from './slug'
-import { byYear, inOrder } from './stories'
+import { byYear, inOrder, joined } from './stories'
 import type { SiteInfo } from './structuredData'
 
 export const cms = cache(async () => getPayload({ config }))
@@ -36,10 +36,26 @@ export { PER_PAGE }
 export const publishedPieces = cache(async () => shown((await (await cms()).find({ collection: 'pieces', where: published, sort: ['sortOrder', '-createdAt'], limit: 2000, depth: 1, pagination: false, select: { name: true, slug: true, shortDescription: true, reference: true, availability: true, images: true, featured: true, sortOrder: true, createdAt: true, seo: { noindex: true } } })).docs))
 export const publishedArticles = cache(async () => shown((await (await cms()).find({ collection: 'journal', where: published, sort: ['-publishedOn', '-createdAt'], limit: 2000, depth: 2, pagination: false, select: { title: true, slug: true, summary: true, directAnswer: true, category: true, cover: true, publishedOn: true, createdAt: true, featured: true, sortOrder: true, seo: { noindex: true } } })).docs))
 const listed = <T extends { docs: unknown[] }>(found: T): T => ({ ...found, docs: shown(found.docs) })
+/** What a list shows of a piece. */
+const tile = { name: true, slug: true, reference: true, availability: true, images: true } as const
 /** One page of a list, with the count of pages. */
-export const piecesPage = cache(async (page: number) => listed(await (await cms()).find({ collection: 'pieces', where: published, sort: ['sortOrder', '-createdAt'], limit: PER_PAGE.pieces, page, depth: 1, select: { name: true, slug: true, reference: true, availability: true, images: true } })))
+export const piecesPage = cache(async (page: number) => listed(await (await cms()).find({ collection: 'pieces', where: published, sort: ['sortOrder', '-createdAt'], limit: PER_PAGE.pieces, page, depth: 1, select: tile })))
 export const articlesPage = cache(async (page: number) => listed(await (await cms()).find({ collection: 'journal', where: published, sort: ['sortOrder', '-publishedOn', '-createdAt'], limit: PER_PAGE.journal, page, depth: 2, select: { title: true, slug: true, summary: true, category: true, cover: true, publishedOn: true, sortOrder: true } })))
-export const publishedCollections = cache(async () => shown((await (await cms()).find({ collection: 'collections', where: published, sort: ['sortOrder', '-createdAt'], limit: 100, depth: 2, select: { name: true, slug: true, hero: true, pieces: true, season: true }, populate: { pieces: { _status: true } } })).docs))
+
+/** A piece belongs to a collection when either side says so: first those chosen in the collection, in that order, then those that name it themselves. */
+export async function piecesOf(c: Pick<Collection, 'id' | 'pieces'>) {
+  const naming = await (await cms()).find({ collection: 'pieces', where: { and: [published, { collection: { equals: c.id } }] }, sort: ['sortOrder', '-createdAt'], limit: 2000, depth: 1, pagination: false, select: tile })
+  return joined<Pick<Piece, 'id' | keyof typeof tile>>(chosen(c), shown(naming.docs))
+}
+const chosen = (c: Pick<Collection, 'pieces'>) => (c.pieces ?? []).filter((p): p is Piece => typeof p === 'object' && p._status === 'published')
+/** The collections, each with the number of its pieces. */
+export const publishedCollections = cache(async () => {
+  const [all, naming] = await Promise.all([
+    (await cms()).find({ collection: 'collections', where: published, sort: ['sortOrder', '-createdAt'], limit: 100, depth: 2, select: { name: true, slug: true, hero: true, pieces: true, season: true }, populate: { pieces: { _status: true } } }),
+    (await cms()).find({ collection: 'pieces', where: { and: [published, { collection: { exists: true } }] }, limit: 2000, depth: 0, pagination: false, select: { collection: true } }),
+  ])
+  return shown(all.docs).map((c) => ({ ...c, count: joined<{ id: number }>(chosen(c), naming.docs.filter((p) => p.collection === c.id)).length }))
+})
 
 /** Every published bridal story and commission, in the order they are shown, with what a list needs of each. */
 export const publishedStories = cache(async () => inOrder(shown((await (await cms()).find({ collection: 'bridal-stories', where: published, limit: 2000, depth: 2, pagination: false, select: { title: true, slug: true, hero: true, location: true, weddingDate: true, featured: true, sortOrder: true, createdAt: true } })).docs), (s) => s.weddingDate))

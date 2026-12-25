@@ -6,7 +6,8 @@ import sharp from 'sharp'
 import { indiaDate } from '../../src/lib/india'
 import { check, openChromium, until } from './lib'
 import { filled } from './filled'
-import { viewerByKeys } from './keys'
+import { viewerByFingers, viewerByKeys, viewerWhole } from './keys'
+import { beneathHead, besidePictures, bigLetters, oneFace, oneMainButton, onPaper, standsOut, stopsInSight, wholeWords, widthSettings } from './look'
 import { difference, whole } from './pictures'
 import { namedButGone, reading } from './reading'
 import { lighthouseBudgets, WIDTHS } from './site'
@@ -69,6 +70,13 @@ async function shared(page: Page, path: string, width: number, fail: (m: string)
     emptyHeads: [...document.querySelectorAll('main h1, main h2, main h3')].filter((h) => !(h.textContent ?? '').trim()).length,
     emptySections: [...document.querySelectorAll('main section')].filter((s) => (s as HTMLElement).innerText.trim().length === 0 && !s.querySelector('img, video')).length,
   }))
+  // Lists are read in rows: the second piece stands beside the first, and whatever stands to the right of an entry begins at its height, with a picture or without.
+  const rows = await page.evaluate(() => [...document.querySelectorAll('.tiles, .strip, .stories')].flatMap((list) => {
+    const at = [...list.children].map((e) => e.getBoundingClientRect()), name = `.${list.className.split(' ').join('.')}`
+    const uneven = at.filter((b, i) => i && b.left > at[i - 1].left + 1 && Math.abs(b.top - at[i - 1].top) > 1).length
+    return [uneven ? `${name} has ${uneven} entries that do not begin at the height of the one before` : '', at.length > 1 && list.matches('.tiles') && at[1].left <= at[0].left ? `the second of ${name} does not stand beside the first` : '', at.some((r) => r.width < 150) ? `${name} is squeezed to ${Math.round(Math.min(...at.map((r) => r.width)))} px` : ''].filter(Boolean)
+  }))
+  for (const r of rows) fail(`${path} @${width}: ${r}`)
   if (info.h1 !== 1) fail(`${path} @${width}: ${info.h1} h1 elements`)
   if (width < 1024 && info.small.length) fail(`${path} @${width}: touch targets under 44px: ${info.small.slice(0, 4).join(', ')}`)
   if (info.junk) fail(`${path} @${width}: the page prints “${info.junk}”`)
@@ -225,6 +233,10 @@ export async function templateChecks(base: string, admin: { email: string; passw
       if (/"offers"/.test(f.ld)) fail(`@${width}: a piece sold by enquiry emits an offer`)
 
       if (width === 390 || width === 1440) {
+        // A mouse cannot swipe, so there the gallery has two buttons. A finger needs none.
+        const next = page.locator('.gallery-meta [data-turn="1"]')
+        if ((await next.isVisible()) !== (width === 1440)) fail(`@${width}: the buttons beneath the gallery are ${width === 1440 ? 'missing for a mouse' : 'shown to a finger, which swipes'}`)
+        else if (width === 1440) { await next.click(); await page.waitForTimeout(1000); if ((await page.locator('.gallery [data-count]').innerText()) !== '2') fail(`@${width}: “Next” beneath the gallery does not lead to the second picture`); await page.goto(base + '/shop/template-full', { waitUntil: 'load' }) }
         // Tap the hero: the viewer opens with the picture, zooms, and closes.
         await page.locator('.gallery-track [data-zoom]').first().click()
         await page.waitForTimeout(500)
@@ -243,6 +255,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
         for (const src of await settle(page)) fail(`@${width}: a picture on the full piece never came: ${src}`)
         compare(`piece-full-${width}`, await whole(page), fail, note)
         await viewerByKeys(page, base + '/shop/template-full', (m) => fail(`@${width}: ${m}`))
+        if (width === 390) await viewerByFingers(page, base + '/shop/template-full', (m) => fail(`@${width}: ${m}`))
       }
 
       // The minimal piece: nothing that was left out leaves a trace.
@@ -264,6 +277,9 @@ export async function templateChecks(base: string, admin: { email: string; passw
         for (const v of res.violations) fail(`${path} @${width}: ${v.id} (${v.impact}): ${v.help}. ${v.nodes.slice(0, 2).map((x) => x.target.join(' ')).join('; ')}`)
       }
     }
+    await viewerWhole(browser, base + '/shop/template-full', fail)
+    const eye = await browser.newPage()
+    for (const look of [besidePictures, bigLetters, oneFace, onPaper, standsOut]) await look(eye, base + '/shop/template-full', (m) => fail(`The full piece: ${m}`))
     // Without JavaScript the whole piece is still there to read.
     const plain = await (await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 800 } })).newPage()
     await plain.goto(base + '/shop/template-full')
@@ -316,6 +332,8 @@ export async function templateChecks(base: string, admin: { email: string; passw
     await need('the minimal article', '/api/journal', { title: 'Minimal article', slug: 'template-article-minimal', summary: 'Only what is required.', directAnswer: 'The shortest possible answer.', author, relatedArticles: [hiddenArticle], relatedPieces: [hiddenPiece], publishedOn: '2020-01-01T00:00:00.000Z', _status: 'published' })
     await need('the full collection', '/api/collections', { name: 'Full collection', slug: 'template-collection', season: '2026', concept: rich('The idea behind the collection, in a sentence.'), hero: photo, pieces: [hiddenPiece, ...pieceIds.slice(0, 5)], layout: [{ blockType: 'pullQuote', quote: 'A quote inside the collection.' }], _status: 'published' })
     await need('the minimal collection', '/api/collections', { name: 'Minimal collection', slug: 'template-collection-minimal', _status: 'published' })
+    // As many collections as a house may have, some with a picture and some without.
+    for (let i = 3; i <= 10; i++) await need('a collection', '/api/collections', { name: `Necklaces and mookuthis ${i}`, slug: `template-collection-${i}`, hero: i % 3 ? photo : undefined, _status: 'published' })
     const personId = await need('a person', '/api/people', { name: 'Verification Person', role: 'Boutique manager (test entry)' })
     await need('the full boutique', '/api/boutiques', {
       name: 'Kirthi, Kochi', slug: 'template-kochi', streetAddress: '34/572, By Pass Road\nPalarivattom', locality: 'Kochi', region: 'Kerala', postalCode: '682024', latitude: 10.0, longitude: 76.3, phone: '+91 98470 86990', whatsapp: '+91 98470 86990', email: 'info@kirthidiamonds.com',
@@ -329,6 +347,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
     const spoken = await fetch(`${base}/api/globals/site-settings`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ defaultDescription: 'What this test site is about.' }) })
     if (!spoken.ok) throw new Error(`Could not set the sentence for the whole site: ${(await spoken.text()).slice(0, 300)}`)
     await need('the minimal page', '/api/pages', { title: 'Minimal page', slug: 'template-page-minimal', _status: 'published' })
+    await need('a page with a wide table', '/api/pages', { title: 'A wide table', slug: 'template-table', layout: [{ blockType: 'comparisonTable', heading: 'Four settings', columns: ['Four-claw', 'Bezel', 'Channel', 'Pavé'].map((label) => ({ label })), rows: [{ label: 'Fluorescence', cells: ['Unchanged', 'Unchanged', 'Unchanged', 'Unchanged'].map((value) => ({ value })) }] }], _status: 'published' })
     await need('a policy', '/api/policies', { title: 'Exchange policy', slug: 'pages/template-policy', summary: 'What can be exchanged, and how.', body: rich('The first clause of the policy.', 'The second clause.'), lastReviewed: '2026-11-15T00:00:00.000Z', _status: 'published' })
 
     if (!(await until(async () => (await fetch(base + '/template-heritage')).status === 200 && (await fetch(base + '/shop/page/2')).status === 200, 20000, 500))) return fail('The test pages did not appear')
@@ -337,18 +356,19 @@ export async function templateChecks(base: string, admin: { email: string; passw
     // What each page must show, and what a minimal entry must not.
     const expect: [string, string[], string[]][] = [
       // Newest first: the last pieces added are on page one, the first on page two.
-      ['/shop', ['the boutique', 'pieces', 'list piece 26', 'page 1 of 2', 'more pieces', 'collections', 'full collection', '2026, 5 pieces', 'minimal collection', 'pieces. ask us about any piece.'], ['list piece 01', 'nothing is listed']],
-      ['/shop/page/2', ['list piece 01', 'page 2 of 2', 'earlier pieces'], ['collections', 'list piece 26', 'nothing is listed']],
+      ['/shop', ['the boutique', 'pieces', 'list piece 26', 'page 1 of 2', 'next page', 'collections', 'full collection', '2026, 5 pieces', 'minimal collection', 'pieces. ask us about any piece.'], ['list piece 01', 'nothing is listed']],
+      ['/shop/page/2', ['list piece 01', 'page 2 of 2', 'previous page'], ['collections', 'list piece 26', 'nothing is listed']],
       ['/shop/collections/template-collection', ['full collection', '2026', 'the idea behind the collection', 'pieces', 'list piece 01', 'a quote inside the collection'], []],
       ['/shop/collections/template-collection-minimal', ['minimal collection', 'no piece of this collection is listed today', 'ask about this collection'], ['pieces', 'film', 'undefined']],
-      ['/journal', ['the journal', 'gia or igi', 'page 1 of 2', 'more articles', 'how gia and igi reports differ', '15 articles, the newest first.'], ['no article is listed']],
-      ['/journal/page/2', ['page 2 of 2', 'earlier articles', 'minimal article'], []],
+      ['/journal', ['the journal', 'gia or igi', 'page 1 of 2', 'next page', 'how gia and igi reports differ', '15 articles, the newest first.'], ['no article is listed']],
+      ['/journal/page/2', ['page 2 of 2', 'previous page', 'minimal article'], []],
       ['/journal/template-article', ['gia or igi: which report should you choose?', 'what each laboratory grades', 'verification author', '1 november 2026', 'updated', '20 november 2026', 'min', 'choose the report that comes with the stone', 'the first paragraph of the article body', 'at a glance', 'carlsbad', 'a caption inside the article', 'in short', 'compare stones, not laboratories', 'questions', 'is gia stricter than igi', 'sources', 'gia: the 4cs', 'a source without a link', 'written by', 'graduate gemologist', 'pieces in this article', 'list piece 03', 'read next'], []],
       ['/journal/template-article-minimal', ['minimal article', 'the shortest possible answer', 'verification author', '1 january 2020', 'read next'], ['updated', 'in short', 'questions', 'sources', 'pieces in this article', 'film']],
       ['/template-kochi', ['kirthi, kochi', '34/572, by pass road', 'palarivattom', 'kochi, kerala 682024', 'call +91 98470 86990', 'whatsapp', 'directions', 'opening hours', 'monday to saturday', '10:00 to 19:00', '1 january 2030', 'closed. new year', 'landmarks', 'on the bypass road', 'parking', 'info@kirthidiamonds.com', 'bespoke consultation, resizing', 'malayalam, english', 'the people', 'verification person', 'boutique manager'], []],
       ['/template-boutique-minimal', ['minimal boutique', '1 test road', 'calicut', 'call +91 98470 86002', 'opening hours', 'monday, wednesday and friday', '10:00 to 19:00', 'tuesday, thursday, saturday and sunday', 'closed'], ['monday to friday', 'whatsapp', 'directions', 'finding us', 'at this boutique', 'the people', 'film', 'the boutique\n']],
       ['/template-heritage', ['since 1975', 'the heritage', 'dealing in diamonds since 1975', 'three dates', 'nineteen seventy-five', 'the family enters the trade', 'solitaires', '2 weeks', 'how a piece is priced', 'start with a conversation'], []],
       ['/template-page-minimal', ['minimal page'], ['undefined']],
+      ['/template-table', ['four settings', 'four-claw', 'pavé', 'fluorescence'], []],
       ['/template-refers', ['page with hidden entries', 'described by its first words', 'visit', 'find us', 'chosen pieces', 'list piece 02'], ['chosen articles', 'articles\n']],
       // Nothing else is entered for it, so the page does not open a section for the one word “available”; the list says it.
       ['/shop/list-piece-1', ['list piece 01', 'enquire about this piece'], ['the details', 'related pieces', 'collection']],
@@ -414,7 +434,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
       // The pager is followed like a visitor would.
       await page.goto(base + '/shop', { waitUntil: 'load' })
       await page.locator('.pager a[rel="next"]').click()
-      await page.waitForURL(/\/shop\/page\/2$/, { timeout: 8000 }).catch(() => fail(`@${width}: "More pieces" on /shop does not lead to page 2`))
+      await page.waitForURL(/\/shop\/page\/2$/, { timeout: 8000 }).catch(() => fail(`@${width}: “Next page” on /shop does not lead to page 2`))
       await ctx.close()
     }
     for (const width of [390, 1440]) {
@@ -430,6 +450,23 @@ export async function templateChecks(base: string, admin: { email: string; passw
 
     // The words of The Boutique, The Journal and Contact, written in Pages, take the place of the standard ones.
     const words2 = async (path: string) => words((await read(path)).html)
+
+    // Every ground a section can have, and every width, with the things that can go wrong on them.
+    const looks = [
+      ...['page', 'stone', 'deep'].map((tone) => ({ blockType: 'callToAction', heading: 'Come and see', label: 'Ask about the setting, the stone and the time', action: 'consultation', tone })),
+      ...['wide', 'full'].flatMap((width) => [{ blockType: 'image', media: photo }, { blockType: 'imagePair', first: photo, second }, { blockType: 'gallery', style: 'swipe', items: [{ item: photo }, { item: second }] }, { blockType: 'gallery', style: 'grid', items: [{ item: photo }, { item: second }] }, { blockType: 'richText', body: rich('Words keep their measure.') }, { blockType: 'comparisonTable', columns: [{ label: 'GIA' }, { label: 'IGI' }], rows: [{ label: 'Founded', cells: [{ value: '1931' }, { value: '1975' }] }] }].map((b) => ({ ...b, width }))),
+    ]
+    await need('a page with every ground and width', '/api/pages', { title: 'Every ground and width', slug: 'template-looks', layout: looks, _status: 'published' })
+    await need('an article with every ground and width', '/api/journal', { title: 'Every ground and width', slug: 'template-article-looks', summary: 'A test of the looks.', directAnswer: 'A test of the looks.', author, publishedOn: '2020-01-01T00:00:00.000Z', layout: looks, _status: 'published' })
+    if (!(await until(async () => (await read('/template-looks')).status === 200 && (await read('/journal/template-article-looks')).status === 200, 20000, 500))) return fail('The pages with every ground and width did not appear')
+    const eye = await browser.newPage()
+    for (const [look, at] of [[standsOut, ['/template-looks', '/journal/template-article-looks']], [widthSettings, ['/template-looks', '/journal/template-article-looks']], [beneathHead, ['/shop', '/journal', '/contact', '/template-heritage']], [stopsInSight, ['/template-kochi']], [oneMainButton, ['/template-heritage']], [wholeWords, ['/shop']]] as const)
+      for (const path of at) await look(eye, base + path, (m) => fail(`${path}: ${m}`))
+    for (const width of [320, 360, 412]) for (const path of ['/template-table', '/template-looks', '/journal/template-article-looks']) {
+      await eye.setViewportSize({ width, height: 800 }); await eye.goto(base + path, { waitUntil: 'load' })
+      const is = await eye.evaluate(() => Math.max(innerWidth, document.documentElement.scrollWidth))
+      if (is > width) fail(`${path} @${width}: the page is ${is} px wide`)
+    }
     await need('the words of The Boutique', '/api/pages', { title: 'What we make', slug: 'shop', kicker: 'From the bench', introduction: 'Words written for the list of pieces.', layout: [{ blockType: 'callToAction', heading: 'Ask beneath the list', action: 'whatsapp' }], _status: 'published' })
     await need('the words of The Journal', '/api/pages', { title: 'Notes from the bench', slug: 'journal', introduction: 'Words written for the list of articles.', _status: 'published' })
     await need('the words of Contact', '/api/pages', { title: 'Talk to us', slug: 'contact', layout: [{ blockType: 'boutiqueCard' }, { blockType: 'enquiryForm', heading: 'What to write', text: 'Words above the form.' }], _status: 'published' })
@@ -463,13 +500,15 @@ export async function templateChecks(base: string, admin: { email: string; passw
       await page.goto(base + '/shop/list-piece-1', { waitUntil: 'load' })
       const inSheet = async (open: string) => { await page.locator(open).first().click(); await page.waitForTimeout(500); const href = await page.locator('#enquire a[data-chat]').first().getAttribute('href'); await page.keyboard.press('Escape'); await page.waitForTimeout(500); return href ?? '' }
       if (!decodeURIComponent(await inSheet('main [data-open="enquire"]')).includes('List piece 01')) fail('The WhatsApp button in the sheet does not name the piece the sheet was opened for')
+      // The button at the foot steps back while the one of the piece is in sight.
+      await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: 'instant' })); await page.waitForTimeout(500)
       if ((await inSheet('.dock [data-context="Consultation request"]')).includes('text=')) fail('The WhatsApp button in the sheet still names a piece although the sheet was opened from the bar')
     }
     await post('/api/globals/home', { layout: homeLayout })
     await browser.close()
     await templatesInWebKit(base, paths, null, shared, fail, note)
     await lighthouseBudgets(base, ['/shop', '/journal/template-article', '/template-kochi', '/shop/collections/template-collection'], { fail, note, stopped })
-    note(`${paths.length} pages from 30 pieces, 15 articles, 2 collections, 2 boutiques, 2 pages and a policy, at ${WIDTHS.join(', ')} px; paging limits; sitemap; structured data; axe; no-JavaScript read; Lighthouse; visual baselines.`)
+    note(`${paths.length} pages from 30 pieces, 15 articles, 10 collections, 2 boutiques, 3 pages and a policy, at ${WIDTHS.join(', ')} px; paging limits; sitemap; structured data; axe; no-JavaScript read; Lighthouse; visual baselines.`)
   })
 
   await filled('filled-lists', 'Links, words, data, pictures and headers of every page once more, with entries in the lists', base, admin, made.length)

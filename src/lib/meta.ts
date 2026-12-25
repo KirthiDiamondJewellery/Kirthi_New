@@ -26,7 +26,7 @@ export async function pageMeta(path: string, fallback: Fallback, seo?: Seo): Pro
   // WhatsApp leaves out a picture that is heavier than 600 KB, and the stored one can be. This is the copy that the pages show.
   const image = own ? { url: SITE_URL + sized(own.url, 1200), alt: own.alt } : SHARE
   return {
-    title: { absolute: searchTitle(title, s.name, path === '/' && Boolean(seo?.title?.trim())) }, description, alternates: { canonical: url, types: { 'application/rss+xml': [{ url: '/journal/feed.xml', title: `${journal}. ${s.name}` }] } }, robots: seo?.noindex ? { index: false, follow: true } : OPEN,
+    title: { absolute: searchTitle(title, s.name, path === '/' && Boolean(seo?.title?.trim())) }, description, alternates: { canonical: url, types: { 'application/rss+xml': [{ url: '/journal/feed.xml', title: searchTitle(journal, s.name) }] } }, robots: seo?.noindex ? { index: false, follow: true } : OPEN,
     openGraph: fallback.type === 'article'
       ? { title, description, url, siteName: s.name, locale: 'en_IN', images: [image], type: 'article', publishedTime: fallback.published, modifiedTime: fallback.modified }
       : { title, description, url, siteName: s.name, locale: 'en_IN', images: [image], type: 'website' },

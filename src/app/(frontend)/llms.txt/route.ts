@@ -2,7 +2,7 @@ import { boutiques, cms, facts, frame, journalTitle, navigation, publishedArticl
 import { longDay, specialDays, specialTimes, weekInWords } from '@/lib/hours'
 import { isFrame } from '@/lib/slug'
 import { commissionGist, inOrder, pageGist, storyGist } from '@/lib/stories'
-import { collectionGist, oneLine as o } from '@/lib/text'
+import { addressLine, collectionGist, oneLine as o } from '@/lib/text'
 
 export const revalidate = 300
 
@@ -44,7 +44,7 @@ export async function GET() {
     L.push('## Boutiques')
     for (const b of shops.filter(open)) {
       const hours = weekInWords(b.hours), special = specialDays(b.exceptions, new Date(), 14).map((d) => `${longDay(d.date)}: ${specialTimes(d).toLowerCase()}`).join('; ')
-      L.push(`- [${o(b.name)}](${u('/' + b.slug)}): ${o(b.streetAddress)}, ${o(b.locality)}${b.postalCode ? ' ' + b.postalCode : ''}. Phone ${b.phone}.${b.whatsapp ? ` WhatsApp ${b.whatsapp}.` : ''}${hours ? ` Open ${hours}.` : ''}${special ? ` ${special}.` : ''}`)
+      L.push(`- [${o(b.name)}](${u('/' + b.slug)}): ${o(addressLine(b))}. Phone ${b.phone}.${b.whatsapp ? ` WhatsApp ${b.whatsapp}.` : ''}${hours ? ` Open ${hours}.` : ''}${special ? ` ${special}.` : ''}`)
     }
     L.push('')
   }

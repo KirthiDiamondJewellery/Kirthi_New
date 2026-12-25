@@ -8,15 +8,15 @@ import { atTheBoutiques } from '@/lib/contact'
 import { breadcrumbList, collectionPage } from '@/lib/structuredData'
 import type { Page } from '@/payload-types'
 
-/** Earlier and later pages of a long list. Plain links, so every page of the list can be reached and read. */
-export function Pager({ base, page, pages, what }: { base: string; page: number; pages: number; what: string }) {
+/** The pages before and after this one of a long list. Plain links, so every page can be reached and read. A list may be put in order by hand, so nothing here speaks of older or newer. */
+export function Pager({ base, page, pages }: { base: string; page: number; pages: number }) {
   if (pages <= 1) return null
   const href = (n: number) => (n === 1 ? base : `${base}/page/${n}`)
   return (
     <nav className="pager" aria-label="Pages of this list">
-      {page > 1 ? <Link className="btn" href={href(page - 1)} rel="prev">Earlier {what}</Link> : <span />}
+      {page > 1 ? <Link className="btn" href={href(page - 1)} rel="prev">Previous page</Link> : <span />}
       <span className="mono">Page {page} of {pages}</span>
-      {page < pages ? <Link className="btn" href={href(page + 1)} rel="next">More {what}</Link> : <span />}
+      {page < pages ? <Link className="btn" href={href(page + 1)} rel="next">Next page</Link> : <span />}
     </nav>
   )
 }
@@ -66,7 +66,7 @@ export async function BoutiqueList({ page }: { page: number }) {
                   <Link key={c.id} href={`/shop/collections/${c.slug}`}>
                     {stillOf(c.hero) ? <Media media={stillOf(c.hero)} ratio="5 / 4" sizes="(min-width: 900px) 33vw, 72vw" priority={i === firstPictured} /> : null}
                     <h3>{c.name}</h3>
-                    <p className="meta">{[c.season, (c.pieces ?? []).length ? `${(c.pieces ?? []).length} ${(c.pieces ?? []).length === 1 ? 'piece' : 'pieces'}` : null].filter(Boolean).join(', ')}</p>
+                    <p className="meta">{[c.season, c.count ? `${c.count} ${c.count === 1 ? 'piece' : 'pieces'}` : null].filter(Boolean).join(', ')}</p>
                   </Link>
                 ))}
               </div>
@@ -75,7 +75,7 @@ export async function BoutiqueList({ page }: { page: number }) {
           <section className="wrap" style={{ paddingTop: 0 }}>
             <h2 className="sec">Pieces <span className="count">{list.totalDocs}</span></h2>
             <div className="tiles">{list.docs.map((p, i) => <PieceTile key={p.id} piece={p} priority={i < 2 && firstPictured < 0} />)}</div>
-            <Pager base="/shop" page={page} pages={list.totalPages} what="pieces" />
+            <Pager base="/shop" page={page} pages={list.totalPages} />
           </section>
         </>
       )}
@@ -107,7 +107,7 @@ export async function JournalList({ page }: { page: number }) {
         <section className="wrap" style={{ paddingTop: 8 }}>
           <h2 className="vh">Articles</h2>
           <div className="journal-list">{list.docs.map((a, i) => <ArticleCard key={a.id} article={a} lead={first && i === 0} priority={i === 0} />)}</div>
-          <Pager base="/journal" page={page} pages={list.totalPages} what="articles" />
+          <Pager base="/journal" page={page} pages={list.totalPages} />
         </section>
       )}
       <Blocks blocks={own?.layout} />

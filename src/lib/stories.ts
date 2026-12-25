@@ -1,5 +1,5 @@
 import { convertLexicalToPlaintext } from '@payloadcms/richtext-lexical/plaintext'
-import { gist, oneLine } from './text'
+import { gist, oneLine, sentences } from './text'
 
 type Entry = { id: number; createdAt: string; sortOrder?: number | null }
 
@@ -15,6 +15,9 @@ export function inOrder<T extends Entry>(entries: T[], dateOf: DayOf<T> = () => 
   const place = (e: T) => e.sortOrder ?? Number.MAX_SAFE_INTEGER, then = byDay(dateOf)
   return [...entries].sort((a, b) => place(a) - place(b) || then(a, b))
 }
+
+/** Two lists as one: the first in its order, then whatever the second has besides. */
+export const joined = <T extends { id: number }>(first: T[], then: T[]): T[] => [...first, ...then.filter((e) => first.every((f) => f.id !== e.id))]
 
 /** The entry after this one. After the last comes the first, so every entry can be reached from another. */
 export function nextAfter<T extends { id: number }>(entries: T[], id: number): T | null {
@@ -44,7 +47,7 @@ export const pageGist = (p: { introduction?: string | null; layout?: unknown[] |
 /** What a story holds, for search results and llms.txt: those facts and its first words, and nothing the entry does not say. */
 export function storyGist(s: Story, house: string, max?: number): string {
   const line = storyFacts(s).join(', '), text = firstWords(s.layout)
-  return line || text ? gist([text ? null : s.title, line, text].filter(Boolean).join('. '), max) : `${s.title}, a bridal story by ${house}.`
+  return line || text ? gist(sentences(text ? null : s.title, line, text), max) : `${s.title}, a bridal story by ${house}.`
 }
 
 /** The same for a commission: the client's brief, or the first words written about it. */

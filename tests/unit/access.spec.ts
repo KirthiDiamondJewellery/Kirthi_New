@@ -19,6 +19,7 @@ const lists: Record<string, Record<string, string>> = {
   users: { read: '-ppy', create: '---y', update: '-ppy', delete: '---y' },
   'audit-log': { read: '---y', create: '----', update: '----', delete: '----' },
   problems: { read: '---y', create: '----', update: '----', delete: '---y' },
+  leftovers: { read: '---p', create: '----', update: '----', delete: '----' },
 }
 const settings: Record<string, string> = { home: '--yy', 'gold-rate': '--yy', navigation: '--yy', facts: '--yy', announcements: '--yy', 'site-settings': '---y', 'banned-vocabulary': '---y', verification: '---y' }
 const fields: Record<string, string> = { 'media.approved create': '---y', 'media.approved update': '---y', 'media.withheld create': '--yy', 'media.withheld update': '--yy', 'users.role create': '---y', 'users.role update': '---y' }

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { Blocks, Compare, PieceTile } from '@/components/Blocks'
+import { Blocks, Compare, GalleryMeta, PieceTile } from '@/components/Blocks'
 import { JsonLd } from '@/components/JsonLd'
 import { asMedia, Media, piecePicture, stillOf } from '@/components/Media'
 import { hasText, Rich } from '@/components/Rich'
@@ -13,7 +13,7 @@ import { inr, priceOf } from '@/lib/pricing'
 import { pageMeta } from '@/lib/meta'
 import { entries } from '@/lib/shown'
 import { breadcrumbList, product } from '@/lib/structuredData'
-import { absoluteUrl } from '@/lib/text'
+import { absoluteUrl, sentences } from '@/lib/text'
 
 // Built on first visit, then kept and refreshed when its content changes. Never worked out afresh for every visitor.
 export const generateStaticParams = async () => []
@@ -44,9 +44,11 @@ export default async function PiecePage({ params }: Props) {
   const film = asMedia(piece.film)
   const stones = piece.stones ?? []
   const collection = typeof piece.collection === 'object' ? piece.collection : null
-  const related = entries(piece.relatedPieces), stories = entries(piece.bridalStories)
+  const related = entries(piece.relatedPieces).filter((p) => p.id !== piece.id), stories = entries(piece.bridalStories)
   const weight = [piece.grossWeight ? `${piece.grossWeight} g gross` : null, piece.netWeight ? `${piece.netWeight} g net` : null].filter(Boolean).join(', ')
   const availability = piece.availability === 'made-to-order' ? 'Made to order' : piece.availability === 'sold' ? 'Sold' : 'Available'
+  // That a piece is sold stands beside its reference, also where nothing else is known of it and "The details" are missing.
+  const about = [piece.category, piece.reference ? `ref. ${piece.reference}` : null, piece.availability === 'sold' ? 'sold' : null].filter(Boolean).join(', ')
   // The price: a fixed one if the house set it, otherwise worked out from the gold rate and what the piece holds.
   // A rate that has not been renewed for days makes no price: the piece then says that its price is given on request.
   const worked = priceOf(piece, ratesToday(rate), f.gstPercent ?? 3)
@@ -58,7 +60,7 @@ export default async function PiecePage({ params }: Props) {
   const priced = showPrice && piece.sellingMode !== 'enquire'
   const rateDay = rate.rateDate ? dayInWords(rate.rateDate) : null
   const cells: [string, string | null | undefined, boolean?][] = [
-    ['Metal', [piece.metal, piece.purity].filter(Boolean).join(', ')], ['Hallmark', piece.hallmark], ['Weight', weight], ['Size', [piece.dimensions, piece.sizes].filter(Boolean).join('. ')],
+    ['Metal', [piece.metal, piece.purity].filter(Boolean).join(', ')], ['Hallmark', piece.hallmark], ['Weight', weight], ['Size', sentences(piece.dimensions, piece.sizes)],
     ['Availability', availability], ['Lead time', piece.leadTime], ['Made to order', piece.customisable, true], ['Care', piece.care, true],
   ]
   const bench = cells.filter(([, v]) => v)
@@ -68,7 +70,7 @@ export default async function PiecePage({ params }: Props) {
 
   return (
     <article data-kind="piece" data-piece-name={piece.name} data-piece-id={piece.id} data-ask={ask}>
-      <nav className="wrap crumbs" aria-label="Breadcrumb"><Link className="back mono" href="/shop"><span aria-hidden="true">&larr;</span> {shop}</Link>{collection ? <span className="back mono">{collection.name}</span> : null}</nav>
+      <nav className="wrap crumbs" aria-label="Breadcrumb"><Link className="back mono" href="/shop"><span aria-hidden="true">&larr;</span> {shop}</Link>{collection ? <Link className="back mono" href={`/shop/collections/${collection.slug}`}>{collection.name}</Link> : null}</nav>
       <div className={images.length || film ? 'piece-top' : undefined}>
         {images.length || film ? (
           <div className="gallery wrap">
@@ -76,12 +78,12 @@ export default async function PiecePage({ params }: Props) {
               {images.map((i, n) => <Media key={i.id ?? n} media={i.image} zoom priority={n === 0} ratio="4 / 5" sizes="(min-width: 900px) 50vw, 100vw" />)}
               {film ? <Media media={film} ratio="4 / 5" /> : null}
             </div>
-            {images.length + (film ? 1 : 0) > 1 ? <div className="gallery-meta"><span className="mono"><span data-count>1</span> of {images.length + (film ? 1 : 0)}</span><span className="mono">Swipe. Tap to enlarge</span></div> : null}
+            <GalleryMeta count={images.length + (film ? 1 : 0)} />
           </div>
         ) : null}
         <section className="wrap piece-info" style={{ paddingTop: 26 }}>
           <h1>{piece.name}</h1>
-          {piece.reference || piece.category ? <p className="meta">{[piece.category, piece.reference ? `ref. ${piece.reference}` : null].filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase())}</p> : null}
+          {about ? <p className="meta">{about.replace(/^./, (c) => c.toUpperCase())}</p> : null}
           {piece.shortDescription ? <p className="lede" style={{ marginTop: 12 }}>{piece.shortDescription}</p> : null}
           {showPrice ? (
             <div className="pricing" style={{ marginTop: 18 }}>
@@ -142,7 +144,7 @@ export default async function PiecePage({ params }: Props) {
 
       {hasText(piece.designStory) ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">The design</h2><Rich data={piece.designStory} /></section> : null}
 
-      <Blocks blocks={piece.layout} />
+      <Blocks blocks={piece.layout} here={path} />
 
       {stories.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Worn by</h2><div className="rows" style={{ marginTop: 12 }}>{stories.map((s) => <Link key={s.id} href={`/brides/${s.slug}`}><h3>{s.title}</h3></Link>)}</div></section> : null}
       {related.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Related pieces</h2><div className="tiles">{related.map((p) => <PieceTile key={p.id} piece={p} />)}</div></section> : null}
@@ -150,7 +152,7 @@ export default async function PiecePage({ params }: Props) {
       <JsonLd data={[
         product(site, { name: piece.name, path, description: piece.shortDescription ?? undefined, images: absolute, sku: piece.reference ?? undefined, material: [piece.metal, piece.purity].filter(Boolean).join(' ') || undefined,
           price: priced ? total : null, currency: 'INR', availability: 'InStoreOnly' }),
-        breadcrumbList(site, [{ name: 'Home', path: '/' }, { name: shop, path: '/shop' }, { name: piece.name, path }]),
+        breadcrumbList(site, [{ name: 'Home', path: '/' }, { name: shop, path: '/shop' }, ...(collection ? [{ name: collection.name, path: `/shop/collections/${collection.slug}` }] : []), { name: piece.name, path }]),
       ]} />
     </article>
   )

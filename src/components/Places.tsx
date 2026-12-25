@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { tel, whatsapp } from '@/lib/contact'
 import { longDay, specialDays, specialTimes, weekLines } from '@/lib/hours'
+import { addressLine } from '@/lib/text'
 import type { Boutique } from '@/payload-types'
 
 /** The boutiques side by side: where each is, when it is open, and every way to reach it. A holiday is named from two weeks before. */
@@ -13,7 +14,7 @@ export function Places({ shops }: { shops: Boutique[] }) {
         return (
           <div className="place" key={s.id}>
             <h3><Link href={`/${s.slug}`}>{s.name}</Link></h3>
-            <p className="sub">{s.streetAddress}, {s.locality}{s.postalCode ? ` ${s.postalCode}` : ''}</p>
+            <p className="sub">{addressLine(s)}</p>
             {weekLines(s.hours, true).filter((l) => !l.closed).map((l) => <p className="mono" key={l.days}>{l.days}, {l.times}</p>)}
             {specialDays(s.exceptions, now, 14).map((d, i) => <p className="note" key={d.id ?? i}>{longDay(d.date)}: {specialTimes(d).toLowerCase()}{d.note ? `. ${d.note}` : ''}</p>)}
             <a href={tel(s.phone)}>{s.phone}</a>

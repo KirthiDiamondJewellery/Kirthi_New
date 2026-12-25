@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { EnquiryForm } from '@/components/EnquiryForm'
 import { boutiques, linked, navigation, settings } from '@/lib/cms'
 import { chats, tel } from '@/lib/contact'
+import { addressLine } from '@/lib/text'
 
 /** What the button that leads to the house is called, everywhere. */
 const STANDARD_ACTION = 'Request a consultation'
@@ -15,6 +16,7 @@ export async function Header() {
       <div className="thread" aria-hidden="true" />
       <header className="bar top">
         <Link className="wordmark" href="/"><Image className="mark" src="/logo.png" alt="" width={507} height={640} priority sizes="52px" />{s.name}</Link>
+        <Dock place="bar-actions" />
         <a className="menu-btn" href="#site-menu" data-open="menu" role="button" aria-haspopup="dialog">Menu<i aria-hidden="true" /></a>
       </header>
     </>
@@ -59,11 +61,12 @@ export async function Menu() {
   )
 }
 
-export async function Dock() {
+/** The button that leads to the house stands at the foot of a phone and in the header of a wide screen. It is written in both places, and each screen shows one (styles.css). */
+export async function Dock({ place = 'dock' }: { place?: 'dock' | 'bar-actions' }) {
   const nav = await navigation()
   const action = nav.primaryActionLabel || STANDARD_ACTION
   return (
-    <nav className="bar dock" aria-label="Actions">
+    <nav className={place} aria-label="Actions">
       {/* The bar is the same on every page, so without JavaScript the contact page sees from where somebody comes which piece is meant. */}
       <a className="btn" href="/contact?piece=here" rel="nofollow" data-only="piece" data-open="enquire" data-context="piece">Enquire</a>
       <a className="btn primary" href="/contact" data-open="enquire" data-context="Consultation request"><span className="long">{action}</span><span className="short">{action === STANDARD_ACTION ? 'Consultation' : action}</span></a>
@@ -77,7 +80,7 @@ export async function Sheet() {
   return (
     <dialog className="sheet" id="enquire" aria-labelledby="enquire-title">
       <div className="panel">
-        <button className="sheet-grip" data-close aria-label="Close. Drag down or press to dismiss" />
+        <button className="sheet-grip" data-close aria-label="Close"><span>Close</span></button>
         <div className="sheet-body">
           <p className="sheet-kicker" data-context-out />
           <h2 id="enquire-title">{nav.primaryActionLabel || STANDARD_ACTION}</h2>
@@ -99,9 +102,13 @@ export function Viewer() {
   return (
     <dialog className="viewer" id="viewer" aria-label="Image viewer">
       <div className="panel">
-        <div className="viewer-top"><span className="viewer-zoom">100%</span><button data-close aria-label="Close viewer">Close</button></div>
+        <div className="viewer-top"><span className="viewer-zoom">100%</span><span className="viewer-count" /><button data-close aria-label="Close viewer">Close</button></div>
         <div className="viewer-stage"><div className="viewer-img" /></div>
-        <p className="viewer-bottom"><span className="viewer-caption" /><span className="viewer-hint">Pinch or double-tap to zoom. Drag to move.</span></p>
+        <div className="viewer-bottom">
+          <button data-turn="-1">Previous</button>
+          <p><span aria-live="polite"><span className="viewer-caption" /> <span className="viewer-credit" /></span> <span className="viewer-hint"><span className="by-finger">Pinch or double-tap to zoom. Drag to move.</span><span className="by-mouse">Scroll or double-click to zoom. Drag to move.</span></span></p>
+          <button data-turn="1">Next</button>
+        </div>
       </div>
     </dialog>
   )
@@ -126,7 +133,7 @@ export async function Footer() {
           {shops.map((b) => (
             <address key={b.id}>
               <strong>{b.name}</strong>
-              <span>{b.streetAddress}, {b.locality}{b.postalCode ? ` ${b.postalCode}` : ''}</span>
+              <span>{addressLine(b)}</span>
               <a href={tel(b.phone)}>{b.phone}</a>
             </address>
           ))}

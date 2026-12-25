@@ -5,26 +5,28 @@ import { Behaviours } from '@/components/Behaviours'
 import { BackHome, Dock, Footer, Header, Menu, Sheet, Viewer } from '@/components/Chrome'
 import { JsonLd } from '@/components/JsonLd'
 import { PreviewBar } from '@/components/PreviewBar'
-import { previewing, settings, siteInfo, SITE_URL } from '@/lib/cms'
+import { journalTitle, previewing, settings, siteInfo, SITE_URL } from '@/lib/cms'
 import { OPEN } from '@/lib/meta'
 import { organization, webSite } from '@/lib/structuredData'
+import { searchTitle } from '@/lib/searchTitle'
 import './styles.css'
 
-// Two families, self-hosted: a book serif for headings and a plain sans for everything else.
+// Two families, self-hosted: a book serif for headings and a plain sans for everything else. The rupee sign was put into the
+// serif from the family's own file of further letters (latin-ext), so that a price is set in one face. The sans has none.
 const serif = localFont({ src: [{ path: '../../fonts/newsreader-latin-400-normal.woff2', weight: '400', style: 'normal' }, { path: '../../fonts/newsreader-latin-400-italic.woff2', weight: '400', style: 'italic' }], variable: '--font-serif', display: 'swap', fallback: ['Georgia', 'Times New Roman', 'serif'], adjustFontFallback: 'Times New Roman' })
 const sans = localFont({ src: '../../fonts/instrument-sans-latin-wght-normal.woff2', variable: '--font-sans', weight: '400 700', display: 'swap', fallback: ['system-ui', 'Arial', 'sans-serif'], adjustFontFallback: 'Arial' })
 
 export const revalidate = 300
-export const viewport: Viewport = { themeColor: '#1a242b', width: 'device-width', initialScale: 1, viewportFit: 'cover' }
+export const viewport: Viewport = { themeColor: '#18222a', width: 'device-width', initialScale: 1, viewportFit: 'cover' }
 
 export async function generateMetadata(): Promise<Metadata> {
-  const s = await settings()
+  const [s, journal] = await Promise.all([settings(), journalTitle()])
   return {
     metadataBase: new URL(SITE_URL),
     title: { default: s.defaultTitle || s.name, template: `%s. ${s.name}` },
     verification: { google: s.googleVerification || undefined, other: s.bingVerification ? { 'msvalidate.01': s.bingVerification } : undefined },
     robots: OPEN,
-    alternates: { types: { 'application/rss+xml': [{ url: '/journal/feed.xml', title: `The Journal. ${s.name}` }] } },
+    alternates: { types: { 'application/rss+xml': [{ url: '/journal/feed.xml', title: searchTitle(journal, s.name) }] } },
   }
 }
 

@@ -13,7 +13,7 @@ import { entries } from '@/lib/shown'
 import { faqPage, person, videoObject } from '@/lib/structuredData'
 import { inOrder, newestFirst } from '@/lib/stories'
 import { maySpeak } from '@/lib/testimonials'
-import { langOf } from '@/lib/text'
+import { langOf, sentences } from '@/lib/text'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Block = Record<string, any> & { blockType: string; id?: string | null }
@@ -25,20 +25,25 @@ const rich = (v: unknown) => (hasText(v) ? <Rich data={v} /> : null)
  * A list whose heading was left empty still has a name for screen readers, so the headings inside it follow on.
  */
 function Section({ b, label, name, children }: { b: Block; label?: string | null; name?: string; children: ReactNode }) {
-  const cls = ['wrap', b.width === 'wide' || b.width === 'full' ? 'bleed' : '', b.tone && b.tone !== 'page' ? `tone-${b.tone}` : '', b.alignment && b.alignment !== 'start' ? `align-${b.alignment}` : ''].filter(Boolean).join(' ')
+  const cls = ['wrap', b.width === 'wide' ? 'bleed' : b.width === 'full' ? 'bleed full' : '', b.tone && b.tone !== 'page' ? `tone-${b.tone}` : '', b.alignment && b.alignment !== 'start' ? `align-${b.alignment}` : ''].filter(Boolean).join(' ')
   return (
     <section className={cls} data-block={b.blockType}>
       {label ? <h2 className="sec">{label}</h2> : name ? <h2 className="vh">{name}</h2> : null}
       {children}
-      {b.caption || b.credit ? <p className="note" style={{ marginTop: 10 }}>{b.caption}{b.caption && b.credit ? '. ' : ''}{b.credit}</p> : null}
+      {b.caption || b.credit ? <p className="note" style={{ marginTop: 10 }}>{sentences(b.caption, b.credit)}</p> : null}
     </section>
   )
 }
 
-/** "Latest" goes by the day alone. The featured ones keep the order of their list, where a number set by hand comes first. */
-async function pick<T>(b: Block, key: string, all: () => Promise<T[]>, day?: string): Promise<T[]> {
+/**
+ * "Latest" goes by the day alone. The featured ones keep the order of their list, where a number set by hand comes first.
+ * The page the block stands on is never one of them: "here" is its address, and "root" that of its kind.
+ * What was chosen by hand stays as chosen.
+ */
+async function pick(b: Block, key: string, all: () => Promise<any[]>, root: string, here?: string, day?: string): Promise<any[]> {
+  const dayOf = (d: any) => (day ? d[day] : null)
   if (b.mode === 'manual') return entries(b[key] as any[])
-  const docs = (await all()) as any[], dayOf = (d: any) => (day ? d[day] : null)
+  const docs = (await all()).filter((d) => `${root}/${d.slug}` !== here)
   return (b.mode === 'featured' ? inOrder(docs.filter((d) => d.featured), dayOf) : newestFirst(docs, dayOf)).slice(0, b.limit ?? 6)
 }
 
@@ -68,7 +73,7 @@ async function render(b: Block, { here, priority, form }: Place): Promise<ReactN
         </Section>
       )
     case 'richText': { const body = rich(b.body); return body ? <Section b={b}>{body}</Section> : null }
-    case 'image': return asMedia(b.media) ? <Section b={b}><Figure media={b.media} natural zoom sizes="(min-width: 900px) 70vw, 100vw" priority={priority} /></Section> : null
+    case 'image': return asMedia(b.media) ? <Section b={b}><Figure media={b.media} natural zoom sizes={b.width === 'full' ? '100vw' : '(min-width: 900px) 70vw, 100vw'} priority={priority} /></Section> : null
     case 'imagePair': return asMedia(b.first) || asMedia(b.second) ? <Section b={b}><div className={asMedia(b.first) && asMedia(b.second) ? 'pair' : undefined}><Figure media={b.first} zoom priority={priority} /><Figure media={b.second} zoom priority={priority && !asMedia(b.first)} /></div></Section> : null
     case 'gallery': {
       const items = ((b.items ?? []) as any[]).filter((i) => asMedia(i.item))
@@ -78,11 +83,11 @@ async function render(b: Block, { here, priority, form }: Place): Promise<ReactN
           <Section b={b}>
             <div className="gallery">
               <div className="gallery-track">{items.map((i, n) => <Media key={i.id ?? n} media={i.item} zoom sizes="100vw" priority={priority && n === 0} />)}</div>
-              {items.length > 1 ? <div className="gallery-meta"><span className="mono"><span data-count>1</span> of {items.length}</span><span className="mono">Swipe. Tap to enlarge</span></div> : null}
+              <GalleryMeta count={items.length} />
             </div>
           </Section>
         )
-      return <Section b={b}><div className={b.style === 'sequence' ? 'split' : items.length > 1 ? 'grid-gallery' : undefined} style={b.style === 'sequence' ? { gridTemplateColumns: '1fr' } : undefined}>{items.map((i, n) => <Figure key={i.id ?? n} media={i.item} caption={i.caption} credit={i.credit} zoom natural={b.style === 'sequence'} priority={priority && n === 0} />)}</div></Section>
+      return <Section b={b}><div className={b.style === 'sequence' ? 'sequence' : items.length > 1 ? 'grid-gallery' : undefined}>{items.map((i, n) => <Figure key={i.id ?? n} media={i.item} caption={i.caption} credit={i.credit} zoom natural={b.style === 'sequence'} priority={priority && n === 0} />)}</div></Section>
     }
     case 'film': {
       const film = asMedia(b.film) ?? (b.streamUrl ? { url: b.streamUrl as string, alt: null } : null)
@@ -127,24 +132,22 @@ async function render(b: Block, { here, priority, form }: Place): Promise<ReactN
     case 'comparisonTable': {
       const cols = (b.columns ?? []) as any[], rows = (b.rows ?? []) as any[]
       if (!cols.length || !rows.length) return null
-      return <Section b={b} label={b.heading}><table className="cmp"><thead><tr><th scope="col">{b.corner || <span className="vh">Compared</span>}</th>{cols.map((c, i) => <th key={c.id ?? i} scope="col">{c.label}</th>)}</tr></thead><tbody>{rows.map((r, i) => <tr key={r.id ?? i}><th scope="row">{r.label}</th>{cols.map((_, n) => <td key={n}>{r.cells?.[n]?.value ?? ''}</td>)}</tr>)}</tbody></table></Section>
+      return <Section b={b} label={b.heading}><div className="cmp-frame" tabIndex={0} role="group" aria-label={b.heading || 'Comparison'}><table className="cmp"><thead><tr><th scope="col">{b.corner || <span className="vh">Compared</span>}</th>{cols.map((c, i) => <th key={c.id ?? i} scope="col">{c.label}</th>)}</tr></thead><tbody>{rows.map((r, i) => <tr key={r.id ?? i}><th scope="row">{r.label}</th>{cols.map((_, n) => <td key={n}>{r.cells?.[n]?.value ?? ''}</td>)}</tr>)}</tbody></table></div></Section>
     }
     case 'pieceSelection': {
-      const items = await pick<any>(b, 'pieces', publishedPieces)
+      const items = await pick(b, 'pieces', publishedPieces, '/shop', here)
       return items.length ? <Section b={b} label={b.heading} name="Pieces"><div className="tiles">{items.map((p) => <PieceTile key={p.id} piece={p} />)}</div></Section> : null
     }
     case 'journalSelection': {
-      const items = await pick<any>({ ...b, articles: byHand(b.articles, await publishedArticles()) }, 'articles', publishedArticles, 'publishedOn')
+      const items = await pick({ ...b, articles: byHand(b.articles, await publishedArticles()) }, 'articles', publishedArticles, '/journal', here, 'publishedOn')
       return items.length ? <Section b={b} label={b.heading} name="Articles"><div className="journal-list">{items.map((a) => <ArticleCard key={a.id} article={a} />)}</div></Section> : null
     }
     case 'bridalSelection': {
-      const others = (await publishedStories()).filter((s) => `/brides/${s.slug}` !== here)
-      const items = await pick<any>({ ...b, stories: byHand(b.stories, others) }, 'stories', async () => others, 'weddingDate')
+      const items = await pick({ ...b, stories: byHand(b.stories, await publishedStories()) }, 'stories', publishedStories, '/brides', here, 'weddingDate')
       return items.length ? <Section b={b} label={b.heading} name="Bridal stories"><div className="stories">{items.map((s) => <StoryCard key={s.id} story={s} />)}</div></Section> : null
     }
     case 'commissionSelection': {
-      const others = (await publishedCommissions()).filter((c) => `/bespoke/${c.slug}` !== here)
-      const items = await pick<any>({ ...b, commissions: byHand(b.commissions, others) }, 'commissions', async () => others)
+      const items = await pick({ ...b, commissions: byHand(b.commissions, await publishedCommissions()) }, 'commissions', publishedCommissions, '/bespoke', here)
       if (!items.length) return null
       return (
         <Section b={b} label={b.heading} name="Commissions">
@@ -165,7 +168,7 @@ async function render(b: Block, { here, priority, form }: Place): Promise<ReactN
               <div key={p.id}>
                 <Media media={stillOf(p.portrait)} ratio="4 / 5" sizes="(min-width: 900px) 25vw, 100vw" />
                 <h3 style={{ marginTop: 8 }}>{p.name}</h3>
-                <p className="note">{[p.role, p.credentials].filter(Boolean).join('. ')}</p>
+                <p className="note">{sentences(p.role, p.credentials)}</p>
                 {p.biography ? <p className="sub">{p.biography}</p> : null}
               </div>
             ))}
@@ -267,12 +270,21 @@ async function Films({ parts }: { parts: { title: string; media: unknown }[] }) 
   return <JsonLd data={filmsIn(parts, { title: site.name, createdAt: '' }).map((f) => videoObject(site, f))} />
 }
 
+/** Beneath a gallery: which picture this is, and the way to the others. A finger swipes; a mouse or a keyboard has two buttons. */
+export const GalleryMeta = ({ count }: { count: number }) => (count > 1 ? (
+  <div className="gallery-meta mono">
+    <span><span data-count>1</span> of {count}</span>
+    <span className="by-finger">Swipe. Tap to enlarge</span>
+    <span className="turns"><button type="button" data-turn="-1">Previous</button><button type="button" data-turn="1">Next</button></span>
+  </div>
+) : null)
+
 /** Two pictures of the same size, one over the other, with a handle to slide between them. */
 export function Compare({ before, after, label, ratio = '1', priority }: { before: unknown; after: unknown; label: string; ratio?: string; priority?: boolean }) {
   return (
     <div className="compare">
-      <Media media={after} ratio={ratio} className="slot" priority={priority} />
-      <Media media={before} ratio={ratio} className="slot" />
+      <Media media={after} ratio={ratio} priority={priority} />
+      <Media media={before} ratio={ratio} />
       <span className="divider" aria-hidden="true" />
       <input type="range" min={4} max={96} defaultValue={50} aria-label={label} />
     </div>

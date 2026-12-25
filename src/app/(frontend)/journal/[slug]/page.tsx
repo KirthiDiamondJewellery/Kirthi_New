@@ -53,7 +53,7 @@ export default async function ArticlePage({ params }: Props) {
   const films = (a.films ?? []).filter((f) => asMedia(f.item))
   const { published, updated, modified } = dates(a)
   const minutes = a.readingTime || Math.max(1, Math.round((countWords(a.layout) + countWords(a.directAnswer)) / 220))
-  const faqs = entries(a.faqs), pieces = entries(a.relatedPieces), chosen = entries(a.relatedArticles)
+  const faqs = entries(a.faqs), pieces = entries(a.relatedPieces), chosen = entries(a.relatedArticles).filter((r) => r.id !== a.id)
   // Related articles are chosen by hand, or else are the most recent in the same category, then the most recent of all.
   const all = await publishedArticles(), others = chosen.length ? chosen.flatMap((c) => all.find((x) => x.id === c.id) ?? []) : all.filter((x) => x.id !== a.id).sort((x, y) => Number(y.category === a.category) - Number(x.category === a.category)).slice(0, 3)
 
@@ -75,7 +75,7 @@ export default async function ArticlePage({ params }: Props) {
       <section className="wrap prose" style={{ paddingTop: 0 }}>
         <p className="answer">{a.directAnswer}</p>
       </section>
-      <Blocks blocks={a.layout} />
+      <Blocks blocks={a.layout} here={path} />
       {films.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Film</h2><div style={{ marginTop: 12, display: 'grid', gap: 16 }}>{films.map((f, i) => <Figure key={f.id ?? i} media={f.item} caption={f.caption} credit={f.credit} ratio="16 / 9" />)}</div></section> : null}
       {(a.takeaways ?? []).length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">In short</h2><ol className="rows" style={{ marginTop: 12 }}>{a.takeaways!.map((t, i) => <li key={t.id ?? i}><div><p style={{ color: 'inherit', fontSize: 'inherit' }}>{t.text}</p></div></li>)}</ol></section> : null}
       {faqs.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Questions</h2><div className="rows" style={{ marginTop: 12 }}>{faqs.map((f) => <div key={f.id}><div><h3>{f.question}</h3><p>{f.answer}</p></div></div>)}</div></section> : null}

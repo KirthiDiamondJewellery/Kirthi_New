@@ -1,0 +1,209 @@
+import type { Page } from '@playwright/test'
+
+/**
+ * How the pages look, measured. A comparison with a kept picture is made at two widths, with letters of the usual size and
+ * without a keyboard, and it defends whatever was there when the picture was taken. Each of these was wrong once.
+ */
+type Say = (m: string) => void
+const visit = async (page: Page, url: string, width: number, height = 800) => {
+  await page.setViewportSize({ width, height })
+  await page.goto(url, { waitUntil: 'load' })
+  await page.waitForTimeout(350)
+}
+const isShown = (page: Page, selector: string) => page.locator(selector).first().isVisible()
+
+/** Whoever moves with the Tab key sees where they are: nothing they reach lies beneath the bar at the top or the buttons at the bottom. Down the page from its top, and up from its foot. */
+export async function stopsInSight(page: Page, url: string, fail: Say) {
+  for (const [width, height] of [[1366, 768], [390, 700]]) for (const key of ['Tab', 'Shift+Tab']) {
+    await visit(page, url, width, height)
+    if (key !== 'Tab') await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }))
+    for (let n = 0, first = ''; n < 150; n++) {
+      await page.keyboard.press(key)
+      const stop = await page.evaluate(() => {
+        const e = document.activeElement
+        if (!e || e === document.body) return null
+        const b = e.getBoundingClientRect(), own = e.closest('.bar, .dock')
+        const seen = [[0.5, 0.5], [0.1, 0.5], [0.9, 0.5], [0.5, 0.1], [0.5, 0.9]].some(([x, y]) => { const top = document.elementFromPoint(b.left + b.width * x, b.top + b.height * y); return top && (e.contains(top) || top.contains(e)) && top.closest('.bar, .dock') === own })
+        return { seen, name: (e.getAttribute('aria-label') || e.textContent || e.getAttribute('name') || e.tagName).trim().slice(0, 40), at: `${Math.round(b.left)} ${Math.round(b.top + scrollY)}` }
+      })
+      if (!stop || stop.at === first) break
+      first ||= stop.at
+      if (!stop.seen) fail(`at ${width}×${height} the ${key} key stops at “${stop.name}”, which lies beneath the bar or the buttons`)
+    }
+  }
+}
+
+/** For a reader who has the letters alone shown twice as large, and on a phone that shows the whole page so, which leaves 206 px: the words of the bar lie beside each other, and the menu can be closed. */
+export async function bigLetters(page: Page, url: string, fail: Say) {
+  for (const width of [206, 390, 900, 1280]) {
+    await visit(page, url, width, width < 300 ? 422 : 844)
+    if (width > 300) await page.evaluate(() => { const all = [...document.querySelectorAll<HTMLElement>('body *')], sizes = all.map((e) => parseFloat(getComputedStyle(e).fontSize)); all.forEach((e, i) => { e.style.fontSize = `${sizes[i] * 2}px` }) })
+    const look = async (where: string, at: string) => {
+      const all = await page.evaluate((at) => [...document.querySelectorAll(at)].filter((e) => e.getClientRects().length).map((e) => {
+        const r = document.createRange(); r.selectNodeContents(e)
+        const [a, b] = [e.getBoundingClientRect(), r.getBoundingClientRect()]
+        return { name: (e.textContent ?? '').trim(), left: Math.min(a.left, b.left), right: Math.max(a.right, b.right), top: Math.min(a.top, b.top), bottom: Math.max(a.bottom, b.bottom) }
+      }), at)
+      all.forEach((a, i) => {
+        if (a.left < -1 || a.right > width + 1) fail(`at ${width} px with large letters “${a.name}” ${where} stands from ${Math.round(a.left)} to ${Math.round(a.right)}`)
+        for (const b of all.slice(i + 1)) if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) fail(`at ${width} px with large letters “${a.name}” ${where} lies over “${b.name}”`)
+      })
+    }
+    await look('on the page', '.bar.top :is(.wordmark, .btn, .menu-btn), .dock .btn')
+    await page.locator('header [data-open="menu"]').evaluate((b: HTMLElement) => b.click())
+    await page.waitForTimeout(500)
+    await look('in the menu', 'dialog[open] :is(.wordmark, .menu-close)')
+  }
+}
+
+/** On paper nothing stays in place while the page moves on: a bar or a button would stand on every sheet, over the words. */
+export async function onPaper(page: Page, url: string, fail: Say) {
+  await visit(page, url, 1280)
+  await page.emulateMedia({ media: 'print' })
+  const stay = await page.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => { const { position } = getComputedStyle(e); return e.getClientRects().length && (position === 'fixed' || (position === 'sticky' && !e.closest('main'))) }).map((e) => `${e.tagName.toLowerCase()}.${e.className}`))
+  for (const name of stay) fail(`printed, ${name} stands on every sheet`)
+  await page.emulateMedia({ media: null })
+}
+
+/** The panel for requests says how to close it: with a word at the side of a wide screen, with the grip a phone has. */
+export async function sheetCloses(page: Page, url: string, fail: Say) {
+  for (const width of [390, 1180, 1440]) {
+    await visit(page, url, width)
+    await page.locator('[data-open="enquire"]:visible').first().click()
+    await page.waitForTimeout(600)
+    const closer = page.locator('#enquire .sheet-grip'), height = Math.round((await closer.boundingBox())?.height ?? 0)
+    if (height < 44) fail(`at ${width} px what closes the panel for requests is ${height} px high`)
+    if (width >= 900 && !/close/i.test(await closer.innerText())) fail(`at ${width} px no word says how to close the panel for requests`)
+    await closer.click()
+    await page.waitForTimeout(600)
+    if (await page.evaluate(() => (document.getElementById('enquire') as HTMLDialogElement).open)) fail(`at ${width} px the panel for requests does not close`)
+  }
+}
+
+/** One main button at a time: while the page's own is in sight on a phone, the one at the foot steps back, and comes again. */
+export async function oneMainButton(page: Page, url: string, fail: Say) {
+  await visit(page, url, 390)
+  const own = page.locator('main .btn.primary[data-open="enquire"]').last()
+  await own.evaluate((b) => b.scrollIntoView({ block: 'center', behavior: 'instant' })); await page.waitForTimeout(500)
+  if (await isShown(page, '.dock')) fail('on a phone two main buttons stand above each other: the page’s own and the one at the foot')
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' })); await page.waitForTimeout(500)
+  if (!(await isShown(page, '.dock'))) fail('on a phone the button at the foot does not come back')
+}
+
+/** Where the form itself stands, no button opens a second copy of it. */
+export async function oneForm(page: Page, url: string, fail: Say) {
+  for (const width of [390, 1440]) { await visit(page, url, width); if (await isShown(page, ':is(.dock, header) [data-open="enquire"]:visible')) fail(`at ${width} px a button opens a second copy of the form that stands on the page`) }
+}
+
+type Colour = number[]
+const over = (c: string, ground: Colour = [0, 0, 0]): Colour => { const [r, g, b, a = 1] = (c.match(/[\d.]+/g) ?? []).map(Number); return [r, g, b].map((v, i) => v * a + ground[i] * (1 - a)) }
+const light = (c: Colour) => { const [r, g, b] = c.map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
+const contrast = (a: Colour, b: Colour) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05)
+
+/** Three to one on every ground a section can have: the main button and the edge of a field against what is around them, and the ring that shows where the keyboard is, which nothing cuts off. */
+export async function standsOut(page: Page, url: string, fail: Say) {
+  const said = new Set<string>()
+  for (const width of [390, 1366]) {
+    await visit(page, url, width)
+    // From here on the browser takes the focus for that of a keyboard, and draws the ring.
+    await page.keyboard.press('Tab')
+    for (const at of await page.locator(':is(header, main, .dock, .foot) :is(a, button, input, select, textarea, [tabindex="0"]):visible').all()) {
+      const is = await at.evaluate((at: HTMLElement) => {
+        if (at.tabIndex < 0) return null
+        at.focus()
+        // The handle of a comparison lies unseen over its pictures, which carry the ring for it.
+        const e = at.closest('.compare') ?? at, s = getComputedStyle(e), ring = parseFloat(s.outlineWidth) + parseFloat(s.outlineOffset), b = e.getBoundingClientRect()
+        let around = e.parentElement, cut = false
+        for (let box = e.parentElement; box && box !== document.body; box = box.parentElement) {
+          const r = box.getBoundingClientRect(), { overflowX, overflowY } = getComputedStyle(box)
+          if ((overflowX !== 'visible' && (b.left - ring < r.left - 1 || b.right + ring > r.right + 1)) || (overflowY !== 'visible' && (b.top - ring < r.top - 1 || b.bottom + ring > r.bottom + 1))) cut = true
+        }
+        while (around && /^rgba\(.*, 0\)$/.test(getComputedStyle(around).backgroundColor)) around = around.parentElement
+        return {
+          name: (at.getAttribute('aria-label') || at.textContent || at.getAttribute('name') || at.tagName).trim().slice(0, 40), on: around?.closest('[class*="tone-"], .page-head, header, .dock, .foot')?.className ?? 'the page',
+          ground: around ? getComputedStyle(around).backgroundColor : 'rgb(255, 255, 255)', ring: s.outlineStyle === 'none' ? null : s.outlineColor, cut,
+          fill: e.matches('.btn.primary') ? s.backgroundColor : null, edge: e.matches('input, select, textarea') ? s.borderTopColor : null,
+        }
+      })
+      if (!is) continue
+      const ground = over(is.ground), weak = (what: string, c: string | null) => { const by = c ? contrast(over(c, ground), ground) : 0; return by < 3 ? `${what} ${by.toFixed(2)}` : '' }
+      const wrong = [weak('the ring of the keyboard', is.ring), is.fill ? weak('the button', is.fill) : '', is.edge ? weak('the edge', is.edge) : '', is.cut ? 'the ring is cut off' : ''].filter(Boolean).join(', ')
+      // One line for each kind of thing on each ground, not one for every link of a list.
+      if (wrong && !said.has(is.on + wrong)) { said.add(is.on + wrong); fail(`“${is.name}” on ${is.on} cannot be told from what is around it (3 is needed): ${wrong}`) }
+    }
+  }
+}
+
+/** The headline of a dark head begins at the margin of the page. What comes first beneath it has the room every section has, and no line above it: a list, a form, or the words that say a list is empty. */
+export async function beneathHead(page: Page, url: string, fail: Say) {
+  for (const [width, room] of [[390, 44], [1366, 72]]) {
+    await visit(page, url, width)
+    const { inset, first, line } = await page.evaluate(() => {
+      const head = document.querySelector('main :is(.page-head, .hero)')!, end = head.getBoundingClientRect().bottom, after = [...document.querySelectorAll('main *')].filter((e) => head.compareDocumentPosition(e) & 4 && !head.contains(e) && e.getClientRects().length && !e.closest('.vh'))
+      const seen = after.find((e) => e.matches('img, video') || [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim()))
+      const line = after.find((e) => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); return parseFloat(s.borderTopWidth) > 0 && r.width > 200 && r.top - end < 60 && !e.matches('input, select, textarea, .btn') })
+      return { inset: Math.round(head.querySelector('h1')!.getBoundingClientRect().left - parseFloat(getComputedStyle(document.querySelector('.bar.top')!).paddingLeft)), first: seen ? Math.round(seen.getBoundingClientRect().top - end) : null, line: line ? Math.round(line.getBoundingClientRect().top - end) : null }
+    })
+    if (inset) fail(`at ${width} px the headline begins ${inset} px beside the margin`)
+    if (line !== null) fail(`at ${width} px a line stands ${line} px beneath the dark head`)
+    if (first !== null && first < room - 1) fail(`at ${width} px what comes first beneath the dark head has ${first} px of room instead of ${room}`)
+  }
+}
+
+/** "Wide" goes from one margin of the page to the other, and "Full bleed" to both edges of the window. Words keep their place, and the page is never wider than the window. */
+export async function widthSettings(page: Page, url: string, fail: Say) {
+  for (const width of [320, 390, 900, 1366, 1920]) {
+    await visit(page, url, width)
+    const { whole, margin, all } = await page.evaluate(() => ({
+      whole: document.documentElement.scrollWidth, margin: parseFloat(getComputedStyle(document.querySelector('.bar.top')!).paddingLeft),
+      all: [...document.querySelectorAll('section.wrap.bleed')].flatMap((s) => [...s.querySelectorAll('figure, .pair, .grid-gallery, .gallery, .compare, .split, .cmp-frame, .richtext')].filter((e) => !e.parentElement!.closest('.pair, .grid-gallery, .gallery, .split, .compare')).map((e) => ({ what: `${s.getAttribute('data-block')}, ${s.matches('.full') ? 'full bleed' : 'wide'},`, full: s.matches('.full'), words: e.matches('.richtext'), table: e.matches('.cmp-frame'), left: Math.round(e.getBoundingClientRect().left), right: Math.round(e.getBoundingClientRect().right) }))),
+    }))
+    if (whole > width) fail(`at ${width} px the page is ${whole} px wide`)
+    if (!all.length) fail('nothing on this page is set to “Wide” or “Full bleed”')
+    for (const { what, full, words, table, left, right } of all) {
+      const [from, to] = full && !words && !table ? [0, width] : [Math.round(margin), Math.round(width - margin)]
+      // On a phone there is no room to give, so "Wide" changes nothing there, and a table is pushed sideways from edge to edge.
+      const good = words ? left >= from - 1 && right <= to + 1 : (width < 900 && (!full || table)) || (Math.abs(left - from) < 2 && Math.abs(right - to) < 2)
+      if (!good) fail(`at ${width} px ${what} stands from ${left} to ${right} instead of ${from} to ${to}`)
+    }
+  }
+}
+
+/** Beside the pictures of a piece the words have the whole column, on the narrowest wide screen too, and the page is no wider than the window. */
+export async function besidePictures(page: Page, url: string, fail: Say) {
+  for (const width of [900, 911, 1024, 1366, 1920]) {
+    await visit(page, url, width)
+    const { whole, inset, words, column } = await page.evaluate(() => { const [box, h1] = [document.querySelector('.piece-info')!, document.querySelector('.piece-info h1')!].map((e) => e.getBoundingClientRect()); return { whole: document.documentElement.scrollWidth, inset: Math.round(h1.left - box.left), words: Math.round(h1.width), column: Math.round(box.width) } })
+    if (whole > width) fail(`at ${width} px the page is ${whole} px wide`)
+    if (inset > 1 || words < column - 1) fail(`at ${width} px the words beside the pictures have ${words} of the ${column} px of their column`)
+  }
+}
+
+/** However many collections there are, their names stay whole words. */
+export async function wholeWords(page: Page, url: string, fail: Say) {
+  for (const width of [320, 900, 1280, 1440]) {
+    await visit(page, url, width)
+    const broken = await page.evaluate(() => [...document.querySelectorAll('main h3')].flatMap((h) => {
+      const node = h.firstChild, r = document.createRange()
+      return node?.nodeType !== 3 ? [] : [...node.textContent!.matchAll(/\S+/g)].filter((w) => { r.setStart(node, w.index); r.setEnd(node, w.index + w[0].length); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1 }).map((w) => w[0])
+    }))
+    if (broken.length) fail(`at ${width} px these words are broken in two: ${broken.slice(0, 5).join(', ')}`)
+  }
+}
+
+/** The page for an address that is not there offers one way home, not two beneath each other. */
+export async function oneWayHome(page: Page, url: string, fail: Say) {
+  await visit(page, url, 390)
+  const ways = await page.locator(':is(main a[href="/"], .back-home):visible').allInnerTexts()
+  if (ways.length !== 1) fail(`the page offers ${ways.length} ways home: ${ways.map((w) => `“${w.replace(/\s+/g, ' ').trim()}”`).join(', ')}`)
+}
+
+/** A price is set in one typeface, its rupee sign too. That of the device is heavier than the thin figures beside it. */
+export async function oneFace(page: Page, url: string, fail: Say) {
+  await visit(page, url, 390)
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('DOM.enable'); await cdp.send('CSS.enable')
+  const { root } = await cdp.send('DOM.getDocument'), { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '.price' })
+  const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId })
+  if (fonts.length !== 1) fail(`the price is set in ${fonts.length} typefaces: ${fonts.map((f) => f.familyName).join(', ')}`)
+}

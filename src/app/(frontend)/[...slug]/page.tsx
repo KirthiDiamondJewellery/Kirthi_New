@@ -13,7 +13,7 @@ import { dayInWords } from '@/lib/india'
 import { pageMeta } from '@/lib/meta'
 import { pageGist } from '@/lib/stories'
 import { breadcrumbList, jewelryStore, person } from '@/lib/structuredData'
-import { absoluteUrl } from '@/lib/text'
+import { absoluteUrl, sentences, street } from '@/lib/text'
 import type { Boutique, Page, Policy } from '@/payload-types'
 
 // Built on first visit, then kept and refreshed when its content changes. Never worked out afresh for every visitor.
@@ -25,7 +25,7 @@ async function find(slug: string) {
   const [page, policy, boutique] = await Promise.all([bySlug('pages', slug), bySlug('policies', slug), bySlug('boutiques', slug)])
   if (page) return { kind: 'page' as const, title: page.title, description: pageGist(page), seo: page.seo, doc: page }
   if (policy) return { kind: 'policy' as const, title: policy.title, description: policy.summary, seo: policy.seo, doc: policy }
-  if (boutique) return { kind: 'boutique' as const, title: boutique.name, description: `${boutique.name}: ${boutique.streetAddress.replace(/\s+/g, ' ')}, ${boutique.locality}. Phone ${boutique.phone}.`, seo: boutique.seo, doc: boutique }
+  if (boutique) return { kind: 'boutique' as const, title: boutique.name, description: `${boutique.name}: ${street(boutique.streetAddress)}, ${boutique.locality}. Phone ${boutique.phone}.`, seo: boutique.seo, doc: boutique }
   return null
 }
 
@@ -116,11 +116,11 @@ async function BoutiqueView({ b, site, path }: { b: Boutique; site: Awaited<Retu
       ) : null}
       {exterior.length + interior.length > (first ? 1 : 0) ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">The boutique</h2><div className="grid-gallery" style={{ marginTop: 12 }}>{[...exterior, ...interior].filter((g) => asMedia(g.item) !== first).map((g, i) => <Figure key={g.id ?? i} media={g.item} caption={g.caption} credit={g.credit} zoom />)}</div></section> : null}
       {films.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Film</h2><div style={{ marginTop: 12, display: 'grid', gap: 16 }}>{films.map((g, i) => <Figure key={g.id ?? i} media={g.item} caption={g.caption} credit={g.credit} ratio="16 / 9" />)}</div></section> : null}
-      {team.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">The people</h2><div className="people" style={{ marginTop: 12 }}>{team.map((t) => <figure key={t.id}>{asMedia(t.portrait) ? <Media media={t.portrait} ratio="4 / 5" sizes="(min-width: 900px) 25vw, 50vw" /> : null}<figcaption style={{ marginTop: 8 }}><h3>{t.name}</h3><p className="note">{[t.role, t.credentials].filter(Boolean).join('. ')}</p></figcaption></figure>)}</div></section> : null}
+      {team.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">The people</h2><div className="people" style={{ marginTop: 12 }}>{team.map((t) => <figure key={t.id}>{asMedia(t.portrait) ? <Media media={t.portrait} ratio="4 / 5" sizes="(min-width: 900px) 25vw, 50vw" /> : null}<figcaption style={{ marginTop: 8 }}><h3>{t.name}</h3><p className="note">{sentences(t.role, t.credentials)}</p></figcaption></figure>)}</div></section> : null}
       <Blocks blocks={b.layout} />
       <Invitation words={nav.endOfBoutique} context={`Consultation at ${b.name}`} label={nav.primaryActionLabel} boutique={b.slug} />
       <JsonLd data={[
-        jewelryStore(site, { name: b.name, path, streetAddress: b.streetAddress.replace(/\s+/g, ' '), locality: b.locality, region: b.region ?? undefined, postalCode: b.postalCode ?? undefined, country: 'IN', phone: b.phone,
+        jewelryStore(site, { name: b.name, path, streetAddress: street(b.streetAddress), locality: b.locality, region: b.region ?? undefined, postalCode: b.postalCode ?? undefined, country: 'IN', phone: b.phone,
           latitude: b.latitude ?? undefined, longitude: b.longitude ?? undefined, mapUrl: b.mapUrl ?? undefined, image: first?.url ? absoluteUrl(site.url, first.url) : undefined, hours: b.hours, special }),
         ...team.map((t) => person(site, { name: t.name, role: t.role, credentials: t.credentials ?? undefined })),
         breadcrumbList(site, [{ name: 'Home', path: '/' }, { name: b.name, path }]),

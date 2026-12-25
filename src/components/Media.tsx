@@ -40,8 +40,8 @@ export function Film({ film, poster, name, ratio = '16 / 9', loop, className = '
  * If there is no media, nothing is rendered at all.
  * "plain" leaves the placeholder out: browsers fetch every one of them at once, which a page of sixty photographs cannot afford.
  */
-export function Media({ media, sizes = '(min-width: 900px) 50vw, 100vw', priority, ratio, natural, loop, className = '', zoom, caption, plain }: {
-  media: unknown; sizes?: string; priority?: boolean; ratio?: string; natural?: boolean; loop?: boolean; className?: string; zoom?: boolean; caption?: string | null; plain?: boolean
+export function Media({ media, sizes = '(min-width: 900px) 50vw, 100vw', priority, ratio, natural, loop, className = '', zoom, caption, credit, plain }: {
+  media: unknown; sizes?: string; priority?: boolean; ratio?: string; natural?: boolean; loop?: boolean; className?: string; zoom?: boolean; caption?: string | null; credit?: string | null; plain?: boolean
 }) {
   const m = asMedia(media)
   if (!m?.url) return null
@@ -53,7 +53,7 @@ export function Media({ media, sizes = '(min-width: 900px) 50vw, 100vw', priorit
   const img = <img src={sized(m.url, 1200)} srcSet={srcset(m)} sizes={sizes} alt={m.alt ?? ''} width={m.width ?? undefined} height={m.height ?? undefined} loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : undefined} decoding="async"
     style={m.focalX != null && m.focalY != null ? { objectPosition: `${m.focalX}% ${m.focalY}%` } : undefined} />
   return (
-    <span className={cls} style={style} {...(zoom ? { 'data-zoom': sized(m.url, 1920), 'data-caption': caption ?? m.caption ?? m.alt ?? '', tabIndex: 0, role: 'button', 'aria-label': `Enlarge: ${m.alt ?? 'photograph'}` } : {})}>
+    <span className={cls} style={style} {...(zoom ? { 'data-zoom': sized(m.url, 1920), 'data-caption': caption ?? m.caption ?? m.alt ?? '', 'data-credit': credit ?? m.credit ?? undefined, tabIndex: 0, role: 'button', 'aria-label': `Enlarge: ${m.alt ?? 'photograph'}` } : {})}>
       {/* React announces every picture that is not lazy, also for the pages that links lead to, and a phone would load the first picture of each. It leaves out what stands in a picture element. */}
       {priority ? <picture style={{ display: 'contents' }}>{img}</picture> : img}
     </span>
@@ -74,7 +74,7 @@ export function Figure({ media, caption, credit, ...rest }: Parameters<typeof Me
   if (!asMedia(media)?.url) return null
   return (
     <figure className="fig">
-      <Media media={media} caption={caption} {...rest} />
+      <Media media={media} caption={caption} credit={credit} {...rest} />
       <Caption media={media} caption={caption} credit={credit} />
     </figure>
   )

@@ -1,0 +1,96 @@
+import { getPayload, type Payload } from 'payload'
+import type { ReactNode } from 'react'
+import { prerenderToNodeStream } from 'react-dom/static'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import config from '@/payload.config'
+
+vi.mock('next/headers', () => ({ draftMode: async () => ({ isEnabled: false }), headers: async () => new Headers() }))
+const { default: PiecePage } = await import('@/app/(frontend)/shop/[slug]/page')
+const { default: CollectionPage } = await import('@/app/(frontend)/shop/collections/[slug]/page')
+const { default: ArticlePage, generateMetadata: aboutArticle } = await import('@/app/(frontend)/journal/[slug]/page')
+const { default: AnyPage, generateMetadata: aboutPage } = await import('@/app/(frontend)/[...slug]/page')
+const { GET: llms } = await import('@/app/(frontend)/llms.txt/route')
+const { Footer } = await import('@/components/Chrome')
+const { BoutiqueList, JournalList } = await import('@/components/Lists')
+
+/** The pages as a visitor gets them, drawn from the database. */
+let payload: Payload
+type Name = 'pieces' | 'collections' | 'journal' | 'authors' | 'boutiques' | 'pages'
+const make = (collection: Name, data: object) => payload.create({ collection, data: { _status: 'published', ...data } as never }) as unknown as Promise<{ id: number; slug: string }>
+const draw = async (page: ReactNode | Promise<ReactNode>) => { let html = ''; for await (const part of (await prerenderToNodeStream(await page)).prelude) html += part; return html.replaceAll('<!-- -->', '') }
+const at = (slug: string) => ({ params: Promise.resolve({ slug }) })
+const words = (html: string) => html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+/** The entries a page leads to, in the order of the page. */
+const tiles = (html: string) => [...html.matchAll(/<a class="(?:tile|card[^"]*)"[^>]*href="([^"]+)"/g)].map((m) => m[1])
+const said = (html: string) => [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].flatMap((m) => JSON.parse(m[1])) as Record<string, never>[]
+
+beforeAll(async () => { payload = await getPayload({ config: await config }) }, 120_000)
+afterAll(async () => { await payload.db.destroy?.() })
+
+describe('a collection', () => {
+  it('holds the pieces chosen in it, in their order, and then those that name it themselves', async () => {
+    const hidden = await make('collections', { name: 'Not ready', _status: 'draft' })
+    const sets = await make('collections', { name: 'Bridal sets', season: '2026' })
+    const [a, , c] = [await make('pieces', { name: 'A' }), await make('pieces', { name: 'B', collection: sets.id, sortOrder: 2 }), await make('pieces', { name: 'C', collection: sets.id }), await make('pieces', { name: 'D', collection: sets.id, sortOrder: 1 })]
+    await make('pieces', { name: 'E', collection: sets.id, _status: 'draft' }); await make('pieces', { name: 'F', collection: hidden.id })
+    await payload.update({ collection: 'collections', id: sets.id, data: { pieces: [c.id, a.id] } })
+    const page = await draw(CollectionPage(at('bridal-sets')))
+    expect(tiles(page)).toEqual(['/shop/c', '/shop/a', '/shop/d', '/shop/b'])
+    expect(words(page)).toMatch(/Pieces 4 /)
+    expect(JSON.stringify(said(page))).toMatch(/\/shop\/c".*\/shop\/a".*\/shop\/d".*\/shop\/b"/)
+    // The list of the Boutique counts the same ones, and a piece leads to its collection, unless that is not published.
+    expect(words(await draw(BoutiqueList({ page: 1 })))).toContain('Bridal sets 2026, 4 pieces')
+    const piece = await draw(PiecePage(at('d')))
+    expect(piece).toMatch(/<nav[^>]*Breadcrumb.*<a [^>]*href="\/shop\/collections\/bridal-sets"[^>]*>Bridal sets<\/a><\/nav>/)
+    expect(JSON.stringify(said(piece))).toContain('/shop/collections/bridal-sets')
+    expect(await draw(PiecePage(at('f')))).not.toMatch(/Not ready|collections/)
+  })
+})
+
+describe('a piece', () => {
+  it('says that it is sold, whatever else is known of it', async () => {
+    const line = async (slug: string) => (await draw(PiecePage(at(slug)))).match(/<\/h1><p class="meta">([^<]*)</)?.[1]
+    await make('pieces', { name: 'Sold ring', category: 'Ring', reference: 'KD-0301', availability: 'sold' }); await make('pieces', { name: 'Sold and no more', availability: 'sold' })
+    expect([await line('sold-ring'), await line('sold-and-no-more'), await line('a')]).toEqual(['Ring, ref. KD-0301, sold', 'Sold', undefined])
+  })
+})
+
+describe('a list', () => {
+  it('has a way to the pages beside it that is true of any order', async () => {
+    for (let i = 0; i < 24; i++) await make('pieces', { name: `Piece ${i}` })
+    const ways = async (page: number) => [...(await draw(BoutiqueList({ page }))).matchAll(/<a class="btn" [^>]*href="([^"]+)"[^>]*>([^<]*page)</g)].map((m) => `${m[2]}: ${m[1]}`)
+    expect([await ways(1), await ways(2)]).toEqual([['Next page: /shop/page/2'], ['Previous page: /shop']])
+  })
+  it('of the latest entries leaves out the page it stands on, and what was chosen by hand stays as it was chosen', async () => {
+    const author = await make('authors', { name: 'A writer', credentials: 'Test' })
+    const article = (title: string, more = {}) => make('journal', { title, summary: 's', directAnswer: 'a', author: author.id, ...more })
+    const [one, two, three] = [await article('One'), await article('Two'), await article('Three')]
+    const lists = (own: number, other: number) => [{ blockType: 'journalSelection', mode: 'latest', limit: 2 }, { blockType: 'journalSelection', mode: 'manual', articles: [own, other] }]
+    await payload.update({ collection: 'journal', id: three.id, data: { layout: lists(three.id, one.id), relatedArticles: [three.id, two.id] } as never })
+    expect(tiles(await draw(ArticlePage(at('three'))))).toEqual(['/journal/two', '/journal/one', '/journal/three', '/journal/one', '/journal/two'])
+    const [x, y] = [await make('pieces', { name: 'X' }), await make('pieces', { name: 'Y' })]
+    await payload.update({ collection: 'pieces', id: y.id, data: { layout: [{ blockType: 'pieceSelection', mode: 'latest', limit: 1 }, { blockType: 'pieceSelection', mode: 'manual', pieces: [y.id, x.id] }], relatedPieces: [y.id, x.id] } as never })
+    expect(tiles(await draw(PiecePage(at('y'))))).toEqual(['/shop/x', '/shop/y', '/shop/x', '/shop/x'])
+    expect(tiles(await draw(JournalList({ page: 1 })))).toEqual(['/journal/three', '/journal/two', '/journal/one'])
+  })
+})
+
+describe('words that come from several boxes', () => {
+  it('a title that ends with a question mark has no full stop behind it', async () => {
+    const author = await make('authors', { name: 'Another writer', credentials: 'Test' })
+    await make('journal', { title: 'GIA or IGI: which should you choose?', slug: 'gia-or-igi', summary: 's', directAnswer: 'a', author: author.id })
+    const { title, openGraph } = await aboutArticle(at('gia-or-igi'))
+    expect([title, openGraph?.title]).toEqual([{ absolute: 'GIA or IGI: which should you choose? Kirthi Diamond Jewellery' }, 'GIA or IGI: which should you choose?'])
+  })
+  it('the lines of an address are told apart wherever it stands on one line', async () => {
+    const shop = await make('boutiques', { name: 'Kirthi, Calicut', slug: 'calicut', streetAddress: '61/11508A, Opposite Federal Bank\nPuthiyara', locality: 'Calicut', postalCode: '673004', phone: '+91 98470 00002', hours: [{ days: ['Monday'], opens: '10:00', closes: '19:00' }] })
+    await make('pages', { title: 'Visit', slug: 'visit', layout: [{ blockType: 'boutiqueCard' }, { blockType: 'map', boutique: shop.id }] })
+    const whole = '61/11508A, Opposite Federal Bank, Puthiyara, Calicut'
+    const page = (slug: string) => ({ params: Promise.resolve({ slug: [slug] }) })
+    expect(words(await draw(Footer()))).toContain(`${whole} 673004`)
+    expect(words(await draw(AnyPage(page('visit')))).split(`${whole} 673004`)).toHaveLength(3)
+    expect((await aboutPage(page('calicut'))).description).toContain(whole)
+    expect(said(await draw(AnyPage(page('calicut'))))[0]).toMatchObject({ address: { streetAddress: '61/11508A, Opposite Federal Bank, Puthiyara' } })
+    expect(await (await llms()).text()).toContain(`${whole} 673004.`)
+  })
+})

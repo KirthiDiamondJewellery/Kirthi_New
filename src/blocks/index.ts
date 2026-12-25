@@ -7,7 +7,7 @@ const layoutOptions: Field = {
   type: 'collapsible', label: 'Layout', admin: { initCollapsed: true },
   fields: [
     { type: 'row', fields: [
-      { name: 'width', type: 'select', defaultValue: 'text', options: [{ label: 'Text width', value: 'text' }, { label: 'Wide', value: 'wide' }, { label: 'Full bleed', value: 'full' }] },
+      { name: 'width', type: 'select', defaultValue: 'text', options: [{ label: 'Text width', value: 'text' }, { label: 'Wide', value: 'wide' }, { label: 'Full bleed', value: 'full' }], admin: { description: 'On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.' } },
       { name: 'alignment', type: 'select', defaultValue: 'start', options: [{ label: 'Start', value: 'start' }, { label: 'Centre', value: 'center' }, { label: 'End', value: 'end' }] },
       { name: 'tone', type: 'select', label: 'Background', defaultValue: 'page', options: [{ label: 'Same as the page', value: 'page' }, { label: 'Deep', value: 'deep' }, { label: 'Stone', value: 'stone' }] },
     ] },
@@ -43,7 +43,7 @@ export const blocks: Block[] = [
   block('richText', 'Text', 'Text blocks', [body]),
   block('image', 'Image', 'Images', [neededMedia('media', 'Image')]),
   block('imagePair', 'Image pair', 'Image pairs', [neededMedia('first', 'First image'), neededMedia('second', 'Second image')]),
-  block('gallery', 'Gallery', 'Galleries', [{ name: 'style', type: 'select', defaultValue: 'grid', options: [{ label: 'Grid', value: 'grid' }, { label: 'Swipe', value: 'swipe' }, { label: 'Full-bleed sequence', value: 'sequence' }] }, gallery('items', 'Images and films')]),
+  block('gallery', 'Gallery', 'Galleries', [{ name: 'style', type: 'select', defaultValue: 'grid', options: [{ label: 'Grid', value: 'grid' }, { label: 'Swipe', value: 'swipe' }, { label: 'One beneath the other', value: 'sequence' }] }, gallery('items', 'Images and films')]),
   block('film', 'Film', 'Films', [media('film', 'Uploaded film'), { name: 'streamUrl', type: 'text', label: 'Or a streaming link', admin: { hidden: true } }, media('poster', 'Poster frame', 'A real frame from the film. Left empty, the one from the media library is used.'), { name: 'loop', type: 'checkbox', label: 'Play silently in a loop', admin: { description: 'A button beneath it stops the film. On a device set to show less movement it waits for that button.' } }]),
   block('imageText', 'Image and text', 'Image and text blocks', [heading, body, media('media', 'Image or film'), { name: 'mediaSide', type: 'select', defaultValue: 'start', options: [{ label: 'Media first', value: 'start' }, { label: 'Text first', value: 'end' }] }]),
   block('pullQuote', 'Pull quote', 'Pull quotes', [{ name: 'quote', type: 'textarea', required: true }, { name: 'attribution', type: 'text' }]),

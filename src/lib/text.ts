@@ -19,6 +19,13 @@ export const collectionGist = (c: { name: string; season?: string | null }, hous
 export const clip = (s: string, max: number) => (s.length > max ? s.slice(0, max - 1).trimEnd() + '…' : s)
 /** "Kochi and Calicut", "gold, diamonds and rubies". */
 export const andList = (parts: string[]) => (parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : (parts[0] ?? ''))
+/** Parts that were typed one by one, read as sentences: a full stop between them, unless one ends with a mark of its own. */
+export const sentences = (...parts: (string | null | undefined)[]) =>
+  parts.map((p) => p?.trim()).filter(Boolean).reduce<string>((said, next) => (said ? `${said}${/[.?!…]["”’)]?$/.test(said) ? '' : '.'} ${next}` : next!), '')
+/** The street of a boutique, typed in several lines, on one. */
+export const street = (s: string) => oneLine(s.replace(/[\s,]*\n[\s,]*/g, ', ')).replace(/^[\s,]+|[\s,]+$/g, '')
+export const addressLine = (b: { streetAddress: string; locality: string; postalCode?: string | null }) => `${street(b.streetAddress)}, ${b.locality}${b.postalCode ? ` ${b.postalCode}` : ''}`
+
 /** The first words of a longer text, on one line and cut after a whole word. */
 export function gist(s: string, max = 160): string {
   const line = oneLine(s)
