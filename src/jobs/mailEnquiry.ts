@@ -89,8 +89,11 @@ export async function mailNow(req: PayloadRequest): Promise<Response> {
   return Response.json({ sentTo: to })
 }
 
-/** What is queued of the mail below, the oldest first. */
-const toCome = async (payload: Payload) => (await payload.find({ collection: 'payload-jobs', where: { and: [{ taskSlug: { equals: 'mail-held-back' } }, { completedAt: { exists: false } }, { hasError: { not_equals: true } }] }, sort: 'id', limit: 100, depth: 0 })).docs
+/** What is queued of the mail below, the oldest first. One that was cut off in the middle stays "at work" for ever: the host ends every call after five minutes, so after a quarter of an hour it does not count any more. */
+const toCome = async (payload: Payload) => (await payload.find({ collection: 'payload-jobs', where: { and: [
+  { taskSlug: { equals: 'mail-held-back' } }, { completedAt: { exists: false } }, { hasError: { not_equals: true } },
+  { or: [{ processing: { not_equals: true } }, { updatedAt: { greater_than: new Date(Date.now() - 15 * 60_000).toISOString() } }] },
+] }, sort: 'id', limit: 100, depth: 0 })).docs
 const isLater = (at?: string | null) => Boolean(at && Date.parse(at) > Date.now())
 
 /**

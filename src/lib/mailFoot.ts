@@ -1,6 +1,7 @@
 import type { Payload } from 'payload'
 
-const line = (parts: (string | null | undefined)[], between = ', ') => parts.map((p) => p?.trim()).filter(Boolean).join(between)
+/** What is filled in, on one line. Many people end a line of an address with a comma, and that one is not written twice. */
+const line = (parts: (string | null | undefined)[], between = ', ') => parts.map((p) => p?.trim().replace(/,$/, '')).filter(Boolean).join(between)
 
 /**
  * The foot of a mail from the site: the house, its boutiques and who answers complaints, as far as the admin knows them.
