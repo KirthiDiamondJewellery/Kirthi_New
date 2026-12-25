@@ -526,6 +526,7 @@ export interface Piece {
           }
         | {
             heading?: string | null;
+            corner?: string | null;
             columns?:
               | {
                   label: string;
@@ -1179,6 +1180,7 @@ export interface Collection {
           }
         | {
             heading?: string | null;
+            corner?: string | null;
             columns?:
               | {
                   label: string;
@@ -1936,6 +1938,7 @@ export interface Journal {
           }
         | {
             heading?: string | null;
+            corner?: string | null;
             columns?:
               | {
                   label: string;
@@ -2308,6 +2311,7 @@ export interface Journal {
   sortOrder?: number | null;
   savedBy?: number | null;
   savedFrom?: string | null;
+  prepared?: string | null;
   updatedAt: string;
   createdAt: string;
   deletedAt?: string | null;
@@ -2617,6 +2621,7 @@ export interface BridalStory {
           }
         | {
             heading?: string | null;
+            corner?: string | null;
             columns?:
               | {
                   label: string;
@@ -3400,6 +3405,7 @@ export interface CaseStudy {
           }
         | {
             heading?: string | null;
+            corner?: string | null;
             columns?:
               | {
                   label: string;
@@ -3812,6 +3818,7 @@ export interface Faq {
   lastReviewed?: string | null;
   savedBy?: number | null;
   savedFrom?: string | null;
+  prepared?: string | null;
   updatedAt: string;
   createdAt: string;
   deletedAt?: string | null;
@@ -3849,6 +3856,7 @@ export interface Timeline {
   title: string;
   text?: string | null;
   media?: (number | null) | Media;
+  prepared?: string | null;
   updatedAt: string;
   createdAt: string;
   deletedAt?: string | null;
@@ -3880,6 +3888,7 @@ export interface Technique {
    * Lower numbers come first. Those without a number follow, in the order they were entered.
    */
   sortOrder?: number | null;
+  prepared?: string | null;
   updatedAt: string;
   createdAt: string;
   deletedAt?: string | null;
@@ -3933,6 +3942,10 @@ export interface Boutique {
         id?: string | null;
       }[]
     | null;
+  /**
+   * Two or three sentences, shown after the address: how to find the door, and what one can do there.
+   */
+  introduction?: string | null;
   interior?:
     | {
         /**
@@ -4251,6 +4264,7 @@ export interface Boutique {
           }
         | {
             heading?: string | null;
+            corner?: string | null;
             columns?:
               | {
                   label: string;
@@ -4581,6 +4595,7 @@ export interface Boutique {
   };
   savedBy?: number | null;
   savedFrom?: string | null;
+  prepared?: string | null;
   updatedAt: string;
   createdAt: string;
   deletedAt?: string | null;
@@ -4893,6 +4908,7 @@ export interface Page {
           }
         | {
             heading?: string | null;
+            corner?: string | null;
             columns?:
               | {
                   label: string;
@@ -5223,6 +5239,7 @@ export interface Page {
   };
   savedBy?: number | null;
   savedFrom?: string | null;
+  prepared?: string | null;
   updatedAt: string;
   createdAt: string;
   deletedAt?: string | null;
@@ -5938,6 +5955,7 @@ export interface PiecesSelect<T extends boolean = true> {
           | T
           | {
               heading?: T;
+              corner?: T;
               columns?:
                 | T
                 | {
@@ -6482,6 +6500,7 @@ export interface CollectionsSelect<T extends boolean = true> {
           | T
           | {
               heading?: T;
+              corner?: T;
               columns?:
                 | T
                 | {
@@ -7025,6 +7044,7 @@ export interface JournalSelect<T extends boolean = true> {
           | T
           | {
               heading?: T;
+              corner?: T;
               columns?:
                 | T
                 | {
@@ -7336,6 +7356,7 @@ export interface JournalSelect<T extends boolean = true> {
   sortOrder?: T;
   savedBy?: T;
   savedFrom?: T;
+  prepared?: T;
   updatedAt?: T;
   createdAt?: T;
   deletedAt?: T;
@@ -7354,6 +7375,7 @@ export interface FaqsSelect<T extends boolean = true> {
   lastReviewed?: T;
   savedBy?: T;
   savedFrom?: T;
+  prepared?: T;
   updatedAt?: T;
   createdAt?: T;
   deletedAt?: T;
@@ -7626,6 +7648,7 @@ export interface BridalStoriesSelect<T extends boolean = true> {
           | T
           | {
               heading?: T;
+              corner?: T;
               columns?:
                 | T
                 | {
@@ -8247,6 +8270,7 @@ export interface CaseStudiesSelect<T extends boolean = true> {
           | T
           | {
               heading?: T;
+              corner?: T;
               columns?:
                 | T
                 | {
@@ -8807,6 +8831,7 @@ export interface PagesSelect<T extends boolean = true> {
           | T
           | {
               heading?: T;
+              corner?: T;
               columns?:
                 | T
                 | {
@@ -9094,6 +9119,7 @@ export interface PagesSelect<T extends boolean = true> {
       };
   savedBy?: T;
   savedFrom?: T;
+  prepared?: T;
   updatedAt?: T;
   createdAt?: T;
   deletedAt?: T;
@@ -9165,6 +9191,7 @@ export interface BoutiquesSelect<T extends boolean = true> {
         note?: T;
         id?: T;
       };
+  introduction?: T;
   interior?:
     | T
     | {
@@ -9423,6 +9450,7 @@ export interface BoutiquesSelect<T extends boolean = true> {
           | T
           | {
               heading?: T;
+              corner?: T;
               columns?:
                 | T
                 | {
@@ -9710,6 +9738,7 @@ export interface BoutiquesSelect<T extends boolean = true> {
       };
   savedBy?: T;
   savedFrom?: T;
+  prepared?: T;
   updatedAt?: T;
   createdAt?: T;
   deletedAt?: T;
@@ -9739,6 +9768,7 @@ export interface TimelineSelect<T extends boolean = true> {
   title?: T;
   text?: T;
   media?: T;
+  prepared?: T;
   updatedAt?: T;
   createdAt?: T;
   deletedAt?: T;
@@ -9760,6 +9790,7 @@ export interface TechniquesSelect<T extends boolean = true> {
       };
   film?: T;
   sortOrder?: T;
+  prepared?: T;
   updatedAt?: T;
   createdAt?: T;
   deletedAt?: T;
@@ -10314,6 +10345,7 @@ export interface Home {
           }
         | {
             heading?: string | null;
+            corner?: string | null;
             columns?:
               | {
                   label: string;
@@ -11196,6 +11228,7 @@ export interface HomeSelect<T extends boolean = true> {
           | T
           | {
               heading?: T;
+              corner?: T;
               columns?:
                 | T
                 | {

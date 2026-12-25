@@ -225,6 +225,7 @@ export const Boutiques: CollectionConfig = {
           fields: [row({ name: 'date', type: 'date', required: true }, { name: 'closed', type: 'checkbox' }), row({ name: 'opens', type: 'text', admin: { placeholder: '10:00', condition: openThen }, validate: special(opens) }, { name: 'closes', type: 'text', admin: { placeholder: '14:00', condition: openThen }, validate: special(closes) }), { name: 'note', type: 'text', admin: { description: 'For example the name of the holiday.' } }] },
       ] },
       { label: 'The boutique', fields: [
+        { name: 'introduction', type: 'textarea', admin: { description: 'Two or three sentences, shown after the address: how to find the door, and what one can do there.' } },
         gallery('interior', 'Interior photographs'), gallery('exterior', 'Exterior photographs'), gallery('films', 'Films', 'Any number of films of the boutique.'),
         { name: 'team', type: 'relationship', relationTo: 'people', hasMany: true },
         row({ name: 'services', type: 'text', hasMany: true }, { name: 'languages', type: 'text', hasMany: true, admin: { description: 'Spoken at this boutique, for example English, Malayalam. Search engines are told, too.' } }),

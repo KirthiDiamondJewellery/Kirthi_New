@@ -290,6 +290,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
     const refers = await fetch(`${base}/api/pieces/${pieceIds[0]}`, { method: 'PATCH', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ collection: hiddenCollection, relatedPieces: [hiddenPiece], _status: 'published' }) })
     if (!refers.ok) throw new Error(`Could not let a piece refer to hidden entries: ${(await refers.text()).slice(0, 300)}`)
     await need('a page that refers to them', '/api/pages', { title: 'Page with hidden entries', slug: 'template-refers', layout: [
+      { blockType: 'richText', body: rich('A page without an introduction is described by its first words.') },
       { blockType: 'boutiqueCard', boutiques: [hiddenBoutique] }, { blockType: 'map', boutique: hiddenBoutique }, { blockType: 'pieceSelection', heading: 'Chosen pieces', mode: 'manual', pieces: [hiddenPiece, pieceIds[1]] }, { blockType: 'journalSelection', heading: 'Chosen articles', mode: 'manual', articles: [hiddenArticle] },
     ], _status: 'published' })
     await need('the full article', '/api/journal', {
@@ -317,6 +318,9 @@ export async function templateChecks(base: string, admin: { email: string; passw
     })
     await need('the minimal boutique', '/api/boutiques', { name: 'Minimal boutique', slug: 'template-boutique-minimal', streetAddress: '1 Test Road', locality: 'Calicut', phone: '+91 98470 86002', hours: [{ days: ['Monday', 'Wednesday', 'Friday'], opens: '10:00', closes: '19:00' }], _status: 'published' })
     await need('the full page', '/api/pages', { title: 'The Heritage', slug: 'template-heritage', kicker: 'Since 1975', introduction: 'Dealing in diamonds since 1975.', layout: [{ blockType: 'processSteps', heading: 'Three dates', steps: [{ title: 'Nineteen seventy-five', text: 'The family enters the trade.' }, { title: 'Two thousand and six' }] }, { blockType: 'facts' }, { blockType: 'callToAction', heading: 'Start with a conversation', action: 'consultation' }], _status: 'published' })
+    // A page that says nothing at all is described by the sentence for the whole site.
+    const spoken = await fetch(`${base}/api/globals/site-settings`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ defaultDescription: 'What this test site is about.' }) })
+    if (!spoken.ok) throw new Error(`Could not set the sentence for the whole site: ${(await spoken.text()).slice(0, 300)}`)
     await need('the minimal page', '/api/pages', { title: 'Minimal page', slug: 'template-page-minimal', _status: 'published' })
     await need('a policy', '/api/policies', { title: 'Exchange policy', slug: 'pages/template-policy', summary: 'What can be exchanged, and how.', body: rich('The first clause of the policy.', 'The second clause.'), lastReviewed: '2026-11-15T00:00:00.000Z', _status: 'published' })
 
@@ -338,7 +342,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
       ['/template-boutique-minimal', ['minimal boutique', '1 test road', 'calicut', 'call +91 98470 86002', 'opening hours', 'monday, wednesday and friday', '10:00 to 19:00', 'tuesday, thursday, saturday and sunday', 'closed'], ['monday to friday', 'whatsapp', 'directions', 'finding us', 'at this boutique', 'the people', 'film', 'the boutique\n']],
       ['/template-heritage', ['since 1975', 'the heritage', 'dealing in diamonds since 1975', 'three dates', 'nineteen seventy-five', 'the family enters the trade', 'solitaires', '2 weeks', 'how a piece is priced', 'start with a conversation'], []],
       ['/template-page-minimal', ['minimal page'], ['undefined']],
-      ['/template-refers', ['page with hidden entries', 'visit', 'find us', 'chosen pieces', 'list piece 02'], ['chosen articles', 'articles\n']],
+      ['/template-refers', ['page with hidden entries', 'described by its first words', 'visit', 'find us', 'chosen pieces', 'list piece 02'], ['chosen articles', 'articles\n']],
       // Nothing else is entered for it, so the page does not open a section for the one word “available”; the list says it.
       ['/shop/list-piece-1', ['list piece 01', 'enquire about this piece'], ['the details', 'related pieces', 'collection']],
       ['/contact', ['request a consultation', 'send request', 'the boutiques', 'kirthi, kochi', 'mon to sat, 10:00 to 19:00', 'whatsapp', 'directions', 'open the map', 'minimal boutique', 'mon, wed and fri, 10:00 to 19:00'], ['request has reached us', 'will reply']],

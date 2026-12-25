@@ -138,8 +138,8 @@ async function render(b: Block, { here, priority, form }: Place): Promise<ReactN
     }
     case 'comparisonTable': {
       const cols = (b.columns ?? []) as any[], rows = (b.rows ?? []) as any[]
-      if (cols.length < 2 || !rows.length) return null
-      return <Section b={b} label={b.heading}><table className="cmp"><thead><tr><th scope="col"><span className="vh">Compared</span></th>{cols.map((c, i) => <th key={c.id ?? i} scope="col">{c.label}</th>)}</tr></thead><tbody>{rows.map((r, i) => <tr key={r.id ?? i}><th scope="row">{r.label}</th>{cols.map((_, n) => <td key={n}>{r.cells?.[n]?.value ?? ''}</td>)}</tr>)}</tbody></table></Section>
+      if (!cols.length || !rows.length) return null
+      return <Section b={b} label={b.heading}><table className="cmp"><thead><tr><th scope="col">{b.corner || <span className="vh">Compared</span>}</th>{cols.map((c, i) => <th key={c.id ?? i} scope="col">{c.label}</th>)}</tr></thead><tbody>{rows.map((r, i) => <tr key={r.id ?? i}><th scope="row">{r.label}</th>{cols.map((_, n) => <td key={n}>{r.cells?.[n]?.value ?? ''}</td>)}</tr>)}</tbody></table></Section>
     }
     case 'pieceSelection': {
       const items = await pick<any>(b, 'pieces', publishedPieces)

@@ -1,7 +1,7 @@
 import { boutiques, cms, facts, frame, journalTitle, navigation, publishedArticles, publishedPieces, settings, shopTitle, SITE_URL } from '@/lib/cms'
 import { longDay, specialDays, specialTimes, weekInWords } from '@/lib/hours'
 import { isFrame } from '@/lib/slug'
-import { commissionGist, inOrder, storyGist } from '@/lib/stories'
+import { commissionGist, inOrder, pageGist, storyGist } from '@/lib/stories'
 import { collectionGist, oneLine as o } from '@/lib/text'
 
 export const revalidate = 300
@@ -53,7 +53,7 @@ export async function GET() {
   if (!shop || open(shop)) L.push(`- [${o(shopName)}](${u('/shop')}): ${o(shop?.introduction) || (pieces.length ? 'pieces with their prices' : 'the pieces of the house; nothing is listed yet')}`)
   if (!journal || open(journal)) L.push(`- [${o(journalName)}](${u('/journal')}): ${o(journal?.introduction) || (articles.length ? 'articles on diamonds and craft' : 'articles on diamonds and craft; none is listed yet')}`)
   if (!contact || open(contact)) L.push(`- [${o(contact?.title) || nav.primaryActionLabel || 'Request a consultation'}](${u('/contact')}): ${o(contact?.introduction) || 'the form that reaches the boutiques'}`)
-  for (const d of pages) L.push(`- [${o(d.title)}](${u('/' + d.slug)})${d.introduction ? `: ${o(d.introduction)}` : ''}`)
+  for (const d of pages) L.push(`- [${o(d.title)}](${u('/' + d.slug)})${pageGist(d) ? `: ${pageGist(d)}` : ''}`)
   for (const d of policies) L.push(`- [${o(d.title)}](${u('/' + d.slug)})${d.summary ? `: ${o(d.summary)}` : ''}`)
   L.push('')
 

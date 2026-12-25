@@ -12,6 +12,7 @@ const draw = async (node: unknown) => (await read((await prerenderToNodeStream(n
 const words = (html: string) => html.replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|\s+/g, ' ').replace(/&#x27;|&rsquo;/g, '’').trim()
 const make = (collection: string, data: object) => payload.create({ collection: collection as 'pieces', data: data as never, draft: (data as { _status?: string })._status === 'draft' })
 const RATE = { rate22: 12000, rate18: 10000, rate24: 13000 }
+const running = (text: string) => ({ root: { type: 'root', format: '', indent: 0, version: 1, direction: null, children: [{ type: 'paragraph', format: '', indent: 0, version: 1, direction: null, textFormat: 0, children: [{ type: 'text', text, detail: 0, format: 0, mode: 'normal', style: '', version: 1 }] }] } })
 
 beforeAll(async () => {
   process.env.VERCEL_ENV = 'production'
@@ -19,7 +20,7 @@ beforeAll(async () => {
   const shop = { streetAddress: 'A road', locality: 'Kochi', phone: '+91 90000 00000', hours: [{ days: ['Monday'], opens: '10:00', closes: '19:00' }] }
   await make('boutiques', { name: 'Kochi boutique', slug: 'kochi', ...shop, _status: 'published' })
   await make('boutiques', { name: 'Thrissur boutique, not decided yet', slug: 'thrissur', ...shop, locality: 'Thrissur', _status: 'draft' })
-  await make('pages', { title: 'Shown page', slug: 'shown-page', _status: 'published' })
+  await make('pages', { title: 'Shown page', slug: 'shown-page', layout: [{ blockType: 'divider' }, { blockType: 'richText', hidden: true, body: running('Kept back.') }, { blockType: 'richText', body: running('The first words of the page.') }], _status: 'published' })
   await make('pages', { title: 'Hidden page', slug: 'hidden-page', seo: { noindex: true }, _status: 'published' })
   await make('pages', { title: 'Unfinished page', slug: 'unfinished-page', introduction: 'Words nobody has read yet.', _status: 'draft' })
   await make('collections', { name: 'Monsoon', slug: 'monsoon', season: '2026', _status: 'published' })
@@ -50,6 +51,8 @@ it('what search engines and assistants are told', async () => {
   say('llms.txt speaks of', ['Thrissur boutique, not decided yet', 'Unfinished page', 'Harvest, not decided yet', 'Words nobody has read yet.', 'Is this answer agreed?'].filter((w) => llms.includes(w)).join(' | ') || 'nothing unpublished')
   say('llms.txt leaves out, of the sitemap', map.filter((m) => !llms.includes(`(${m.url})`)).map((m) => m.url).join(' ') || 'nothing')
   say('and says of a collection', llms.split('\n').find((l) => l.includes('/monsoon)'))?.replace(/\(http[^)]*\)/, '') ?? 'nothing')
+  say('and of a page without an introduction', llms.split('\n').find((l) => l.includes('/shown-page)'))?.replace(/\(http[^)]*\)/, '') ?? 'nothing')
+  say('which a search result reads as', (await (await import('@/app/(frontend)/[...slug]/page')).generateMetadata({ params: Promise.resolve({ slug: ['shown-page'] }) })).description)
   const { siteInfo, boutiques } = await import('@/lib/cms')
   say('boutiques on Contact and in the footer', (await boutiques()).map((b) => b.name).join(' | ')); say('boutiques in the data of the house', (await siteInfo()).boutiquePaths)
   expect(lines.splice(0)).toEqual([
@@ -60,6 +63,8 @@ it('what search engines and assistants are told', async () => {
     'llms.txt speaks of: nothing unpublished',
     'llms.txt leaves out, of the sitemap: nothing',
     'and says of a collection: - [Monsoon]: Monsoon, a collection by Kirthi Diamond Jewellery, 2026.',
+    'and of a page without an introduction: - [Shown page]: The first words of the page.',
+    'which a search result reads as: The first words of the page.',
     'boutiques on Contact and in the footer: Kochi boutique',
     'boutiques in the data of the house: ["/kochi"]',
   ])

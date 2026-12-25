@@ -38,6 +38,9 @@ export const storyFacts = (s: Story) =>
 const words = (richText: unknown) => (richText ? oneLine(convertLexicalToPlaintext({ data: richText as never })) : '')
 const firstWords = (blocks: unknown[] | null | undefined) => ((blocks ?? []) as { hidden?: boolean | null; body?: unknown }[]).filter((b) => !b.hidden).map((b) => words(b.body)).find(Boolean)
 
+/** A page in a sentence or two: its introduction, or the first words in its sections. A page without any gives nothing. */
+export const pageGist = (p: { introduction?: string | null; layout?: unknown[] | null }) => oneLine(p.introduction) || gist(firstWords(p.layout) ?? '')
+
 /** What a story holds, for search results and llms.txt: those facts and its first words, and nothing the entry does not say. */
 export function storyGist(s: Story, house: string, max?: number): string {
   const line = storyFacts(s).join(', '), text = firstWords(s.layout)

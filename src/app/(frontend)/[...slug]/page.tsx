@@ -11,6 +11,7 @@ import { tel, whatsapp } from '@/lib/contact'
 import { longDay, specialDays, specialTimes, weekLines } from '@/lib/hours'
 import { dayInWords } from '@/lib/india'
 import { pageMeta } from '@/lib/meta'
+import { pageGist } from '@/lib/stories'
 import { breadcrumbList, jewelryStore, person } from '@/lib/structuredData'
 import { absoluteUrl } from '@/lib/text'
 import type { Boutique, Page, Policy } from '@/payload-types'
@@ -22,7 +23,7 @@ type Props = { params: Promise<{ slug: string[] }> }
 
 async function find(slug: string) {
   const [page, policy, boutique] = await Promise.all([bySlug('pages', slug), bySlug('policies', slug), bySlug('boutiques', slug)])
-  if (page) return { kind: 'page' as const, title: page.title, description: page.introduction, seo: page.seo, doc: page }
+  if (page) return { kind: 'page' as const, title: page.title, description: pageGist(page), seo: page.seo, doc: page }
   if (policy) return { kind: 'policy' as const, title: policy.title, description: policy.summary, seo: policy.seo, doc: policy }
   if (boutique) return { kind: 'boutique' as const, title: boutique.name, description: `${boutique.name}: ${boutique.streetAddress.replace(/\s+/g, ' ')}, ${boutique.locality}. Phone ${boutique.phone}.`, seo: boutique.seo, doc: boutique }
   return null
@@ -84,6 +85,7 @@ async function BoutiqueView({ b, site, path }: { b: Boutique; site: Awaited<Retu
           {chat ? <a className="btn" href={chat}>WhatsApp</a> : null}
           {b.directionsUrl ? <a className="btn" href={b.directionsUrl}>Directions</a> : b.mapUrl ? <a className="btn" href={b.mapUrl}>Open the map</a> : null}
         </p>
+        {b.introduction ? <p className="sub" style={{ margin: '0 0 18px' }}>{b.introduction}</p> : null}
       </div></section>
       {first ? <section className="wrap" style={{ paddingTop: 0 }}><Media media={first} priority natural sizes="100vw" zoom /></section> : null}
       <section className="wrap" style={{ paddingTop: 0 }}>

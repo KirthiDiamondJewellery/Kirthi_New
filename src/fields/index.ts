@@ -94,6 +94,9 @@ export const seoTab: Tab = {
   ],
 }
 
+/** Which prepared text an entry was made of (src/lib/preparedTexts.ts). A copy is an entry of its own. */
+export const prepared: Field = { name: 'prepared', type: 'text', hooks: { beforeDuplicate: [() => null] }, admin: { hidden: true, disableBulkEdit: true, disableListColumn: true, disableListFilter: true, components: { Diff: '@/components/admin/Nothing#Nothing' } } }
+
 /** Said beside every box that is kept but has no effect on a page yet. */
 export const NOT_YET = 'Not shown on the site yet.'
 
