@@ -1,0 +1,64 @@
+import { pbkdf2 } from 'node:crypto'
+import { promisify } from 'node:util'
+import { type CollectionAfterErrorHook, type CollectionAfterLoginHook, type CollectionAfterOperationHook, type CollectionBeforeOperationHook, LockedAuth, type Payload } from 'payload'
+import { generateCookie, parseCookies } from 'payload/shared'
+import { write } from '@/hooks/audit'
+import { signTime, verifyTime } from './enquiry'
+
+/** What everybody hears who does not get in, so that nobody can find out which addresses have an account. */
+const REFUSED = 'You could not be signed in. The address or the password is not right, or there were too many tries. Check both, or try again in a quarter of an hour.'
+/** No refusal comes sooner than this, whatever was wrong. */
+const REFUSED_AFTER = 1000
+const YEAR = 365 * 24 * 3600
+
+type Account = { id: number; email: string; name?: string | null; lockUntil?: string | null; strangersLockedUntil?: string | null }
+const account = (payload: Payload, email?: string) => (email ? payload.db.findOne<Account>({ collection: 'users', where: { email: { equals: email.trim().toLowerCase() } } }) : null)
+const closed = (until?: string | null) => Boolean(until) && new Date(until!) > new Date()
+const mark = (id: number) => `payload-device-${id}`
+const markKey = (payload: Payload, id: number) => `${payload.secret}:device:${id}`
+
+/**
+ * Five wrong tries close an account for a quarter of an hour, and anybody can make them. A stranger must not shut a
+ * colleague out that way, so a device on which this person has signed in before is let through, and the lock goes on for
+ * everybody else. A device is let through once in that time, so nobody can guess on it without end either.
+ */
+export const beforeSignIn: CollectionBeforeOperationHook = async ({ args, operation, req }) => {
+  if (operation !== 'login') return args
+  req.context.signInAt = Date.now()
+  const { payload } = req, { email, password } = (args as { data: { email?: string; password?: string } }).data
+  const user = await account(payload, email)
+  const at = user && verifyTime(markKey(payload, user.id), parseCookies(req.headers).get(mark(user.id)))
+  const known = Boolean(at && Date.now() - at < YEAR * 1000)
+  if (user && known && closed(user.lockUntil) && !closed(user.strangersLockedUntil)) {
+    await payload.db.updateOne({ collection: 'users', id: user.id, data: { strangersLockedUntil: user.lockUntil, lockUntil: null, loginAttempts: 0 }, returning: false })
+    return args
+  }
+  const keptOut = !known && closed(user?.strangersLockedUntil)
+  // Without an account, or with a closed one, the password is not looked at. The same work is done all the same, because its time would tell.
+  if (!user || keptOut || closed(user.lockUntil)) await promisify(pbkdf2)(password || '', payload.secret, payload.config.auth.passwordHashIterations, 32, 'sha256')
+  if (keptOut) throw new LockedAuth(req.t)
+  return args
+}
+
+export const refuseAlike: CollectionAfterErrorHook = async ({ error, req }) => {
+  const asked = req?.context.signInAt as number | undefined
+  if (!asked || (error as { status?: number }).status !== 401) return
+  await new Promise((r) => setTimeout(r, asked + REFUSED_AFTER - Date.now()))
+  return { status: 401, response: { errors: [{ message: REFUSED }] } }
+}
+
+/** Whoever comes in, with the password or with a link, is known on this device from then on. */
+export const knowDevice: CollectionAfterLoginHook<Account> = ({ collection, req, user }) => {
+  req.responseHeaders ??= new Headers()
+  req.responseHeaders.append('Set-Cookie', generateCookie({ name: mark(user.id), value: signTime(markKey(req.payload, user.id)), path: '/api/users', maxAge: YEAR, httpOnly: true, sameSite: 'Lax', secure: collection.auth.cookies.secure, returnCookieAsObject: false }) as string)
+}
+
+/** A lock that somebody lifts is lifted for everybody, and it stands in the record of changes. */
+export const noteUnlock: CollectionAfterOperationHook = async ({ args, operation, req, result }) => {
+  const user = operation === 'unlock' && (await account(req.payload, (args as { data: { email?: string } }).data.email))
+  if (user) {
+    await req.payload.db.updateOne({ collection: 'users', id: user.id, data: { strangersLockedUntil: null }, returning: false })
+    await write(req, { action: 'lock lifted', area: 'users', document: String(user.id), title: user.name || user.email })
+  }
+  return result
+}

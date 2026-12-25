@@ -1,5 +1,8 @@
-import { APIError, type CollectionConfig, type PayloadRequest } from 'payload'
+import { after } from 'next/server'
+import { addDataAndFileToRequest, APIError, type CollectionConfig, type PayloadRequest } from 'payload'
 import { isOwner, ownerField, roleOf } from '@/access'
+import { mailLink, TEN_MINUTES } from '@/lib/ownerLink'
+import { beforeSignIn, knowDevice, noteUnlock, refuseAlike } from '@/lib/signIn'
 
 const refuse = (message: string, status = 400) => { throw new APIError(message, status, undefined, true) }
 /** Without an owner nobody could add or remove people any more. */
@@ -15,12 +18,27 @@ export const Users: CollectionConfig = {
     maxLoginAttempts: 5, lockTime: 15 * 60 * 1000, tokenExpiration: 60 * 60 * 8,
     // On the real site the browser sends the sign-in only over a safe connection.
     cookies: { sameSite: 'Lax', secure: (process.env.NEXT_PUBLIC_SITE_URL || '').startsWith('https://') },
+    // The page for a forgotten password shows this time as a clock before it lets anybody ask again.
+    forgotPassword: { minRequestInterval: TEN_MINUTES },
   },
+  endpoints: [{
+    // In place of Payload's own, which waits for the mail and says when it fails: both tell a stranger who has an account.
+    path: '/forgot-password', method: 'post',
+    handler: async (req) => {
+      await addDataAndFileToRequest(req)
+      const email = String(req.data?.email ?? '')
+      if (!email.trim()) refuse('Please give your e-mail address.')
+      const work = () => mailLink(req.payload, email, req.payload.config.serverURL || req.origin || '').catch((e) => req.payload.logger.error({ code: (e as { code?: string }).code }, 'A link for a new password could not be made.'))
+      try { after(work) } catch { void work() }
+      return Response.json({ message: req.t('general:success') })
+    },
+  }],
   access: {
     read: ({ req }) => (roleOf(req) === 'owner' ? true : req.user ? { id: { equals: req.user.id } } : false),
     create: isOwner,
     update: ({ req }) => (roleOf(req) === 'owner' ? true : req.user ? { id: { equals: req.user.id } } : false),
     delete: isOwner,
+    unlock: isOwner,
     admin: ({ req }) => Boolean(req.user),
   },
   hooks: {
@@ -32,7 +50,11 @@ export const Users: CollectionConfig = {
         if (typeof password === 'string' && /kirthi/i.test(password)) refuse('A password must not hold the name of the house: it is the first thing a stranger tries.')
         return args
       },
+      beforeSignIn,
     ],
+    afterLogin: [knowDevice],
+    afterOperation: [noteUnlock],
+    afterError: [refuseAlike],
     beforeChange: [
       async ({ data, operation, originalDoc, req }) => {
         // The very first account is the owner's. After that, only the owner sets roles.
@@ -59,5 +81,7 @@ export const Users: CollectionConfig = {
       options: [{ label: 'Owner: everything', value: 'owner' }, { label: 'Editor: writes and publishes', value: 'editor' }, { label: 'Contributor: writes drafts', value: 'contributor' }],
       access: { create: ownerField, update: ownerField },
     },
+    // Until then only a device that is known is let through (src/lib/signIn.ts).
+    { name: 'strangersLockedUntil', type: 'date', hidden: true, access: { create: () => false, update: () => false } },
   ],
 }

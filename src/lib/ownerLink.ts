@@ -1,7 +1,11 @@
 import { randomBytes } from 'node:crypto'
 import type { Payload } from 'payload'
+import { noteProblem } from './problems'
 
-const HOURS = 24
+const DAY = 24 * 3600_000
+/** Between two mails with the same link, and at least between any two. */
+export const TEN_MINUTES = 10 * 60_000
+const linkTo = (site: string, token: string) => `${site.replace(/\/$/, '')}/admin/reset/${token}`
 
 /**
  * A link with which a person sets their own password. It works once, for a day.
@@ -17,7 +21,39 @@ export async function ownerLink(payload: Payload, email: string, site: string): 
     if ((await payload.count({ collection: 'users', where: { role: { equals: 'owner' } } })).totalDocs) throw new Error('This site has an owner, who adds people in the admin under Settings, Users.')
     await payload.create({ collection: 'users', data: { email: address, password: randomBytes(24).toString('base64url'), role: 'owner' } })
   }
-  const token = await payload.forgotPassword({ collection: 'users', data: { email: address }, disableEmail: true, expiration: HOURS * 3600_000 })
+  const token = await payload.forgotPassword({ collection: 'users', data: { email: address }, disableEmail: true, expiration: DAY })
   if (!token) throw new Error('No link could be made.')
-  return { link: `${site.replace(/\/$/, '')}/admin/reset/${token}`, made: !known }
+  return { link: linkTo(site, token), made: !known }
+}
+
+/**
+ * The same link by mail, for somebody who has forgotten their password. Anybody can ask for it in their name. So a link
+ * that still works is never replaced, and it is sent again only after ten minutes, then after twenty and so on: nine
+ * mails in a day at most, however often a stranger asks.
+ */
+export async function mailLink(payload: Payload, email: string, site: string): Promise<void> {
+  type Account = { id: number; email: string; resetPasswordToken?: string | null; resetPasswordExpiration?: string | null; resetPasswordRequestedAt?: string | null }
+  const user = await payload.db.findOne<Account>({ collection: 'users', where: { email: { equals: email.trim().toLowerCase() } } })
+  if (!user) return
+  const now = Date.now(), at = (day?: string | null) => (day ? Date.parse(day) : 0)
+  const until = at(user.resetPasswordExpiration), sent = at(user.resetPasswordRequestedAt), works = user.resetPasswordToken && until > now
+  if (now - sent < Math.max(TEN_MINUTES, works ? sent - (until - DAY) : 0)) return
+  const link = { resetPasswordToken: works ? user.resetPasswordToken : randomBytes(20).toString('hex'), resetPasswordExpiration: new Date(works ? until : now + DAY).toISOString() }
+  // Of several who ask in the same moment, only the one whose note is taken sends the mail.
+  const mine = await payload.db.updateOne({
+    collection: 'users', options: { atomic: true }, data: { ...link, resetPasswordRequestedAt: new Date(now).toISOString() },
+    where: { and: [{ id: { equals: user.id } }, { resetPasswordRequestedAt: user.resetPasswordRequestedAt ? { equals: user.resetPasswordRequestedAt } : { exists: false } }] },
+  })
+  if (!mine) return
+  const url = linkTo(site, link.resetPasswordToken!)
+  const end = new Date(link.resetPasswordExpiration).toLocaleString('en-IN', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })
+  try {
+    if (!process.env.SMTP_HOST) throw new Error('No mail server is set up.')
+    await payload.sendEmail({
+      to: user.email, subject: 'A new password for the Kirthi admin',
+      html: `<p>Somebody asked for a new password for this address. If it was you, choose one here:</p><p><a href="${url}">${url}</a></p><p>The link works once, until ${end}, India time.</p><p>If it was not you, there is nothing to do. Your password stays as it is.</p>`,
+    })
+  } catch (e) {
+    await noteProblem(Object.assign(new Error('A link for a new password could not be sent by mail.'), { code: (e as { code?: string }).code }), { page: '/admin/forgot', path: '/admin/forgot' })
+  }
 }

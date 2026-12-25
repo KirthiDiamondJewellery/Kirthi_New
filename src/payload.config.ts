@@ -2,7 +2,7 @@ import { postgresAdapter } from '@payloadcms/db-postgres'
 import { nodemailerAdapter } from '@payloadcms/email-nodemailer'
 import { vercelBlobStorage } from '@payloadcms/storage-vercel-blob'
 import path from 'path'
-import { buildConfig, type CollectionConfig, type GlobalConfig } from 'payload'
+import { buildConfig, type CollectionConfig, Forbidden, type GlobalConfig, type SanitizedConfig } from 'payload'
 import sharp from 'sharp'
 import { fileURLToPath } from 'url'
 
@@ -44,6 +44,15 @@ const withHouseRules = (c: CollectionConfig): CollectionConfig => ({
   },
 })
 const withGlobalRules = (g: GlobalConfig): GlobalConfig => ({ ...g, fields: houseFields(g.fields), admin: { ...g.admin, hideAPIURL: true }, hooks: { ...g.hooks, afterChange: [...(g.hooks?.afterChange ?? []), auditGlobal, revalidateGlobal] } })
+
+/**
+ * Every record is closed to visitors, but asked for one by its number, Payload says at some doors whether there is such a
+ * record, and so how many requests, papers or colleagues there are. Whoever is not signed in is turned away before it looks.
+ */
+const closedToStrangers = (config: SanitizedConfig) => {
+  for (const c of config.collections) if (c.endpoints) c.endpoints = c.endpoints.map((e) => (/:id\b/.test(e.path) ? { ...e, handler: (req) => { if (!req.user) throw new Forbidden(req.t); return e.handler(req) } } : e))
+  return config
+}
 
 export default buildConfig({
   admin: {
@@ -104,4 +113,4 @@ export default buildConfig({
     vercelBlobStorage({ ...storage, collections: { documents: true }, addRandomSuffix: true }),
     limitUploads('papers'),
   ],
-})
+}).then(closedToStrangers)

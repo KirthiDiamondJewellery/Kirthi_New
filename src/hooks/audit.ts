@@ -16,7 +16,7 @@ const titleOf = (doc: Record<string, unknown>, area: string) => {
  * The line belongs to the same step as the change. When it cannot be written the database drops both, so this must not
  * be passed over in silence: somebody would be told that their work is saved, or a visitor that their request has arrived.
  */
-async function write(req: Parameters<CollectionAfterChangeHook>[0]['req'], entry: Record<string, unknown>) {
+export async function write(req: Parameters<CollectionAfterChangeHook>[0]['req'], entry: Record<string, unknown>) {
   // The same step in the database, but its own notes: when a write ends, Payload clears away the file that is noted in the
   // request, and an uploaded photograph would be gone before the storage has it.
   const own = isolateObjectProperty(req, 'context')

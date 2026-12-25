@@ -5194,6 +5194,7 @@ export interface User {
   id: number;
   name?: string | null;
   role: 'owner' | 'editor' | 'contributor';
+  strangersLockedUntil?: string | null;
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -9736,6 +9737,7 @@ export interface RedirectsSelect<T extends boolean = true> {
 export interface UsersSelect<T extends boolean = true> {
   name?: T;
   role?: T;
+  strangersLockedUntil?: T;
   updatedAt?: T;
   createdAt?: T;
   email?: T;
