@@ -1,6 +1,7 @@
 import type { CollectionAfterChangeHook, CollectionBeforeChangeHook, CollectionConfig } from 'payload'
 import { APIError } from 'payload'
 import { editorField, fileOrStaff, isEditorOrOwner, isStaff, nobody, ownerField, papersFor, roleOf, staffField } from '@/access'
+import { UNSEEN } from '@/fields'
 import { wordProblems } from '@/hooks/publishRules'
 import { captions, captionsDoor } from '@/lib/captions'
 import { copyHere, edges, LONGEST } from '@/lib/edits'

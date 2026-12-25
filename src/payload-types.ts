@@ -5242,7 +5242,7 @@ export interface Author {
   deletedAt?: string | null;
 }
 /**
- * Heritage, Methodology, Maison, Custom Jewellery, Brides and the rest, each built from blocks. An entry with the address shop, journal or contact holds the words of The Boutique, The Journal or Contact.
+ * Heritage, Methodology, Maison, Custom Jewellery, Brides and the rest, each built from sections. An entry with the address shop, journal or contact holds the words of The Boutique, The Journal or Contact.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "pages".
@@ -11589,7 +11589,7 @@ export interface GoldRate {
    */
   keepDays?: number | null;
   /**
-   * When a reading waits for your yes, when a day passes without one, and when prices are no longer shown. Empty: the address in the site settings.
+   * When a reading waits for your yes, when a day passes without one, on the last day of a rate you keep by hand, when your own 18kt figure has grown old, and when prices are no longer shown. Empty: the address in the site settings.
    */
   warnTo?: string | null;
   problem?: string | null;
@@ -11693,7 +11693,7 @@ export interface SiteSetting {
    */
   email?: string | null;
   /**
-   * Stands at the foot of the mails about requests, below the name of the house, the boutiques and the email address, and nowhere else. Left empty, the line is left out.
+   * Stands at the foot of every mail the site sends, below the name of the house, the boutiques and the email address, and nowhere else. Left empty, the line is left out.
    */
   complaints?: {
     name?: string | null;
@@ -11752,7 +11752,7 @@ export interface Fact {
    */
   foundedYear?: string | null;
   /**
-   * Not on a page: told to search engines and AI assistants.
+   * Not on a page: told to AI assistants.
    */
   familyTradeYear?: string | null;
   /**
@@ -11779,7 +11779,7 @@ export interface Fact {
    */
   idThreshold?: number | null;
   /**
-   * Not on a page: told to search engines and AI assistants.
+   * Not on a page: told to AI assistants.
    */
   history?: string | null;
   /**
@@ -11791,11 +11791,11 @@ export interface Fact {
    */
   orderTerms?: string | null;
   /**
-   * Shown below the certificate of a piece, and told to search engines and AI assistants.
+   * Shown below the certificate of a piece, and told to AI assistants.
    */
   certification?: string | null;
   /**
-   * Not on a page: told to search engines and AI assistants.
+   * Not on a page: told to AI assistants.
    */
   hallmark?: string | null;
   /**

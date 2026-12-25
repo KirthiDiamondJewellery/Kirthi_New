@@ -77,19 +77,23 @@ describe('a list', () => {
 })
 
 describe('questions', () => {
-  it('are lines to press, the first of each group open, and from three groups on their headings stand above them as links', async () => {
+  it('that are many have their answers folded, the first of each group open; a few stand open', async () => {
     const asked: number[] = []
-    for (let i = 1; i <= 6; i++) asked.push((await make('faqs', { question: `Question ${i}?`, answer: `Answer ${i}.` })).id)
+    for (let i = 1; i <= 9; i++) asked.push((await make('faqs', { question: `Question ${i}?`, answer: `Answer ${i}.` })).id)
     const group = (heading: string, faqs: number[]) => ({ blockType: 'faqGroup', heading, faqs })
-    await make('pages', { title: 'Questions', slug: 'faq', layout: [group('Visiting', asked.slice(0, 3)), group('Price and GST', asked.slice(3, 5)), group('Reports', asked.slice(5))] })
-    await make('pages', { title: 'A few', slug: 'a-few', layout: [group('Visiting', asked.slice(0, 3)), group('Price and GST', asked.slice(3, 5))] })
+    await make('pages', { title: 'Questions', slug: 'faq', layout: [group('Visiting', asked.slice(0, 5)), group('Price', asked.slice(5))] }); await make('pages', { title: 'A few', slug: 'a-few', layout: [group('Price', asked.slice(0, 8))] })
     const [many, few] = [await draw(AnyPage(page('faq'))), await draw(AnyPage(page('a-few')))]
-    expect([...many.matchAll(/<details( open="")?>/g)].map((m) => Boolean(m[1]))).toEqual([true, false, false, true, false, true])
-    for (const html of [many, few]) expect(words(html)).toMatch(/Question 1\? Answer 1\. .*Question 5\? Answer 5\./)
-    const ways = [...many.matchAll(/<a href="#([^"]+)">([^<]*)<\/a>/g)].map((m) => [m[1], m[2]])
-    expect(ways).toEqual([['questions-visiting', 'Visiting'], ['questions-price-and-gst', 'Price and GST'], ['questions-reports', 'Reports']])
-    for (const [place, heading] of ways) expect(many).toMatch(new RegExp(`<section class="wrap" id="${place}"[^>]*><h2 class="sec">${heading}</h2>`))
-    expect(few).not.toContain('href="#')
+    expect([...many.matchAll(/<details( open="")?>/g)].map((m) => Boolean(m[1]))).toEqual([true, false, false, false, false, true, false, false, false])
+    for (const html of [many, few]) expect(words(html)).toMatch(/Question 1\? Answer 1\. .*Question 8\? Answer 8\./)
+    expect(few).not.toContain('<details')
+  })
+  it('in three groups or more have links to them, each to its own, also when two have the same heading', async () => {
+    const asked = (await payload.find({ collection: 'faqs', limit: 9 })).docs.map((f) => f.id), group = (heading: string, from: number) => ({ blockType: 'faqGroup', heading, faqs: asked.slice(from, from + 3) })
+    await make('pages', { title: 'Groups', slug: 'groups', layout: [group('Visiting us', 0), group('Price', 3), group('Price', 6)] })
+    const html = await draw(AnyPage(page('groups'))), places = [...html.matchAll(/<section[^>]* id="([^"]+)"/g)].map((m) => m[1])
+    expect([...html.matchAll(/<a href="#([^"]+)">([^<]+)</g)].map((m) => [m[1], m[2]])).toEqual([[places[0], 'Visiting us'], [places[1], 'Price'], [places[2], 'Price']])
+    expect(places.slice(0, 2)).toEqual(['questions-visiting-us', 'questions-price'])
+    expect(new Set(places).size).toBe(3)
   })
 })
 

@@ -231,8 +231,8 @@ Under **Layout** each section has settings of its own:
 
 Three sections with boxes that need a word:
 
-- **Questions and answers** shows each question as a line, and a press opens its answer. The first of a group is open. Give every group a **Heading**: from three groups on, the page puts links to the headings above the first of them. The questions themselves are written once, under Writing, **Questions and answers**.
-- **Before and after** lays two pictures over each other, with a handle to push. Write under **Before Label** and **After Label** what they are, for example "Drawing" and "Finished piece". The words stand beneath the pictures.
+- **Questions and answers** shows the questions with their answers. On a page with more than eight questions the answers are closed, except the first of each group, and a press on a question opens its answer. Give every group a **Heading** there: from three groups on, the page puts links to the headings above the first of them. The questions themselves are written once, under Writing, **Questions and answers**.
+- **Before and after** lays two pictures over each other, with a handle to push. Write under **Before Label** and **After Label** what they are, for example "Drawing" and "Finished piece". The words stand beneath the pictures. Without them it says "Before" and "After".
 - **Call to action** is a button. With "Request a consultation" and "A link" you choose the words on it. With WhatsApp, Call and Directions the website makes a button for each boutique and writes the words itself.
 
 The website makes three pages itself: The Boutique, The Journal and Contact. Their lists and the form are always there. To give one of them words of your own:

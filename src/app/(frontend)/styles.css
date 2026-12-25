@@ -129,7 +129,7 @@ html:has(main [data-kind="piece"]) .short { display: inline; }
 .rows > * { display: grid; grid-template-columns: 44px 1fr; gap: 6px 10px; padding: 16px 0; border-top: 1px solid var(--rule); }
 .rows .n { font: 500 13px/1.9 var(--mono); color: var(--gold-text); }
 .rows p { color: var(--mute); font-size: 15.5px; margin-top: 2px; }
-/* Questions: a line to press, and its answer beneath it once it is open. */
+/* Many questions on one page: each is a line to press, and its answer stands beneath it once it is open. */
 .questions details { border-top: 1px solid var(--rule); }
 .questions summary { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 17px 0; cursor: pointer; list-style: none; }
 /* Beneath an open question there is room for the ring of the keyboard. */
@@ -138,7 +138,9 @@ html:has(main [data-kind="piece"]) .short { display: inline; }
 .questions summary::after { content: "+"; content: "+" / ""; flex: none; font: 400 22px/1 var(--sans); }
 .questions [open] > summary::after { content: "\2212"; content: "\2212" / ""; }
 .questions details > :is(p, .richtext) { max-width: 38em; color: var(--mute); font-size: 16px; }
-.questions details > .richtext { margin-top: 10px; }
+/* What more there is to read beneath an answer is set like the answer. */
+:is(.rows, .questions) p + .richtext { margin-top: 10px; color: var(--mute); font-size: 16px; }
+.rows .richtext > * + p { margin-top: 1em; }
 .questions details > :last-child { padding-bottom: 24px; }
 /* The links to groups of questions, above the first of them. A group they lead to stands where a heading at the side of a wide screen stays (104 px). */
 [data-block="jumps"] { padding-bottom: 0; }
@@ -449,7 +451,7 @@ h1, h2, h3, .mono, dd, .lede, .sub, .quote, .note, .rows p { overflow-wrap: anyw
 .pager .btn { flex: none; justify-self: start; }
 .pager .btn[rel="next"] { justify-self: end; }
 .page-head .back { margin-bottom: 4px; }
-.sources { list-style: decimal; padding-left: 1.4em; font-size: 16px; }
+.sources { list-style: decimal; padding-left: 1.7em; font-size: 16px; }
 .sources li { padding-block: 10px; }
 /* Part of its line and no box of its own, so that the number stands beside the first line of a long title. */
 .sources a { padding-block: 12px; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
@@ -658,7 +660,7 @@ main > :has(> div:nth-last-child(1 of :not(script)) > [class*="tone-"]) + .back-
 }
 
 /* ---- Bridal stories, commissions, and the people, dates and techniques of the house ---- */
-/* These two pages have many parts, some of them blocks. Every part sits the same distance from the one before, except after a toned band, where it keeps its own space above. */
+/* These two pages have many parts, some of them blocks. Every part sits the same distance from the one before, except after a toned band or a line, where it keeps its own space above. */
 :is([data-kind="story"], [data-kind="commission"]) section:not([class*="tone-"], :has(> :is([class*="tone-"], hr)) + div > *, :has(> :is([class*="tone-"], hr)) + *) { padding-top: 0; }
 :is([data-kind="story"], [data-kind="commission"]) .richtext { max-width: 38em; }
 /* Line breaks typed into a plain text field stay where they were typed. */
@@ -670,7 +672,7 @@ section > .compare { margin-top: 12px; }
 .photos > :not(h2) + * { margin-top: 12px; }
 .photos .pair { grid-template-columns: var(--cols); }
 .photos .alone { max-width: calc(var(--across) * min(700px, 84svh)); }
-.photos figcaption { margin-bottom: 8px; }
+.photos > :not(:last-child) figcaption { margin-bottom: 8px; }
 figcaption > span, .byline > span { min-width: 0; }
 /* A film is shown whole, in its own proportions, and never taller than the screen. In a row of photographs the row says how wide it is. In a gallery to swipe it stands in the shape of the pictures. */
 .film { max-width: calc(var(--ratio) * 84svh); max-height: 84svh; }

@@ -208,7 +208,7 @@ export async function oneFace(page: Page, url: string, fail: Say) {
   if (fonts.length !== 1) fail(`the price is set in ${fonts.length} typefaces: ${fonts.map((f) => f.familyName).join(', ')}`)
 }
 
-/** A number and what belongs to it stand on one line: "2 weeks", "4.2 g", "10:00 to 19:00", a telephone number, a town and its code. */
+/** A number and what belongs to it stand on one line: "2 weeks", "4.2 g", "10:00 to 19:00", a telephone number, a town and its code. The narrow cells of a table may break. */
 export async function keptTogether(page: Page, url: string, fail: Say) {
   for (const width of [320, 390, 820, 1366]) {
     await visit(page, url, width)
@@ -216,6 +216,7 @@ export async function keptTogether(page: Page, url: string, fail: Say) {
       const found: string[] = [], texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), r = document.createRange()
       while (texts.nextNode()) {
         const node = texts.currentNode, text = node.textContent ?? ''
+        if (node.parentElement?.closest('table')) continue
         for (const m of text.matchAll(/\d(?=(\s(?:to\s)?(?:\d|%|(?:g|ct|mm|cm|karat|weeks?|days?|months?|years?|pieces?)\b)))|[a-z](?=(\s\d{6}\b))/gi)) {
           const end = m.index + 1 + (m[1] ?? m[2]).length
           r.setStart(node, m.index); r.setEnd(node, end)
@@ -252,7 +253,7 @@ export async function toldClosely(page: Page, url: string, fail: Say) {
   }
 }
 
-/** A question is a line to press, with the keyboard too, and only the first of a group is open. From three groups on, links lead to their headings, which come to stand beneath the bar. On paper every answer is there. */
+/** On a page of many questions each is a line to press, with the keyboard too, and only the first of a group is open. From three groups on, links lead to their headings, which come to stand beneath the bar. On paper every answer is there. */
 export async function linesToPress(page: Page, url: string, fail: Say) {
   for (const width of [390, 1366]) {
     await visit(page, url, width)
@@ -260,6 +261,7 @@ export async function linesToPress(page: Page, url: string, fail: Say) {
     if (!groups.length || groups.some((g) => g.some((open, i) => open !== (i === 0)))) { fail(`at ${width} px the answers are not closed except the first of each group`); continue }
     const links = await page.locator('[data-block="jumps"] a').all()
     if (links.length !== (groups.length > 2 ? groups.length : 0)) fail(`at ${width} px ${links.length} links lead to ${groups.length} groups of questions`)
+    if (new Set(await Promise.all(links.map((l) => l.getAttribute('href')))).size !== links.length) fail('two links lead to the same group of questions')
     for (const link of links) {
       await link.click(); await page.waitForTimeout(150)
       const at = await page.evaluate(() => ({ heading: document.querySelector(':target .sec')?.getBoundingClientRect().top ?? -1, bar: document.querySelector('.bar.top')!.getBoundingClientRect().bottom, end: innerHeight - 140 }))
