@@ -119,13 +119,13 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
     const c = await hop('/no-such-page-here'); if (c.status !== 404) fail(`An unknown address should return 404, got ${c.status}`)
     if (base.startsWith('http://localhost')) {
       // fetch cannot send a different Host header, so this one request is made by hand.
-      const d = await new Promise<{ status: number; to: string }>((resolve, reject) => http.get(base + '/shop', { headers: { host: 'www.example.test' } }, (r) => { r.resume(); resolve({ status: r.statusCode ?? 0, to: String(r.headers.location ?? '') }) }).on('error', reject))
-      if (d.status !== 301 || !d.to.startsWith('https://example.test/shop')) fail(`www should 301 to the bare domain, got ${d.status} ${d.to}`)
+      const d = await new Promise<{ status: number; to: string }>((resolve, reject) => http.get(base + '/Shop/', { headers: { host: 'www.example.test' } }, (r) => { r.resume(); resolve({ status: r.statusCode ?? 0, to: String(r.headers.location ?? '') }) }).on('error', reject))
+      if (d.status !== 301 || d.to !== 'https://example.test/shop') fail(`www, capitals and a slash should be put right in one step, got ${d.status} ${d.to}`)
     } else {
       const u = new URL(base); const d = await fetch(`${u.protocol}//www.${u.host}/shop`, { redirect: 'manual' }).then((r) => ({ status: r.status, to: r.headers.get('location') ?? '' })).catch(() => ({ status: 0, to: '' }))
       if (d.status !== 301 || !d.to.startsWith(base + '/shop')) fail(`www should 301 to the bare domain, got ${d.status} ${d.to}`)
     }
-    const e = await hop('/shop?product=anything'); if (e.status !== 200) fail(`/shop?product=… should show the Boutique, got ${e.status}`)
+    const e = await hop('/shop?product=anything'); if (e.status !== 301 || !e.to.endsWith('/shop')) fail(`/shop?product=… should 301 to /shop, got ${e.status} ${e.to}`)
     const f = await hop('/old-page.html'); if (f.status !== 404) fail(`An unknown address ending in .html should return 404, got ${f.status}`)
     note('Checked: capitals and trailing slash, unknown address, www host, legacy /shop?product= address, an old .html address.')
   })

@@ -13,6 +13,7 @@
     "start": "cross-env NODE_OPTIONS=--no-deprecation next start",
     "test": "cross-env NODE_OPTIONS=--no-deprecation vitest run --config ./vitest.config.mts",
     "build:deploy": "tsx scripts/deploy-database.ts && pnpm build",
+    "load:addresses": "cross-env NODE_OPTIONS=--no-deprecation payload run scripts/load-addresses.ts",
     "owner:link": "cross-env NODE_OPTIONS=--no-deprecation payload run scripts/owner-link.ts",
     "typecheck": "next typegen && tsc --noEmit",
     "verify": "tsx scripts/verify/index.ts"

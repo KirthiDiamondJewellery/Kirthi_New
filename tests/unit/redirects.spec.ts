@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { normalisePath, resolveRedirect, redirectProblem } from '@/lib/redirects'
+import { cleanQuery, normalisePath, resolveRedirect, redirectProblem } from '@/lib/redirects'
 
 const rules = [
   { from: '/old', to: '/new', permanent: true },
@@ -34,7 +34,59 @@ describe('resolveRedirect', () => {
   })
 })
 
+describe('a family of old addresses', () => {
+  const family = [{ from: '/post/*', to: '/journal' }, { from: '/post/rings/*', to: '/shop' }, { from: '/post/one', to: '/journal/one' }]
+  it('covers everything below it, and itself', () => {
+    expect(resolveRedirect('/post/anything/at-all', family)).toEqual({ to: '/journal', status: 301 })
+    expect(resolveRedirect('/post', family)).toEqual({ to: '/journal', status: 301 })
+    expect(resolveRedirect('/posters', family)).toBeNull()
+  })
+  it('gives way to a closer family, and to a rule for that very address', () => {
+    expect(resolveRedirect('/post/rings/gold', family)?.to).toBe('/shop')
+    expect(resolveRedirect('/post/one', family)?.to).toBe('/journal/one')
+  })
+  it('never takes the place of a page that exists', () => {
+    expect(resolveRedirect('/post/real', family, new Set(['/post/real', '/journal']))).toBeNull()
+  })
+})
+
+describe('a rule whose page is not there', () => {
+  it('sleeps until the page is published, so that an old address never leads to an empty one', () => {
+    const about = [{ from: '/about', to: '/maison' }]
+    expect(resolveRedirect('/about', about, new Set(['/']))).toBeNull()
+    expect(resolveRedirect('/about', about, new Set(['/', '/maison']))).toEqual({ to: '/maison', status: 301 })
+    expect(resolveRedirect('/x', [{ from: '/x', to: 'https://example.com/y' }], new Set(['/']))?.to).toBe('https://example.com/y')
+  })
+})
+
+describe('cleanQuery', () => {
+  it('drops what the old site used for pages of its own, and keeps everything else', () => {
+    expect(cleanQuery('/shop', '?product=aurora')).toBe('')
+    expect(cleanQuery('/shop', '?product=aurora&utm_source=letter')).toBe('?utm_source=letter')
+    expect(cleanQuery('/brides', '?gallery=someone')).toBe('')
+    expect(cleanQuery('/journal', '?category=bridal')).toBe('?category=bridal')
+    expect(cleanQuery('/contact', '?sent=1')).toBe('?sent=1')
+  })
+})
+
 describe('redirectProblem', () => {
+  it('rejects an address with a question mark: it would send the whole page away', () => {
+    expect(redirectProblem({ from: '/shop?product=x', to: '/journal' }, [])).toMatch(/question mark/)
+    expect(redirectProblem({ from: '/old', to: '/shop?product=x' }, [])).toMatch(/question mark/)
+    expect(redirectProblem({ from: '/old#part', to: '/shop' }, [])).toMatch(/question mark/)
+  })
+  it('rejects a rule that leads away from a page that exists, or to one that does not', () => {
+    const live = new Set(['/', '/shop', '/heritage'])
+    expect(redirectProblem({ from: '/heritage/', to: '/shop' }, [], { live })).toMatch(/There is a page at \/heritage/)
+    expect(redirectProblem({ from: '/old', to: '/nowhere' }, [], { live })).toMatch(/no published page at \/nowhere/)
+    expect(redirectProblem({ from: '/old', to: '/heritage' }, [], { live })).toBeNull()
+    expect(redirectProblem({ from: '/old', to: '', gone: true }, [], { live })).toBeNull()
+  })
+  it('accepts a star only at the end, after a slash', () => {
+    expect(redirectProblem({ from: '/post/*', to: '/shop' }, [])).toBeNull()
+    for (const from of ['/post*', '/*/x', '/*']) expect(redirectProblem({ from, to: '/shop' }, [])).toMatch(/star|home page/)
+    expect(redirectProblem({ from: '/x', to: '/post/*' }, [])).toMatch(/star/)
+  })
   it('rejects a redirect to itself', () => {
     expect(redirectProblem({ from: '/a', to: '/a/' }, [])).toMatch(/itself/)
   })

@@ -1,6 +1,8 @@
 import Link from 'next/link'
 import type { Payload } from 'payload'
+import { addressesNow } from '@/lib/addresses'
 import { warningAbout } from '@/lib/goldRate'
+import { isFile, normalisePath } from '@/lib/redirects'
 
 const when = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
 const DRAFTABLE = [['pieces', 'Piece', 'name'], ['journal', 'Article', 'title'], ['bridal-stories', 'Bridal story', 'title'], ['case-studies', 'Commission', 'title'], ['pages', 'Page', 'title'], ['boutiques', 'Boutique', 'name'], ['policies', 'Policy', 'title'], ['faqs', 'Question', 'question']] as const
@@ -22,6 +24,9 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
   ))).flat().sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
 
   const warning = warningAbout(rate)
+  // Old addresses whose new page is not there. Visitors who come by them find "This page is not here".
+  const live = await addressesNow(payload)
+  const resting = answers ? (await payload.find({ collection: 'redirects', where: { gone: { not_equals: true } }, limit: 0, pagination: false, depth: 0, sort: 'from' })).docs.filter((r) => r.to && !/^https?:/.test(r.to) && !isFile(r.to) && !live.has(normalisePath(r.to))) : []
 
   return (
     <div className="kd">
@@ -48,6 +53,12 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
           {media.docs.length ? <ul>{media.docs.map((m) => <li key={m.id}><Link href={`/admin/collections/media/${m.id}`}>{m.filename}<span>{m.alt ? 'Provenance' : 'Alt text'} missing</span></Link></li>)}</ul> : <p>Every image and film has alt text and complete provenance.</p>}
           <p>An item appears on the site once it has alt text and its provenance is complete.</p>
         </section>
+        {resting.length ? <section className="kd-card">
+          <h3>Old addresses that lead nowhere yet <b>{resting.length}</b></h3>
+          <ul>{resting.slice(0, 6).map((r) => <li key={r.id}><Link href={`/admin/collections/redirects/${r.id}`}>{r.from}<span>{r.to} is not published</span></Link></li>)}</ul>
+          <p>Each starts to work by itself once its page is published.</p>
+          <Link className="kd-more" href="/admin/collections/redirects">All redirects</Link>
+        </section> : null}
         <section className="kd-card">
           <h3>Last check of the site</h3>
           {verification.checkedAt

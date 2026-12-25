@@ -1,0 +1,18 @@
+import type { Payload, PayloadRequest } from 'payload'
+
+/** How many entries a list page shows before it continues on the next page. */
+export const PER_PAGE = { pieces: 24, journal: 12 } as const
+const PREFIX = { pages: '/', policies: '/', boutiques: '/', pieces: '/shop/', journal: '/journal/', collections: '/shop/collections/' } as const
+
+/** Every address of the site that leads to a page right now. Only the addresses are read, never the documents. */
+export async function addressesNow(payload: Payload, req?: PayloadRequest): Promise<Set<string>> {
+  const out = new Set<string>(['/', '/shop', '/journal', '/contact'])
+  await Promise.all((Object.keys(PREFIX) as (keyof typeof PREFIX)[]).map(async (collection) => {
+    const docs = (await payload.find({ collection, where: { _status: { equals: 'published' } }, limit: 5000, depth: 0, pagination: false, select: { slug: true }, req })).docs
+    for (const d of docs) out.add(PREFIX[collection] + d.slug)
+    // Long lists continue on numbered pages.
+    if (collection === 'pieces') for (let n = 2; n <= Math.ceil(docs.length / PER_PAGE.pieces); n++) out.add(`/shop/page/${n}`)
+    if (collection === 'journal') for (let n = 2; n <= Math.ceil(docs.length / PER_PAGE.journal); n++) out.add(`/journal/page/${n}`)
+  }))
+  return out
+}

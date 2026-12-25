@@ -1,13 +1,7 @@
-import Link from 'next/link'
+import { WayOn } from '@/components/WayOn'
 
 export const metadata = { title: 'Page not found', robots: { index: false } }
 
 export default function NotFound() {
-  return (
-    <section className="wrap page">
-      <h1>This page is not here.</h1>
-      <p className="lede">The address may have changed, or the page may have been removed.</p>
-      <p className="actions"><Link className="btn primary" href="/">Go to the home page</Link><Link className="btn" href="/shop">The Boutique</Link><Link className="btn" href="/journal">The Journal</Link></p>
-    </section>
-  )
+  return <WayOn title="This page is not here." text="The address may have changed, or the page may have been removed." />
 }

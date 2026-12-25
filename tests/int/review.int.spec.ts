@@ -1,5 +1,7 @@
+import { renderToStaticMarkup } from 'react-dom/server'
 import { getPayload, type Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { Dashboard } from '@/components/admin/Dashboard'
 import config from '@/payload.config'
 
 /** Each test here repeats something the independent review managed to do, and proves it can no longer be done. */
@@ -103,6 +105,40 @@ describe('addresses', () => {
   it('the home page cannot be redirected, and nothing redirects off-site by a double slash', async () => {
     await expect(payload.create({ collection: 'redirects', data: { from: '/', to: '/shop' } })).rejects.toThrow(/home page/)
     await expect(payload.create({ collection: 'redirects', data: { from: '/x', to: '//evil.example.com/phish' } })).rejects.toThrow(/full address/)
+  })
+  it('a redirect cannot send a page of the site away, nor lead to a page that is not there', async () => {
+    const add = (from: string, to: string) => payload.create({ collection: 'redirects', data: { from, to }, ...as('editor') })
+    await expect(add('/shop?product=aurora', '/journal')).rejects.toThrow(/question mark/)
+    await expect(add('/shop', '/journal')).rejects.toThrow(/There is a page at \/shop/)
+    await expect(add('/old-heritage', '/heritage-page')).rejects.toThrow(/no published page/)
+    await payload.create({ collection: 'pages', data: { title: 'Heritage page', slug: 'heritage-page', _status: 'published' } as never })
+    expect((await add('/Old-Heritage/', '/heritage-page')).from).toBe('/old-heritage')
+    await expect(add('/heritage-page', '/shop')).rejects.toThrow(/There is a page at \/heritage-page/)
+    // The remark is changed without typing the addresses again.
+    const r = await add('/post/*', '/journal')
+    expect((await payload.update({ collection: 'redirects', id: r.id, data: { note: 'The old blog' }, ...as('editor') })).to).toBe('/journal')
+  })
+  it('of the old site are loaded once, keep what somebody changed, and rest until their page is there', async () => {
+    const { loadOldAddresses } = await import('@/lib/loadOldAddresses')
+    const { OLD_ADDRESSES } = await import('@/data/oldAddresses')
+    const { redirectProblem } = await import('@/lib/redirects')
+    const rules = OLD_ADDRESSES.map(([from, to]) => ({ from, to }))
+    for (const r of rules) expect([r.from, redirectProblem(r, rules.filter((x) => x !== r))]).toEqual([r.from, null])
+    const count = async () => (await payload.count({ collection: 'redirects' })).totalDocs
+    const before = await count(), first = await loadOldAddresses(payload)
+    expect(await count()).toBe(before + first.added.length)
+    const about = (await payload.find({ collection: 'redirects', where: { from: { equals: '/about' } } })).docs[0]
+    await payload.update({ collection: 'redirects', id: about.id, data: { to: '/heritage-page' } })
+    expect((await loadOldAddresses(payload)).added).toEqual([])
+    // A rule that still waits for its page can be given a remark; leading it to a page that is not there is refused as before.
+    const waits = (await payload.find({ collection: 'redirects', where: { from: { equals: '/portfolio' } } })).docs[0]
+    const edit = (data: object) => payload.update({ collection: 'redirects', id: waits.id, data: { from: waits.from, to: waits.to, ...data }, ...as('editor') })
+    expect((await edit({ note: 'Asked about in March' })).note).toBe('Asked about in March')
+    await expect(edit({ to: '/also-not-there' })).rejects.toThrow(/no published page/)
+    expect((await payload.findByID({ collection: 'redirects', id: about.id })).to).toBe('/heritage-page')
+    const seen = renderToStaticMarkup(await Dashboard({ payload, user: { role: 'editor' } as never }))
+    expect(seen).toMatch(/Old addresses that lead nowhere yet/)
+    expect(seen).not.toContain('>/about<')
   })
   it('a boutique refuses impossible coordinates and times', async () => {
     const base = { name: 'Test shop', streetAddress: '1 Road', locality: 'Kochi', phone: '+910000000000', _status: 'published' }

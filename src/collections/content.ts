@@ -7,6 +7,7 @@ import { publishRules } from '@/hooks/publishRules'
 import { indexNow } from '@/hooks/indexNow'
 import { clearRedirectAt, redirectOnSlugChange, rememberPublishedSlug } from '@/hooks/slugRedirect'
 import { indiaDate } from '@/lib/goldRate'
+import { addressesNow } from '@/lib/addresses'
 import { normalisePath, redirectProblem } from '@/lib/redirects'
 
 const drafts = { drafts: { autosave: { interval: 2000 }, schedulePublish: true }, maxPerDoc: 50 }
@@ -281,26 +282,30 @@ export const Testimonials = list('testimonials', 'Testimonial or press mention',
 
 export const Redirects: CollectionConfig = {
   slug: 'redirects',
-  admin: { useAsTitle: 'from', group: 'Settings', defaultColumns: ['from', 'to', 'gone', 'note'], description: 'Old addresses that should lead somewhere new. Each must reach its page in one step.' },
+  admin: { useAsTitle: 'from', group: 'Settings', defaultColumns: ['from', 'to', 'gone', 'note'], description: 'Old addresses that should lead somewhere new. Each must reach its page in one step. While its new page is not published, a redirect rests and the old address shows “This page is not here”.' },
   access: { read: isStaff, create: isEditorOrOwner, update: isEditorOrOwner, delete: isEditorOrOwner },
   hooks: {
     beforeChange: [
       async ({ data, req, originalDoc, context }) => {
-        data.from = normalisePath(String(data.from ?? originalDoc?.from ?? ''))
+        const typed = { from: String(data.from ?? originalDoc?.from ?? ''), to: String(data.to ?? originalDoc?.to ?? '') }
+        data.from = normalisePath(typed.from)
         if (data.to && !/^https?:/i.test(data.to)) data.to = normalisePath(data.to)
-        if (context?.skipChecks) return data
+        // Only a remark was changed: the rule itself was judged when it was made, and may be waiting for its page.
+        const same = originalDoc && data.from === originalDoc.from && (data.to ?? originalDoc.to) === originalDoc.to && Boolean(data.gone ?? originalDoc.gone) === Boolean(originalDoc.gone)
+        if (context?.skipChecks || same) return data
         const all = await req.payload.find({ collection: 'redirects', limit: 5000, depth: 0, req, overrideAccess: true })
         const others = all.docs.filter((d) => d.id !== originalDoc?.id) as never[]
-        const merged = { ...(originalDoc ?? {}), ...data } as { from: string; to: string; gone?: boolean }
+        // Asked of what was typed: once an address is tidied up, nobody can see that it had a question mark.
+        const merged = { ...(originalDoc ?? {}), ...data, ...typed } as { from: string; to: string; gone?: boolean }
         if (!merged.gone && !merged.to) throw new APIError('Say where this address should lead, or mark it as removed.', 400, undefined, true)
-        const problem = redirectProblem(merged, others, process.env.NEXT_PUBLIC_SITE_URL)
+        const problem = redirectProblem(merged, others, { site: process.env.NEXT_PUBLIC_SITE_URL, live: await addressesNow(req.payload, req) })
         if (problem) throw new APIError(problem, 400, undefined, true)
         return data
       },
     ],
   },
   fields: [
-    { name: 'from', label: 'Old address', type: 'text', required: true, unique: true, index: true, admin: { placeholder: '/old-page' } },
+    { name: 'from', label: 'Old address', type: 'text', required: true, unique: true, index: true, admin: { placeholder: '/old-page', description: 'For every address that begins the same way, end with a star: /post/*' } },
     { name: 'to', label: 'New address', type: 'text', admin: { placeholder: '/new-page', condition: (d) => !d?.gone } },
     row({ name: 'permanent', type: 'checkbox', defaultValue: true }, { name: 'gone', label: 'Removed for good (no new address)', type: 'checkbox' }),
     { name: 'note', type: 'text', access: { read: staffField } },

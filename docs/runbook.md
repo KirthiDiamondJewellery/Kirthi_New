@@ -28,6 +28,18 @@ pnpm owner:link name@example.com
 
 It prints a link with which the owner chooses their own password. The link works once, for a day. Whoever has it has the account, so it goes to the owner alone.
 
+## Old addresses
+
+Once, after the pages are in:
+
+```bash
+pnpm load:addresses
+```
+
+This puts the addresses of the former site (`src/data/oldAddresses.ts`) under **Redirects** in the admin. It can be run again; whatever somebody changed there stays. Each rule rests until the page it leads to is published, and the first screen of the admin lists the ones that still wait. On the day of the move that list must be empty. Marks of a campaign after the question mark (`?utm_source=…`) are kept.
+
+`pnpm verify` opens every address that stays and follows every old one to its page.
+
 ## Somebody has lost their password
 
 "Forgot password" on the sign-in page sends a link by mail. If mail is not set up or does not arrive, the same command gives a link for any account that exists:

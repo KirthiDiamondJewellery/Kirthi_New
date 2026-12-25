@@ -1,26 +1,69 @@
 import { NextRequest } from 'next/server'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const draft = { isEnabled: false }
 vi.mock('next/headers', () => ({ draftMode: async () => draft }))
-const visit = async (path: string, cookie = '') => {
+const visit = async (path: string, headers: Record<string, string> = {}) => {
   const { proxy } = await import('@/proxy')
-  return proxy(new NextRequest(`http://house.test${path}`, { headers: { cookie } }))
+  const r = await proxy(new NextRequest(`http://house.test${path}`, { headers: { host: 'house.test', ...headers } }))
+  return { status: r.status, to: r.headers.get('location'), shows: r.headers.get('x-middleware-rewrite'), opens: r.headers.get('x-middleware-next') === '1', robots: r.headers.get('x-robots-tag') }
 }
+const rules = [{ from: '/about', to: '/maison' }, { from: '/post/*', to: '/journal' }, { from: '/retired', to: '', gone: true }, { from: '/early', to: '/not-yet' }, { from: '/old-map.xml', to: '/sitemap.xml' }, { from: '/there', to: 'https://elsewhere.test/x' }]
+let asked: { url: string; headers: Record<string, string> }[] = []
 beforeEach(() => {
   vi.resetModules()
+  vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'http://house.test')
   draft.isEnabled = false
-  vi.stubGlobal('fetch', async () => Response.json({ paths: ['/', '/shop'], redirects: [] }))
+  asked = []
+  vi.stubGlobal('fetch', async (url: string, init: { headers?: Record<string, string> }) => { asked.push({ url, headers: init.headers ?? {} }); return Response.json({ paths: ['/', '/shop', '/journal', '/maison'], redirects: rules }) })
 })
+afterEach(() => { vi.unstubAllEnvs() })
 
 describe('an address that does not exist', () => {
   it('is answered at the door, also when a visitor brings a preview cookie of their own making', async () => {
-    expect((await visit('/never')).headers.get('x-middleware-rewrite')).toBe('http://house.test/page-not-found')
-    expect((await visit('/never', '__prerender_bypass=made-up')).headers.get('x-middleware-rewrite')).toBe('http://house.test/page-not-found')
-    expect((await visit('/shop')).headers.get('x-middleware-next')).toBe('1')
+    expect(await visit('/never')).toMatchObject({ status: 404, shows: 'http://house.test/page-not-found' })
+    expect(await visit('/never', { cookie: '__prerender_bypass=made-up' })).toMatchObject({ status: 404, shows: 'http://house.test/page-not-found' })
+    expect((await visit('/shop')).opens).toBe(true)
   })
   it('is let through to somebody who really previews: the page may not be published yet', async () => {
     draft.isEnabled = true
-    expect((await visit('/never', '__prerender_bypass=real')).headers.get('x-middleware-next')).toBe('1')
+    expect((await visit('/never', { cookie: '__prerender_bypass=real' })).opens).toBe(true)
+  })
+  it('that was removed for good says so on a page of the house, with a way on', async () => {
+    expect(await visit('/retired')).toMatchObject({ status: 410, shows: 'http://house.test/page-removed' })
+  })
+  it('whose new page is not published yet is simply not there', async () => {
+    expect((await visit('/early')).status).toBe(404)
+  })
+})
+
+describe('an old address', () => {
+  it('reaches its page in one step, however it is written, and keeps the marks of a campaign', async () => {
+    expect(await visit('/About/')).toMatchObject({ status: 301, to: 'http://house.test/maison' })
+    expect(await visit('/post/some-article?utm_source=letter')).toMatchObject({ status: 301, to: 'http://house.test/journal?utm_source=letter' })
+    expect((await visit('/there?a=1')).to).toBe('https://elsewhere.test/x')
+    expect((await visit('/shop?product=aurora')).to).toBe('http://house.test/shop')
+    expect((await visit('/Shop/?product=aurora&utm_source=letter')).to).toBe('http://house.test/shop?utm_source=letter')
+    expect((await visit('/journal?category=bridal')).opens).toBe(true)
+  })
+  it('on www needs no second step', async () => {
+    const www = { host: 'www.house.test' }
+    expect(await visit('/About/', www)).toMatchObject({ status: 301, to: 'https://house.test/maison' })
+    expect((await visit('/Shop/', www)).to).toBe('https://house.test/shop')
+    expect((await visit('/shop?utm_source=letter', www)).to).toBe('https://house.test/shop?utm_source=letter')
+    expect((await visit('/logo.png', www)).to).toBe('https://house.test/logo.png')
+    expect((await visit('/', www)).to).toBe('https://house.test/')
+  })
+})
+
+describe('the same site under another name', () => {
+  it('can be opened there, and stays out of search', async () => {
+    expect(await visit('/shop', { host: 'something.host.example' })).toMatchObject({ opens: true, robots: 'noindex' })
+    expect(await visit('/shop')).toMatchObject({ opens: true, robots: null })
+  })
+  it('is read behind the host’s own lock with the key the host gives it', async () => {
+    vi.stubEnv('VERCEL_AUTOMATION_BYPASS_SECRET', 'key-of-the-host')
+    await visit('/shop')
+    expect(asked[0].headers['x-vercel-protection-bypass']).toBe('key-of-the-host')
   })
 })

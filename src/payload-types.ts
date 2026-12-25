@@ -4455,13 +4455,16 @@ export interface User {
   collection: 'users';
 }
 /**
- * Old addresses that should lead somewhere new. Each must reach its page in one step.
+ * Old addresses that should lead somewhere new. Each must reach its page in one step. While its new page is not published, a redirect rests and the old address shows “This page is not here”.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "redirects".
  */
 export interface Redirect {
   id: number;
+  /**
+   * For every address that begins the same way, end with a star: /post/*
+   */
   from: string;
   to?: string | null;
   permanent?: boolean | null;

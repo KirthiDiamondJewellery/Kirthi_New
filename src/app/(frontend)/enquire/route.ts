@@ -6,7 +6,7 @@ import { doubtAbout, validateEnquiry, type EnquiryInput } from '@/lib/enquiry'
 
 export const dynamic = 'force-dynamic'
 const secret = () => process.env.PAYLOAD_SECRET || 'dev'
-const safePath = (p: unknown) => (typeof p === 'string' && /^\/[a-z0-9/_-]*$/i.test(p) ? p : '/contact')
+const safePath = (p: unknown) => (typeof p === 'string' && /^\/(?!\/)[a-z0-9/_-]*$/i.test(p) ? p : '/contact')
 const HOUR = 3600_000
 /** From one connection in an hour: above the first figure a request is stored and marked, above the second it is refused. Whole towns share one address on a mobile network. */
 const PER_HOUR = { marked: 5, refused: 30 }

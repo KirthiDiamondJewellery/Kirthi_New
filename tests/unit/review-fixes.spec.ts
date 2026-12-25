@@ -32,7 +32,7 @@ describe('page addresses', () => {
 describe('redirects', () => {
   it('cannot send the home page away', () => expect(redirectProblem({ from: '/', to: '/shop' }, [])).toMatch(/home page/))
   it('cannot point off the site by a double slash', () => expect(redirectProblem({ from: '/a', to: '//evil.example.com/x' }, [])).toMatch(/full address/))
-  it('cannot point at itself through a full address', () => expect(redirectProblem({ from: '/a', to: 'https://kirthidiamonds.com/a' }, [], 'https://kirthidiamonds.com')).toMatch(/itself/))
+  it('cannot point at itself through a full address', () => expect(redirectProblem({ from: '/a', to: 'https://kirthidiamonds.com/a' }, [], { site: 'https://kirthidiamonds.com' })).toMatch(/itself/))
 })
 
 describe('text helpers', () => {

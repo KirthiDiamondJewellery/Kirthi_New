@@ -9,6 +9,7 @@ import 'dotenv/config'
 import { execSync } from 'node:child_process'
 import fs from 'node:fs'
 import pg from 'pg'
+import { addressChecks } from './addresses'
 import { adminJourneys } from './admin'
 import { check, results, run, startServer, tail } from './lib'
 import { writeReport } from './report'
@@ -103,11 +104,11 @@ async function main() {
     await siteChecks(base, remote ?? local, { admin: remote ? undefined : admin, build: remote ? undefined : { dir: '.next', secrets } })
 
     if (!remote) await templateChecks(base, admin)
+    await addressChecks(base, remote ? undefined : admin, env)
     if (!remote) await adminJourneys(base, admin, 'verify-report/screens')
 
     for (const [id, title, why] of [
       ['visual', 'Visual regression: baselines for the templates still to be built', 'Piece, lists, collection, article, boutique and page have baselines. The home page, bridal stories and commissions get theirs as each is built.'],
-      ['legacy-urls', 'Every address in the old sitemap and the legacy redirect map resolves in one hop', 'The redirect map is loaded with the content in Phase 5. Until then most old addresses have no page to go to.'],
       ['sharing-photo', 'Sharing images carry a real photograph', 'Until the owner uploads a default sharing photograph, the sharing image shows the logo and name on the brand ground.'],
       ['media-rules', 'Every published image and film has alt text and complete provenance', 'There is no media yet. The rule is enforced at publish and covered by the integration tests.'],
     ] as const) await check(id, title, ({ wait }) => wait(why))
