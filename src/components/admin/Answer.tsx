@@ -3,7 +3,7 @@ import { canBeMailed } from '@/lib/enquiry'
 import type { Enquiry } from '@/payload-types'
 import { SendMail } from './SendMail'
 
-/** Above a request: the ways to answer it, one tap each on the phone, and the mail to the boutique where it has not gone out. */
+/** Above a request: the ways to answer it, one tap each on the phone, and the mail to the boutique where it has not gone out but could. */
 export function Answer({ data }: { data?: Partial<Enquiry> }) {
   const phone = data?.phone?.trim(), chat = whatsapp(phone)
   if (!phone && !data?.email) return null
@@ -14,7 +14,7 @@ export function Answer({ data }: { data?: Partial<Enquiry> }) {
         {chat ? <a className="btn btn--style-secondary" href={chat} target="_blank" rel="noreferrer">WhatsApp</a> : null}
         {data?.email ? <a className="btn btn--style-secondary" href={`mailto:${data.email}`}>Write a mail</a> : null}
       </div>
-      {data?.id && canBeMailed(data) ? <SendMail id={data.id} /> : null}
+      {data?.id && process.env.SMTP_HOST && canBeMailed(data) ? <SendMail id={data.id} /> : null}
     </>
   )
 }

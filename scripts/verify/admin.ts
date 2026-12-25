@@ -75,6 +75,13 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
     const asked = (requests.body.docs ?? []).find((d: { name: string }) => d.name === 'Verification Visitor')
     if (asked) {
       await page.setViewportSize({ width: 390, height: 844 })
+      // A request about a piece with a long name stays within its card on the first screen, and the list has no remark about one without.
+      await page.goto(base + '/admin')
+      const beyond = await page.locator('.kd-card').filter({ hasText: 'New enquiries' }).evaluate((card) => Math.max(document.documentElement.scrollWidth - innerWidth, ...[...card.querySelectorAll('li a, li span')].map((e) => e.getBoundingClientRect().right - card.getBoundingClientRect().right)))
+      if (beyond > 0) fail(`A request on the dashboard reaches ${Math.round(beyond)} pixels beyond its card on a phone`)
+      await page.goto(base + '/admin/collections/enquiries')
+      const remark = await page.locator('tr', { hasText: 'Verification Visitor' }).locator('.cell-doubt').innerText({ timeout: 20000 })
+      if (remark.trim()) fail(`The list of requests says “${remark}” about a request without a remark`)
       await page.goto(base + `/admin/collections/enquiries/${asked.id}`)
       const ways = page.locator('.kd-answer a')
       await ways.first().waitFor({ timeout: 20000 })

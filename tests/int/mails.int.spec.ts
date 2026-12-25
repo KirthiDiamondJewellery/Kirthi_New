@@ -201,6 +201,8 @@ describe('a mail that did not go out is sent with one press', () => {
     expect(offered({ mail: 'waiting', createdAt: ago(5) })).toBe(false)
     expect(offered({ mail: 'waiting', createdAt: ago(45) })).toBe(true)
     expect(offered({ mail: 'sent', createdAt: ago(45) })).toBe(false)
+    vi.stubEnv('SMTP_HOST', '')
+    expect(offered({ mail: 'off', createdAt: ago(45) }), 'without a mail server').toBe(false)
   })
 })
 
