@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import sharp from 'sharp'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { JsonLd } from '@/components/JsonLd'
+import { addressesNow } from '@/lib/addresses'
 import { far } from '@/lib/goldRate'
 import { isTimedCall } from '@/lib/timedCall'
 import config from '@/payload.config'
@@ -70,6 +71,22 @@ describe('what reaches a browser', () => {
     const html = Buffer.from('<!doctype html><p>x</p>')
     await expect(make('documents', { title: 'x', kind: 'Certificate' }, { file: { data: html, mimetype: 'text/html', name: 'x.html', size: html.length } })).rejects.toThrow()
   })
+})
+it('nobody but the owner approves a picture extended with AI, also not together with the file', async () => {
+  const original = (await make('media', { alt: 'A ring', provenance: 'original', source: 'Studio', takenOn: '2026-01-01' }, { file: await picture(41) })).id
+  const send = async (role: string, width: number) => {
+    const user = await make('users', { email: `${role}@guards.invalid`, password: 'a long enough pass phrase', role }) as unknown as object
+    return make('media', { alt: 'A ring, longer at the top', provenance: 'ai-extended', sourceOriginal: original, aiTool: 'A tool', aiNote: 'Longer at the top', approved: true }, { file: await picture(width), user: { ...user, collection: 'users' }, overrideAccess: false }) as unknown as Promise<{ approved?: boolean; readyToPublish?: boolean }>
+  }
+  // The first account of a house is always its owner.
+  const owners = await send('owner', 42), editors = await send('editor', 43)
+  expect([owners.approved, owners.readyToPublish, editors.approved ?? false, editors.readyToPublish]).toEqual([true, true, false, false])
+})
+it('an address counts as a page only while the page is on the site', async () => {
+  const there = async () => (await addressesNow(payload)).has('/a-page-of-the-house')
+  const { id } = await make('pages', { title: 'A page', slug: 'a-page-of-the-house', _status: 'draft' }, { draft: true }), was = [await there()]
+  for (const data of [{ _status: 'published' }, { _status: 'draft' }, { _status: 'published' }, { deletedAt: new Date().toISOString() }]) { await payload.update({ collection: 'pages', id, data: data as never }); was.push(await there()) }
+  expect(was).toEqual([false, true, false, true, false])
 })
 it('the log, which is never erased, holds no customer’s name', async () => {
   await make('enquiries', { name: 'Anita Customer', phone: '+919000000001', status: 'new' })

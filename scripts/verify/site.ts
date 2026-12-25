@@ -100,10 +100,9 @@ export function ofEachKind(paths: string[], n: number) {
   })
 }
 
-/** Follows every internal link from the home page. */
-export async function crawl(base: string, site = base, stopped = () => false) {
-  const pages = new Map<string, Page>()
-  const queue = ['/']
+/** Follows every internal link from the home page, or from other pages if they are named. */
+export async function crawl(base: string, site = base, stopped = () => false, pages = new Map<string, Page>(), from = ['/']) {
+  const queue = [...from]
   while (queue.length && pages.size < 3000 && !stopped()) {
     const path = queue.shift()!
     if (pages.has(path)) continue
@@ -132,12 +131,16 @@ export function doors(types = fs.readFileSync('src/payload-types.ts', 'utf8')) {
 const sitemapPaths = async (base: string, site: string) =>
   [...(await (await fetch(base + '/sitemap.xml')).text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1].replace(site, '') || '/')
 
-export async function siteChecks(base: string, site: string, opts: { admin?: { email: string; password: string }; build?: { dir: string; secrets: Record<string, string> } }) {
+export async function siteChecks(base: string, site: string, opts: { admin?: { email: string; password: string }; build?: { dir: string; secrets: Record<string, string> }; /** Entries of a test that nobody has put into the menu. */ unlinked?: RegExp }) {
   let pages = new Map<string, Page>()
 
   await check('crawl', 'Crawl: every internal link from the home page', async ({ fail, note, stopped }) => {
     pages = await crawl(base, site, stopped)
     const inSitemap = new Set(await sitemapPaths(base, site))
+    // A page that nothing leads to is a fault of its own. It is read all the same, so that every other check sees it too.
+    const alone = [...inSitemap].filter((s) => !pages.has(s))
+    for (const s of alone) if (!opts.unlinked?.test(s)) fail(`${s} is in the sitemap but nothing links to it (orphan)`)
+    await crawl(base, site, stopped, pages, alone)
     const titles = new Map<string, string>(), descriptions = new Map<string, string>()
     let noImage = 0
     for (const p of pages.values()) {
@@ -155,7 +158,7 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       if (!p.noindex && !inSitemap.has(p.path)) fail(`${p.path} is not in the sitemap`)
       if (!p.ogImage) noImage++
     }
-    for (const s of inSitemap) if (!pages.has(s)) fail(`${s} is in the sitemap but nothing links to it (orphan)`)
+
     const files = new Map([...pages.values()].flatMap((p) => p.files.map((f) => [f, p.path] as const)))
     for (const [file, from] of files) { const r = await fetch(base + file, { redirect: 'manual' }); await r.body?.cancel(); if (r.status !== 200) fail(`${from} links to the file ${file}, which returned ${r.status}`) }
     const map = await (await fetch(base + '/sitemap.xml')).text()
@@ -200,7 +203,8 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
     const llms = await fetch(base + '/llms.txt'); const body = await llms.text()
     if (!llms.ok || !/^# \S/.test(body)) fail('llms.txt is missing or has no title')
     for (const h of ['## Facts', '## Pages', '## Contact']) if (!body.includes(h)) fail(`llms.txt has no “${h.slice(3)}” section`)
-    for (const p of pages.values()) if (p.status === 200 && !p.noindex && !body.includes(site + (p.path === '/' ? '' : p.path))) fail(`llms.txt does not list ${p.path}`)
+    // The later pages of a long list are left out: what stands on them is listed itself.
+    for (const p of pages.values()) if (p.status === 200 && !p.noindex && !/\/page\/\d+$/.test(p.path) && !body.includes(`(${site}${p.path === '/' ? '' : p.path})`)) fail(`llms.txt does not list ${p.path}`)
     note(`llms.txt: ${body.split('\n').length} lines.`)
 
     const feed = await fetch(base + '/journal/feed.xml'); const xml = await feed.text()
@@ -337,7 +341,7 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
     for (const p of pages.values()) for (const [tag, kind] of p.html.matchAll(/<(img|video)\b[^>]*>/g)) {
       const files = [...tag.matchAll(/\s(?:src|poster)="([^"]*)"/g)].flatMap((m) => libraryFile(m[1], base) ?? [])
       for (const f of files) if (!shown.has(f.name)) shown.set(f.name, { path: f.path, page: p.path })
-      if (files.length && !(kind === 'img' ? /\salt="[^"]*\S[^"]*"/ : /\saria-label="[^"]*\S[^"]*"/).test(tag)) fail(`${p.path}: a ${kind === 'img' ? 'photograph' : 'film'} (${files[0].name}) has no words for those who cannot see it`)
+      if (files.length && !(kind === 'img' ? /\salt="\s*[^"\s]/ : /\saria-label="\s*[^"\s]/).test(tag)) fail(`${p.path}: a ${kind === 'img' ? 'photograph' : 'film'} (${files[0].name}) has no words for those who cannot see it`)
     }
     if (!shown.size) return wait('No page shows a photograph or film yet.')
     // One byte is enough to know that a file is there. A film is not fetched whole for that.
@@ -378,14 +382,15 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
 
     // A stranger: may read nothing through the data interface, change nothing, start no timed work and make no account. Every
     // list and every setting is asked, with its earlier versions. The number belongs to no entry: whoever hears "not found"
-    // instead of "not allowed" has got past the door.
+    // instead of "not allowed" has got past the door. 501 comes from a list that has no door at all. And the system's own list
+    // of what each member of staff has set in the admin tells everybody "nothing here", in the same words, with 200.
     const { lists, settings } = doors()
     if (lists.length < 20 || settings.length < 8) fail(`Only ${lists.length} lists and ${settings.length} settings were found to ask for`)
     const send = (path: string, body: object, method = 'POST') => fetch(base + path, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
     const read = [...lists, ...settings.map((g) => `globals/${g}`)].flatMap((n) => [`/api/${n}`, `/api/${n}/versions`])
-    for (const p of read) { const r = await fetch(base + p); if (![401, 403, 404].includes(r.status)) fail(`${p} answers a stranger with ${r.status}`) }
+    for (const p of read) { const r = await fetch(base + p), said = await r.text(); if (![401, 403, 404, 501].includes(r.status) && said !== '{"message":"Not Found","value":null}') fail(`${p} answers a stranger with ${r.status}`) }
     const change = [...lists.flatMap((n) => [['POST', `/api/${n}`], ...['PATCH', 'DELETE'].flatMap((m) => [[m, `/api/${n}/999999999`], [m, `/api/${n}?where[id][equals]=999999999`]])]), ...settings.map((g) => ['POST', `/api/globals/${g}`])]
-    for (const [method, p] of change) { const { status } = await send(p, {}, method); if (![401, 403].includes(status)) fail(`A stranger who sends ${method} to ${p} is not turned away but answered with ${status}`) }
+    for (const [method, p] of change) { const { status } = await send(p, {}, method); if (![401, 403, 501].includes(status)) fail(`A stranger who sends ${method} to ${p} is not turned away but answered with ${status}`) }
     // The host calls these by the clock. A stranger has to hear "not allowed". "Not found" would mean that the host finds nothing there either.
     const timed = (JSON.parse(fs.readFileSync('vercel.json', 'utf8')) as { crons: { path: string }[] }).crons.map((c) => c.path)
     for (const p of timed) { const { status } = await fetch(base + p); if (status !== 401) fail(`${p}, which the host calls by the clock, answers a stranger with ${status} instead of 401${status === 404 ? ', so the host does not reach it either' : ''}`) }

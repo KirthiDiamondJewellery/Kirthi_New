@@ -25,6 +25,7 @@ export const ONLY_HERE: [id: string, title: string][] = [
   ['consent', 'Consent: no trace of the consent record, of a hidden block or of the day of a wedding reaches a visitor'],
   ['taking-down', 'Taking down a story and a commission: gone within seconds from everywhere'],
   ['admin-journeys', 'Admin journeys: sign in, enquiry, upload, blocked publish, publish, edit, preview, restore, unpublish, consent'],
+  ['admin-editing', 'Editing in the admin: two screens, the last word, no connection, links, and a plan that is carried out'],
   ['outage', 'The database is gone for a moment: what was built stays, the rest says so, and the site recovers by itself'],
   ['visual', 'Visual regression: a baseline for the home page'],
   ['audit', 'Dependency audit'],

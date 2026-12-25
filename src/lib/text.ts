@@ -13,6 +13,9 @@ export function safeCanonical(site: string, value?: string | null): string | nul
 /** One clean line: control characters removed, line breaks and runs of space collapsed. */
 // eslint-disable-next-line no-control-regex
 export const oneLine = (s?: string | null) => (s ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim()
+
+/** What a search result and the file for AI assistants say of a collection for which the house has written no line. */
+export const collectionGist = (c: { name: string; season?: string | null }, house: string) => `${c.name}, a collection by ${house}${c.season ? `, ${c.season}` : ''}.`
 export const clip = (s: string, max: number) => (s.length > max ? s.slice(0, max - 1).trimEnd() + '…' : s)
 /** "Kochi and Calicut", "gold, diamonds and rubies". */
 export const andList = (parts: string[]) => (parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : (parts[0] ?? ''))

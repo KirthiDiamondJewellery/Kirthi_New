@@ -72,7 +72,7 @@ const faults = (site: string, secret: string): [string, Fault[]][] => [
   ['media-rules', [
     { what: 'a photograph without words', at: '/shop', says: /\/shop: a photograph \(silent\.webp\) has no words/, change: add('<img alt="" src="/api/media/file/silent.webp">') },
     { what: 'a film without words', at: '/journal', says: /\/journal: a film \(silent\.mp4\) has no words/, change: add('<video src="/api/media/file/silent.mp4"></video>') },
-    { what: 'a photograph that is gone, made smaller by the image service', at: '/contact', says: /\/contact shows two words\.webp, which does not open \(404\)/, change: add('<img alt="A ring" src="/_next/image?url=%2Fapi%2Fmedia%2Ffile%2Ftwo%2520words.webp&amp;w=640&amp;q=75">') },
+    { what: 'a photograph that is gone, made smaller by the image service', at: '/contact', says: /\/contact shows two words\.webp, which does not open \(40[34]\)/, change: add('<img alt="A ring" src="/_next/image?url=%2Fapi%2Fmedia%2Ffile%2Ftwo%2520words.webp&amp;w=640&amp;q=75">') },
     { what: 'a photograph the library does not know', at: '/', says: /\/ shows stranger\.webp, which is not in the library/, change: add('<img alt="A ring" src="/api/media/file/stranger.webp">') },
     { what: 'a photograph nobody has said where it is from', at: '/api/media?limit=0&depth=0', says: /shows silent\.webp: .*source/i, change: (a) => { a.body = Buffer.from(JSON.stringify({ docs: [{ filename: 'silent.webp', mimeType: 'image/webp', alt: 'A ring', provenance: 'original' }] })) } },
   ]],

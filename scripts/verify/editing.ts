@@ -1,0 +1,138 @@
+import fs from 'node:fs'
+import { devices, type BrowserContextOptions, type Page } from '@playwright/test'
+import pg from 'pg'
+import { check, openChromium, sleep, until } from './lib'
+
+type Account = { email: string; password: string }
+type Entry = Record<string, unknown> & { id?: number }
+
+/**
+ * What goes wrong while somebody writes in the admin, tried the way it happens: the same piece open on two screens, a link
+ * pressed right after the last word, a phone without a connection, a link that leads nowhere, and a plan for tomorrow.
+ */
+export async function editingJourneys(base: string, admin: Account, env: Record<string, string>, shotsDir?: string) {
+  await check('admin-editing', 'Editing in the admin: two screens, the last word, no connection, links, and a plan that is carried out', async ({ fail, note }) => {
+    const browser = await openChromium(), errors: string[] = []
+    if (shotsDir) fs.mkdirSync(shotsDir, { recursive: true })
+    const person = async (screen: BrowserContextOptions) => {
+      const ctx = await browser.newContext(screen), page = await ctx.newPage()
+      page.on('pageerror', (e) => errors.push(String(e)))
+      await page.goto(base + '/admin/login')
+      await page.fill('input[name="email"]', admin.email)
+      await page.fill('input[name="password"]', admin.password)
+      await page.locator('form button[type="submit"]').click()
+      await page.waitForURL((u) => !u.pathname.includes('/login'), { timeout: 40000 })
+      return { ctx, page }
+    }
+    const desk = await person({ viewport: { width: 1280, height: 900 } }), phone = await person({ ...devices['Pixel 7'], deviceScaleFactor: 1 })
+    const shot = async (page: Page, name: string) => { if (shotsDir) await page.screenshot({ path: `${shotsDir}/${name}.png` }) }
+    const { token } = (await (await fetch(base + '/api/users/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(admin) })).json()) as { token: string }
+    const call = async (method: string, path: string, data?: object) => (await (await fetch(base + path, { method, headers: { authorization: `JWT ${token}`, 'content-type': 'application/json' }, body: data && JSON.stringify(data) })).json()) as { doc?: Entry } & Entry
+    const made: [string, number][] = []
+    const make = async (list: string, data: object) => { const { doc, ...why } = await call('POST', `/api/${list}?draft=true`, { ...data, _status: 'draft' }); if (!doc?.id) throw new Error(`Could not make an entry in ${list}: ${JSON.stringify(why).slice(0, 300)}`); made.push([list, doc.id]); return doc.id }
+    const kept = (list: string, id: number) => call('GET', `/api/${list}/${id}?draft=true&depth=0`)
+    const open = async (page: Page, path: string, ready: string) => { await page.goto(base + path); await page.locator(ready).first().waitFor({ timeout: 40000 }); await page.waitForLoadState('networkidle').catch(() => {}); await sleep(500) }
+    const comes = (fn: () => Promise<boolean>) => until(fn, 12000, 300)
+
+    // 1. One person has the same piece open on two screens. What the older one shows is no longer the newest.
+    const two = await make('pieces', { name: 'Two screens', shortDescription: 'Morning.' })
+    for (const { page } of [desk, phone]) await open(page, `/admin/collections/pieces/${two}`, '#field-name')
+    await desk.page.fill('#field-shortDescription', 'Morning. An evening of work.')
+    if (!(await comes(async () => (await kept('pieces', two)).shortDescription === 'Morning. An evening of work.'))) fail('What is typed on a screen is not saved by itself')
+    await phone.page.fill('#field-reference', 'x')
+    const line = phone.page.locator('.kd-unsaved')
+    await line.waitFor({ timeout: 15000 }).catch(() => fail('The older of two screens does not say that its work was not saved'))
+    const now = await kept('pieces', two)
+    if (now.shortDescription !== 'Morning. An evening of work.' || now.reference) fail(`The older of two screens has written over the newer one: ${JSON.stringify([now.shortDescription, now.reference])}`)
+    const whole = /^You changed this on .+ on another screen, after it was opened here\. Nothing was saved from this screen\. Copy what you have typed, open the page again and put it in there\.$/
+    const said = (await phone.page.locator('.payload-toast-item').allInnerTexts()).map((t) => t.trim())
+    if (!said.some((t) => whole.test(t))) fail(`The reason does not reach the screen in one piece: ${said.join(' | ')}`)
+    await sleep(6000)
+    if (!whole.test((await line.innerText().catch(() => '')).trim())) fail('The reason is gone while the older screen is still open')
+    for (const width of [360, 820, 1440]) {
+      await phone.page.setViewportSize({ width, height: 780 })
+      await sleep(400)
+      const wrong = await phone.page.evaluate(() => {
+        const box = document.querySelector('.kd-unsaved')?.getBoundingClientRect(), bar = document.querySelector('.doc-controls')!.getBoundingClientRect()
+        if (!box) return 'it is not there'
+        const under = [...document.querySelectorAll('.doc-controls button, .doc-controls a')].map((b) => b.getBoundingClientRect()).filter((b) => b.width && b.left < box.right - 1 && b.right > box.left + 1 && b.top < box.bottom - 1 && b.bottom > box.top + 1)
+        return under.length ? 'it lies on a button' : box.bottom > bar.bottom + 1 ? 'it runs out of the bar' : bar.height > innerHeight / 2 ? 'the bar covers more than half of the screen' : document.documentElement.scrollWidth > innerWidth + 1 ? 'the page scrolls sideways' : ''
+      })
+      if (wrong) fail(`The line about what is not saved, at ${width} px: ${wrong}`)
+      if (width === 360) await shot(phone.page, 'admin-two-screens-phone')
+    }
+    await phone.page.setViewportSize({ width: 412, height: 839 })
+    await phone.page.reload()
+    await phone.page.locator('#field-shortDescription').waitFor({ timeout: 40000 })
+    if (!(await comes(async () => (await phone.page.locator('#field-shortDescription').inputValue()) === 'Morning. An evening of work.'))) fail('Opened again, the older screen does not show the newer words')
+
+    // 2. A link pressed right after the last word, and the way back.
+    const last = await make('pieces', { name: 'Last word' })
+    await open(desk.page, `/admin/collections/pieces/${last}`, '#field-name')
+    await desk.page.fill('#field-reference', 'typed last')
+    await desk.page.locator('.step-nav a').last().click()
+    await desk.page.waitForURL((u) => !u.pathname.endsWith(`/${last}`), { timeout: 15000 }).catch(() => fail('A link pressed right after typing does not open'))
+    if (!(await comes(async () => (await kept('pieces', last)).reference === 'typed last'))) fail('The last word is lost when a link is pressed at once')
+    await desk.page.locator(`a[href$="/pieces/${last}"]`).first().click()
+    await desk.page.locator('#field-reference').waitFor({ timeout: 40000 })
+    await sleep(1200)
+    await desk.page.fill('#field-reference', 'typed before going back')
+    await desk.page.goBack()
+    if (!(await comes(async () => (await kept('pieces', last)).reference === 'typed before going back'))) fail('The last word is lost when somebody goes back at once')
+
+    // 3. No connection: it is said, leaving is asked about, and what was typed is saved as soon as there is one again.
+    const far = await make('pieces', { name: 'No connection' })
+    await open(phone.page, `/admin/collections/pieces/${far}`, '#field-name')
+    await phone.ctx.setOffline(true)
+    await phone.page.fill('#field-reference', 'typed on the way')
+    await line.waitFor({ timeout: 15000 }).catch(() => {})
+    if (!/^No connection\./.test(await line.innerText().catch(() => ''))) fail('Without a connection nothing is said')
+    await phone.page.locator('.step-nav a').last().click({ noWaitAfter: true })
+    const stay = phone.page.getByRole('button', { name: 'Stay on this page' })
+    if (await stay.waitFor({ timeout: 25000 }).then(() => true, () => false)) await stay.click()
+    else fail('Whoever leaves without a connection is not asked first')
+    await phone.ctx.setOffline(false)
+    await phone.page.evaluate(() => window.dispatchEvent(new Event('online')))
+    if (!(await comes(async () => (await kept('pieces', far)).reference === 'typed on the way'))) fail('What was typed without a connection is not saved when it is back')
+
+    // 4. Where a link leads is said beneath it, while it is typed.
+    await open(desk.page, '/admin/globals/navigation', '.render-fields')
+    await desk.page.locator('.array-field__add-row').first().click()
+    const link = desk.page.locator('input[id^="field-"][id$="link"], input[id^="field-"][id$="href"]').first()
+    await link.waitFor({ timeout: 15000 })
+    const beneath = link.locator('xpath=ancestor::div[contains(@class,"field-type")][1]').locator('.field-description')
+    for (const [typed, want] of [['/shop', /Leads to (“The Boutique”|\/shop)\./], ['/nowhere-at-all', /There is no page at \/nowhere-at-all\./], ['www.example.com/visitor', /Leads to another website, www\.example\.com\./]] as const) {
+      await link.fill(typed)
+      if (!(await comes(async () => want.test(await beneath.innerText().catch(() => ''))))) fail(`Beneath the link “${typed}” stands: ${(await beneath.innerText().catch(() => 'nothing')).replace(/\s+/g, ' ').slice(0, 200)}`)
+    }
+
+    // 5. A piece that has never been on the site, planned on the screen for tomorrow. Tomorrow comes, the host calls, and it is there.
+    const plan = await make('pieces', { name: 'Planned for tomorrow', slug: 'planned-for-tomorrow' })
+    await open(desk.page, `/admin/collections/pieces/${plan}`, '#field-name')
+    await desk.page.locator('.form-submit .popup button').last().click()
+    await desk.page.locator('#schedule-publish').click()
+    const chosen = desk.page.locator('.schedule-publish__type .radio-input--is-selected')
+    await chosen.waitFor({ timeout: 15000 })
+    if ((await chosen.innerText()).trim() !== 'Publish') fail(`The window for a plan begins with “${(await chosen.innerText()).trim()}”`)
+    const tomorrow = new Date(Date.now() + 86_400_000).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }).replace(/,(?= \d+:)/, '')
+    await desk.page.locator('.schedule-publish .date-time-picker input[type="text"], .react-datepicker__input-container input').last().fill(tomorrow)
+    await desk.page.keyboard.press('Tab')
+    await desk.page.locator('#scheduled-publish-save').click()
+    await sleep(2500)
+    await open(desk.page, '/admin', '.kd')
+    if (!/Planned for tomorrow/.test(await desk.page.locator('.kd').innerText())) fail('A plan does not stand on the first screen')
+    await shot(desk.page, 'admin-planned')
+    if ((await fetch(base + '/shop/planned-for-tomorrow')).status !== 404) fail('A piece that is only planned is on the site already')
+    const db = new pg.Client({ connectionString: env.DATABASE_URL })
+    await db.connect()
+    try { if (!(await db.query(`UPDATE payload_jobs SET wait_until = now() - interval '1 minute' WHERE task_slug = 'schedulePublish' AND completed_at IS NULL`)).rowCount) fail('The plan is not in the list of work to be done') } finally { await db.end() }
+    const run = await fetch(base + '/api/payload-jobs/run', { headers: { authorization: `Bearer ${env.CRON_SECRET}` } })
+    if (!run.ok) fail(`The call of the host that carries out plans is answered with ${run.status}`)
+    if (!(await until(async () => (await fetch(base + '/shop/planned-for-tomorrow')).status === 200 && (await (await fetch(base + '/shop')).text()).includes('Planned for tomorrow'), 15000, 500))) fail('A plan whose hour has come does not reach the site')
+
+    for (const [list, id] of made) await call('DELETE', `/api/${list}/${id}`)
+    if (errors.length) fail('Script errors in the admin: ' + [...new Set(errors)].slice(0, 3).join(' | '))
+    note('Tried on two screens, one of them a phone: an older screen writes nothing and says why; the last word is kept when a link or “back” follows at once; without a connection nothing is lost.')
+    note('A plan was set in its window, its hour was moved to a minute ago, and the call that the host makes every ten minutes put the piece on the site.')
+  })
+}

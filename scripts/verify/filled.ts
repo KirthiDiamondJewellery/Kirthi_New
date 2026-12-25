@@ -8,7 +8,8 @@ const READERS = ['crawl', 'addresses', 'discoverability', 'crawlers', 'structure
 export const filled = (id: string, title: string, base: string, admin: { email: string; password: string }, entries: number) =>
   check(id, title, async ({ fail, note, skip }) => {
     if (!entries) return skip('It reads the entries that the check before it makes, and that one did not run.')
-    const found = await aside(READERS, () => siteChecks(base, base, { admin }))
+    // The test's own pages stand in no menu: that alone is not held against them.
+    const found = await aside(READERS, () => siteChecks(base, base, { admin, unlinked: /^\/(pages\/)?template-/ }))
     for (const missing of READERS.filter((r) => !found.some((f) => f.id === r))) fail(`${missing} did not run`)
     for (const r of found) {
       for (const n of r.notes) if (n.startsWith('FAIL: ')) fail(`${r.title}: ${n.slice(6)}`)

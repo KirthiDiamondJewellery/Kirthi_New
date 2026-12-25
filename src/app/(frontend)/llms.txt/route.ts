@@ -2,7 +2,7 @@ import { boutiques, cms, facts, frame, journalTitle, navigation, publishedArticl
 import { longDay, specialDays, specialTimes, weekInWords } from '@/lib/hours'
 import { isFrame } from '@/lib/slug'
 import { commissionGist, inOrder, storyGist } from '@/lib/stories'
-import { oneLine as o } from '@/lib/text'
+import { collectionGist, oneLine as o } from '@/lib/text'
 
 export const revalidate = 300
 
@@ -20,6 +20,7 @@ export async function GET() {
   const articles = allArticles.filter(open), pieces = allPieces.filter(open)
   const pages = (await p.find({ collection: 'pages', where: live, limit: 200, depth: 0 })).docs.filter((d) => open(d) && !isFrame(d.slug))
   const policies = (await p.find({ collection: 'policies', where: live, limit: 50, depth: 0 })).docs.filter(open)
+  const collections = (await p.find({ collection: 'collections', where: live, limit: 100, depth: 0, sort: ['sortOrder', '-createdAt'], select: { name: true, slug: true, season: true, seo: { noindex: true, description: true } } })).docs.filter(open)
   // Only what these lines are made from is read. The client's consent is not.
   const stories = inOrder((await p.find({ collection: 'bridal-stories', where: live, limit: 2000, depth: 0, select: { title: true, slug: true, brideName: true, venue: true, location: true, weddingDate: true, tradition: true, layout: true, sortOrder: true, createdAt: true, seo: { noindex: true, description: true } } })).docs, (d) => d.weddingDate).filter(open)
   const commissions = inOrder((await p.find({ collection: 'case-studies', where: live, limit: 2000, depth: 0, select: { title: true, slug: true, brief: true, layout: true, sortOrder: true, createdAt: true, seo: { noindex: true, description: true } } })).docs).filter(open)
@@ -57,6 +58,7 @@ export async function GET() {
   L.push('')
 
   if (articles.length) L.push(`## ${o(journalName)}`, ...articles.map((a) => `- [${o(a.title)}](${u('/journal/' + a.slug)}): ${o(a.directAnswer)}`), '')
+  if (collections.length) L.push('## Collections', ...collections.map((c) => `- [${o(c.name)}](${u('/shop/collections/' + c.slug)}): ${o(c.seo?.description) || o(collectionGist(c, s.name))}`), '')
   if (pieces.length) L.push('## Pieces', ...pieces.map((x) => `- [${o(x.name)}](${u('/shop/' + x.slug)})${x.shortDescription ? `: ${o(x.shortDescription)}` : ''}`), '')
   if (stories.length) L.push('## Bridal stories', ...stories.map((d) => `- [${o(d.title)}](${u('/brides/' + d.slug)}): ${o(d.seo?.description) || storyGist(d, s.name)}`), '')
   if (commissions.length) L.push('## Custom commissions', ...commissions.map((d) => `- [${o(d.title)}](${u('/bespoke/' + d.slug)}): ${o(d.seo?.description) || commissionGist(d, s.name)}`), '')

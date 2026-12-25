@@ -14,6 +14,7 @@ import path from 'node:path'
 import pg from 'pg'
 import { addressChecks } from './addresses'
 import { adminJourneys } from './admin'
+import { editingJourneys } from './editing'
 import { apart, check, NEEDED, plan, results, run, startServer, tail } from './lib'
 import { MARKERS, ONLY_HERE } from './onlyHere'
 import { plantedFaults } from './planted'
@@ -39,7 +40,7 @@ const local = `http://localhost:${PORT}`
 const env = { DATABASE_URL: dbUrl, TEST_DATABASE_URL: dbUrl, PAYLOAD_SECRET: 'verify-' + dbName, NEXT_PUBLIC_SITE_URL: local, INTERNAL_ORIGIN: local, NODE_ENV: 'production',
   // Whatever this machine has: a check never writes to the real storage, sends a real mail or tells Bing of a test page.
   // The site that is looked at in the browser gets a stand-in for the storage, see "store".
-  BLOB_READ_WRITE_TOKEN: '', SMTP_HOST: '', SMTP_PASS: '', INDEXNOW_KEY: '', CRON_SECRET: '',
+  BLOB_READ_WRITE_TOKEN: '', SMTP_HOST: '', SMTP_PASS: '', INDEXNOW_KEY: '', CRON_SECRET: MARKERS.CRON_SECRET,
   // The pictures made for the run lie in a folder of their own, and go with it.
   FILES_DIR: path.join(os.tmpdir(), dbName) }
 /** The build gets a value for every secret, as on the host, so that one that reaches a browser can be found. The server runs without mail. */
@@ -165,6 +166,7 @@ async function main() {
     if (!remote) await storyChecks(base, admin)
     await addressChecks(base, remote ? undefined : admin, env)
     if (!remote) await adminJourneys(base, admin, 'verify-report/screens', store?.files)
+    if (!remote) await editingJourneys(base, admin, env, 'verify-report/screens')
     if (!remote) await outageCheck(base, dbName, sql, env, () => server!.log())
 
     if (!remote) await check('visual', 'Visual regression: a baseline for the home page', ({ wait }) => wait('Piece, lists, collection, article, boutique, page, bridal story, commission and the blocks that show the house have baselines. The home page gets its own when the owner has chosen its motion.'))

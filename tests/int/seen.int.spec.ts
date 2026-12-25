@@ -22,6 +22,8 @@ beforeAll(async () => {
   await make('pages', { title: 'Shown page', slug: 'shown-page', _status: 'published' })
   await make('pages', { title: 'Hidden page', slug: 'hidden-page', seo: { noindex: true }, _status: 'published' })
   await make('pages', { title: 'Unfinished page', slug: 'unfinished-page', introduction: 'Words nobody has read yet.', _status: 'draft' })
+  await make('collections', { name: 'Monsoon', slug: 'monsoon', season: '2026', _status: 'published' })
+  await make('collections', { name: 'Harvest, not decided yet', slug: 'harvest', _status: 'draft' })
   await make('faqs', { question: 'Is this answer agreed?', answer: 'Nobody has agreed to it yet.', _status: 'draft' })
   await make('bridal-stories', { title: 'Devika and Arjun', slug: 'devika-and-arjun', location: 'Kochi', _status: 'draft' })
   await payload.updateGlobal({ slug: 'gold-rate', data: { rateDate: new Date().toISOString(), ...RATE } as never, context: { internal: true } })
@@ -45,18 +47,28 @@ it('what search engines and assistants are told', async () => {
   const short = (m: typeof open) => { const r = m.robots as { index: boolean; googleBot?: { index: boolean } }; return `robots index=${r.index}, googlebot index=${r.googleBot?.index ?? 'as robots'}, canonical ${new URL(String(m.alternates!.canonical)).pathname}` }
   say('/shown-page', short(open)); say('/hidden-page, which staff keep out of search', short(hidden))
   const llms = await (await (await import('@/app/(frontend)/llms.txt/route')).GET()).text()
-  say('llms.txt speaks of', ['Thrissur boutique, not decided yet', 'Unfinished page', 'Words nobody has read yet.', 'Is this answer agreed?'].filter((w) => llms.includes(w)).join(' | ') || 'nothing unpublished')
+  say('llms.txt speaks of', ['Thrissur boutique, not decided yet', 'Unfinished page', 'Harvest, not decided yet', 'Words nobody has read yet.', 'Is this answer agreed?'].filter((w) => llms.includes(w)).join(' | ') || 'nothing unpublished')
+  say('llms.txt leaves out, of the sitemap', map.filter((m) => !llms.includes(`(${m.url})`)).map((m) => m.url).join(' ') || 'nothing')
+  say('and says of a collection', llms.split('\n').find((l) => l.includes('/monsoon)'))?.replace(/\(http[^)]*\)/, '') ?? 'nothing')
   const { siteInfo, boutiques } = await import('@/lib/cms')
   say('boutiques on Contact and in the footer', (await boutiques()).map((b) => b.name).join(' | ')); say('boutiques in the data of the house', (await siteInfo()).boutiquePaths)
   expect(lines.splice(0)).toEqual([
-    'sitemap.xml: /shown-page /kochi',
+    'sitemap.xml: /shown-page /kochi /shop/collections/monsoon',
     'robots.txt of the live site (VERCEL_ENV=production), for everybody: {"allow":["/","/api/media/file/"],"disallow":["/admin","/api/"]}',
     '/shown-page: robots index=true, googlebot index=true, canonical /shown-page',
     '/hidden-page, which staff keep out of search: robots index=false, googlebot index=as robots, canonical /hidden-page',
     'llms.txt speaks of: nothing unpublished',
+    'llms.txt leaves out, of the sitemap: nothing',
+    'and says of a collection: - [Monsoon]: Monsoon, a collection by Kirthi Diamond Jewellery, 2026.',
     'boutiques on Contact and in the footer: Kochi boutique',
     'boutiques in the data of the house: ["/kochi"]',
   ])
+})
+it('a preview is closed to every search engine', async () => {
+  vi.resetModules(); vi.stubEnv('VERCEL_ENV', 'preview')
+  const { rules, sitemap } = await (await import('@/app/robots')).default()
+  vi.unstubAllEnvs(); vi.resetModules()
+  expect([rules, sitemap]).toEqual([[{ userAgent: '*', disallow: '/' }], undefined])
 })
 it('what a visitor reads', async () => {
   const { Blocks } = await import('@/components/Blocks')

@@ -9,6 +9,7 @@ import { bySlug, settings, shopTitle, siteInfo } from '@/lib/cms'
 import { pageMeta } from '@/lib/meta'
 import { entries } from '@/lib/shown'
 import { breadcrumbList, collectionPage } from '@/lib/structuredData'
+import { collectionGist } from '@/lib/text'
 
 export const generateStaticParams = async () => []
 type Props = { params: Promise<{ slug: string }> }
@@ -18,7 +19,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const c = await bySlug('collections', slug)
   if (!c) return {}
   const hero = asMedia(c.hero)
-  return pageMeta(`/shop/collections/${slug}`, { title: c.name, description: `${c.name}, a collection by ${(await settings()).name}${c.season ? `, ${c.season}` : ''}.`, image: hero?.url && !isFilm(hero) ? { url: hero.url, alt: hero.alt ?? c.name } : undefined }, c.seo)
+  return pageMeta(`/shop/collections/${slug}`, { title: c.name, description: collectionGist(c, (await settings()).name), image: hero?.url && !isFilm(hero) ? { url: hero.url, alt: hero.alt ?? c.name } : undefined }, c.seo)
 }
 
 /** A collection: its idea, its film and photographs, and its pieces in the order the house chose. */
