@@ -111,17 +111,21 @@ export const BannedVocabulary: GlobalConfig = {
   fields: [{ name: 'inUse', type: 'ui', admin: { components: { Field: '@/components/admin/WordsInUse#WordsInUse' } } }, { name: 'terms', type: 'array', defaultValue: DEFAULT_WORDS, fields: [row({ name: 'term', type: 'text', required: true }, { name: 'useInstead', type: 'text', admin: { description: 'Proposed to whoever is refused. Nothing is changed by itself.' } })] }],
 }
 
+const hidden = { admin: { hidden: true } }
+
 /** The result of the last full check of the live site, written by the nightly run and shown on the dashboard. */
 export const Verification: GlobalConfig = {
-  slug: 'verification', label: 'Last check of the site', admin: { group: 'Settings', description: 'Filled in by the check that will run every night once the site is live. Not edited by hand.' }, access: { read: isStaff, update: isOwner },
+  slug: 'verification', label: 'Last check of the site', admin: { group: 'Settings', description: 'Once the site is live, a program opens every page of it each night and looks for faults: a page or a link that is gone, a photograph that does not open, a word the house does not use, a page that is slow or cannot be read. What it found last stands here.' }, access: { read: isStaff, update: isOwner },
   fields: [
-    { name: 'checkedAt', type: 'date', admin: { date: { pickerAppearance: 'dayAndTime' } } },
-    row({ name: 'passed', type: 'number' }, { name: 'failed', type: 'number' }, { name: 'waiting', type: 'number' }),
-    { name: 'reportUrl', type: 'text' },
+    row({ name: 'checkedAt', label: 'Checked on', type: 'date', admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } } }, { name: 'target', label: 'Address that was checked', type: 'text', admin: { readOnly: true } }),
+    row({ name: 'passed', label: 'Checks passed', type: 'number', admin: { readOnly: true } }, { name: 'failed', label: 'Checks failed', type: 'number', admin: { readOnly: true } }, { name: 'waiting', label: 'Checks that wait for something', type: 'number', admin: { readOnly: true } }),
+    { name: 'unfinished', label: 'The check stopped before the end', type: 'checkbox', admin: { readOnly: true, condition: (d) => Boolean(d?.unfinished) } },
+    { name: 'found', label: 'What it found', type: 'textarea', admin: { readOnly: true, rows: 10, condition: (d) => Boolean(d?.found) } },
+    { name: 'reportUrl', label: 'The whole report', type: 'text', admin: { readOnly: true, description: 'It lies at GitHub, for whoever looks after the site.', condition: (d) => Boolean(d?.reportUrl) } },
+    row({ name: 'mailTo', label: 'Send the result to', type: 'email', admin: { description: 'A mail goes out when something new fails, again after a week, and when all is right again. Empty: the address in the site settings.' } }, { name: 'everyNight', label: 'Send it every night, also when nothing failed', type: 'checkbox' }),
+    { name: 'told', type: 'text', ...hidden },
   ],
 }
-
-const hidden = { admin: { hidden: true } }
 
 /**
  * The day's gold rate. Read from the source each hour of the working day and applied by itself, unless it

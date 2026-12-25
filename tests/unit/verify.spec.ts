@@ -6,10 +6,12 @@ import sharp from 'sharp'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import config from '@/payload.config'
 import { addressChecks } from '../../scripts/verify/addresses'
-import { apart, check, closeWithCheck, plan, results, type Result } from '../../scripts/verify/lib'
+import { apart, check, closeWithCheck, key, plan, results, bringKey, withKey, type Result } from '../../scripts/verify/lib'
 import { MARKERS, ONLY_HERE } from '../../scripts/verify/onlyHere'
 import { writeReport } from '../../scripts/verify/report'
-import { doors, ofEachKind, photographed, secretNames, siteChecks } from '../../scripts/verify/site'
+import { doors, measuredFirst, ofEachKind, photographed, secretNames, siteChecks, without } from '../../scripts/verify/site'
+import { result } from '../../scripts/verify/tell.mjs'
+import { ownAddress, trialAddress } from '../../scripts/verify/trial'
 
 /** The frame around the checks: that none is missing without a word, that one which hangs is really over, that the report says what it does not know. */
 const before = { ...plan }
@@ -114,6 +116,66 @@ describe('the report', () => {
   })
 })
 
-it('of a large site a few pages of every kind are read, and those of the first rank all', () => {
-  expect(ofEachKind(['/', '/shop', '/shop/a', '/shop/b', '/shop/c', '/journal/a', '/contact'], 2)).toEqual(['/', '/shop', '/shop/a', '/shop/b', '/journal/a', '/contact'])
+describe('of a large site', () => {
+  it('a few pages of every kind are read, and those of the first rank all', () => {
+    expect(ofEachKind(['/', '/shop', '/shop/a', '/shop/b', '/shop/c', '/journal/a', '/contact'], 2)).toEqual(['/', '/shop', '/shop/a', '/shop/b', '/journal/a', '/contact'])
+    expect(ofEachKind(['/shop/a', '/shop/b', '/shop/collections/x', '/shop/collections/y'], 1), 'a collection is not a piece').toEqual(['/shop/a', '/shop/collections/x'])
+  })
+  it('one page of every kind is measured first, and within some days every other one', () => {
+    const own = ['/', '/shop', '/journal', '/contact'], house = ['/maison', '/heritage', '/faq', '/kochi', '/calicut', '/terms', '/privacy', '/brides', '/bespoke'], pieces = Array.from({ length: 20 }, (_, i) => `/shop/ring-${i}`), all = [...own, ...house, ...pieces]
+    const { first, rest } = measuredFirst(all, 0)
+    expect(first).toEqual([...own, '/shop/ring-0'])
+    expect([...first, ...rest].sort()).toEqual([...all].sort())
+    // Two more a night, or six: each has its turn, whatever the number of pages.
+    for (const [many, nights] of [[2, 15], [6, 12]]) for (let n = 13; n < all.length; n++) {
+      const some = all.slice(0, n), seen = new Set(Array.from({ length: nights }, (_, day) => measuredFirst(some, 20_000 + day).rest.slice(0, many)).flat())
+      expect(measuredFirst(some, 0).rest.filter((p) => !seen.has(p)), `${many} a night of ${n} pages`).toEqual([])
+    }
+    expect(measuredFirst(['/', '/shop'], 5).rest).toEqual([])
+  })
+})
+
+describe('a version that waits to go live', () => {
+  const answers = (robots: string, status = 200) => vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(robots, { status, headers: status === 302 ? { location: 'https://vercel.com/sso-api' } : {} }))
+  it('is known by its address, which only the host can give', () => {
+    expect(['https://kirthi-abc123-team.vercel.app', 'https://kirthidiamonds.com', 'https://vercel.app.kirthidiamonds.com', 'https://notvercel.app'].map(trialAddress)).toEqual([true, false, false, false])
+  })
+  it('is measured by the name it gives itself', async () => {
+    answers('User-Agent: *\nAllow: /\n\nSitemap: https://kirthidiamonds.com/sitemap.xml\n')
+    expect(await ownAddress('https://kirthi-abc.vercel.app')).toBe('https://kirthidiamonds.com')
+  })
+  it('that cannot be judged says why, instead of counting as good', async () => {
+    for (const [robots, status, says] of [['', 401, /locked by the host \(401\)/], ['', 302, /locked by the host \(302\)/], ['', 500, /\/robots\.txt says 500/], ['User-Agent: *\nDisallow: /\n', 200, /is a preview/]] as const) {
+      vi.restoreAllMocks(); answers(robots, status)
+      await expect(ownAddress('https://kirthi-abc.vercel.app')).rejects.toThrow(says)
+    }
+  })
+  it('gets the key of the host with every question, and nobody else does', async () => {
+    const plain = globalThis.fetch, asked: [string, Headers][] = []
+    globalThis.fetch = (async (to: RequestInfo | URL, init?: RequestInit) => { asked.push([to instanceof Request ? to.url : String(to), new Headers(init?.headers ?? (to instanceof Request ? to.headers : undefined))]); return new Response('') }) as typeof fetch
+    try {
+      bringKey('https://waiting.vercel.app', 'the-key')
+      await fetch('https://waiting.vercel.app/shop', { headers: { accept: 'text/html' } })
+      await fetch(new URL('https://waiting.vercel.app/'))
+      await fetch(new Request('https://waiting.vercel.app/x', { headers: { 'user-agent': 'GPTBot' } }))
+      await fetch('https://github.com/house')
+      await fetch('https://waiting.vercel.app.example.com/')
+      expect(asked.map(([, h]) => h.get('x-vercel-protection-bypass'))).toEqual(['the-key', 'the-key', 'the-key', null, null])
+      expect([asked[0][1].get('accept'), asked[2][1].get('user-agent')]).toEqual(['text/html', 'GPTBot'])
+      const contexts: unknown[] = [], browser = withKey({ newContext: async (how?: unknown) => { contexts.push(how) } } as never) as unknown as { newContext: (how?: object) => Promise<void> }
+      await browser.newContext(); await browser.newContext({ viewport: null, extraHTTPHeaders: { accept: 'x' } })
+      expect(contexts).toEqual([{ extraHTTPHeaders: { 'x-vercel-protection-bypass': 'the-key' } }, { viewport: null, extraHTTPHeaders: { accept: 'x', 'x-vercel-protection-bypass': 'the-key' } }])
+    } finally { globalThis.fetch = plain; key.headers = {} }
+  })
+  it('is not marked down for keeping search engines away, and for everything else it is', () => {
+    const refs = [{ id: 'is-crawlable', weight: 4 }, { id: 'title', weight: 1 }, { id: 'links', weight: 1 }, { id: 'by-hand', weight: 0 }, { id: 'not-asked', weight: 1 }]
+    expect(without(refs, { 'is-crawlable': { score: 0 }, title: { score: 1 }, links: { score: 1 }, 'by-hand': { score: null }, 'not-asked': { score: null } }, 'is-crawlable')).toBe(1)
+    expect(without(refs, { 'is-crawlable': { score: 0 }, title: { score: 0 }, links: { score: 1 } }, 'is-crawlable')).toBe(0.5)
+  })
+})
+
+it('what the nightly check tells the site is short, and says when there is no report', () => {
+  const report = { summary: { passed: 2, failed: 1, waiting: 0, finished: true }, results: [{ id: 'a', title: 'A', status: 'pass', notes: ['fine'] }, { id: 'b', title: 'B', status: 'fail', notes: ['a note', `FAIL: ${'x'.repeat(900)}`, 'FAIL: second', 'FAIL: third'] }] }
+  expect(result(report, 'https://house.test', 'https://github.com/r')).toEqual({ target: 'https://house.test', reportUrl: 'https://github.com/r', passed: 2, failed: 1, waiting: 0, finished: true, faults: [{ id: 'b', title: 'B', found: `${'x'.repeat(300)} (and 2 more)` }] })
+  expect(result(null, 'https://house.test', '')).toMatchObject({ finished: false, faults: [] })
 })

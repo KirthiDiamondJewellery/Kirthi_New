@@ -8,7 +8,7 @@ import { AI_AGENTS } from '../../src/lib/aiAgents'
 import { DEFAULT_BANNED, findBanned } from '../../src/lib/bannedVocabulary'
 import { backCloses, menuByKeys, noJump } from './keys'
 import { provenanceProblems, type MediaLike } from '../../src/lib/mediaRules'
-import { check, closeWithCheck, openChromium, sleep, until, type Say } from './lib'
+import { check, closeWithCheck, key, openChromium, plan, sleep, until, withKey, type Say } from './lib'
 import { reading } from './reading'
 
 export const WIDTHS = [360, 390, 414, 768, 1024, 1440]
@@ -56,7 +56,7 @@ async function get(base: string, path: string, site = base): Promise<Page> {
  * Throttling is applied for real (slow 4G, 4x slower processor). Lighthouse's default instead loads the page
  * unthrottled and estimates; that estimate is reported beside the measurement whenever it disagrees.
  */
-export async function lighthouseBudgets(base: string, paths: string[], { fail, note, stopped }: Pick<Say, 'fail' | 'note' | 'stopped'>, enough = () => false) {
+export async function lighthouseBudgets(base: string, paths: string[], { fail, note, stopped }: Pick<Say, 'fail' | 'note' | 'stopped'>, enough = () => false, trial = false) {
   const { default: lighthouse } = await import('lighthouse')
   const { launch } = await import('chrome-launcher')
   const chrome = await launch({ chromePath: chromium.executablePath(), chromeFlags: ['--headless=new', '--no-sandbox', '--disable-gpu'] })
@@ -70,12 +70,14 @@ export async function lighthouseBudgets(base: string, paths: string[], { fail, n
     const runs: { scores: Record<string, number>; lcp: number; cls: number; tbt: number }[] = []
     for (let i = 0; i < 3; i++) {
       // The slow phone and slow network are really applied while the page loads, rather than estimated afterwards.
-      const r = await lighthouse(base + path, { port: chrome.port, output: 'json', logLevel: 'silent', onlyCategories: Object.keys(budgets), throttlingMethod: 'devtools' })
+      const r = await lighthouse(base + path, { port: chrome.port, output: 'json', logLevel: 'silent', onlyCategories: Object.keys(budgets), throttlingMethod: 'devtools', extraHeaders: key.headers })
       const l = r!.lhr
+      // A trial address keeps search engines away on purpose. Everything else that search engines look at still counts.
+      if (trial) l.categories.seo.score = without(l.categories.seo.auditRefs, l.audits, 'is-crawlable')
       runs.push({ scores: Object.fromEntries(Object.keys(budgets).map((k) => [k, Math.round((l.categories[k].score ?? 0) * 100)])), lcp: l.audits['largest-contentful-paint'].numericValue ?? 0, cls: l.audits['cumulative-layout-shift'].numericValue ?? 0, tbt: l.audits['total-blocking-time'].numericValue ?? 0 })
     }
     const m = { ...Object.fromEntries(Object.keys(budgets).map((k) => [k, median(runs.map((r) => r.scores[k]))])), lcp: median(runs.map((r) => r.lcp)), cls: median(runs.map((r) => r.cls)), tbt: median(runs.map((r) => r.tbt)) } as Record<string, number>
-    const est = await lighthouse(base + path, { port: chrome.port, output: 'json', logLevel: 'silent', onlyCategories: ['performance'] })
+    const est = await lighthouse(base + path, { port: chrome.port, output: 'json', logLevel: 'silent', onlyCategories: ['performance'], extraHeaders: key.headers })
     const estimate = est!.lhr.audits['largest-contentful-paint'].numericValue ?? 0
     if (estimate > 2500) note(`${path}: Lighthouse's own estimate of LCP (its default method, modelled from an unthrottled load over this machine's HTTP/1.1) is ${(estimate / 1000).toFixed(2)}s, over 2.5s. With throttling really applied it is ${(m.lcp / 1000).toFixed(2)}s. To be settled on a real phone against the hosted site.`)
     note(`${path}: performance ${m.performance}, accessibility ${m.accessibility}, best practices ${m['best-practices']}, SEO ${m.seo}, LCP ${(m.lcp / 1000).toFixed(2)}s, CLS ${m.cls.toFixed(3)}, blocking time ${Math.round(m.tbt)}ms`)
@@ -89,11 +91,29 @@ export async function lighthouseBudgets(base: string, paths: string[], { fail, n
   return left
 }
 
-/** Of a large site a few pages of every kind: /shop/a-ring is one of the pages of the Boutique. Those right beneath the home page are all of a kind of their own. */
+/** The score of a category as Lighthouse works it out, with one question left out. */
+export function without(refs: { id: string; weight: number }[], audits: Record<string, { score: number | null }>, left: string) {
+  const asked = refs.filter((r) => r.id !== left && r.weight > 0 && typeof audits[r.id]?.score === 'number')
+  const weight = asked.reduce((n, r) => n + r.weight, 0)
+  return weight ? asked.reduce((n, r) => n + r.weight * audits[r.id].score!, 0) / weight : 1
+}
+
+/**
+ * Which pages are measured for speed when there is not time for all: first the four that are built each in a way of their own
+ * and one of every kind beneath them, then the others. Every day the others begin two places further on, and two of them at
+ * least are always measured, so a nightly run comes round to every one.
+ */
+export function measuredFirst(paths: string[], day = Math.floor(Date.now() / 86_400_000)) {
+  const own = ['/', '/shop', '/journal', '/contact'], first = [...paths.filter((p) => own.includes(p)), ...ofEachKind(paths.filter((p) => p.split('/').length > 2), 1)]
+  const rest = paths.filter((p) => !first.includes(p)), at = rest.length ? (day * 2) % rest.length : 0
+  return { first, rest: [...rest.slice(at), ...rest.slice(0, at)] }
+}
+
+/** Of a large site a few pages of every kind: /shop/a-ring is one of the pieces, /shop/collections/spring one of the collections. Those right beneath the home page are all of a kind of their own. */
 export function ofEachKind(paths: string[], n: number) {
   const seen = new Map<string, number>()
   return paths.filter((p) => {
-    const kind = p.split('/').length > 2 ? p.split('/')[1] : null
+    const kind = p.split('/').length > 2 ? p.slice(0, p.lastIndexOf('/')) : null
     if (kind === null) return true
     seen.set(kind, (seen.get(kind) ?? 0) + 1)
     return seen.get(kind)! <= n
@@ -138,7 +158,7 @@ export async function photographed(card: Buffer) {
 const sitemapPaths = async (base: string, site: string) =>
   [...(await (await fetch(base + '/sitemap.xml')).text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1].replace(site, '') || '/')
 
-export async function siteChecks(base: string, site: string, opts: { admin?: { email: string; password: string }; build?: { dir: string; secrets: Record<string, string> }; /** Entries of a test that nobody has put into the menu. */ unlinked?: RegExp }) {
+export async function siteChecks(base: string, site: string, opts: { admin?: { email: string; password: string }; build?: { dir: string; secrets: Record<string, string> }; /** Entries of a test that nobody has put into the menu. */ unlinked?: RegExp; /** An address of the host, not the house's own: complete, and meant to stay out of every search. */ trial?: boolean }) {
   let pages = new Map<string, Page>()
 
   await check('crawl', 'Crawl: every internal link from the home page', async ({ fail, note, stopped }) => {
@@ -185,13 +205,14 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       // fetch cannot send a different Host header, so this one request is made by hand.
       const d = await new Promise<{ status: number; to: string }>((resolve, reject) => http.get(base + '/Shop/', { headers: { host: 'www.example.test' } }, (r) => { r.resume(); resolve({ status: r.statusCode ?? 0, to: String(r.headers.location ?? '') }) }).on('error', reject))
       if (d.status !== 301 || d.to !== 'https://example.test/shop') fail(`www, capitals and a slash should be put right in one step, got ${d.status} ${d.to}`)
-    } else {
+    } else if (opts.trial) note('Not asked: whether www leads to the plain address. A trial address has no www.')
+    else {
       const u = new URL(base); const d = await fetch(`${u.protocol}//www.${u.host}/shop`, { redirect: 'manual' }).then((r) => ({ status: r.status, to: r.headers.get('location') ?? '' })).catch(() => ({ status: 0, to: '' }))
       if (d.status !== 301 || !d.to.startsWith(base + '/shop')) fail(`www should 301 to the bare domain, got ${d.status} ${d.to}`)
     }
     const e = await hop('/shop?product=anything'); if (e.status !== 301 || !e.to.endsWith('/shop')) fail(`/shop?product=… should 301 to /shop, got ${e.status} ${e.to}`)
     const f = await hop('/old-page.html'); if (f.status !== 404) fail(`An unknown address ending in .html should return 404, got ${f.status}`)
-    note('Checked: capitals and trailing slash, unknown address, www host, legacy /shop?product= address, an old .html address.')
+    note(`Checked: capitals and trailing slash, unknown address, ${opts.trial ? '' : 'www host, '}legacy /shop?product= address, an old .html address.`)
   })
 
   await check('discoverability', 'Found by search engines and AI assistants: robots, llms.txt, feed, sharing image', async ({ fail, note }) => {
@@ -222,7 +243,7 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       if (p.status !== 200) continue
       if (!p.ogImage) { fail(`${p.path} has no sharing image`); continue }
       if (!/<meta name="twitter:image"/.test(p.html)) fail(`${p.path} has no twitter:image`)
-      if (!/max-image-preview:large/.test(p.html)) fail(`${p.path} does not allow large image previews in search results`)
+      if (!p.noindex && !/max-image-preview:large/.test(p.html)) fail(`${p.path} does not allow large image previews in search results`)
     }
     // Every page's own picture is opened once. The one of the home page is looked at more closely below.
     const pictures = new Map([...pages.values()].filter((p) => p.status === 200 && p.ogImage).map((p) => [p.ogImage, p.path]))
@@ -278,7 +299,10 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
         const r = await fetch(base + path, { headers: { 'user-agent': ua, accept: 'text/html' }, redirect: 'manual' })
         reads++
         if (r.status !== 200) { fail(`${agent} gets ${r.status} for ${path}`); continue }
-        if (/noindex|none/i.test(r.headers.get('x-robots-tag') ?? '')) fail(`${path} tells ${agent} not to index it (header)`)
+        const away = /noindex|none/i.test(r.headers.get('x-robots-tag') ?? '')
+        if (away && !opts.trial) fail(`${path} tells ${agent} not to index it (header)`)
+        // Before the move the unfinished site must not stand beside the present one, and afterwards no second copy beside the real one.
+        if (!away && opts.trial) fail(`${path} lets ${agent} list it, although this is a trial address`)
         const html = await r.text()
         if (turnsAway(html)) fail(`${path} tells ${agent} not to index it (meta tag)`)
         if ((html.match(/<h1[\s>]/g) ?? []).length !== 1) fail(`${agent} does not get a heading on ${path}`)
@@ -324,6 +348,8 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
     for (const p of pages.values()) {
       const t = text(p.html)
       for (const term of findBanned(t, banned)) fail(`${p.path} uses “${term}”`)
+      // A gap that somebody still has to fill in stands in square brackets. The admin refuses to publish one; this looks once more.
+      const gap = t.match(/\[[^[\]]{1,80}\]/); if (gap) fail(`${p.path} has a gap that nobody has filled in: ${gap[0]}`)
       for (const re of [/lorem ipsum/i, /\bTODO\b/, /\bplaceholder\b/i, /\bcoming soon\b/i, /\bsample (piece|product)\b/i, /!/]) {
         const m = t.match(re); if (m) fail(`${p.path} contains “${m[0]}”${m[0] === '!' ? ' (the house does not use exclamation marks)' : ''}`)
       }
@@ -447,7 +473,7 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
   for (const [name, type] of browsers) {
     await check(`e2e-${name.toLowerCase()}`, `${name}: every page at ${WIDTHS.join(', ')} px`, async ({ fail, note, skip }) => {
       if (!fs.existsSync(type.executablePath())) return skip(`${name} is not installed on this machine. It runs in CI.`)
-      const browser: Browser = name === 'Chromium' ? await openChromium() : closeWithCheck(await type.launch())
+      const browser: Browser = name === 'Chromium' ? await openChromium() : withKey(closeWithCheck(await type.launch()))
       let n = 0
       for (const width of WIDTHS) {
         const ctx = await browser.newContext({ viewport: { width, height: 800 }, hasTouch: width < 1024, isMobile: name === 'Chromium' && width < 768 })
@@ -576,14 +602,18 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
   })
 
   await check('performance', 'Performance: Lighthouse, mobile, three runs per page, median', async (c) => {
-    const { note } = c
-    // One page takes up to a hundred seconds. Of a large site one of every kind comes first, and then as many as ten minutes allow.
-    const first = publicPaths.length > 12 ? ofEachKind(publicPaths, 1) : publicPaths, rest = publicPaths.filter((p) => !first.includes(p)), end = Date.now() + 10 * 60_000
-    await lighthouseBudgets(base, first, c)
-    const left = rest.length ? await lighthouseBudgets(base, rest, c, () => Date.now() > end) : []
-    if (left.length) note(`Not measured, for want of time: ${left.length} of ${publicPaths.length} pages, among them ${left.slice(0, 5).join(', ')}. At least one page of every kind was.`)
+    const { fail, note } = c
+    // One page takes up to a hundred seconds. Of a large site one of every kind comes first, and then as many as there is time for.
+    const { first, rest } = publicPaths.length > 12 ? measuredFirst(publicPaths) : { first: publicPaths, rest: [] }, from = Date.now(), over = (minutes: number) => () => Date.now() - from > minutes * 60_000
+    const missed = await lighthouseBudgets(base, first, c, over(14), opts.trial)
+    if (missed.length) fail(`This machine was too slow to measure one page of every kind: ${missed.join(', ')} ${missed.length === 1 ? 'is' : 'are'} missing`)
+    // Two of the others at least, however long the first ones took. Otherwise a slow machine would never come to them.
+    let others = 0
+    const left = rest.length ? await lighthouseBudgets(base, rest, c, () => others++ >= 2 && over(16)(), opts.trial) : []
+    if (left.length) note(`Not measured, for want of time: ${left.length} of ${publicPaths.length} pages, among them ${left.slice(0, 5).join(', ')}. One page of every kind was. Tomorrow others have their turn.`)
+    if (opts.trial) note('Of what Lighthouse asks for search engines, only this was left out: whether they are let in. A trial address keeps them away.')
     note('INP needs real interaction and is measured in the field after launch; total blocking time is its lab stand-in here.')
-  })
+  }, plan.limit * 4 / 3)
 
   if (opts.admin) {
     const admin = opts.admin

@@ -154,6 +154,17 @@ describe('texts that were prepared outside the admin', () => {
     expect((await one('pages', 'bespoke')).layout[0].faqs).toEqual([mine])
   }, 60_000)
 
+  it('say that nothing is listed only while nothing is, and name the numbers of the boutiques once', async () => {
+    const texts = (pages: Loose[]): Texts => ({ pages, articles: [], policies: [], questions: [], boutiques: {} })
+    const shop = page('/shop', [{ block: 'boutiqueCard' }], { whenEmpty: { title: 'Nothing is listed here today.', text: 'Ask in Kochi.' }, next: { label: 'Call', action: 'call' } })
+    await loadTexts(payload, texts([shop, page('/journal', [], { next: { label: 'Questions', action: 'link', link: '/faq' } })]), { write: true })
+    const made = await one('pages', 'shop')
+    expect([made.whenEmpty, made.introduction]).toEqual([{ title: 'Nothing is listed here today.', text: 'Ask in Kochi.' }, 'A few words.'])
+    // The card at its end has the buttons of both boutiques already.
+    expect(made.layout.map((b: Entry) => b.blockType)).toEqual(['boutiqueCard'])
+    expect((await one('pages', 'journal')).layout.map((b: Entry) => b.blockType)).toEqual(['callToAction'])
+  }, 60_000)
+
   it('put no date or technique into a list that a page of the site is showing', async () => {
     await payload.create({ collection: 'pages', data: { title: 'Our years', slug: 'years', layout: [{ blockType: 'timeline', mode: 'all' }], _status: 'published' } as never })
     await changed('pages/heritage.json', (d) => { d.blocks[1].entries[1].year = '1998'; d.blocks[2].entries.push({ name: 'Filing', text: 'With a file.' }) })

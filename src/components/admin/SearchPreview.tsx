@@ -15,17 +15,17 @@ export function SearchPreview({ house, host, before, home }: { house: string; ho
     slug: val(fields.slug),
   }))
   const own = v.seoTitle.trim() || v.title, alone = home && Boolean(v.seoTitle.trim()), note = titleNote(own, house, alone)
-  const description = v.seoDescription || v.fallback || 'The default description from Site settings is used.'
+  const description = v.seoDescription || v.fallback
   return (
     <div>
       <p className="seo-counts">
         <span className={note.ok ? '' : 'over'}>{note.says}</span>
-        <span className={description.length > 155 ? 'over' : ''}>Description: {description.length} of about 155 characters</span>
+        <span className={description.length > 155 ? 'over' : ''}>{description ? `Description: ${description.length} of about 155 characters` : 'No description of its own'}</span>
       </p>
       <div className="seo-preview" aria-label="How this page may appear in a search result">
         <div className="u">{[host, ...`${before}${v.slug}`.split('/').filter(Boolean)].join(' › ')}</div>
         <div className="t">{cut(searchTitle(own, house, alone), SHOWN + 1)}</div>
-        <div className="d">{cut(description, 158)}</div>
+        <div className="d">{cut(description || 'The first words of the page stand here, or the description from the site settings if the page has none.', 158)}</div>
       </div>
     </div>
   )

@@ -87,6 +87,7 @@ const faults = (site: string, secret: string): [string, Fault[]][] => [
     { what: 'an exclamation mark', at: '/shop', says: /\/shop contains “!”/, change: add('<p>Welcome!</p>') },
     { what: 'text that only fills a space', at: '/journal', says: /\/journal contains “Lorem ipsum”/, change: add('<p>Lorem ipsum</p>') },
     { what: 'a word the house does not use', at: '/contact', says: new RegExp(`/contact uses “${DEFAULT_BANNED[0]}”`), change: add(`<p>${DEFAULT_BANNED[0]}</p>`) },
+    { what: 'a gap that somebody still has to fill in', at: '/shop', says: /\/shop has a gap that nobody has filled in: \[number of days\]/, change: add('<p>It is ready within [number of days].</p>') },
     { what: 'a picture loaded from somewhere else', at: '/', says: /loads or links https:\/\/example\.com\/pixel/, change: add('<img src="https://example.com/pixel.gif">') },
   ]],
   ['security', [
@@ -133,6 +134,10 @@ const faults = (site: string, secret: string): [string, Fault[]][] => [
   ]],
 ]
 
+/** What the checks must notice at an address of the host, where the complete site stands and has to stay out of every search. */
+const AWAY: Fault = { what: '', at: /./, says: /./, change: (a) => { a.headers['x-robots-tag'] = 'noindex' } }
+const onTrial: Fault[] = [AWAY, { what: 'a page of a trial address that search engines may list', at: '/contact', says: /\/contact lets Googlebot list it, although this is a trial address/, change: (a) => { delete a.headers['x-robots-tag'] } }]
+
 /** The site as it is, passed on word for word except where a fault belongs. */
 async function copyWith(origin: string, list: Fault[], trouble: Set<string>) {
   const { host, hostname, port } = new URL(origin)
@@ -170,6 +175,15 @@ export async function plantedFaults(base: string, site: string, secrets: Record<
           for (const f of list) if (f.what) { n++; if (!said.some((m) => f.says.test(m))) fail(`“${id}” does not notice ${f.what}. It says: ${said.slice(0, 3).join(' | ').slice(0, 300) || found?.reason || 'nothing'}`) }
           for (const t of trouble) fail(`A planted fault in “${id}” has gone out of date: ${t}`)
           seen.add(id)
+        } finally { copy.stop() }
+      }
+      // A trial address that is as it should be is not blamed for keeping search engines away, and one that is not is.
+      for (const [list, right] of [[[AWAY], true], [onTrial, false]] as const) {
+        const trouble = new Set<string>(), copy = await copyWith(base, [...list], trouble)
+        try {
+          const said = (await aside(['crawlers'], () => siteChecks(copy.base, site, { trial: true }))).find((r) => r.id === 'crawlers')?.notes.filter((m) => m.startsWith('FAIL')) ?? ['nothing at all']
+          if (right && said.length) fail(`“crawlers” blames a trial address for what is right there: ${said.slice(0, 3).join(' | ').slice(0, 300)}`)
+          for (const f of list) if (f.what) { n++; if (!said.some((m) => f.says.test(m))) fail(`“crawlers” does not notice ${f.what}. It says: ${said.slice(0, 3).join(' | ').slice(0, 300) || 'nothing'}`) }
         } finally { copy.stop() }
       }
     } finally { WIDTHS.splice(0, WIDTHS.length, ...all) }

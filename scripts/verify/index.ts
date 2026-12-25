@@ -2,7 +2,8 @@
  * verify: one command that checks everything and writes verify-report/index.html and report.json.
  *
  *   pnpm verify                      build on a throwaway database, start the app, check it, clean up
- *   pnpm verify --url https://…      check a deployed candidate or production (no build, no test data)
+ *   pnpm verify --url https://…      check production, or a deployment that waits to go live (no build, no test data).
+ *                                    If the host has locked its address, the key belongs in VERCEL_AUTOMATION_BYPASS_SECRET.
  *   pnpm verify --skip performance   leave a named check out (it is reported as not run)
  *   pnpm verify --only a11y          run the named checks alone, and what they stand on
  */
@@ -15,7 +16,7 @@ import pg from 'pg'
 import { addressChecks } from './addresses'
 import { adminJourneys } from './admin'
 import { editingJourneys } from './editing'
-import { apart, check, NEEDED, plan, results, run, startServer, tail } from './lib'
+import { apart, check, NEEDED, plan, results, run, startServer, tail, bringKey } from './lib'
 import { MARKERS, ONLY_HERE } from './onlyHere'
 import { plantedFaults } from './planted'
 import { outageCheck } from './outage'
@@ -23,6 +24,7 @@ import { writeReport } from './report'
 import { siteChecks } from './site'
 import { storageStandIn } from '../../tests/storageStandIn'
 import { storyChecks, templateChecks } from './templates'
+import { ownAddress, trialAddress } from './trial'
 
 const args = process.argv.slice(2)
 const flag = (name: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined }
@@ -63,7 +65,8 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => 
 
 let commit = 'no commit'
 try { commit = execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim() + (execSync('git status --porcelain', { encoding: 'utf8' }).trim() ? ' (with uncommitted changes)' : '') } catch { /* not a repository */ }
-const report = (finished: boolean) => writeReport('verify-report', { target: remote ?? 'Local build on a throwaway database', when: started.toISOString().replace('T', ' ').slice(0, 16) + ' UTC', node: process.versions.node, commit }, results, finished)
+const trial = Boolean(remote && trialAddress(remote))
+const report = (finished: boolean) => writeReport('verify-report', { target: remote ? `${remote}${trial ? ' (a trial address)' : ''}` : 'Local build on a throwaway database', when: started.toISOString().replace('T', ' ').slice(0, 16) + ' UTC', node: process.versions.node, commit }, results, finished)
 plan.after = () => { report(false) }
 
 async function main() {
@@ -158,8 +161,11 @@ async function main() {
     }
 
     for (const [id, title] of remote ? ONLY_HERE : []) apart(id, title, 'Not part of a run against a site that is online.')
+    if (remote && process.env.VERCEL_AUTOMATION_BYPASS_SECRET) bringKey(remote, process.env.VERCEL_AUTOMATION_BYPASS_SECRET)
     const base = remote ?? local
-    await siteChecks(base, remote ?? local, { admin: remote ? undefined : admin, build: remote ? undefined : { dir: '.next', secrets } })
+    // A deployment that waits to go live already calls itself by the house's own address.
+    const site = trial ? await ownAddress(base) : base
+    await siteChecks(base, site, { admin: remote ? undefined : admin, build: remote ? undefined : { dir: '.next', secrets }, trial })
 
     if (!remote) await plantedFaults(base, local, secrets, admin)
     if (!remote) await templateChecks(base, admin)

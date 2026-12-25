@@ -1,4 +1,5 @@
 import { chromium, type Page } from '@playwright/test'
+import { withKey } from './lib'
 
 type Say = (m: string) => void
 const open = (page: Page) => page.evaluate(() => [...document.querySelectorAll('dialog[open]')].map((d) => d.id).join(', '))
@@ -47,7 +48,7 @@ export async function backCloses(page: Page, base: string, fail: Say) {
 
 /** On a computer whose scrollbar takes room of its own, opening a window must not push the page sideways. */
 export async function noJump(base: string, fail: Say) {
-  const browser = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] })
+  const browser = withKey(await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] }))
   try {
     const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage()
     await page.goto(base + '/shop', { waitUntil: 'load' })

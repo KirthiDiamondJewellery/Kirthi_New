@@ -21,7 +21,9 @@ The first screen shows what is waiting for somebody. Some of its cards appear on
 | **Media that cannot be shown yet** | Photographs and films without their alt text or complete provenance. |
 | **Pictures with a last day** | The right to show them ends within a month, or has ended. |
 | **Old addresses that lead nowhere yet** | Each starts to work by itself once its page is published. |
-| **Last check of the site** | Says for now that no check has been recorded. The one that will run every night is not built yet. |
+| **Last check of the site** | Once the site is live, a program opens every page each night and looks for faults. Here stands what it found last. If something failed, press **See what it found** and pass it on to whoever looks after the site. |
+
+A mail goes out when that check finds something new, again after a week if it was not repaired, and once all is right again. Under **Settings**, **Last check of the site** you choose who gets it, and whether it should come every night. If the address there is empty, the mail goes to the one in the site settings.
 
 Below that is everything you can edit, in groups: The Boutique, Writing, Stories, Pages, The house, Library, Enquiries and Settings.
 
