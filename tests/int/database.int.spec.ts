@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import { createServer, connect, type AddressInfo, type Server, type Socket } from 'node:net'
 import { inspect } from 'node:util'
 import { NextRequest } from 'next/server'
+import pg from 'pg'
 import { handleEndpoints, type Payload } from 'payload'
 import sharp from 'sharp'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -12,7 +13,7 @@ vi.mock('next/server', async (original) => ({ ...(await original<typeof import('
  * What happens when the database is there and does not do its work: it falls silent, or it takes nothing new. The site
  * reaches it through a gate, as it reaches a real one through a network.
  */
-let gate: Server, open = true, closesAt: RegExp | null = null
+let gate: Server, open = true, closesAt: RegExp | null = null, cutsAt: RegExp | null = null
 const lines = new Set<Socket>()
 const OWNER = { email: 'owner@test.invalid', password: 'a long enough pass phrase' }
 let payload: Payload, config: never, cookie = '', enquire: (r: NextRequest) => Promise<Response>, flushProblems: () => void
@@ -33,7 +34,7 @@ beforeAll(async () => {
   gate = createServer((visitor) => {
     const base = connect(Number(real.port || 5432), real.hostname)
     lines.add(visitor)
-    visitor.on('data', (d) => { if (closesAt?.test(d.toString('latin1'))) { open = false; closesAt = null } if (open) base.write(d) }).on('error', () => {}).on('close', () => { lines.delete(visitor); base.destroy() })
+    visitor.on('data', (d) => { if (cutsAt?.test(d.toString('latin1'))) { cutsAt = null; visitor.destroy(); return } if (closesAt?.test(d.toString('latin1'))) { open = false; closesAt = null } if (open) base.write(d) }).on('error', () => {}).on('close', () => { lines.delete(visitor); base.destroy() })
     base.on('data', (d) => { if (open) visitor.write(d) }).on('error', () => {}).on('close', () => visitor.destroy())
   })
   await new Promise<void>((ready) => gate.listen(0, '127.0.0.1', ready))
@@ -47,7 +48,7 @@ beforeAll(async () => {
   await payload.create({ collection: 'users', data: { ...OWNER, role: 'owner' } })
   cookie = (await api('POST', '/users/login', OWNER)).cookies.map((c) => c.split(';')[0]).join('; ')
 }, 120_000)
-afterEach(() => { open = true; closesAt = null; vi.restoreAllMocks() })
+afterEach(() => { open = true; closesAt = null; cutsAt = null; vi.restoreAllMocks() })
 afterAll(async () => { await payload.db.destroy?.(); for (const l of lines) l.destroy(); gate.close(); vi.unstubAllEnvs() })
 
 describe('a database that falls silent', () => {
@@ -78,7 +79,12 @@ describe('a database that falls silent', () => {
   it('is found again as soon as it answers, however many asked meanwhile', async () => {
     open = false
     const meanwhile = await Promise.all([...Array(8).fill(null).map(ask), ...Array(8).fill(null).map(() => api('POST', '/timeline', { year: '1984', title: 'A year', text: 'Words' }))])
-    for (const r of meanwhile) { expect(r.status).toBe(503); expect(r.seconds).toBeLessThan(16) }
+    // The time in the queue for a connection counts too.
+    for (const r of meanwhile) { expect(r.status).toBe(503); expect(r.seconds).toBeLessThan(9) }
+    // That nothing comes is known by now, so whoever comes next does not find it out anew.
+    const next = await ask()
+    expect(next.status).toBe(503)
+    expect(next.seconds).toBeLessThan(4.9)
     open = true
     // A connection that was being made in the silence may still need its five seconds to end.
     for (const now of [await ask(), await api('POST', '/timeline', { year: '1985', title: 'Another year', text: 'Words' })]) {
@@ -86,6 +92,39 @@ describe('a database that falls silent', () => {
       expect(now.seconds).toBeLessThan(6)
     }
   }, 90_000)
+})
+
+describe('a connection that is cut off in the middle of a save', () => {
+  it('fails that one save, and does not end the whole site for everybody else', async () => {
+    const ended = vi.fn(), before = (await payload.count({ collection: 'timeline' })).totalDocs
+    process.on('uncaughtException', ended)
+    // Payload listens to its very first connection only, so that one goes.
+    for (const l of lines) l.destroy()
+    await new Promise((r) => setTimeout(r, 200))
+    try {
+      cutsAt = /insert into "timeline"/
+      expect(await api('POST', '/timeline', { year: '1984', title: 'A year', text: 'Words' })).toMatchObject({ status: 503, said: expect.stringMatching(/does not answer.*Nothing was saved/) })
+      expect(cutsAt).toBe(null)
+      await new Promise((r) => setTimeout(r, 200))
+      expect(ended.mock.calls.map(([e]) => e.message)).toEqual([])
+      expect((await payload.count({ collection: 'timeline' })).totalDocs).toBe(before)
+    } finally { process.off('uncaughtException', ended) }
+  })
+})
+
+describe('a table that is locked for a while, as in a change of the tables', () => {
+  it('makes nobody wait longer than for one question, and the rest of the site does its work', async () => {
+    const other = new pg.Client(real.href)
+    await other.connect()
+    await other.query('BEGIN; LOCK TABLE timeline IN ACCESS EXCLUSIVE MODE')
+    try {
+      const all = await Promise.all(Array(12).fill(null).map(() => api('GET', '/timeline')))
+      for (const r of all) { expect(r.status).toBe(503); expect(r.seconds).toBeLessThan(6) }
+      const well = await api('GET', '/techniques')
+      expect(well.status).toBe(200)
+    } finally { await other.query('ROLLBACK'); await other.end() }
+    expect((await api('GET', '/timeline')).status).toBe(200)
+  }, 60_000)
 })
 
 describe('a database that takes nothing new', () => {

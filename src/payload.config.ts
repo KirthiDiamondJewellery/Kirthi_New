@@ -17,7 +17,7 @@ import { auditChange, auditDelete, auditGlobal } from './hooks/audit'
 import { revalidateGlobal, revalidateOnChange, revalidateOnDelete } from './hooks/revalidate'
 import { mailEnquiry } from './jobs/mailEnquiry'
 import { pathOf, PREFIX } from './lib/addresses'
-import { pool } from './lib/database'
+import { countTheQueue, pool } from './lib/database'
 import { forTheLog, guarded, sayWhatFailed } from './lib/failed'
 import { isLocalDatabase } from './lib/liveDatabase'
 import { forgotten } from './lib/ownerLink'
@@ -110,6 +110,7 @@ export default buildConfig({
   loggingLevels: { APIError: false },
   hooks: { afterError: [sayWhatFailed] },
   onInit: (payload) => {
+    countTheQueue(payload.db.pool)
     // Database hosts close idle connections. Unless somebody listens, that ends the whole server.
     payload.db.pool.on('error', (e: Error & { code?: string }) => payload.logger.warn({ code: e.code }, 'The database closed a connection that was not in use.'))
     // One way to tell who is signed in is enough: src/lib/signIn.ts.
