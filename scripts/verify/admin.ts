@@ -192,7 +192,9 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
     else {
       const address = '/brides/' + told.body.doc.slug, file = new URL(hero.body.doc.url, base).pathname
       const there = async () => [(await fetch(base + address)).status, (await fetch(base + file)).status].join(' ')
-      if (!(await until(async () => (await there()) === '200 200' && (await text('/brides')).includes(address), 20000, 700))) fail(`The story or its photograph is not on the site (${await there()})`)
+      // There is no page /brides until the house publishes one, so the two lists that name every page are asked.
+      const listed = async () => (await text('/sitemap.xml')).includes(address) && (await text('/llms.txt')).includes(address)
+      if (!(await until(async () => (await there()) === '200 200' && (await listed()), 20000, 700))) fail(`The story or its photograph is not on the site (${await there()})`)
       await page.setViewportSize({ width: 390, height: 844 })
       await page.goto(base + `/admin/collections/bridal-stories/${told.body.doc.id}`)
       await page.getByRole('button', { name: 'The client no longer agrees' }).click({ timeout: 20000 })
@@ -203,7 +205,7 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
       await card.getByRole('button', { name: 'Take it off the site' }).click()
       await page.getByText('This may no longer be shown').waitFor({ timeout: 30000 }).catch(() => fail('After a story was taken off the site, its screen does not say so'))
       if (shotsDir) { await card.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${shotsDir}/admin-consent-gone-phone.png` }) }
-      if (!(await until(async () => !/200/.test(await there()) && !(await text('/brides')).includes(address), 20000, 700))) fail(`The client took back their consent, and the story or its photograph is still there (${await there()})`)
+      if (!(await until(async () => !/200/.test(await there()) && !(await text('/sitemap.xml')).includes(address) && !(await text('/llms.txt')).includes(address), 20000, 700))) fail(`The client took back their consent, and the story or its photograph is still there (${await there()})`)
       await page.setViewportSize({ width: 1280, height: 900 })
     }
 

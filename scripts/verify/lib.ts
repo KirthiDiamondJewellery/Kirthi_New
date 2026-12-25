@@ -1,4 +1,7 @@
 import { spawn, spawnSync } from 'node:child_process'
+import { closeSync, mkdtempSync, openSync, readFileSync, rmSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { chromium } from '@playwright/test'
 
 export type Status = 'pass' | 'fail' | 'waiting' | 'skipped'
@@ -78,16 +81,18 @@ export function run(cmd: string, args: string[], env: Record<string, string> = {
 export const tail = (s: string, n = 25) => s.split('\n').slice(-n).join('\n')
 
 export async function startServer(port: number, env: Record<string, string>) {
-  const child = spawn('pnpm', ['exec', 'next', 'start', '-p', String(port)], { env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'], detached: true })
-  let log = ''
-  child.stdout.on('data', (d) => (log += d))
-  child.stderr.on('data', (d) => (log += d))
+  // What the server says goes into a file. Through a pipe it would hang on this program: once that is gone, every line it
+  // cannot write is an error of its own, and it does nothing but report those.
+  const file = path.join(mkdtempSync(path.join(os.tmpdir(), 'kirthi-server-')), 'log.txt'), out = openSync(file, 'a')
+  const child = spawn('pnpm', ['exec', 'next', 'start', '-p', String(port)], { env: { ...process.env, ...env }, stdio: ['ignore', out, out], detached: true })
+  closeSync(out)
+  const log = () => { try { return readFileSync(file, 'utf8') } catch { return '' } }
   for (let i = 0; i < 80; i++) {
     try { if ((await fetch(`http://localhost:${port}/robots.txt`)).ok) break } catch { /* not up yet */ }
     await new Promise((r) => setTimeout(r, 500))
-    if (i === 79) throw new Error('The server did not start:\n' + tail(log))
+    if (i === 79) throw new Error('The server did not start:\n' + tail(log()))
   }
-  return { log: () => log, stop: () => { try { process.kill(-child.pid!, 'SIGTERM') } catch { /* already gone */ } } }
+  return { log, stop: () => { try { process.kill(-child.pid!, 'SIGTERM') } catch { /* already gone */ } rmSync(path.dirname(file), { recursive: true, force: true }) } }
 }
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))

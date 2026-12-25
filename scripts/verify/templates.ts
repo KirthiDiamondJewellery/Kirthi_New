@@ -338,7 +338,8 @@ export async function templateChecks(base: string, admin: { email: string; passw
       ['/template-heritage', ['since 1975', 'the heritage', 'dealing in diamonds since 1975', 'three dates', 'nineteen seventy-five', 'the family enters the trade', 'solitaires', '2 weeks', 'how a piece is priced', 'start with a conversation'], []],
       ['/template-page-minimal', ['minimal page'], ['undefined']],
       ['/template-refers', ['page with hidden entries', 'visit', 'find us', 'chosen pieces', 'list piece 02'], ['chosen articles', 'articles\n']],
-      ['/shop/list-piece-1', ['list piece 01', 'available'], ['related pieces', 'collection']],
+      // Nothing else is entered for it, so the page does not open a section for the one word “available”; the list says it.
+      ['/shop/list-piece-1', ['list piece 01', 'enquire about this piece'], ['the details', 'related pieces', 'collection']],
       ['/contact', ['request a consultation', 'send request', 'the boutiques', 'kirthi, kochi', 'mon to sat, 10:00 to 19:00', 'whatsapp', 'directions', 'open the map', 'minimal boutique', 'mon, wed and fri, 10:00 to 19:00'], ['request has reached us', 'will reply']],
       ['/pages/template-policy', ['exchange policy', 'last reviewed', '15 november 2026', 'what can be exchanged', 'the first clause of the policy', 'the second clause'], []],
     ]
