@@ -117,6 +117,14 @@ describe('a link in a text', () => {
     await page('Text', 'text', { layout: [running(linked('one', { url: 'faq' }), linked('two', { url: 'instagram.com/Visitor' }), linked('three', { url: 'info@example.com' }), linked('four', { url: '/heritage#family' }), linked('five', { url: 'https://example.com/a?b=c#d', newTab: true }))] })
     expect(await drawn('text')).toEqual(['one > /faq', 'two > https://instagram.com/Visitor', 'three > mailto:info@example.com', 'four > /our-heritage#family', 'five > https://example.com/a?b=c#d'])
   })
+  it('is kept whole however it was typed, also when the screen sends the address of the page along with it', async () => {
+    const { id } = await page('Text by hand', 'text-by-hand', { _status: 'draft' })
+    // What the window for a link sends: first the beginning it offers, a moment later what was typed.
+    const typed = (url: string) => ask('PATCH', `/pages/${id}?autosave=true&draft=true&depth=0`, 'editor', { slug: 'text-by-hand', layout: [{ id: 'a', ...running({ ...linked('us', { url }), id: '6b2ecb35f1a1c19fafe74222' }) }], _status: 'draft' })
+    await typed('https://')
+    const { doc } = (await typed('www.instagram.com/visitor')).json
+    expect(doc.layout[0].body.root.children[0].children[0]).toMatchObject({ id: '6b2ecb35f1a1c19fafe74222', fields: { url: 'https://www.instagram.com/visitor' } })
+  })
   it('is plain words while its page is a draft, and is refused when it is no address or leads nowhere', async () => {
     const soon = await page('Soon', 'soon', { _status: 'draft' })
     await page('Text two', 'text-two', { layout: [running(text('Read '), linked('this', { url: '/soon' }))] })

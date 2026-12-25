@@ -128,6 +128,13 @@ export function doors(types = fs.readFileSync('src/payload-types.ts', 'utf8')) {
   return { lists: names('collections'), settings: names('globals') }
 }
 
+/** Whether a photograph lies behind the name on the card for messages. Its upper right holds no words: without a photograph it is one flat colour. */
+export async function photographed(card: Buffer) {
+  // The corner is cut out first and measured then: sharp measures a picture as it came, whatever else it is asked to do with it.
+  const corner = await sharp(card).extract({ left: 700, top: 40, width: 460, height: 340 }).removeAlpha().png().toBuffer()
+  return (await sharp(corner).stats()).channels.some((c) => c.stdev >= 1)
+}
+
 const sitemapPaths = async (base: string, site: string) =>
   [...(await (await fetch(base + '/sitemap.xml')).text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1].replace(site, '') || '/')
 
@@ -355,9 +362,8 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
   })
 
   await check('sharing-photo', 'The card that stands for the house in a message carries a real photograph', async ({ note, wait }) => {
-    // The upper right of the card holds no words. Without a photograph it is one flat colour.
-    const card = await fetch(base + '/share.png'), { channels } = await sharp(Buffer.from(await card.arrayBuffer())).extract({ left: 700, top: 40, width: 460, height: 340 }).removeAlpha().stats()
-    if (channels.every((c) => c.stdev < 1)) return wait('Until the owner uploads a photograph for it, the card shows the logo and the name on the ground of the house.')
+    const card = Buffer.from(await (await fetch(base + '/share.png')).arrayBuffer())
+    if (!(await photographed(card))) return wait('Until the owner uploads a photograph for it, the card shows the logo and the name on the ground of the house.')
     note('The card shows a photograph behind the name.')
   })
 

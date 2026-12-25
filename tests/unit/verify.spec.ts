@@ -2,18 +2,27 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
+import sharp from 'sharp'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import config from '@/payload.config'
 import { addressChecks } from '../../scripts/verify/addresses'
 import { apart, check, closeWithCheck, plan, results, type Result } from '../../scripts/verify/lib'
 import { MARKERS, ONLY_HERE } from '../../scripts/verify/onlyHere'
 import { writeReport } from '../../scripts/verify/report'
-import { doors, ofEachKind, secretNames, siteChecks } from '../../scripts/verify/site'
+import { doors, ofEachKind, photographed, secretNames, siteChecks } from '../../scripts/verify/site'
 
 /** The frame around the checks: that none is missing without a word, that one which hangs is really over, that the report says what it does not know. */
 const before = { ...plan }
 beforeEach(() => { results.splice(0); vi.spyOn(console, 'log').mockImplementation(() => {}) })
 afterEach(() => { Object.assign(plan, before); results.splice(0); vi.restoreAllMocks(); vi.unstubAllEnvs() })
+
+it('tells a card with a photograph from one that has only the logo and the name', async () => {
+  const logo = await sharp('public/logo.png').resize(143, 180, { fit: 'fill' }).png().toBuffer()
+  const card = (behind: { input: Buffer; left?: number; top?: number }[]) => sharp({ create: { width: 1200, height: 630, channels: 3, background: '#18222a' } }).composite([...behind, { input: logo, left: 72, top: 72 }]).png().toBuffer()
+  // A dark photograph with little in it, as pale as the card shows it.
+  const photo = await sharp({ create: { width: 1200, height: 630, channels: 3, background: '#000', noise: { type: 'gaussian', mean: 40, sigma: 6 } } }).png().toBuffer()
+  expect([await photographed(await card([])), await photographed(await card([{ input: photo, left: 0, top: 0 }]))]).toEqual([false, true])
+})
 
 describe('a run against a site that is online', () => {
   let server: http.Server, base: string

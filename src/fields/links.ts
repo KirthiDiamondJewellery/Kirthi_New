@@ -20,8 +20,8 @@ export const linkTo = (name: string, { label, required, description, condition }
 export const webLink = (name: string, { label, required, description }: Options = {}): Field =>
   ({ name, label, type: 'text', required, hooks: { beforeValidate: [tidy] }, validate: judge(true), admin: { description } })
 
-/** The same for a link in a running text. The editor's own rule would write a slash in an address it does not know as %2F. */
+/** The same for a link in a running text, which `editor` puts into one form. The editor's own rule would write a slash in an address it does not know as %2F. */
 export const linkInText = (field: Field): Field => {
   const own = field as TextField, ours = judge()
-  return { ...own, hooks: { beforeValidate: [tidy], beforeChange: [tidy] }, validate: ((value: never, options: { siblingData?: { linkType?: string } }) => options?.siblingData?.linkType === 'internal' || ours(value, options as never)) as never, admin: { ...own.admin, components: NOTE } } as Field
+  return { ...own, hooks: {}, validate: ((value: never, options: { siblingData?: { linkType?: string } }) => options?.siblingData?.linkType === 'internal' || ours(value, options as never)) as never, admin: { ...own.admin, components: NOTE } } as Field
 }

@@ -59,13 +59,17 @@ export function linksIn(value: unknown, path = ''): { path: string; link: string
   return [...(typeof own === 'string' && own.trim() ? [{ path: box ? at(box) : path, link: own }] : []), ...Object.entries(o).flatMap(([k, v]) => linksIn(v, at(k)))]
 }
 
-/** An entry whose links lead to where their pages are now. One that leads nowhere is taken out, and its words stay. */
-export function followLinks<T>(value: T, ways: Ways): T {
-  if (Array.isArray(value)) return value.map((v) => followLinks(v, ways)) as T
+/** The same text or entry, with every address in it as `turn` writes it. */
+function withLinks<T>(value: T, turn: (link: string) => string | null): T {
+  if (Array.isArray(value)) return value.map((v) => withLinks(v, turn)) as T
   if (!value || typeof value !== 'object' || value instanceof Date) return value
   const o = value as Doc, box = button(o)
-  const out: Doc = Object.fromEntries(Object.entries(o).map(([k, v]) => [k, followLinks(v, ways)]))
-  if (isLink(o)) out.fields = { ...(out.fields as Doc), url: leadsTo((o.fields as Doc).url as string, ways) }
-  if (box) out[box] = leadsTo(o[box] as string, ways)
+  const out: Doc = Object.fromEntries(Object.entries(o).map(([k, v]) => [k, withLinks(v, turn)]))
+  if (isLink(o)) out.fields = { ...(out.fields as Doc), url: turn((o.fields as Doc).url as string) }
+  if (box) out[box] = turn(o[box] as string)
   return out as T
 }
+/** An entry whose links lead to where their pages are now. One that leads nowhere is taken out, and its words stay. */
+export const followLinks = <T>(value: T, ways: Ways): T => withLinks(value, (link) => leadsTo(link, ways))
+/** A running text whose links are kept in one form, however they were typed. */
+export const tidyLinks = <T>(value: T): T => withLinks(value, (link) => tidyLink(link))
