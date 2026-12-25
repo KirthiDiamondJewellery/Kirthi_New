@@ -23,11 +23,11 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
     await page.fill('#enquire-form [name="message"]', 'A consultation about a ring.')
     await page.waitForTimeout(2300) // a person takes at least this long; faster is stored with a note
     await page.locator('#enquire-form button[type="submit"]').click()
-    await page.waitForURL(/[?&]sent=\d{13}\./)
-    if (!(await page.locator('#enquire-form[role="status"]').isVisible())) fail('The visitor was not told the request arrived')
-    // The enquiry sheet, closed in every page, holds the same words: what counts is whether the form itself has given way to them.
-    const thanked = (html: string) => /<div[^>]*id="enquire-form"[^>]*role="status"/.test(html)
-    if (!thanked(await text(new URL(page.url()).pathname + new URL(page.url()).search))) fail('The address a visitor is sent to after a request does not thank them when it is read without JavaScript')
+    await page.locator('#enquire-form .sent').waitFor({ timeout: 8000 }).catch(() => fail('The visitor was not told the request arrived'))
+    // Without JavaScript the browser is sent to an address that thanks. The words are in every form, hidden: what counts is whether they show.
+    const thanked = (html: string) => /<div class="sent empty"(?![^>]*\shidden)/.test(html)
+    const plain = await fetch(base + '/enquire', { method: 'POST', redirect: 'manual', body: new URLSearchParams({ name: 'Plain Visitor', phone: '+91 90000 00002', context: 'Enquiry: Three stone engagement ring in rose gold with sapphires' }) })
+    if (plain.status !== 303 || !thanked(await text((plain.headers.get('location') ?? '/contact').replace(base, '')))) fail('The address a visitor is sent to after a request does not thank them when it is read without JavaScript')
     if (thanked(await text('/contact?sent=1')) || thanked(await text(`/contact?sent=${Date.now()}.${'0'.repeat(32)}`))) fail('An address anybody can type thanks a visitor for a request that was never sent')
     const send = (data: Record<string, string>) => fetch(base + '/enquire', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(data) })
     if ((await send({ name: '', phone: 'abc' })).status !== 400) fail('A request without a name was not sent back')

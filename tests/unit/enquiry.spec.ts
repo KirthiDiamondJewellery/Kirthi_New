@@ -25,8 +25,8 @@ describe('validateEnquiry', () => {
   })
   it('sends a number back that nobody could call, and says what to do', () => {
     const says = (phone: string) => { const r = validateEnquiry({ ...good, phone }); return r.ok ? r.data.phone : r.errors.phone }
-    for (const phone of ['12345', 'call me', '98470-abc-990', '98470 8699', '+91 98470 869901', '484 2345678', '971 50 123 4567']) expect(says(phone), phone).toMatch(/^Please check the phone number\. .*start with 0.*start with \+ and the country code/)
-    for (const phone of ['98470 86990, 98470 86991', '+91 98470 86990 / +91 98470 86991', '0484 2345678 / 98470 86990']) expect(says(phone), phone).toBe('Please give one phone number only.')
+    for (const phone of ['12345', 'call me', '98470-abc-990', '9847o 86990', '98470 8699', '+91 98470 869901', '484 2345678', '971 50 123 4567']) expect(says(phone), phone).toMatch(/^Please check the phone number\. .*start with 0.*start with \+ and the country code/)
+    for (const phone of ['98470 86990, 98470 86991', '+91 98470 86990 +91 98470 86991', '0484 2345678 / 98470 86990', 'Mob. 98470 86990 / 91', '0484 2345678 ext. 5', '+971 50 123 4567 x5']) expect(says(phone), phone).toBe('Please give one phone number only, without an extension.')
   })
   it('checks an email only when one is given', () => {
     expect(validateEnquiry({ ...good, email: '' }).ok).toBe(true)
@@ -35,6 +35,10 @@ describe('validateEnquiry', () => {
   })
   it('limits length so nobody can store a book', () => {
     expect(validateEnquiry({ ...good, message: 'x'.repeat(4001) }).ok).toBe(false)
+    // A form without JavaScript sends two signs for the end of a line. The visitor made one.
+    expect(validateEnquiry({ ...good, message: 'x\r\n'.repeat(2000) }).ok).toBe(true)
+    const r = validateEnquiry({ ...good, message: 'x'.repeat(5059) })
+    expect(r.ok ? null : r.errors).toEqual({ message: 'Please keep the message to 4,000 characters. It has 5,059 now.' })
     expect(validateEnquiry({ ...good, name: 'x'.repeat(121) }).ok).toBe(false)
   })
   it('ignores fields it does not know', () => {

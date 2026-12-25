@@ -14,6 +14,7 @@ import path from 'node:path'
 import pg from 'pg'
 import { addressChecks } from './addresses'
 import { adminJourneys } from './admin'
+import { requestForm } from './ask'
 import { check, NEEDED, plan, results, run, startServer, tail } from './lib'
 import { plantedFaults } from './planted'
 import { outageCheck } from './outage'
@@ -153,6 +154,7 @@ async function main() {
     if (!remote) await templateChecks(base, admin)
     if (!remote) await storyChecks(base, admin)
     await addressChecks(base, remote ? undefined : admin, env)
+    if (!remote) await requestForm(base, admin)
     if (!remote) await adminJourneys(base, admin, 'verify-report/screens', store?.files)
     if (!remote) await outageCheck(base, dbName, sql, env)
 

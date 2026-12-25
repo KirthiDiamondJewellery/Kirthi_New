@@ -48,11 +48,12 @@ async function sentWith(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const wantsJson = (request.headers.get('accept') ?? '').includes('application/json')
   const raw = await sentWith(request)
-  // Asked about a piece, the page goes on showing which one.
+  // The page goes on showing which piece it is about, and which boutique was chosen.
   const pieceId = /^\d{1,9}$/.test(raw.piece ?? '') ? Number(raw.piece) : null
-  const about = pieceId ? `&piece=${pieceId}` : ''
+  const about = `${pieceId ? `&piece=${pieceId}` : ''}${/^[a-z0-9/-]{1,200}$/.test(raw.boutique ?? '') ? `&boutique=${raw.boutique}` : ''}`
+  // The address begins at the root and not with a name: behind some hosts the server knows itself only as "localhost".
   const reply = (status: number, body: Record<string, unknown>, query: string) =>
-    wantsJson ? NextResponse.json(body, { status }) : NextResponse.redirect(new URL(`/contact?${query}${about}#enquire-form`, request.nextUrl.origin), 303)
+    wantsJson ? NextResponse.json(body, { status }) : new NextResponse(null, { status: 303, headers: { location: `/contact?${query}${about}#enquire-form` } })
   const thanks = () => reply(200, { ok: true }, `sent=${signTime(secret())}`)
 
   const result = validateEnquiry(raw as EnquiryInput)

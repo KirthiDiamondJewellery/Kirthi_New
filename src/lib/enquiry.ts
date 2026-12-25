@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import type { Where } from 'payload'
-import { figures, fullNumber } from './contact'
+import { fullNumber, moreThanOne } from './contact'
 
 export type EnquiryInput = Partial<Record<'name' | 'phone' | 'email' | 'boutique' | 'message' | 'context' | 'page' | 'piece', string>>
 export type EnquiryData = { name: string; phone: string; phoneTyped?: string; email?: string; boutiqueChoice?: string; message?: string; context?: string; page?: string }
@@ -26,13 +26,13 @@ export function validateEnquiry(input: EnquiryInput): Result {
   else if (name.length > 120) errors.name = 'That name is too long.'
   const number = fullNumber(typed), phone = `+${number}`
   if (!typed) errors.phone = 'Please give a phone or WhatsApp number.'
-  else if (!number) errors.phone = figures(typed).length > 15 ? 'Please give one phone number only.' : CHECK_PHONE
+  else if (!number) errors.phone = moreThanOne(typed) ? 'Please give one phone number only, without an extension.' : CHECK_PHONE
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) errors.email = 'Please check the email address.'
-  if (message.length > 4000) errors.message = 'Please keep the message under 4,000 characters.'
+  if (message.length > 4000) errors.message = `Please keep the message to 4,000 characters. It has ${message.length.toLocaleString('en-GB')} now.`
   if (Object.keys(errors).length) return { ok: false, errors }
   // When more than blanks, dashes and brackets had to go, staff can see what was typed.
   const same = typed.replace(/[\s().\p{Pd}]/gu, '') === phone
-  return { ok: true, data: { name, phone, phoneTyped: same ? undefined : typed, email: email || undefined, boutiqueChoice: clean(input.boutique, 60) || undefined, message: message || undefined, context: clean(input.context, 160) || undefined, page: clean(input.page, 200) || undefined } }
+  return { ok: true, data: { name, phone, phoneTyped: same ? undefined : typed, email: email || undefined, boutiqueChoice: clean(input.boutique, 200) || undefined, message: message || undefined, context: clean(input.context, 160) || undefined, page: clean(input.page, 200) || undefined } }
 }
 
 /** A time stamp the form carries, signed so it cannot be invented. No cookie, no third party, no puzzle. */
@@ -58,7 +58,7 @@ export function doubtAbout(input: { website?: string; message?: string }, stamp:
   const at = verifyTime(secret, stamp)
   if (at === null) return { reason: 'The time stamp of the form is not one of ours.', robot: true }
   if (now - at > 7 * 86_400_000) return { reason: 'The form was opened more than a week ago.', robot: false }
-  if (now - at < 2000) return { reason: 'Sent within two seconds of opening the form.', robot: false }
+  if (now - at < 2000) return { reason: 'Sent within two seconds of getting its time stamp. A phone that fills in the form by itself can do that, and so can a weak connection.', robot: false }
   return null
 }
 

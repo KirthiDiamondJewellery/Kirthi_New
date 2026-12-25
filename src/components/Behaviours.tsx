@@ -3,6 +3,10 @@
 import { usePathname } from 'next/navigation'
 import { useEffect } from 'react'
 
+/** What a visitor has typed into the request form and not sent yet. The form in the sheet and the one on the contact page are the same request, and the words stay when the page changes. */
+let typed: Record<string, string> = {}
+const fill = () => document.querySelectorAll<HTMLFormElement>('.ask form').forEach((form) => { for (const name in typed) { const f = form.elements.namedItem(name) as HTMLInputElement | null; if (f) f.value = typed[name] } })
+
 /**
  * The site's interactions, kept small and free of libraries: the menu and the enquiry sheet, the swipe
  * gallery and its zoom viewer, the compare slider and the scroll thread.
@@ -33,8 +37,27 @@ export function Behaviours() {
       setTimeout(() => d.dataset.closing !== undefined && done(), 400)
     }
 
-    // The signed time a form carries. Asked for when the sheet opens, and once more on sending if it never came.
-    const stamp = (form: HTMLFormElement) => fetch('/enquire/stamp', { signal: AbortSignal.timeout(4000) }).then((r) => (r.ok ? r.text() : '')).then((s) => { if (s) (form.elements.namedItem('t') as HTMLInputElement).value = s }).catch(() => {})
+    /** Gives up after a while. Made by hand, because on phones that do not know AbortSignal.timeout the button would be dead. */
+    const within = (ms: number) => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal }
+
+    // The signed time a form carries. A weak line may lose it, so it is asked for until it comes, as long as the sheet is open. Never on sending: it would say that the form was opened only then.
+    let again: ReturnType<typeof setTimeout> | undefined
+    const stamp = async (form: HTMLFormElement) => {
+      clearTimeout(again)
+      const t = form.elements.namedItem('t') as HTMLInputElement
+      if (t.value || !form.closest('dialog')?.open) return
+      t.value = await fetch('/enquire/stamp', { signal: within(4000) }).then((r) => (r.ok ? r.text() : '')).catch(() => '')
+      again = setTimeout(stamp, 5000, form)
+    }
+
+    /** Marks a field with the sentence about it, or takes both away. */
+    const mark = (field: Element, says = '') => {
+      const line = field.closest('label')?.querySelector('.wrong')
+      if (line) line.textContent = says
+      if (says) field.setAttribute('aria-invalid', 'true'); else field.removeAttribute('aria-invalid')
+    }
+    /** The thanks take the place of the form, or the form comes back. */
+    const thank = (ask: HTMLElement, sent: boolean) => { $('form', ask)!.hidden = sent; $('.sent', ask)!.hidden = !sent }
 
     const onClick = (e: MouseEvent) => {
       const t = e.target as HTMLElement
@@ -46,20 +69,21 @@ export function Behaviours() {
         if (d.open) return
         // From the menu to the sheet: the menu makes room, and the keyboard finds its way back to the Menu button afterwards.
         opener.closest('dialog')?.close()
-        const context = opener.dataset.context === 'piece' ? `Enquiry: ${$('[data-piece-name]')?.dataset.pieceName ?? 'a piece'}` : opener.dataset.context
-        const form = $<HTMLFormElement>('form', d)
-        if (form && d.classList.contains('sheet')) {
-          delete d.dataset.sent
-          ;(form.elements.namedItem('context') as HTMLInputElement).value = context ?? ''
-          ;(form.elements.namedItem('page') as HTMLInputElement).value = location.pathname
-          ;(form.elements.namedItem('piece') as HTMLInputElement).value = opener.dataset.context === 'piece' ? ($('[data-piece-id]')?.dataset.pieceId ?? '') : ''
-          const out = $('[data-context-out]', d)
-          if (out) out.textContent = context ?? ''
-          const ask = opener.dataset.context === 'piece' ? $('[data-ask]')?.dataset.ask : ''
-          d.querySelectorAll<HTMLAnchorElement>('a[data-chat]').forEach((a) => { a.search = ask ? `?text=${encodeURIComponent(ask)}` : '' })
-          void stamp(form)
-        }
-        return show(d)
+        show(d)
+        const form = $<HTMLFormElement>('.ask form', d)
+        if (!form) return
+        const piece = opener.dataset.context === 'piece', context = piece ? `Enquiry: ${$('[data-piece-name]')?.dataset.pieceName ?? 'a piece'}` : opener.dataset.context
+        const set = (name: string, value = '') => { (form.elements.namedItem(name) as HTMLInputElement).value = value }
+        set('context', context); set('page', location.pathname); set('piece', piece ? $('[data-piece-id]')?.dataset.pieceId : '')
+        const out = $('[data-context-out]', d)
+        if (out) out.textContent = context ?? ''
+        // On the page of a boutique the request is for that boutique, unless the visitor has chosen for themselves.
+        const shop = form.elements.namedItem('boutique') as HTMLSelectElement | null
+        if (shop) { shop.value = $('main [data-boutique]')?.dataset.boutique ?? ''; if (shop.selectedIndex < 0) shop.value = '' }
+        fill()
+        const words = piece ? $('[data-ask]')?.dataset.ask : ''
+        d.querySelectorAll<HTMLAnchorElement>('a[data-chat]').forEach((a) => { a.search = words ? `?text=${encodeURIComponent(words)}` : '' })
+        return void stamp(form)
       }
       const closer = t.closest('[data-close]')
       if (closer) return close(closer.closest('dialog'))
@@ -78,27 +102,53 @@ export function Behaviours() {
     }
     const onCancel = (e: Event) => { if (e.target instanceof HTMLDialogElement) { e.preventDefault(); close(e.target) } }
 
-    // The enquiry sheet sends without leaving the page, and says plainly what happened.
+    // A request goes out without leaving the page. What was typed stays until it has arrived, and what is wrong is said where it is.
     const onSubmit = async (e: SubmitEvent) => {
-      const form = (e.target as HTMLElement).closest<HTMLFormElement>('dialog.sheet form')
-      if (!form) return
+      const form = e.target as HTMLFormElement, ask = form.closest<HTMLElement>('.ask')
+      if (!ask) return
       e.preventDefault()
-      const d = form.closest('dialog') as HTMLDialogElement
-      const button = $<HTMLButtonElement>('button[type="submit"]', form)!
-      const errors = $('[data-errors]', d)!
-      button.disabled = true
-      errors.textContent = ''
+      const button = $('[type="submit"]', form)!, note = $('[data-errors]', form)!, status = $('[role="status"]', form)!, label = button.textContent
+      if (button.hasAttribute('aria-disabled')) return
+      const fields = [...form.elements] as HTMLInputElement[]
+      // Not "disabled", which would take the keyboard away from the button.
+      button.setAttribute('aria-disabled', 'true')
+      button.textContent = status.textContent = 'Sending'
+      note.textContent = ''
+      $('.errors', form)?.setAttribute('hidden', '')
       try {
-        if (!(form.elements.namedItem('t') as HTMLInputElement).value) await stamp(form)
-        const r = await fetch('/enquire', { method: 'POST', headers: { accept: 'application/json', 'content-type': 'application/json' }, body: JSON.stringify(Object.fromEntries(new FormData(form))) })
-        const j = (await r.json()) as { ok: boolean; errors?: Record<string, string> }
-        if (j.ok) { d.dataset.sent = ''; form.reset(); $('.sent', d)?.focus() } else errors.textContent = Object.values(j.errors ?? { form: 'Please check the form.' }).join(' ')
-        const wrong = [...form.elements].filter((f) => { const bad = Boolean(j.errors?.[(f as HTMLInputElement).name]); f.toggleAttribute('aria-invalid', bad); if (bad) f.setAttribute('aria-invalid', 'true'); return bad })
-        ;(wrong[0] as HTMLElement | undefined)?.focus()
+        const r = await fetch('/enquire', { method: 'POST', headers: { accept: 'application/json', 'content-type': 'application/json' }, body: JSON.stringify(Object.fromEntries(new FormData(form))), signal: within(20_000) })
+        const { ok, errors } = (await r.json()) as { ok?: boolean; errors?: Record<string, string> }
+        if (!ok && !errors) throw new Error('This is not an answer of the site.')
+        fields.forEach((f) => mark(f, errors?.[f.name]))
+        if (ok) {
+          thank(ask, true)
+          typed = {}
+          document.querySelectorAll<HTMLFormElement>('.ask form').forEach((f) => f.reset())
+          // The next request gets a time stamp of its own.
+          ;(form.elements.namedItem('t') as HTMLInputElement).value = ''
+          $('.sent', ask)!.focus()
+        } else {
+          note.textContent = Object.entries(errors!).filter(([name]) => !form.elements.namedItem(name)).map(([, says]) => says).join(' ')
+          fields.find((f) => errors![f.name])?.focus()
+        }
       } catch {
-        errors.textContent = 'This could not be sent. Please check your connection, or call the boutique.'
+        note.textContent = 'This could not be sent. Please check your connection, or call the boutique.'
       }
-      button.disabled = false
+      button.removeAttribute('aria-disabled')
+      button.textContent = label
+      status.textContent = ''
+      // It stands under the button, where the bar would cover it on a small phone.
+      if (note.textContent) note.scrollIntoView({ block: 'nearest' })
+    }
+
+    // What was said about a request has been read when its sheet closes. An answer that comes only afterwards waits for the next opening.
+    const onClose = (e: Event) => {
+      const ask = $('.ask', e.target as HTMLElement)
+      if (!ask) return
+      thank(ask, false)
+      $('[data-errors]', ask)!.textContent = ''
+      ask.querySelectorAll('[aria-invalid]').forEach((f) => mark(f))
+      fill()
     }
 
     // Viewer: pinch, double-tap or scroll to come nearer, always to the point that was touched; drag to move. The keyboard can do the same.
@@ -161,7 +211,15 @@ export function Behaviours() {
     const up = (e: PointerEvent) => { if (!dragging) return; dragging = false; delete sheet!.dataset.dragging; if (e.clientY - startY > panel!.offsetHeight * 0.35 || v > 0.6) close(sheet); else panel!.style.transform = '' }
     grip?.addEventListener('pointerdown', down); grip?.addEventListener('pointermove', move); grip?.addEventListener('pointerup', up); grip?.addEventListener('pointercancel', up)
 
-    const onInput = (e: Event) => { const r = e.target as HTMLInputElement; const c = r.closest<HTMLElement>('.compare'); if (c) c.style.setProperty('--split', r.value + '%') }
+    const onInput = (e: Event) => {
+      const r = e.target as HTMLInputElement; const c = r.closest<HTMLElement>('.compare'); if (c) c.style.setProperty('--split', r.value + '%')
+      if (!r.closest('.ask')) return
+      typed[r.name] = r.value
+      mark(r)
+      // The line above the form points to what is marked, so it goes with the last mark. What it says about the whole request stays.
+      const above = $('.errors[data-marked]', r.form!)
+      if (above && !$('[aria-invalid]', r.form!)) above.hidden = true
+    }
 
     let ticking = false
     const onScroll = () => {
@@ -195,11 +253,11 @@ export function Behaviours() {
       if (count) count.textContent = String(Math.round(track.scrollLeft / track.clientWidth) + 1)
     }
 
-    document.addEventListener('click', onClick); document.addEventListener('keydown', onKey); document.addEventListener('cancel', onCancel, true)
+    document.addEventListener('click', onClick); document.addEventListener('keydown', onKey); document.addEventListener('cancel', onCancel, true); document.addEventListener('close', onClose, true)
     document.addEventListener('submit', onSubmit); document.addEventListener('input', onInput); document.addEventListener('scroll', onTrack, { capture: true, passive: true })
     addEventListener('scroll', onScroll, { passive: true }); addEventListener('resize', onScroll)
     return () => {
-      document.removeEventListener('click', onClick); document.removeEventListener('keydown', onKey); document.removeEventListener('cancel', onCancel, true)
+      document.removeEventListener('click', onClick); document.removeEventListener('keydown', onKey); document.removeEventListener('cancel', onCancel, true); document.removeEventListener('close', onClose, true)
       document.removeEventListener('submit', onSubmit); document.removeEventListener('input', onInput); document.removeEventListener('scroll', onTrack, true)
       removeEventListener('scroll', onScroll); removeEventListener('resize', onScroll)
     }
@@ -214,6 +272,11 @@ export function Behaviours() {
       if (here) a.setAttribute('aria-current', here); else a.removeAttribute('aria-current')
     })
     document.querySelectorAll<HTMLElement>('[data-deck] > *').forEach((c, i) => c.style.setProperty('--d', String(i)))
+    // Words that were typed before this script was there, or that the browser has brought back, count as well.
+    document.querySelectorAll<HTMLInputElement>('main .ask label :is(input, textarea)').forEach((f) => { if (f.value) typed[f.name] ??= f.value })
+    fill()
+    // A tap on Menu before this script was there has only changed the address. It is answered now.
+    if (location.hash === '#site-menu') { history.replaceState(null, '', location.pathname + location.search); document.querySelector<HTMLElement>('header [data-open="menu"]')?.click() }
     dispatchEvent(new Event('scroll'))
   }, [path])
 

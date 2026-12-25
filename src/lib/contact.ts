@@ -5,7 +5,12 @@ import { andList } from './text'
 /** Figures as 0 to 9, whatever the keyboard wrote, and none of the invisible marks that a contacts app copies along with a number. */
 const plain = (typed: unknown) => String(typed ?? '').normalize('NFKC').replace(/\p{Cf}/gu, '')
   .replace(/[\u0660-\u0669\u06f0-\u06f9\u0966-\u096f\u0d66-\u0d6f]/g, (c) => String((c.charCodeAt(0) - (c > '\u0900' ? 6 : 0)) & 15))
-export const figures = (typed: unknown) => plain(typed).replace(/\D/g, '')
+const figures = (typed: unknown) => plain(typed).replace(/\D/g, '')
+
+/** Without the words around it, such as "Mob." or "(WhatsApp)". */
+const alone = (typed: unknown) => plain(typed).replace(/^[^\d+]+|\D+$/g, '')
+/** As far as one number goes. A word, a comma or a stroke between the figures means an extension or a second number. */
+const first = (n: string) => n.match(/^\+?[\d\s().[\]\p{Pd}\u2212]*/u)![0]
 
 /**
  * A number as it is dialled from anywhere: the country code first, figures only. Without a country code it is an Indian
@@ -13,9 +18,8 @@ export const figures = (typed: unknown) => plain(typed).replace(/\D/g, '')
  * or when it is not one number.
  */
 export function fullNumber(typed?: string | null): string | null {
-  // Words around the number go, such as "Mob." or "(WhatsApp)". Between its figures they mean an extension or a second number.
-  const n = plain(typed).replace(/^[^\d+]+|\D+$/g, ''), all = figures(n)
-  if (/[^\d\s().[\]\p{Pd}\u2212]/u.test(n.slice(1))) return null
+  const n = alone(typed), all = figures(n)
+  if (first(n) !== n) return null
   // The zero in "+971 (0)50" is dialled only inside the country.
   const full = /^(\+|00)/.test(n) ? figures(n.replace(/\(\s*0\s*\)/, '')).replace(/^0+/, '')
     : /^0?91\d{10,11}$/.test(all) ? all.replace(/^0/, '')
@@ -24,6 +28,8 @@ export function fullNumber(typed?: string | null): string | null {
   const bare = full.replace(/^(91|971|966|44)0+/, '$1')
   return (bare.startsWith('91') ? /^91[1-9]\d{9}$/ : /^[1-9]\d{7,14}$/).test(bare) ? bare : null
 }
+/** Whether that is why a number was not taken: two of them, or one with an extension. */
+export const moreThanOne = (typed: string) => figures(typed).length > 15 || Boolean(fullNumber(first(alone(typed))))
 
 /** For a field that holds a WhatsApp number: true, or what to write instead. */
 export const numberProblem = (v: unknown): true | string => (!v || fullNumber(String(v)) ? true : 'Write one number with its country code, for example +91 98765 43210.')

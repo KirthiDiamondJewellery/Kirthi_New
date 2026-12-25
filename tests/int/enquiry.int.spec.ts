@@ -36,11 +36,14 @@ describe('the form without JavaScript', () => {
     const form = new FormData()
     for (const [k, v] of Object.entries(fields)) form.append(k, v)
     const r = await POST(new NextRequest('http://localhost/enquire', { method: 'POST', headers: { 'x-forwarded-for': `10.1.0.${++line}` }, body: form }))
-    return { status: r.status, to: new URL(r.headers.get('location')!, 'http://localhost') }
+    const address = r.headers.get('location')!
+    return { status: r.status, address, to: new URL(address, 'http://localhost') }
   }
   it('answers on the contact page, whichever page the form says it came from', async () => {
     const r = await post({ ...person, page: '/shop/a-ring', t: minutes(1), piece: '7' })
     expect(r).toMatchObject({ status: 303, to: { pathname: '/contact', hash: '#enquire-form' } })
+    // Whatever name the server knows itself by, behind a host that is often only "localhost": the visitor stays where they are.
+    expect(r.address).toMatch(/^\/contact\?/)
     expect(r.to.searchParams.get('piece')).toBe('7')
     // The thanks hold for an hour and only when this site gave them, so a link passed on thanks nobody.
     expect(Date.now() - verifyTime(secret, r.to.searchParams.get('sent'))!).toBeLessThan(5000)
@@ -52,6 +55,21 @@ describe('the form without JavaScript', () => {
     expect(r.to.searchParams.has('sent')).toBe(false)
     expect(await stored()).toHaveLength(0)
   })
+  it('keeps the boutique that was chosen, and nothing that a person typed', async () => {
+    const kept = async (boutique: string) => (await post({ ...person, phone: 'x', boutique, t: minutes(1) })).to.search
+    expect(await kept('kochi')).toBe('?error=phone&boutique=kochi')
+    expect(await kept('stores/kochi')).toBe('?error=phone&boutique=stores/kochi')
+    for (const odd of ['Anita, 90000 00001', 'kochi&sent=1', 'a'.repeat(201), '../kochi?x', '']) expect(await kept(odd), odd).toBe('?error=phone')
+  })
+})
+
+it('a request goes to the boutique that was chosen, however long its address on the site is', async () => {
+  const slug = `the-boutique-on-the-by-pass-road-${'near-the-old-market-'.repeat(3)}kochi`
+  const far = await payload.create({ collection: 'boutiques', data: { name: 'Far away', slug, phone: '+91 98470 86003', streetAddress: 'Test', locality: 'Kochi', hours: [{ days: ['Monday'], opens: '10:00', closes: '19:00' }], _status: 'published' } as never })
+  await send({ ...person, boutique: slug, t: minutes(1) })
+  const [doc] = await stored()
+  await payload.delete({ collection: 'boutiques', id: far.id })
+  expect(doc).toMatchObject({ boutiqueChoice: slug, boutique: far.id })
 })
 
 describe('whatever a stranger sends instead of the form', () => {
