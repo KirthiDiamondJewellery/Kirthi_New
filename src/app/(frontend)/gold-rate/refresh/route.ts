@@ -6,5 +6,7 @@ export const dynamic = 'force-dynamic'
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET
   if (!secret || request.headers.get('authorization') !== `Bearer ${secret}`) return new Response('Not allowed.', { status: 401 })
-  return Response.json(await refreshGoldRate(await cms()), { headers: { 'x-robots-tag': 'noindex' } })
+  const result = await refreshGoldRate(await cms())
+  // A failed reading is an error in the host's list of calls too, not a success with a sad text.
+  return Response.json(result, { status: result.outcome === 'failed' ? 503 : 200, headers: { 'x-robots-tag': 'noindex' } })
 }

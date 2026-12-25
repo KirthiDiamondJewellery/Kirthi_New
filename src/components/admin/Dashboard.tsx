@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import type { Payload } from 'payload'
+import { warningAbout } from '@/lib/goldRate'
 
 const when = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
 const DRAFTABLE = [['pieces', 'Piece', 'name'], ['journal', 'Article', 'title'], ['bridal-stories', 'Bridal story', 'title'], ['case-studies', 'Commission', 'title'], ['pages', 'Page', 'title'], ['boutiques', 'Boutique', 'name'], ['policies', 'Policy', 'title'], ['faqs', 'Question', 'question']] as const
@@ -20,6 +21,8 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
     (await payload.find({ collection: slug, where: { _status: { equals: 'draft' } }, sort: '-updatedAt', limit: 5, depth: 0, draft: true })).docs.map((d) => ({ slug, label, id: d.id, title: String((d as unknown as Record<string, unknown>)[title] ?? 'Untitled'), updatedAt: d.updatedAt })),
   ))).flat().sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
 
+  const warning = warningAbout(rate)
+
   return (
     <div className="kd">
       <h2>{user?.name ? `Good day, ${user.name}.` : 'Good day.'}</h2>
@@ -27,8 +30,7 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
         <section className="kd-card">
           <h3>Gold rate <b>{rate.rate22 ? `Rs ${rate.rate22.toLocaleString('en-IN')}` : 'Not set'}</b></h3>
           {rate.rate22 ? <p>22kt per gram{rate.rateDate ? `, for ${when(rate.rateDate)}` : ''}. 18kt: Rs {(rate.rate18 ?? 0).toLocaleString('en-IN')}.</p> : <p>No rate yet, so no piece shows a worked-out price.</p>}
-          {rate.heldRate22 ? <p><strong>A reading of Rs {rate.heldRate22.toLocaleString('en-IN')} is waiting for you.</strong> {rate.heldReason} Prices are holding at the rate above.</p> : null}
-          {rate.problem ? <p><strong>The rate could not be read.</strong> {rate.problem} Prices are holding.</p> : null}
+          {warning ? <p><strong>{warning.title}.</strong> {warning.text}</p> : rate.problem ? <p>The last reading did not work: {rate.problem} It is tried again every hour until the evening.</p> : null}
           <Link className="kd-more" href="/admin/globals/gold-rate">Open the gold rate</Link>
         </section>
         {enquiries ? <section className="kd-card">

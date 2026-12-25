@@ -6,6 +6,7 @@ import { Blocks, PieceTile } from '@/components/Blocks'
 import { JsonLd } from '@/components/JsonLd'
 import { asMedia, Media } from '@/components/Media'
 import { bySlug, facts, goldRate, siteInfo } from '@/lib/cms'
+import { ratesToday } from '@/lib/goldRate'
 import { inr, priceOf } from '@/lib/pricing'
 import { pageMeta } from '@/lib/meta'
 import { breadcrumbList, product } from '@/lib/structuredData'
@@ -45,11 +46,13 @@ export default async function PiecePage({ params }: Props) {
   const stories = (piece.bridalStories ?? []).filter((s): s is Exclude<typeof s, number> => typeof s === 'object' && (s as any)._status !== 'draft')
   const weight = [piece.grossWeight ? `${piece.grossWeight} g gross` : null, piece.netWeight ? `${piece.netWeight} g net` : null].filter(Boolean).join(', ')
   const availability = piece.availability === 'made-to-order' ? 'Made to order' : piece.availability === 'sold' ? 'Sold' : 'Available'
-  // The price: a fixed one if the house set it, otherwise worked out from today's gold rate and what the piece holds.
-  const worked = priceOf(piece, rate.rate22 ? { rate22: rate.rate22, rate18: rate.rate18 ?? 0, rate24: rate.rate24 ?? 0 } : null, f.gstPercent ?? 3)
+  // The price: a fixed one if the house set it, otherwise worked out from the gold rate and what the piece holds.
+  // A rate that has not been renewed for days makes no price: the piece then says that its price is given on request.
+  const worked = priceOf(piece, ratesToday(rate), f.gstPercent ?? 3)
   const fixed = piece.price != null && piece.price > 0 ? piece.price : null
   const total = fixed ?? worked?.total ?? null
   const showPrice = total !== null && piece.availability !== 'sold'
+  const onRequest = !showPrice && piece.availability !== 'sold' && (piece.goldWeight ?? 0) > 0
   const buyable = showPrice && piece.sellingMode !== 'enquire'
   const rateDay = rate.rateDate ? new Date(rate.rateDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : null
   const cells: [string, string | null | undefined, boolean?][] = [
@@ -91,7 +94,7 @@ export default async function PiecePage({ params }: Props) {
               {!fixed && rateDay ? <p className="note">Price for {rateDay}, at that day&rsquo;s gold rate. It changes as the rate changes.</p> : null}
               {(total ?? 0) > (f.idThreshold ?? 200000) ? <p className="note">For a purchase of this value, your PAN or another ID is taken at the time of purchase.</p> : null}
             </div>
-          ) : null}
+          ) : onRequest ? <p className="price" style={{ marginTop: 18 }}>Price on request</p> : null}
           <p className="actions" style={{ marginTop: 18 }}>
             <a className="btn primary" href="/contact" data-open="enquire" data-context="piece">{piece.availability === 'sold' ? 'Ask for one like it' : buyable ? 'Buy or enquire' : 'Enquire about this piece'}</a>
           </p>

@@ -2,9 +2,10 @@ import type { Field, GlobalConfig } from 'payload'
 import { anyone, isEditorOrOwner, isOwner, isStaff } from '@/access'
 import { layout } from '@/blocks'
 import { media, seoTab } from '@/fields'
+import { guardRate } from '@/hooks/goldRate'
 import { globalPublishRules } from '@/hooks/publishRules'
 import { DEFAULT_BANNED } from '@/lib/bannedVocabulary'
-import { ratesFrom22 } from '@/lib/goldRate'
+import { far, KEEP_DAYS, ratesFrom22 } from '@/lib/goldRate'
 
 const row = (...fields: Field[]): Field => ({ type: 'row', fields })
 const link = (extra: Field[] = []): Field[] => [row({ name: 'label', type: 'text', required: true }, { name: 'link', type: 'text', required: true }), ...extra]
@@ -104,34 +105,31 @@ export const Verification: GlobalConfig = {
   ],
 }
 
+const hidden = { admin: { hidden: true } }
+
 /**
  * The day's gold rate. Read from the source each hour of the working day and applied by itself, unless it
  * cannot be read or has moved more than 3% in one step: then prices hold and the owner is asked to confirm.
+ * A rate that is not renewed stops making prices after a few days.
  */
 export const GoldRate: GlobalConfig = {
   slug: 'gold-rate', label: 'Gold rate', admin: { group: 'The Boutique', description: 'Every piece is priced from this rate. It is read from keralagold.com during the day. If a reading looks wrong, prices hold at the last good rate until you confirm.' },
-  access: { read: anyone, update: isEditorOrOwner },
+  access: { read: isStaff, update: isEditorOrOwner },
   fields: [
-    row({ name: 'rate22', label: '22kt, per gram (Rs)', type: 'number', min: 0 }, { name: 'rate18', label: '18kt, per gram (Rs)', type: 'number', min: 0, admin: { description: 'Worked out from the 22kt rate by purity (750 parts in 1000 against 916). Type a figure to use your own.' } }, { name: 'rate24', label: '24kt, per gram (Rs)', type: 'number', min: 0 }),
+    row({ name: 'rate22', label: '22kt, per gram (Rs)', type: 'number', min: 0 }, { name: 'rate18', label: '18kt, per gram (Rs)', type: 'number', min: 0, admin: { description: 'Worked out from the 22kt rate by purity (750 parts in 1000 against 916). To type your own, tick “Use my own 18kt figure”.' } }, { name: 'rate24', label: '24kt, per gram (Rs)', type: 'number', min: 0, admin: { readOnly: true } }),
+    { name: 'sure', label: 'This rate is right', type: 'checkbox', admin: { description: 'Asked for when a figure is more than 3% away from what was expected, because every piece is repriced at once.', condition: (d) => Boolean((d?.seen22 && d?.rate22 && far(d.seen22, d.rate22)) || (d?.own18 && d?.rate18 && d?.rate22 && far(ratesFrom22(d.rate22).rate18, d.rate18))) } },
     row({ name: 'rateDate', label: 'Rate for', type: 'date' }, { name: 'session', type: 'text', admin: { readOnly: true } }, { name: 'readAt', label: 'Last read', type: 'date', admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } } }),
-    { name: 'automatic', label: 'Read the rate automatically', type: 'checkbox', defaultValue: true, admin: { description: 'Turn off to enter the rate by hand.' } },
+    { name: 'automatic', label: 'Read the rate automatically', type: 'checkbox', defaultValue: true, admin: { description: 'Turn off to enter the rate by hand, every day.' } },
     { name: 'own18', label: 'Use my own 18kt figure', type: 'checkbox', admin: { description: 'When ticked, the 18kt rate above is kept as typed and not worked out again.' } },
+    row({ name: 'keepDays', label: 'Days a rate may be used', type: 'number', min: 0, max: 30, defaultValue: KEEP_DAYS, admin: { description: 'If no newer rate is read or typed for longer than this, pieces priced by the gold rate show “Price on request”.' } },
+      { name: 'warnTo', label: 'Send warnings to', type: 'email', admin: { description: 'When a reading waits for your yes, when a day passes without one, and when prices are no longer shown. Empty: the address in the site settings.' } }),
     { type: 'collapsible', label: 'A reading waiting for you', admin: { description: 'Shown when a reading was held back. Tick "Use this rate" and save to apply it, or leave it and enter the right rate above.', condition: (d) => Boolean(d?.heldRate22) }, fields: [
-      row({ name: 'heldRate22', label: 'Held 22kt rate (Rs)', type: 'number', admin: { readOnly: true } }, { name: 'heldReason', type: 'text', admin: { readOnly: true } }),
+      row({ name: 'heldRate22', label: 'Held 22kt rate (Rs)', type: 'number', admin: { readOnly: true } }, { name: 'heldDate', label: 'Read for', type: 'date', admin: { readOnly: true } }, { name: 'heldReason', type: 'text', admin: { readOnly: true } }),
       { name: 'applyHeld', label: 'Use this rate', type: 'checkbox' },
     ] },
     { name: 'problem', label: 'Last problem reading the rate', type: 'text', admin: { readOnly: true } },
+    // The time of day of a held reading, the rate as it stood when this page was opened, and the last thing the house was told.
+    { name: 'heldSession', type: 'text', ...hidden }, { name: 'seen22', type: 'number', ...hidden }, { name: 'warned', type: 'text', ...hidden },
   ],
-  hooks: {
-    beforeChange: [
-      ({ data }) => {
-        // Confirming a held reading, or typing a 22kt rate, brings the other purities with it.
-        if (data.applyHeld && data.heldRate22) { data.rate22 = data.heldRate22; data.rateDate = new Date().toISOString(); data.heldRate22 = null; data.heldReason = null }
-        data.applyHeld = false
-        if (data.rate22) { const r = ratesFrom22(data.rate22); data.rate24 = r.rate24; if (!data.own18 || !data.rate18) data.rate18 = r.rate18 }
-        return data
-      },
-    ],
-  },
+  hooks: { beforeChange: [guardRate] },
 }
-

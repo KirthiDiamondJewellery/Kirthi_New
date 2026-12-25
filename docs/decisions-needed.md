@@ -2,7 +2,7 @@
 
 > **Answered on 2026-12-02** (see `docs/decisions.md`): A1 to A6, A8 to A10, A12, A14 to A16, B1, B2, B3 (city name), B4, B5, B11. A6 changed: the owner wants a live gold rate that sets prices, which is now built.
 >
-> **Still open:** A7 (`/about`), A11 (mail service details), A13 (two-step sign-in), A17 (how speed is judged), A18 (the 18kt gold rate), B3 (official boutique names), B6 to B10, B12, B13, and everything in section C.
+> **Still open:** A7 (`/about`), A11 (mail service details), A13 (two-step sign-in), A17 (how speed is judged), A18 (the 18kt gold rate), A19 (how long an old gold rate counts), B3 (official boutique names), B6 to B10, B12, B13, and everything in section C.
 
 Written 2026-12-02. Each has a recommendation and the reason for it. Answers are recorded in `docs/decisions.md` as they are given.
 
@@ -28,6 +28,7 @@ Written 2026-12-02. Each has a recommendation and the reason for it. Answers are
 | A16 | Make the GitHub repository private | Yes, now | It is public. The security notes about the live site are being kept out of it for that reason. |
 | A17 | How page speed is judged | Measure with throttling really applied, report Lighthouse's own estimate beside it, and settle it on your phone against the hosted site | The two methods disagree on pages with a large photograph (about 1.7 s measured against about 3 s estimated on this machine). |
 | A18 | Where the 18kt gold rate comes from | Take the merchants' association's own 18kt figure (akgsma.com) and keep keralagold.com for 22kt, each checking the other | On 25 December 2026 the association gives ₹9,545 a gram for 18kt. Worked out by purity from the same 22kt rate, as the site does now, it is ₹9,550. The difference is small, but customers compare, and your boutiques may quote the association's figure. |
+| A19 | How many days an old gold rate may go on making prices when no newer one is read | Three days, then "Price on request" until a new rate is read or typed | A price worked out from an old rate can cost the house money, and more so once pieces are bought online. The number can be changed in the admin, under Gold rate. |
 
 ## B. Facts only you can give
 

@@ -8,6 +8,11 @@ const inIndia = (now: Date) => new Date(now.getTime() + 5.5 * 3600_000)
 export const indiaDate = (now: Date) => inIndia(now).toISOString().slice(0, 10)
 export const indiaHour = (now: Date) => inIndia(now).getUTCHours()
 
+/** No gram of 22-carat gold costs less or more than this: outside it a page was misread, or a finger slipped. */
+export const plausible = (rate: number) => rate >= 2000 && rate <= 100000
+/** A move of more than 3% in one step is not used until a person has said that it is right. */
+export const far = (last: number, next: number) => Math.abs(next - last) / last > 0.03
+
 export type Reading = { rate22: number; date: string; session: string | null }
 
 /**
@@ -21,7 +26,7 @@ export function readingsIn(html: string): Reading[] {
   return [...text.matchAll(row)].flatMap(([, day, month, year, session, price]) => {
     const rate22 = Number(price.replace(/,/g, ''))
     const m = MONTHS.indexOf(month) + 1
-    return m && rate22 >= 2000 && rate22 <= 100000 ? [{ rate22, date: `20${year}-${String(m).padStart(2, '0')}-${day.padStart(2, '0')}`, session: session ?? null }] : []
+    return m && plausible(rate22) ? [{ rate22, date: `20${year}-${String(m).padStart(2, '0')}-${day.padStart(2, '0')}`, session: session ?? null }] : []
   })
 }
 
@@ -37,10 +42,49 @@ export function ratesFrom22(rate22: number): Rates {
   return { rate24: five(pure), rate22, rate18: five(pure * 0.75) }
 }
 
-/** A move of more than 3% in one step is held for a person to confirm, in case the page was misread. */
+/** Whether a reading may be used by itself, or waits for a person in case the page was misread. */
 export function decideRate(previous: number | null | undefined, next: number): { apply: boolean; reason?: string } {
-  if (!(next >= 2000 && next <= 100000)) return { apply: false, reason: 'The rate read is not a plausible price for a gram of gold.' }
-  if (!previous) return { apply: true }
-  const change = Math.abs(next - previous) / previous
-  return change > 0.03 ? { apply: false, reason: `The rate moved ${(change * 100).toFixed(1)}% in one step (from ${previous} to ${next}). Confirm it before prices change.` } : { apply: true }
+  if (!plausible(next)) return { apply: false, reason: 'The rate read is not a plausible price for a gram of gold.' }
+  if (!previous || !far(previous, next)) return { apply: true }
+  return { apply: false, reason: `The rate moved ${((Math.abs(next - previous) / previous) * 100).toFixed(1)}% in one step (from ${previous} to ${next}). Confirm it before prices change.` }
+}
+
+/** What is stored about the rate, as far as it matters here. */
+export type StoredRate = {
+  rate22?: number | null; rate18?: number | null; rate24?: number | null; rateDate?: string | null; keepDays?: number | null; automatic?: boolean | null
+  heldRate22?: number | null; heldDate?: string | null; problem?: string | null
+}
+/** How many days a rate goes on making prices when no newer one is read, unless the house sets another number. */
+export const KEEP_DAYS = 3
+const DAY = 86400_000
+
+/** How old the rate is, in days, by the calendar in India. */
+export const rateAge = (rate: StoredRate, now = new Date()) => (rate.rateDate ? Math.round((Date.parse(indiaDate(now)) - Date.parse(rate.rateDate.slice(0, 10))) / DAY) : null)
+
+/** The rates a price may be worked out from today. None when there is no rate yet, or when the last one is older than the house allows. */
+export function ratesToday(rate: StoredRate, now = new Date()): Rates | null {
+  const age = rateAge(rate, now)
+  if (!rate.rate22 || age === null || age > (rate.keepDays ?? KEEP_DAYS)) return null
+  return { rate24: rate.rate24 ?? 0, rate22: rate.rate22, rate18: rate.rate18 ?? 0 }
+}
+
+const rs = (n: number) => `Rs ${n.toLocaleString('en-IN')}`
+const dayName = (date: string | number) => new Date(date).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', timeZone: 'UTC' })
+
+/**
+ * What the house should know about the rate as it stands, if anything. The dashboard shows it for as long as it is true,
+ * and it is sent once for each key: once for a held reading, once a day while readings are missing, once when prices go.
+ */
+export function warningAbout(rate: StoredRate, now = new Date()): { key: string; title: string; text: string } | null {
+  const age = rateAge(rate, now)
+  if (!rate.rate22 || !rate.rateDate || age === null) return null
+  const keep = rate.keepDays ?? KEEP_DAYS, last = `${dayName(rate.rateDate)}, ${rs(rate.rate22)}`, today = indiaDate(now)
+  const until = dayName(Date.parse(rate.rateDate.slice(0, 10)) + keep * DAY)
+  const change = rate.heldRate22 ? `The rate read${rate.heldDate ? ` for ${dayName(rate.heldDate)}` : ''} is ${rs(rate.heldRate22)} for a gram of 22kt gold, ${((Math.abs(rate.heldRate22 - rate.rate22) / rate.rate22) * 100).toFixed(1)}% ${rate.heldRate22 > rate.rate22 ? 'above' : 'below'} the last one, ${rs(rate.rate22)}.` : ''
+  if (age > keep) return { key: `stopped ${rate.rateDate.slice(0, 10)}`, title: 'Prices are not shown on the site', text: `The last gold rate is for ${last}. Pieces priced by the gold rate show “Price on request” until there is a newer one. ${rate.heldRate22 ? `${change} Say that it is right, or type today's rate.` : `Type today's rate to show them again.${rate.problem ? ` Why the last reading failed: ${rate.problem}` : ''}`}` }
+  if (rate.heldRate22) return { key: `held ${rate.heldRate22}`, title: 'A reading is waiting for you', text: `${change} Prices stay at ${rs(rate.rate22)} until you say that the new rate is right, or type the right one. Without either, prices that follow the gold rate are not shown after ${until}.` }
+  if (rate.automatic === false) return age === keep ? { key: `last ${today}`, title: 'Today is the last day for this rate', text: `You keep the gold rate by hand. The last one is for ${last}. Type today's rate, or from tomorrow the pieces priced by it show “Price on request”.` } : null
+  // The day's rate comes out during the morning. By three in the afternoon it should have been read.
+  if (age >= 2 || (age === 1 && indiaHour(now) >= 15)) return { key: `missing ${today}`, title: 'The rate of the day could not be read', text: `Prices are still worked out from the rate for ${last}. Without a new one, prices that follow the gold rate are not shown after ${until}. You can type today's rate yourself.${rate.problem ? ` What went wrong: ${rate.problem}` : ''}` }
+  return null
 }

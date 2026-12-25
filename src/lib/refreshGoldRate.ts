@@ -1,11 +1,34 @@
 import type { Payload } from 'payload'
-import { decideRate, GOLD_RATE_SOURCE, indiaDate, indiaHour, ratesFrom22, readingsIn, type Reading } from './goldRate'
+import { refreshPrices } from '@/hooks/revalidate'
+import { decideRate, GOLD_RATE_SOURCE, indiaDate, indiaHour, ratesFrom22, ratesToday, readingsIn, warningAbout, type Reading } from './goldRate'
+
+type Outcome = { outcome: 'applied' | 'unchanged' | 'held' | 'waiting' | 'failed' | 'off'; detail: string }
+
+/** What the timed call does: reads the rate, and then tells the house if something about it needs a person. */
+export async function refreshGoldRate(payload: Payload, fetcher: typeof fetch = fetch, now = new Date()): Promise<Outcome> {
+  const result = await readTheRate(payload, fetcher, now)
+  const rate = await payload.findGlobal({ slug: 'gold-rate', depth: 0 })
+  // A page built while the rate was good must not go on showing its price.
+  if (rate.rate22 && !ratesToday(rate, now)) await refreshPrices()
+  const w = warningAbout(rate, now)
+  const to = w && w.key !== rate.warned ? rate.warnTo || (await payload.findGlobal({ slug: 'site-settings', depth: 0 })).email : null
+  if (w && to) {
+    try {
+      await payload.sendEmail({ to, subject: `Gold rate: ${w.title.charAt(0).toLowerCase()}${w.title.slice(1)}`, text: `${w.text}\n\nOpen the gold rate: ${(process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/$/, '')}/admin/globals/gold-rate` })
+      await payload.updateGlobal({ slug: 'gold-rate', data: { warned: w.key }, context: { internal: true } })
+    } catch (e) {
+      // Not marked as told, so the next call tries again.
+      payload.logger.error({ err: e }, 'A warning about the gold rate could not be sent.')
+    }
+  }
+  return result
+}
 
 /**
  * Reads the day's rate and applies it, holds it, or records why it could not be read.
  * Prices never move on a reading that failed or looks wrong: they stay at the last good rate.
  */
-export async function refreshGoldRate(payload: Payload, fetcher: typeof fetch = fetch, now = new Date()): Promise<{ outcome: 'applied' | 'unchanged' | 'held' | 'waiting' | 'failed' | 'off'; detail: string }> {
+async function readTheRate(payload: Payload, fetcher: typeof fetch, now: Date): Promise<Outcome> {
   const current = await payload.findGlobal({ slug: 'gold-rate', depth: 0 })
   if (current.automatic === false) return { outcome: 'off', detail: 'Automatic reading is switched off.' }
   const save = (data: Record<string, unknown>) => payload.updateGlobal({ slug: 'gold-rate', data: { readAt: now.toISOString(), ...data } as never, context: { internal: true } })
@@ -34,8 +57,8 @@ export async function refreshGoldRate(payload: Payload, fetcher: typeof fetch = 
   }
   if (read.rate22 === current.rate22 && current.rateDate?.slice(0, 10) === read.date) { await save({ problem: null }); return { outcome: 'unchanged', detail: `Still ${read.rate22}.` } }
   const decision = decideRate(current.rate22, read.rate22)
-  if (!decision.apply) { await save({ heldRate22: read.rate22, heldReason: decision.reason, problem: null }); return { outcome: 'held', detail: decision.reason! } }
+  if (!decision.apply) { await save({ heldRate22: read.rate22, heldReason: decision.reason, heldDate: `${read.date}T00:00:00.000Z`, heldSession: read.session, problem: null }); return { outcome: 'held', detail: decision.reason! } }
   const r = ratesFrom22(read.rate22)
-  await save({ rate22: r.rate22, rate24: r.rate24, ...(current.own18 ? {} : { rate18: r.rate18 }), rateDate: `${read.date}T00:00:00.000Z`, session: read.session, heldRate22: null, heldReason: null, problem: null })
+  await save({ rate22: r.rate22, rate24: r.rate24, ...(current.own18 ? {} : { rate18: r.rate18 }), rateDate: `${read.date}T00:00:00.000Z`, session: read.session, heldRate22: null, heldReason: null, heldDate: null, heldSession: null, problem: null })
   return { outcome: 'applied', detail: `22kt ${r.rate22}, 18kt ${current.own18 ? current.rate18 : r.rate18}.` }
 }

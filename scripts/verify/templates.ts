@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test'
 import pixelmatch from 'pixelmatch'
 import { PNG } from 'pngjs'
 import sharp from 'sharp'
+import { indiaDate } from '../../src/lib/goldRate'
 import { check, openChromium, until } from './lib'
 import { lighthouseBudgets, WIDTHS } from './site'
 import { templatesInWebKit } from './webkit'
@@ -116,7 +117,8 @@ export async function templateChecks(base: string, admin: { email: string; passw
       relatedPieces: minimal.doc ? [minimal.doc.id] : [], _status: 'published',
     })
     // A piece priced from the gold rate: gold at the day's rate, plus stones and labour, plus GST.
-    const setRate = (rate22: number) => fetch(base + '/api/globals/gold-rate', { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ rate22, rateDate: '2026-12-02T00:00:00.000Z', automatic: false }) })
+    const day = (ago = 0) => indiaDate(new Date(Date.now() - ago * 86400_000))
+    const setRate = (rate22: number, date = day()) => fetch(base + '/api/globals/gold-rate', { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ rate22, rateDate: `${date}T00:00:00.000Z`, automatic: false }) })
     await setRate(11615)
     const priced = await post('/api/pieces', { name: 'Priced piece', slug: 'template-priced', goldWeight: 4.2, goldPurity: '18kt', diamondValue: 250000, labour: 18000, _status: 'published' })
     if (!priced.doc) return fail('Could not create the priced test piece: ' + JSON.stringify(priced).slice(0, 300))
@@ -130,7 +132,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
       const first = await until(async () => { const x = await page1(); return x.includes('₹3,17,180') ? x : null }, 15000, 500)
       if (!first) fail('A piece of 4.2 g of 18kt gold at Rs 9,510, Rs 2,50,000 of diamonds and Rs 18,000 labour should cost ₹3,17,180 with 3% GST; the page does not show that')
       else {
-        for (const want of ['Gold, 4.2 g of 18kt', '₹39,942', 'Diamonds', '₹2,50,000', 'Labour', '₹18,000', 'GST at 3%', '₹9,238', 'Price for 2 December 2026', 'PAN or another ID', 'Buy or enquire']) if (!first.includes(want)) fail(`The priced piece does not show “${want}”`)
+        for (const want of ['Gold, 4.2 g of 18kt', '₹39,942', 'Diamonds', '₹2,50,000', 'Labour', '₹18,000', 'GST at 3%', '₹9,238', `Price for ${new Date(day()).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}`, 'PAN or another ID', 'Buy or enquire']) if (!first.includes(want)) fail(`The priced piece does not show “${want}”`)
         if (first.includes('Coloured stones')) fail('The priced piece shows a coloured stones line though it has none')
         const html = await (await fetch(base + '/shop/template-priced')).text()
         if (!/"offers":\{"@type":"Offer","price":317180,"priceCurrency":"INR"/.test(html)) fail('The priced piece does not offer its worked-out price in its Product data')
@@ -139,6 +141,15 @@ export async function templateChecks(base: string, admin: { email: string; passw
       await setRate(11700)
       if (!(await until(async () => (await page1()).includes('₹3,17,483'), 20000, 500))) fail('After the gold rate moved from 11,615 to 11,700 the price did not move to ₹3,17,483 within 20 seconds')
       else note('Priced piece: ₹3,17,180 at a 22kt rate of 11,615 (18kt 9,510), then ₹3,17,483 within seconds of the rate moving to 11,700.')
+      // A slip of the finger does not reprice the house.
+      const slip = await setRate(1170)
+      if (slip.status !== 400) fail(`A gold rate of Rs 1,170 typed by hand was answered ${slip.status}; it should be refused`)
+      // A rate that nobody renewed for days makes no price, neither on the page nor for search engines.
+      await setRate(11700, day(9))
+      if (!(await until(async () => { const x = await page1(); return x.includes('Price on request') && !x.includes('₹3,17,483') }, 20000, 500))) fail('A piece priced by a gold rate that is nine days old does not change to “Price on request”')
+      else if (/"offers"/.test(await (await fetch(base + '/shop/template-priced')).text())) fail('A piece without a price today still offers one in its Product data')
+      else note('Nine days without a new gold rate: the piece shows “Price on request”, and offers no price in its data.')
+      await setRate(11700)
     }
     const browser = await openChromium()
     const paths = ['/shop/template-full', '/shop/template-minimal', '/shop/template-long', '/shop/template-priced']

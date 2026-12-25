@@ -1,14 +1,17 @@
 import type { CollectionAfterChangeHook, CollectionAfterDeleteHook, GlobalAfterChangeHook } from 'payload'
 
 /** Published changes appear within seconds, without a deploy. Outside Next (tests, scripts) this is a no-op. */
-async function refresh() {
+async function refresh(path = '/', type: 'page' | 'layout' = 'layout') {
   try {
     const { revalidatePath } = await import('next/cache')
-    revalidatePath('/', 'layout')
+    revalidatePath(path, type)
   } catch {
     /* not running inside Next */
   }
 }
+
+/** The pages on which a price follows the gold rate. */
+export const refreshPrices = () => refresh('/shop/[slug]', 'page')
 
 export const revalidateOnChange: CollectionAfterChangeHook = async ({ doc, req }) => {
   // Saving a draft changes nothing a visitor can see, so nothing is refreshed. Anything else is published or taken down.
@@ -20,7 +23,11 @@ export const revalidateOnDelete: CollectionAfterDeleteHook = async ({ doc }) => 
   await refresh()
   return doc
 }
-export const revalidateGlobal: GlobalAfterChangeHook = async ({ doc }) => {
-  await refresh()
+/** What a visitor can see of the gold rate. It is read eleven times a day, and most readings change none of it. */
+const SEEN = ['rate22', 'rate18', 'rate24', 'rateDate', 'keepDays']
+export const revalidateGlobal: GlobalAfterChangeHook = async ({ doc, previousDoc, global }) => {
+  if (global.slug === 'verification') return doc
+  if (global.slug !== 'gold-rate') await refresh()
+  else if (SEEN.some((k) => doc[k] !== previousDoc?.[k])) await refreshPrices()
   return doc
 }

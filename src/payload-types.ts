@@ -9139,25 +9139,41 @@ export interface GoldRate {
   id: number;
   rate22?: number | null;
   /**
-   * Worked out from the 22kt rate by purity (750 parts in 1000 against 916). Type a figure to use your own.
+   * Worked out from the 22kt rate by purity (750 parts in 1000 against 916). To type your own, tick “Use my own 18kt figure”.
    */
   rate18?: number | null;
   rate24?: number | null;
+  /**
+   * Asked for when a figure is more than 3% away from what was expected, because every piece is repriced at once.
+   */
+  sure?: boolean | null;
   rateDate?: string | null;
   session?: string | null;
   readAt?: string | null;
   /**
-   * Turn off to enter the rate by hand.
+   * Turn off to enter the rate by hand, every day.
    */
   automatic?: boolean | null;
   /**
    * When ticked, the 18kt rate above is kept as typed and not worked out again.
    */
   own18?: boolean | null;
+  /**
+   * If no newer rate is read or typed for longer than this, pieces priced by the gold rate show “Price on request”.
+   */
+  keepDays?: number | null;
+  /**
+   * When a reading waits for your yes, when a day passes without one, and when prices are no longer shown. Empty: the address in the site settings.
+   */
+  warnTo?: string | null;
   heldRate22?: number | null;
+  heldDate?: string | null;
   heldReason?: string | null;
   applyHeld?: boolean | null;
   problem?: string | null;
+  heldSession?: string | null;
+  seen22?: number | null;
+  warned?: string | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -9817,15 +9833,22 @@ export interface GoldRateSelect<T extends boolean = true> {
   rate22?: T;
   rate18?: T;
   rate24?: T;
+  sure?: T;
   rateDate?: T;
   session?: T;
   readAt?: T;
   automatic?: T;
   own18?: T;
+  keepDays?: T;
+  warnTo?: T;
   heldRate22?: T;
+  heldDate?: T;
   heldReason?: T;
   applyHeld?: T;
   problem?: T;
+  heldSession?: T;
+  seen22?: T;
+  warned?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

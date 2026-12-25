@@ -1,7 +1,8 @@
 import type { CollectionAfterChangeHook, CollectionAfterDeleteHook, GlobalAfterChangeHook } from 'payload'
 import { wasLive } from '@/lib/live'
 
-const titleOf = (doc: Record<string, unknown>) => String(doc.title ?? doc.name ?? doc.question ?? doc.filename ?? doc.email ?? doc.from ?? doc.id ?? '')
+// The log is never erased, so it holds no customer's name: an enquiry is known by its number.
+const titleOf = (doc: Record<string, unknown>, area?: string) => (area === 'enquiries' ? `Enquiry ${doc.id}` : String(doc.title ?? doc.name ?? doc.question ?? doc.filename ?? doc.email ?? doc.from ?? doc.id ?? ''))
 
 async function write(req: Parameters<CollectionAfterChangeHook>[0]['req'], entry: Record<string, unknown>) {
   try {
@@ -16,14 +17,24 @@ export const auditChange: CollectionAfterChangeHook = async ({ doc, operation, c
   if (collection.slug === 'audit-log' || req.query?.autosave === 'true') return doc
   const takenDown = operation === 'update' && doc._status === 'draft' && req.query?.draft !== 'true' && wasLive(req, collection.slug, doc.id)
   const action = operation === 'create' ? 'created' : doc._status === 'published' ? 'published' : takenDown ? 'unpublished' : 'updated'
-  await write(req, { action, area: collection.slug, document: String(doc.id), title: titleOf(doc) })
+  await write(req, { action, area: collection.slug, document: String(doc.id), title: titleOf(doc, collection.slug) })
   return doc
 }
 export const auditDelete: CollectionAfterDeleteHook = async ({ doc, collection, req }) => {
-  if (collection.slug !== 'audit-log') await write(req, { action: 'deleted', area: collection.slug, document: String(doc.id), title: titleOf(doc) })
+  if (collection.slug !== 'audit-log') await write(req, { action: 'deleted', area: collection.slug, document: String(doc.id), title: titleOf(doc, collection.slug) })
   return doc
 }
-export const auditGlobal: GlobalAfterChangeHook = async ({ doc, global, req }) => {
-  await write(req, { action: 'updated', area: global.slug, document: global.slug, title: String(global.label ?? global.slug) })
+/** What a person or a reading decides about the gold rate. The rest is the site's own notes, written every hour. */
+const RATE = { rate22: '22kt', rate18: '18kt', automatic: 'automatic reading', own18: 'own 18kt figure', keepDays: 'days a rate may be used', warnTo: 'address for warnings' }
+const said = (v: unknown) => (typeof v === 'number' ? v.toLocaleString('en-IN') : v === true ? 'on' : v ? String(v) : typeof v === 'boolean' ? 'off' : 'nothing')
+
+export const auditGlobal: GlobalAfterChangeHook = async ({ doc, previousDoc, global, req }) => {
+  let title = String(global.label ?? global.slug)
+  if (global.slug === 'gold-rate') {
+    const changes = Object.entries(RATE).filter(([k]) => (doc[k] || null) !== (previousDoc?.[k] || null)).map(([k, name]) => `${name} ${said(previousDoc?.[k])} to ${said(doc[k])}`)
+    if (!changes.length) return doc
+    title = `${title}: ${changes.join(', ')}`
+  }
+  await write(req, { action: 'updated', area: global.slug, document: global.slug, title })
   return doc
 }
