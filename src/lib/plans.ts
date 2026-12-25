@@ -1,6 +1,7 @@
 import type { CollectionAfterChangeHook, CollectionSlug, Payload, PayloadRequest, Where } from 'payload'
 import { savesDraft } from './draftSave'
 import { headingOf } from './heading'
+import { cutOff } from './timedCall'
 
 type Id = number | string
 type Job = { id: number; waitUntil?: string | null; processing?: boolean | null; hasError?: boolean | null; error?: unknown; input?: unknown }
@@ -44,9 +45,10 @@ const known = (job: Job, entry: Record<string, unknown>): Plan => {
 /** What will be published or taken down by itself, the next first. `idle` says of a plan why nothing will happen then. */
 export async function comingPlans(payload: Payload): Promise<(Plan & { at: string; idle: string | null })[]> {
   const out: (Plan & { at: string; idle: string | null })[] = [], goesOnline = new Set<string>()
+  const stopped = new Set((await jobs(payload, [cutOff()])).map((job) => job.id))
   for (const job of await jobs(payload, [{ hasError: { not_equals: true } }, { completedAt: { exists: false } }])) {
     const { type, doc } = planOf(job)
-    if (!doc || !job.waitUntil) continue
+    if (!doc || !job.waitUntil || stopped.has(job.id)) continue
     const entry = await newest(payload, doc), key = `${doc.relationTo}:${doc.value}`
     // What lies in the trash, or is gone, cannot be opened from here.
     if (!entry) continue
@@ -57,15 +59,15 @@ export async function comingPlans(payload: Payload): Promise<(Plan & { at: strin
   return out
 }
 
-/** Plans that failed and still matter, each with the reason that was noted at its time. */
+/** Plans that failed or were cut off, and still matter, each with the reason that was noted at its time. */
 export async function missedPlans(payload: Payload): Promise<(Plan & { reason: string })[]> {
   const out: (Plan & { reason: string })[] = []
-  for (const job of await jobs(payload, [FAILED])) {
+  for (const job of await jobs(payload, [{ or: [FAILED, cutOff()] }])) {
     const entry = await stillMissing(payload, job)
     if (!entry) continue
     const said = String((job.error as { message?: string } | null)?.message ?? '')
     // The entry is there, so what was not found is the person in whose name it would have been done.
-    out.push({ ...known(job, entry), reason: /^Not Found\.?$/i.test(said) ? 'The account of the person who planned this is gone. Plan it again.' : said || 'No reason was noted.' })
+    out.push({ ...known(job, entry), reason: !job.hasError ? 'It was cut off in the middle, and is begun again within minutes.' : /^Not Found\.?$/i.test(said) ? 'The account of the person who planned this is gone. Plan it again.' : said || 'No reason was noted.' })
   }
   return out
 }

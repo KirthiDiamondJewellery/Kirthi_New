@@ -9,6 +9,7 @@ import { originalProblems, provenanceProblems } from '@/lib/mediaRules'
 import { comingPlans, missedPlans } from '@/lib/plans'
 import { isFile, normalisePath } from '@/lib/redirects'
 
+
 const when = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })
 const DRAFTABLE = [['pieces', 'Piece', 'name'], ['collections', 'Collection', 'name'], ['journal', 'Article', 'title'], ['bridal-stories', 'Bridal story', 'title'], ['case-studies', 'Commission', 'title'], ['pages', 'Page', 'title'], ['boutiques', 'Boutique', 'name'], ['policies', 'Policy', 'title'], ['faqs', 'Question', 'question']] as const
 

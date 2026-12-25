@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { cleanQuery, normalisePath, resolveRedirect, redirectProblem } from '@/lib/redirects'
+import { ownPath } from '@/lib/site'
 
 const rules = [
   { from: '/old', to: '/new', permanent: true },
@@ -16,6 +17,21 @@ describe('normalisePath', () => {
   })
   it('adds a leading slash', () => {
     expect(normalisePath('old')).toBe('/old')
+  })
+  it('reads the signs that a browser writes for letters, once, and leaves what is no sign', () => {
+    expect(['/CAF%C3%89/', '/cafe\u0301', '/caf%c3%a9', '/our%20story'].map(normalisePath)).toEqual(['/café', '/café', '/café', '/our story'])
+    // A slash or a question mark that was written with a sign is part of a name, and never becomes a new part of the address.
+    expect(['/a%2Fb', '/a%3Fb', '/a%23b', '/a%2525', '/100%', '/%E0%A4%A'].map(normalisePath)).toEqual(['/a%2fb', '/a%3fb', '/a%23b', '/a%25', '/100%', '/%e0%a4%a'])
+  })
+})
+
+describe('an address of this site', () => {
+  it('is known in every spelling, and nothing else is taken for one', () => {
+    const of = (a: string) => ownPath(a, 'https://house.test')
+    for (const a of ['https://house.test/shop', 'http://house.test/shop', 'HTTPS://WWW.House.Test/shop', 'https://house.test:443/shop', 'http://house.test:80/shop', 'house.test/shop', ' www.house.test/shop ']) expect(of(a), a).toBe('/shop')
+    expect([of('https://house.test'), of('https://house.test/a?b=1#c')]).toEqual(['/', '/a?b=1#c'])
+    for (const a of ['https://house.test.evil.test/shop', 'https://nothouse.test/', 'https://house.test:8080/', 'https://user@evil.test/house.test', '/shop', '//house.test/shop', 'shop', '', 'mailto:a@house.test']) expect(of(a), a).toBeNull()
+    expect(ownPath('https://anything.test/', '')).toBeNull()
   })
 })
 

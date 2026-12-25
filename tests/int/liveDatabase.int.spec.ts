@@ -1,0 +1,66 @@
+import { spawnSync } from 'node:child_process'
+import pg from 'pg'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { pool } from '@/lib/database'
+import { markAsLive, whose } from '@/lib/liveDatabase'
+
+/** The live site marks its database. Whoever comes to it from elsewhere is stopped, however they open it. */
+const url = process.env.DATABASE_URL!, copyUrl = url.replace(/[^/]+$/, (name) => `${name}_copy`)
+const on = async <T>(address: string, work: (c: pg.Client) => Promise<T>) => { const c = new pg.Client(address); await c.connect(); try { return await work(c) } finally { await c.end() } }
+const server = (question: string) => on(url.replace(/[^/]+$/, 'postgres'), (c) => c.query(question))
+/** Any program that opens the database with the settings of the site: "pnpm dev", a script, somebody's own. */
+const open = async (address = url) => {
+  const was = process.env.DATABASE_URL
+  process.env.DATABASE_URL = address
+  const p = new pg.Pool(pool() as pg.PoolConfig)
+  try { return await p.query('SELECT 1').then(() => 'open', (e: Error) => e.message) } finally { await p.end(); process.env.DATABASE_URL = was }
+}
+/** A command as somebody types it at home. The tables of a database on another machine are never compared there, so they are not here. */
+const run = (...command: string[]) => {
+  const r = spawnSync('pnpm', ['-s', ...command], { encoding: 'utf8', env: { ...process.env, VERCEL_ENV: '', NODE_ENV: 'production', NEXT_PUBLIC_SITE_URL: 'https://house.test' } })
+  return { ok: r.status === 0, said: r.stdout + r.stderr }
+}
+const copy = url.split('/').pop() + '_copy'
+
+beforeAll(async () => {
+  const payload = await (await import('payload')).getPayload({ config: (await import('@/payload.config')).default })
+  await payload.create({ collection: 'users', data: { email: 'owner@test.invalid', password: 'a long enough pass phrase', role: 'owner' } })
+  await on(url, markAsLive)
+  // A database is copied only while nobody is in it.
+  await payload.db.pool.end()
+  await server(`DROP DATABASE IF EXISTS ${copy}`)
+  await server(`CREATE DATABASE ${copy} TEMPLATE ${url.split('/').pop()}`)
+}, 120_000)
+afterAll(async () => { vi.unstubAllEnvs(); await server(`DROP DATABASE IF EXISTS ${copy}`) })
+
+describe('the live database', () => {
+  it('is opened by nobody else, neither for its tables nor for what is in them', async () => {
+    expect(await open()).toMatch(/^This is the live database, and this is not the live site\./)
+    vi.stubEnv('VERCEL_ENV', 'preview')
+    expect(await open()).toMatch(/^This is the live database/)
+    vi.unstubAllEnvs()
+    const tables = run('payload', 'migrate')
+    expect(tables.ok).toBe(false)
+    expect(tables.said).toContain('This is the live database, and this is not the live site.')
+  })
+  it('is open to the live site, and to the two commands that are made for it', async () => {
+    vi.stubEnv('VERCEL_ENV', 'production')
+    expect(await open()).toBe('open')
+    vi.unstubAllEnvs()
+    const link = run('owner:link', 'owner@test.invalid')
+    expect(link.said).toMatch(/The account is known\. .*\nhttps:\/\/house\.test\/admin\/reset\/[0-9a-f]{40}/)
+    expect(run('load:addresses').said).toMatch(/\d+ old addresses added/)
+  })
+  it('is told apart from a copy, which is opened by nobody while customers are in it', async () => {
+    expect(await on(url, whose)).toEqual({ empty: false, owner: 'live' })
+    expect(await on(copyUrl, whose)).toEqual({ empty: false, owner: 'copy' })
+    expect(await open(copyUrl)).toMatch(/still holds customers/)
+  })
+  it('may move: a backup that takes its place, or a new server, is the live one as soon as the live site has been there', async () => {
+    await on(copyUrl, markAsLive)
+    expect(await on(copyUrl, whose)).toEqual({ empty: false, owner: 'live' })
+    // The mark from before the name of the database stood in it.
+    await on(copyUrl, (c) => c.query(`COMMENT ON TABLE payload_migrations IS 'live'`))
+    expect(await on(copyUrl, whose)).toEqual({ empty: false, owner: 'live' })
+  })
+})

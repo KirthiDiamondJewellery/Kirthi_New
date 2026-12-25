@@ -1,10 +1,10 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { notReady, worthKnowing } from '@/lib/deployment'
+import { notReached, notReady, worthKnowing } from '@/lib/deployment'
 
 const node = { running: '22.30.1', pinned: '22.23.5\n' }
-const live = { VERCEL_ENV: 'production', DATABASE_URL: 'postgres://x', PAYLOAD_SECRET: 'x'.repeat(32), NEXT_PUBLIC_SITE_URL: 'https://kirthidiamonds.com', CRON_SECRET: 'y'.repeat(16), BLOB_READ_WRITE_TOKEN: 'z' }
+const live = { VERCEL_ENV: 'production', DATABASE_URL: 'postgres://house:word@db.example.com:6543/postgres?sslmode=require&uselibpqcompat=true', PAYLOAD_SECRET: 'x'.repeat(32), NEXT_PUBLIC_SITE_URL: 'https://kirthidiamonds.com', CRON_SECRET: 'y'.repeat(16), BLOB_READ_WRITE_TOKEN: 'z' }
 const named = (settings: Record<string, string | undefined>, n = node) => notReady(settings, n).map((g) => g.split(' ')[0])
 
 describe('a deployment', () => {
@@ -12,10 +12,30 @@ describe('a deployment', () => {
   it('names everything the live site lacks, at once', () => {
     expect(named({ VERCEL_ENV: 'production' })).toEqual(['DATABASE_URL', 'PAYLOAD_SECRET', 'NEXT_PUBLIC_SITE_URL', 'CRON_SECRET', 'BLOB_READ_WRITE_TOKEN'])
   })
+  it('says what to do with the address the host has made, which has another name than the site reads', () => {
+    const [gap] = notReady({ ...live, DATABASE_URL: undefined, POSTGRES_URL: 'postgres://house:word@db.example.com:6543/postgres' }, node)
+    expect(gap).toMatch(/^DATABASE_URL is not set.*POSTGRES_URL.*Copy its value into a setting called DATABASE_URL/)
+    expect(gap).not.toMatch(/word|db\.example/)
+  })
   it('asks a preview only for what it cannot do without', () => { expect(named({ VERCEL_ENV: 'preview' })).toEqual(['DATABASE_URL', 'PAYLOAD_SECRET']) })
   it('stops on another Node, which has already left this house with an empty page once', () => { expect(notReady(live, { ...node, running: '24.1.0' })).toEqual([expect.stringMatching(/Node 24\.1\.0.*Choose 22\.x/)]) })
-  it.each(['http://localhost:3000', 'https://localhost', 'kirthidiamonds.com', 'http://kirthidiamonds.com', 'https://kirthidiamonds.com/shop'])('does not take %s for the address of the live site', (NEXT_PUBLIC_SITE_URL) => {
+  // The first five are no address of a live site. The others are, and each of them once left the site out of search or its staff unable to save.
+  it.each(['http://localhost:3000', 'https://localhost', 'kirthidiamonds.com', 'http://kirthidiamonds.com', 'https://kirthidiamonds.com/shop',
+    'https://kirthidiamonds.com/', 'https://www.kirthidiamonds.com', 'https://Kirthidiamonds.com', 'https://kirthidiamonds.com:443', ' https://kirthidiamonds.com', 'https://kirthidiamonds.com?x'])('does not take “%s” for the address of the site', (NEXT_PUBLIC_SITE_URL) => {
     expect(named({ ...live, NEXT_PUBLIC_SITE_URL })).toEqual(['NEXT_PUBLIC_SITE_URL'])
+    expect(named({ ...live, VERCEL_ENV: 'preview', NEXT_PUBLIC_SITE_URL })).toEqual(['NEXT_PUBLIC_SITE_URL'])
+  })
+  it('takes the address of the host, which is the only one before the move', () => { expect(notReady({ ...live, NEXT_PUBLIC_SITE_URL: 'https://kirthi-new.vercel.app' }, node)).toEqual([]) })
+  it('speaks to a database on another machine only in code', () => {
+    const at = (DATABASE_URL: string, VERCEL_ENV = 'production') => named({ ...live, DATABASE_URL, VERCEL_ENV })
+    for (const end of ['', '?sslmode=disable', '?sslmode=prefer', '?sslmode=', '?pgbouncer=true']) for (const stage of ['production', 'preview']) expect(at(`postgres://a:b@db.example.com:5432/x${end}`, stage), end).toEqual(['DATABASE_URL'])
+    for (const end of ['?sslmode=require', '?sslmode=no-verify', '?sslmode=verify-full&sslrootcert=ca.crt', '?ssl=true']) expect(at(`postgres://a:b@db.example.com:5432/x${end}`), end).toEqual([])
+    expect(at('postgres://a:b@127.0.0.1:5432/x')).toEqual([])
+    expect(at('db.example.com')).toEqual(['DATABASE_URL'])
+  })
+  it('says how the address has to end when the database signs for itself', () => {
+    expect(notReached(new Error('self-signed certificate in certificate chain'))).toBe('The database cannot be reached: self-signed certificate in certificate chain. Write ?sslmode=require&uselibpqcompat=true behind its address.')
+    expect(notReached(new Error('timeout expired'))).toBe('The database cannot be reached: timeout expired')
   })
   it('says what will be missing without stopping for it', () => {
     expect(worthKnowing(live)).toHaveLength(2)
@@ -35,14 +55,32 @@ describe('what the host is told', () => {
   })
 })
 
+const listed = [...readFileSync('.env.example', 'utf8').matchAll(/^#? ?([A-Z][A-Z_0-9]+)=/gm)].map((m) => m[1])
+
 describe('.env.example', () => {
   it('lists every setting the code reads, and no other', () => {
     const files = ['src', 'scripts'].flatMap((d) => (readdirSync(d, { recursive: true }) as string[]).filter((f) => /\.(ts|tsx|mts)$/.test(f)).map((f) => path.join(d, f))).concat('next.config.ts', 'vitest.setup.ts')
     // Set by the machine, the host or the tools themselves; nobody types them.
     // The key for previews is given as well, and named all the same: it is a secret, and the checks look for every secret that is named there.
-    const given = /^(CI|NODE_ENV|NEXT_RUNTIME|GITHUB_STEP_SUMMARY|HOUSE_NUMBERS|VERCEL(?!_AUTOMATION_BYPASS_SECRET$)(_\w+)?)$/
+    const given = /^(CI|NODE_ENV|NEXT_RUNTIME|NEXT_PHASE|GITHUB_STEP_SUMMARY|HOUSE_NUMBERS|POSTGRES_URL|VERCEL(?!_AUTOMATION_BYPASS_SECRET$)(_\w+)?)$/
     const read = new Set(files.flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/(?:process\.env|settings|env)\.([A-Z][A-Z_0-9]+)\b/g)].map((m) => m[1])).filter((n) => !given.test(n)))
-    const listed = [...readFileSync('.env.example', 'utf8').matchAll(/^#? ?([A-Z][A-Z_0-9]+)=/gm)].map((m) => m[1])
-    expect(listed.sort()).toEqual([...read].sort())
+    expect([...listed].sort()).toEqual([...read].sort())
+  })
+})
+
+describe('the runbook', () => {
+  const runbook = readFileSync('docs/runbook.md', 'utf8'), says = (word: string) => expect(runbook).toContain(`\`${word}\``)
+  it('explains every setting', () => listed.forEach(says))
+  it('explains every word with which /health says that something is wrong', () => {
+    const answers = readFileSync('src/lib/health.ts', 'utf8').match(/^export type Health = .*$/m)![0]
+    const words = [...answers.matchAll(/(\w+)\??: ('[^;}]+)/g)].flatMap(([, part, all]) => all.match(/[\w-]+/g)!.filter((w) => w !== 'ok').map((w) => `${part}: ${w}`))
+    expect(words.length).toBeGreaterThan(5)
+    words.forEach(says)
+  })
+  it('points to chapters and commands that exist', () => {
+    const chapters = [...runbook.matchAll(/^## (.+)$/gm)].map((m) => `#${m[1].toLowerCase().replace(/[^\w -]/g, '').replaceAll(' ', '-')}`)
+    for (const [, to] of runbook.matchAll(/\]\((#[^)]+)\)/g)) expect(chapters).toContain(to)
+    const { scripts } = JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> }
+    for (const [, command] of runbook.matchAll(/pnpm ([a-z]+(?::[a-z]+)?)/g)) expect(['install', ...Object.keys(scripts)]).toContain(command)
   })
 })

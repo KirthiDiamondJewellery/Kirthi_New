@@ -7,15 +7,17 @@ describe('which database may be touched by whom', () => {
     for (const url of ['postgres://a:b@db.example.com:5432/postgres', 'postgres://a:b@127.0.0.1.example.com/kirthi', 'postgres://localhost:pw@db.example.com/x', '', undefined, 'not an address']) expect(isLocalDatabase(url)).toBe(false)
   })
   it('the live database is changed by the live site alone', () => {
-    const live = { live: true, empty: false, isNew: false }
-    expect(refusal({ ...live, stage: 'production' })).toBeNull()
-    expect(refusal({ ...live, stage: 'preview' })).toMatch(/live database/)
-    expect(refusal({ ...live, stage: undefined })).toMatch(/live database/)
-    expect(refusal({ live: false, empty: false, isNew: false, stage: 'preview' })).toBeNull()
+    expect(refusal({ owner: 'live', stage: 'production' })).toBeNull()
+    for (const stage of ['preview', 'development', undefined]) expect(refusal({ owner: 'live', stage })).toMatch(/live database/)
+    expect(refusal({ owner: null, stage: 'preview' })).toBeNull()
+  })
+  it('a copy of it is used by nobody until the customers are out of it, unless it takes the place of the live one', () => {
+    for (const stage of ['preview', undefined]) expect(refusal({ owner: 'copy', stage })).toMatch(/still holds customers.*pnpm clean:copy/)
+    expect(refusal({ owner: 'copy', stage: 'production' })).toBeNull()
   })
   it('the live site does not start over in an empty database because of a wrong address', () => {
-    expect(refusal({ live: false, empty: true, isNew: false, stage: 'production' })).toMatch(/empty/)
-    expect(refusal({ live: false, empty: true, isNew: true, stage: 'production' })).toBeNull()
-    expect(refusal({ live: false, empty: true, isNew: false, stage: 'preview' })).toBeNull()
+    expect(refusal({ owner: null, empty: true, stage: 'production' })).toMatch(/empty/)
+    expect(refusal({ owner: null, empty: true, isNew: true, stage: 'production' })).toBeNull()
+    expect(refusal({ owner: null, empty: true, stage: 'preview' })).toBeNull()
   })
 })

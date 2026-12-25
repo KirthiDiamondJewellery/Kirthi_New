@@ -16,6 +16,8 @@ next-env.d.ts
 /playwright-report/
 /verify-report/
 /.house-numbers.json
+# A backup of the database holds customers.
+*.dump
 
 # Working copies used by reviewing agents. Never part of the site.
 .claude/worktrees/

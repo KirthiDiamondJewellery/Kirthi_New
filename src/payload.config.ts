@@ -2,7 +2,7 @@ import { postgresAdapter } from '@payloadcms/db-postgres'
 import { nodemailerAdapter } from '@payloadcms/email-nodemailer'
 import { vercelBlobStorage } from '@payloadcms/storage-vercel-blob'
 import path from 'path'
-import { APIError, buildConfig, type CollectionConfig, type GlobalConfig } from 'payload'
+import { APIError, buildConfig, type CollectionConfig, defaultLoggerOptions, type GlobalConfig, JWTAuthentication, type SanitizedConfig } from 'payload'
 import sharp from 'sharp'
 import { fileURLToPath } from 'url'
 
@@ -21,16 +21,19 @@ import { revalidateGlobal, revalidateOnChange, revalidateOnDelete } from './hook
 import { wholeSentence } from './hooks/wholeSentence'
 import { mailEnquiry } from './jobs/mailEnquiry'
 import { pathOf, PREFIX } from './lib/addresses'
+import { lookAfter, pool } from './lib/database'
+import { forTheLog, guarded, sayWhatFailed } from './lib/failed'
 import { LIMITS, MB } from './lib/fileKinds'
 import { noteCheck } from './lib/lastCheck'
 import { noteOn } from './lib/leadsToNote'
 import { keepTrack } from './lib/leftovers'
 import { isLocalDatabase } from './lib/liveDatabase'
+import { forgotten } from './lib/ownerLink'
+import { siteOrigin } from './lib/site'
 import { fileAddress, limitUploads } from './lib/storage'
-import { isTimedCall } from './lib/timedCall'
+import { isTimedCall, queueRoute } from './lib/timedCall'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
-const site = (process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/$/, '')
 
 /**
  * Photographs, film and papers are kept in Vercel Blob when its key is set, and in a folder here when it is not.
@@ -61,6 +64,11 @@ const withHouseRules = (c: CollectionConfig): CollectionConfig => {
 }
 const withGlobalRules = (g: GlobalConfig): GlobalConfig => ({ ...g, fields: houseFields(g.fields), admin: { ...g.admin, hideAPIURL: true }, hooks: { ...g.hooks, beforeValidate: [...(g.hooks?.beforeValidate ?? []), withoutTheGoneInSettings], afterChange: [...(g.hooks?.afterChange ?? []), auditGlobal, revalidateGlobal] } })
 
+const withGuardedDoors = (config: SanitizedConfig) => {
+  for (const c of config.collections) if (c.endpoints) c.endpoints = c.endpoints.map(guarded)
+  return config
+}
+
 export default buildConfig({
   admin: {
     user: Users.slug,
@@ -75,21 +83,23 @@ export default buildConfig({
     },
     // See a draft on the real page, at phone, tablet and desktop widths, beside the editor.
     livePreview: {
-      url: ({ data, collectionConfig }) => `${site}/preview?path=${encodeURIComponent((collectionConfig && pathOf(collectionConfig.slug, data)) || '/')}`,
+      url: ({ data, collectionConfig }) => `/preview?path=${encodeURIComponent((collectionConfig && pathOf(collectionConfig.slug, data)) || '/')}`,
       collections: Object.keys(PREFIX),
       globals: ['home'],
       breakpoints: [{ name: 'phone', label: 'Phone', width: 390, height: 844 }, { name: 'tablet', label: 'Tablet', width: 820, height: 1180 }, { name: 'desktop', label: 'Desktop', width: 1440, height: 900 }],
     },
     meta: { titleSuffix: ' · Kirthi admin', icons: [{ rel: 'icon', type: 'image/png', url: '/icon.png' }, { rel: 'apple-touch-icon', url: '/apple-icon.png' }] },
   },
-  serverURL: process.env.NEXT_PUBLIC_SITE_URL || '',
+  // The site also answers at the addresses the host gives it, so the admin names none: it speaks to the one it was opened at.
+  // A sign-in is taken from the site's own address, and from the one that is asked (src/lib/signIn.ts), and from no other.
+  // The list is never empty: that would let in every site there is.
+  csrf: [siteOrigin() || 'http://localhost:3000'],
   collections: [
     content.Pieces, content.Collections, content.Journal, content.Faqs, content.Authors, content.BridalStories, content.CaseStudies, content.Testimonials,
     content.Pages, content.Policies, content.Boutiques, content.People, content.Timeline, content.Techniques,
     Media, Documents, content.Enquiries, content.Redirects, Users, content.AuditLog, content.Problems, Leftovers,
   ].map(withHouseRules),
   globals: [Home, GoldRate, Navigation, SiteSettings, Facts, Announcements, BannedVocabulary, Verification].map(withGlobalRules),
-  hooks: { afterError: [wholeSentence] },
   // Beside every box for a link stands where it leads just now.
   endpoints: [{ path: '/leads-to', method: 'get', handler: async (req) => {
     if (!roleOf(req)) throw new APIError('Please sign in.', 403, undefined, true)
@@ -103,21 +113,24 @@ export default buildConfig({
     let sent; try { sent = JSON.parse(said) } catch { sent = null }
     return Response.json(await noteCheck(req.payload, sent), { headers: { 'cache-control': 'no-store' } })
   } }],
+  i18n: { translations: { en: { authentication: forgotten(Boolean(process.env.SMTP_HOST)) } } },
   // Nothing uses GraphQL, so it is switched off rather than left as another door.
   graphQL: { disable: true },
   // No page needs more than two steps from one entry to another. The default is ten.
   maxDepth: 3,
   // Scheduled publishing and mails that did not get through are run by a timed call from the host (see vercel.json), which proves itself with a secret.
-  jobs: { access: { run: ({ req }) => roleOf(req) === 'owner' || isTimedCall(req.headers) }, tasks: [mailEnquiry] },
+  jobs: {
+    access: { run: ({ req }) => roleOf(req) === 'owner' || isTimedCall(req.headers) }, tasks: [mailEnquiry],
+    jobsCollectionOverrides: ({ defaultJobsCollection: c }) => ({ ...c, endpoints: c.endpoints && c.endpoints.map(queueRoute) }),
+  },
   // No request may bring more than the largest film. Each kind of file has its own, smaller limit.
   upload: { limits: { fileSize: LIMITS.film * MB }, abortOnLimit: true, responseOnLimit: `The largest file that can be uploaded has ${LIMITS.film} MB.` },
   editor,
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
   db: postgresAdapter({
-    // Few connections per instance: on serverless hosting many instances share one database. Use the host's pooled address.
-    // Without an answer in ten seconds the visitor is told so, instead of waiting until the host gives up.
-    pool: { connectionString: process.env.DATABASE_URL || '', max: Number(process.env.DATABASE_POOL_MAX || 5), connectionTimeoutMillis: 10_000 },
+    // The address of the database is the pooled one of its host.
+    pool: pool(),
     push: isLocalDatabase(process.env.DATABASE_URL),
     // The sections of a page are kept together, in one column of its row. As tables of their own they would be more than six
     // hundred, and every visit to a page would have to look into some eighty of them. The first deployment would need more
@@ -127,9 +140,20 @@ export default buildConfig({
     disableCreateDatabase: true,
   }),
   sharp,
-  // Database hosts close idle connections. Unless somebody listens, that ends the whole server.
-  onInit: (payload) => { (payload.db as unknown as { pool?: { on?: (event: 'error', heard: (e: { code?: string }) => void) => void } }).pool?.on?.('error', (e) => payload.logger.warn({ code: e.code }, 'The database closed a connection that was not in use.')) },
-  // Email goes out only when a mail server is configured; without one, notifications are written to the log.
+  // The host keeps what is logged, so it holds no person's words. What a colleague is told on the screen is no fault of the
+  // site, and may name a client: it is not logged at all.
+  logger: { options: { serializers: { err: forTheLog } }, destination: defaultLoggerOptions },
+  loggingLevels: { APIError: false },
+  // What failed is put into words first. Then the words are handed over so that the screen shows them whole.
+  hooks: { afterError: [sayWhatFailed, wholeSentence] },
+  onInit: (payload) => {
+    lookAfter(payload.db.pool)
+    // Database hosts close idle connections. Unless somebody listens, that ends the whole server.
+    payload.db.pool.on('error', (e: Error & { code?: string }) => payload.logger.warn({ code: e.code }, 'The database closed a connection that was not in use.'))
+    // One way to tell who is signed in is enough: src/lib/signIn.ts.
+    payload.authStrategies = payload.authStrategies.filter((s) => s.authenticate !== JWTAuthentication)
+  },
+  // Mail goes out only when a mail server is configured. Without one nobody is told by mail, and the admin says so.
   // The site does not ask the mail server for its health when it starts, because every visitor would wait for the answer. A
   // server that is slow or gone is given up within seconds, and the mail is tried again later.
   ...(process.env.SMTP_HOST ? { email: nodemailerAdapter({ skipVerify: true, defaultFromAddress: process.env.SMTP_FROM || 'website@kirthidiamonds.com', defaultFromName: 'Kirthi Diamond Jewellery website',
@@ -142,4 +166,4 @@ export default buildConfig({
     limitUploads('papers'),
     keepTrack,
   ],
-})
+}).then(withGuardedDoors)

@@ -1,14 +1,24 @@
+import { ownPath, siteOrigin } from './site'
+
 export type RedirectRule = { from: string; to: string; permanent?: boolean | null; gone?: boolean | null }
 
-/** One spelling per path: lower case, leading slash, no trailing slash, no query or hash. */
+/** A path the way people write it: é and not %C3%A9. What cannot be read that way stays as it came. */
+export const readable = (path: string) => { try { return decodeURI(path).normalize('NFC') } catch { return path } }
+
+/** One spelling per path: lower case, leading slash, no trailing slash, no query or hash, and letters instead of signs for them. */
 export function normalisePath(input: string): string {
-  let p = input.trim().split('#')[0].split('?')[0].toLowerCase()
+  let p = readable(input.trim().split('#')[0].split('?')[0]).toLowerCase()
   if (!p.startsWith('/')) p = '/' + p
   if (p.length > 1) p = p.replace(/\/+$/, '')
   return p || '/'
 }
 
 const isExternal = (to: string) => /^https?:\/\//i.test(to)
+/** An address as a rule keeps it: the path when it is one of this site, and the full address when it is not. */
+export const tidyAddress = (typed: string, site = siteOrigin()) => {
+  const own = ownPath(typed, site)
+  return own === null && isExternal(typed.trim()) ? typed.trim() : normalisePath(own ?? typed)
+}
 /** For a rule such as /post/*, the part that every address of the family begins with. */
 const stem = (from: string) => (from.endsWith('/*') ? normalisePath(from).slice(0, -1) : null)
 
@@ -25,9 +35,10 @@ export function resolveRedirect(path: string, rules: RedirectRule[], live?: Read
   if (!rule) return null
   if (rule.gone) return { to: null, status: 410 }
   const status = rule.permanent === false ? 302 : 301
-  if (isExternal(rule.to)) return { to: rule.to, status }
-  const to = normalisePath(rule.to)
-  return live && !live.has(to) && !isFile(to) ? null : { to, status }
+  // A rule may be older than the site's present name, and lead to it with its full address: even to the very page that was asked for.
+  const to = tidyAddress(rule.to)
+  if (isExternal(to)) return { to, status }
+  return to === p || (live && !live.has(to) && !isFile(to)) ? null : { to, status }
 }
 
 /** The site's own files, such as the sitemap. They are not on the list of pages. */
@@ -46,7 +57,8 @@ export function cleanQuery(path: string, search: string): string {
 
 /** Returns a plain-language reason the rule cannot be saved, or null. Redirects must resolve in one hop. */
 export function redirectProblem(rule: { from: string; to: string; gone?: boolean | null }, existing: RedirectRule[], { site, live }: { site?: string; live?: ReadonlySet<string> } = {}): string | null {
-  const from = normalisePath(rule.from)
+  const from = tidyAddress(rule.from, site)
+  if (isExternal(from)) return 'The old address belongs to another site. Write only what stood behind the name of this one, such as /old-page.'
   if (/[?#]/.test(rule.from)) return `Write the old address only up to the question mark. As it stands, this would send every visitor of ${from} away. Old Boutique links such as /shop?product=… already lead to the Boutique.`
   if (from === '/' || from === '/*') return 'The home page cannot be redirected.'
   if (from.replace(/\/\*$/, '').includes('*')) return 'A star stands only at the end, after a slash: /post/* covers every old address that begins with /post/.'
@@ -54,18 +66,13 @@ export function redirectProblem(rule: { from: string; to: string; gone?: boolean
   if (existing.some((r) => normalisePath(r.from) === from)) return `A redirect from ${from} already exists.`
   if (rule.gone) return null
   if (/^\/\//.test(rule.to.trim())) return 'To send visitors to another site, write its full address, starting with https://.'
-  if (site && isExternal(rule.to)) {
-    const base = site.replace(/\/$/, '')
-    // A full address on this site is treated as the path it is.
-    if (rule.to === base || rule.to.startsWith(base + '/')) return redirectProblem({ ...rule, to: rule.to.slice(base.length) || '/' }, existing, { live })
-  }
-  if (isExternal(rule.to)) return null
-  const to = normalisePath(rule.to)
+  const to = tidyAddress(rule.to, site)
+  if (isExternal(to)) return null
   if (/[?#]/.test(rule.to)) return 'Write the new address without a question mark, a # and what follows them.'
   if (to.includes('*')) return 'The new address is one page, so it has no star.'
   if (from === to) return 'A page cannot redirect to itself.'
   if (existing.some((r) => normalisePath(r.from) === to)) return `This would make a chain: ${to} is itself redirected. Point straight at the final page.`
-  if (existing.some((r) => !r.gone && !isExternal(r.to) && normalisePath(r.to) === from))
+  if (existing.some((r) => !r.gone && tidyAddress(r.to, site) === from))
     return `This would make a chain: another redirect already points at ${from}. Update that one first.`
   if (live && !live.has(to) && !isFile(to)) return `There is no published page at ${to} yet. Publish it first, or lead to a page that is there.`
   return null
