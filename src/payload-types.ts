@@ -884,7 +884,7 @@ export interface Piece {
     | null;
   seo?: {
     /**
-     * Up to about 60 characters.
+     * The site adds the name of the house, so about 35 characters of your own can be read in full. Only the home page shows its title as it stands.
      */
     title?: string | null;
     /**
@@ -1537,7 +1537,7 @@ export interface Collection {
     | null;
   seo?: {
     /**
-     * Up to about 60 characters.
+     * The site adds the name of the house, so about 35 characters of your own can be read in full. Only the home page shows its title as it stands.
      */
     title?: string | null;
     /**
@@ -2328,7 +2328,7 @@ export interface Journal {
   relatedArticles?: (number | Journal)[] | null;
   seo?: {
     /**
-     * Up to about 60 characters.
+     * The site adds the name of the house, so about 35 characters of your own can be read in full. Only the home page shows its title as it stands.
      */
     title?: string | null;
     /**
@@ -3036,7 +3036,7 @@ export interface BridalStory {
     | null;
   seo?: {
     /**
-     * Up to about 60 characters.
+     * The site adds the name of the house, so about 35 characters of your own can be read in full. Only the home page shows its title as it stands.
      */
     title?: string | null;
     /**
@@ -3758,7 +3758,7 @@ export interface CaseStudy {
     | null;
   seo?: {
     /**
-     * Up to about 60 characters.
+     * The site adds the name of the house, so about 35 characters of your own can be read in full. Only the home page shows its title as it stands.
      */
     title?: string | null;
     /**
@@ -4609,7 +4609,7 @@ export interface Boutique {
     | null;
   seo?: {
     /**
-     * Up to about 60 characters.
+     * The site adds the name of the house, so about 35 characters of your own can be read in full. Only the home page shows its title as it stands.
      */
     title?: string | null;
     /**
@@ -5251,7 +5251,7 @@ export interface Page {
     | null;
   seo?: {
     /**
-     * Up to about 60 characters.
+     * The site adds the name of the house, so about 35 characters of your own can be read in full. Only the home page shows its title as it stands.
      */
     title?: string | null;
     /**
@@ -5306,7 +5306,7 @@ export interface Policy {
   };
   seo?: {
     /**
-     * Up to about 60 characters.
+     * The site adds the name of the house, so about 35 characters of your own can be read in full. Only the home page shows its title as it stands.
      */
     title?: string | null;
     /**
@@ -10672,7 +10672,7 @@ export interface Home {
     | null;
   seo?: {
     /**
-     * Up to about 60 characters.
+     * The site adds the name of the house, so about 35 characters of your own can be read in full. Only the home page shows its title as it stands.
      */
     title?: string | null;
     /**

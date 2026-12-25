@@ -1,0 +1,85 @@
+import { getPayload, type Payload } from 'payload'
+import { text as read } from 'node:stream/consumers'
+import { prerenderToNodeStream } from 'react-dom/static'
+import { afterAll, beforeAll, expect, it, vi } from 'vitest'
+import config from '@/payload.config'
+
+/** Fills the house with published, hidden and unpublished things, asks the real sitemap, robots.txt, llms.txt and pages, and compares what a visitor, Google and an assistant get with what they should get. */
+vi.mock('next/headers', () => ({ draftMode: async () => ({ isEnabled: false }), headers: async () => new Headers() }))
+let payload: Payload
+const lines: string[] = [], say = (what: string, r: unknown) => { lines.push(`${what}: ${typeof r === 'string' ? r : JSON.stringify(r)}`) }
+const draw = async (node: unknown) => (await read((await prerenderToNodeStream(node as never)).prelude as never)).replace(/<!--.*?-->/g, '')
+const words = (html: string) => html.replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|\s+/g, ' ').replace(/&#x27;|&rsquo;/g, '’').trim()
+const make = (collection: string, data: object) => payload.create({ collection: collection as 'pieces', data: data as never, draft: (data as { _status?: string })._status === 'draft' })
+const RATE = { rate22: 12000, rate18: 10000, rate24: 13000 }
+
+beforeAll(async () => {
+  process.env.VERCEL_ENV = 'production'
+  payload = await getPayload({ config: await config })
+  const shop = { streetAddress: 'A road', locality: 'Kochi', phone: '+91 90000 00000', hours: [{ days: ['Monday'], opens: '10:00', closes: '19:00' }] }
+  await make('boutiques', { name: 'Kochi boutique', slug: 'kochi', ...shop, _status: 'published' })
+  await make('boutiques', { name: 'Thrissur boutique, not decided yet', slug: 'thrissur', ...shop, locality: 'Thrissur', _status: 'draft' })
+  await make('pages', { title: 'Shown page', slug: 'shown-page', _status: 'published' })
+  await make('pages', { title: 'Hidden page', slug: 'hidden-page', seo: { noindex: true }, _status: 'published' })
+  await make('pages', { title: 'Unfinished page', slug: 'unfinished-page', introduction: 'Words nobody has read yet.', _status: 'draft' })
+  await make('faqs', { question: 'Is this answer agreed?', directAnswer: 'Nobody has agreed to it yet.', _status: 'draft' })
+  await make('bridal-stories', { title: 'Devika and Arjun', slug: 'devika-and-arjun', location: 'Kochi', _status: 'draft' })
+  await payload.updateGlobal({ slug: 'gold-rate', data: { rateDate: new Date().toISOString(), ...RATE } as never, context: { internal: true } })
+  await payload.updateGlobal({ slug: 'facts', data: { gstPercent: 5 } as never })
+  const gold = { goldWeight: 10, labour: 20000 }
+  for (const p of [
+    { name: 'Coin of 24kt', slug: 'coin-24', goldPurity: '24kt', ...gold }, { name: 'Ring of 22kt', slug: 'ring-22', goldPurity: '22kt', ...gold },
+    { name: 'Ring that is sold', slug: 'ring-sold', goldPurity: '22kt', availability: 'sold', ...gold }, { name: 'Ring to ask for', slug: 'ring-ask', goldPurity: '22kt', sellingMode: 'enquire', ...gold },
+    { name: 'Ring at a fixed price', slug: 'ring-fixed', goldPurity: '22kt', price: 99000, ...gold }, { name: 'Ring made to order', slug: 'ring-made', goldPurity: '22kt', availability: 'made-to-order', ...gold }, { name: 'Dear ring', slug: 'ring-dear', goldPurity: '22kt', goldWeight: 10, labour: 130000 },
+  ]) await make('pieces', { ...p, _status: 'published' })
+}, 120_000)
+afterAll(async () => { await payload.db.destroy?.() })
+
+it('what search engines and assistants are told', async () => {
+  const map = await (await import('@/app/sitemap')).default()
+  say('sitemap.xml', map.map((m) => new URL(m.url).pathname).filter((p) => !/^\/(shop|journal|contact)?(\/ring.*|\/coin.*)?$/.test(p)).join(' '))
+  const robots = await (await import('@/app/robots')).default(); const first = [robots.rules].flat()[0]
+  say('robots.txt of the live site (VERCEL_ENV=production), for everybody', { allow: first.allow, disallow: first.disallow })
+  const { pageMeta } = await import('@/lib/meta')
+  const open = await pageMeta('/shown-page', { title: 'Shown page' }), hidden = await pageMeta('/hidden-page', { title: 'Hidden page' }, { noindex: true })
+  const short = (m: typeof open) => { const r = m.robots as { index: boolean; googleBot?: { index: boolean } }; return `robots index=${r.index}, googlebot index=${r.googleBot?.index ?? 'as robots'}, canonical ${new URL(String(m.alternates!.canonical)).pathname}` }
+  say('/shown-page', short(open)); say('/hidden-page, which staff keep out of search', short(hidden))
+  const llms = await (await (await import('@/app/(frontend)/llms.txt/route')).GET()).text()
+  say('llms.txt speaks of', ['Thrissur boutique, not decided yet', 'Unfinished page', 'Words nobody has read yet.', 'Is this answer agreed?'].filter((w) => llms.includes(w)).join(' | ') || 'nothing unpublished')
+  const { siteInfo, boutiques } = await import('@/lib/cms')
+  say('boutiques on Contact and in the footer', (await boutiques()).map((b) => b.name).join(' | ')); say('boutiques in the data of the house', (await siteInfo()).boutiquePaths)
+  expect(lines.splice(0)).toEqual([
+    'sitemap.xml: /shown-page /kochi',
+    'robots.txt of the live site (VERCEL_ENV=production), for everybody: {"allow":["/","/api/media/file/"],"disallow":["/admin","/api/"]}',
+    '/shown-page: robots index=true, googlebot index=true, canonical /shown-page',
+    '/hidden-page, which staff keep out of search: robots index=false, googlebot index=as robots, canonical /hidden-page',
+    'llms.txt speaks of: nothing unpublished',
+    'boutiques on Contact and in the footer: Kochi boutique',
+    'boutiques in the data of the house: ["/kochi"]',
+  ])
+})
+it('what a visitor reads', async () => {
+  const { Blocks } = await import('@/components/Blocks')
+  say('the list of bridal stories', words(await draw(await Blocks({ blocks: [{ id: 'a', blockType: 'bridalSelection', heading: 'Our brides' }] }))) || 'nothing')
+  const quote = (consentConfirmed: boolean) => [{ id: 'q', blockType: 'testimonial', testimonial: { id: 1, kind: 'testimonial', source: 'Anita', text: 'Lovely work.', consentConfirmed } }]
+  say('words of a customer who agreed', words(await draw(await Blocks({ blocks: quote(true) }))) || 'nothing'); say('words of a customer who no longer agrees', words(await draw(await Blocks({ blocks: quote(false) }))) || 'nothing')
+  const { default: Piece } = await import('@/app/(frontend)/shop/[slug]/page')
+  for (const slug of ['coin-24', 'ring-22', 'ring-sold', 'ring-ask', 'ring-fixed', 'ring-made', 'ring-dear']) {
+    const html = await draw(await Piece({ params: Promise.resolve({ slug }) }))
+    const price = html.match(/class="price"[^>]*>([^<]*)/)?.[1] ?? 'no price', gst = html.match(/GST at [\d.]+%/)?.[0] ?? 'no line for GST', data = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].flatMap((m) => JSON.parse(m[1])).find((d) => d['@type'] === 'Product')
+    say(`/shop/${slug}`, `${price}, ${gst}${/your PAN/.test(html) ? ', note about PAN' : ''}; for Google: ${data.offers ? `offer ${data.offers.price} ${String(data.offers.availability).split('/').pop()}` : 'no offer'}`)
+  }
+  // As long as nothing can be bought online, a price is for the boutique, and search engines are told so.
+  expect(lines).toEqual([
+    'the list of bridal stories: nothing',
+    'words of a customer who agreed: Lovely work. Anita',
+    'words of a customer who no longer agrees: nothing',
+    '/shop/coin-24: ₹1,58,550, GST at 5%; for Google: offer 158550 InStoreOnly',
+    '/shop/ring-22: ₹1,47,000, GST at 5%; for Google: offer 147000 InStoreOnly',
+    '/shop/ring-sold: no price, no line for GST; for Google: no offer',
+    '/shop/ring-ask: ₹1,47,000, GST at 5%; for Google: no offer',
+    '/shop/ring-fixed: ₹99,000, no line for GST; for Google: offer 99000 InStoreOnly',
+    '/shop/ring-made: ₹1,47,000, GST at 5%; for Google: offer 147000 InStoreOnly',
+    '/shop/ring-dear: ₹2,62,500, GST at 5%, note about PAN; for Google: offer 262500 InStoreOnly',
+  ])
+})

@@ -1,8 +1,9 @@
 import type { CollectionAfterChangeHook, CollectionSlug, Payload, PayloadRequest, Where } from 'payload'
+import { savesDraft } from './draftSave'
 import { headingOf } from './heading'
 
 type Id = number | string
-type Job = { id: number; waitUntil?: string | null; processing?: boolean | null; error?: unknown; input?: unknown }
+type Job = { id: number; waitUntil?: string | null; processing?: boolean | null; hasError?: boolean | null; error?: unknown; input?: unknown }
 type Planned = { type?: 'publish' | 'unpublish'; doc?: { relationTo: CollectionSlug; value: string } }
 const planOf = (job: Job) => (job.input ?? {}) as Planned
 
@@ -15,19 +16,24 @@ const jobs = async (payload: Payload, where: Where[], req?: PayloadRequest) =>
  * Somebody publishes today what was planned for Friday. The plan has then done its work: left alone, it would put
  * whatever half-written change is waiting on Friday on the site. Plans that come after a day on which the entry is taken
  * down are another matter, and stay. A plan that is being carried out just now is what publishes here, not a person.
+ * A plan that failed is settled as soon as somebody does what it was for. It is forgotten then, or its note would come
+ * back with the next draft, or when a page that was taken down in the end is published again.
  */
 export const plansCarriedOut: CollectionAfterChangeHook = async ({ doc, collection, req }) => {
-  if (doc._status !== 'published' || doc.deletedAt) return doc
-  const open = await jobs(req.payload, [{ hasError: { not_equals: true } }, { completedAt: { exists: false } }, { 'input.doc.relationTo': { equals: collection.slug } }, { 'input.doc.value': { equals: String(doc.id) } }], req)
-  if (open.some((p) => p.processing)) return doc
-  const down = open.findIndex((p) => planOf(p).type === 'unpublish')
-  const done = (down < 0 ? open : open.slice(0, down)).map((p) => p.id)
+  if (doc.deletedAt || savesDraft(req, doc._status)) return doc
+  const goesOnline = doc._status === 'published'
+  const plans = await jobs(req.payload, [{ completedAt: { exists: false } }, { 'input.doc.relationTo': { equals: collection.slug } }, { 'input.doc.value': { equals: String(doc.id) } }], req)
+  const open = plans.filter((p) => !p.hasError), down = open.findIndex((p) => planOf(p).type === 'unpublish')
+  const failed = plans.filter((p) => p.hasError && (planOf(p).type === 'unpublish') !== goesOnline)
+  const settled = failed.length && (goesOnline || !(await onSite(req.payload, { relationTo: collection.slug as CollectionSlug, value: String(doc.id) }, req))) ? failed : []
+  const carriedOut = !goesOnline || open.some((p) => p.processing) ? [] : down < 0 ? open : open.slice(0, down)
+  const done = [...settled, ...carriedOut].map((p) => p.id)
   if (done.length) await req.payload.delete({ collection: 'payload-jobs', where: { id: { in: done } }, req, overrideAccess: true })
   return doc
 }
 
 const newest = async (payload: Payload, { relationTo, value }: NonNullable<Planned['doc']>) => (await payload.findByID({ collection: relationTo, id: value, depth: 0, draft: true, overrideAccess: true, disableErrors: true })) as Record<string, unknown> | null
-const onSite = async (payload: Payload, { relationTo, value }: NonNullable<Planned['doc']>) => ((await payload.findByID({ collection: relationTo, id: value, depth: 0, overrideAccess: true, disableErrors: true })) as Record<string, unknown> | null)?._status === 'published'
+const onSite = async (payload: Payload, { relationTo, value }: NonNullable<Planned['doc']>, req?: PayloadRequest) => ((await payload.findByID({ collection: relationTo, id: value, depth: 0, overrideAccess: true, disableErrors: true, req })) as Record<string, unknown> | null)?._status === 'published'
 
 export type Plan = { id: Id; href: string; title: string; type: 'publish' | 'unpublish' }
 const known = (job: Job, entry: Record<string, unknown>): Plan => {

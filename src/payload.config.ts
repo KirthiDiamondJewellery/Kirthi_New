@@ -14,6 +14,7 @@ import { editor } from './fields/editor'
 import { houseFields } from './fields/house'
 import { Announcements, BannedVocabulary, Facts, GoldRate, Home, Navigation, SiteSettings, Verification } from './globals'
 import { auditChange, auditDelete, auditGlobal } from './hooks/audit'
+import { withoutTheGone, withoutTheGoneInSettings } from './hooks/gone'
 import { noteSaver, notOverNewer, SAVER } from './hooks/olderScreen'
 import { revalidateGlobal, revalidateOnChange, revalidateOnDelete } from './hooks/revalidate'
 import { mailEnquiry } from './jobs/mailEnquiry'
@@ -46,13 +47,14 @@ const withHouseRules = (c: CollectionConfig): CollectionConfig => {
     hooks: {
       ...c.hooks,
       beforeOperation: [...(written ? [notOverNewer] : []), ...(c.hooks?.beforeOperation ?? [])],
+      beforeValidate: [...(c.hooks?.beforeValidate ?? []), ...(written ? [withoutTheGone] : [])],
       beforeChange: [...(c.hooks?.beforeChange ?? []), ...(written ? [noteSaver] : [])],
       afterChange: [...(c.hooks?.afterChange ?? []), auditChange, ...(['audit-log', 'enquiries', 'problems', 'users'].includes(c.slug) ? [] : [revalidateOnChange])],
       afterDelete: [...(c.hooks?.afterDelete ?? []), auditDelete, revalidateOnDelete],
     },
   }
 }
-const withGlobalRules = (g: GlobalConfig): GlobalConfig => ({ ...g, fields: houseFields(g.fields), admin: { ...g.admin, hideAPIURL: true }, hooks: { ...g.hooks, afterChange: [...(g.hooks?.afterChange ?? []), auditGlobal, revalidateGlobal] } })
+const withGlobalRules = (g: GlobalConfig): GlobalConfig => ({ ...g, fields: houseFields(g.fields), admin: { ...g.admin, hideAPIURL: true }, hooks: { ...g.hooks, beforeValidate: [...(g.hooks?.beforeValidate ?? []), withoutTheGoneInSettings], afterChange: [...(g.hooks?.afterChange ?? []), auditGlobal, revalidateGlobal] } })
 
 export default buildConfig({
   admin: {
@@ -100,6 +102,10 @@ export default buildConfig({
     // Without an answer in ten seconds the visitor is told so, instead of waiting until the host gives up.
     pool: { connectionString: process.env.DATABASE_URL || '', max: Number(process.env.DATABASE_POOL_MAX || 5), connectionTimeoutMillis: 10_000 },
     push: isLocalDatabase(process.env.DATABASE_URL),
+    // The sections of a page are kept together, in one column of its row. As tables of their own they would be more than six
+    // hundred, and every visit to a page would have to look into some eighty of them. The first deployment would need more
+    // locks at once than a small database has room for, and would fail. What sections point to is looked after by src/hooks/gone.ts.
+    blocksAsJSON: true,
     // A mistyped name is an error, not a new and empty database.
     disableCreateDatabase: true,
   }),

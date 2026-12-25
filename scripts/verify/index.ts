@@ -110,6 +110,10 @@ async function main() {
         if (bare.ok || !['NEXT_PUBLIC_SITE_URL', 'CRON_SECRET', 'BLOB_READ_WRITE_TOKEN'].every((n) => bare.out.includes(n))) fail('A deployment without the settings it needs does not stop and name them: ' + tail(bare.out, 6))
         if (deploy('production').ok) fail('The live site would start over in an empty database without asking')
         const m = deploy('production', { NEW_DATABASE: 'yes' }); if (!m.ok) return fail(tail(m.out))
+        // The first deployment makes everything in one go and holds all of it until it is done, about two locks for each table
+        // and index. A small database has room for some four thousand. With 4,500 of them it once failed there.
+        const things = Number((await ask(dbUrl, `SELECT count(*) FROM pg_class WHERE relnamespace = 'public'::regnamespace`))[0].count)
+        if (things > 1500) fail(`There are ${things} tables and indexes. A small database cannot make so many in one go: divide the first migration, or keep more of a page together (blocksAsJSON).`)
         const again = deploy('production'); if (!again.ok) fail('The next deployment of the live site is refused: ' + tail(again.out, 5))
         if (deploy('preview').ok) fail('A preview may change the live database')
         // Tables that cannot be made: the last step is asked for a second time, and finds its own tables in the way.
@@ -125,8 +129,9 @@ async function main() {
         await ask(dbUrl, `UPDATE payload_migrations SET batch = 1000 WHERE id = ${last}`)
         const undone = run('pnpm', ['payload', 'migrate:down'], env)
         if (!undone.ok || (await shape()) === before) fail('The newest migration cannot be undone: ' + tail(undone.out, 8))
-        const redone = deploy('production'); if (!redone.ok || (await shape()) !== before) fail('After the newest migration was undone, taking it again does not make the same tables: ' + tail(redone.out, 6))
-        note('Rehearsed: missing settings, an empty database, a second deployment, a preview with the live address, tables that cannot be made, and the newest migration undone and taken again. Each mistake stopped before it changed anything, and the next right one went through.')
+        // When there has been only one step so far, nothing is left after it is undone, and the database is a new one again.
+        const redone = deploy('production', { NEW_DATABASE: 'yes' }); if (!redone.ok || (await shape()) !== before) fail('After the newest migration was undone, taking it again does not make the same tables: ' + tail(redone.out, 6))
+        note(`${things} tables and indexes. Rehearsed: missing settings, an empty database, a second deployment, a preview with the live address, tables that cannot be made, and the newest migration undone and taken again. Each mistake stopped before it changed anything, and the next right one went through.`)
         store = await storageStandIn(PORT + 1)
         Object.assign(env, store.env, { BLOB_READ_WRITE_TOKEN: secrets.BLOB_READ_WRITE_TOKEN })
         const b = run('pnpm', ['run', 'build'], { ...env, ...secrets }); if (!b.ok) return fail(tail(b.out, 40))

@@ -181,6 +181,26 @@ describe('plans to publish and to take down', () => {
     expect(planned).toMatch(/Planned 2 .*New year ring .*goes online on 1 Jan 2031 at 8:00 am/i)
     expect(planned).toMatch(/Never shown ring .*not on the site, so nothing will happen/)
   })
+  it('the note of a failed plan does not come back once somebody has done by hand what it was for', async () => {
+    const [ring, offer, change] = [await piece({ name: 'Late ring', _status: 'draft' }), await piece({ name: 'Old offer', _status: 'published' }), await piece({ name: 'Live ring', _status: 'published' })]
+    await ask('PATCH', `/pieces/${change.id}?draft=true`, 'editor', { name: 'Live ring, new words', _status: 'draft' })
+    for (const [type, entry] of [['publish', ring], ['unpublish', offer], ['publish', change]] as const) {
+      const job = await plan(type, entry.id, -0.01)
+      await payload.db.updateOne({ collection: 'payload-jobs', id: job.id, data: { hasError: true, processing: false, error: { message: 'The line was cut.' } } })
+    }
+    const notes = () => card('Plans that did not happen')
+    // A planned change of something that is on the site already is named too.
+    for (const said of [/Late ring was not published/, /Old offer was not taken down/, /Live ring, new words was not published/]) expect(await notes()).toMatch(said)
+    const save = async (id: number, mark: string, data: object) => expect((await ask('PATCH', `/pieces/${id}${mark}`, 'editor', data)).status).toBe(200)
+    // Somebody goes on writing: nothing is settled by that.
+    await save(offer.id, '?draft=true', { shortDescription: 'Still an offer', _status: 'draft' })
+    expect(await notes()).toMatch(/Old offer was not taken down/)
+    await save(ring.id, '', { _status: 'published' }); await save(ring.id, '?draft=true', { shortDescription: 'More words', _status: 'draft' })
+    await save(offer.id, '', { _status: 'draft' }); await save(offer.id, '', { _status: 'published' })
+    const left = await notes()
+    expect(left).toMatch(/Live ring, new words was not published/)
+    expect(left).not.toMatch(/Late ring|Old offer/)
+  })
   it('a plan that failed is named with its reason, and forgotten once it is as planned or the entry is gone', async () => {
     const unnamed = async () => (await payload.create({ collection: 'pieces', data: { _status: 'draft' } as never, draft: true })) as unknown as Entry
     const [missing, repaired, gone, left] = [await unnamed(), await unnamed(), await unnamed(), await piece({ name: 'By somebody who left', _status: 'draft' })]
