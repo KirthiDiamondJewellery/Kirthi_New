@@ -10491,11 +10491,11 @@ export interface GoldRate {
   session?: string | null;
   readAt?: string | null;
   /**
-   * Turn off to enter the rate by hand, every day.
+   * A rate you type stays until the source gives a new one. Turn this off to enter the rate by hand, every day: type it also when it has not changed, and save.
    */
   automatic?: boolean | null;
   /**
-   * When ticked, the 18kt rate above is kept as typed and not worked out again.
+   * When ticked, the 18kt rate above is kept as typed and not worked out again. When the 22kt rate has moved more than 3% since then, the first screen says so.
    */
   own18?: boolean | null;
   /**
@@ -10514,6 +10514,8 @@ export interface GoldRate {
   heldSession?: string | null;
   seen22?: number | null;
   warned?: string | null;
+  overruled?: string | null;
+  own18For?: number | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -11331,6 +11333,8 @@ export interface GoldRateSelect<T extends boolean = true> {
   heldSession?: T;
   seen22?: T;
   warned?: T;
+  overruled?: T;
+  own18For?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

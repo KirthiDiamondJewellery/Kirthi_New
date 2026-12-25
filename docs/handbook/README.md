@@ -119,11 +119,14 @@ The owner or an editor is needed only when one of these happens. The first scree
 |---|---|---|
 | The new rate is more than 3% above or below the last one | It keeps the last rate | Compare the figure with another source. If it is right, open **A reading waiting for you**, tick **Use this rate** and save. If it is wrong, type the right one into **22kt, per gram (Rs)** and save |
 | The rate of the day could not be read | It keeps the last rate and tries again every hour until the evening | Type today's rate into **22kt, per gram (Rs)** and save |
+| Your own 18kt figure has grown old: 22kt has moved more than 3% since you entered it | It keeps your figure | Type a new one, or untick **Use my own 18kt figure**. If yours is still right, tick **This rate is right** and save |
 | There has been no newer rate for more than three days | Pieces priced by the gold rate show "Price on request" | Type today's rate and save. The prices are back at once |
 
 - The three days can be changed under **Days a rate may be used**.
 - When you type a rate that is more than 3% away from the last one, the admin asks whether you are sure. Tick **This rate is right** and save again.
-- To keep the rate by hand, take the tick away from **Read the rate automatically** and type it every day.
+- A rate you typed stays until the source gives a figure it has not given before. The figure you corrected does not come back by itself.
+- To keep the rate by hand, take the tick away from **Read the rate automatically** and type it every day. When it has not changed, type the same figure and save: it then counts for today.
+- The rate and its day cannot be left empty, because every price that follows the gold rate would go.
 - To use an 18kt figure of your own, tick **Use my own 18kt figure** and type it. It then stays as you typed it, whatever the 22kt rate does.
 
 ## Writing an article for the Journal

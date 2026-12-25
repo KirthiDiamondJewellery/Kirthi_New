@@ -132,10 +132,10 @@ export const GoldRate: GlobalConfig = {
   access: { read: isStaff, update: isEditorOrOwner },
   fields: [
     row({ name: 'rate22', label: '22kt, per gram (Rs)', type: 'number', min: 0 }, { name: 'rate18', label: '18kt, per gram (Rs)', type: 'number', min: 0, admin: { description: 'Worked out from the 22kt rate by purity (750 parts in 1000 against 916). To type your own, tick “Use my own 18kt figure”.' } }, { name: 'rate24', label: '24kt, per gram (Rs)', type: 'number', min: 0, admin: { readOnly: true } }),
-    { name: 'sure', label: 'This rate is right', type: 'checkbox', admin: { description: 'Asked for when a figure is more than 3% away from what was expected, because every piece is repriced at once.', condition: (d) => Boolean((d?.seen22 && d?.rate22 && far(d.seen22, d.rate22)) || (d?.own18 && d?.rate18 && d?.rate22 && far(ratesFrom22(d.rate22).rate18, d.rate18))) } },
+    { name: 'sure', label: 'This rate is right', type: 'checkbox', admin: { description: 'Asked for when a figure is more than 3% away from what was expected, because every piece is repriced at once.', condition: (d) => Boolean((d?.seen22 && d?.rate22 && far(d.seen22, d.rate22)) || (d?.own18 && d?.rate18 && d?.rate22 && (far(ratesFrom22(d.rate22).rate18, d.rate18) || (d?.own18For && far(d.own18For, d.rate22))))) } },
     row({ name: 'rateDate', label: 'Rate for', type: 'date' }, { name: 'session', type: 'text', admin: { readOnly: true } }, { name: 'readAt', label: 'Last read', type: 'date', admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } } }),
-    { name: 'automatic', label: 'Read the rate automatically', type: 'checkbox', defaultValue: true, admin: { description: 'Turn off to enter the rate by hand, every day.' } },
-    { name: 'own18', label: 'Use my own 18kt figure', type: 'checkbox', admin: { description: 'When ticked, the 18kt rate above is kept as typed and not worked out again.' } },
+    { name: 'automatic', label: 'Read the rate automatically', type: 'checkbox', defaultValue: true, admin: { description: 'A rate you type stays until the source gives a new one. Turn this off to enter the rate by hand, every day: type it also when it has not changed, and save.' } },
+    { name: 'own18', label: 'Use my own 18kt figure', type: 'checkbox', admin: { description: 'When ticked, the 18kt rate above is kept as typed and not worked out again. When the 22kt rate has moved more than 3% since then, the first screen says so.' } },
     row({ name: 'keepDays', label: 'Days a rate may be used', type: 'number', min: 0, max: 30, defaultValue: KEEP_DAYS, admin: { description: 'If no newer rate is read or typed for longer than this, pieces priced by the gold rate show “Price on request”.' } },
       { name: 'warnTo', label: 'Send warnings to', type: 'email', admin: { description: 'When a reading waits for your yes, when a day passes without one, and when prices are no longer shown. Empty: the address in the site settings.' } }),
     { type: 'collapsible', label: 'A reading waiting for you', admin: { description: 'Shown when a reading was held back. Tick "Use this rate" and save to apply it, or leave it and enter the right rate above.', condition: (d) => Boolean(d?.heldRate22) }, fields: [
@@ -143,8 +143,9 @@ export const GoldRate: GlobalConfig = {
       { name: 'applyHeld', label: 'Use this rate', type: 'checkbox' },
     ] },
     { name: 'problem', label: 'Last problem reading the rate', type: 'text', admin: { readOnly: true } },
-    // The time of day of a held reading, the rate as it stood when this page was opened, and the last thing the house was told.
-    { name: 'heldSession', type: 'text', ...hidden }, { name: 'seen22', type: 'number', ...hidden }, { name: 'warned', type: 'text', ...hidden },
+    // The time of day of a held reading, the rate as it stood when this page was opened, the last thing the house was told,
+    // the reading a person has answered with another figure, and the 22kt rate for which the own 18kt figure was entered.
+    { name: 'heldSession', type: 'text', ...hidden }, { name: 'seen22', type: 'number', ...hidden }, { name: 'warned', type: 'text', ...hidden }, { name: 'overruled', type: 'text', ...hidden }, { name: 'own18For', type: 'number', ...hidden },
   ],
   hooks: { beforeChange: [guardRate] },
 }

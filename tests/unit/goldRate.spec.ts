@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { rateAge, ratesToday, warningAbout } from '@/lib/goldRate'
+import { decideRate, rateAge, ratesToday, warningAbout } from '@/lib/goldRate'
 
 const on = (clock: string) => new Date(`2026-12-${clock}:00+05:30`)
 const rate = { rate22: 11665, rate18: 9550, rate24: 12735, rateDate: '2026-12-21T00:00:00.000Z', automatic: true }
@@ -56,4 +56,10 @@ describe('what the house is told about the rate', () => {
     expect(warningAbout({ ...rate, automatic: false }, on('24T09:00'))?.title).toMatch(/last day/)
   })
   it('nothing about a rate that was never set', () => expect(warningAbout({}, on('24T09:00'))).toBeNull())
+})
+
+describe('the guard', () => {
+  it('lets three in a hundred through, up and down, and not a rupee more', () => {
+    for (const [from, to, apply] of [[10000, 10300, true], [10000, 10301, false], [10000, 9700, true], [10000, 9699, false], [11700, 11700, true]] as const) expect(decideRate(from, to).apply, `${from} to ${to}`).toBe(apply)
+  })
 })

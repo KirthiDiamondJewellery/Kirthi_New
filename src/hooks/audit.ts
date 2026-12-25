@@ -1,5 +1,6 @@
 import { APIError, type CollectionAfterChangeHook, type CollectionAfterDeleteHook, type GlobalAfterChangeHook, isolateObjectProperty } from 'payload'
 import { savesDraft } from '@/lib/draftSave'
+import { dayInWords } from '@/lib/india'
 import { wasLive } from '@/lib/live'
 
 // The log is never erased, so it holds no client's name: whatever may carry one is known here by its kind and number.
@@ -43,12 +44,14 @@ export const auditDelete: CollectionAfterDeleteHook = async ({ doc, collection, 
 }
 /** What a person or a reading decides about the gold rate. The rest is the site's own notes, written every hour. */
 const RATE = { rate22: '22kt', rate18: '18kt', automatic: 'automatic reading', own18: 'own 18kt figure', keepDays: 'days a rate may be used', warnTo: 'address for warnings' }
-const said = (v: unknown) => (typeof v === 'number' ? v.toLocaleString('en-IN') : v === true ? 'on' : v ? String(v) : typeof v === 'boolean' ? 'off' : 'nothing')
+const said = (v: unknown) => (typeof v === 'number' ? v.toLocaleString('en-IN') : v === true ? 'on' : /^\d{4}-\d\d-\d\dT/.test(String(v)) ? dayInWords(String(v)) : v ? String(v) : typeof v === 'boolean' ? 'off' : 'nothing')
 
 export const auditGlobal: GlobalAfterChangeHook = async ({ doc, previousDoc, global, req, context }) => {
   let title = String(global.label ?? global.slug)
   if (global.slug === 'gold-rate') {
-    const changes = Object.entries(RATE).filter(([k]) => (doc[k] || null) !== (previousDoc?.[k] || null)).map(([k, name]) => `${name} ${said(previousDoc?.[k])} to ${said(doc[k])}`)
+    // That a rate goes on for another day is a person's decision, or one more reading that found nothing new.
+    const names = { ...RATE, ...(req.user ? { rateDate: 'day of the rate' } : {}) }
+    const changes = Object.entries(names).filter(([k]) => (doc[k] || null) !== (previousDoc?.[k] || null)).map(([k, name]) => `${name} ${said(previousDoc?.[k])} to ${said(doc[k])}`)
     if (!changes.length) return doc
     title = `${title}: ${changes.join(', ')}`
   }

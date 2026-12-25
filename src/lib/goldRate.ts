@@ -50,7 +50,7 @@ export function decideRate(previous: number | null | undefined, next: number): {
 /** What is stored about the rate, as far as it matters here. */
 export type StoredRate = {
   rate22?: number | null; rate18?: number | null; rate24?: number | null; rateDate?: string | null; keepDays?: number | null; automatic?: boolean | null
-  heldRate22?: number | null; heldDate?: string | null; problem?: string | null
+  heldRate22?: number | null; heldDate?: string | null; problem?: string | null; own18?: boolean | null; own18For?: number | null
 }
 /** How many days a rate goes on making prices when no newer one is read, unless the house sets another number. */
 export const KEEP_DAYS = 3
@@ -81,8 +81,9 @@ export function warningAbout(rate: StoredRate, now = new Date()): { key: string;
   const change = rate.heldRate22 ? `The rate read${rate.heldDate ? ` for ${dayName(rate.heldDate)}` : ''} is ${rs(rate.heldRate22)} for a gram of 22kt gold, ${((Math.abs(rate.heldRate22 - rate.rate22) / rate.rate22) * 100).toFixed(1)}% ${rate.heldRate22 > rate.rate22 ? 'above' : 'below'} the last one, ${rs(rate.rate22)}.` : ''
   if (age > keep) return { key: `stopped ${rate.rateDate.slice(0, 10)}`, title: 'Prices are not shown on the site', text: `The last gold rate is for ${last}. Pieces priced by the gold rate show “Price on request” until there is a newer one. ${rate.heldRate22 ? `${change} Say that it is right, or type today's rate.` : `Type today's rate to show them again.${rate.problem ? ` Why the last reading failed: ${rate.problem}` : ''}`}` }
   if (rate.heldRate22) return { key: `held ${rate.heldRate22}`, title: 'A reading is waiting for you', text: `${change} Prices stay at ${rs(rate.rate22)} until you say that the new rate is right, or type the right one. Without either, prices that follow the gold rate are not shown after ${until}.` }
-  if (rate.automatic === false) return age === keep ? { key: `last ${today}`, title: 'Today is the last day for this rate', text: `You keep the gold rate by hand. The last one is for ${last}. Type today's rate, or from tomorrow the pieces priced by it show “Price on request”.` } : null
+  if (rate.automatic === false && age === keep) return { key: `last ${today}`, title: 'Today is the last day for this rate', text: `You keep the gold rate by hand. The last one is for ${last}. Type today's rate, also if it has not changed, or from tomorrow the pieces priced by it show “Price on request”.` }
   // The day's rate comes out during the morning. By three in the afternoon it should have been read.
-  if (age >= 2 || (age === 1 && indiaHour(now) >= 15)) return { key: `missing ${today}`, title: 'The rate of the day could not be read', text: `Prices are still worked out from the rate for ${last}. Without a new one, prices that follow the gold rate are not shown after ${until}. You can type today's rate yourself.${rate.problem ? ` What went wrong: ${rate.problem}` : ''}` }
+  if (rate.automatic !== false && (age >= 2 || (age === 1 && indiaHour(now) >= 15))) return { key: `missing ${today}`, title: 'The rate of the day could not be read', text: `Prices are still worked out from the rate for ${last}. Without a new one, prices that follow the gold rate are not shown after ${until}. You can type today's rate yourself, also if it has not changed.${rate.problem ? ` What went wrong: ${rate.problem}` : ''}` }
+  if (rate.own18 && rate.rate18 && rate.own18For && far(rate.own18For, rate.rate22)) return { key: `own18 ${rate.own18For}`, title: 'Your own 18kt figure has grown old', text: `Your own 18kt figure, ${rs(rate.rate18)}, was entered when 22kt was ${rs(rate.own18For)} a gram. 22kt is ${rs(rate.rate22)} now, from which 18kt works out at ${rs(ratesFrom22(rate.rate22).rate18)}. Pieces in 18kt gold are still priced with your figure. Type a new one, or untick “Use my own 18kt figure”. If it is still right, tick “This rate is right” and save.` }
   return null
 }
