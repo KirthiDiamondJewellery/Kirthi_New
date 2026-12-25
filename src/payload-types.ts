@@ -10694,9 +10694,13 @@ export interface GoldRate {
   rate18?: number | null;
   rate24?: number | null;
   /**
-   * Asked for when a figure is more than 3% away from what was expected, because every piece is repriced at once.
+   * Asked for when the 22kt rate is more than 3% away from the last one, because every piece is repriced at once.
    */
   sure?: boolean | null;
+  /**
+   * Asked for when your own figure is more than 3% away from the one worked out from the 22kt rate, or was entered when gold cost something else.
+   */
+  sure18?: boolean | null;
   rateDate?: string | null;
   session?: string | null;
   readAt?: string | null;
@@ -10886,7 +10890,7 @@ export interface Fact {
    */
   pricingBasis?: string | null;
   /**
-   * Added to every price. Confirm the rate with your accountant.
+   * Added to every price. Left empty, 3% is added. Confirm the rate with your accountant.
    */
   gstPercent?: number | null;
   /**
@@ -10942,7 +10946,7 @@ export interface Announcement {
   createdAt?: string | null;
 }
 /**
- * Words the house never uses. Anything containing one cannot be published.
+ * Words the house never uses. Anything containing one cannot be published. If you empty the list, the words it began with still count.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "banned-vocabulary".
@@ -11529,6 +11533,7 @@ export interface GoldRateSelect<T extends boolean = true> {
   rate18?: T;
   rate24?: T;
   sure?: T;
+  sure18?: T;
   rateDate?: T;
   session?: T;
   readAt?: T;
