@@ -48,6 +48,7 @@ describe('a collection', () => {
   })
 })
 
+
 describe('a piece', () => {
   it('says that it is sold, whatever else is known of it', async () => {
     const line = async (slug: string) => (await draw(PiecePage(at(slug)))).match(/<\/h1><p class="meta">([^<]*)</)?.[1]
@@ -113,5 +114,17 @@ describe('words that come from several boxes', () => {
     expect((await aboutPage(page('calicut'))).description).toContain(whole)
     expect(said(await draw(AnyPage(page('calicut'))))[0]).toMatchObject({ address: { streetAddress: '61/11508A, Opposite Federal Bank, Puthiyara' } })
     expect(await (await llms()).text()).toContain(`${whole} 673004.`)
+  })
+})
+
+describe('The Boutique without a piece', () => {
+  it('still leads to a collection, because nothing else does', async () => {
+    await make('collections', { name: 'Before the first piece' })
+    await payload.delete({ collection: 'pieces', where: { id: { exists: true } }, context: { internal: true } })
+    const page = await draw(BoutiqueList({ page: 1 }))
+    expect(words(page)).toContain('No piece is listed here yet.')
+    expect(page).toContain('href="/shop/collections/before-the-first-piece"')
+    await payload.delete({ collection: 'collections', where: { id: { exists: true } }, context: { internal: true } })
+    expect(words(await draw(BoutiqueList({ page: 1 })))).toContain('Nothing is listed here yet.')
   })
 })

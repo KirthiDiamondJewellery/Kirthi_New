@@ -23,6 +23,8 @@ describe('the colours of the site', () => {
     const card = read('src/app/(frontend)/share.png/route.tsx')
     expect(card).toContain(`background: '${plate}', color: '#edf1f2'`)
     expect(read('src/app/(frontend)/styles.css')).toContain('--plate); --behind: #26333c; --ink: #edf1f2;')
+    // Its line is the fine gold one that runs along the top of every page.
+    for (const file of [card, read('src/app/(frontend)/styles.css')]) expect(file).toMatch(/height: 2(px)?[;,] background: '?#c9a55f/)
   })
   it('lie behind the logo in every icon', async () => {
     const ico = fs.readFileSync('src/app/favicon.ico')

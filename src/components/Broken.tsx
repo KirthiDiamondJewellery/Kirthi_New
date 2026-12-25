@@ -10,7 +10,7 @@ export function Broken({ retry }: { retry: () => void }) {
       <h1>This page could not be shown.</h1>
       <p className="lede">The fault is ours, not yours. {numbers.length ? 'Please try again in a moment, or call us.' : 'Please try again in a moment.'}</p>
       <p className="actions"><button className="btn primary" type="button" onClick={() => retry()}>Try again</button><a className="btn" href="/">Go to the home page</a></p>
-      {numbers.length ? <p className="actions">{numbers.map((n) => <a key={n.phone} className="btn" href={tel(n.phone)}>{n.place} {n.phone}</a>)}</p> : null}
+      {numbers.length ? <p className="actions">{numbers.map((n) => <a key={n.phone} className="btn" href={tel(n.phone)}>{n.place} {n.phone.replace(/ /g, '\u00a0')}</a>)}</p> : null}
     </section>
   )
 }

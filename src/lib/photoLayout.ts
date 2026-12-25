@@ -6,7 +6,7 @@ export type PhotoRow<T> = { wide: boolean; items: T[] }
 export const ratioOf = (s: Shape) => (s?.width && s.height ? s.width / s.height : 1)
 /** From six by five a picture is a wide one. Square ones, and nearly square ones, stand with the upright ones. */
 export const isWide = (s: Shape) => ratioOf(s) >= 1.2
-/** Less wide than this, a picture going across the page would be taller than the screen. */
+/** Less wide than this, a picture going across the page would be much taller than most screens. */
 const ACROSS = 1.4
 
 /**

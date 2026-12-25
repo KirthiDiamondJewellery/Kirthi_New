@@ -52,7 +52,7 @@ export const Pieces: CollectionConfig = {
       { label: 'Images and film', fields: [
         { name: 'images', type: 'array', admin: { description: 'The first image is the main one. Each image needs alt text and provenance in the media library.' }, fields: [
           media('image', 'Image', undefined, { required: true }),
-          { name: 'role', type: 'select', defaultValue: 'detail', options: [{ label: 'Hero', value: 'hero' }, { label: 'On the body', value: 'on-body' }, { label: 'Detail', value: 'detail' }, { label: 'Scale', value: 'scale' }, { label: 'Sketch', value: 'sketch' }, { label: 'Packaging', value: 'packaging' }] },
+          { name: 'role', type: 'select', defaultValue: 'detail', options: [{ label: 'Hero', value: 'hero' }, { label: 'On the body', value: 'on-body' }, { label: 'Detail', value: 'detail' }, { label: 'Scale', value: 'scale' }, { label: 'Sketch', value: 'sketch' }, { label: 'Packaging', value: 'packaging' }], admin: { description: '“Hero” is the photograph that stands beside the sketch when both are there. In lists the first photograph is shown. The other names are for your own order.' } },
         ] },
         media('film', 'Film'),
         gallery('spin', '360-degree spin frames', `Frames in order, if supplied. ${NOT_YET}`),

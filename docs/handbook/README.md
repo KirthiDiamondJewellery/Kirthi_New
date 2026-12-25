@@ -322,7 +322,7 @@ A page is shared with its **Sharing image**, or else with its own main photograp
 - Film made smaller for phones, and films from another website.
 - Announcements, links beneath a menu entry, and counting visitors.
 - 360-degree frames and the certificate file of a piece, the tags of an article, and the logo of a press mention.
-- The check of the whole site every night.
+
 - A second step at sign-in for the owner.
 
 Where a box for one of these is already in the admin, it says that it is not used yet.

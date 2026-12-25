@@ -123,9 +123,9 @@ export const publishRules =
   (opts: { consent?: boolean; always?: boolean } = {}): CollectionBeforeChangeHook =>
   async ({ data, req, collection, originalDoc, context }) => {
     if (originalDoc?.deletedAt && roleOf(req) === 'contributor') throw new APIError('This is in the trash. An editor or the owner can bring it back.', 403, undefined, true)
+    const live = originalDoc?.id && collection.versions?.drafts ? await readLive(req, collection.slug, originalDoc.id) : null
     // Anything goes into the trash, whatever the rules would say about its words by now.
     if (data.deletedAt) return data
-    const live = originalDoc?.id && collection.versions?.drafts ? await readLive(req, collection.slug, originalDoc.id) : null
     const aside = savesDraft(req, data._status)
     // A contributor writes drafts. Anything already on the site is changed, or taken down, by an editor or the owner.
     if (roleOf(req) === 'contributor' && live && !aside)

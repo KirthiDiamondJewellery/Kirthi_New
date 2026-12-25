@@ -4,6 +4,7 @@ import { layout } from '@/blocks'
 import { media, NOT_YET, seoTab } from '@/fields'
 import { linkTo, webLink } from '@/fields/links'
 import { guardRate } from '@/hooks/goldRate'
+import { indexNowHome } from '@/hooks/indexNow'
 import { globalPublishRules, globalRestoreRules } from '@/hooks/publishRules'
 import { DEFAULT_WORDS } from '@/lib/bannedVocabulary'
 import { numberProblem } from '@/lib/contact'
@@ -33,9 +34,9 @@ export const NECKLACE_PARTS = [
 ]
 
 export const Home: GlobalConfig = {
-  slug: 'home', label: 'Home page', admin: { group: 'Pages', description: 'Changes here go live when saved. Earlier versions are kept and can be restored.' }, access: editable, versions: { max: 50 }, hooks: { beforeOperation: [globalRestoreRules], beforeChange: [globalPublishRules] },
+  slug: 'home', label: 'Home page', admin: { group: 'Pages', description: 'Changes here go live when saved. Earlier versions are kept and can be restored.' }, access: editable, versions: { max: 50 }, hooks: { beforeOperation: [globalRestoreRules], beforeChange: [globalPublishRules], afterChange: [indexNowHome] },
   fields: [{ type: 'tabs', tabs: [
-    { label: 'First screen', description: 'The site shows the headline, the line below it and the parts that have a page. The picture, the drawing, the invitation to choose and the positions are not used yet: they wait for the home page with the necklace.', fields: [
+    { label: 'First screen', description: 'The site shows the headline, the line below it and the parts that have a page. The picture, the drawing, the invitation to choose, which part of the necklace each one is, and the positions are not used yet: they wait for the home page with the necklace.', fields: [
       { name: 'kicker', type: 'text', defaultValue: 'A bespoke diamond jewellery house in Kochi and Calicut, established in 2006.' },
       { name: 'headline', type: 'text', required: true, defaultValue: 'Celebrated craftsmanship.' },
       media('signaturePiece', 'The piece shown on the home page', 'A real photograph of one piece on a plain ground. Not shown yet.'),

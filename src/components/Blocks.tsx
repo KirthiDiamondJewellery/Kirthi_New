@@ -203,7 +203,7 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
     }
     case 'testimonial': {
       const t = b.testimonial && typeof b.testimonial === 'object' ? b.testimonial : null
-      return t && maySpeak(t) ? <Section b={b}><blockquote><p className="quote">{t.text}</p><p className="mono">{t.link ? <a href={t.link}>{t.source}</a> : t.source}{t.date ? `, ${dayInWords(t.date)}` : null}</p></blockquote></Section> : null
+      return t && maySpeak(t) ? <Section b={b}><blockquote><p className="quote">{t.text}</p><p className="mono">{t.link ? <a className="press" href={t.link}>{t.source}</a> : t.source}{t.date ? `, ${dayInWords(t.date)}` : null}</p></blockquote></Section> : null
     }
     case 'faqGroup': {
       const faqs = asked(b)

@@ -192,6 +192,9 @@ export interface Piece {
   images?:
     | {
         image: number | Media;
+        /**
+         * “Hero” is the photograph that stands beside the sketch when both are there. In lists the first photograph is shown. The other names are for your own order.
+         */
         role?: ('hero' | 'on-body' | 'detail' | 'scale' | 'sketch' | 'packaging') | null;
         id?: string | null;
       }[]
@@ -446,6 +449,9 @@ export interface Piece {
             blockType: 'imageText';
           }
         | {
+            /**
+             * For a sentence of the house, or one taken out of the text. What a client said belongs under Testimonials and press, where it is ticked that the person has agreed.
+             */
             quote: string;
             attribution?: string | null;
             /**
@@ -1205,6 +1211,9 @@ export interface Collection {
             blockType: 'imageText';
           }
         | {
+            /**
+             * For a sentence of the house, or one taken out of the text. What a client said belongs under Testimonials and press, where it is ticked that the person has agreed.
+             */
             quote: string;
             attribution?: string | null;
             /**
@@ -2066,6 +2075,9 @@ export interface Journal {
             blockType: 'imageText';
           }
         | {
+            /**
+             * For a sentence of the house, or one taken out of the text. What a client said belongs under Testimonials and press, where it is ticked that the person has agreed.
+             */
             quote: string;
             attribution?: string | null;
             /**
@@ -2851,6 +2863,9 @@ export interface BridalStory {
             blockType: 'imageText';
           }
         | {
+            /**
+             * For a sentence of the house, or one taken out of the text. What a client said belongs under Testimonials and press, where it is ticked that the person has agreed.
+             */
             quote: string;
             attribution?: string | null;
             /**
@@ -3737,6 +3752,9 @@ export interface CaseStudy {
             blockType: 'imageText';
           }
         | {
+            /**
+             * For a sentence of the house, or one taken out of the text. What a client said belongs under Testimonials and press, where it is ticked that the person has agreed.
+             */
             quote: string;
             attribution?: string | null;
             /**
@@ -4702,6 +4720,9 @@ export interface Boutique {
             blockType: 'imageText';
           }
         | {
+            /**
+             * For a sentence of the house, or one taken out of the text. What a client said belongs under Testimonials and press, where it is ticked that the person has agreed.
+             */
             quote: string;
             attribution?: string | null;
             /**
@@ -5448,6 +5469,9 @@ export interface Page {
             blockType: 'imageText';
           }
         | {
+            /**
+             * For a sentence of the house, or one taken out of the text. What a client said belongs under Testimonials and press, where it is ticked that the person has agreed.
+             */
             quote: string;
             attribution?: string | null;
             /**
@@ -11027,6 +11051,9 @@ export interface Home {
             blockType: 'imageText';
           }
         | {
+            /**
+             * For a sentence of the house, or one taken out of the text. What a client said belongs under Testimonials and press, where it is ticked that the person has agreed.
+             */
             quote: string;
             attribution?: string | null;
             /**

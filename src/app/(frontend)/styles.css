@@ -668,6 +668,8 @@ main > :has(> div:nth-last-child(1 of :not(script)) > [class*="tone-"]) + .back-
 :is(h1, .quote):lang(ml) { line-height: 1.35; }
 .meta.byline { margin-top: 8px; }
 section > .compare { margin-top: 12px; }
+/* The name of a publication that leads to what it printed. */
+.press { display: inline-flex; align-items: center; min-height: 44px; }
 /* Photographs laid out by hand: a wide one across the page, two upright ones together, one alone no taller than the screen. */
 .photos > :not(h2) + * { margin-top: 12px; }
 .photos .pair { grid-template-columns: var(--cols); }

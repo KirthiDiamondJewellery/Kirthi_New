@@ -55,30 +55,29 @@ export async function BoutiqueList({ page }: { page: number }) {
     <div data-kind="boutique">
       <PageHead kicker={own?.kicker} title={title} text={own?.introduction || count} />
       <MainFilm page={own} />
+      {/* Nothing else leads to a collection, so it stands here also while no piece does. */}
+      {collections.length > 0 && (
+        <section className="wrap" style={{ paddingTop: 0 }}>
+          <h2 className="sec">Collections <span className="count">{collections.length}</span></h2>
+          <div className="strip">
+            {collections.map((c, i) => (
+              <Link key={c.id} href={`/shop/collections/${c.slug}`}>
+                {stillOf(c.hero) ? <Media media={stillOf(c.hero)} ratio="5 / 4" sizes="(min-width: 900px) 33vw, 72vw" priority={i === firstPictured} /> : null}
+                <h3>{tie(c.name)}</h3>
+                <p className="meta">{tie([c.season, c.count ? `${c.count} ${c.count === 1 ? 'piece' : 'pieces'}` : null].filter(Boolean).join(', '))}</p>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
       {list.totalDocs === 0 ? (
-        <Empty list="boutique" words={own?.whenEmpty} title="Nothing is listed here yet." text={`Ask ${atTheBoutiques(shops) || 'us'}, or have a piece made for you.`} />
+        <Empty list="boutique" words={own?.whenEmpty} title={collections.length ? 'No piece is listed here yet.' : 'Nothing is listed here yet.'} text={`Ask ${atTheBoutiques(shops) || 'us'}, or have a piece made for you.`} />
       ) : (
-        <>
-          {collections.length > 0 && (
-            <section className="wrap" style={{ paddingTop: 0 }}>
-              <h2 className="sec">Collections <span className="count">{collections.length}</span></h2>
-              <div className="strip">
-                {collections.map((c, i) => (
-                  <Link key={c.id} href={`/shop/collections/${c.slug}`}>
-                    {stillOf(c.hero) ? <Media media={stillOf(c.hero)} ratio="5 / 4" sizes="(min-width: 900px) 33vw, 72vw" priority={i === firstPictured} /> : null}
-                    <h3>{tie(c.name)}</h3>
-                    <p className="meta">{tie([c.season, c.count ? `${c.count} ${c.count === 1 ? 'piece' : 'pieces'}` : null].filter(Boolean).join(', '))}</p>
-                  </Link>
-                ))}
-              </div>
-            </section>
-          )}
-          <section className="wrap" style={{ paddingTop: 0 }}>
-            <h2 className="sec">Pieces <span className="count">{list.totalDocs}</span></h2>
-            <div className="tiles">{list.docs.map((p, i) => <PieceTile key={p.id} piece={p} priority={i < 2 && firstPictured < 0} />)}</div>
-            <Pager base="/shop" page={page} pages={list.totalPages} />
-          </section>
-        </>
+        <section className="wrap" style={{ paddingTop: 0 }}>
+          <h2 className="sec">Pieces <span className="count">{list.totalDocs}</span></h2>
+          <div className="tiles">{list.docs.map((p, i) => <PieceTile key={p.id} piece={p} priority={i < 2 && firstPictured < 0} />)}</div>
+          <Pager base="/shop" page={page} pages={list.totalPages} />
+        </section>
       )}
       <Blocks blocks={own?.layout} />
       <JsonLd data={[
