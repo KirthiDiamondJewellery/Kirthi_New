@@ -456,10 +456,11 @@ describe('a file that does not arrive', () => {
   const again = 'If yours is one of these, please try again in a few minutes.'
   const picture = `Nothing was saved, because the file did not arrive. Photographs can be JPEG, PNG, WebP, AVIF or TIFF files, and film MP4, MOV or WebM. ${again}`
 
+  // With 413 the form for several files says that it was saved.
   it('because it is too large, is refused before it has travelled, with its size', async () => {
     const before = await count(), heavy = async (mb: number) => Buffer.concat([await photograph(), Buffer.alloc(mb * MB)])
-    expect(await saveWith('media', 'heavy.jpg', 'image/jpeg', await heavy(61), ready)).toEqual([413, 'This photograph has 62 MB. The largest that can be uploaded has 60 MB.', [1]])
-    expect(await saveWith('documents', 'heavy.pdf', 'application/pdf', await heavy(16), { kind: 'Consent' })).toEqual([413, 'This paper has 17 MB. The largest that can be uploaded has 15 MB.', [1]])
+    expect(await saveWith('media', 'heavy.jpg', 'image/jpeg', await heavy(61), ready)).toEqual([400, 'This photograph has 62 MB. The largest that can be uploaded has 60 MB.', [1]])
+    expect(await saveWith('documents', 'heavy.pdf', 'application/pdf', await heavy(16), { kind: 'Consent' })).toEqual([400, 'This paper has 17 MB. The largest that can be uploaded has 15 MB.', [1]])
     expect([await count(), kept()]).toEqual([before, []])
   })
   it('because storage is busy or the kind of file is not used, is never counted as saved, and the reason is said in plain words', async () => {

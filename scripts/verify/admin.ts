@@ -1,5 +1,8 @@
 import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import sharp from 'sharp'
+import { LIMITS, MB } from '../../src/lib/fileKinds'
 import { check, openChromium, until } from './lib'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64')
@@ -129,6 +132,24 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
     }
     await page.setViewportSize({ width: 1280, height: 900 })
 
+    // Two photographs at once, one of them too large. It is refused with its reason, and only the other is counted as saved.
+    const two = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-two-')), small = await sharp({ create: { width: 900, height: 1200, channels: 3, background: '#8a6a2c' } }).jpeg().toBuffer()
+    fs.writeFileSync(two + '/heavy-one.jpg', Buffer.concat([small, Buffer.alloc(LIMITS.photograph * MB)])); fs.writeFileSync(two + '/light-one.jpg', small)
+    await page.goto(base + '/admin/collections/media')
+    await page.getByRole('button', { name: /bulk upload/i }).click()
+    await page.locator('dialog input[type="file"]').first().setInputFiles([two + '/heavy-one.jpg', two + '/light-one.jpg'])
+    await page.locator('dialog').getByText('heavy-one').first().waitFor()
+    await page.locator('dialog').getByRole('button', { name: /^(save|upload)/i }).last().click()
+    const heard = new Set<string>()
+    await until(async () => { for (const t of await page.locator('[data-sonner-toast]').allInnerTexts()) heard.add(t.replace(/\s+/g, ' ')); return [...heard].some((t) => /Failed to save|Successfully saved/.test(t)) }, 40000, 150)
+    await page.waitForTimeout(600); for (const t of await page.locator('[data-sonner-toast]').allInnerTexts()) heard.add(t.replace(/\s+/g, ' '))
+    const said = [...heard].join(' | ')
+    if (!/Successfully saved 1 file/.test(said) || !/Failed to save 1 file/.test(said) || !said.includes(`The largest that can be uploaded has ${LIMITS.photograph} MB.`)) fail('Of two photographs one was too large, and the admin says: ' + (said || 'nothing'))
+    const list = await call('GET', '/api/media?where[filename][like]=-one&depth=0'), arrived = (list.body.docs ?? []) as { id: number; filename: string }[]
+    if (arrived.map((m) => m.filename).join() !== 'light-one.webp') fail('Of two photographs at once, one of them too large, the library has: ' + arrived.map((m) => m.filename).join(', '))
+    for (const m of arrived) await call('DELETE', `/api/media/${m.id}`)
+    fs.rmSync(two, { recursive: true, force: true })
+
     // 4. Complete the image, publish, and see the piece live.
     await call('PATCH', `/api/media/${mediaId}`, { alt: 'A ring on a bench', provenance: 'original', source: 'Verification', takenOn: '2026-01-01' })
     const made = await call('POST', '/api/pieces', { name: 'Journey piece', slug: 'journey-piece', images: [{ image: mediaId }], _status: 'published' })
@@ -217,6 +238,6 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
     note('Driven through the screens: the public form, sign-in, the dashboard, the piece edit screen at desktop and phone width, preview and leaving it.')
     note('Driven through the same API the screens use: upload, blocked publish, publish, usage and delete guard, drafts, version restore, unpublish.')
     note('A bridal story: refused without consent, published with it, and taken off the site with its photograph by the button for a client who no longer agrees, on a phone.')
-    note('Not covered yet: bulk upload, film upload and transcoding, building an article with inline media, and scheduled publishing.')
+    note('Not covered yet: a film chosen on the upload screen, building an article with inline media, and scheduled publishing.')
   })
 }

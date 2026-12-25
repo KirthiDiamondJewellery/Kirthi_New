@@ -86,7 +86,8 @@ export const uploadRules = (library: Library): CollectionBeforeOperationHook => 
     if (!sent) req.file.name = plainName(req.file.name, kind)
     // Only a file under a new key of its own: one that takes the place of another is still in use.
     if (sent?._objectKey) req.context[FRESH] = { path: [sent.prefix, sent._objectKey, req.file.name].filter(Boolean).join('/'), name: req.file.name } satisfies Fresh
-    if (req.file.size > LIMITS[kind] * MB) throw new APIError(`This ${kind} has ${Math.ceil(req.file.size / MB)} MB. The largest that can be uploaded has ${LIMITS[kind]} MB.`, 413, undefined, true)
+    // Not 413, though that is what it means: the form for several files counts such an answer as a file that was saved.
+    if (req.file.size > LIMITS[kind] * MB) throw new APIError(`This ${kind} has ${Math.ceil(req.file.size / MB)} MB. The largest that can be uploaded has ${LIMITS[kind]} MB.`, 400, undefined, true)
     if (kind === 'photograph') req.file.name = await freeName(req, req.file.name)
   }
   return args
