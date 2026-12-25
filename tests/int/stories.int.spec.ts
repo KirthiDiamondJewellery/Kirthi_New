@@ -171,6 +171,9 @@ describe('a client who takes back their consent', () => {
     expect([Boolean(lies.deletedAt), lies.consent?.takenBackOn]).toEqual([true, expect.stringMatching(/T12:00:00.000Z$/)])
     // Its page in the trash still names what is left to decide.
     expect((await shownElsewhere(payload, 'bridal-stories', told.id)).map((p) => p.picture.id)).toEqual([photograph])
+    // Brought back, it is a draft. To be on the site again it needs a new paper.
+    const bring = async (_status: string) => { const r = await ask('PATCH', `/bridal-stories/${told.id}?trash=true`, token, { deletedAt: null, _status }); return [r.status, /took back their consent/.test(r.text), await bySlug('bridal-stories', told.slug)] }
+    expect([await bring('published'), await bring('draft')]).toEqual([[400, true, null], [200, false, null]])
   })
 
   it('is heard by the owner and editors only, also when nothing was published yet', async () => {
