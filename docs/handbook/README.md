@@ -218,6 +218,7 @@ The name in the menu does not follow. Change it under Settings, **Navigation**.
 
 Address, phone and hours are written once, under The house, **Boutiques**, and every page shows them from there. Choose **Publish changes** when you are done: a change that is only saved is not on the website.
 
+- **Introduction:** two or three sentences that stand after the address on the page of the boutique, for example how to find the door.
 - **Opening hours:** one line for all days with the same hours. A day with a break has two lines. A day on no line is shown as closed.
 - **Holidays and special days:** enter the date and tick **Closed**, or enter the hours of that day. A note can name the holiday. The page of the boutique shows it until the day has passed, and other pages from two weeks before.
 - **Google does not hear of a holiday from here** for its map. Enter it there too.
