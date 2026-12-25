@@ -40,7 +40,7 @@ export async function silenceCheck(base: string, admin: { email: string; passwor
       await again('The database answers again')
       note(`Of eight who came at once while the database said nothing, the last had an answer after ${(longest / 1000).toFixed(1)} seconds.`)
 
-      const writing = async (how: string) => { await sql(`ALTER DATABASE ${database} ${how}`); await sql(`SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '${database}' AND pid <> ${(await reader.query('SELECT pg_backend_pid() AS me')).rows[0].me}`) }
+      const writing = async (how: string) => { await sql(`ALTER DATABASE ${database} ${how}`); await sql(`SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '${database}' AND pid <> ${(await reader.query('SELECT pg_backend_pid() AS me')).rows[0].me}`); await sleep(500) }
       await writing('SET default_transaction_read_only = on')
       try {
         await sleep(10_500)

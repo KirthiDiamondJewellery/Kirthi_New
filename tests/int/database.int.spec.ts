@@ -14,7 +14,7 @@ vi.mock('next/server', async (original) => ({ ...(await original<typeof import('
  * reaches it through a gate, as it reaches a real one through a network.
  */
 let gate: Server, open = true, closesAt: RegExp | null = null, cutsAt: RegExp | null = null
-const lines = new Set<Socket>()
+const lines = new Set<Socket>(), dead = new WeakSet<Socket>()
 const OWNER = { email: 'owner@test.invalid', password: 'a long enough pass phrase' }
 let payload: Payload, config: never, cookie = '', enquire: (r: NextRequest) => Promise<Response>, flushProblems: () => void
 const real = new URL(process.env.DATABASE_URL!)
@@ -34,7 +34,7 @@ beforeAll(async () => {
   gate = createServer((visitor) => {
     const base = connect(Number(real.port || 5432), real.hostname)
     lines.add(visitor)
-    visitor.on('data', (d) => { if (cutsAt?.test(d.toString('latin1'))) { cutsAt = null; visitor.destroy(); return } if (closesAt?.test(d.toString('latin1'))) { open = false; closesAt = null } if (open) base.write(d) }).on('error', () => {}).on('close', () => { lines.delete(visitor); base.destroy() })
+    visitor.on('data', (d) => { if (dead.has(visitor)) return; if (cutsAt?.test(d.toString('latin1'))) { cutsAt = null; visitor.destroy(); return } if (closesAt?.test(d.toString('latin1'))) { open = false; closesAt = null } if (open) base.write(d) }).on('error', () => {}).on('close', () => { lines.delete(visitor); base.destroy() })
     base.on('data', (d) => { if (open) visitor.write(d) }).on('error', () => {}).on('close', () => visitor.destroy())
   })
   await new Promise<void>((ready) => gate.listen(0, '127.0.0.1', ready))
@@ -109,6 +109,30 @@ describe('a connection that is cut off in the middle of a save', () => {
       expect(ended.mock.calls.map(([e]) => e.message)).toEqual([])
       expect((await payload.count({ collection: 'timeline' })).totalDocs).toBe(before)
     } finally { process.off('uncaughtException', ended) }
+  })
+})
+
+describe('connections that went dead while nobody used them, as when the host stops a copy of the site between two visitors', () => {
+  const later = (now = Date.now) => { vi.spyOn(Date, 'now').mockImplementation(() => now() + 60_000) }
+  it('do not cost the next visitor a page, nor a colleague a save', async () => {
+    // Several at once, so that there are several connections.
+    await Promise.all(Array(5).fill(null).map(() => api('GET', '/timeline')))
+    expect(lines.size).toBeGreaterThan(2)
+    for (const l of lines) dead.add(l)
+    later()
+    const saved = await api('POST', '/timeline', { year: '1987', title: 'A later year', text: 'Words' })
+    expect(saved).toMatchObject({ status: 201 })
+    expect(saved.seconds).toBeLessThan(3)
+    const all = await Promise.all(Array(5).fill(null).map(() => api('GET', '/timeline')))
+    for (const r of all) { expect(r.status).toBe(200); expect(r.seconds).toBeLessThan(3) }
+  })
+  it('make nobody wait longer when the whole database is silent', async () => {
+    await Promise.all(Array(5).fill(null).map(() => api('GET', '/timeline')))
+    open = false
+    later()
+    const r = await ask()
+    expect(r.status).toBe(503)
+    expect(r.seconds).toBeLessThan(9)
   })
 })
 

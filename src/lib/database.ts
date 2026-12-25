@@ -4,7 +4,7 @@ import type { Payload } from 'payload'
 import { onlyIfOurs } from './liveDatabase'
 
 type Options = Parameters<typeof postgresAdapter>[0]['pool']
-type Client = Parameters<NonNullable<Options['onConnect']>>[0] & { release?: (close?: boolean) => void; connectionParameters?: { query_timeout?: number } }
+type Client = Parameters<NonNullable<Options['onConnect']>>[0] & { release?: (close?: boolean) => void; connectionParameters?: { query_timeout?: number }; usedAt?: number }
 
 /**
  * How long a question may take in all, with the time it stands in the queue for a connection. When the database has fallen
@@ -36,7 +36,7 @@ const allow = (client: Client, time: number) => { if (PATIENCE && client.connect
 function dropWhenSilent(client: Client) {
   const ask = client.query.bind(client) as (...question: unknown[]) => unknown
   const query = (...question: unknown[]) => {
-    const at = Date.now(), answer = ask(...question)
+    const at = client.usedAt = Date.now(), answer = ask(...question)
     // Only the first question has stood in the queue before.
     allow(client, patience())
     if (answer instanceof Promise) answer.then(answered, (e: Error) => { if (unanswered(e, at)) { client.release?.(true); client.release = () => {} } })
@@ -58,23 +58,43 @@ export const pool = (): Options => ({
   },
 })
 
-/** Without this a question could wait in the queue as long as it may take, and then as long again for its answer. */
-export function countTheQueue(made: Payload['db']['pool']) {
+const RESTED = 5_000, SIGN_OF_LIFE = 1_000
+let goneBefore = 0
+
+/**
+ * Two things the pool does not do by itself. The time in the queue for a connection counts, or a question could wait there
+ * as long as it may take, and then as long again for its answer. And a connection that has rested is asked for a sign of
+ * life: the host stops a copy of the site between two visitors, its connections go dead meanwhile, and the next visitor
+ * would be the one to find that out.
+ */
+export function lookAfter(made: Payload['db']['pool']) {
   if (!PATIENCE) return
-  const { connect, query } = made as unknown as Record<'connect' | 'query', (...args: unknown[]) => Promise<Client>>
+  const { connect, query } = made as unknown as { connect: () => Promise<Client>; query: (...question: unknown[]) => Promise<unknown> }
+  const isAlive = async (client: Client) => {
+    const { usedAt = Date.now() } = client
+    if (usedAt > Date.now() - RESTED) return true
+    allow(client, SIGN_OF_LIFE)
+    if (usedAt >= goneBefore && (await client.query('SELECT 1').then(() => true, () => false))) return true
+    // Those that have rested as long as this one are gone too, and nobody waits for each of them.
+    goneBefore = Date.now() - RESTED
+    return false
+  }
+  const take = async () => {
+    const at = Date.now(), until = at + patience(), left = () => Math.max(until - Date.now(), 500)
+    for (;;) {
+      made.options.connectionTimeoutMillis = left()
+      const client = await connect.call(made).catch((e: Error) => { unanswered(e, at); throw e })
+      if (await isAlive(client)) { allow(client, left()); return client }
+      client.release?.(true)
+    }
+  }
   Object.assign(made, {
     query(...question: unknown[]) {
       const at = Date.now(), answer = query.apply(made, question)
       answer?.then(answered, (e: Error) => unanswered(e, at))
       return answer
     },
-    connect(done?: (e: Error | undefined, client: Client | undefined, release: unknown) => void) {
-      const at = Date.now(), until = at + patience()
-      made.options.connectionTimeoutMillis = patience()
-      const left = (client?: Client) => { if (client) allow(client, Math.max(until - Date.now(), 500)); return client }
-      if (done) return connect.call(made, (e: Error | undefined, client: Client | undefined, release: unknown) => done(e, left(client), release))
-      return connect.call(made).then(left, (e: Error) => { unanswered(e, at); throw e })
-    },
+    connect: (done?: (e: Error | undefined, client?: Client, release?: unknown) => void) => (done ? void take().then((client) => done(undefined, client, client.release), done) : take()),
   })
 }
 
