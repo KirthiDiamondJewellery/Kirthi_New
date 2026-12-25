@@ -7,12 +7,15 @@ import config from '@/payload.config'
 vi.mock('next/headers', () => ({ draftMode: async () => ({ isEnabled: false }), headers: async () => new Headers() }))
 const { default: PiecePage } = await import('@/app/(frontend)/shop/[slug]/page')
 const { default: CollectionPage } = await import('@/app/(frontend)/shop/collections/[slug]/page')
-const { default: ArticlePage } = await import('@/app/(frontend)/journal/[slug]/page')
+const { default: ArticlePage, generateMetadata: aboutArticle } = await import('@/app/(frontend)/journal/[slug]/page')
+const { default: AnyPage, generateMetadata: aboutPage } = await import('@/app/(frontend)/[...slug]/page')
+const { GET: llms } = await import('@/app/(frontend)/llms.txt/route')
+const { Footer } = await import('@/components/Chrome')
 const { BoutiqueList, JournalList } = await import('@/components/Lists')
 
 /** The pages as a visitor gets them, drawn from the database. */
 let payload: Payload
-type Name = 'pieces' | 'collections' | 'journal' | 'authors'
+type Name = 'pieces' | 'collections' | 'journal' | 'authors' | 'boutiques' | 'pages'
 const make = (collection: Name, data: object) => payload.create({ collection, data: { _status: 'published', ...data } as never }) as unknown as Promise<{ id: number; slug: string }>
 const draw = async (page: ReactNode | Promise<ReactNode>) => { let html = ''; for await (const part of (await prerenderToNodeStream(await page)).prelude) html += part; return html.replaceAll('<!-- -->', '') }
 const at = (slug: string) => ({ params: Promise.resolve({ slug }) })
@@ -69,5 +72,25 @@ describe('a list', () => {
     await payload.update({ collection: 'pieces', id: y.id, data: { layout: [{ blockType: 'pieceSelection', mode: 'latest', limit: 1 }, { blockType: 'pieceSelection', mode: 'manual', pieces: [y.id, x.id] }], relatedPieces: [y.id, x.id] } as never })
     expect(tiles(await draw(PiecePage(at('y'))))).toEqual(['/shop/x', '/shop/x', '/shop/x'])
     expect(tiles(await draw(JournalList({ page: 1 })))).toEqual(['/journal/three', '/journal/two', '/journal/one'])
+  })
+})
+
+describe('words that come from several boxes', () => {
+  it('a title that ends with a question mark has no full stop behind it', async () => {
+    const author = await make('authors', { name: 'Another writer', credentials: 'Test' })
+    await make('journal', { title: 'GIA or IGI: which should you choose?', slug: 'gia-or-igi', summary: 's', directAnswer: 'a', author: author.id })
+    const { title, openGraph } = await aboutArticle(at('gia-or-igi'))
+    expect([title, openGraph?.title]).toEqual([{ absolute: 'GIA or IGI: which should you choose? Kirthi Diamond Jewellery' }, 'GIA or IGI: which should you choose?'])
+  })
+  it('the lines of an address are told apart wherever it stands on one line', async () => {
+    const shop = await make('boutiques', { name: 'Kirthi, Calicut', slug: 'calicut', streetAddress: '61/11508A, Opposite Federal Bank\nPuthiyara', locality: 'Calicut', postalCode: '673004', phone: '+91 98470 00002', hours: [{ days: ['Monday'], opens: '10:00', closes: '19:00' }] })
+    await make('pages', { title: 'Visit', slug: 'visit', layout: [{ blockType: 'boutiqueCard' }, { blockType: 'map', boutique: shop.id }] })
+    const whole = '61/11508A, Opposite Federal Bank, Puthiyara, Calicut'
+    const page = (slug: string) => ({ params: Promise.resolve({ slug: [slug] }) })
+    expect(words(await draw(Footer()))).toContain(`${whole} 673004`)
+    expect(words(await draw(AnyPage(page('visit')))).split(`${whole} 673004`)).toHaveLength(3)
+    expect((await aboutPage(page('calicut'))).description).toContain(whole)
+    expect(said(await draw(AnyPage(page('calicut'))))[0]).toMatchObject({ address: { streetAddress: '61/11508A, Opposite Federal Bank, Puthiyara' } })
+    expect(await (await llms()).text()).toContain(`${whole} 673004.`)
   })
 })

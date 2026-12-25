@@ -6,7 +6,8 @@ import { pageMeta } from '@/lib/meta'
 
 export async function generateMetadata(): Promise<Metadata> {
   const h = await home()
-  return { ...(await pageMeta('/', { title: h.headline, description: h.kicker }, h.seo)), title: { absolute: h.seo?.title || `${h.headline.replace(/\.$/, '')}. Kirthi Diamond Jewellery` } }
+  const meta = await pageMeta('/', { title: h.headline, description: h.kicker }, h.seo)
+  return h.seo?.title ? { ...meta, title: { absolute: h.seo.title } } : meta
 }
 
 export default async function HomePage() {

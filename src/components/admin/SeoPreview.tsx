@@ -1,18 +1,20 @@
 'use client'
 
-import { useFormFields } from '@payloadcms/ui'
+import { useDocumentInfo, useFormFields } from '@payloadcms/ui'
+import { withHouse } from '@/lib/text'
 
 const val = (f: { value?: unknown } | undefined) => (typeof f?.value === 'string' ? f.value : '')
 
 /** Shows how the page will look in a search result, with live counts, as the fields are typed. */
 export function SeoPreview() {
+  const { globalSlug } = useDocumentInfo()
   const v = useFormFields(([fields]) => ({
     seoTitle: val(fields['seo.title']), seoDescription: val(fields['seo.description']),
     title: val(fields.title) || val(fields.name) || val(fields.headline) || val(fields.question),
     fallback: val(fields.summary) || val(fields.shortDescription) || val(fields.introduction) || val(fields.answer) || val(fields.kicker),
     slug: val(fields.slug),
   }))
-  const title = v.seoTitle || (v.title ? `${v.title}. Kirthi Diamond Jewellery` : 'Kirthi Diamond Jewellery')
+  const title = v.seoTitle && globalSlug === 'home' ? v.seoTitle : withHouse(v.seoTitle || v.title, 'Kirthi Diamond Jewellery')
   const description = v.seoDescription || v.fallback || 'The default description from Site settings is used.'
   return (
     <div>

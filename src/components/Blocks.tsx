@@ -13,7 +13,7 @@ import { dayInWords } from '@/lib/india'
 import { faqPage, person, videoObject } from '@/lib/structuredData'
 import { inOrder, newestFirst } from '@/lib/stories'
 import { maySpeak } from '@/lib/testimonials'
-import { langOf } from '@/lib/text'
+import { langOf, sentences } from '@/lib/text'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Block = Record<string, any> & { blockType: string; id?: string | null }
@@ -30,7 +30,7 @@ function Section({ b, label, name, children }: { b: Block; label?: string | null
     <section className={cls} data-block={b.blockType}>
       {label ? <h2 className="sec">{label}</h2> : name ? <h2 className="vh">{name}</h2> : null}
       {children}
-      {b.caption || b.credit ? <p className="note" style={{ marginTop: 10 }}>{b.caption}{b.caption && b.credit ? '. ' : ''}{b.credit}</p> : null}
+      {b.caption || b.credit ? <p className="note" style={{ marginTop: 10 }}>{sentences(b.caption, b.credit)}</p> : null}
     </section>
   )
 }
@@ -178,7 +178,7 @@ async function render(b: Block, { here, priority, form }: Place): Promise<ReactN
               <div key={p.id}>
                 <Media media={stillOf(p.portrait)} ratio="4 / 5" sizes="(min-width: 900px) 25vw, 100vw" />
                 <h3 style={{ marginTop: 8 }}>{p.name}</h3>
-                <p className="note">{[p.role, p.credentials].filter(Boolean).join('. ')}</p>
+                <p className="note">{sentences(p.role, p.credentials)}</p>
                 {p.biography ? <p className="sub">{p.biography}</p> : null}
               </div>
             ))}

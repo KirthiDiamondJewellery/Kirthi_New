@@ -1,5 +1,5 @@
 import { convertLexicalToPlaintext } from '@payloadcms/richtext-lexical/plaintext'
-import { gist, oneLine } from './text'
+import { gist, oneLine, sentences } from './text'
 
 type Entry = { id: number; createdAt: string; sortOrder?: number | null }
 
@@ -44,7 +44,7 @@ const firstWords = (blocks: unknown[] | null | undefined) => ((blocks ?? []) as 
 /** What a story holds, for search results and llms.txt: those facts and its first words, and nothing the entry does not say. */
 export function storyGist(s: Story, house: string, max?: number): string {
   const line = storyFacts(s).join(', '), text = firstWords(s.layout)
-  return line || text ? gist([text ? null : s.title, line, text].filter(Boolean).join('. '), max) : `${s.title}, a bridal story by ${house}.`
+  return line || text ? gist(sentences(text ? null : s.title, line, text), max) : `${s.title}, a bridal story by ${house}.`
 }
 
 /** The same for a commission: the client's brief, or the first words written about it. */

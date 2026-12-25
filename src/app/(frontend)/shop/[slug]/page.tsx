@@ -12,7 +12,7 @@ import { ratesToday } from '@/lib/goldRate'
 import { inr, priceOf } from '@/lib/pricing'
 import { pageMeta } from '@/lib/meta'
 import { breadcrumbList, product } from '@/lib/structuredData'
-import { absoluteUrl } from '@/lib/text'
+import { absoluteUrl, sentences } from '@/lib/text'
 
 // Built on first visit, then kept and refreshed when its content changes. Never worked out afresh for every visitor.
 export const generateStaticParams = async () => []
@@ -61,7 +61,7 @@ export default async function PiecePage({ params }: Props) {
   const priced = showPrice && piece.sellingMode !== 'enquire'
   const rateDay = rate.rateDate ? dayInWords(rate.rateDate) : null
   const cells: [string, string | null | undefined, boolean?][] = [
-    ['Metal', [piece.metal, piece.purity].filter(Boolean).join(', ')], ['Hallmark', piece.hallmark], ['Weight', weight], ['Size', [piece.dimensions, piece.sizes].filter(Boolean).join('. ')],
+    ['Metal', [piece.metal, piece.purity].filter(Boolean).join(', ')], ['Hallmark', piece.hallmark], ['Weight', weight], ['Size', sentences(piece.dimensions, piece.sizes)],
     ['Availability', availability], ['Lead time', piece.leadTime], ['Made to order', piece.customisable, true], ['Care', piece.care, true],
   ]
   const bench = cells.filter(([, v]) => v)
