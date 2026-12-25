@@ -22,7 +22,8 @@ export function validateEnquiry(input: EnquiryInput): Result {
   const typed = clean(input.phone, 120).replace(/\p{Cf}/gu, '')
   const email = clean(input.email, 160)
   const message = readable(input.message)
-  if (!name) errors.name = 'Please give your name.'
+  // The name is what staff press in the list to open a request, so there has to be something to see.
+  if (!name.replace(/\p{DI}/gu, '').trim()) errors.name = 'Please give your name.'
   else if (name.length > 120) errors.name = 'That name is too long.'
   const number = fullNumber(typed), phone = `+${number}`
   if (!typed) errors.phone = 'Please give a phone or WhatsApp number.'
@@ -40,8 +41,9 @@ export const signTime = (secret: string, at = Date.now()) => `${at}.${createHmac
 export function verifyTime(secret: string, stamp?: string | null): number | null {
   const [at, sig] = (stamp ?? '').split('.')
   if (!at || !sig || !/^\d+$/.test(at)) return null
-  const want = createHmac('sha256', secret).update(at).digest('hex').slice(0, 32)
-  return sig.length === want.length && timingSafeEqual(Buffer.from(sig), Buffer.from(want)) ? Number(at) : null
+  // Compared as bytes, and so are the lengths: an accented letter has two, and two lengths that differ throw.
+  const want = Buffer.from(createHmac('sha256', secret).update(at).digest('hex').slice(0, 32)), got = Buffer.from(sig)
+  return got.length === want.length && timingSafeEqual(got, want) ? Number(at) : null
 }
 
 /** Something unusual about a request, in words for staff. `robot` means that it is almost certainly not a person, and only then is it not mailed. */

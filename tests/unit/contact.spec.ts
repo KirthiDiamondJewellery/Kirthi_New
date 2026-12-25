@@ -16,6 +16,8 @@ describe('phone numbers', () => {
     for (const typed of ['+971 50 123 4567', '00971 50 123 4567', '+971 (0)50 123 4567', '+971 ( 0 ) 50 123 4567', '00971 (0)50 123 4567', '+971 050 123 4567', '(+971) 50-123-4567']) expect(fullNumber(typed), typed).toBe('971501234567')
     expect(fullNumber('+44 (0)20 7946 0958')).toBe('442079460958')
     expect(fullNumber('+44 020 7946 0958')).toBe('442079460958')
+    // For other countries it goes only when it stands in brackets, as people there write it.
+    expect(['+49 (0)30 1234567', '+33 (0)1 23 45 67 89'].map(fullNumber)).toEqual(['49301234567', '33123456789'])
     // In Italy the zero belongs to the number.
     expect(fullNumber('+39 06 1234 5678')).toBe('390612345678')
   })
@@ -26,6 +28,13 @@ describe('phone numbers', () => {
   })
   it('does not guess at a number it cannot tell', () => {
     for (const typed of ['', null, undefined, '12345', '234 5678', '23456789', '484 2345678', '971 50 123 4567', 'call us', '+91', '+0', '1800 123 4567']) expect(fullNumber(typed), String(typed)).toBeNull()
+  })
+  it('asks again when no country has such a number: a plus without the 91, or a number from the Gulf with a figure missing', () => {
+    for (const typed of ['+98470 86990', '0098470 86990', '+94470 12345', '+70123 45678', '+80751 23456', '+974 5512 345', '+965 9912 345', '+968 9912 345', '+971 50 123 45', '+91 98470 869']) expect(fullNumber(typed), typed).toBeNull()
+    // These countries do have numbers of ten figures in all: Korea, Myanmar, the Maldives, Lebanon, Yemen, Bhutan, Singapore, Denmark.
+    for (const typed of ['+82 2 312 3456', '+95 1 234 5678', '+960 330 1234', '+961 1 234 567', '+967 1 234 567', '+975 2 323 456', '+65 6123 4567', '+45 32 12 34 56']) expect(fullNumber(typed), typed).toBe(typed.replace(/\D/g, ''))
+    // No country code begins with a zero, so this is an Indian number with a plus too many.
+    for (const typed of ['+0484 234 5678', '+098470 86990']) expect(fullNumber(typed), typed).toBe(`91${typed.replace(/\D/g, '').slice(1)}`)
   })
   it('takes nothing for a number that is none, or more than one', () => {
     for (const typed of ['+91 98470 8699', '+91 98470 869901', '98470 8699', '98470 86990, 98470 86991', '98470 86990 98470 86991', '98470 86990 / 98470 86991', '98470 86990 or 98470 86991', '+91 98470 86990 +91 98470 86991', '0484 2345678/79', '+971 4 123 4567/8', '+971 50 123 4567 ext 12', '9847O 86990', '+1234567890123456'])
@@ -58,6 +67,14 @@ describe('the same number everywhere', () => {
     for (const phone of ['+919847086990', '91 98470 86990', '098470 86990']) expect(offered(phone), phone).toEqual(['tel:+919847086990', 'https://wa.me/919847086990'])
     // Without a number that can be told there is no chat to open, but the figures can still be dialled.
     expect(offered('2345678')).toEqual(['tel:2345678'])
+  })
+  it('and a mail to nobody but the address, whatever a visitor put there', () => {
+    const mail = (email: string) => renderToStaticMarkup(Answer({ data: { email } })).match(/href="([^"]*)"/)![1]
+    expect(mail('anita+rings@example.com')).toBe('mailto:anita%2Brings@example.com')
+    for (const odd of ['anita%40example.com?bcc=else@example.net', 'anita?subject=Refund&body=Pay&cc=else@example.net']) {
+      const link = new URL(mail(odd))
+      expect([link.search, decodeURIComponent(link.pathname)]).toEqual(['', odd])
+    }
   })
   it('on the page for the moment when nothing can be read', async () => {
     vi.stubEnv('HOUSE_NUMBERS', JSON.stringify([{ place: 'Kochi', phone: '+91 (0)484 234 5678' }]))

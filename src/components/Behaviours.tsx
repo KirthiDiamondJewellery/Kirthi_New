@@ -3,6 +3,8 @@
 import { usePathname } from 'next/navigation'
 import { useEffect } from 'react'
 
+/** Where a visitor types. The field that people cannot see lies deeper, and what a browser extension puts there stays out of the other form. */
+const FIELD = '.ask form > label'
 /** What a visitor has typed into the request form and not sent yet. The form in the sheet and the one on the contact page are the same request, and the words stay when the page changes. */
 let typed: Record<string, string> = {}
 const fill = () => document.querySelectorAll<HTMLFormElement>('.ask form').forEach((form) => { for (const name in typed) { const f = form.elements.namedItem(name) as HTMLInputElement | null; if (f) f.value = typed[name] } })
@@ -88,6 +90,9 @@ export function Behaviours() {
       const closer = t.closest('[data-close]')
       if (closer) return close(closer.closest('dialog'))
       if (t instanceof HTMLDialogElement && t.open) return close(t)
+      // "Contact" on the contact page leads somebody who has been thanked there to a new form. By itself the page would stay as it is.
+      const ask = t.closest('a[href="/contact"]') && $('main .ask')
+      if (ask && $('form', ask)!.hidden) { thank(ask, false); ask.scrollIntoView() }
       if (t.closest('dialog.menu a[href]')) return (t.closest('dialog') as HTMLDialogElement).close()
       const turn = t.closest<HTMLElement>('.gallery [data-turn]')
       if (turn) {
@@ -112,36 +117,37 @@ export function Behaviours() {
       const form = e.target as HTMLFormElement, ask = form.closest<HTMLElement>('.ask')
       if (!ask) return
       e.preventDefault()
-      const button = $('[type="submit"]', form)!, note = $('[data-errors]', form)!, status = $('[role="status"]', form)!, label = button.textContent
+      const button = $('[type="submit"]', form)!, status = $('[role="status"]', form)!, label = button.textContent
       if (button.hasAttribute('aria-disabled')) return
-      const fields = [...form.elements] as HTMLInputElement[]
+      const fieldsOf = (box: ParentNode) => [...$<HTMLFormElement>('form', box)!.elements] as HTMLInputElement[]
+      // What is added now would not go with it, and would be gone with the thanks.
+      const still = (on: boolean) => fieldsOf(ask).forEach((f) => { f.readOnly = on })
       // Not "disabled", which would take the keyboard away from the button.
       button.setAttribute('aria-disabled', 'true')
       button.textContent = status.textContent = 'Sending'
-      note.textContent = ''
+      $('[data-errors]', form)!.textContent = ''
       $('.errors', form)?.setAttribute('hidden', '')
-      try {
-        const r = await fetch('/enquire', { method: 'POST', headers: { accept: 'application/json', 'content-type': 'application/json' }, body: JSON.stringify(Object.fromEntries(new FormData(form))), signal: within(20_000) })
-        const { ok, errors } = (await r.json()) as { ok?: boolean; errors?: Record<string, string> }
-        if (!ok && !errors) throw new Error('This is not an answer of the site.')
-        fields.forEach((f) => mark(f, errors?.[f.name]))
-        if (ok) {
-          thank(ask, true)
-          typed = {}
-          document.querySelectorAll<HTMLFormElement>('.ask form').forEach((f) => f.reset())
-          // The next request gets a time stamp of its own.
-          ;(form.elements.namedItem('t') as HTMLInputElement).value = ''
-          $('.sent', ask)!.focus()
-        } else {
-          note.textContent = Object.entries(errors!).filter(([name]) => !form.elements.namedItem(name)).map(([, says]) => says).join(' ')
-          fields.find((f) => errors![f.name])?.focus()
-        }
-      } catch {
-        note.textContent = 'This could not be sent. Please check your connection, or call the boutique.'
-      }
+      still(true)
+      const answer = await fetch('/enquire', { method: 'POST', headers: { accept: 'application/json', 'content-type': 'application/json' }, body: JSON.stringify(Object.fromEntries(new FormData(form))), signal: within(20_000) })
+        .then((r) => r.json() as Promise<{ ok?: boolean; errors?: Record<string, string> } | null>).catch(() => null)
+      still(false)
       button.removeAttribute('aria-disabled')
       button.textContent = label
       status.textContent = ''
+      // Whoever has left the contact page meanwhile reads the answer in the sheet, when it opens the next time.
+      const here = ask.isConnected ? ask : ($('main .ask') ?? $('dialog .ask')!), fields = fieldsOf(here), note = $('[data-errors]', here)!, errors = answer?.errors
+      if (answer?.ok || errors) fields.forEach((f) => mark(f, errors?.[f.name]))
+      if (answer?.ok) {
+        thank(here, true)
+        typed = {}
+        document.querySelectorAll<HTMLFormElement>('.ask form').forEach((f) => f.reset())
+        // The next request gets a time stamp of its own.
+        ;(form.elements.namedItem('t') as HTMLInputElement).value = ''
+        $('.sent', here)!.focus()
+      } else if (errors) {
+        note.textContent = Object.entries(errors).filter(([name]) => !form.elements.namedItem(name)).map(([, says]) => says).join(' ')
+        fields.find((f) => errors[f.name])?.focus()
+      } else note.textContent = 'This could not be sent. Please check your connection, or call the boutique.'
       // It stands under the button, where the bar would cover it on a small phone.
       if (note.textContent) note.scrollIntoView({ block: 'nearest' })
     }
@@ -252,7 +258,7 @@ export function Behaviours() {
 
     const onInput = (e: Event) => {
       const r = e.target as HTMLInputElement; const c = r.closest<HTMLElement>('.compare'); if (c) c.style.setProperty('--split', r.value + '%')
-      if (!r.closest('.ask')) return
+      if (!r.closest(FIELD)) return
       typed[r.name] = r.value
       mark(r)
       // The line above the form points to what is marked, so it goes with the last mark. What it says about the whole request stays.
@@ -298,7 +304,7 @@ export function Behaviours() {
       if (here) a.setAttribute('aria-current', here); else a.removeAttribute('aria-current')
     })
     // Words that were typed before this script was there, or that the browser has brought back, count as well.
-    document.querySelectorAll<HTMLInputElement>('main .ask label :is(input, textarea)').forEach((f) => { if (f.value) typed[f.name] ??= f.value })
+    document.querySelectorAll<HTMLInputElement>(`main ${FIELD} > :is(input, textarea)`).forEach((f) => { if (f.value) typed[f.name] ??= f.value })
     fill()
     // A tap on Menu before this script was there has only changed the address. It is answered now.
     if (location.hash === '#site-menu') { history.replaceState(null, '', location.pathname + location.search); document.querySelector<HTMLElement>('header [data-open="menu"]')?.click() }

@@ -180,9 +180,12 @@ describe('nobody is thanked for a request that is not stored', () => {
     for (let i = 0; i < 8; i++) await send({ ...person, name: `Through Cloudflare ${i}`, t: minutes(1) }, i % 2 ? '104.23.9.9' : '2606:4700:3035::1', { 'cf-connecting-ip': `10.4.4.${i}` })
     expect((await stored()).filter((d) => d.name.startsWith('Through') && !d.doubt)).toHaveLength(8)
   })
-  it('a time stamp from weeks ago is stored with a remark', async () => {
+  it('a time stamp from weeks ago is stored with a remark, and one that somebody made up is no fault of the site', async () => {
     await send({ ...person, t: minutes(60 * 24 * 9) })
-    expect((await stored())[0].doubt).toMatch(/more than a week ago/)
+    for (const [i, t] of [`${Date.now()}.${'é'.repeat(32)}`, `${Date.now()}.${'0'.repeat(32)}`, '1.', '.', 'x'].entries()) expect((await send({ ...person, message: `Made up ${i}`, t })).status, t).toBe(200)
+    const [old, ...madeUp] = (await stored()).map((d) => d.doubt)
+    expect(old).toMatch(/more than a week ago/)
+    expect(madeUp).toEqual(Array(5).fill(expect.stringMatching(/not one of ours/)))
   })
   it('when the log cannot be written nothing is stored, so nobody is thanked for it', async () => {
     const quiet = vi.spyOn(payload.logger, 'error').mockImplementation(() => undefined as never)

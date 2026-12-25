@@ -45,7 +45,7 @@ beforeAll(async () => {
     token[role] = (await ask('POST', '/users/login', undefined, account)).body.token
   }
   const hours = [{ days: ['Monday'], opens: '10:00', closes: '19:00' }]
-  await payload.create({ collection: 'boutiques', data: { name: 'Kirthi, Kochi', slug: 'kochi', phone: '+91 98470 86990', streetAddress: '1 Test Road\nTest Junction', locality: 'Kochi', region: 'Kerala', postalCode: '682024', enquiryEmail: 'kochi@house.test', hours, _status: 'published' } as never })
+  await payload.create({ collection: 'boutiques', data: { name: 'Kirthi, Kochi', slug: 'kochi', phone: '+91 98470 86990', streetAddress: '1 Test Road,\nTest Junction, ', locality: 'Kochi', region: 'Kerala', postalCode: '682024', enquiryEmail: 'kochi@house.test', hours, _status: 'published' } as never })
   await payload.create({ collection: 'boutiques', data: { name: 'Kirthi, Calicut', slug: 'calicut', phone: '+91 98470 86002', streetAddress: '2 Test Road', locality: 'Calicut', hours, _status: 'published' } as never })
   await payload.create({ collection: 'boutiques', data: { name: 'Not open yet', slug: 'soon', phone: '+91 98470 86003', streetAddress: '3 Test Road', locality: 'Thrissur', email: 'soon@house.test', hours, _status: 'draft' } as never, draft: true })
 }, 120_000)
@@ -133,6 +133,21 @@ describe('while very many requests come in, the mails about them are held back',
     await send({ name: 'Late 2' }); await settle()
     expect(mail).toHaveBeenCalledTimes(2)
     expect(mail.mock.calls[1][0].text).toContain('2 of them wait')
+  })
+  it('also when that mail was cut off in the middle: a quarter of an hour later the next request brings a new one', async () => {
+    await crowd()
+    await send({ name: 'Late 1' })
+    // The host has ended the call while the mail went out. The queue believes for ever that somebody is at work on it.
+    later.length = 0
+    const [job] = await jobs()
+    const begun = (minutes: number) => payload.db.updateOne({ collection: 'payload-jobs' as never, id: job.id, data: { processing: true, updatedAt: new Date(Date.now() - minutes * MINUTE).toISOString() } })
+    await begun(5)
+    await send({ name: 'Late 2' }); await settle()
+    expect(mail).not.toHaveBeenCalled()
+    await begun(20)
+    await send({ name: 'Late 3' }); await settle()
+    expect(subjects()).toEqual(['Very many requests are coming in from the website'])
+    expect(mail.mock.calls[0][0].text).toContain('3 of them wait')
   })
   it('and when the mail server is gone as well, it hears of it later', async () => {
     await crowd()

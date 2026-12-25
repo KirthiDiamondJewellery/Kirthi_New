@@ -13,6 +13,8 @@ const openSheet = async (page: Page, by = '.dock .primary[data-open="enquire"]')
 }
 const shut = async (page: Page) => { await page.keyboard.press('Escape'); await page.waitForTimeout(600) }
 const visit = async (page: Page, url: string) => { await page.goto(url, { waitUntil: 'load' }); await page.waitForTimeout(400) }
+/** On to the first page by a link of the site, so that the scripts go on. */
+const goHome = async (page: Page, base: string) => { await page.evaluate(() => (document.querySelector('.wordmark') as HTMLAnchorElement).click()); await page.waitForURL(base + '/') }
 /** The form stands in two places. What is checked first holds for both. */
 const FORMS = [
   { name: 'the sheet', box: '#enquire .ask', open: async (page: Page, base: string) => { await visit(page, base + '/'); await openSheet(page) } },
@@ -51,7 +53,7 @@ export async function requestForm(base: string, admin: { email: string; password
     for (const [name, slug, locality, phone] of [['Form Kochi', 'form-kochi', 'Kochi', '+91 98470 00001'], ['Form Calicut', 'form-calicut', 'Calicut', '+91 98470 00002']]) await make('/boutiques', { name, slug, streetAddress: '1 Test Road', locality, phone, hours: [{ days: ['Monday'], opens: '10:00', closes: '19:00' }] })
     const piece = await make('/pieces', { name: 'Form ring', slug: 'form-ring' })
     if (!(await until(async () => (await (await fetch(base + '/')).text()).includes('Form Calicut') && (await fetch(base + '/shop/form-ring')).ok, 20_000, 500))) throw new Error('The entries made for this check do not appear')
-    const stored = async (name: string) => (await api('GET', `/enquiries?limit=20&depth=0&where[name][equals]=${encodeURIComponent(name)}`)).docs as { id: number; phone: string; doubt?: string; boutiqueChoice?: string }[]
+    const stored = async (name: string) => (await api('GET', `/enquiries?limit=20&depth=0&where[name][equals]=${encodeURIComponent(name)}`)).docs as { id: number; phone: string; message?: string; doubt?: string; boutiqueChoice?: string }[]
 
     const browser = await openChromium()
     let line = 0
@@ -89,28 +91,30 @@ export async function requestForm(base: string, admin: { email: string; password
         if (!/4,000.*5,059/.test(now.wrong.message ?? '')) fail(`${name}: nobody says that the letter is too long: ${JSON.stringify(now.wrong)} ${now.said}`)
         if (now.wrong.phone !== undefined) fail(`${name}: a number copied from a contacts app is refused: ${now.wrong.phone}`)
 
-        // A line that hangs: the button says so and takes no second press, and after twenty seconds one can try again.
+        // A line that hangs: the button says so and takes no second press, the fields take nothing that would not go with it, and after twenty seconds one can try again.
         await page.fill(at('message'), 'A ring for my sister.')
         const held: Route[] = []
         await page.route('**/enquire', (r) => { held.push(r) })
         await page.click(send); await page.waitForTimeout(300); now = await seen(page, box)
         if (now.button !== 'Sending (cannot be pressed)') fail(`${name}: while the request is on its way the button says “${now.button}”`)
         await page.locator(send).click({ force: true, timeout: 1000 }).catch(() => {}); await page.locator(at('phone')).press('Enter')
+        await page.locator(at('message')).pressSequentially(' And a chain.')
         await page.waitForTimeout(300)
         if (held.length !== 1) fail(`${name}: pressed again while it waits, the request is sent ${held.length} times`)
         await sleep(21_000); now = await seen(page, box)
         if (!/could not be sent/.test(now.said) || now.button !== 'Send request') fail(`${name}: after twenty seconds without an answer it says “${now.said}”, and the button “${now.button}”`)
         if (now.saidCovered) fail(`${name}: what is said about a request that could not be sent lies beneath the bar, or outside the window`)
-        if (now.typed.message !== 'A ring for my sister.') fail(`${name}: after a line that hung the words are gone`)
+        if (now.typed.message !== 'A ring for my sister.') fail(`${name}: after a line that hung the letter reads “${now.typed.message}”`)
         await page.unrouteAll(); await Promise.all(held.map((r) => r.abort().catch(() => {})))
 
-        // Then it goes through, and the thanks take the place of the form.
+        // Then something can be added, it goes through, and the thanks take the place of the form.
+        await page.fill(at('message'), 'A ring for my sister. And a chain.')
         await Promise.all([answer(), page.click(send)]); now = await seen(page, box)
         if (!now.thanked || now.button !== 'none') fail(`${name}: a good request is answered with ${JSON.stringify(now)}`)
         if (!/\bsent\b/.test(now.at) || now.atCovered) fail(`${name}: after sending, the keyboard is at “${now.at}”${now.atCovered ? ', beneath the bar' : ''}`)
         if (now.address !== address) fail(`${name}: after sending, the visitor is at ${now.address}`)
         const kept = await stored(who)
-        if (kept.length !== 1 || kept[0].phone !== '+919847055670' || kept[0].boutiqueChoice !== 'form-kochi') fail(`${name}: stored is ${JSON.stringify(kept)}`)
+        if (kept.length !== 1 || kept[0].phone !== '+919847055670' || kept[0].boutiqueChoice !== 'form-kochi' || kept[0].message !== 'A ring for my sister. And a chain.') fail(`${name}: stored is ${JSON.stringify(kept)}`)
       }))
 
       // What was said has been read when the sheet closes. What was typed is still there.
@@ -153,7 +157,7 @@ export async function requestForm(base: string, admin: { email: string; password
       await visit(local, base + '/form-kochi')
       await openSheet(local, 'main [data-open="enquire"]'); await chosen('Opened from the page of a boutique', 'form-kochi'); await shut(local)
       await openSheet(local); await chosen('Opened from the bar on the page of a boutique', 'form-kochi'); await shut(local)
-      await local.evaluate(() => (document.querySelector('.wordmark') as HTMLAnchorElement).click()); await local.waitForURL(base + '/'); await local.waitForTimeout(600)
+      await goHome(local, base); await local.waitForTimeout(600)
       await openSheet(local); await chosen('Away from the page of the boutique', ''); await local.selectOption(shop, 'form-calicut'); await shut(local)
       await local.goBack(); await local.waitForURL('**/form-kochi'); await local.waitForTimeout(600)
       await openSheet(local); await chosen('After the visitor chose the other boutique', 'form-calicut')
@@ -163,12 +167,33 @@ export async function requestForm(base: string, admin: { email: string; password
       const holds = async (what: string, box: string, want: object) => { const is = (await seen(twice, box)).typed; if (JSON.stringify(is) !== JSON.stringify(want)) fail(`${what} the form holds ${JSON.stringify(is)}`) }
       await visit(twice, base + '/contact')
       await twice.fill('#enquire-form [name="name"]', words.name); await twice.fill('#enquire-form [name="phone"]', words.phone); await twice.selectOption('#enquire-form [name="boutique"]', words.boutique)
-      await openSheet(twice); await twice.fill('#enquire [name="message"]', words.message); await holds('Opened from the bar on the contact page,', sheet, words); await shut(twice)
+      await openSheet(twice); await twice.fill('#enquire [name="message"]', words.message); await holds('Opened from the bar on the contact page,', sheet, words)
+      // A browser extension that fills every field it finds has filled the one that people cannot see. That stays in this form.
+      await twice.locator('#enquire [name="website"]').evaluate((f: HTMLInputElement) => { f.value = 'https://extension.test'; f.dispatchEvent(new Event('input', { bubbles: true })) }); await shut(twice)
       await holds('After the sheet closed,', '#enquire-form', words)
-      await twice.evaluate(() => (document.querySelector('.wordmark') as HTMLAnchorElement).click()); await twice.waitForURL(base + '/'); await twice.goBack(); await twice.waitForURL('**/contact'); await twice.waitForTimeout(800)
+      await goHome(twice, base); await twice.goBack(); await twice.waitForURL('**/contact'); await twice.waitForTimeout(800)
       await holds('After leaving the contact page and coming back,', '#enquire-form', words)
       await twice.waitForTimeout(1500); await twice.click('#enquire-form [type="submit"]'); await twice.locator('#enquire-form .sent').waitFor({ timeout: 8000 }).catch(() => fail('The request from the contact page was not confirmed'))
-      await openSheet(twice); await holds('After the request was sent,', sheet, { name: '', phone: '', boutique: '', message: '' })
+      const [both] = await stored(words.name)
+      if (both?.doubt) fail(`What an extension wrote into the form of the sheet is said of the request from the contact page: “${both.doubt}”`)
+      await openSheet(twice); await holds('After the request was sent,', sheet, { name: '', phone: '', boutique: '', message: '' }); await shut(twice)
+      // "Contact" is the way back to the form for somebody who has another request.
+      await twice.locator('footer a[href="/contact"]').click()
+      if (!(await until(async () => Boolean(await twice.locator('#enquire-form [name="t"]').inputValue()), 5000, 200)) || (await seen(twice, '#enquire-form')).button !== 'Send request') fail('After the thanks on the contact page, “Contact” does not bring a new form')
+      else if (!(await twice.evaluate(() => { const f = document.querySelector('#enquire-form [name="name"]')!, r = f.getBoundingClientRect(); return document.elementFromPoint(r.x + 20, r.y + 20) === f }))) fail('After the thanks on the contact page, “Contact” leaves the visitor at the foot of the page')
+
+      // Whoever leaves the contact page while the request is on its way hears in the sheet what became of it: that the line failed, and later that it has arrived.
+      const gone = await visitor()
+      await visit(gone, base + '/contact'); await gone.fill('#enquire-form [name="name"]', 'Gone On'); await gone.fill('#enquire-form [name="phone"]', '98470 55675')
+      const leave = async (then: (r: Route) => Promise<void>) => {
+        await gone.unrouteAll(); await gone.route('**/enquire', async (r) => { await sleep(1500); await then(r) })
+        await gone.click('#enquire-form [type="submit"]'); await goHome(gone, base); await sleep(2500)
+        await openSheet(gone); const is = await seen(gone, sheet); await shut(gone); return is
+      }
+      const lost = await leave((r) => r.abort())
+      if (!/could not be sent/.test(lost.said) || lost.typed.name !== 'Gone On') fail(`After leaving the contact page with a request that could not be sent, the sheet says “${lost.said}” and holds ${JSON.stringify(lost.typed)}`)
+      await gone.goBack(); await gone.waitForURL('**/contact'); await gone.waitForTimeout(800)
+      if (!(await leave((r) => r.continue())).thanked) fail('After leaving the contact page while the request was on its way, nobody says that it arrived')
 
       // On a slow line the page is there long before it listens. The links know what was asked for, words typed by then stay, and the menu opens once it can.
       const slow = await visitor(), waiting: Route[] = [], hold = () => slow.route((u) => /\/_next\/static\/.*\.js/.test(u.pathname), (r) => { waiting.push(r) })
@@ -198,7 +223,7 @@ export async function requestForm(base: string, admin: { email: string; password
       await visit(slow, base + '/contact?error=down'); await slow.fill('#enquire-form [name="name"]', 'Typed Early')
       if (!/could not be stored just now\. Please call .*98470 00001/.test((await says())[1])) fail(`When a request could not be stored, the form says “${(await says())[1]}”`)
       // Anybody can write an address. A word that stands in it twice, or one that this page does not know, is no fault of the server and puts nothing odd on the page.
-      for (const [query, want] of [['error=name&error=phone&sent=1&sent=2&piece=1&piece=2', ['name,phone', 'Please check what is marked below.']], ['error=constructor,other', ['', '']]]) {
+      for (const [query, want] of [['error=name&error=phone&sent=1&sent=2&piece=1&piece=2', ['name,phone', 'Please check what is marked below.']], ['error=constructor,other', ['', '']], [`sent=1.${'é'.repeat(32)}`, ['', '']]]) {
         const { status } = await fetch(`${base}/contact?${query}`)
         if (status !== 200) { fail(`/contact?${query} returned ${status}`); continue }
         await visit(slow, `${base}/contact?${query}`); const is = await says()
@@ -227,10 +252,10 @@ export async function requestForm(base: string, admin: { email: string; password
       await covered('the thanks lie', '#enquire-form .sent')
       const [last] = await stored('Without Scripts')
       if (last?.phone !== '+914842345678' || last.boutiqueChoice !== 'form-kochi' || last.doubt) fail(`Without JavaScript this is stored: ${JSON.stringify(last)}`)
-      note('In the sheet and on the contact page: two slips at once, a letter that is too long, a line that hangs for twenty seconds, then the thanks. Then an old error, an answer after closing, a weak line, the page of a boutique, taps before the page listens, and the form without JavaScript.')
+      note('In the sheet and on the contact page: two slips at once, a letter that is too long, a line that hangs for twenty seconds, then the thanks. Then an old error, an answer after closing or after leaving the page, a weak line, the page of a boutique, taps before the page listens, and the form without JavaScript.')
     } finally {
       await browser.close()
-      for (const name of [...FORMS.map((f) => `Slip in ${f.name}`), 'Second Look', 'Weak Line', 'Two Forms', 'Without Scripts']) for (const { id } of await stored(name)) made.push(`/enquiries/${id}`)
+      for (const name of [...FORMS.map((f) => `Slip in ${f.name}`), 'Second Look', 'Weak Line', 'Two Forms', 'Gone On', 'Without Scripts']) for (const { id } of await stored(name)) made.push(`/enquiries/${id}`)
       for (const path of made) await api('DELETE', path).catch(() => {})
     }
   })

@@ -23,12 +23,15 @@ const first = (n: string) => n.match(/^\+?[\d\s().[\]\p{Pd}\u2212]*/u)![0]
 export function fullNumber(typed?: string | null): string | null {
   const n = alone(typed), all = figures(n)
   if (first(n) !== n) return null
-  // The zero in "+971 (0)50" is dialled only inside the country.
-  const full = /^(\+|00)/.test(n) ? figures(n.replace(/\(\s*0\s*\)/, '')).replace(/^0+/, '')
+  // No country code begins with a zero, so "+0484" is meant as "0484". The zero in "+971 (0)50" is dialled only inside the country.
+  const full = /^0[1-9]\d{9}$/.test(all) ? `91${all.slice(1)}`
+    : /^(\+|00)/.test(n) ? figures(n.replace(/\(\s*0\s*\)/, '')).replace(/^0+/, '')
     : /^0?91\d{10,11}$/.test(all) ? all.replace(/^0/, '')
-    : /^(0[1-9]|[6-9])\d{9}$/.test(all) ? `91${all.slice(-10)}` : ''
+    : /^[6-9]\d{9}$/.test(all) ? `91${all}` : ''
   // Without its brackets that zero goes only where no number begins with one: India, the Emirates, Saudi Arabia, Britain. In Italy it belongs to the number.
   const bare = full.replace(/^(91|971|966|44)0+/, '$1')
+  // In "+98470 86990" the 91 was forgotten, in "+974 5512 345" a figure. Of the countries whose code begins with 7, 8 or 9 only Korea, Myanmar, the Maldives, Lebanon, Yemen and Bhutan have numbers of ten figures in all.
+  if (/^(?!82|95|96[017]|975)[789]\d{7,9}$/.test(bare)) return null
   return (bare.startsWith('91') ? /^91[1-9]\d{9}$/ : /^[1-9]\d{7,14}$/).test(bare) ? bare : null
 }
 /** Whether that is why a number was not taken: two of them, or one with an extension. */
