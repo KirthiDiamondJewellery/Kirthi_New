@@ -120,6 +120,10 @@ describe('opening times and numbers, as staff may enter them', () => {
     for (const field of ['phone', 'whatsapp']) for (const wrong of ['12345', '98470 86990, 98470 86991', '484 234 5678', '+91 98470 8699', 'ask at the desk'])
       expect(await why({ [field]: wrong }), `${field} ${wrong}`).toBe('Write one number with its country code, for example +91 98765 43210.')
     expect(await why({ phone: '' })).toBe('This field is required.')
+    // The number of the house, for the time when no boutique has one of its own.
+    const ofTheHouse = (number: string) => payload.updateGlobal({ slug: 'site-settings', data: { whatsapp: number } }).then(() => 'nothing was refused', (e: { data?: { errors?: { message: string }[] } }) => e.data?.errors?.[0].message)
+    expect(await ofTheHouse('98470 86990, 98470 86991')).toMatch(/^Write one number with its country code/)
+    expect(await ofTheHouse('')).toBe('nothing was refused')
   })
   it('and everything that is right is taken', async () => {
     for (const [i, phone] of ['+91 (0)484 234 5678', '1800 123 4567', '\u202d98470\u00a086990\u202c'].entries()) expect(await shop({ slug: `tried-${i}`, phone }), phone).toBe('nothing was refused')
