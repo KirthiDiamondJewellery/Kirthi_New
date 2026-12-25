@@ -79,8 +79,9 @@ export async function proxy(request: NextRequest) {
   if ((await draftMode()).isEnabled) return open()
   if (!loadedAt) return open() // the list could not be read: let the page decide
   if (!list.paths.has(path)) {
-    // It may have been published a moment ago: look once more before saying no.
-    list = await load(origin, 3_000)
+    // It may have been published a moment ago: look once more before saying no. Whoever publishes a page goes to see it at
+    // once, so the list may be a second old and no more. That is still one reading a second, however much junk is asked for.
+    list = await load(origin, 1_000)
     if (!list.paths.has(path)) return old(list) ?? NextResponse.rewrite(new URL('/page-not-found', url.origin), { status: 404 })
   }
   return open()

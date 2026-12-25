@@ -83,7 +83,7 @@ export async function Sheet() {
           <h2 id="enquire-title">Request a consultation</h2>
           <EnquiryForm page="/" context="Consultation request" inSheet />
           <p className="sheet-note" data-errors role="alert" />
-          <div className="sent" role="status">
+          <div className="sent" role="status" tabIndex={-1}>
             <h3>Your request has reached us.</h3>
             <p>The boutique will reply during opening hours.</p>
             <button className="btn" data-close>Close</button>

@@ -39,6 +39,8 @@ export function Behaviours() {
         if (!d?.showModal) return
         e.preventDefault()
         if (d.open) return
+        // From the menu to the sheet: the menu makes room, and the keyboard finds its way back to the Menu button afterwards.
+        opener.closest('dialog')?.close()
         const context = opener.dataset.context === 'piece' ? `Enquiry: ${$('[data-piece-name]')?.dataset.pieceName ?? 'a piece'}` : opener.dataset.context
         const form = $<HTMLFormElement>('form', d)
         if (form && d.classList.contains('sheet')) {
@@ -60,8 +62,12 @@ export function Behaviours() {
       if (zoom) openViewer(zoom)
     }
     const onKey = (e: KeyboardEvent) => {
-      const z = (e.target as HTMLElement).closest?.<HTMLElement>('[data-zoom]')
+      const t = e.target as HTMLElement
+      const z = t.closest?.<HTMLElement>('[data-zoom]')
       if (z && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openViewer(z) }
+      // A link that is announced as a button answers to the space bar like one.
+      const button = e.key === ' ' && t.closest?.<HTMLElement>('a[role="button"]')
+      if (button) { e.preventDefault(); if (!e.repeat) button.click() }
     }
     const onCancel = (e: Event) => { if (e.target instanceof HTMLDialogElement) { e.preventDefault(); close(e.target) } }
 
@@ -79,14 +85,16 @@ export function Behaviours() {
         if (!(form.elements.namedItem('t') as HTMLInputElement).value) await stamp(form)
         const r = await fetch('/enquire', { method: 'POST', headers: { accept: 'application/json', 'content-type': 'application/json' }, body: JSON.stringify(Object.fromEntries(new FormData(form))) })
         const j = (await r.json()) as { ok: boolean; errors?: Record<string, string> }
-        if (j.ok) { d.dataset.sent = ''; form.reset() } else errors.textContent = Object.values(j.errors ?? { form: 'Please check the form.' }).join(' ')
+        if (j.ok) { d.dataset.sent = ''; form.reset(); $('.sent', d)?.focus() } else errors.textContent = Object.values(j.errors ?? { form: 'Please check the form.' }).join(' ')
+        const wrong = [...form.elements].filter((f) => { const bad = Boolean(j.errors?.[(f as HTMLInputElement).name]); f.toggleAttribute('aria-invalid', bad); if (bad) f.setAttribute('aria-invalid', 'true'); return bad })
+        ;(wrong[0] as HTMLElement | undefined)?.focus()
       } catch {
         errors.textContent = 'This could not be sent. Please check your connection, or call the boutique.'
       }
       button.disabled = false
     }
 
-    // Viewer: pinch to zoom, drag to pan, double-tap or scroll to zoom.
+    // Viewer: pinch, double-tap or scroll to come nearer, always to the point that was touched; drag to move. The keyboard can do the same.
     const viewer = document.getElementById('viewer') as HTMLDialogElement | null
     function openViewer(el: HTMLElement) {
       if (!viewer) return
@@ -106,20 +114,35 @@ export function Behaviours() {
         img.style.transform = `translate(${x}px, ${y}px) scale(${s})`
         $('.viewer-zoom', viewer)!.textContent = Math.round(s * 100) + '%'
       }
+      /** Changes the size and keeps what lies under the given point of the screen where it is. */
+      const zoom = (to: number, at?: { clientX: number; clientY: number }, animate = false) => {
+        const r = stage.getBoundingClientRect(), n = Math.max(1, Math.min(4, to))
+        const px = at ? at.clientX - r.left - r.width / 2 : 0, py = at ? at.clientY - r.top - r.height / 2 : 0
+        x = px - ((px - x) * n) / s; y = py - ((py - y) * n) / s; s = n
+        apply(animate)
+      }
       apply(false)
       stage.onpointerdown = (e) => {
         stage.setPointerCapture(e.pointerId); pts.set(e.pointerId, e)
         if (pts.size === 2) { const [a, b] = [...pts.values()]; startDist = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); startS = s }
-        else { sx = e.clientX; sy = e.clientY; ox = x; oy = y; if (e.timeStamp - lastTap < 280) { s = s > 1 ? 1 : 2.5; if (s === 1) x = y = 0; apply(true) } lastTap = e.timeStamp }
+        else { sx = e.clientX; sy = e.clientY; ox = x; oy = y; if (e.timeStamp - lastTap < 280) { zoom(s > 1 ? 1 : 2.5, e, true); ox = x; oy = y } lastTap = e.timeStamp }
       }
       stage.onpointermove = (e) => {
         if (!pts.has(e.pointerId)) return
         pts.set(e.pointerId, e)
-        if (pts.size === 2) { const [a, b] = [...pts.values()]; s = Math.max(1, Math.min(4, (startS * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)) / startDist)); apply(false) }
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; zoom((startS * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)) / startDist, { clientX: (a.clientX + b.clientX) / 2, clientY: (a.clientY + b.clientY) / 2 }) }
         else if (s > 1) { x = ox + e.clientX - sx; y = oy + e.clientY - sy; apply(false) }
       }
       stage.onpointerup = stage.onpointercancel = (e) => { pts.delete(e.pointerId); if (s === 1) { x = y = 0; apply(true) } }
-      stage.onwheel = (e) => { e.preventDefault(); s = Math.max(1, Math.min(4, s - e.deltaY * 0.004)); apply(false) }
+      stage.onwheel = (e) => { e.preventDefault(); zoom(s - e.deltaY * 0.004, e) }
+      viewer.onkeydown = (e) => {
+        const step = { ArrowLeft: [80, 0], ArrowRight: [-80, 0], ArrowUp: [0, 80], ArrowDown: [0, -80] }[e.key]
+        if (step) { x += step[0]; y += step[1]; apply(true) } else if (e.key === '+' || e.key === '=') zoom(s * 1.5, undefined, true)
+        else if (e.key === '-') zoom(s / 1.5, undefined, true)
+        else if (e.key === '0') zoom(1, undefined, true)
+        else return
+        e.preventDefault()
+      }
       viewer.showModal()
     }
 
@@ -175,9 +198,14 @@ export function Behaviours() {
     }
   }, [])
 
-  // On every page: mark the current menu entry and deal the deck. Nothing fades in as you scroll.
+  // On every page: nothing of the page before stays open, the current menu entry is marked, the deck is dealt. Nothing fades in as you scroll.
   useEffect(() => {
-    document.querySelectorAll<HTMLAnchorElement>('dialog.menu a[href]').forEach((a) => a.toggleAttribute('aria-current', a.getAttribute('href') === path || (a.getAttribute('href') !== '/' && path.startsWith(a.getAttribute('href') + '/'))))
+    document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach((d) => d.close())
+    document.querySelectorAll<HTMLAnchorElement>('dialog.menu a[href]').forEach((a) => {
+      const to = a.getAttribute('href')!
+      const here = to === path ? 'page' : to !== '/' && path.startsWith(to + '/') ? 'true' : null
+      if (here) a.setAttribute('aria-current', here); else a.removeAttribute('aria-current')
+    })
     document.querySelectorAll<HTMLElement>('[data-deck] > *').forEach((c, i) => c.style.setProperty('--d', String(i)))
     dispatchEvent(new Event('scroll'))
   }, [path])

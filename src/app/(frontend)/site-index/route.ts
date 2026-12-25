@@ -2,7 +2,7 @@ import { cms, livePaths } from '@/lib/cms'
 
 /**
  * The list the proxy works from: every address that exists right now, and every redirect.
- * Reading it costs two small queries, and the proxy reads it at most once every few seconds,
+ * Reading it costs two small queries, and the proxy reads it at most once a second,
  * however many visitors or scanners arrive.
  */
 export const dynamic = 'force-dynamic'

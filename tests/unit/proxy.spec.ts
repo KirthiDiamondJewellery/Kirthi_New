@@ -10,14 +10,16 @@ const visit = async (path: string, headers: Record<string, string> = {}) => {
 }
 const rules = [{ from: '/about', to: '/maison' }, { from: '/post/*', to: '/journal' }, { from: '/retired', to: '', gone: true }, { from: '/early', to: '/not-yet' }, { from: '/old-map.xml', to: '/sitemap.xml' }, { from: '/there', to: 'https://elsewhere.test/x' }]
 let asked: { url: string; headers: Record<string, string> }[] = []
+let paths: string[] = []
 beforeEach(() => {
   vi.resetModules()
   vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'http://house.test')
   draft.isEnabled = false
   asked = []
-  vi.stubGlobal('fetch', async (url: string, init: { headers?: Record<string, string> }) => { asked.push({ url, headers: init.headers ?? {} }); return Response.json({ paths: ['/', '/shop', '/journal', '/maison'], redirects: rules }) })
+  paths = ['/', '/shop', '/journal', '/maison']
+  vi.stubGlobal('fetch', async (url: string, init: { headers?: Record<string, string> }) => { asked.push({ url, headers: init.headers ?? {} }); return Response.json({ paths, redirects: rules }) })
 })
-afterEach(() => { vi.unstubAllEnvs() })
+afterEach(() => { vi.unstubAllEnvs(); vi.useRealTimers() })
 
 describe('an address that does not exist', () => {
   it('is answered at the door, also when a visitor brings a preview cookie of their own making', async () => {
@@ -34,6 +36,17 @@ describe('an address that does not exist', () => {
   })
   it('whose new page is not published yet is simply not there', async () => {
     expect((await visit('/early')).status).toBe(404)
+  })
+  it('is found one second after it is published, also when somebody asked for it just before', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: 1_000_000 })
+    expect((await visit('/shop/aurora')).status).toBe(404)
+    paths.push('/shop/aurora')
+    vi.setSystemTime(1_001_100)
+    expect((await visit('/shop/aurora')).opens).toBe(true)
+  })
+  it('costs next to nothing, however many are asked for', async () => {
+    await Promise.all(Array.from({ length: 200 }, (_, i) => visit(`/junk-${i}`)))
+    expect(asked.length).toBeLessThan(3)
   })
 })
 
