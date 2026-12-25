@@ -121,4 +121,11 @@ describe('a photograph that the store does not give out', () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (at, init) => (String(at).startsWith(`${live.base}/files/`) ? new Response(null, { status: 503 }) : real(at, init)))
     expect(await health()).toMatchObject({ ok: false, photographs: 'down' })
   })
+  it('is not suspected in the running site, where Next splits every fetched answer in two', async () => {
+    const { createDedupeFetch } = await import('next/dist/server/lib/dedupe-fetch'), { forget, health } = await import('@/lib/health')
+    const real = globalThis.fetch
+    vi.spyOn(globalThis, 'fetch').mockImplementation(createDedupeFetch(real) as typeof fetch)
+    forget()
+    expect(await health()).toMatchObject({ photographs: 'ok' })
+  })
 })

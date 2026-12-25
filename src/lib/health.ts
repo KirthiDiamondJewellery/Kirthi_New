@@ -25,12 +25,12 @@ const mailStuck = async (payload: Payload) =>
   (await payload.count({ collection: 'enquiries', where: { and: [{ status: { equals: 'new' } }, { mail: { not_in: ['sent', 'off', 'doubtful', 'many'] } }, { createdAt: { less_than: ago(HOUR) } }, { createdAt: { greater_than: ago(72 * HOUR) } }] } })).totalDocs > 0
 
 let seen: { until: number; ok: boolean } | null = null
-/** The newest photograph that visitors may see is asked for as a visitor would, at its own address: every five minutes, or until it is there again. A store that gives out nothing is answered with 204, which sounds like success. */
+/** The newest photograph that visitors may see is asked for as a visitor would, at its own address and to the last byte: every five minutes, or until it is there again. A store that gives out nothing is answered with 204, which sounds like success. */
 async function photographsShown(payload: Payload): Promise<boolean> {
   if (seen && Date.now() < seen.until) return seen.ok
   const open = fileOrStaff({ req: {} as PayloadRequest, isReadingStaticFile: true }) as Where
   const newest = (await payload.find({ collection: 'media', where: { and: [open, { mimeType: { contains: 'image/' } }] }, sort: '-createdAt', limit: 1, depth: 0 })).docs[0]
-  const ask = async (name: string) => { const r = await handleEndpoints({ config, request: new Request(`http://localhost/api/media/file/${encodeURIComponent(name)}`) }); await r.body?.cancel(); return r.status === 200 }
+  const ask = async (name: string) => { const r = await handleEndpoints({ config, request: new Request(`http://localhost/api/media/file/${encodeURIComponent(name)}`) }); return r.status === 200 && (await r.arrayBuffer()).byteLength > 0 }
   const ok = !newest || (await within(3000, ask(newest.sizes?.thumb?.filename ?? newest.filename!)).catch(() => false))
   seen = { until: ok ? Date.now() + 5 * MINUTE : 0, ok }
   return ok

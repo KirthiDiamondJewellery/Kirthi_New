@@ -19,6 +19,7 @@ import { adminJourneys } from './admin'
 import { requestForm } from './ask'
 import { editingJourneys } from './editing'
 import { filmChecks } from './films'
+import { healthCheck } from './health'
 import { apart, check, NEEDED, plan, results, run, runBeside, startServer, tail, bringKey } from './lib'
 import { MARKERS, ONLY_HERE } from './onlyHere'
 import { plantedFaults } from './planted'
@@ -175,6 +176,7 @@ async function main() {
         if (!set.ok) throw new Error('The link does not set the password: ' + (await set.text()).slice(0, 300))
         note('Registration was refused; the link from “pnpm owner:link” set the password.')
       })
+      await healthCheck(local, admin, store!.files)
     }
 
     for (const [id, title] of remote ? ONLY_HERE : []) apart(id, title, 'Not part of a run against a site that is online.')

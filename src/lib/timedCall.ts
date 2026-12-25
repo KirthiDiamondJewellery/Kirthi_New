@@ -17,7 +17,7 @@ export function isTimedCall(headers: Headers): boolean {
 const CALLS = { plans: 1, 'gold rate': 26, night: 26 }
 type Call = keyof typeof CALLS
 const keyOf = (call: string) => `timed call: ${call}`
-/** Written down only when the work was done. A call that comes and fails is as good as none. */
+/** Written down once the work has gone through: a call that breaks off is as good as none. That the day's rate could not be read is another matter, and the admin says it beside the rate. */
 const done = (payload: Payload, call: Call) => payload.kv.set(keyOf(call), { at: ago(0) })
 
 /** An address that the host alone may call. */
