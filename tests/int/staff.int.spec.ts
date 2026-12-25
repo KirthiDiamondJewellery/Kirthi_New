@@ -284,6 +284,13 @@ describe('the log', () => {
     for (const [path, state] of [['?autosave=true', 'published'], [TYPING, 'published'], ['?autosave=true', 'draft'], [TYPING, 'draft']]) expect((await ask('PATCH', `/pieces/${ring.id}${path}`, 'editor', { shortDescription: `${path} ${state}`, _status: state })).status).toBe(200)
     expect(await log('pieces', ring.id)).toEqual(['unpublished', 'published', 'published', 'created'])
   })
+  it('gives the time of the save itself, by which an older screen is known', async () => {
+    const made = (await ask('POST', '/authors?depth=0', 'editor', { name: 'On time', credentials: 'Writes' })).json.doc
+    await ask('PATCH', `/media/${(await photo()).id}`, 'editor', { alt: 'On time' }); await ask('POST', '/globals/facts', 'editor', { history: 'On time.' })
+    const at = async (area: string) => (await payload.find({ collection: 'audit-log', where: { area: { equals: area } }, sort: '-id', limit: 1 })).docs[0].at
+    const saved = [made.updatedAt, (await payload.find({ collection: 'media', sort: '-updatedAt', limit: 1 })).docs[0].updatedAt, (await payload.findGlobal({ slug: 'facts' })).updatedAt]
+    expect([await at('authors'), await at('media'), await at('facts')]).toEqual(saved)
+  })
 })
 
 describe('several entries changed from the list', () => {
@@ -481,8 +488,10 @@ describe('what was deleted', () => {
     await payload.delete({ collection: 'pages', id: reader.id })
   })
   it('goes into the trash although a later rule would not let it be published, and keeps its address there', async () => {
-    const q = await piece({ name: 'Old wording', shortDescription: 'Fine.' })
-    await payload.db.updateOne({ collection: 'pieces', id: q.id, data: { shortDescription: 'A private consultation.' } as never })
+    const q = await piece({ name: 'Old wording', shortDescription: 'Fine.' }), before = { shortDescription: 'A private consultation.' }
+    await payload.db.updateOne({ collection: 'pieces', id: q.id, data: before as never })
+    for (const v of await versions(q.id)) await payload.db.updateVersion({ collection: 'pieces', id: v.id, versionData: { ...v, version: { ...v.version, ...before } } as never })
+    expect((await ask('PATCH', `/pieces/${q.id}`, 'editor', { reference: 'S 2030' })).says).toMatch(/The house does not use/)
     expect((await ask('PATCH', `/pieces/${q.id}`, 'editor', trash)).status).toBe(200)
     const another = await piece({ name: 'Old wording' })
     expect(another.slug).toBe('old-wording-2')

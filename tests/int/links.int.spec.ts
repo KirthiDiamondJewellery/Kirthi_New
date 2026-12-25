@@ -105,6 +105,17 @@ describe('a button in a page', () => {
     await ask('PATCH', `/pages/${later.id}`, 'editor', { _status: 'published' })
     expect(await drawn('buttons-three')).toEqual(['Look > /later', 'Read > /later'])
   })
+  it('that leads nowhere by now does not hold up an earlier version of the home page: it is left out there', async () => {
+    const gone = await page('Gone since', 'gone-since'), save = (layout: unknown[]) => ask('POST', '/globals/home', 'editor', { layout })
+    expect([(await save(button('/gone-since'))).status, (await save([])).status]).toEqual([200, 200])
+    await payload.delete({ collection: 'pages', id: gone.id })
+    expect((await save(button('/gone-since'))).says).toMatch(/There is no page at \/gone-since/)
+    const earlier = (await payload.findGlobalVersions({ slug: 'home', sort: '-createdAt', limit: 5, depth: 0 })).docs.find((v) => v.version.layout?.length)!
+    expect((await ask('POST', `/globals/home/versions/${earlier.id}`, 'editor')).status).toBe(200)
+    const shown = await draw(await HomePage())
+    expect([shown.includes('Come in'), shown.includes('gone-since')]).toEqual([true, false])
+    await save([])
+  })
   it('cannot be published when it leads nowhere', async () => {
     const p = await page('Buttons four', 'buttons-four', { layout: button('/nowhere'), _status: 'draft' })
     const refused = await ask('PATCH', `/pages/${p.id}`, 'editor', { _status: 'published' })
