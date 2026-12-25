@@ -44,11 +44,12 @@ describe('a folder of prepared texts', () => {
 
   it('is not there, or is a file', async () => {
     await expect(readTexts('/nowhere/at/all', c)).rejects.toThrow('There is no folder /nowhere/at/all.')
+    await expect(readTexts('nowhere', c)).rejects.toThrow(`There is no folder ${path.resolve('nowhere')}.`)
     await expect(readTexts('package.json', c)).rejects.toThrow('package.json is a file. Name the folder that the texts lie in.')
   })
 
-  it('may be tidied into folders of its own', async () => {
-    expect((await saidOf({ 'pages/about/a.json': page('/a'), 'journal/2026/a.json': article('Words.') })).texts).toMatchObject({ pages: [{ path: '/a' }], articles: [{ slug: 'a' }] })
+  it('may be tidied into folders of its own, and what is hidden in them is no text', async () => {
+    expect((await saidOf({ 'pages/about/a.json': page('/a'), 'pages/about/._a.json': 'x', 'pages/about/.old/a.json': page('/a'), 'journal/2026/a.json': article('Words.') })).texts).toMatchObject({ pages: [{ path: '/a' }], articles: [{ slug: 'a' }] })
     expect((await saidOf({ 'pages/old/a.json': page('/a'), 'pages/a.json': page('/a') })).wrong).toEqual(['Nothing was loaded.', 'The address /a is there twice.'])
   })
 
@@ -67,10 +68,10 @@ describe('a mistake in the texts', () => {
     ['addresses', { 'pages/a.json': page('/A Page/'), 'pages/b.json': page('b'), 'pages/c.json': page('/admin'), 'pages/d.json': page('/d'), 'pages/e.json': page('/d'), 'pages/f.json': { blocks: [] }, 'policies/a.json': { slug: 'My Policy', title: 'P', summary: 'S', body: 'B' }, 'journal/a.json': article('B', { slug: 'page' }) }, [
       'The address /d is there twice.', '/A Page/: its address has to have small letters, figures and hyphens only, such as /a-page.', 'b: its address has to have small letters, figures and hyphens only.', '/admin: The address /admin is already used by the site itself. Choose another.',
       'pages/f.json: its address has to have small letters, figures and hyphens only.', 'pages/f.json: “title” is empty.', 'policies/My Policy: its address has to have small letters, figures and hyphens only, such as my-policy.', 'journal/page: The address /journal/page is already used by the site itself. Choose another.']],
-    ['boxes', { 'pages/a.json': page('/a', [{ block: 'callToAction', action: 'jump', heading: ['x'] }, { block: 'comparisonTable', columns: [{ label: 'x' }], rows: [{ label: 'y', cells: [{ value: '1' }, { value: '2' }] }] }, { block: 'film', loop: 'yes' }, 'words', { block: 'carousel' }], { subtitle: 'x', savedBy: 1, next: { action: 'link', labl: 'x' }, seo: { title: 'x'.repeat(71) } }), 'pages/b.json': { path: '/b', title: 'B' },
+    ['boxes', { 'pages/a.json': page('/a', [{ block: 'callToAction', action: 'jump', heading: ['x'] }, { block: 'comparisonTable', columns: [{ label: 'x' }], rows: [{ label: 'y', cells: [{ value: '1' }, { value: '2' }] }] }, { block: 'film', loop: 'yes' }, 'words', { block: 'carousel' }, null], { subtitle: 'x', savedBy: 1, next: { action: 'link', labl: 'x' }, seo: { title: 'x'.repeat(71) } }), 'pages/b.json': { path: '/b', title: 'B' },
       'pages/c.json': page('/c', [{ block: 'comparisonTable', columns: Array(7).fill({ label: 'x' }), rows: [{ label: 'y', cells: [] }] }, { block: 'timeline', mode: 'manual', entries: [] }], { whenEmpty: { title: 'Nothing yet.' } }), 'pages/shop.json': page('/shop', [], { whenEmpty: { heading: 'x' } }) }, [
       '/a, seo: “title” has 71 characters, and 70 is the most.', '/a: it has no box “subtitle”.', '/a: it has no box “savedBy”.', '/a, section 1 (callToAction): “action” can be consultation, whatsapp, call, directions, link, and not “jump”.', '/a, section 1 (callToAction): “heading” has to be words.', '/a, section 2 (comparisonTable): a row of the table has more cells than its heading.',
-      '/a, section 3 (film): “loop” has to be true or false.', '/a, section 4: it needs the name of its section under “block”.', '/a, section 5 (carousel): there is no such section.', '/a, next: it has no box “labl”.', '/b: “blocks” has to be the list of its sections.', '/c, section 1 (comparisonTable): “columns” holds 7, and 4 is the most.',
+      '/a, section 3 (film): “loop” has to be true or false.', '/a, section 4: it needs the name of its section under “block”.', '/a, section 5 (carousel): there is no such section.', '/a, section 6: it needs the name of its section under “block”.', '/a, next: it has no box “labl”.', '/b: “blocks” has to be the list of its sections.', '/c, section 1 (comparisonTable): “columns” holds 7, and 4 is the most.',
       '/c, section 2 (timeline): “mode” can only be all. Which of them are shown is chosen in the admin.', '/c: only the Boutique and the Journal have words for an empty list.', '/shop, whenEmpty: it has no box “heading”.']],
     ['articles and questions', { 'journal/a.json': article('', { publishedOn: '19.5.2026', tags: 'gold', faqs: [{ question: 'Is it so?' }, { question: 'Is it so?', answer: 'Yes.', heldBack: 'Later.' }] }), 'questions.json': { questions: [{ id: 'q', question: 'Q?', answer: 'A.', details: 'x' }, { id: 'q', question: '', answer: 'A.' }, { question: 'R?', answer: 'A.' }] } }, [
       'The question q is there twice.', 'questions.json, q: it has no box “details”.', 'questions.json, q: “question” is empty.', 'questions.json, a question without an id: a page names it by its id.', 'journal/a: “body” is empty.', 'journal/a: “tags” has to be a list.',

@@ -54,8 +54,8 @@ export async function readTexts(folder: string, config: SanitizedConfig): Promis
 
 /** The files as they are. One that cannot be read, or that nothing would read, is named. */
 async function filesIn(folder: string): Promise<Texts> {
-  const wrong: string[] = [], isJson = (f: string) => /^[^.].*\.json$/i.test(f)
-  const names = await readdir(folder).catch((e: NodeJS.ErrnoException) => { throw new Error(e.code === 'ENOENT' ? `There is no folder ${folder}.` : e.code === 'ENOTDIR' ? `${folder} is a file. Name the folder that the texts lie in.` : e.message) })
+  const wrong: string[] = [], isJson = (f: string) => /\.json$/i.test(f) && !/(^|[\\/])\./.test(f)
+  const names = await readdir(folder).catch((e: NodeJS.ErrnoException) => { throw new Error(e.code === 'ENOENT' ? `There is no folder ${path.resolve(folder)}.` : e.code === 'ENOTDIR' ? `${folder} is a file. Name the folder that the texts lie in.` : e.message) })
   // Some editors put a mark at the beginning of a file, and end its lines in two signs.
   const read = async (file: string): Promise<Row | null> => {
     try {
@@ -155,7 +155,8 @@ class Running { constructor(readonly markdown: string) {} }
 export type Picture = { id: number; film: boolean }
 type Lists = 'faqs' | 'journal'
 type Ways = {
-  picture: (name: string) => Picture | undefined
+  /** The film or the photograph with this name. The other one is found as well, when only that is there. */
+  picture: (name: string, film: boolean) => Picture | undefined
   /** The number of a question or an article, nothing as long as it has no entry, and undefined when the files do not hold it. */
   entry: (list: Lists, key: string) => number | null | undefined
 }
@@ -209,7 +210,7 @@ export async function formsOf(config: SanitizedConfig, { picture, entry }: Ways)
       case 'date': { const day = new Date(`${v}T12:00:00.000Z`); return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(String(v)) ? day.toISOString() : no('has to be a day such as 2026-05-19') }
       case 'upload': {
         if (typeof v !== 'string' || f.relationTo !== 'media') return no('has to be the name of a picture')
-        const file = picture(v)
+        const file = picture(v, f.name === 'film')
         if (!file) { away.push(v); return null }
         if (file.film ? f.name !== 'poster' : f.name !== 'film') return file.id
         unfit.push(file.film ? `“${v}” is a film, and a photograph belongs in its place.` : `“${v}” is a photograph, and a film belongs in its place.`)
@@ -247,7 +248,7 @@ export async function formsOf(config: SanitizedConfig, { picture, entry }: Ways)
   const section = (given: unknown, at: string): Row => {
     const { block, entries, ...rest } = (isRow(given) ? given : {}) as Section, form = sections.find((b) => b.slug === block)
     if (!form) { wrong.push(`${at}: ${block ? 'there is no such section' : 'it needs the name of its section under “block”'}.`); return {} }
-    const out: Row = { blockType: block, ...within(form.flattenedFields, { ...(LISTED.includes(block) ? { mode: 'all' } : {}), ...rest, ...(entries && !isAtOnce(block) ? { entries } : {}) }, at) }
+    const out: Row = { blockType: block, ...within(form.flattenedFields, { ...rest, ...(entries && !isAtOnce(block) ? { entries } : {}) }, at) }
     if ('mode' in rest && rest.mode !== 'all' && LISTED.includes(block)) wrong.push(`${at}: “mode” can only be all. Which of them are shown is chosen in the admin.`)
     // A table is drawn as wide as its heading.
     const wide = (out.columns as Row[] | null)?.length ?? 0, long = ((out.rows ?? []) as Row[]).map((r) => ((r.cells ?? []) as Row[]).length)
@@ -264,9 +265,9 @@ export async function formsOf(config: SanitizedConfig, { picture, entry }: Ways)
     wrong, away, unfit, section, finished,
     question: (q: object, at: string) => within(boxes('faqs'), q, at, true),
     /** The dates and techniques a page writes out. They are entries of their own, known by their words. */
-    entries: ({ path: at, blocks }: PageText) => blocks.flatMap(({ block, entries }) => (!isAtOnce(block) || !entries ? [] : [entries].flat().map((e, i) => {
+    entries: ({ path: at, blocks }: PageText) => blocks.filter(isRow).flatMap(({ block, entries }) => (!isAtOnce(block) || !entries ? [] : [entries].flat().map((e, i) => {
       const { text, media, ...rest } = (isRow(e) ? e : {}) as Row
-      const data = within(boxes(block), block === 'timeline' ? { ...rest, text, media } : { ...rest, explanation: text, ...(picture(String(media))?.film ? { film: media } : { photographs: media && [media] }) }, `${at}, ${block} ${i + 1}`, true)
+      const data = within(boxes(block), block === 'timeline' ? { ...rest, text, media } : { ...rest, explanation: text, ...(picture(String(media), false)?.film ? { film: media } : { photographs: media && [media] }) }, `${at}, ${block} ${i + 1}`, true)
       return { list: block, key: String(block === 'timeline' ? `${data.year}/${data.title}` : data.name).toLowerCase(), data }
     }))),
     article: (a: ArticleText, at: string): Row => {

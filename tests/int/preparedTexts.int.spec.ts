@@ -93,6 +93,8 @@ describe('texts that were prepared outside the admin', () => {
     expect(faq.layout.map((b: Entry) => b.faqs ?? b.articles ?? b.action)).toEqual([[when.id, where.id], [second.id], 'link'])
     // A page that asks its visitor nothing ends with its next step. A boutique has its own invitation.
     expect((await one('pages', 'heritage')).layout.map((b: Entry) => b.blockType)).toEqual(['imageText', 'timeline', 'techniques', 'callToAction'])
+    // The dates and techniques that a page writes out are all shown there.
+    expect((await one('pages', 'heritage')).layout.slice(1, 3).map((b: Entry) => b.mode)).toEqual(['all', 'all'])
     expect(await one('boutiques', 'kochi')).toMatchObject({ name: 'The house, Kochi', introduction: 'A few words.', phone: '+91 484 123 4567', layout: [{ blockType: 'comparisonTable' }] })
 
     const privacy = await one('policies', 'pages/privacy')
@@ -229,6 +231,11 @@ describe('texts that are loaded again', () => {
     expect([report.made, report.renewed, report.left, report.same.length]).toEqual([[], [], [], 7])
   }, 60_000)
 
+  it('know a question by its id, whatever signs it has', async () => {
+    const ids = ['id\\1', 'id 50%', 'id_1', 'id "one"'], own = (answer: string) => asked(...ids.map((id, i) => question(id, `Id ${i}?`, answer)))
+    expect([(await load(own('Yes.'))).made.length, (await load(own('Yes.'))).same.length, (await load(own('No.'))).renewed.length]).toEqual([4, 4, 4])
+  }, 60_000)
+
   it('go on where they were stopped, and end as if nothing had been', async () => {
     const own = (n: number) => ({ ...asked(question(`stop${n}-1`, `Stop${n} one?`), question(`stop${n}-2`, `Stop${n} two?`)), 'journal/a.json': article(`stop${n}-a`, { related: [`stop${n}-b`] }), 'journal/b.json': article(`stop${n}-b`, { related: [`stop${n}-a`] }), 'pages/a.json': page(`/stop${n}`, [{ block: 'faqGroup', questions: [`stop${n}-1`, `stop${n}-2`] }, { block: 'timeline', entries: [{ year: '1902', title: `Stop${n}` }] }]) })
     /** The entries of one attempt: what they hold and what they point at, without their numbers and days. */
@@ -316,7 +323,7 @@ describe('texts that are loaded again', () => {
     for (const c of ['journal', 'pages', 'timeline']) for (const d of await some(c, 'one')) if (/gone/i.test(d.slug ?? d.title)) expect([await status('PATCH', `/${c}/${d.id}`, { deletedAt: new Date().toISOString() }), await status('DELETE', `/${c}/${d.id}?trash=true`)], c).toEqual([200, 200])
     const report = await load(own, { again: ['/elsewhere'] })
     expect([report.made, report.left.map((l) => l.what), why(report, '/gone')]).toEqual([[], ['Date: 1903, Gone', '/journal/gone', '/gone', '/elsewhere'], 'it has been deleted for good. It is made again when “/gone” is written behind “write”'])
-    expect(why(report, '/elsewhere')).toBe('nothing with this name has been deleted')
+    expect(why(report, '/elsewhere')).toBe('nothing in this folder with this name has been deleted')
     expect((await load(own, { again: ['/gone', 'Date: 1903, Gone'] })).made).toEqual(['Date: 1903, Gone', '/gone'])
     expect((await load(own)).same).toEqual(['Date: 1903, Gone', '/gone'])
   }, 60_000)
@@ -392,6 +399,11 @@ describe('texts that are loaded again', () => {
     expect([waits?.for[0], waits?.for.join(' ')]).toEqual(['Not in the library yet: arch.', expect.stringContaining('The right to use it ended on 1 January 2020.')])
     expect((await one('pages', 'numbered')).layout.map((b: Loose) => b.media === second)).toEqual([true, false, false, false])
     expect((await one('pages', 'numbered')).layout.map((b: Loose) => Boolean(b.media))).toEqual([true, true, false, true])
+    // A film and a photograph can have the same name, whichever came first.
+    const reel = await media('reel.mp4', 'video/mp4', await readFile('tests/film.mp4'), { poster: front }), still = await photo('reel.png', '#90a0b0')
+    await load({ 'pages/a.json': page('/reel', [{ block: 'image', media: 'reel' }, { block: 'image', media: 'reel.mp4' }, { block: 'film', film: 'reel', poster: 'reel' }, { block: 'techniques', entries: [{ name: 'Reeled', text: 'So.', media: 'reel' }] }]) })
+    expect((await one('pages', 'reel')).layout.slice(0, 3).map((b: Loose) => [b.media, b.film, b.poster].filter(Boolean))).toEqual([[still], [reel], [reel, still]])
+    expect((await one('techniques', 'Reeled')).photographs.map((p: Loose) => p.item)).toEqual([still])
     // “bench-1” is another picture than “bench-10”, and it is put in as soon as it is there.
     const first = await photo('bench-1.png', '#506070')
     expect((await load(own)).renewed).toEqual(['/pictures'])

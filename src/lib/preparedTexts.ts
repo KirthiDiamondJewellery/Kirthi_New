@@ -24,6 +24,7 @@ const inside = (list: AtOnce, d: Row) => (list === 'timeline' ? [d.year, d.title
 const plainly = (s: string) => s.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim()
 /** The name of a file as it is compared: without its ending, and however somebody has written its capitals, spaces and accents. */
 const fileOf = (name: string) => name.normalize('NFC').toLowerCase().replace(/\.(jpe?g|png|webp|avif|gif|heic|tiff?|mp4|mov|webm)$/, '').replace(/[\s_]+/g, '-')
+const isFilm = (name: string) => /\.(mp4|mov|webm)$/i.test(name)
 /** What a rule of the house finds wrong, one sentence for each. */
 const problemsOf = (ask: Promise<unknown>): Promise<string[]> => ask.then(() => [], (e) => { if (e instanceof APIError) return (e.data as { problems: string[] }).problems; throw e })
 
@@ -82,13 +83,19 @@ export async function loadTexts(payload: Payload, texts: Texts, { write = false,
     return pages.some((d) => !d.deletedAt && ((d.layout ?? []) as Row[]).some((b) => b.blockType === list && !b.hidden && (b.mode !== 'manual' || ((b[list === 'timeline' ? 'entries' : 'techniques'] ?? []) as unknown[]).includes(id))))
   }
 
-  const pictures = (await payload.find({ collection: 'media', pagination: false, depth: 0, sort: 'id', select: { filename: true }, req })).docs.map((m) => ({ id: m.id, film: /\.(mp4|mov|webm)$/i.test(m.filename ?? ''), file: fileOf(m.filename ?? '') }))
+  const pictures = (await payload.find({ collection: 'media', pagination: false, depth: 0, sort: 'id', select: { filename: true }, req })).docs.map((m) => ({ id: m.id, film: isFilm(m.filename ?? ''), file: fileOf(m.filename ?? '') }))
   const first = await formsOf(payload.config, { picture: () => undefined, entry: () => null })
   for (const p of texts.pages) { first.page(p, texts.boutiques[p.path.slice(1)]); first.entries(p) }
   for (const a of texts.articles) first.article(a, '')
   const wanted = new Set(first.away.map(fileOf))
-  /** The picture whose file has this name. The library puts a number behind a name that it has already, which is not to be taken for another picture of the texts. */
-  const picture = (name: string) => pictures.find((m) => m.file === fileOf(name)) ?? pictures.find((m) => !wanted.has(m.file) && m.file.replace(/-\d+$/, '') === fileOf(name))
+  /**
+   * The picture whose file has this name. A film and a photograph can have the same one. The library puts a number behind a
+   * name that it has already, which is not to be taken for another picture of the texts.
+   */
+  const picture = (name: string, film: boolean) => {
+    const file = fileOf(name), all = [...pictures.filter((m) => m.file === file), ...pictures.filter((m) => !wanted.has(m.file) && m.file.replace(/-\d+$/, '') === file)]
+    return all.find((m) => m.film === (film || isFilm(name))) ?? all[0]
+  }
   const held = new Set(texts.questions.filter((q) => q.heldBack).map((q) => `faqs/${q.id}`))
   const idOf = (name: string) => { const k = known.get(name); return !k || k.out || held.has(name) ? null : k.id }
   const form = await formsOf(payload.config, { picture, entry: (list, key) => idOf(`${list}/${key}`) })
@@ -108,7 +115,7 @@ export async function loadTexts(payload: Payload, texts: Texts, { write = false,
       else if (e && (e.mark === mark || mark === STUB)) return 'same' as const
       return !drafted(list) && (await onSite(list, e?.id)) ? { why: 'a page of the site shows this list, and it would be seen there at once' } : null
     }
-    const now = async () => (await standing(list, { prepared: { contains: key } })).get(name)
+    const now = async () => (await standing(list, { prepared: { contains: key.replaceAll('\\', '\\\\') } })).get(name)
     /** What somebody has entered in its place, unless somebody else who loads these texts has just made it. */
     const inItsPlace = async () => { const other = data.slug ? await holder(list, data.slug) : typed.get(plainly(what)); return other && ((await now()) ?? other) }
     seen.add(name)
@@ -208,6 +215,6 @@ export async function loadTexts(payload: Payload, texts: Texts, { write = false,
   // 6. What an earlier run made for the same lists, and what somebody wanted back that was never away.
   const has = (name: string) => (/^(faqs\/)?journal\//.test(name) ? texts.articles : name.startsWith('faqs/') ? texts.questions : name.startsWith('policies/') ? texts.policies : texts.pages).length > 0
   for (const [name, k] of known) if (!seen.has(name) && !k.out && k.why !== ONLINE && has(name)) report.over.push(k.why ? `${k.what} (${k.why})` : k.what!)
-  for (const what of again) if (![...report.made, ...report.left.map((l) => l.what)].includes(what)) report.left.push({ what, why: 'nothing with this name has been deleted' })
+  for (const what of again) if (![...report.made, ...report.left.map((l) => l.what)].includes(what)) report.left.push({ what, why: 'nothing in this folder with this name has been deleted' })
   return report
 }
