@@ -1,5 +1,5 @@
 import type { Field, GlobalConfig } from 'payload'
-import { anyone, isEditorOrOwner, isOwner, isStaff } from '@/access'
+import { isEditorOrOwner, isOwner, isStaff } from '@/access'
 import { layout } from '@/blocks'
 import { media, seoTab } from '@/fields'
 import { guardRate } from '@/hooks/goldRate'
@@ -9,7 +9,7 @@ import { far, KEEP_DAYS, ratesFrom22 } from '@/lib/goldRate'
 
 const row = (...fields: Field[]): Field => ({ type: 'row', fields })
 const link = (extra: Field[] = []): Field[] => [row({ name: 'label', type: 'text', required: true }, { name: 'link', type: 'text', required: true }), ...extra]
-const editable = { read: anyone, update: isEditorOrOwner }
+const editable = { read: isStaff, update: isEditorOrOwner }
 
 /** The parts of the necklace on the home page. Each opens one part of the house. */
 export const NECKLACE_PARTS = [
@@ -50,7 +50,7 @@ export const Navigation: GlobalConfig = {
 }
 
 export const SiteSettings: GlobalConfig = {
-  slug: 'site-settings', label: 'Site settings', admin: { group: 'Settings' }, access: { read: anyone, update: isOwner }, hooks: { beforeChange: [globalPublishRules] },
+  slug: 'site-settings', label: 'Site settings', admin: { group: 'Settings' }, access: { read: isStaff, update: isOwner }, hooks: { beforeChange: [globalPublishRules] },
   fields: [{ type: 'tabs', tabs: [
     { label: 'The house', fields: [
       row({ name: 'name', type: 'text', required: true, defaultValue: 'Kirthi Diamond Jewellery' }, { name: 'shortName', type: 'text', defaultValue: 'Kirthi' }),
@@ -91,7 +91,7 @@ export const Announcements: GlobalConfig = {
 }
 
 export const BannedVocabulary: GlobalConfig = {
-  slug: 'banned-vocabulary', label: 'Banned vocabulary', admin: { group: 'Settings', description: 'Words the house never uses. Anything containing one cannot be published.' }, access: { read: anyone, update: isOwner },
+  slug: 'banned-vocabulary', label: 'Banned vocabulary', admin: { group: 'Settings', description: 'Words the house never uses. Anything containing one cannot be published.' }, access: { read: isStaff, update: isOwner },
   fields: [{ name: 'terms', type: 'array', defaultValue: DEFAULT_BANNED.map((term) => ({ term })), fields: [row({ name: 'term', type: 'text', required: true }, { name: 'useInstead', type: 'text' })] }],
 }
 

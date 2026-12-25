@@ -54,14 +54,11 @@ describe('media that is on the site', () => {
   it('has its own words checked', async () => {
     await expect(payload.create({ collection: 'media', data: { ...complete, alt: 'Our concierge at a private viewing' }, file: file('words.png') })).rejects.toThrow(/does not use/)
   })
-  it('is hidden from visitors until it is complete', async () => {
-    const m = await payload.create({ collection: 'media', data: { peopleShown: 'A client', usageRights: 'Not cleared' }, file: file('private.png') })
-    await expect(payload.findByID({ collection: 'media', id: m.id, overrideAccess: false })).rejects.toThrow()
+  it('keeps its record, with the names and rights in it, inside the house, finished or not', async () => {
+    const waiting = await payload.create({ collection: 'media', data: { peopleShown: 'A client', usageRights: 'Not cleared' }, file: file('private.png') })
     const ready = await payload.create({ collection: 'media', data: { ...complete, peopleShown: 'A client', usageRights: 'Cleared until 2030', aiNote: 'n/a' }, file: file('public.png') })
-    const seen = (await payload.findByID({ collection: 'media', id: ready.id, overrideAccess: false })) as unknown as Record<string, unknown>
-    expect(seen.alt).toBe('A ring')
-    expect(seen.peopleShown).toBeUndefined()
-    expect(seen.usageRights).toBeUndefined()
+    for (const m of [waiting, ready]) await expect(payload.findByID({ collection: 'media', id: m.id, overrideAccess: false })).rejects.toThrow()
+    expect((await payload.findByID({ collection: 'media', id: ready.id, ...as('contributor') })).peopleShown).toBe('A client')
   })
 })
 
@@ -69,13 +66,11 @@ describe('private notes', () => {
   it('consent details never reach a visitor', async () => {
     const doc = await payload.create({ collection: 'documents', data: { title: 'Consent form' }, file: file('consent.png') })
     const s = await payload.create({ collection: 'bridal-stories', data: { title: 'A wedding', consent: { confirmed: true, document: doc.id, notes: 'PRIVATE: surname withheld' }, _status: 'published' } as never })
-    const seen = (await payload.findByID({ collection: 'bridal-stories', id: s.id, overrideAccess: false })) as unknown as Record<string, unknown>
-    expect(seen.title).toBe('A wedding')
-    expect(seen.consent).toBeUndefined()
+    await expect(payload.findByID({ collection: 'bridal-stories', id: s.id, overrideAccess: false })).rejects.toThrow()
   })
   it('redirect notes never reach a visitor', async () => {
     const r = await payload.create({ collection: 'redirects', data: { from: '/old-note', to: '/shop', note: 'internal reason' } })
-    expect(((await payload.findByID({ collection: 'redirects', id: r.id, overrideAccess: false })) as unknown as Record<string, unknown>).note).toBeUndefined()
+    await expect(payload.findByID({ collection: 'redirects', id: r.id, overrideAccess: false })).rejects.toThrow()
   })
 })
 

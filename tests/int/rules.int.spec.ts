@@ -26,8 +26,7 @@ describe('the first account', () => {
 describe('roles', () => {
   it('a visitor cannot read drafts', async () => {
     const draft = await payload.create({ collection: 'pieces', data: { name: 'Draft piece', _status: 'draft' } as never, draft: true })
-    const res = await payload.find({ collection: 'pieces', overrideAccess: false })
-    expect(res.docs.find((d) => d.id === draft.id)).toBeUndefined()
+    await expect(payload.findByID({ collection: 'pieces', id: draft.id, draft: true, overrideAccess: false })).rejects.toThrow()
   })
   it('a visitor cannot create an enquiry through the API, read enquiries or read the audit log', async () => {
     await expect(payload.create({ collection: 'enquiries', data: { name: 'x', phone: '1' }, overrideAccess: false })).rejects.toThrow()

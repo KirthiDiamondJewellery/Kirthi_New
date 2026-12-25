@@ -26,6 +26,8 @@ const dbName = `kirthi_verify_${Date.now()}`
 const dbUrl = adminDb.replace(/\/[^/]*$/, '/' + dbName)
 const local = `http://localhost:${PORT}`
 const env = { DATABASE_URL: dbUrl, TEST_DATABASE_URL: dbUrl, PAYLOAD_SECRET: 'verify-' + dbName, NEXT_PUBLIC_SITE_URL: local, INTERNAL_ORIGIN: local, NODE_ENV: 'production' }
+/** The build gets a value for every secret, as on the host, so that one that reaches a browser can be found. The server runs without storage and mail. */
+const secrets = { PAYLOAD_SECRET: env.PAYLOAD_SECRET, DATABASE_URL: dbUrl, BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_verifymarker_0123456789abcdef', SMTP_PASS: 'verify-marker-of-the-mail-password', CRON_SECRET: 'verify-marker-of-the-timed-calls' }
 const admin = { email: 'verify@test.invalid', password: 'verify-' + Math.random().toString(36).slice(2) + 'A1' }
 
 async function sql(statement: string) {
@@ -74,18 +76,31 @@ async function main() {
         note('Asked twice: once with the pictures in a folder, once with them in storage.')
       })
       const built = await check('build', 'Database migration and production build', ({ fail, note }) => {
-        const m = run('pnpm', ['payload', 'migrate'], env); if (!m.ok) return fail(tail(m.out))
-        const b = run('pnpm', ['run', 'build'], env); if (!b.ok) return fail(tail(b.out, 40))
+        // The same steps as on the host, and first the two mistakes that must stop before anything is changed.
+        const deploy = (stage: string, more = {}) => run('pnpm', ['exec', 'tsx', 'scripts/deploy-database.ts'], { ...env, VERCEL_ENV: stage, NEW_DATABASE: '', ...more })
+        if (deploy('production').ok) fail('The live site would start over in an empty database without asking')
+        const m = deploy('production', { NEW_DATABASE: 'yes' }); if (!m.ok) return fail(tail(m.out))
+        const again = deploy('production'); if (!again.ok) fail('The next deployment of the live site is refused: ' + tail(again.out, 5))
+        if (deploy('preview').ok) fail('A preview may change the live database')
+        const b = run('pnpm', ['run', 'build'], { ...env, ...secrets }); if (!b.ok) return fail(tail(b.out, 40))
         note(tail(b.out, 22))
       })
       if (built.status === 'fail') throw new Error('The build failed, so the site checks cannot run.')
       server = await startServer(PORT, env)
-      const reg = await fetch(local + '/api/users/first-register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(admin) })
-      if (!reg.ok) throw new Error('Could not create the verification account: ' + (await reg.text()).slice(0, 300))
+      await check('first-account', 'The first account: not for whoever comes first, but by a link for the owner', async ({ fail, note }) => {
+        const send = (path: string, body: object) => fetch(local + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+        if ((await send('/api/users/first-register', { email: 'stranger@test.invalid', password: admin.password })).ok) fail('A stranger could make the first account and own the site')
+        const made = run('pnpm', ['-s', 'owner:link', admin.email], env)
+        const token = made.out.match(/\/admin\/reset\/([0-9a-f]{40})/)?.[1]
+        if (!token) throw new Error('No link was made: ' + tail(made.out))
+        const set = await send('/api/users/reset-password', { token, password: admin.password })
+        if (!set.ok) throw new Error('The link does not set the password: ' + (await set.text()).slice(0, 300))
+        note('Registration was refused; the link from “pnpm owner:link” set the password.')
+      })
     }
 
     const base = remote ?? local
-    await siteChecks(base, remote ?? local, { admin: remote ? undefined : admin, buildDir: remote ? undefined : '.next' })
+    await siteChecks(base, remote ?? local, { admin: remote ? undefined : admin, build: remote ? undefined : { dir: '.next', secrets } })
 
     if (!remote) await templateChecks(base, admin)
     if (!remote) await adminJourneys(base, admin, 'verify-report/screens')

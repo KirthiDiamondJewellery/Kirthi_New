@@ -7,12 +7,16 @@ import { buildConfig, type CollectionConfig, type GlobalConfig } from 'payload'
 import sharp from 'sharp'
 import { fileURLToPath } from 'url'
 
+import { roleOf } from './access'
 import * as content from './collections/content'
 import { Documents, Media } from './collections/Media'
 import { Users } from './collections/Users'
 import { Announcements, BannedVocabulary, Facts, GoldRate, Home, Navigation, SiteSettings, Verification } from './globals'
 import { auditChange, auditDelete, auditGlobal } from './hooks/audit'
 import { revalidateGlobal, revalidateOnChange, revalidateOnDelete } from './hooks/revalidate'
+import { LIMITS, MB } from './hooks/uploadLimit'
+import { isLocalDatabase } from './lib/liveDatabase'
+import { isTimedCall } from './lib/timedCall'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 const site = (process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/$/, '')
@@ -68,13 +72,22 @@ export default buildConfig({
   globals: [Home, GoldRate, Navigation, SiteSettings, Facts, Announcements, BannedVocabulary, Verification].map(withGlobalRules),
   // Nothing uses GraphQL, so it is switched off rather than left as another door.
   graphQL: { disable: true },
+  // No page needs more than two steps from one entry to another. The default is ten.
+  maxDepth: 3,
   // Scheduled publishing is run by a timed call from the host (see vercel.json), which proves itself with a secret.
-  jobs: { access: { run: ({ req }) => Boolean(req.user) || (Boolean(process.env.CRON_SECRET) && req.headers.get('authorization') === `Bearer ${process.env.CRON_SECRET}`) }, tasks: [] },
+  jobs: { access: { run: ({ req }) => roleOf(req) === 'owner' || isTimedCall(req.headers) }, tasks: [] },
+  // No request may bring more than the largest film. Each kind of file has its own, smaller limit.
+  upload: { limits: { fileSize: LIMITS.film * MB }, abortOnLimit: true, responseOnLimit: `The largest file that can be uploaded has ${LIMITS.film} MB.` },
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
-  // Few connections per instance: on serverless hosting many instances share one database. Use the host's pooled address.
-  db: postgresAdapter({ pool: { connectionString: process.env.DATABASE_URL || '', max: Number(process.env.DATABASE_POOL_MAX || 5) } }),
+  db: postgresAdapter({
+    // Few connections per instance: on serverless hosting many instances share one database. Use the host's pooled address.
+    pool: { connectionString: process.env.DATABASE_URL || '', max: Number(process.env.DATABASE_POOL_MAX || 5) },
+    push: isLocalDatabase(process.env.DATABASE_URL),
+    // A mistyped name is an error, not a new and empty database.
+    disableCreateDatabase: true,
+  }),
   sharp,
   // Email goes out only when a mail server is configured; without one, notifications are written to the log.
   ...(process.env.SMTP_HOST ? { email: nodemailerAdapter({ defaultFromAddress: process.env.SMTP_FROM || 'website@kirthidiamonds.com', defaultFromName: 'Kirthi Diamond Jewellery website',

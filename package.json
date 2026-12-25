@@ -12,7 +12,8 @@
     "payload": "cross-env NODE_OPTIONS=--no-deprecation payload",
     "start": "cross-env NODE_OPTIONS=--no-deprecation next start",
     "test": "cross-env NODE_OPTIONS=--no-deprecation vitest run --config ./vitest.config.mts",
-    "build:deploy": "pnpm payload migrate && pnpm build",
+    "build:deploy": "tsx scripts/deploy-database.ts && pnpm build",
+    "owner:link": "cross-env NODE_OPTIONS=--no-deprecation payload run scripts/owner-link.ts",
     "typecheck": "next typegen && tsc --noEmit",
     "verify": "tsx scripts/verify/index.ts"
   },

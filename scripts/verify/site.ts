@@ -83,7 +83,7 @@ export async function crawl(base: string) {
 const sitemapPaths = async (base: string, site: string) =>
   [...(await (await fetch(base + '/sitemap.xml')).text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1].replace(site, '') || '/')
 
-export async function siteChecks(base: string, site: string, opts: { admin?: { email: string; password: string }; buildDir?: string }) {
+export async function siteChecks(base: string, site: string, opts: { admin?: { email: string; password: string }; build?: { dir: string; secrets: Record<string, string> } }) {
   let pages = new Map<string, Page>()
 
   await check('crawl', 'Crawl: every internal link from the home page', async ({ fail, note }) => {
@@ -246,7 +246,7 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       }
       for (const m of p.html.matchAll(/(?:src|href)="(https?:\/\/[^"]+)"/g)) {
         const u = m[1]
-        if (!u.startsWith(site) && !u.startsWith(base) && !/^https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\//.test(u) && !/^https:\/\/(wa\.me|www\.google\.com\/maps|maps\.app\.goo\.gl)\//.test(u)) fail(`${p.path} loads or links ${u}, which is not on the allowlist`)
+        if (!u.startsWith(site) && !u.startsWith(base) && !/^https:\/\/(wa\.me|www\.google\.com\/maps|maps\.app\.goo\.gl)\//.test(u)) fail(`${p.path} loads or links ${u}, which is not on the allowlist`)
       }
     }
     const walk = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${dir}/${e.name}`) : [`${dir}/${e.name}`]))
@@ -258,27 +258,44 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
     note(`${pages.size} pages and ${files} source files scanned for: ${banned.join(', ')}.`)
   })
 
-  await check('security', 'Security: headers, admin hidden from search, no secrets shipped', async ({ fail, note }) => {
+  await check('security', 'Security: headers, doors closed to strangers, no secrets shipped', async ({ fail, note }) => {
     const h = (await fetch(base + '/')).headers
     for (const k of ['content-security-policy', 'strict-transport-security', 'x-content-type-options', 'referrer-policy', 'x-frame-options', 'permissions-policy']) if (!h.get(k)) fail(`The home page is missing the ${k} header`)
     if (h.get('x-powered-by')) fail('The server announces what it runs on (x-powered-by)')
-    if (!/noindex/.test((await fetch(base + '/admin')).headers.get('x-robots-tag') ?? '')) fail('/admin is not marked noindex')
+    const csp = h.get('content-security-policy') ?? ''
+    for (const want of ["default-src 'self'", "frame-src 'none'", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'self'"]) if (!csp.includes(want)) fail(`The security policy does not say ${want}`)
+    if (/https?:|\*/.test(csp)) fail(`The security policy lets something in from outside the site: ${csp}`)
+    if (!(Number((h.get('strict-transport-security') ?? '').match(/max-age=(\d+)/)?.[1]) >= 86400)) fail('Browsers are not told to use https for at least a day')
+    const adminHeaders = (await fetch(base + '/admin')).headers
+    if (!/noindex/.test(adminHeaders.get('x-robots-tag') ?? '')) fail('/admin is not marked noindex')
+    for (const want of ["frame-ancestors 'self'", "base-uri 'self'", "object-src 'none'"]) if (!(adminHeaders.get('content-security-policy') ?? '').includes(want)) fail(`The admin's security policy does not say ${want}`)
     const robots = await (await fetch(base + '/robots.txt')).text()
     if (!/Disallow: \/admin/.test(robots)) fail('robots.txt does not close /admin')
     if (!robots.includes(`Sitemap: ${site}/sitemap.xml`)) fail('robots.txt does not name the sitemap')
-    for (const p of ['/api/enquiries', '/api/audit-log', '/api/users', '/api/documents']) { const r = await fetch(base + p); if (r.status === 200 && ((await r.json()) as { docs?: unknown[] }).docs?.length) fail(`${p} shows records to a visitor`) ; else if (![200, 401, 403].includes(r.status)) fail(`${p} returned ${r.status}`) }
-    const write = await fetch(base + '/api/pieces', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'x' }) })
-    if (write.status < 400) fail('A visitor could create a piece through the API')
-    const enquiry = await fetch(base + '/api/enquiries', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'x', phone: '1' }) })
-    if (enquiry.status < 400) fail('A visitor could write straight into Enquiries through the API')
-    if (opts.buildDir) {
-      const secrets = [process.env.PAYLOAD_SECRET, process.env.DATABASE_URL, process.env.BLOB_READ_WRITE_TOKEN].filter((s): s is string => Boolean(s && s.length > 8))
-      const walk = (dir: string): string[] => (fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${dir}/${e.name}`) : [`${dir}/${e.name}`])) : [])
-      let n = 0
-      for (const f of walk(`${opts.buildDir}/static`)) { n++; const src = fs.readFileSync(f, 'utf8'); for (const s of secrets) if (src.includes(s)) fail(`${f} contains a secret`) }
-      note(`${n} files sent to browsers scanned for ${secrets.length} secret values.`)
+
+    // A stranger: may read nothing through the data interface, write nothing, start no timed work and make no account.
+    const send = (path: string, body: object) => fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    const shut = ['/api/enquiries', '/api/audit-log', '/api/users', '/api/documents', '/api/media', '/api/pieces', '/api/pages', '/api/bridal-stories', '/api/testimonials', '/api/redirects', '/api/globals/gold-rate', '/api/globals/site-settings', '/api/globals/facts', '/api/globals/home', '/api/payload-jobs/run', '/api/payload-preferences/x', '/gold-rate/refresh']
+    for (const p of shut) { const r = await fetch(base + p); if (![401, 403, 404].includes(r.status) && !(p.includes('preferences') && /"message"/.test(await r.text()))) fail(`${p} answers a stranger with ${r.status}`) }
+    for (const [p, body] of [['/api/pieces', { name: 'x' }], ['/api/enquiries', { name: 'x', phone: '1' }], ['/api/users', { email: 'x@test.invalid', password: 'a long enough pass phrase' }], ['/api/users/first-register', { email: 'x@test.invalid', password: 'a long enough pass phrase' }], ['/api/globals/site-settings', { name: 'x' }]] as const) if ((await send(p, body)).ok) fail(`A stranger could write to ${p}`)
+
+    // The image service works for the house's own pictures only, and makes one picture once.
+    const image = async (url: string) => (await fetch(`${base}/_next/image?url=${encodeURIComponent(url)}&w=640&q=75`)).status
+    if ((await image('/logo.png')) !== 200) fail('The image service does not serve the logo')
+    for (const [url, what] of [['https://somebody.public.blob.vercel-storage.com/picture.jpg', 'a picture from somebody else’s storage'], ['https://example.com/picture.jpg', 'a picture from another site'], ['/logo.png?again=1', 'the same picture again under another address']]) if ((await image(url)) === 200) fail(`The image service converts ${what}`)
+
+    if (opts.build) {
+      const { dir, secrets } = opts.build
+      // Every secret the site knows must be looked for. A new one in .env.example without a value to look for fails here.
+      const named = fs.readFileSync('.env.example', 'utf8').split('\n').flatMap((l) => l.match(/^(\w*(?:SECRET|TOKEN|PASS|DATABASE_URL)\w*)=/)?.[1] ?? [])
+      for (const n of named) if ((secrets[n] ?? '').length < 12) fail(`The build has no value for ${n}, so nobody would notice it in what is sent to browsers`)
+      const walk = (d: string): string[] => (fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}/${e.name}`) : [`${d}/${e.name}`])) : [])
+      const files = [...walk(`${dir}/static`), ...walk(`${dir}/server/app`).filter((f) => /\.(html|rsc|body|txt|xml)$/.test(f))]
+      if (files.length < 20) fail(`Only ${files.length} files were found to look through`)
+      for (const [where, text] of [...files.map((f) => [f, fs.readFileSync(f, 'utf8')]), ...[...pages.values()].map((p) => [p.path, p.html])]) for (const [n, value] of Object.entries(secrets)) if (text.includes(value)) fail(`${where} contains ${n}`)
+      note(`${files.length} files and ${pages.size} pages that browsers receive were searched for ${named.length} secrets: ${named.join(', ')}.`)
     }
-    note('Unauthenticated reads of enquiries, audit log, users and documents return nothing; unauthenticated writes are refused.')
+    note(`A stranger was refused at ${shut.length} addresses of the data interface, and could write nothing.`)
   })
 
   const publicPaths = [...pages.values()].filter((p) => p.status === 200).map((p) => p.path)

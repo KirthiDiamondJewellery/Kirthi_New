@@ -15,10 +15,14 @@ pnpm install
 ```
 
 ```bash
+createdb kirthi
+```
+
+```bash
 pnpm dev
 ```
 
-The first account created at `/admin` becomes the owner.
+On your own machine the first account created at `/admin` becomes the owner. On the real site nobody can take it by coming first: see [docs/runbook.md](docs/runbook.md).
 
 ## Check it
 
@@ -45,7 +49,7 @@ checks a deployed site without building or creating anything.
 | `src/proxy.ts` | Redirects, one host, one spelling per address |
 | `scripts/verify` | The verification engine |
 | `tests` | Unit and integration tests |
-| `docs` | Discovery, decisions, reference study |
+| `docs` | Discovery, decisions, reference study, the staff handbook and the runbook |
 | `prototypes` | The design direction preview. Stand-in images there never ship. |
 
 ## Rules the code enforces

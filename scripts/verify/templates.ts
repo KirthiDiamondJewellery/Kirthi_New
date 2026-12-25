@@ -105,8 +105,10 @@ export async function templateChecks(base: string, admin: { email: string; passw
     const sketch = await upload('piece-sketch.jpg', 60, { alt: 'The pencil sketch for the ring' })
     const rich = (text: string) => ({ root: { type: 'root', format: '', indent: 0, version: 1, direction: 'ltr', children: [{ type: 'paragraph', format: '', indent: 0, version: 1, direction: 'ltr', children: [{ type: 'text', text, format: 0, detail: 0, mode: 'normal', style: '', version: 1 }] }] } })
     const minimal = await post('/api/pieces', { name: 'Minimal piece', slug: 'template-minimal', _status: 'published' })
-    const media = (await (await fetch(base + `/api/media/${hero}`)).json()) as { url?: string }
-    if (!media.url) fail('A complete image is not readable by visitors')
+    // A visitor gets the photograph and never the record about it, which holds names and rights.
+    const media = (await (await fetch(base + `/api/media/${hero}`, { headers: auth })).json()) as { url?: string }
+    if (!media.url || !(await fetch(new URL(media.url, base))).ok) fail('A complete photograph does not load for a visitor')
+    if ((await fetch(base + `/api/media/${hero}`)).ok) fail('A visitor can read the record of a photograph')
     const long = await post('/api/pieces', { name: 'A piece with an exceptionally long descriptive name that a real catalogue would never use but an import might produce', slug: 'template-long', reference: 'REFERENCE-NUMBER-OF-UNUSUAL-LENGTH-000000000001', shortDescription: 'Supercalifragilisticexpialidocious'.repeat(6), stones: [{ type: 'Diamond', shape: 'Round brilliant with an unusually long shape description', carat: 12.345, count: 144 }], _status: 'published' })
     const full = await post('/api/pieces', {
       name: 'Full piece', slug: 'template-full', reference: 'KD-0001', category: 'Ring', shortDescription: 'A solitaire ring made for one stone.', description: rich('The ring was drawn for the stone it holds.'), designStory: rich('Four claws, cut by hand, hold the stone above a tapered band.'),

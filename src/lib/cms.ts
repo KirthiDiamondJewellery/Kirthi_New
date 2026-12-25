@@ -1,6 +1,6 @@
 import config from '@payload-config'
 import { getPayload } from 'payload'
-import { draftMode } from 'next/headers'
+import { draftMode, headers } from 'next/headers'
 import { cache } from 'react'
 import type { Config } from '@/payload-types'
 import type { SiteInfo } from './structuredData'
@@ -13,7 +13,8 @@ export const navigation = cache(async () => (await cms()).findGlobal({ slug: 'na
 export const facts = cache(async () => (await cms()).findGlobal({ slug: 'facts', depth: 0 }))
 export const goldRate = cache(async () => (await cms()).findGlobal({ slug: 'gold-rate', depth: 0 }))
 /** True only for someone who opened a preview from the admin. Everyone else sees published work. */
-export const previewing = async () => (await draftMode()).isEnabled
+/** Drafts are for somebody who opened the preview and is still signed in. Once they sign out, this browser sees the public site again. */
+export const previewing = cache(async () => (await draftMode()).isEnabled && Boolean((await (await cms()).auth({ headers: await headers() })).user))
 export const home = cache(async () => (await cms()).findGlobal({ slug: 'home', depth: 1 }))
 export const boutiques = cache(async () => (await (await cms()).find({ collection: 'boutiques', where: { _status: { equals: 'published' } }, sort: 'name', limit: 20, depth: 1 })).docs)
 

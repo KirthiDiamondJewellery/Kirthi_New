@@ -1,6 +1,6 @@
 import type { CollectionConfig, Field } from 'payload'
 import { APIError } from 'payload'
-import { contentAccess, isEditorOrOwner, isOwner, listAccess, nobody, quotedOrStaff, staffField } from '@/access'
+import { contentAccess, isEditorOrOwner, isOwner, isStaff, listAccess, nobody, staffField } from '@/access'
 import { layout } from '@/blocks'
 import { consent, featured, gallery, lastReviewed, media, seoTab, slug } from '@/fields'
 import { publishRules } from '@/hooks/publishRules'
@@ -277,12 +277,12 @@ export const Testimonials = list('testimonials', 'Testimonial or press mention',
   { name: 'source', label: 'Who said it, or the publication', type: 'text', required: true }, { name: 'text', label: 'Text or excerpt', type: 'textarea', required: true },
   row({ name: 'date', type: 'date' }, { name: 'link', type: 'text', admin: { description: 'For a press mention: the address where it was printed. Required before it can appear.' } }), media('logo', 'Publication logo'),
   { name: 'consentConfirmed', label: 'The person has agreed to be quoted', type: 'checkbox', admin: { condition: (_, s) => s?.kind !== 'press', description: 'Until this is ticked, the words appear nowhere on the site.' } },
-], { read: quotedOrStaff })
+])
 
 export const Redirects: CollectionConfig = {
   slug: 'redirects',
   admin: { useAsTitle: 'from', group: 'Settings', defaultColumns: ['from', 'to', 'gone', 'note'], description: 'Old addresses that should lead somewhere new. Each must reach its page in one step.' },
-  access: { read: () => true, create: isEditorOrOwner, update: isEditorOrOwner, delete: isEditorOrOwner },
+  access: { read: isStaff, create: isEditorOrOwner, update: isEditorOrOwner, delete: isEditorOrOwner },
   hooks: {
     beforeChange: [
       async ({ data, req, originalDoc, context }) => {

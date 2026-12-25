@@ -1,3 +1,4 @@
+import { draftMode } from 'next/headers'
 import { NextResponse, type NextRequest } from 'next/server'
 import { normalisePath, resolveRedirect, type RedirectRule } from '@/lib/redirects'
 
@@ -55,8 +56,8 @@ export async function proxy(request: NextRequest) {
   const clean = normalisePath(url.pathname)
   if (clean !== url.pathname) return NextResponse.redirect(new URL(clean + url.search, url.origin), 301)
 
-  // Someone previewing drafts may open a page that is not published yet.
-  if (request.cookies.has('__prerender_bypass')) return NextResponse.next()
+  // Someone previewing drafts may open a page that is not published yet. A cookie of that name is not enough: its value has to be right.
+  if ((await draftMode()).isEnabled) return NextResponse.next()
   if (!loadedAt) return NextResponse.next() // the list could not be read: let the page decide
   if (!list.paths.has(clean)) {
     // It may have been published a moment ago: look once more before saying no.

@@ -63,15 +63,6 @@ describe('consent forms', () => {
 })
 
 describe('a testimonial', () => {
-  it('is given to nobody outside the house until the person has agreed', async () => {
-    const silent = await quote('Said, but not for the public.')
-    const agreed = await quote('Said, and may be quoted.', { consentConfirmed: true })
-    const press = await quote('Printed in a paper.', { kind: 'press', source: 'A newspaper', link: 'https://paper.test/article' })
-    const seen = (await payload.find({ collection: 'testimonials', overrideAccess: false })).docs.map((d) => d.id)
-    expect(seen).toEqual(expect.arrayContaining([agreed.id, press.id]))
-    expect(seen).not.toContain(silent.id)
-    expect((await payload.find({ collection: 'testimonials', ...as('contributor') })).totalDocs).toBe(3)
-  })
   it('keeps a page from being published, in plain words, until the person has agreed', async () => {
     const silent = await quote('Not agreed.')
     await expect(payload.create({ collection: 'pages', data: pageWith(silent.id, 'quote-a') })).rejects.toThrow(/“A client” has not agreed to be quoted/)

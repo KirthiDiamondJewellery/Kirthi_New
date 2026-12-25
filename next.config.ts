@@ -9,23 +9,28 @@ const security = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
-  { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
+  // One day at first, a month after a quiet week, then a year. Every visitor's browser holds on to this, so it cannot be taken back
+  // quickly: subdomains and preload are added only when every subdomain, mail included, is known to answer over https.
+  { key: 'Strict-Transport-Security', value: 'max-age=86400' },
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), browsing-topics=()' },
 ]
-// Public pages load nothing from outside the site except media storage. The admin is excluded: its editor needs more.
-const csp = ["default-src 'self'", "script-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob: https://*.public.blob.vercel-storage.com",
-  "media-src 'self' blob: https://*.public.blob.vercel-storage.com", "font-src 'self'", "connect-src 'self'", "frame-ancestors 'self'", "base-uri 'self'", "form-action 'self'", "object-src 'none'"].join('; ')
+// Public pages load nothing from outside the site: photographs and film come from storage by way of the site's own addresses.
+const csp = ["default-src 'self'", "script-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' blob:", "font-src 'self'",
+  "connect-src 'self'", "frame-src 'none'", "frame-ancestors 'self'", "base-uri 'self'", "form-action 'self'", "object-src 'none'"].join('; ')
+// The editor in the admin needs more, so its policy closes only what it never uses.
+const adminCsp = ["frame-ancestors 'self'", "base-uri 'self'", "form-action 'self'", "object-src 'none'"].join('; ')
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   // The proxy sends every spelling of an address to its one true form in a single step.
   skipTrailingSlashRedirect: true,
-  images: { formats: ['image/avif', 'image/webp'], localPatterns: [{ pathname: '/api/media/file/**' }, { pathname: '/logo.png' }], remotePatterns: [{ protocol: 'https', hostname: '*.public.blob.vercel-storage.com' }] },
+  // Every new picture costs the house a conversion, so only its own are made, and a question mark after the address makes no new one.
+  images: { formats: ['image/avif', 'image/webp'], localPatterns: [{ pathname: '/api/media/file/**', search: '' }, { pathname: '/logo.png', search: '' }], remotePatterns: [] },
   async headers() {
     return [
       { source: '/:path*', headers: security },
       { source: '/((?!admin|api).*)', headers: [{ key: 'Content-Security-Policy', value: csp }] },
-      { source: '/admin/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
+      { source: '/admin/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }, { key: 'Content-Security-Policy', value: adminCsp }] },
       // The API is closed to search, except the photographs and film it serves, which image search must be able to keep.
       { source: '/api/((?!media/file/).*)', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
       { source: '/api/media/file/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }] },

@@ -1,6 +1,7 @@
 import type { CollectionConfig } from 'payload'
 import { APIError } from 'payload'
-import { isEditorOrOwner, isStaff, ownerField, papersFor, readyOrStaff, roleOf, staffField } from '@/access'
+import { fileOrStaff, isEditorOrOwner, isStaff, ownerField, papersFor, roleOf, staffField } from '@/access'
+import { uploadLimit } from '@/hooks/uploadLimit'
 import { DEFAULT_BANNED, scanDocument } from '@/lib/bannedVocabulary'
 import { provenanceProblems } from '@/lib/mediaRules'
 import { mediaUsage } from '@/lib/mediaUsage'
@@ -15,7 +16,7 @@ export const Media: CollectionConfig = {
     useAsTitle: 'filename', group: 'Library', defaultColumns: ['filename', 'alt', 'provenance', 'readyToPublish', 'updatedAt'],
     description: 'Real photographs and film of Kirthi’s work, people and premises. An item can appear on the site once it has alt text and complete provenance.',
   },
-  access: { read: readyOrStaff, create: isStaff, update: isStaff, delete: isEditorOrOwner },
+  access: { read: fileOrStaff, create: isStaff, update: isStaff, delete: isEditorOrOwner },
   endpoints: [
     {
       // Where an item appears, for the media library's usage view.
@@ -40,6 +41,7 @@ export const Media: CollectionConfig = {
     ],
   },
   hooks: {
+    beforeOperation: [uploadLimit((type) => (type.startsWith('video/') ? 'film' : 'photograph'))],
     beforeChange: [
       async ({ data, originalDoc, req, operation }) => {
         const merged = { ...(originalDoc ?? {}), ...data }
@@ -106,11 +108,16 @@ export const Documents: CollectionConfig = {
   admin: { useAsTitle: 'filename', group: 'Library', defaultColumns: ['filename', 'title', 'kind', 'createdAt'], description: 'Consent forms and certificate files. Visitors never see them. Contributors see and add certificates only.' },
   access: { read: papersFor, create: isStaff, update: papersFor, delete: isEditorOrOwner },
   hooks: {
+    beforeOperation: [uploadLimit(() => 'paper')],
     beforeValidate: [({ data, req }) => {
       if (roleOf(req) === 'contributor' && data?.kind !== 'Certificate') throw new APIError('Contributors can add certificates: choose “Certificate” as the kind. Consent forms are added by an editor or the owner.', 403, undefined, true)
       return data
     }],
   },
-  upload: { mimeTypes: ['application/pdf', 'image/jpeg', 'image/png'] },
+  upload: {
+    mimeTypes: ['application/pdf', 'image/jpeg', 'image/png'],
+    // Nothing on the way to the reader, and no browser on a shared computer, may keep a copy.
+    modifyResponseHeaders: ({ headers }) => { headers.set('Cache-Control', 'private, no-store'); return headers },
+  },
   fields: [{ name: 'title', type: 'text' }, { name: 'kind', type: 'select', options: ['Consent', 'Certificate', 'Other'], admin: { description: 'Say what it is. A consent form stays between the owner and the editors.' } }],
 }
