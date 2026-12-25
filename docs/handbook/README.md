@@ -17,6 +17,7 @@ The first screen shows what is waiting for somebody. Some of its cards appear on
 | **Drafts not yet published** | Written, but not on the website. |
 | **Plans that did not happen** | Something was to be published or taken down at a set time, and was not. Open it: the reason is usually something that is still missing. |
 | **Faults the site noted** | Only the owner sees these. Show them to whoever looks after the site. |
+| **Files that could not be deleted** | Only the owner sees this. An entry was deleted, and the file store still has its photograph or paper. The site asks again every night, and the note goes by itself. |
 | **Media that cannot be shown yet** | Photographs and films without their alt text or complete provenance. |
 | **Pictures with a last day** | The right to show them ends within a month, or has ended. |
 | **Old addresses that lead nowhere yet** | Each starts to work by itself once its page is published. |
@@ -56,17 +57,27 @@ What the customer sent cannot be changed. Only the owner can delete a request.
 3. Choose its **provenance**:
    - **Original**: a real photograph or film of Kirthi's work, people or premises. Give the photographer or source, and the date.
    - **AI-extended from an original**: link the original it was made from, name the tool, say what was done. The owner then compares the two and ticks **Approved by the owner**. The site writes down who ticked it and when. When people are shown, they must have agreed in writing to work of this kind.
-4. Save. When the item is complete, "Ready to appear on the site" is ticked.
+4. Save. When the item is complete, "Ready to appear on the site" is ticked. Until then, the list beneath that box says what is missing.
 
 There is no option for material made from nothing. It is never used.
 
-An approval is for one picture. When its file, its original, the tool or the note is changed, the tick falls and the owner looks again.
+An approval is for one picture. When its file, its original, the tool or the note is changed, the tick falls and the owner looks again. A copy of a picture starts without the tick.
 
 An original that other items were made from cannot be deleted, and nothing in use on a page can be deleted. The admin tells you where it is used. Something that is on the site can be exchanged, but it cannot be saved without its alt text or its provenance.
 
-**How large a file may be:** a photograph 60 MB, a film 200 MB, a certificate or another paper 15 MB. A larger file is refused.
+**Which files the site takes:** photographs as JPEG, PNG, WebP, AVIF or TIFF, up to 60 MB each; films as MP4, MOV or WebM, up to 200 MB; certificates and other papers as PDF, JPEG or PNG, up to 15 MB. Anything else is refused before it has travelled, and the admin says why. A file may be called anything, but its name on the site keeps only Latin letters and figures. If the library has a file of that name already, the new one gets a number behind it.
+
+**Edit Image** cuts the edges of a photograph, and sets the point that stays in sight where a page shows only a part of it. What you cut off is gone from the library. To keep both, choose **Duplicate** first, in the menu with the three dots. A picture that was approved has to be approved again after a cut, but not when only the point is moved.
 
 **What the library keeps:** the version made for the site, up to 2,880 pixels long, without the place and the hour a phone writes into its pictures. It does not keep the camera's own file. Keep the photographer's files where the house keeps them. A film is kept as it came, with the place and the hour if they are in it.
+
+### Films
+
+A film is shown whole, in the proportions of its **poster frame**. That is the still picture people see before the film plays: a real frame of it, chosen in the record of the film. The **alt text** of a film is its name for someone who cannot see it.
+
+**Captions** are what is said in the film, for someone who cannot hear it. In the record of the film, above the box **Captions**, choose the file that a film programme or a transcriber saves (.vtt or .srt). Once you have saved, the words stand on the film wherever it is shown. If a line of the file is wrong, the admin says which. A film in which somebody speaks needs captions.
+
+In the section **Film** of a page you can tick **Play silently in a loop**. The film then starts by itself without sound, and a button beneath it stops it. On a device that is set to show less movement it waits for that button.
 
 ### When people can be recognised
 
@@ -74,8 +85,9 @@ Open **Details**, write who is shown, and choose **the paper in which they agree
 
 ### Taking a picture off the site
 
-- **At once and everywhere:** open the picture and tick **Take it off the site**. Every page closes up without it, and nobody can open it by its address any more. Take the tick away and it is back. Somebody who looked at the page before may still have it in their own browser for some days; nobody can reach that from here.
-- **After a certain day:** open **Details** and enter the **last day it may be used**. The next day it is gone from every page by itself. The first screen of the admin names every picture whose day is less than a month away.
+- **At once and everywhere:** open the picture and tick **Take it off the site**. Every page closes up without it, and nobody can open it by its address any more. Every picture that was made from it goes with it. Take the tick away and it is back. Somebody who looked at the page before may still have it in their own browser for up to four hours; nobody can reach that from here.
+- **After a certain day:** open **Details** and enter the **last day it may be used**. The next day it is gone from every page by itself, and so is every picture that was made from it. The first screen of the admin names every picture whose day is less than a month away.
+- **For good:** delete it. Its file goes from the file store as well.
 
 ## Adding a piece
 
@@ -252,12 +264,12 @@ Each page's address is made from its title and follows it until you publish. Aft
 
 ## Search and sharing
 
-Every page has a **Search and sharing** tab. It shows how the page will look in a search result and counts the characters as you type. Leave it empty and sensible defaults are used.
+Every page has a **Search and sharing** tab. It shows how the page will look in a search result and counts the characters as you type. Leave it empty and sensible defaults are used. A page is shared with its **Sharing image**, or else with its own main photograph, or else with a card that carries the name of the house. The owner can choose a photograph for that card under Settings, Site settings, **Default sharing image**.
 
 ## Not here yet
 
 - Buying online.
-- Film made smaller for phones, subtitles, and films from another website.
+- Film made smaller for phones, and films from another website.
 - Announcements, links beneath a menu entry, and counting visitors.
 - 360-degree frames and the certificate file of a piece, the tags of an article, and the logo of a press mention.
 - The check of the whole site every night.
