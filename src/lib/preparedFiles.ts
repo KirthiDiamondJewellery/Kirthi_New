@@ -23,8 +23,9 @@ import { LIST_RESERVED, reservedProblem, rootSlug, slugify, TYPED_MAX } from './
  * Every other box of the admin can be written under its name there as well. A section has the name and the boxes it has in
  * the admin (src/blocks). It names its questions by their id under “questions” and its articles by their address under
  * “ids”; the dates and techniques it shows are written out under “entries”. Running texts are written in Markdown,
- * everything else in plain words. A picture is named by its file, “heritage-1” for heritage-1.jpg. What the writer of a page
- * notes beside it, under facts, sources, media or sequence, is not read, nor facts, sources and pages of a question.
+ * everything else in plain words. A picture is named by its file, “heritage-1” for heritage-1.jpg. When a film has the same
+ * name, “heritage-1.mp4” puts that one in the place of a photograph. What the writer of a page notes beside it, under facts,
+ * sources, media or sequence, is not read, nor facts, sources and pages of a question.
  */
 export type Row = Record<string, unknown>
 export type Section = Row & { block: string }
