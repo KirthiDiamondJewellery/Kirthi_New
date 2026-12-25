@@ -16,6 +16,8 @@ type Library = 'media' | 'papers'
 const kindOf = (library: Library, type: string): keyof typeof LIMITS => (library === 'papers' ? 'paper' : type.startsWith('video/') ? 'film' : 'photograph')
 
 const DOOR = '/file/:filename'
+/** Payload's own way of handing out a file, from a folder or from storage. It stands behind the door below. */
+const give = (req: PayloadRequest) => (req.payload.collections[req.routeParams!.collection as Shelf].config.endpoints || []).filter((e) => e.path === DOOR && e.method === 'get').at(-1)!.handler(req)
 /**
  * The address of a file. What a stranger may see at this moment, a browser may keep for four hours, and so may the copies
  * made of it for each width of screen: that long a deleted picture may still be seen. Nobody keeps anything else: a
@@ -26,8 +28,6 @@ export const fileDoor = (library: Library): Endpoint => ({ path: DOOR, method: '
   headers.set('Cache-Control', 'private, no-store')
   // No file has such a name, and the database would stumble over it.
   if (/[\x00-\x1f\x7f]/.test(String(req.routeParams?.filename))) return new Response(null, { status: 404 })
-  const { endpoints } = req.payload.collections[req.routeParams!.collection as 'media'].config
-  const give = (endpoints || []).filter((e) => e.path === DOOR && e.method === 'get').at(-1)!.handler
   let answer: Response | undefined
   if (library === 'media') {
     const stranger = isolateObjectProperty(req, 'user')
@@ -45,6 +45,15 @@ export const fileDoor = (library: Library): Endpoint => ({ path: DOOR, method: '
   answer.headers.delete('Cache-Control')
   return answer
 } })
+
+/** The file of an entry, for whoever is signed in. The site does not ask its own address for what it has itself. */
+export async function storedFile(req: PayloadRequest, collection: Shelf, filename: string) {
+  const own = isolateObjectProperty(req, ['headers', 'routeParams'])
+  Object.assign(own, { headers: new Headers(), routeParams: { collection, filename } })
+  const answer = await give(own)
+  if (answer.status !== 200) throw new APIError('Nothing was saved, because the file store did not give out the file. Please try again in a few minutes. If it happens again, upload the file anew.', 503, undefined, true)
+  return Buffer.from(await answer.arrayBuffer())
+}
 
 /**
  * Storage writes the name of a file into its answer, where only Latin letters can stand: with others it answers nothing at

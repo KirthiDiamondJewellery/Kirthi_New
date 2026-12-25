@@ -2,6 +2,7 @@ import type { CollectionAfterChangeHook, CollectionBeforeChangeHook, CollectionC
 import { APIError } from 'payload'
 import { editorField, fileOrStaff, isEditorOrOwner, isStaff, nobody, ownerField, papersFor, roleOf, staffField } from '@/access'
 import { wordProblems } from '@/hooks/publishRules'
+import { copyHere, edges, LONGEST } from '@/lib/edits'
 import { detailProblems, mayBeShown, standing } from '@/lib/mediaRules'
 import { mediaUsage, paperUsage, restingOn, type Usage } from '@/lib/mediaUsage'
 import { forgetCopies, forgetDeleted, forgetHidden } from '@/lib/pictures'
@@ -70,7 +71,7 @@ export const Media: CollectionConfig = {
     pasteURL: false,
     focalPoint: true,
     adminThumbnail: 'thumb',
-    resizeOptions: { width: 2880, height: 2880, fit: 'inside', withoutEnlargement: true },
+    resizeOptions: LONGEST,
     formatOptions: { format: 'webp', options: { quality: 86 } },
     imageSizes: [
       // Only two small sizes are made at upload. Every width a page needs is made on first request, in AVIF or WebP
@@ -81,7 +82,7 @@ export const Media: CollectionConfig = {
     ],
   },
   hooks: {
-    beforeOperation: [uploadRules('media')],
+    beforeOperation: [copyHere, uploadRules('media'), edges],
     afterOperation: [keepOnlyOurs],
     afterError: [forgetUpload],
     beforeChange: [
@@ -157,6 +158,8 @@ export const Documents: CollectionConfig = {
   labels: { singular: 'Document', plural: 'Documents' },
   admin: { useAsTitle: 'filename', group: 'Library', defaultColumns: ['filename', 'title', 'kind', 'createdAt'], description: 'Consent forms and certificate files. No page leads to them, but whoever has the exact address of a file can open it. Contributors see and add certificates only.' },
   access: { read: papersFor, create: isStaff, update: papersFor, delete: isEditorOrOwner },
+  // A second copy of somebody’s consent would only be one more to find when it has to go.
+  disableDuplicate: true,
   // Nothing on the way to the reader, and no browser on a shared computer, may keep a copy.
   endpoints: [fileDoor('papers')],
   hooks: {
