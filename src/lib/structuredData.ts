@@ -1,9 +1,12 @@
+import { fullNumber } from './contact'
 import { openingHours, type Opening, type SpecialDay } from './hours'
 
 /** JSON-LD builders. Every value comes from a CMS field; nothing is invented and empty values are dropped. */
 type Json = Record<string, unknown>
 export type SiteInfo = { url: string; name: string; logo?: string; sameAs?: (string | null | undefined)[]; description?: string; foundingDate?: string; email?: string; phones?: { number: string; languages?: string[] | null }[]; boutiquePaths?: string[] }
 
+/** With the country code, as a machine has to be told it, however it is written on the page. */
+const telephone = (typed?: string) => { const full = fullNumber(typed); return full ? `+${full}` : typed }
 const abs = (site: SiteInfo, path: string) => (/^https?:/.test(path) ? path : site.url.replace(/\/$/, '') + (path === '/' ? '' : path))
 
 function clean<T extends Json>(o: T): T {
@@ -23,7 +26,7 @@ function clean<T extends Json>(o: T): T {
 
 export const organization = (site: SiteInfo) =>
   clean({ '@context': 'https://schema.org', '@type': 'Organization', '@id': abs(site, '/') + '/#organization', name: site.name, url: abs(site, '/'), logo: site.logo, description: site.description, foundingDate: site.foundingDate, email: site.email, sameAs: site.sameAs,
-    contactPoint: site.phones?.map((p) => ({ '@type': 'ContactPoint', telephone: p.number, contactType: 'customer service', areaServed: 'IN', availableLanguage: p.languages?.length ? p.languages : undefined })),
+    contactPoint: site.phones?.map((p) => ({ '@type': 'ContactPoint', telephone: telephone(p.number), contactType: 'customer service', areaServed: 'IN', availableLanguage: p.languages?.length ? p.languages : undefined })),
     department: site.boutiquePaths?.map((p) => ({ '@id': abs(site, p) + '#store' })) })
 
 export const webSite = (site: SiteInfo) =>
@@ -38,7 +41,7 @@ export type BoutiqueInfo = {
 export const jewelryStore = (site: SiteInfo, b: BoutiqueInfo) =>
   clean({
     '@context': 'https://schema.org', '@type': 'JewelryStore', '@id': abs(site, b.path) + '#store', name: b.name, url: abs(site, b.path),
-    telephone: b.phone, image: b.image, hasMap: b.mapUrl, sameAs: site.sameAs,
+    telephone: telephone(b.phone), image: b.image, hasMap: b.mapUrl, sameAs: site.sameAs,
     address: { '@type': 'PostalAddress', streetAddress: b.streetAddress, addressLocality: b.locality, addressRegion: b.region, postalCode: b.postalCode, addressCountry: b.country },
     geo: b.latitude != null && b.longitude != null ? { '@type': 'GeoCoordinates', latitude: b.latitude, longitude: b.longitude } : undefined,
     openingHoursSpecification: openingHours(b.hours, b.special),

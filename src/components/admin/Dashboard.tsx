@@ -1,7 +1,7 @@
 import Link from 'next/link'
-import type { Payload } from 'payload'
+import type { Payload, Where } from 'payload'
 import { addressesNow } from '@/lib/addresses'
-import { notTold } from '@/lib/enquiry'
+import { notTold, setApart } from '@/lib/enquiry'
 import { warningAbout } from '@/lib/goldRate'
 import { dayBegins, momentInWords } from '@/lib/india'
 import { checkInWords, checkIsLate } from '@/lib/lastCheck'
@@ -13,17 +13,20 @@ import { isFile, normalisePath } from '@/lib/redirects'
 const when = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })
 const DRAFTABLE = [['pieces', 'Piece', 'name'], ['collections', 'Collection', 'name'], ['journal', 'Article', 'title'], ['bridal-stories', 'Bridal story', 'title'], ['case-studies', 'Commission', 'title'], ['pages', 'Page', 'title'], ['boutiques', 'Boutique', 'name'], ['policies', 'Policy', 'title'], ['faqs', 'Question', 'question']] as const
 
+/** The list of requests, narrowed to those that were counted. */
+const requests = (where: Where) => `/admin/collections/enquiries?${asQuery(where)}`
+const asQuery = (v: unknown, at = 'where'): string => (v && typeof v === 'object' ? Object.entries(v).map(([k, x]) => asQuery(x, `${at}[${k}]`)).join('&') : `${at}=${encodeURIComponent(String(v))}`)
+
 /** The first thing staff see: what needs a reply, what is waiting to be published, and what cannot be shown yet. */
 export async function Dashboard({ payload, user }: { payload: Payload; user?: { name?: string | null; email?: string; role?: string } | null }) {
   // Customers' names and numbers are for those who answer them.
   const answers = user?.role === 'owner' || user?.role === 'editor'
-  const fresh = { status: { equals: 'new' } } as const
-  const today = dayBegins(new Date()), stillShown = { withheld: { not_equals: true } } as const
+  const silent = notTold(), today = dayBegins(new Date()), stillShown = { withheld: { not_equals: true } } as const
   const [rate, enquiries, unsure, unsent, media, rights, ended, verification] = await Promise.all([
     payload.findGlobal({ slug: 'gold-rate', depth: 0 }),
-    answers ? payload.find({ collection: 'enquiries', where: { and: [fresh, { doubt: { exists: false } }] }, sort: '-createdAt', limit: 5, depth: 0 }) : null,
-    answers ? payload.count({ collection: 'enquiries', where: { and: [fresh, { doubt: { exists: true } }] } }) : null,
-    answers ? payload.count({ collection: 'enquiries', where: { and: [fresh, notTold()] } }) : null,
+    answers ? payload.find({ collection: 'enquiries', where: { and: [{ status: { equals: 'new' } }, { or: [{ mail: { exists: false } }, { mail: { not_in: ['doubtful', 'many'] } }] }] }, sort: '-createdAt', limit: 5, depth: 0 }) : null,
+    answers ? payload.count({ collection: 'enquiries', where: setApart }) : null,
+    answers ? payload.count({ collection: 'enquiries', where: silent }) : null,
     // What was taken off the site on purpose is not waiting for anybody, nor what was made from it.
     payload.find({ collection: 'media', where: { and: [{ readyToPublish: { not_equals: true } }, { withheld: { not_equals: true } }, { 'sourceOriginal.withheld': { not_equals: true } }] }, sort: '-createdAt', limit: 5, depth: 1 }),
     payload.find({ collection: 'media', where: { and: [{ rightsExpire: { greater_than_equal: today } }, { rightsExpire: { less_than: dayBegins(new Date(), 31) } }, stillShown] }, sort: 'rightsExpire', pagination: false, depth: 0 }),
@@ -62,8 +65,8 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
         {enquiries ? <section className="kd-card">
           <h3>New enquiries <b>{enquiries.totalDocs}</b></h3>
           {enquiries.docs.length ? <ul>{enquiries.docs.map((e) => <li key={e.id}><Link href={`/admin/collections/enquiries/${e.id}`}>{e.name}<span>{e.context ?? 'Enquiry'} · {when(e.createdAt)}</span></Link></li>)}</ul> : <p>Nothing waiting for a reply.</p>}
-          {unsure?.totalDocs ? <p><Link href="/admin/collections/enquiries?where[or][0][and][0][doubt][exists]=true">{unsure.totalDocs} more may not be from a person</Link>. Please look: nothing is thrown away.</p> : null}
-          {unsent?.totalDocs ? <p><strong>{unsent.totalDocs} of them did not go out by mail.</strong> <Link href="/admin/collections/enquiries?sort=mail">Please look at them here</Link>.</p> : null}
+          {unsure?.totalDocs ? <p><Link href={requests(setApart)}>{unsure.totalDocs} more may not be from a person</Link>. Please look: nothing is thrown away.</p> : null}
+          {unsent?.totalDocs ? <p><strong>{unsent.totalDocs} of them did not go out by mail.</strong> <Link href={requests(silent)}>Please look at them here</Link>.</p> : null}
           <Link className="kd-more" href="/admin/collections/enquiries">All enquiries</Link>
         </section> : null}
         <section className="kd-card">

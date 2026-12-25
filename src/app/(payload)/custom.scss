@@ -64,6 +64,7 @@ html[data-theme='dark'] .kd-card h3 b { color: #e6b863; }
 /* The ways to answer a request */
 .kd-answer { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 22px; }
 .kd-answer .btn { margin: 0; min-height: 44px; padding: 0 18px; display: inline-flex; align-items: center; font-size: 15px; text-decoration: none; }
+.kd-answer p { margin: 0; align-self: center; max-width: 60ch; }
 
 .kd-consent { margin: 8px 0 32px; }
 .kd-consent .kd-answer { margin-bottom: 0; }

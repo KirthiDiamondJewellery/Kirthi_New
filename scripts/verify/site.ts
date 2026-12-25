@@ -521,19 +521,19 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
         if (!(await page.evaluate(() => (document.getElementById('enquire') as HTMLDialogElement).open))) fail(`@${width}: the enquiry sheet did not open`)
         else {
           await page.locator('#enquire button[type="submit"]').click()
-          if (await page.evaluate(() => document.getElementById('enquire')!.dataset.sent !== undefined)) fail(`@${width}: the sheet accepted an empty form`)
+          if (await page.locator('#enquire .sent').isVisible()) fail(`@${width}: the sheet accepted an empty form`)
           // Never against a live site: staff would receive a request from nobody.
           if (opts.admin && (width === 390 || width === 1440)) {
             await page.fill('#enquire [name="name"]', `Sheet at ${width}`)
-            // A number the browser lets through and the server does not: the visitor is taken to the field, and it is marked.
+            // A number that cannot be dialled: the visitor is taken to the field, and it is marked.
             await page.fill('#enquire [name="phone"]', '12345678901234567')
             await page.locator('#enquire button[type="submit"]').click()
-            await page.waitForFunction(() => Boolean(document.querySelector('#enquire [data-errors]')?.textContent), null, { timeout: 8000 }).catch(() => fail(`@${width}: a wrong number in the sheet is not answered`))
+            await page.locator('#enquire label:has([name="phone"]) .wrong:not(:empty)').waitFor({ timeout: 8000 }).catch(() => fail(`@${width}: a wrong number in the sheet is not answered`))
             if (!(await page.evaluate(() => document.activeElement?.getAttribute('name') === 'phone' && document.activeElement.getAttribute('aria-invalid') === 'true'))) fail(`@${width}: the wrong field is neither marked nor reached`)
             await page.fill('#enquire [name="phone"]', '+91 90000 00000')
             await page.waitForTimeout(2200)
             await page.locator('#enquire button[type="submit"]').click()
-            await page.waitForFunction(() => document.getElementById('enquire')!.dataset.sent !== undefined, null, { timeout: 8000 }).catch(() => fail(`@${width}: a good request sent from the sheet was not confirmed`))
+            await page.locator('#enquire .sent').waitFor({ timeout: 8000 }).catch(() => fail(`@${width}: a good request sent from the sheet was not confirmed`))
             if (!(await page.evaluate(() => Boolean(document.activeElement?.closest('.sent'))))) fail(`@${width}: after a request is sent, the keyboard and the screen reader are not at the thanks`)
           }
           await page.keyboard.press('Escape')

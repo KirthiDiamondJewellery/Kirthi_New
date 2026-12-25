@@ -29,6 +29,7 @@ import { Consent as Consent_ee9975c864956d38473dec623bd9a2e5 } from '@/component
 import { WhyNot as WhyNot_ead102fb4b7f16feaabe907a5e853669 } from '@/components/admin/WhyNot'
 import { CaptionsFile as CaptionsFile_7394843ac277fa32e2f8e0bb89d7a10a } from '@/components/admin/CaptionsFile'
 import { Answer as Answer_34762def7b1e87ebb84d1d2b9d8724c6 } from '@/components/admin/Answer'
+import { Remark as Remark_1ea4fbc643ee8043814fbbd7d16b4aa1 } from '@/components/admin/Remark'
 import { WordsInUse as WordsInUse_8feea8418209888c555954a937f56ee7 } from '@/components/admin/WordsInUse'
 import { Icon as Icon_a44df17d0fc3dcd873dae43dc3bf66bd } from '@/components/admin/Logo'
 import { Logo as Logo_a44df17d0fc3dcd873dae43dc3bf66bd } from '@/components/admin/Logo'
@@ -70,6 +71,7 @@ export const importMap = {
   "@/components/admin/WhyNot#WhyNot": WhyNot_ead102fb4b7f16feaabe907a5e853669,
   "@/components/admin/CaptionsFile#CaptionsFile": CaptionsFile_7394843ac277fa32e2f8e0bb89d7a10a,
   "@/components/admin/Answer#Answer": Answer_34762def7b1e87ebb84d1d2b9d8724c6,
+  "@/components/admin/Remark#Remark": Remark_1ea4fbc643ee8043814fbbd7d16b4aa1,
   "@/components/admin/WordsInUse#WordsInUse": WordsInUse_8feea8418209888c555954a937f56ee7,
   "@/components/admin/Logo#Icon": Icon_a44df17d0fc3dcd873dae43dc3bf66bd,
   "@/components/admin/Logo#Logo": Logo_a44df17d0fc3dcd873dae43dc3bf66bd,

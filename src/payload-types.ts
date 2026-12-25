@@ -110,6 +110,7 @@ export interface Config {
   jobs: {
     tasks: {
       'mail-enquiry': TaskMailEnquiry;
+      'mail-held-back': TaskMailHeldBack;
       schedulePublish: TaskSchedulePublish;
       inline: {
         input: unknown;
@@ -5337,6 +5338,10 @@ export interface Enquiry {
   phone: string;
   email?: string | null;
   /**
+   * The number above was made from this, so that it can be dialled from anywhere. If nobody answers there, look here.
+   */
+  phoneTyped?: string | null;
+  /**
    * The site found something unusual in how this was sent. Nothing is thrown away because of it: please look yourself.
    */
   doubt?: string | null;
@@ -5348,7 +5353,7 @@ export interface Enquiry {
   page?: string | null;
   status?: ('new' | 'in-hand' | 'done') | null;
   assignedTo?: (number | null) | User;
-  mail?: ('waiting' | 'sent' | 'failed' | 'many' | 'doubtful' | 'off') | null;
+  mail?: ('waiting' | 'sent' | 'failed' | 'many' | 'doubtful' | 'off' | 'given-up') | null;
   mailedTo?: string | null;
   notes?: string | null;
   sender?: string | null;
@@ -5525,7 +5530,7 @@ export interface PayloadJob {
     | {
         executedAt: string;
         completedAt: string;
-        taskSlug: 'inline' | 'mail-enquiry' | 'schedulePublish';
+        taskSlug: 'inline' | 'mail-enquiry' | 'mail-held-back' | 'schedulePublish';
         taskID: string;
         input?:
           | {
@@ -5558,7 +5563,7 @@ export interface PayloadJob {
         id?: string | null;
       }[]
     | null;
-  taskSlug?: ('inline' | 'mail-enquiry' | 'schedulePublish') | null;
+  taskSlug?: ('inline' | 'mail-enquiry' | 'mail-held-back' | 'schedulePublish') | null;
   queue?: string | null;
   waitUntil?: string | null;
   processing?: boolean | null;
@@ -9938,6 +9943,7 @@ export interface EnquiriesSelect<T extends boolean = true> {
   name?: T;
   phone?: T;
   email?: T;
+  phoneTyped?: T;
   doubt?: T;
   boutique?: T;
   boutiqueChoice?: T;
@@ -10880,6 +10886,16 @@ export interface SiteSetting {
    */
   email?: string | null;
   /**
+   * Stands at the foot of the mails about requests, below the name of the house, the boutiques and the email address, and nowhere else. Left empty, the line is left out.
+   */
+  complaints?: {
+    name?: string | null;
+    /**
+     * A telephone number or an email address.
+     */
+    contact?: string | null;
+  };
+  /**
    * Not on a page: told to search engines and AI assistants.
    */
   social?:
@@ -11690,6 +11706,12 @@ export interface SiteSettingsSelect<T extends boolean = true> {
   logo?: T;
   whatsapp?: T;
   email?: T;
+  complaints?:
+    | T
+    | {
+        name?: T;
+        contact?: T;
+      };
   social?:
     | T
     | {
@@ -11810,7 +11832,16 @@ export interface CollectionsWidget {
 export interface TaskMailEnquiry {
   input: {
     enquiry: number;
-    many?: boolean | null;
+  };
+  output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskMail-held-back".
+ */
+export interface TaskMailHeldBack {
+  input: {
+    since?: string | null;
   };
   output?: unknown;
 }

@@ -51,8 +51,11 @@ Five wrong passwords close an account for a quarter of an hour. On a phone or co
 
 What the customer sent cannot be changed. Only the owner can delete a request.
 
-- **May not be from a person.** The site found something unusual in how the request was sent. It was kept, but not sent by mail. Please look at it yourself.
-- **Mail to the boutique** says whether the request also went out by mail. In the record of the boutique, tab **The boutique**, you choose where to: **Send enquiries for this boutique to**. If that is empty it goes to the boutique's e-mail address, and if there is none, or no boutique was chosen, to the one in **Site settings**.
+- **May not be from a person.** The site found something unusual in how the request was sent, and says what. Most of these are mailed like every other request, for example when somebody sends links to pictures. Only what a program almost certainly sent is kept without a mail. Please look at it yourself.
+- **Phone number as it was typed** appears when the site had to add or leave out something, for example the country code. If nobody answers at the number above it, look there.
+- **Mail to the boutique** says whether the request also went out by mail. If the mail server does not take a mail, the site goes on trying for two days. As long as none has gone out, the page of the request says so at the top. Press **Send the mail now** to send it at once, or answer from there. The button is there once a mail server is set. In the record of the boutique, tab **The boutique**, you choose where to: **Send enquiries for this boutique to**. If that is empty it goes to the boutique's e-mail address, and if there is none, or no boutique was chosen, to the one in **Site settings**. A request made on the page of a boutique is for that boutique, unless the customer chooses another.
+- **Very many at once.** When more than 60 requests come in within an hour, they are no longer mailed one by one. One mail says so, and comes again every three hours with how many wait. All of them are under **Enquiries**.
+- **At the foot of every mail** about a request stand the name of the house, the boutiques and the e-mail address. The owner can add who answers complaints, under **Site settings**, **Who answers complaints**.
 - **What the customer reads** after sending is that the request has arrived, and that they can call. If the house wants to say by when it answers, write that sentence under Settings, **Facts**, field **When a request is answered**, for example "The boutique answers by the next working day." Promise only what is kept.
 
 ## Adding a photograph or film
@@ -235,7 +238,7 @@ Address, phone and hours are written once, under The house, **Boutiques**, and e
 - **Opening hours:** one line for all days with the same hours. A day with a break has two lines. A day on no line is shown as closed.
 - **Holidays and special days:** enter the date and tick **Closed**, or enter the hours of that day. A note can name the holiday. The page of the boutique shows it until the day has passed, and other pages from two weeks before.
 - **Google does not hear of a holiday from here** for its map. Enter it there too.
-- **WhatsApp:** write the number with its country code, for example +91 98765 43210.
+- **Phone and WhatsApp:** write one number in each box, with its country code, for example +91 98765 43210. Customers call it with one tap, also from abroad. A number that cannot be dialled is refused, and the box says why.
 
 ## Why something will not publish
 

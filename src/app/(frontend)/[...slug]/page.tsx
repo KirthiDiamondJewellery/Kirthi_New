@@ -76,7 +76,7 @@ async function BoutiqueView({ b, site, path }: { b: Boutique; site: Awaited<Retu
   // The page is made again every few minutes, so yesterday's holiday drops away by itself.
   const special = specialDays(b.exceptions, new Date())
   return (
-    <article data-kind="boutique-page">
+    <article data-kind="boutique-page" data-boutique={b.slug}>
       <section className="page-head"><div className="wrap">
         <h1>{b.name}</h1>
         <address className="sub" style={{ margin: '12px 0 0', fontStyle: 'normal', whiteSpace: 'pre-line' }}>{b.streetAddress}{'\n'}{[b.locality, b.region].filter(Boolean).join(', ')}{b.postalCode ? ` ${b.postalCode}` : ''}</address>
@@ -118,7 +118,7 @@ async function BoutiqueView({ b, site, path }: { b: Boutique; site: Awaited<Retu
       {films.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Film</h2><div style={{ marginTop: 12, display: 'grid', gap: 16 }}>{films.map((g, i) => <Figure key={g.id ?? i} media={g.item} caption={g.caption} credit={g.credit} ratio="16 / 9" />)}</div></section> : null}
       {team.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">The people</h2><div className="people" style={{ marginTop: 12 }}>{team.map((t) => <figure key={t.id}>{asMedia(t.portrait) ? <Media media={t.portrait} ratio="4 / 5" sizes="(min-width: 900px) 25vw, 50vw" /> : null}<figcaption style={{ marginTop: 8 }}><h3>{t.name}</h3><p className="note">{[t.role, t.credentials].filter(Boolean).join('. ')}</p></figcaption></figure>)}</div></section> : null}
       <Blocks blocks={b.layout} />
-      <Invitation words={nav.endOfBoutique} context={`Consultation at ${b.name}`} label={nav.primaryActionLabel} />
+      <Invitation words={nav.endOfBoutique} context={`Consultation at ${b.name}`} label={nav.primaryActionLabel} boutique={b.slug} />
       <JsonLd data={[
         jewelryStore(site, { name: b.name, path, streetAddress: b.streetAddress.replace(/\s+/g, ' '), locality: b.locality, region: b.region ?? undefined, postalCode: b.postalCode ?? undefined, country: 'IN', phone: b.phone,
           latitude: b.latitude ?? undefined, longitude: b.longitude ?? undefined, mapUrl: b.mapUrl ?? undefined, image: first?.url ? absoluteUrl(site.url, first.url) : undefined, hours: b.hours, special }),

@@ -41,7 +41,7 @@ describe('customers’ names and numbers', () => {
   })
   it('are marked on the first screen when the site is not sure that a person wrote', async () => {
     await payload.create({ collection: 'enquiries', data: { name: 'Bina Test', phone: '+919000000003', status: 'new' } })
-    await payload.create({ collection: 'enquiries', data: { name: 'Robot', phone: '+919000000002', doubt: 'A field that people cannot see was filled in.', status: 'new' } })
+    await payload.create({ collection: 'enquiries', data: { name: 'Robot', phone: '+919000000002', doubt: 'A field that people cannot see was filled in.', mail: 'doubtful', status: 'new' } })
     const html = renderToStaticMarkup(await Dashboard({ payload, user: { role: 'owner' } as never }))
     expect(html).toMatch(/New enquiries <b>1<\/b>/)
     expect(html).not.toContain('Robot')

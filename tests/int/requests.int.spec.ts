@@ -40,7 +40,7 @@ describe('a request', () => {
     expect(docs.map((d) => [d.boutique ?? null, d.piece ?? null])).toEqual([[kochi, piece], [calicut, null], [null, null]])
     expect(JSON.stringify(docs)).not.toContain('10.1.0.')
     // Asked a second time, the job finds that the mail has gone out.
-    await payload.jobs.queue({ task: 'mail-enquiry', input: { enquiry: docs[0].id as number, many: false } }); await payload.jobs.run()
+    await payload.jobs.queue({ task: 'mail-enquiry', input: { enquiry: docs[0].id as number } }); await payload.jobs.run()
     expect(mail).toHaveBeenCalledTimes(3)
   })
   it('is kept whenever it says something new, and again when the same is asked weeks later', async () => {

@@ -19,7 +19,7 @@ import { withoutTheGone, withoutTheGoneInSettings } from './hooks/gone'
 import { noteSaver, notOverNewer, SAVER } from './hooks/olderScreen'
 import { revalidateGlobal, revalidateOnChange, revalidateOnDelete } from './hooks/revalidate'
 import { wholeSentence } from './hooks/wholeSentence'
-import { mailEnquiry } from './jobs/mailEnquiry'
+import { mailEnquiry, mailHeldBack } from './jobs/mailEnquiry'
 import { pathOf, PREFIX } from './lib/addresses'
 import { lookAfter, pool } from './lib/database'
 import { forTheLog, guarded, sayWhatFailed } from './lib/failed'
@@ -120,7 +120,7 @@ export default buildConfig({
   maxDepth: 3,
   // Scheduled publishing and mails that did not get through are run by a timed call from the host (see vercel.json), which proves itself with a secret.
   jobs: {
-    access: { run: ({ req }) => roleOf(req) === 'owner' || isTimedCall(req.headers) }, tasks: [mailEnquiry],
+    access: { run: ({ req }) => roleOf(req) === 'owner' || isTimedCall(req.headers) }, tasks: [mailEnquiry, mailHeldBack],
     jobsCollectionOverrides: ({ defaultJobsCollection: c }) => ({ ...c, endpoints: c.endpoints && c.endpoints.map(queueRoute) }),
   },
   // No request may bring more than the largest film. Each kind of file has its own, smaller limit.

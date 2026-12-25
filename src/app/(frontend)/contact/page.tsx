@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { headers } from 'next/headers'
 import { Blocks, visible } from '@/components/Blocks'
 import { EnquiryForm } from '@/components/EnquiryForm'
 import { JsonLd } from '@/components/JsonLd'
@@ -20,24 +21,31 @@ export async function generateMetadata(): Promise<Metadata> {
   return pageMeta('/contact', { title: own?.title || title, description: own?.introduction || `Ask ${s.name} for a consultation${shops.length ? ` ${atTheBoutiques(shops)}` : ''}.` }, own?.seo)
 }
 
-/** The piece somebody asks about, when the link they followed names one that is on the site. */
-async function pieceOf(id?: string) {
-  if (!id || !/^\d{1,9}$/.test(id)) return null
-  return (await (await cms()).find({ collection: 'pieces', where: { and: [{ id: { equals: Number(id) } }, { _status: { equals: 'published' } }] }, limit: 1, depth: 0, select: { name: true } })).docs[0] ?? null
+/**
+ * The piece somebody asks about, when it is on the site. The link names it by its number. The button in the bar is the same
+ * on every page and says only "here": then it is the piece whose page the visitor comes from.
+ */
+async function pieceOf(link?: string) {
+  const here = link === 'here' ? (await headers()).get('referer')?.match(/^[^?#]+\/shop\/([a-z0-9-]+)(?:[?#]|$)/)?.[1] : undefined
+  if (!here && !/^\d{1,9}$/.test(link ?? '')) return null
+  return (await (await cms()).find({ collection: 'pieces', where: { and: [here ? { slug: { equals: here } } : { id: { equals: Number(link) } }, { _status: { equals: 'published' } }] }, limit: 1, depth: 0, select: { name: true } })).docs[0] ?? null
 }
 
 /** Thanks are given only for a request that has just arrived here: the address carries a time signed by this site. */
 const justSent = (stamp?: string) => { const at = verifyTime(process.env.PAYLOAD_SECRET || 'dev', stamp); return at !== null && Date.now() - at < 3600_000 }
 
+/** A word from the address. Anybody can write one, also twice, and then it arrives as a list. */
+const word = (v?: string | string[]) => String(v ?? '')
+
 /**
  * Contact: the request form, then both boutiques with every way to reach them. The words and sections written in Pages
  * under the address "contact" come with it; an enquiry form among those sections is the place where the form stands.
  */
-export default async function Contact({ searchParams }: { searchParams: Promise<{ sent?: string; error?: string; piece?: string }> }) {
+export default async function Contact({ searchParams }: { searchParams: Promise<Partial<Record<'sent' | 'error' | 'piece' | 'boutique', string | string[]>>> }) {
   const [q, title, site, own, shops] = await Promise.all([searchParams, standardTitle(), siteInfo(), frame('contact'), boutiques()])
-  const piece = await pieceOf(q.piece)
+  const piece = await pieceOf(word(q.piece)), shop = shops.find((b) => b.slug === q.boutique)
   const sections = visible(own?.layout), place = sections.find((b) => b.blockType === 'enquiryForm')
-  const form = <EnquiryForm page="/contact" context={piece ? `Enquiry: ${piece.name}` : place?.context || 'Consultation request'} piece={piece} sent={justSent(q.sent)} errors={q.error ? q.error.split(',').slice(0, 6) : []} />
+  const form = <EnquiryForm page="/contact" context={piece ? `Enquiry: ${piece.name}` : shop ? `Consultation at ${shop.name}` : place?.context || 'Consultation request'} piece={piece} boutique={shop?.slug} sent={justSent(word(q.sent))} errors={word(q.error).split(',')} />
   return (
     <div data-kind="page">
       <PageHead kicker={own?.kicker} title={own?.title || title} text={own?.introduction} />

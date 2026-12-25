@@ -1,6 +1,6 @@
 import Image from 'next/image'
 import Link from 'next/link'
-import { Afterwards, EnquiryForm } from '@/components/EnquiryForm'
+import { EnquiryForm } from '@/components/EnquiryForm'
 import { boutiques, linked, navigation, settings } from '@/lib/cms'
 import { chats, tel } from '@/lib/contact'
 
@@ -64,7 +64,8 @@ export async function Dock() {
   const action = nav.primaryActionLabel || STANDARD_ACTION
   return (
     <nav className="bar dock" aria-label="Actions">
-      <a className="btn" href="/contact" data-only="piece" data-open="enquire" data-context="piece">Enquire</a>
+      {/* The bar is the same on every page, so without JavaScript the contact page sees from where somebody comes which piece is meant. */}
+      <a className="btn" href="/contact?piece=here" rel="nofollow" data-only="piece" data-open="enquire" data-context="piece">Enquire</a>
       <a className="btn primary" href="/contact" data-open="enquire" data-context="Consultation request"><span className="long">{action}</span><span className="short">{action === STANDARD_ACTION ? 'Consultation' : action}</span></a>
     </nav>
   )
@@ -81,12 +82,6 @@ export async function Sheet() {
           <p className="sheet-kicker" data-context-out />
           <h2 id="enquire-title">{nav.primaryActionLabel || STANDARD_ACTION}</h2>
           <EnquiryForm page="/" context="Consultation request" inSheet />
-          <p className="sheet-note" data-errors role="alert" />
-          <div className="sent" role="status" tabIndex={-1}>
-            <h3>Your request has reached us.</h3>
-            <Afterwards />
-            <button className="btn" data-close>Close</button>
-          </div>
           {(chat.length > 0 || shops.length > 0) && (
             <div className="sheet-alt">
               {/* Opened for a piece, the chat begins with its name and its page (Behaviours.tsx). */}

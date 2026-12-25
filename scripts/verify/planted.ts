@@ -121,7 +121,7 @@ const faults = (site: string, secret: string): [string, Fault[]][] => [
     { what: 'a button too small for a finger', at: '/journal', says: /\/journal @390: touch targets under 44px/, change: add('<button style="all:unset;height:20px;display:block">Small</button>') },
     { what: 'a fault in the page’s own code', at: '/contact', says: /\/contact @390: .*planted/, change: script('console.error("planted")') },
     { what: 'a menu that does not open', at: '/', says: /the menu did not open/, change: script('addEventListener("click",(e)=>{if(e.target.closest("[data-open=menu]"))e.stopImmediatePropagation()},true)') },
-    { what: 'a form that takes an empty request', at: '/', says: /accepted an empty form/, change: script('addEventListener("click",(e)=>{if(e.target.closest("#enquire [type=submit]"))document.getElementById("enquire").dataset.sent=""},true)') },
+    { what: 'a form that takes an empty request', at: '/', says: /accepted an empty form/, change: script('addEventListener("click",(e)=>{if(e.target.closest("#enquire [type=submit]"))document.querySelector("#enquire .sent").hidden=false},true)') },
     { what: 'a page that is blank without JavaScript', at: '/shop', says: /\/shop has almost nothing to read without JavaScript/, change: add('<noscript><style>main{display:none}</style></noscript>') },
     { what: 'words that wait for an effect which reduced motion switches off', at: '/journal', says: /\/journal keeps words hidden with reduced motion/, change: add('<style>@media (prefers-reduced-motion:reduce){main p{opacity:0}}</style>') },
   ]],

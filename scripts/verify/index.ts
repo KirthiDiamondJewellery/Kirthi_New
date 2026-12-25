@@ -16,6 +16,7 @@ import path from 'node:path'
 import pg from 'pg'
 import { addressChecks } from './addresses'
 import { adminJourneys } from './admin'
+import { requestForm } from './ask'
 import { editingJourneys } from './editing'
 import { filmChecks } from './films'
 import { apart, check, NEEDED, plan, results, run, runBeside, startServer, tail, bringKey } from './lib'
@@ -188,6 +189,7 @@ async function main() {
     if (!remote) await storyChecks(base, admin)
     if (!remote) await filmChecks(base, admin)
     await addressChecks(base, remote ? undefined : admin, env)
+    if (!remote) await requestForm(base, admin)
     if (!remote) await adminJourneys(base, admin, 'verify-report/screens', store?.files)
     if (!remote) await editingJourneys(base, admin, env, 'verify-report/screens')
     if (!remote) await outageCheck(base, dbName, sql, env, () => server!.log())

@@ -142,7 +142,7 @@ describe('addresses', () => {
     expect(seen).not.toContain('>/about<')
   })
   it('a boutique refuses impossible coordinates and times', async () => {
-    const base = { name: 'Test shop', streetAddress: '1 Road', locality: 'Kochi', phone: '+910000000000', _status: 'published' }
+    const base = { name: 'Test shop', streetAddress: '1 Road', locality: 'Kochi', phone: '+91 90000 00000', _status: 'published' }
     await expect(payload.create({ collection: 'boutiques', data: { ...base, latitude: 999, hours: [{ days: ['Monday'], opens: '10:00', closes: '19:00' }] } as never })).rejects.toThrow()
     await expect(payload.create({ collection: 'boutiques', data: { ...base, hours: [{ days: ['Monday'], opens: '25:99 <script>', closes: '19:00' }] } as never })).rejects.toThrow()
   })
