@@ -207,7 +207,8 @@ export async function loadTexts(payload: Payload, texts: Texts, { write = false,
     await beforeChangeTraverseFields({ collection: config, context: {}, data: copy, doc, docWithLocales: doc, errors, fieldLabelPath: '', fields, global: null, mergeLocaleActions: [], operation: 'update', overrideAccess: true, parentIndexPath: '', parentPath: '', parentSchemaPath: list, req, siblingData: copy, siblingDoc: doc, siblingDocWithLocales: doc })
     // As long as nothing is written, the pages these texts make are not there yet.
     const rules = (await problemsOf(checkPublishable(req, fields, doc))).filter((p) => write || !own.has(/^There is no page at (\S+), where/.exec(p)?.[1] ?? ''))
-    const problems = [...wants, ...rules, ...errors.map((e) => `${placeOf(fields, doc, e.path)}: ${e.message}`)]
+    // The rules have named a wrong address already. The editor says it once more, in words of its own.
+    const problems = [...wants, ...rules, ...errors.filter((e) => !/^(auto)?link node/.test(e.message)).map((e) => `${placeOf(fields, doc, e.path)}: ${e.message}`)]
     if (problems.length) report.waits.push({ what: nameOf(list, data), for: problems })
   }
 

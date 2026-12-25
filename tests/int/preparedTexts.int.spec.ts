@@ -418,13 +418,13 @@ describe('texts that are loaded again', () => {
   }, 60_000)
 
   it('say before they are written what they say afterwards', async () => {
-    const own = { 'pages/a.json': page('/look', [{ block: 'richText', body: 'See [it](/journal/look), [this](/look-too) and [that](/look-nowhere).' }, { block: 'image' as const, media: 'look-1' }]), 'pages/b.json': page('/look-too', [{ block: 'richText', body: 'About [months].' }]), 'journal/a.json': article('look', { updatedOn: '2026-01-02' }),
+    const own = { 'pages/a.json': page('/look', [{ block: 'richText', body: 'See [it](/journal/look), [this](/look-too), [that](/look-nowhere) and [the other](https://).' }, { block: 'image' as const, media: 'look-1' }]), 'pages/b.json': page('/look-too', [{ block: 'richText', body: 'About [months].' }]), 'journal/a.json': article('look', { updatedOn: '2026-01-02' }),
       'pages/c.json': dates('/look-dates', { year: '1906', title: 'Look', media: 'look-2' }), 'policies/a.json': { slug: 'look-policy', title: 'A policy', summary: 'In short.', body: 'Words.', lastReviewed: '2026-01-02' } }
     const before = await load(own, { write: false }), after = await load(own)
     expect(before.waits).toEqual(after.waits)
-    expect(before.waits.map((w) => [w.what, w.for.length])).toEqual([['/journal/look', 1], ['/look', 3], ['/look-too', 1], ['/look-dates', 1]])
+    expect(before.waits.map((w) => [w.what, w.for.length])).toEqual([['/journal/look', 1], ['/look', 4], ['/look-too', 1], ['/look-dates', 1]])
     expect(before.waits[3].for).toEqual(['Not in the library yet: look-2.'])
-    expect(before.waits.find((w) => w.what === '/look')?.for).toEqual(['Not in the library yet: look-1.', expect.stringMatching(/^There is no page at \/look-nowhere, .*body/i), expect.stringContaining('Image: This field is required.')])
+    expect(before.waits.find((w) => w.what === '/look')?.for).toEqual(['Not in the library yet: look-1.', expect.stringMatching(/^“https:\/\/” is no address, .*body/i), expect.stringMatching(/^There is no page at \/look-nowhere, .*body/i), expect.stringContaining('Image: This field is required.')])
     expect(before.made).toEqual(after.made)
   }, 60_000)
 })
