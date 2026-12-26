@@ -1,0 +1,38 @@
+=== by Razorpay
+Subject: Order W2627-0001: ₹2,46,099 is on its way back to you
+
+Dear Test Buyer,
+
+Razorpay has sent ₹2,46,099 back to the account or card you paid from. Your bank may need some days to show it. If it has not arrived by 7 January, please call us.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== the first part of it
+Subject: Order W2627-0001: ₹1,000 is on its way back to you
+
+Dear Test Buyer,
+
+Razorpay has sent ₹1,000 back to the account or card you paid from. Your bank may need some days to show it. If it has not arrived by 7 January, please call us.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== by bank transfer
+Subject: Order W2627-0001: ₹2,46,099 is on its way back to you
+
+Dear Test Buyer,
+
+We have sent ₹2,46,099 to your account by bank transfer, reference UTIB0002. Your bank may need some days to show it. If it has not arrived by 7 January, please call us.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints

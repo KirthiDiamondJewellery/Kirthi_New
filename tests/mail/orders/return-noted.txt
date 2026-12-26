@@ -1,0 +1,38 @@
+=== a change of mind
+Subject: Order W2627-0001: we have noted your message
+
+Dear Test Buyer,
+
+You told us on 26 December 2026 that you want to return the piece. That is in time. We send an insured courier to collect it and call you today to agree the day. It costs you nothing. Please send no jewellery by ordinary post: it is not insured.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== it is faulty
+Subject: Order W2627-0001: we have noted your message
+
+Dear Test Buyer,
+
+You told us on 26 December 2026 that the piece is faulty, and that you would like a repair. We send an insured courier to collect it and call you today to agree the day. It costs you nothing. Please send no jewellery by ordinary post: it is not insured.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== while there is no courier
+Subject: Order W2627-0001: we have noted your message
+
+Dear Test Buyer,
+
+You told us on 26 December 2026 that the piece is not as described, and that you would like your money back. Please bring it to a boutique, or call us and we collect it at our cost. Please send no jewellery by ordinary post: it is not insured.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints

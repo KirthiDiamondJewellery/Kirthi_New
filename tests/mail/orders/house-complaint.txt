@@ -1,0 +1,26 @@
+=== with an e-mail address
+Subject: New complaint C7KQ2M9XRT
+
+Confirm it within 48 hours, a copy goes out by e-mail. Settle it by 26 January 2027.
+https://test.invalid/admin/collections/complaints/3
+
+The clasp does not close.
+Please help.
+
+=== the copy has gone out
+Subject: New complaint C7KQ2M9XRT
+
+Confirm it within 48 hours, a copy went out by e-mail. Settle it by 26 January 2027.
+https://test.invalid/admin/collections/complaints/3
+
+The clasp does not close.
+Please help.
+
+=== without one
+Subject: New complaint C7KQ2M9XRT
+
+Confirm it within 48 hours: no e-mail address, send the copy by WhatsApp or post. Settle it by 26 January 2027.
+https://test.invalid/admin/collections/complaints/3
+
+The clasp does not close.
+Please help.

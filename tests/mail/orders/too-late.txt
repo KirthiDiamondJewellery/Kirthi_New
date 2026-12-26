@@ -1,0 +1,50 @@
+=== sold meanwhile
+Subject: Your payment reached us after the time and goes back to you
+
+Dear Test Buyer,
+
+It is about Lotus ring. Your bank confirmed your payment of ₹2,46,099 to us only at 11:40 on 26 December, after the time had ended, and by then the piece had been sold. The full amount goes back to the account or card you paid from. We start the refund by 29 December. Your bank then needs up to 10 working days to show it. We will call you today. We are sorry.
+
+We will write to you when Razorpay has sent the money.
+
+Your order: https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== taken off the site meanwhile
+Subject: Your payment reached us after the time and goes back to you
+
+Dear Test Buyer,
+
+It is about Lotus ring. Your bank confirmed your payment of ₹2,46,099 to us only at 11:40 on 26 December, after the time had ended, and by then the piece could no longer be sold. The full amount goes back to the account or card you paid from. We start the refund by 29 December. Your bank then needs up to 10 working days to show it. We will call you today. We are sorry.
+
+We will write to you when Razorpay has sent the money.
+
+Your order: https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== cancelled before
+Subject: Your payment reached us after the time and goes back to you
+
+Dear Test Buyer,
+
+It is about Lotus ring. Your bank confirmed your payment of ₹2,46,099 to us only at 11:40 on 26 December, after the time had ended, and by then the piece was no longer reserved for you. The full amount goes back to the account or card you paid from. We start the refund by 29 December. Your bank then needs up to 10 working days to show it. We will call you today. We are sorry.
+
+We will write to you when Razorpay has sent the money.
+
+Your order: https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints

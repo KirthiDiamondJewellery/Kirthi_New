@@ -1,0 +1,29 @@
+=== by telephone
+Subject: Order W2627-0001 stands again
+
+Dear Test Buyer,
+
+As we agreed by telephone, your order for Lotus ring stands again. Nothing has gone back to you, and nothing more is to be paid. The piece is with you by 7 January 2027 at the latest.
+
+Your order: https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== on WhatsApp, collected
+Subject: Order W2627-0001 stands again
+
+Dear Test Buyer,
+
+As we agreed on WhatsApp, your order for Lotus ring stands again. Nothing has gone back to you, and nothing more is to be paid. The piece is ready for you at Kochi by 7 January 2027 at the latest.
+
+Your order: https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints

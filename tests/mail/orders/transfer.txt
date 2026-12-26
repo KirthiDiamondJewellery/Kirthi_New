@@ -1,0 +1,35 @@
+=== collected at a boutique
+Subject: Your order, reference 7KQ2M9XRTW: bank transfer by the end of Monday, 28 December
+
+We hold this piece for you: Lotus ring, ref. KD-014. Price: ₹2,46,099, including GST.
+
+The account and the words to write as the purpose stand on the page of your order:
+https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+We never send account details in an e-mail and never change them by telephone. If somebody does, it is not us: please call us.
+
+The link opens your order without a password. Please do not pass it on.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== made to order
+Subject: Your order, reference 7KQ2M9XRTW: bank transfer by the end of Monday, 28 December
+
+You have ordered this piece, which we make for you: Lotus ring, ref. KD-014. Price: ₹2,46,099, including GST.
+
+The account and the words to write as the purpose stand on the page of your order:
+https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+We never send account details in an e-mail and never change them by telephone. If somebody does, it is not us: please call us.
+
+The link opens your order without a password. Please do not pass it on.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints

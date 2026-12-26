@@ -1,0 +1,25 @@
+=== to be repaired
+Subject: Order W2627-0001: your piece has reached us
+
+Dear Test Buyer,
+
+Your piece came to us on 26 December 2026 to be repaired. It costs you nothing. Anu looks after it: +91 98000 00001. We will write to you when it leaves us again.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== to be replaced
+Subject: Order W2627-0001: your piece has reached us
+
+Dear Test Buyer,
+
+Your piece came to us on 26 December 2026 to be replaced. It costs you nothing. We will write to you when it leaves us again.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints

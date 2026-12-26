@@ -1,0 +1,434 @@
+=== a ready piece to an address in Kerala, with the PAN
+Subject: Order W2627-0001: we have received your payment
+
+Dear Test Buyer,
+
+We have received ₹2,46,099. The piece is yours.
+
+Your order: https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+The link opens it without a password. Please do not pass it on.
+
+RECEIPT VOUCHER
+Number: W2627-0001 (until you paid: 7KQ2M9XRTW)
+Date: 24 December 2026
+From: Test House LLP, Test Building, A street, Kochi 682001, GSTIN 32ABCDE1234F1Z5
+To: Test Buyer, House 7, Test Lane, Test Nagar, Kochi 682024, Kerala
+Delivered to: Test Buyer, House 7, Test Lane, Test Nagar, Kochi 682024, Kerala (32)
+For: Lotus ring, ref. KD-014. Quantity: 1
+Gold, 18 carat (750), 4.2 g net. Round Diamond, 0.9 ct, natural, colour F, clarity VS1. Certificate GIA 2141000000.
+Gold, 4.2 g of 18 carat (750): ₹37,821 (₹9,005 per gram, rate of 26 December 2026)
+Diamonds: ₹1,80,000
+Labour: ₹21,110
+Value before GST: ₹2,38,931
+CGST 1.5%: ₹3,584 and SGST 1.5%: ₹3,584
+Insured delivery: included
+Received: ₹2,46,099
+Place of supply: Kerala (32)
+Reverse charge: no
+Paid by card through Razorpay on 24 December 2026 at 12:00, payment number pay_1
+Issued electronically by Test House LLP. Customers: +91 98000 00003, orders@test.invalid
+
+The bill comes with the piece. By law your PAN is printed on it. We have it; it is never written in an e-mail.
+
+WHAT HAPPENS NEXT
+We check the piece, pack it and hand it to an insured courier. Before it leaves, somebody from our boutique calls you or writes on WhatsApp from +91 98000 00001. It is with you by 7 January 2027 at the latest.
+For another address, please call us.
+
+THE TERMS YOU AGREED TO
+The price includes GST and insured delivery within India. You can cancel without charge until we pack the piece. You can also return it if you change your mind: tell us within 7 days of delivery. Trying it on is fine; it must not have been worn beyond that, and its certificate, if it has one, comes back with it. We have it collected at an address in India, insured, at our cost, or you bring it to a boutique, and we refund what you paid. If it is faulty, not as described, or later than promised, you choose: we repair it, replace it if we can, or take it back and refund you in full. Exchange, buy-back and a guarantee are part of your order only if we write them into it. Your rights when a piece is faulty do not depend on that.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== to somebody else in another State, below the limit
+Subject: Order W2627-0001: we have received your payment
+
+Dear Test Buyer,
+
+We have received ₹1,22,499. The piece is yours.
+
+Your order: https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+The link opens it without a password. Please do not pass it on.
+
+RECEIPT VOUCHER
+Number: W2627-0001 (until you paid: 7KQ2M9XRTW)
+Date: 24 December 2026
+From: Test House LLP, Test Building, A street, Kochi 682001, GSTIN 32ABCDE1234F1Z5
+To: Test Buyer, 12 Test Road, Dubai, United Arab Emirates
+Delivered to: Deepa, House 7, Test Lane, Test Nagar, Bengaluru 560001, Karnataka (29)
+For: Lotus ring, ref. KD-014. Quantity: 1
+Gold, 18 carat (750), 4.2 g net. Round Diamond, 0.9 ct, natural, colour F, clarity VS1. Certificate GIA 2141000000.
+Gold, 4.2 g of 18 carat (750): ₹37,821 (₹9,005 per gram, rate of 26 December 2026)
+Diamonds: ₹60,000
+Labour: ₹21,110
+Value before GST: ₹1,18,931
+IGST 3%: ₹3,568
+Insured delivery: included
+Received: ₹1,22,499
+Place of supply: Karnataka (29)
+Reverse charge: no
+Paid by card through Razorpay on 24 December 2026 at 12:00, payment number pay_1
+Issued electronically by Test House LLP. Customers: +91 98000 00003, orders@test.invalid
+
+The bill comes with the piece.
+
+WHAT HAPPENS NEXT
+We check the piece, pack it and hand it to an insured courier. Before it leaves, somebody from our boutique calls you or writes on WhatsApp from +91 98000 00001. It is with Deepa by 7 January 2027 at the latest.
+For another address, please call us.
+
+THE TERMS YOU AGREED TO
+The price includes GST and insured delivery within India. You can cancel without charge until we pack the piece. You can also return it if you change your mind: tell us within 7 days of delivery. Trying it on is fine; it must not have been worn beyond that, and its certificate, if it has one, comes back with it. We have it collected at an address in India, insured, at our cost, or you bring it to a boutique, and we refund what you paid. If it is faulty, not as described, or later than promised, you choose: we repair it, replace it if we can, or take it back and refund you in full. Exchange, buy-back and a guarantee are part of your order only if we write them into it. Your rights when a piece is faulty do not depend on that.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== collected where it lies
+Subject: Order W2627-0001: we have received your payment
+
+Dear Test Buyer,
+
+We have received ₹2,46,099. The piece is yours.
+
+Your order: https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+The link opens it without a password. Please do not pass it on.
+
+RECEIPT VOUCHER
+Number: W2627-0001 (until you paid: 7KQ2M9XRTW)
+Date: 24 December 2026
+From: Test House LLP, Test Building, A street, Kochi 682001, GSTIN 32ABCDE1234F1Z5
+To: Test Buyer, House 7, Test Lane, Kochi 682024, Kerala
+Collected at: Test House Kochi, A street, Kochi
+For: Lotus ring, ref. KD-014. Quantity: 1
+Gold, 18 carat (750), 4.2 g net. Round Diamond, 0.9 ct, natural, colour F, clarity VS1. Certificate GIA 2141000000.
+Gold, 4.2 g of 18 carat (750): ₹37,821 (₹9,005 per gram, rate of 26 December 2026)
+Diamonds: ₹1,80,000
+Labour: ₹21,110
+Value before GST: ₹2,38,931
+CGST 1.5%: ₹3,584 and SGST 1.5%: ₹3,584
+Received: ₹2,46,099
+Place of supply: Kerala (32)
+Reverse charge: no
+Paid by net banking through Razorpay on 24 December 2026 at 12:00, payment number pay_1
+Issued electronically by Test House LLP. Customers: +91 98000 00003, orders@test.invalid
+
+The bill comes with the piece. By law your PAN is printed on it. We have it; it is never written in an e-mail.
+
+WHAT HAPPENS NEXT
+We check the piece and put it aside for you. You get an e-mail when it is ready, usually within 2 working days, by 7 January 2027 at the latest.
+
+THE TERMS YOU AGREED TO
+The price includes GST and insured delivery within India. You can cancel without charge until we pack the piece. You can also return it if you change your mind: tell us within 7 days of delivery. Trying it on is fine; it must not have been worn beyond that, and its certificate, if it has one, comes back with it. We have it collected at an address in India, insured, at our cost, or you bring it to a boutique, and we refund what you paid. If it is faulty, not as described, or later than promised, you choose: we repair it, replace it if we can, or take it back and refund you in full. Exchange, buy-back and a guarantee are part of your order only if we write them into it. Your rights when a piece is faulty do not depend on that.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== collected in the other boutique
+Subject: Order W2627-0001: we have received your payment
+
+Dear Test Buyer,
+
+We have received ₹2,46,099. The piece is yours.
+
+Your order: https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+The link opens it without a password. Please do not pass it on.
+
+RECEIPT VOUCHER
+Number: W2627-0001 (until you paid: 7KQ2M9XRTW)
+Date: 24 December 2026
+From: Test House LLP, Test Building, A street, Kochi 682001, GSTIN 32ABCDE1234F1Z5
+To: Test Buyer, House 7, Test Lane, Kochi 682024, Kerala
+Collected at: Test House Calicut, A street, Calicut
+For: Lotus ring, ref. KD-014. Quantity: 1
+Gold, 18 carat (750), 4.2 g net. Round Diamond, 0.9 ct, natural, colour F, clarity VS1. Certificate GIA 2141000000.
+Gold, 4.2 g of 18 carat (750): ₹37,821 (₹9,005 per gram, rate of 26 December 2026)
+Diamonds: ₹1,80,000
+Labour: ₹21,110
+Value before GST: ₹2,38,931
+CGST 1.5%: ₹3,584 and SGST 1.5%: ₹3,584
+Received: ₹2,46,099
+Place of supply: Kerala (32)
+Reverse charge: no
+Paid by UPI through Razorpay on 24 December 2026 at 12:00, payment number pay_1
+Issued electronically by Test House LLP. Customers: +91 98000 00003, orders@test.invalid
+
+The bill comes with the piece. By law your PAN is printed on it. We have it; it is never written in an e-mail.
+
+WHAT HAPPENS NEXT
+We check the piece and put it aside for you. You get an e-mail when it is ready, by 7 January 2027 at the latest.
+
+THE TERMS YOU AGREED TO
+The price includes GST and insured delivery within India. You can cancel without charge until we pack the piece. You can also return it if you change your mind: tell us within 7 days of delivery. Trying it on is fine; it must not have been worn beyond that, and its certificate, if it has one, comes back with it. We have it collected at an address in India, insured, at our cost, or you bring it to a boutique, and we refund what you paid. If it is faulty, not as described, or later than promised, you choose: we repair it, replace it if we can, or take it back and refund you in full. Exchange, buy-back and a guarantee are part of your order only if we write them into it. Your rights when a piece is faulty do not depend on that.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== made to order
+Subject: Order W2627-0001: we have received your payment
+
+Dear Test Buyer,
+
+We have received ₹2,46,099. We call you about the size, then we begin.
+
+Your order: https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+The link opens it without a password. Please do not pass it on.
+
+RECEIPT VOUCHER
+Number: W2627-0001 (until you paid: 7KQ2M9XRTW)
+Date: 24 December 2026
+From: Test House LLP, Test Building, A street, Kochi 682001, GSTIN 32ABCDE1234F1Z5
+To: Test Buyer, House 7, Test Lane, Test Nagar, Kochi 682024, Kerala
+Delivered to: Test Buyer, House 7, Test Lane, Test Nagar, Kochi 682024, Kerala (32)
+For: Lotus ring, ref. KD-014. Quantity: 1
+Gold, 18 carat (750), 4.2 g net. Round Diamond, 0.9 ct, natural, colour F, clarity VS1. Certificate GIA 2141000000.
+Gold, 4.2 g of 18 carat (750): ₹37,821 (₹9,005 per gram, rate of 26 December 2026)
+Diamonds: ₹1,80,000
+Labour: ₹21,110
+Value before GST: ₹2,38,931
+CGST 1.5%: ₹3,584 and SGST 1.5%: ₹3,584
+Insured delivery: included
+Received: ₹2,46,099
+Place of supply: Kerala (32)
+Reverse charge: no
+Paid by card through Razorpay on 24 December 2026 at 12:00, payment number pay_1
+Issued electronically by Test House LLP. Customers: +91 98000 00003, orders@test.invalid
+
+The bill comes with the piece. By law your PAN is printed on it. We have it; it is never written in an e-mail.
+
+WHAT HAPPENS NEXT
+We call you about the size and your wishes. When work begins, you get an e-mail that says what we make. The finished piece is hallmarked, and is with you by 7 January 2027 at the latest.
+For another address, please call us.
+
+THE TERMS YOU AGREED TO
+The price includes GST and insured delivery within India. This piece is made for you. You can cancel it without charge until we write to you that work has begun, at the earliest 24 hours after your payment. From then on you can no longer cancel or return it because you change your mind. If it is faulty, not what we agreed, or later than the promised date, you choose: we repair it, replace it if we can, or take it back and refund you in full. If we have to wait for your answer about the size or your PAN, we write to you with a new date. Exchange, buy-back and a guarantee are part of your order only if we write them into it. Your rights when a piece is faulty do not depend on that.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== a fixed price, by transfer
+Subject: Order W2627-0001: we have received your payment
+
+Dear Test Buyer,
+
+We have received ₹7,42,600. The piece is yours.
+
+Your order: https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+The link opens it without a password. Please do not pass it on.
+
+RECEIPT VOUCHER
+Number: W2627-0001 (until you paid: 7KQ2M9XRTW)
+Date: 24 December 2026
+From: Test House LLP, Test Building, A street, Kochi 682001, GSTIN 32ABCDE1234F1Z5
+To: Test Buyer, House 7, Test Lane, Kochi 682024, Kerala
+Collected at: Test House Kochi, A street, Kochi
+For: Lotus ring, ref. KD-014. Quantity: 1
+Gold, 18 carat (750), 4.2 g net. Round Diamond, 0.9 ct, natural, colour F, clarity VS1. Certificate GIA 2141000000.
+Value before GST: ₹7,20,971
+CGST 1.5%: ₹10,814.50 and SGST 1.5%: ₹10,814.50
+Received: ₹7,42,600
+Place of supply: Kerala (32)
+Reverse charge: no
+Paid by bank transfer, seen on 24 December 2026, reference UTIB0001
+Issued electronically by Test House LLP. Customers: +91 98000 00003, orders@test.invalid
+
+The bill comes with the piece. By law your PAN is printed on it. We have it; it is never written in an e-mail.
+
+WHAT HAPPENS NEXT
+We check the piece and put it aside for you. You get an e-mail when it is ready, usually within 2 working days, by 7 January 2027 at the latest.
+
+THE TERMS YOU AGREED TO
+The price includes GST and insured delivery within India. You can cancel without charge until we pack the piece. You can also return it if you change your mind: tell us within 7 days of delivery. Trying it on is fine; it must not have been worn beyond that, and its certificate, if it has one, comes back with it. We have it collected at an address in India, insured, at our cost, or you bring it to a boutique, and we refund what you paid. If it is faulty, not as described, or later than promised, you choose: we repair it, replace it if we can, or take it back and refund you in full. Exchange, buy-back and a guarantee are part of your order only if we write them into it. Your rights when a piece is faulty do not depend on that.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== late, and the PAN has to be typed again
+Subject: Order W2627-0001: we have received your payment
+
+Dear Test Buyer,
+
+Your bank confirmed your payment late. The piece is still here, so your order stands. If you no longer want it, open your order and cancel it, and everything goes back.
+We have received ₹2,46,099. The piece is yours.
+
+Your order: https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+The link opens it without a password. Please do not pass it on.
+
+We deleted your PAN when the time ran out, and your order stands after all. Please open your order and type it once more, or call us.
+
+RECEIPT VOUCHER
+Number: W2627-0001 (until you paid: 7KQ2M9XRTW)
+Date: 26 December 2026
+From: Test House LLP, Test Building, A street, Kochi 682001, GSTIN 32ABCDE1234F1Z5
+To: Test Buyer, House 7, Test Lane, Test Nagar, Kochi 682024, Kerala
+Delivered to: Test Buyer, House 7, Test Lane, Test Nagar, Kochi 682024, Kerala (32)
+For: Lotus ring, ref. KD-014. Quantity: 1
+Gold, 18 carat (750), 4.2 g net. Round Diamond, 0.9 ct, natural, colour F, clarity VS1. Certificate GIA 2141000000.
+Gold, 4.2 g of 18 carat (750): ₹37,821 (₹9,005 per gram, rate of 26 December 2026)
+Diamonds: ₹1,80,000
+Labour: ₹21,110
+Value before GST: ₹2,38,931
+CGST 1.5%: ₹3,584 and SGST 1.5%: ₹3,584
+Insured delivery: included
+Received: ₹2,46,099
+Place of supply: Kerala (32)
+Reverse charge: no
+Paid by card through Razorpay on 24 December 2026 at 12:00, payment number pay_1
+Issued electronically by Test House LLP. Customers: +91 98000 00003, orders@test.invalid
+
+The bill comes with the piece.
+
+WHAT HAPPENS NEXT
+We check the piece, pack it and hand it to an insured courier. Before it leaves, somebody from our boutique calls you or writes on WhatsApp from +91 98000 00001. It is with you by 7 January 2027 at the latest.
+For another address, please call us.
+
+THE TERMS YOU AGREED TO
+The price includes GST and insured delivery within India. You can cancel without charge until we pack the piece. You can also return it if you change your mind: tell us within 7 days of delivery. Trying it on is fine; it must not have been worn beyond that, and its certificate, if it has one, comes back with it. We have it collected at an address in India, insured, at our cost, or you bring it to a boutique, and we refund what you paid. If it is faulty, not as described, or later than promised, you choose: we repair it, replace it if we can, or take it back and refund you in full. Exchange, buy-back and a guarantee are part of your order only if we write them into it. Your rights when a piece is faulty do not depend on that.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== late, made to order
+Subject: Order W2627-0001: we have received your payment
+
+Dear Test Buyer,
+
+Your bank confirmed your payment late. Your order stands. If you no longer want it, open your order and cancel it, and everything goes back.
+We have received ₹2,46,099. We call you about the size, then we begin.
+
+Your order: https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+The link opens it without a password. Please do not pass it on.
+
+RECEIPT VOUCHER
+Number: W2627-0001 (until you paid: 7KQ2M9XRTW)
+Date: 24 December 2026
+From: Test House LLP, Test Building, A street, Kochi 682001, GSTIN 32ABCDE1234F1Z5
+To: Test Buyer, House 7, Test Lane, Test Nagar, Kochi 682024, Kerala
+Delivered to: Test Buyer, House 7, Test Lane, Test Nagar, Kochi 682024, Kerala (32)
+For: Lotus ring, ref. KD-014. Quantity: 1
+Gold, 18 carat (750), 4.2 g net. Round Diamond, 0.9 ct, natural, colour F, clarity VS1. Certificate GIA 2141000000.
+Gold, 4.2 g of 18 carat (750): ₹37,821 (₹9,005 per gram, rate of 26 December 2026)
+Diamonds: ₹1,80,000
+Labour: ₹21,110
+Value before GST: ₹2,38,931
+CGST 1.5%: ₹3,584 and SGST 1.5%: ₹3,584
+Insured delivery: included
+Received: ₹2,46,099
+Place of supply: Kerala (32)
+Reverse charge: no
+Paid by card through Razorpay on 24 December 2026 at 12:00, payment number pay_1
+Issued electronically by Test House LLP. Customers: +91 98000 00003, orders@test.invalid
+
+The bill comes with the piece. By law your PAN is printed on it. We have it; it is never written in an e-mail.
+
+WHAT HAPPENS NEXT
+We call you about the size and your wishes. When work begins, you get an e-mail that says what we make. The finished piece is hallmarked, and is with you by 7 January 2027 at the latest.
+For another address, please call us.
+
+THE TERMS YOU AGREED TO
+The price includes GST and insured delivery within India. This piece is made for you. You can cancel it without charge until we write to you that work has begun, at the earliest 24 hours after your payment. From then on you can no longer cancel or return it because you change your mind. If it is faulty, not what we agreed, or later than the promised date, you choose: we repair it, replace it if we can, or take it back and refund you in full. If we have to wait for your answer about the size or your PAN, we write to you with a new date. Exchange, buy-back and a guarantee are part of your order only if we write them into it. Your rights when a piece is faulty do not depend on that.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== asked for once more while it is on its way
+Subject: Order W2627-0001: we have received your payment
+
+Dear Test Buyer,
+
+We have received ₹2,46,099. The piece is yours.
+
+Your order: https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+The link opens it without a password. Please do not pass it on.
+
+RECEIPT VOUCHER
+Number: W2627-0001 (until you paid: 7KQ2M9XRTW)
+Date: 24 December 2026
+From: Test House LLP, Test Building, A street, Kochi 682001, GSTIN 32ABCDE1234F1Z5
+To: Test Buyer, House 7, Test Lane, Test Nagar, Kochi 682024, Kerala
+Delivered to: Test Buyer, House 7, Test Lane, Test Nagar, Kochi 682024, Kerala (32)
+For: Lotus ring, ref. KD-014. Quantity: 1
+Gold, 18 carat (750), 4.2 g net. Round Diamond, 0.9 ct, natural, colour F, clarity VS1. Certificate GIA 2141000000.
+Gold, 4.2 g of 18 carat (750): ₹37,821 (₹9,005 per gram, rate of 26 December 2026)
+Diamonds: ₹1,80,000
+Labour: ₹21,110
+Value before GST: ₹2,38,931
+CGST 1.5%: ₹3,584 and SGST 1.5%: ₹3,584
+Insured delivery: included
+Received: ₹2,46,099
+Place of supply: Kerala (32)
+Reverse charge: no
+Paid by card through Razorpay on 24 December 2026 at 12:00, payment number pay_1
+Issued electronically by Test House LLP. Customers: +91 98000 00003, orders@test.invalid
+
+The bill comes with the piece. By law your PAN is printed on it. We have it; it is never written in an e-mail.
+
+THE TERMS YOU AGREED TO
+The price includes GST and insured delivery within India. You can cancel without charge until we pack the piece. You can also return it if you change your mind: tell us within 7 days of delivery. Trying it on is fine; it must not have been worn beyond that, and its certificate, if it has one, comes back with it. We have it collected at an address in India, insured, at our cost, or you bring it to a boutique, and we refund what you paid. If it is faulty, not as described, or later than promised, you choose: we repair it, replace it if we can, or take it back and refund you in full. Exchange, buy-back and a guarantee are part of your order only if we write them into it. Your rights when a piece is faulty do not depend on that.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== asked for once more after the order was cancelled
+Subject: Order W2627-0001: we have received your payment
+
+Dear Test Buyer,
+
+We have received ₹2,46,099. This order is cancelled.
+
+Your order: https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+The link opens it without a password. Please do not pass it on.
+
+RECEIPT VOUCHER
+Number: W2627-0001 (until you paid: 7KQ2M9XRTW)
+Date: 24 December 2026
+From: Test House LLP, Test Building, A street, Kochi 682001, GSTIN 32ABCDE1234F1Z5
+To: Test Buyer, House 7, Test Lane, Test Nagar, Kochi 682024, Kerala
+Delivered to: Test Buyer, House 7, Test Lane, Test Nagar, Kochi 682024, Kerala (32)
+For: Lotus ring, ref. KD-014. Quantity: 1
+Gold, 18 carat (750), 4.2 g net. Round Diamond, 0.9 ct, natural, colour F, clarity VS1. Certificate GIA 2141000000.
+Gold, 4.2 g of 18 carat (750): ₹37,821 (₹9,005 per gram, rate of 26 December 2026)
+Diamonds: ₹1,80,000
+Labour: ₹21,110
+Value before GST: ₹2,38,931
+CGST 1.5%: ₹3,584 and SGST 1.5%: ₹3,584
+Insured delivery: included
+Received: ₹2,46,099
+Place of supply: Kerala (32)
+Reverse charge: no
+Paid by card through Razorpay on 24 December 2026 at 12:00, payment number pay_1
+Issued electronically by Test House LLP. Customers: +91 98000 00003, orders@test.invalid
+
+THE TERMS YOU AGREED TO
+The price includes GST and insured delivery within India. You can cancel without charge until we pack the piece. You can also return it if you change your mind: tell us within 7 days of delivery. Trying it on is fine; it must not have been worn beyond that, and its certificate, if it has one, comes back with it. We have it collected at an address in India, insured, at our cost, or you bring it to a boutique, and we refund what you paid. If it is faulty, not as described, or later than promised, you choose: we repair it, replace it if we can, or take it back and refund you in full. Exchange, buy-back and a guarantee are part of your order only if we write them into it. Your rights when a piece is faulty do not depend on that.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
