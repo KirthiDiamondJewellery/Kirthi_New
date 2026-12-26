@@ -4,11 +4,12 @@ import { describe, expect, it } from 'vitest'
 import { blocks } from '@/blocks'
 import * as content from '@/collections/content'
 import * as library from '@/collections/Media'
+import * as shop from '@/collections/shop'
 import * as globals from '@/globals'
 import { placeOf } from '@/lib/placeOf'
 
 /** Read by staff, or by the admin itself. */
-const STAFF = ['enquiries', 'audit-log', 'problems', 'redirects', 'documents', 'verification', 'gold-rate']
+const STAFF = ['enquiries', 'audit-log', 'problems', 'redirects', 'documents', 'verification', 'gold-rate', 'orders', 'order-events', 'complaints']
 const SAYS = /not (yet )?(shown|used)|not on a page|for your own records|for finding it/i
 
 const files = ['src/app/(frontend)', 'src/app', 'src/components', 'src/lib', 'src/hooks', 'src/jobs']
@@ -34,7 +35,7 @@ function silent(where: string, fields: Field[], said = false): string[] {
 
 describe('a box in the admin that has no effect on the site', () => {
   it('says so', () => {
-    const lists = [...Object.values(content), ...Object.values(library), ...Object.values(globals)]
+    const lists = [...Object.values(content), ...Object.values(library), ...Object.values(shop), ...Object.values(globals)]
       .filter((c): c is Extract<typeof c, { slug: string; fields: Field[] }> => Boolean(c && typeof c === 'object' && 'slug' in c && 'fields' in c))
       .filter((c) => !STAFF.includes(c.slug))
     expect(lists.length).toBeGreaterThan(12)

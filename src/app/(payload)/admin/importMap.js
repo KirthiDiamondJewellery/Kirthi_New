@@ -1,4 +1,7 @@
+import { PieceNow as PieceNow_29f1e5cba9c7271ea81f79757dd6e848 } from '@/components/admin/PieceNow'
+import { PieceNowCell as PieceNowCell_29f1e5cba9c7271ea81f79757dd6e848 } from '@/components/admin/PieceNow'
 import { AddressField as AddressField_0d2249c5178fa27c7768c9b2fcc98ed8 } from '@/components/admin/AddressField'
+import { Nothing as Nothing_d7912b8554b5952d3ff95a3a27ab8f05 } from '@/components/admin/Nothing'
 import { RscEntryLexicalCell as RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
 import { RscEntryLexicalField as RscEntryLexicalField_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
 import { LexicalDiffComponent as LexicalDiffComponent_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
@@ -23,14 +26,19 @@ import { ItalicFeatureClient as ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0
 import { RowName as RowName_4bc5b34265e34b6c90d42272753cf8e8 } from '@/components/admin/RowName'
 import { PricePreview as PricePreview_62c9ed86e01e0d5e98c416d305cead20 } from '@/components/admin/PricePreview'
 import { SeoPreview as SeoPreview_4c7afb572ddc29943378234c0fe6a0ae } from '@/components/admin/SeoPreview'
-import { Nothing as Nothing_d7912b8554b5952d3ff95a3a27ab8f05 } from '@/components/admin/Nothing'
 import { KeepWork as KeepWork_2f14c839f3c17fda09a4bb1944d79321 } from '@/components/admin/KeepWork'
+import { PieceNowTab as PieceNowTab_29f1e5cba9c7271ea81f79757dd6e848 } from '@/components/admin/PieceNow'
 import { Consent as Consent_ee9975c864956d38473dec623bd9a2e5 } from '@/components/admin/Consent'
 import { WhyNot as WhyNot_ead102fb4b7f16feaabe907a5e853669 } from '@/components/admin/WhyNot'
 import { CaptionsFile as CaptionsFile_7394843ac277fa32e2f8e0bb89d7a10a } from '@/components/admin/CaptionsFile'
 import { Answer as Answer_34762def7b1e87ebb84d1d2b9d8724c6 } from '@/components/admin/Answer'
 import { Remark as Remark_1ea4fbc643ee8043814fbbd7d16b4aa1 } from '@/components/admin/Remark'
+import { OrderNeedsCell as OrderNeedsCell_ad18d95042004382f8f130853b608f8c } from '@/components/admin/OrderView'
+import { OrderView as OrderView_ad18d95042004382f8f130853b608f8c } from '@/components/admin/OrderView'
+import { DaysLeft as DaysLeft_c38980eca3875c08c3cd6fa660994df9 } from '@/components/admin/DaysLeft'
 import { WordsInUse as WordsInUse_8feea8418209888c555954a937f56ee7 } from '@/components/admin/WordsInUse'
+import { SellingPanel as SellingPanel_7924882d3e987294c82fb894f3d257c8 } from '@/components/admin/SellingPanel'
+import { SellingCheck as SellingCheck_7924882d3e987294c82fb894f3d257c8 } from '@/components/admin/SellingPanel'
 import { Icon as Icon_a44df17d0fc3dcd873dae43dc3bf66bd } from '@/components/admin/Logo'
 import { Logo as Logo_a44df17d0fc3dcd873dae43dc3bf66bd } from '@/components/admin/Logo'
 import { Dashboard as Dashboard_0e7b23c75ea046975e1784ba01f82886 } from '@/components/admin/Dashboard'
@@ -40,7 +48,10 @@ import { VercelBlobClientUploadHandler as VercelBlobClientUploadHandler_16c82c5e
 
 /** @type import('payload').ImportMap */
 export const importMap = {
+  "@/components/admin/PieceNow#PieceNow": PieceNow_29f1e5cba9c7271ea81f79757dd6e848,
+  "@/components/admin/PieceNow#PieceNowCell": PieceNowCell_29f1e5cba9c7271ea81f79757dd6e848,
   "@/components/admin/AddressField#AddressField": AddressField_0d2249c5178fa27c7768c9b2fcc98ed8,
+  "@/components/admin/Nothing#Nothing": Nothing_d7912b8554b5952d3ff95a3a27ab8f05,
   "@payloadcms/richtext-lexical/rsc#RscEntryLexicalCell": RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e,
   "@payloadcms/richtext-lexical/rsc#RscEntryLexicalField": RscEntryLexicalField_44fe37237e0ebf4470c9990d8cb7b07e,
   "@payloadcms/richtext-lexical/rsc#LexicalDiffComponent": LexicalDiffComponent_44fe37237e0ebf4470c9990d8cb7b07e,
@@ -65,14 +76,19 @@ export const importMap = {
   "@/components/admin/RowName#RowName": RowName_4bc5b34265e34b6c90d42272753cf8e8,
   "@/components/admin/PricePreview#PricePreview": PricePreview_62c9ed86e01e0d5e98c416d305cead20,
   "@/components/admin/SeoPreview#SeoPreview": SeoPreview_4c7afb572ddc29943378234c0fe6a0ae,
-  "@/components/admin/Nothing#Nothing": Nothing_d7912b8554b5952d3ff95a3a27ab8f05,
   "@/components/admin/KeepWork#KeepWork": KeepWork_2f14c839f3c17fda09a4bb1944d79321,
+  "@/components/admin/PieceNow#PieceNowTab": PieceNowTab_29f1e5cba9c7271ea81f79757dd6e848,
   "@/components/admin/Consent#Consent": Consent_ee9975c864956d38473dec623bd9a2e5,
   "@/components/admin/WhyNot#WhyNot": WhyNot_ead102fb4b7f16feaabe907a5e853669,
   "@/components/admin/CaptionsFile#CaptionsFile": CaptionsFile_7394843ac277fa32e2f8e0bb89d7a10a,
   "@/components/admin/Answer#Answer": Answer_34762def7b1e87ebb84d1d2b9d8724c6,
   "@/components/admin/Remark#Remark": Remark_1ea4fbc643ee8043814fbbd7d16b4aa1,
+  "@/components/admin/OrderView#OrderNeedsCell": OrderNeedsCell_ad18d95042004382f8f130853b608f8c,
+  "@/components/admin/OrderView#OrderView": OrderView_ad18d95042004382f8f130853b608f8c,
+  "@/components/admin/DaysLeft#DaysLeft": DaysLeft_c38980eca3875c08c3cd6fa660994df9,
   "@/components/admin/WordsInUse#WordsInUse": WordsInUse_8feea8418209888c555954a937f56ee7,
+  "@/components/admin/SellingPanel#SellingPanel": SellingPanel_7924882d3e987294c82fb894f3d257c8,
+  "@/components/admin/SellingPanel#SellingCheck": SellingCheck_7924882d3e987294c82fb894f3d257c8,
   "@/components/admin/Logo#Icon": Icon_a44df17d0fc3dcd873dae43dc3bf66bd,
   "@/components/admin/Logo#Logo": Logo_a44df17d0fc3dcd873dae43dc3bf66bd,
   "@/components/admin/Dashboard#Dashboard": Dashboard_0e7b23c75ea046975e1784ba01f82886,

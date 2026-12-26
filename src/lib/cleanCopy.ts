@@ -7,7 +7,7 @@ type Box = { name?: string; relationTo?: unknown; flattenedFields?: Box[]; block
 type Library = 'media' | 'documents'
 
 /** What is taken out of a copy altogether. A preview needs none of it, and each of these can hold a name, a number or a key. */
-const EMPTIED = ['enquiries', 'audit-log', 'users', 'problems', 'leftovers', 'payload-jobs', 'payload-kv', 'payload-preferences', 'payload-locked-documents']
+const EMPTIED = ['enquiries', 'order-events', 'complaints', 'orders', 'audit-log', 'users', 'problems', 'leftovers', 'payload-jobs', 'payload-kv', 'payload-preferences', 'payload-locked-documents']
 /** What people have to agree to. Only what visitors see on this day is left of it. */
 const TOLD = ['bridal-stories', 'case-studies']
 const THINNED = [...TOLD, 'testimonials', 'documents', 'media']
@@ -85,6 +85,8 @@ export async function cleanCopy(db: Db, config: SanitizedConfig): Promise<{ refu
     await db.query('UPDATE _boutiques_v SET version_enquiry_email = NULL')
     await db.query('UPDATE gold_rate SET warn_to = NULL')
     await db.query('UPDATE verification SET mail_to = NULL')
+    // Who gets the mails about orders: a box for several addresses has a table of its own.
+    for (const boxes of ['selling_texts', '_selling_v_texts']) await take(boxes)
     await db.query(`COMMENT ON TABLE payload_migrations IS NULL`)
     await db.query('COMMIT')
   } catch (e) {
@@ -92,7 +94,7 @@ export async function cleanCopy(db: Db, config: SanitizedConfig): Promise<{ refu
     throw e
   }
   return { taken: [
-    ...counted(n.enquiries, 'request'), ...counted(n.trash, 'entry that lay in the trash', 'entries that lay in the trash'),
+    ...counted(n.enquiries, 'request'), ...counted(n.orders, 'order'), ...counted(n.complaints, 'complaint'), ...counted(n.trash, 'entry that lay in the trash', 'entries that lay in the trash'),
     ...counted(n['bridal-stories'] + n['case-studies'], 'story or commission that is not published', 'stories and commissions that are not published'),
     ...counted(n.testimonials, 'testimonial without consent', 'testimonials without consent'), ...counted(n.documents, 'paper'), ...counted(n.media, 'photograph or film that nothing shows now', 'photographs and films that nothing shows now'),
     ...counted(n.users, 'account'), ...counted(n['audit-log'], 'line in the record of changes', 'lines in the record of changes'),

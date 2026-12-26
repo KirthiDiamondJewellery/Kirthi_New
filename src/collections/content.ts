@@ -18,6 +18,7 @@ import { plansCarriedOut } from '@/lib/plans'
 import { comesDown, knownState, restoredAsDraft } from '@/lib/draftSave'
 import { doubledDay, isTime, WEEK, type Opening } from '@/lib/hours'
 import { indiaDate } from '@/lib/india'
+import { pieceNow } from '@/lib/orders/staffEndpoints'
 import { NO_GOLD, PURITIES, purityInWords } from '@/lib/pricing'
 import { redirectProblem, tidyAddress } from '@/lib/redirects'
 
@@ -39,10 +40,13 @@ const piecePage = page((s) => `/shop/${s}`, { fair: true, more: pieceProblems })
 export const Pieces: CollectionConfig = {
   slug: 'pieces',
   labels: { singular: 'Piece', plural: 'Pieces' },
-  admin: { useAsTitle: 'name', group: 'The Boutique', defaultColumns: ['name', 'reference', 'availability', '_status'], description: 'Every piece here is added by the house. The Boutique shows nothing until a piece is published.' },
+  admin: { useAsTitle: 'name', group: 'The Boutique', defaultColumns: ['name', 'reference', 'sold', '_status'], description: 'Every piece here is added by the house. The Boutique shows nothing until a piece is published.',
+    components: { views: { edit: { now: { path: '/now', Component: '@/components/admin/PieceNow#PieceNowTab', tab: { label: 'Sold or held', href: '/now' } } } } } },
   ...piecePage,
   hooks: { ...piecePage.hooks, beforeChange: [...piecePage.hooks.beforeChange, priceSaidTwice] },
+  endpoints: [{ path: '/:id/now', method: 'post', handler: pieceNow }],
   fields: [
+    { name: 'sold', label: 'Sold or held', type: 'ui', admin: { position: 'sidebar', components: { Field: '@/components/admin/PieceNow#PieceNow', Cell: '@/components/admin/PieceNow#PieceNowCell' } } },
     { name: 'name', type: 'text', required: true },
     ...slug('name'),
     tabs(

@@ -7,7 +7,7 @@ import { guardRate } from '@/hooks/goldRate'
 import { indexNowHome } from '@/hooks/indexNow'
 import { globalPublishRules, globalRestoreRules } from '@/hooks/publishRules'
 import { DEFAULT_WORDS } from '@/lib/bannedVocabulary'
-import { numberProblem } from '@/lib/contact'
+import { numberProblem, phoneProblem } from '@/lib/contact'
 import { far, KEEP_DAYS, ratesFrom22 } from '@/lib/goldRate'
 import { TERMS } from '@/lib/orders/texts'
 
@@ -73,7 +73,9 @@ export const SiteSettings: GlobalConfig = {
       row({ name: 'name', type: 'text', required: true, defaultValue: 'Kirthi Diamond Jewellery' }, { name: 'shortName', type: 'text', defaultValue: 'Kirthi', admin: { description: NOT_YET } }),
       media('logo', 'Logo', 'Not used yet: the site shows the logo it was built with.'),
       row({ name: 'whatsapp', label: 'WhatsApp number', type: 'text', validate: numberProblem, admin: { description: 'Used only if no boutique has a WhatsApp number of its own.' } }, { name: 'email', type: 'email', defaultValue: 'info@kirthidiamonds.com', admin: { description: 'Receives a request when no boutique was chosen, or when the boutique has no address of its own.' } }),
-      { name: 'complaints', label: 'Who answers complaints', type: 'group', admin: { description: 'Stands at the foot of every mail the site sends, below the name of the house, the boutiques and the email address, and nowhere else. Left empty, the line is left out.' }, fields: [row({ name: 'name', type: 'text' }, { name: 'contact', label: 'How to reach them', type: 'text', admin: { description: 'A telephone number or an email address.' } })] },
+      { name: 'complaints', label: 'Who answers complaints', type: 'group', admin: { description: 'The person who answers complaints and questions about personal data. Stands at the foot of every mail the site sends, below the name of the house, the boutiques and the email address. Left empty, the line is left out. Online buying cannot open without the name, the designation, a telephone number and an email address.' }, fields: [
+        row({ name: 'name', type: 'text' }, { name: 'title', label: 'Designation', type: 'text' }), row({ name: 'phone', label: 'Telephone', type: 'text', validate: phoneProblem }, { name: 'landline', type: 'text', validate: phoneProblem }, { name: 'email', type: 'email' }),
+      ] },
       { name: 'social', label: 'Social links', type: 'array', admin: { description: TOLD }, fields: [row({ name: 'network', type: 'text', required: true }, webLink('url', { required: true }))] },
     ] },
     { label: 'Search defaults', fields: [

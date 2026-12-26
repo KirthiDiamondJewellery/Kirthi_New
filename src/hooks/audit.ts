@@ -4,13 +4,13 @@ import { dayInWords } from '@/lib/india'
 import { wasLive } from '@/lib/live'
 
 // The log is never erased, so it holds no client's name: whatever may carry one is known here by its kind and number.
-const NAMELESS: Record<string, string> = { enquiries: 'Enquiry', 'bridal-stories': 'Bridal story', 'case-studies': 'Commission', testimonials: 'Testimonial', documents: 'Paper' }
+const NAMELESS: Record<string, string> = { enquiries: 'Enquiry', 'bridal-stories': 'Bridal story', 'case-studies': 'Commission', testimonials: 'Testimonial', documents: 'Paper', complaints: 'Complaint' }
 const titleOf = (doc: Record<string, unknown>, area: string) => {
   const people = area === 'media' && doc.peopleShown ? `${String(doc.mimeType).startsWith('video/') ? 'Film' : 'Photograph'} of people` : null
   // A story that got a new address leaves its old one behind, and that is often a name.
   const old = area === 'redirects' && /^\/(brides|bespoke)\//.test(String(doc.from)) ? 'Old address' : null
   const kind = NAMELESS[area] ?? people ?? old
-  return kind ? `${kind} ${doc.id}` : String(doc.title ?? doc.name ?? doc.question ?? doc.filename ?? doc.email ?? doc.from ?? doc.id ?? '')
+  return kind ? `${kind} ${doc.number ?? doc.id}` : String(doc.title ?? doc.name ?? doc.question ?? doc.filename ?? doc.email ?? doc.from ?? doc.id ?? '')
 }
 
 /**
@@ -44,7 +44,9 @@ export const auditChange: CollectionAfterChangeHook = async ({ doc, previousDoc,
   return doc
 }
 export const auditDelete: CollectionAfterDeleteHook = async ({ doc, collection, req }) => {
-  if (collection.slug !== 'audit-log') await write(req, { action: 'deleted', area: collection.slug, document: String(doc.id), title: titleOf(doc, collection.slug) })
+  // The trail goes with its order. Of an order that was paid one line stays, with its number and nothing else.
+  const nothing = collection.slug === 'audit-log' || collection.slug === 'order-events' || (collection.slug === 'orders' && !doc.number)
+  if (!nothing) await write(req, { action: 'deleted', area: collection.slug, document: String(doc.id), title: collection.slug === 'orders' ? doc.number : titleOf(doc, collection.slug) })
   return doc
 }
 /** What a person or a reading decides about the gold rate. The rest is the site's own notes, written every hour. The address can be somebody's own, and this record is kept for ever, so it says only that it was changed. */
