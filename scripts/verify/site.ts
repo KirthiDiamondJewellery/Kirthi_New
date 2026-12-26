@@ -67,13 +67,14 @@ export async function lighthouseBudgets(base: string, paths: string[], { fail, n
   for (const path of paths) {
     if (stopped() || enough()) break
     left.shift()
-    const runs: { scores: Record<string, number>; lcp: number; cls: number; tbt: number }[] = []
+    const runs: { scores: Record<string, number>; lcp: number; cls: number; tbt: number }[] = [], short = new Set<string>()
     for (let i = 0; i < 3; i++) {
       // The slow phone and slow network are really applied while the page loads, rather than estimated afterwards.
       const r = await lighthouse(base + path, { port: chrome.port, output: 'json', logLevel: 'silent', onlyCategories: Object.keys(budgets), throttlingMethod: 'devtools', extraHeaders: key.headers })
       const l = r!.lhr
       // A trial address keeps search engines away on purpose. Everything else that search engines look at still counts.
       if (trial) l.categories.seo.score = without(l.categories.seo.auditRefs, l.audits, 'is-crawlable')
+      for (const s of fallsShort(l, ['accessibility', 'best-practices', 'seo'])) if (!(trial && s === 'is-crawlable')) short.add(s)
       runs.push({ scores: Object.fromEntries(Object.keys(budgets).map((k) => [k, Math.round((l.categories[k].score ?? 0) * 100)])), lcp: l.audits['largest-contentful-paint'].numericValue ?? 0, cls: l.audits['cumulative-layout-shift'].numericValue ?? 0, tbt: l.audits['total-blocking-time'].numericValue ?? 0 })
     }
     const m = { ...Object.fromEntries(Object.keys(budgets).map((k) => [k, median(runs.map((r) => r.scores[k]))])), lcp: median(runs.map((r) => r.lcp)), cls: median(runs.map((r) => r.cls)), tbt: median(runs.map((r) => r.tbt)) } as Record<string, number>
@@ -81,6 +82,7 @@ export async function lighthouseBudgets(base: string, paths: string[], { fail, n
     const estimate = est!.lhr.audits['largest-contentful-paint'].numericValue ?? 0
     if (estimate > 2500) note(`${path}: Lighthouse's own estimate of LCP (its default method, modelled from an unthrottled load over this machine's HTTP/1.1) is ${(estimate / 1000).toFixed(2)}s, over 2.5s. With throttling really applied it is ${(m.lcp / 1000).toFixed(2)}s. To be settled on a real phone against the hosted site.`)
     note(`${path}: performance ${m.performance}, accessibility ${m.accessibility}, best practices ${m['best-practices']}, SEO ${m.seo}, LCP ${(m.lcp / 1000).toFixed(2)}s, CLS ${m.cls.toFixed(3)}, blocking time ${Math.round(m.tbt)}ms`)
+    if (short.size) note(`${path}: not everywhere the full mark, because of ${[...short].join(', ')}`)
     for (const [k, min] of Object.entries(budgets)) {
       // Lighthouse marks down plain-http test servers and noindex on localhost; neither applies to the deployed site.
       if (m[k] < min) fail(`${path}: ${k} scored ${m[k]}, below ${min}`)
@@ -96,6 +98,14 @@ export function without(refs: { id: string; weight: number }[], audits: Record<s
   const asked = refs.filter((r) => r.id !== left && r.weight > 0 && typeof audits[r.id]?.score === 'number')
   const weight = asked.reduce((n, r) => n + r.weight, 0)
   return weight ? asked.reduce((n, r) => n + r.weight * audits[r.id].score!, 0) / weight : 1
+}
+
+/** What a page falls short on, by the names Lighthouse has for its questions, each with the first place it points at. */
+export function fallsShort(l: { categories: Record<string, { auditRefs: { id: string; weight: number }[] }>; audits: Record<string, { score: number | null; details?: unknown }> }, categories: string[]) {
+  return categories.flatMap((c) => l.categories[c].auditRefs).filter((r) => r.weight > 0 && typeof l.audits[r.id]?.score === 'number' && l.audits[r.id].score! < 1).map((r) => {
+    const at = (l.audits[r.id].details as { items?: { node?: { selector?: string } }[] } | undefined)?.items?.[0]?.node?.selector
+    return at ? `${r.id} (${at})` : r.id
+  })
 }
 
 /**

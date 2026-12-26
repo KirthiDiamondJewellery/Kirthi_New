@@ -12,7 +12,7 @@ import { MARKERS, ONLY_HERE } from '../../scripts/verify/onlyHere'
 import { PARTS, partOf } from '../../scripts/verify/parts'
 import { runTogether } from '../../scripts/verify/reading'
 import { writeReport } from '../../scripts/verify/report'
-import { doors, measuredFirst, ofEachKind, photographed, secretNames, siteChecks, without } from '../../scripts/verify/site'
+import { doors, fallsShort, measuredFirst, ofEachKind, photographed, secretNames, siteChecks, without } from '../../scripts/verify/site'
 import { result } from '../../scripts/verify/tell.mjs'
 import { ownAddress, trialAddress } from '../../scripts/verify/trial'
 
@@ -238,6 +238,13 @@ describe('a version that waits to go live', () => {
     const refs = [{ id: 'is-crawlable', weight: 4 }, { id: 'title', weight: 1 }, { id: 'links', weight: 1 }, { id: 'by-hand', weight: 0 }, { id: 'not-asked', weight: 1 }]
     expect(without(refs, { 'is-crawlable': { score: 0 }, title: { score: 1 }, links: { score: 1 }, 'by-hand': { score: null }, 'not-asked': { score: null } }, 'is-crawlable')).toBe(1)
     expect(without(refs, { 'is-crawlable': { score: 0 }, title: { score: 0 }, links: { score: 1 } }, 'is-crawlable')).toBe(0.5)
+  })
+  it('says what a page falls short on, and where, but not what was not asked or does not count', () => {
+    const l = {
+      categories: { accessibility: { auditRefs: [{ id: 'target-size', weight: 7 }, { id: 'label', weight: 7 }, { id: 'by-hand', weight: 0 }, { id: 'not-asked', weight: 3 }] }, seo: { auditRefs: [{ id: 'title', weight: 1 }] }, performance: { auditRefs: [{ id: 'paint', weight: 10 }] } },
+      audits: { 'target-size': { score: 0, details: { items: [{ node: { selector: '.parts li > a' } }, { node: { selector: 'x' } }] } }, label: { score: 1 }, 'by-hand': { score: 0 }, 'not-asked': { score: null }, title: { score: 0 }, paint: { score: 0.4 } },
+    }
+    expect(fallsShort(l, ['accessibility', 'seo'])).toEqual(['target-size (.parts li > a)', 'title'])
   })
 })
 
