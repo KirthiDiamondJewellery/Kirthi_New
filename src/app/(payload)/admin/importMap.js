@@ -24,7 +24,6 @@ import { ItalicFeatureClient as ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0
 import { RowName as RowName_4bc5b34265e34b6c90d42272753cf8e8 } from '@/components/admin/RowName'
 import { PricePreview as PricePreview_62c9ed86e01e0d5e98c416d305cead20 } from '@/components/admin/PricePreview'
 import { SeoPreview as SeoPreview_4c7afb572ddc29943378234c0fe6a0ae } from '@/components/admin/SeoPreview'
-import { AskAgain as AskAgain_39b61839447836b75482a3c4867e0967 } from '@/components/admin/AskAgain'
 import { KeepWork as KeepWork_2f14c839f3c17fda09a4bb1944d79321 } from '@/components/admin/KeepWork'
 import { StillUnsaved as StillUnsaved_2f14c839f3c17fda09a4bb1944d79321 } from '@/components/admin/KeepWork'
 import { Consent as Consent_ee9975c864956d38473dec623bd9a2e5 } from '@/components/admin/Consent'
@@ -67,7 +66,6 @@ export const importMap = {
   "@/components/admin/RowName#RowName": RowName_4bc5b34265e34b6c90d42272753cf8e8,
   "@/components/admin/PricePreview#PricePreview": PricePreview_62c9ed86e01e0d5e98c416d305cead20,
   "@/components/admin/SeoPreview#SeoPreview": SeoPreview_4c7afb572ddc29943378234c0fe6a0ae,
-  "@/components/admin/AskAgain#AskAgain": AskAgain_39b61839447836b75482a3c4867e0967,
   "@/components/admin/KeepWork#KeepWork": KeepWork_2f14c839f3c17fda09a4bb1944d79321,
   "@/components/admin/KeepWork#StillUnsaved": StillUnsaved_2f14c839f3c17fda09a4bb1944d79321,
   "@/components/admin/Consent#Consent": Consent_ee9975c864956d38473dec623bd9a2e5,

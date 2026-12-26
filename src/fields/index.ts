@@ -107,9 +107,6 @@ export const seoTab: Tab = {
 /** Which prepared text an entry was made of (src/lib/preparedTexts.ts). A copy is an entry of its own. */
 export const prepared: Field = { name: 'prepared', type: 'text', hooks: { beforeDuplicate: [() => null] }, admin: UNSEEN }
 
-/** Holds nothing and shows nothing. Stands in every form of the admin, so that the boxes that go with a choice always come up: the component says how. */
-export const askAgain: Field = { name: 'askAgain', type: 'ui', admin: { disableListColumn: true, components: { Field: '@/components/admin/AskAgain#AskAgain' } } }
-
 /** Said beside every box that is kept but has no effect on a page yet. */
 export const NOT_YET = 'Not shown on the site yet.'
 
