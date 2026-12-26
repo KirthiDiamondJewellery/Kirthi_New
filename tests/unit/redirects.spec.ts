@@ -17,6 +17,7 @@ describe('normalisePath', () => {
   })
   it('adds a leading slash', () => {
     expect(normalisePath('old')).toBe('/old')
+    expect(['//old', '/old//', '//old///page/'].map(normalisePath)).toEqual(['/old', '/old', '/old/page'])
   })
   it('reads the signs that a browser writes for letters, once, and leaves what is no sign', () => {
     expect(['/CAF%C3%89/', '/cafe\u0301', '/caf%c3%a9', '/our%20story'].map(normalisePath)).toEqual(['/café', '/café', '/café', '/our story'])
