@@ -68,12 +68,12 @@ export function Behaviours() {
     /** Gives up after a while. Made by hand, because on phones that do not know AbortSignal.timeout the button would be dead. */
     const within = (ms: number) => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal }
 
-    // The signed time a form carries. A weak line may lose it, so it is asked for until it comes, as long as the sheet is open. Never on sending: it would say that the form was opened only then.
+    // The signed time a form carries. A weak line may lose it, so it is asked for until it comes, as long as the sheet is open or the form stands on the page. Never on sending: it would say that the form was opened only then.
     let again: ReturnType<typeof setTimeout> | undefined
     const stamp = async (form: HTMLFormElement) => {
       clearTimeout(again)
       const t = form.elements.namedItem('t') as HTMLInputElement
-      if (t.value || !form.closest('dialog')?.open) return
+      if (t.value || !(form.closest('dialog')?.open ?? form.isConnected)) return
       t.value = await fetch('/enquire/stamp', { signal: within(4000) }).then((r) => (r.ok ? r.text() : '')).catch(() => '')
       again = setTimeout(stamp, 5000, form)
     }
@@ -102,7 +102,7 @@ export function Behaviours() {
         // On Contact the form stands on the page, so the button leads there. A second copy would lie over the first.
         const own = d.id === 'enquire' && $('main .ask')
         if (own) {
-          if ($('form', own)!.hidden) thank(own, false)
+          if ($('form', own)!.hidden) { thank(own, false); void stamp($<HTMLFormElement>('form', own)!) }
           own.tabIndex = -1
           own.focus({ preventScroll: true })
           return own.scrollIntoView()

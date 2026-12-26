@@ -55,12 +55,16 @@ export const alone = (m: unknown) => drawn('column', { high: 86 * ratioOf(shapeO
 /**
  * In a frame narrower than the photograph its sides are cut off, and they are fetched all the same: the copy has to be wider than
  * the frame, or what is seen of it is soft. On a phone only by a fifth. Its points are small, and the first picture has to come soon.
+ * A tablet shows it as large as a phone does, and has it whole.
  */
 function cut(sizes: string, m: Size, ratio?: string) {
   const [w, h = 1] = (ratio ?? '').split('/').map(Number), more = w ? (ratioOf(m) * h) / w : 1
   if (more <= 1) return sizes
   // One place after the other: "(min-width: 900px) min(64vw, 972px)", "100vw". What is asked of the window stays as it is.
-  return sizes.split(/, (?![^(]*\))/).map((s) => s.replace(/(\d+)(vw|vh|px)(?!\) )/g, (_, n, unit) => `${Math.round(n * (s.startsWith('(') ? more : Math.min(more, 1.2)))}${unit}`)).join(', ')
+  const times = (place: string, by: number) => place.replace(/(\d+)(vw|vh|px)(?!\) )/g, (_, n, unit) => `${Math.round(n * by)}${unit}`)
+  const wider = sizes.split(/, (?![^(]*\))/), phone = wider.pop()!
+  if (more > 1.2 && !sizes.includes('(min-width: 600px)')) wider.push(`(min-width: 600px) ${phone}`)
+  return [...wider.map((place) => times(place, more)), times(phone, Math.min(more, 1.2))].join(', ')
 }
 
 /**

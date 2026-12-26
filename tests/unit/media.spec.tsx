@@ -14,10 +14,11 @@ describe('how wide a photograph is asked for', () => {
     expect(alone(photo(1600, 2000))).toBe('(min-width: 900px) min(64vw, 972px, 69vh), 100vw')
     expect(asked(1600, 2400)).toBe('(min-width: 900px) min(64vw, 972px), 100vw')
   })
-  it('is more in a frame that cuts its sides off, and on a phone only a little more', () => {
+  it('is more in a frame that cuts its sides off, and only on a phone no more than a fifth', () => {
     expect(asked(1600, 2400, drawn('column'), '4 / 5')).toBe('(min-width: 900px) min(64vw, 972px), 100vw')
     expect(asked(2400, 1600, drawn('column', { tablet: 50 }), '1')).toBe('(min-width: 900px) min(96vw, 1458px), (min-width: 600px) 75vw, 120vw')
-    expect(asked(2400, 1600, drawn('column', { high: 84 }), '1.000')).toBe('(min-width: 900px) min(96vw, 1458px, 126vh), 120vw')
-    expect(asked(2400, 1600, '160px', '1')).toBe('192px')
+    expect(asked(2400, 1600, drawn('column', { high: 84 }), '1.000')).toBe('(min-width: 900px) min(96vw, 1458px, 126vh), (min-width: 600px) 150vw, 120vw')
+    expect(asked(2400, 1600, '160px', '1')).toBe('(min-width: 600px) 240px, 192px')
+    expect(asked(2200, 2000, drawn('column', { phone: 50 }), '1')).toBe('(min-width: 900px) min(70vw, 1069px), 55vw')
   })
 })
