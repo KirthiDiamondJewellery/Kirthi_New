@@ -50,7 +50,10 @@ async function ask(deps: Deps, o: Order, x: Extra): Promise<Asked | null> {
   }
   return { link: link.value, payments, rzpOrder }
 }
-/** Without the payments that stand on another order, and those of which the house has been told that they are second ones: they are no money for this order. */
+/**
+ * Without the payments that stand on another order: they are no money for this one. Nor those of which the house has been
+ * told that they are second ones: `decide` names them before anything else, and would never come to the money that waits.
+ */
 async function ours({ payload }: Deps, { order: o, events }: OrderNow, seen: Asked): Promise<Asked> {
   if (!seen.payments.length) return seen
   const { docs } = await payload.find({ collection: 'orders', where: { and: [{ paymentId: { in: seen.payments.map((p) => p.id) } }, { id: { not_equals: o.id } }] }, pagination: false, depth: 0, select: { paymentId: true }, overrideAccess: true })
@@ -112,7 +115,7 @@ export async function markPaid(deps: Deps, { order: o, events }: OrderNow, paid:
           await t.write({ order: rival.id, kind: 'step', what: 'replaced', byWhom: 'Site', at: iso })
         }
         const next = await t.move({ id: o.id, state: o.state, and: [as(o)] }, {
-          ...paid, state: 'paid', number, knownAt: iso, settledBy: by, promisedFirst: promised, promisedBy: promised, holdsPiece: o.madeToOrder ? null : lockKey(o.mode, pieceOf(o)),
+          ...paid, state: 'paid', number, title: `${number}, ${o.pieceCopy!.name}`, knownAt: iso, settledBy: by, promisedFirst: promised, promisedBy: promised, holdsPiece: o.madeToOrder ? null : lockKey(o.mode, pieceOf(o)),
           holdUntil: null, payBy: null, attempt: null, closedAt: null, nextAskAt: null, ...(ended(o) ? { paidLate: true } : {}),
           // The number went when the time ran out. A proof that needs no number has stayed.
           ...(o.needsPan && !o.panSealed && !['form97', 'abroad'].includes(o.panProof ?? '') ? { panWanted: true } : {}),

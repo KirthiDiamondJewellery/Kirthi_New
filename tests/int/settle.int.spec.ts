@@ -19,7 +19,6 @@ beforeEach(() => w.forget())
 const LONG = 300_000
 const STRANGER = { buyerName: 'Somebody Else', buyerEmail: 'other@test.invalid', buyerPhone: '+91 98000 00001', phoneClean: '919800000001' }
 const linked = async (x: Partial<Order> = {}, piece: Partial<Piece> = {}) => w.linked(await w.piece(piece), x)
-const holds = (o: Order) => Boolean(o.holdsPiece)
 const settled = async (o: Pick<Order, 'id'>, by: Parameters<typeof settle>[2] = 'timer', x?: Parameters<typeof settle>[3]) => { const row = await settle(w.deps, o.id, by, x); await w.quiet(); return row }
 /** An order whose time has run out after the bank had said no. `late` lets the money arrive after all. */
 const ranOut = async (piece: Piece, x: Partial<Order> = {}) => {
@@ -31,7 +30,10 @@ const ranOut = async (piece: Piece, x: Partial<Order> = {}) => {
 }
 /** What somebody does in Razorpay's own dashboard. */
 const dashboard = (path: string) => w.rzp.fetch(`https://api.razorpay.com/v1/${path}`, { method: 'POST', headers: { authorization: `Basic ${Buffer.from(`${TRIAL.RAZORPAY_KEY_ID}:${TRIAL.RAZORPAY_KEY_SECRET}`).toString('base64')}` } })
-const linkSays = async (id: string) => ((await (await w.rzp.fetch(`https://api.razorpay.com/v1/payment_links/${id}`, { headers: { authorization: `Basic ${Buffer.from(`${TRIAL.RAZORPAY_KEY_ID}:${TRIAL.RAZORPAY_KEY_SECRET}`).toString('base64')}` } })).json()) as { status: string }).status
+const asked = async (path: string) => (await w.rzp.fetch(`https://api.razorpay.com/v1/${path}`, { headers: { authorization: `Basic ${Buffer.from(`${TRIAL.RAZORPAY_KEY_ID}:${TRIAL.RAZORPAY_KEY_SECRET}`).toString('base64')}` } })).json()
+/** What was paid on the link of this order, the first payment first. */
+const paymentsOf = async (o: Order) => ((await asked(`payment_links/${o.linkId}`)) as { payments: { payment_id: string }[] }).payments.map((p) => p.payment_id)
+const linkSays = async (id: string) => ((await asked(`payment_links/${id}`)) as { status: string }).status
 const PAID = ['step pay', 'mail paid', 'mail house-order']
 
 describe('somebody pays', () => {
@@ -39,7 +41,7 @@ describe('somebody pays', () => {
     const o = await linked(), p = w.rzp.pay(o.linkId!, 'captured')
     w.clock.pass(2 * MINUTE)
     expect(await settled(o, 'return')).toMatchObject({
-      state: 'paid', number: 'TEST2627-0001', paymentId: p.id, paymentMethod: 'upi', paidAmount: o.amount, rzpOrderId: p.orderId, paidAt: w.at(-2 * MINUTE), knownAt: w.at(0), settledBy: 'return', moneyLookedAt: w.at(0),
+      state: 'paid', number: 'TEST2627-0001', title: `TEST2627-0001, ${o.pieceCopy!.name}`, paymentId: p.id, paymentMethod: 'upi', paidAmount: o.amount, rzpOrderId: p.orderId, paidAt: w.at(-2 * MINUTE), knownAt: w.at(0), settledBy: 'return', moneyLookedAt: w.at(0),
       promisedFirst: '2027-01-09T06:30:00.000Z', promisedBy: '2027-01-09T06:30:00.000Z', holdsPiece: o.holdsPiece, holdUntil: null, payBy: null, attempt: null, nextAskAt: null, askedAt: w.at(0),
     })
     expect(await w.trail(o.id)).toEqual(PAID)
@@ -173,6 +175,10 @@ describe('money that is not the money of this order', () => {
     // Somebody has written its number on a sale in the boutique.
     await w.order(await w.piece(), { state: 'sold', paymentId: p.id })
     expect(await settled(o, 'message', { payment: p.id })).toMatchObject({ state: 'awaiting', paymentId: null, number: null, holdsPiece: o.holdsPiece })
+    // It does not stand in the way of the one that is his either.
+    const both = await linked(), second = w.rzp.pay(both.linkId!, 'twice'), [first] = await paymentsOf(both)
+    await w.order(await w.piece(), { state: 'sold', paymentId: first })
+    expect(await settled(both, 'message')).toMatchObject({ state: 'paid', paymentId: second.id })
   })
   it('a second payment for one order: an alarm for the house, once, and the order stays as it is', async () => {
     const o = await linked(), either = w.rzp.pay(o.linkId!, 'twice'), row = await settled(o, 'message')
@@ -238,6 +244,17 @@ describe('late money', () => {
       await settled(a, 'message')
       w.clock.pass(47 * MINUTE)
       expect([await settled(a), await w.row(b.id)]).toMatchObject([{ state: 'paid' }, { state: 'expired' }])
+    })
+    it('and when he has paid twice, the second payment is an alarm and does not hide the first', async () => {
+      const piece = await w.piece(), a = await w.linked(piece), tries = [w.rzp.pay(a.linkId!, 'failed'), w.rzp.pay(a.linkId!, 'failed')]
+      w.clock.pass(46 * MINUTE)
+      await settled(a)
+      const b = await w.linked(piece, STRANGER)
+      for (const t of tries) { w.rzp.pay(a.linkId!, 'captured', t.id); await settled(a, 'message') }
+      expect([await w.row(a.id), await w.trail(a.id, 'alarm')]).toMatchObject([{ state: 'expired', paymentId: tries[0].id, refundDue: null }, ['alarm two-payments']])
+      w.clock.pass(46 * MINUTE)
+      await settled(b)
+      expect(await w.row(a.id)).toMatchObject({ state: 'paid', paymentId: tries[0].id })
     })
     it('two who wait: the first one gets the piece, the money of the other goes back', async () => {
       const piece = await w.piece(), one = await ranOut(piece), two = await ranOut(piece, STRANGER), third = await w.linked(piece, { buyerEmail: 'third@test.invalid', phoneClean: '919800000003' })
@@ -338,6 +355,13 @@ describe('nobody knows whether somebody has paid', () => {
     // Whoever asks for the piece now does not get it either.
     expect((await orderNow(payload, { id: o.id }))!.lock).toMatchObject({ order: o.id, attempt: 'unknown' })
   })
+  it('only the list of the payments is missing: the link alone says nothing about money', async () => {
+    const o = await linked(), real = w.deps.fetcher, deaf = { ...w.deps, fetcher: (async (...x: Parameters<typeof fetch>) => { if (/\/orders\/order_\w+\/payments/.test(String(x[0]))) throw new TypeError('fetch failed'); return real(...x) }) as typeof fetch }
+    w.rzp.pay(o.linkId!, 'silent-bank')
+    w.clock.pass(46 * MINUTE)
+    for (const x of [undefined, { end: 'cancelled' }] as const) expect(await settle(deaf, o.id, 'timer', x)).toMatchObject({ state: 'awaiting', attempt: 'unknown', holdsPiece: o.holdsPiece })
+    expect(await settle(w.deps, o.id, 'timer')).toMatchObject({ state: 'awaiting', attempt: 'pending', holdsPiece: o.holdsPiece })
+  })
   it('without keys nobody can be asked, and that is no answer either', async () => {
     const o = await over('well'), row = await settle({ ...w.deps, keys: null }, o.id, 'timer')
     expect(row).toMatchObject({ state: 'awaiting', attempt: 'unknown', holdsPiece: o.holdsPiece })
@@ -430,6 +454,6 @@ describe('an order ends', () => {
   })
   it('a hold of the house and a sale in the boutique are nobody’s payment', async () => {
     for (const state of ['held', 'sold', 'released'] as const) { const o = await w.order(await w.piece(), { state }); expect((await settled(o)).state).toBe(state) }
-    expect([w.rzp.seen, holds(await w.row(1).catch(() => ({ holdsPiece: 'x' }) as Order))]).toEqual([[], true])
+    expect(w.rzp.seen).toEqual([])
   })
 })
