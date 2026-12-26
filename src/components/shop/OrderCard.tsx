@@ -42,19 +42,21 @@ export const Seller = ({ site }: { site: Site }) => {
 
 /** Everything that is known about money on its way back, and about a second payment, each on a line of its own (13.7). */
 export function moneyLines({ order: o, events }: OrderNow): string[] {
-  const on = (iso?: string | null) => (iso ? ` on ${day(new Date(iso))}` : ''), back = o.refunded ?? 0, steps = events.filter((e) => e.kind === 'step')
+  const on = (iso?: string | null) => (iso ? ` on ${day(new Date(iso))}` : ''), steps = events.filter((e) => e.kind === 'step')
   const byHand = steps.find((e) => e.what === 'refunded-otherwise'), last = steps.find((e) => e.what === 'refunded')
   const bank = ' Your bank may need some days to show it.'
-  const own = !o.refundDue && !back ? [] : back
-    ? [o.byTransfer || byHand ? `We sent ${money(back)} to your account${on(byHand?.at ?? o.refundedAt)}.` : `Razorpay has sent ${money(back)}${on(o.refundedAt ?? last?.at)}.${bank}`]
-    : [o.refundStartedAt ? `We started the refund${on(o.refundStartedAt)}.` : 'We have not started the refund yet. The date will appear here.']
+  // What a bank has taken back in a dispute stands among the refunds as well. Where money is owed, the sentence about the refund says it already.
+  const lost = steps.reduce((n, e) => n + (e.what === 'dispute-lost' ? Number(e.ids?.amount ?? 0) : 0), 0), back = Math.max(0, (o.refunded ?? 0) - lost)
+  const settled = lost && o.refundDue == null ? [`The dispute about your payment is settled, and ${money(lost)} goes back to the account or card you paid from.${bank}`] : []
+  const own = back ? [o.byTransfer || byHand ? `We sent ${money(back)} to your account${on(byHand?.at ?? o.refundedAt)}.` : `Razorpay has sent ${money(back)}${on(o.refundedAt ?? last?.at)}.${bank}`]
+    : !o.refundDue || o.dispute === 'lost' ? [] : o.refundStartedAt ? [`We started the refund${on(o.refundStartedAt)}.`] : o.dispute === 'open' ? [] : ['We have not started the refund yet. The date will appear here.']
   const second = [...events].reverse().flatMap((e) => {
     const sum = e.ids?.amount ? money(Number(e.ids.amount)) : null
     if (!sum) return []
     if (e.kind === 'alarm' && e.what === 'two-payments') return [`We received ${sum} a second time${on(e.at)}. It goes back to the account or card it came from.${e.doneAt ? ` Razorpay has sent ${sum}${on(e.doneAt)}.${bank}` : ''}`]
     return e.kind === 'step' && e.what === 'second' ? [`A second payment of ${sum} was started${on(e.at)}. We did not collect it, and Razorpay returns it by itself.`] : []
   })
-  return [...own, ...second]
+  return [...settled, ...own, ...second]
 }
 
 // ---- What a paid order shows (13.7) ----
