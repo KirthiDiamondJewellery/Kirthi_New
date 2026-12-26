@@ -97,12 +97,21 @@ Switch that on once, after the move and after the nightly check. In the project 
 2. Merge into `main`. The host builds the version with the live settings and the live database, and the checks begin. They take about three quarters of an hour.
 3. Look at it yourself in the meantime. Open **Deployments**, then the new version at its own address. That address is locked, so sign in at the host. Look at `/health`, the home page, a piece and an article. The admin works there too, with the live content: whatever is saved there is on the site.
 4. If it must not go live, cancel its run at GitHub under **Actions**, **live**. A check that was broken off holds the version as one that failed does.
-5. When it is live, look at the same pages at the real address, and sign in to the admin.
+5. When it is live, look at the same pages at the real address, and sign in to the admin. Whoever has the admin open loads the page anew.
 6. If something is wrong: [Back to the version before](#back-to-the-version-before).
 
 When a check fails, the site stays as it was. The run at GitHub says what is wrong. If the fault was not in the site, press **Re-run jobs** there. If no run has begun, GitHub's free minutes may be used up: there are about 2,000 a month. For one version `verify` takes about 60 of them: its four parts run beside each other for less than 20 minutes, and each is counted. `candidate` comes on top. **Force Promote** at the host lets a version go live past both checks: only when leaving the site as it is would be worse.
 
 The host describes it here: https://vercel.com/docs/deployment-checks
+
+## Pages that are open during a deployment
+
+Whoever has a page open when a version goes live stays with the version before it until they load a page anew, for twelve hours at the most. The host calls this **Skew Protection**. It is on from the start, so nothing changes under a visitor's finger. Two things follow from it:
+
+- For those twelve hours the version before has to work with the changed tables. That is one more reason why a migration only adds.
+- A version with a hole in its security can be reached for just as long, by strangers who ask for it on purpose too. When the repair is live, shut it off: in the list of **Deployments** open the menu of the deployment with the repair, beside **Visit**, choose **Skew Protection Threshold**, and press **Set**.
+
+Read at the host, not tried yet: https://vercel.com/docs/skew-protection
 
 ## A change of the tables
 
@@ -228,7 +237,7 @@ When a deployment has broken something, go back first and look for the reason af
 3. The database is not turned back. Texts and photographs that were changed since stay changed. The settings and the timed calls are those of the older deployment.
 4. New versions do not go live by themselves any more, whatever their checks say. When the repair is deployed and both checks have passed, press **Manage** on the same tile and choose it. From then on they do again.
 
-This works because a new version only ever *adds* to the tables. What is no longer used is taken out of the tables one version later, when nobody will go back any more. A migration that removes or renames something in use has to wait for that.
+This works because a new version only ever *adds* to the tables. What is no longer used is taken out of the tables one version later, when nobody will go back any more, and not on the same day ([Pages that are open during a deployment](#pages-that-are-open-during-a-deployment)). A migration that removes or renames something in use has to wait for that.
 
 ## Backups
 
