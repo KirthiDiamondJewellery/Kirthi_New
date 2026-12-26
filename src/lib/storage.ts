@@ -113,17 +113,19 @@ export const uploadRules = (library: Library): CollectionBeforeOperationHook => 
 }
 
 const freshIn = (req: PayloadRequest) => req.context[FRESH] as Fresh | undefined
-/** What Payload says when the form comes without its file, or storage does not give out what a browser has sent there, means nothing to anybody here. */
+/** What Payload says when a file is not what it should be, when the form comes without it, or when storage does not give out what a browser has sent there, means nothing to anybody here. */
 export const sayPlainly = (library: Library): CollectionAfterErrorHook => ({ error, req }) => {
-  // A film or a paper is given its name before it travels, which can take minutes. The other of that name arrived first.
-  if ((error as { data?: { errors?: { path?: string }[] } }).data?.errors?.some((e) => e.path === 'filename'))
-    return { response: { errors: [{ message: 'Nothing was saved, because another file of this name was saved a moment ago. Please save again. This one then gets a name of its own.' }] }, status: 400 }
-  // It broke off on its way to whoever uploads it, or has more pixels than can be opened here. Payload only says that there was a problem.
-  if (error.name === 'FileUploadError') return { response: { errors: [{ message: 'This picture cannot be read, so nothing was saved. Open it in a photo programme, save it anew as a JPEG of at most 10,000 pixels a side, then upload that one.' }] }, status: 400 }
-  if (!/client upload reference|response from the upload handler/i.test(error.message)) return
+  const wrong = (error as { data?: { errors?: { path?: string }[] } }).data?.errors?.map((e) => e.path) ?? []
+  const says = (message: string, status = 400) => ({ response: { errors: [{ message }] }, status })
   const kinds = library === 'papers' ? 'Papers can be PDF, JPEG or PNG files.' : 'Photographs can be JPEG, PNG, WebP, AVIF or TIFF files, and film MP4, MOV or WebM.'
-  const why = req.user ? `the file did not arrive. ${kinds} If yours is one of these, please try again in a few minutes.` : 'you are no longer signed in. Please sign in, then upload the file again.'
-  return { response: { errors: [{ message: `Nothing was saved, because ${why}` }] }, status: req.user ? 400 : 401 }
+  // A film or a paper is given its name before it travels, which can take minutes. The other of that name arrived first.
+  if (wrong.includes('filename')) return says('Nothing was saved, because another file of this name was saved a moment ago. Please save again. This one then gets a name of its own.')
+  if (wrong.includes('file')) return says(`Nothing was saved, because this file is damaged, or of a kind that is not used here. ${kinds} If yours is one of these, open it in its own programme and save it anew.`)
+  // It broke off on its way to whoever uploads it, or it has more pixels than can be opened here.
+  if (error.name === 'FileUploadError') return says('This picture cannot be read, so nothing was saved. Open it in a photo programme, save it anew as a JPEG of at most 10,000 pixels a side, then upload that one.')
+  if (!/client upload reference|response from the upload handler/i.test(error.message)) return
+  if (!req.user) return says('Nothing was saved, because you are no longer signed in. Please sign in, then upload the file again.', 401)
+  return says(`Nothing was saved, because the file did not arrive. ${kinds} If yours is one of these, please try again in a few minutes.`)
 }
 /** The form was refused, so nothing in the library points to its files. They must not lie in storage for ever, least of all a paper. */
 export const forgetUpload: CollectionAfterErrorHook = async ({ collection, req }) => {
