@@ -525,12 +525,14 @@ describe('before payment', () => {
       expect(await end(await make())).toMatchObject({ code: 'under-way', row: { state: 'awaiting' }, lines: [] })
     })
     it('with a wrong amount: "End it and refund". The money goes back whole, the piece stays until somebody puts it back on sale', async () => {
-      const o = await w.linked(await w.piece(), PAN()), p = w.rzp.pay(o.linkId!, { amount: 24600000 })
+      const piece = await w.piece(), hold = await w.order(piece, { state: 'released', holdUntil: w.at(DAY) }), o = await w.linked(piece, { ...PAN(), cameFrom: hold.id }), p = w.rzp.pay(o.linkId!, { amount: 24600000 })
       await press(o, 'look')
       expect((await refused(o, 'cancel', {}, BUYER))?.code).toBe('not-now')
       expect(await press(o, 'end', { reason: 'The amount was wrong.' })).toMatchObject({
         code: 'ok end', row: { state: 'cancelled', refundDue: p.amount, paidAmount: p.amount, refundBy: TUESDAY, closedAt: w.at(0), holdsPiece: o.holdsPiece, panSealed: null, number: null, nextAskAt: null }, lines: ['mail cancelled', 'mail house-refund', 'step end'], over: ['wrong-amount'],
       })
+      // The hold from which he ordered is over as well. Without its day nobody would ever delete it.
+      expect(await w.row(hold.id)).toMatchObject({ state: 'released', closedAt: w.at(0) })
       // Nobody deletes it as an order that was never paid, and the refund is seen like any other.
       w.rzp.refund(p.id, p.amount, 'processed')
       expect((await press(o, 'look')).row).toMatchObject({ refunded: p.amount, refundedAt: w.at(0) })
