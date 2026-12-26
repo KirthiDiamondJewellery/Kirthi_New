@@ -32,8 +32,19 @@ describe('a number in a text', () => {
     expect(held('Open 10:00 to 19:00, on Sunday 10 am to 1.30 pm.')).toBe('Open 10:00~to~19:00, on Sunday 10~am~to~1.30~pm.')
     expect(held('Call +91 98470 00001 or 0484 234 5678.')).toBe('Call +91~98470~00001 or 0484~234~5678.')
     expect(held('Kochi 682024, Calicut, Kerala 673004')).toBe('Kochi~682024, Calicut, Kerala~673004')
-    expect(held('Rs 1,20,000, or ₹ 50,000 to 1,00,000, plus 3 %')).toBe('Rs~1,20,000, or ₹~50,000~to~1,00,000, plus 3~%')
+    expect(held('Rs 1,20,000, or ₹ 500 to 1,000, plus 3 %')).toBe('Rs~1,20,000, or ₹~500~to~1,000, plus 3~%')
     expect(held('On 12 November 2026, in a box of 5 x 7 cm, with 2 × round')).toBe('On 12~November 2026, in a box of 5~x~7~cm, with 2~× round')
+  })
+  // Held together, these are longer than a narrow column, and the browser would break them in the middle of a number.
+  it('stays whole where a range, a row or a name is long: the line then breaks between two numbers', () => {
+    expect(held('From ₹ 2,45,000 to 3,10,000')).toBe('From ₹~2,45,000 to 3,10,000')
+    expect(held('Call 0484 234 5678 or 0484 234 5679.')).toBe('Call 0484~234~5678 or 0484~234~5679.')
+    expect(held('1,20,000 and 1,50,000 rupees')).toBe('1,20,000 and 1,50,000~rupees')
+    expect(held('A stone of 12.5 x 14.2 x 8.6 mm')).toBe('A stone of 12.5 x 14.2 x 8.6~mm')
+    expect(held('Open 10:00 am to 7:00 pm')).toBe('Open 10:00~am to 7:00~pm')
+    expect(held('Sizes 6 7 8 9 10 11 12 13 14')).toBe('Sizes 6 7 8 9 10 11 12 13 14')
+    expect(held('Thiruvananthapuram 695036 and Trivandrum 695036')).toBe('Thiruvananthapuram 695036 and Trivandrum~695036')
+    for (const s of ['From ₹ 2,45,000 to 3,10,000', 'Sizes 6 7 8 9 10 11 12 13 14', 'Open 10:00 am to 7:00 pm']) expect(tie(tie(s))).toBe(tie(s))
   })
   it('leaves every other line to break where it will', () => {
     for (const s of ['In 1975 the family entered the trade.', 'The report GIA 2141234567 names it.', 'Four weeks from the drawing.', 'At 10:00 the door opens.', 'https://example.com/a 2 b', '/files/ring 12 mm.jpg', 'tel:+91 98470 00001', 'mailto:name@test.invalid?subject=2 weeks', '']) expect(held(s)).toBe(s)

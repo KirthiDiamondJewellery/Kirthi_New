@@ -681,6 +681,8 @@ figcaption > span, .byline > span { min-width: 0; }
 .story { display: block; }
 .story .media { margin-bottom: 10px; }
 .story, .commissions > a, .years b { min-width: 0; overflow-wrap: anywhere; }
+/* "1990s" is a hair wider than the narrowest column. It runs on into the space between two of them, and does not break. */
+.years b:not(.words) { white-space: nowrap; }
 .tiles > div h3 { font-size: 16px; font-weight: 500; padding-top: 4px; }
 .bench a { display: inline-block; min-height: 44px; margin-block: -10px; padding-block: 10px; text-decoration: underline; text-underline-offset: 3px; }
 .people .sub { margin-top: 8px; }

@@ -86,6 +86,16 @@ async function shared(page: Page, path: string, width: number, fail: (m: string)
     return [uneven ? `${name} has ${uneven} entries that do not begin at the height of the one before` : '', at.length > 1 && list.matches('.tiles') && at[1].left <= at[0].left ? `the second of ${name} does not stand beside the first` : '', at.some((r) => r.width < 150) ? `${name} is squeezed to ${Math.round(Math.min(...at.map((r) => r.width)))} px` : ''].filter(Boolean)
   }))
   for (const r of rows) fail(`${path} @${width}: ${r}`)
+  // However narrow its column, a number is never broken in two. A long row of numbers breaks between them.
+  const broken = await page.evaluate(() => {
+    const found: string[] = [], texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), r = document.createRange()
+    while (texts.nextNode()) {
+      const node = texts.currentNode
+      if (!node.parentElement?.closest('script, style')) for (const m of (node.textContent ?? '').matchAll(/\d[\d.,]*\d/g)) { r.setStart(node, m.index); r.setEnd(node, m.index + m[0].length); if (new Set([...r.getClientRects()].map((b) => Math.round(b.top))).size > 1) found.push(m[0]) }
+    }
+    return found
+  })
+  if (broken.length) fail(`${path} @${width}: broken in two: ${broken.slice(0, 4).join(', ')}`)
   if (info.h1 !== 1) fail(`${path} @${width}: ${info.h1} h1 elements`)
   if (width < 1024 && small.length) fail(`${path} @${width}: touch targets under 44px: ${small.slice(0, 4).join(', ')}`)
   if (info.junk) fail(`${path} @${width}: the page prints “${info.junk}”`)
@@ -132,7 +142,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
     const media = (await (await fetch(base + `/api/media/${hero}`, { headers: auth })).json()) as { url?: string }
     if (!media.url || !(await fetch(new URL(media.url, base))).ok) fail('A complete photograph does not load for a visitor')
     if ((await fetch(base + `/api/media/${hero}`)).ok) fail('A visitor can read the record of a photograph')
-    const long = await post('/api/pieces', { name: 'A piece with an exceptionally long descriptive name that a real catalogue would never use but an import might produce', slug: 'template-long', reference: 'REFERENCE-NUMBER-OF-UNUSUAL-LENGTH-000000000001', shortDescription: 'Supercalifragilisticexpialidocious'.repeat(6), stones: [{ type: 'Diamond', shape: 'Round brilliant with an unusually long shape description', carat: 12.345, count: 144 }], _status: 'published' })
+    const long = await post('/api/pieces', { name: 'A piece with an exceptionally long descriptive name that a real catalogue would never use but an import might produce', slug: 'template-long', reference: 'REFERENCE-NUMBER-OF-UNUSUAL-LENGTH-000000000001', shortDescription: 'Supercalifragilisticexpialidocious'.repeat(6), images: [{ image: hero, role: 'hero' }], dimensions: 'From 1,250.5 to 1,420.5 mm', sizes: '6 7 8 9 10 11 12 13 14 15 16 17 18', stones: [{ type: 'Diamond', shape: 'Round brilliant with an unusually long shape description', carat: 12.345, count: 144 }], _status: 'published' })
     const full = await post('/api/pieces', {
       name: 'Full piece', slug: 'template-full', reference: 'KD-0001', category: 'Ring', shortDescription: 'A solitaire ring made for one stone.', description: rich('The ring was drawn for the stone it holds.'), designStory: rich('Four claws, cut by hand, hold the stone above a tapered band.'),
       images: [{ image: hero, role: 'hero' }, { image: worn, role: 'on-body' }, { image: sketch, role: 'sketch' }],
@@ -462,14 +472,14 @@ export async function templateChecks(base: string, admin: { email: string; passw
       ...['page', 'stone', 'deep'].map((tone) => ({ blockType: 'callToAction', heading: 'Come and see', label: 'Ask about the setting, the stone and the time', action: 'consultation', tone })),
       ...['wide', 'full'].flatMap((width) => [{ blockType: 'image', media: photo }, { blockType: 'imagePair', first: photo, second }, { blockType: 'gallery', style: 'swipe', items: [{ item: photo }, { item: second }] }, { blockType: 'gallery', style: 'grid', items: [{ item: photo }, { item: second }] }, { blockType: 'richText', body: rich('Words keep their measure.') }, { blockType: 'comparisonTable', columns: [{ label: 'GIA' }, { label: 'IGI' }], rows: [{ label: 'Founded', cells: [{ value: '1931' }, { value: '1975' }] }] }].map((b) => ({ ...b, width }))),
     ]
-    // With them what a reader meets inside a text: numbers, an upright photograph, a comparison, a date in words, more than eight questions in five groups, two of one heading, a source of several lines.
+    // With them what a reader meets inside a text: numbers, an upright photograph, a comparison, dates in words and in figures, more than eight questions in five groups, two of one heading, a source of several lines.
     const upright = await upload('pages-upright.jpg', 260, { alt: 'An upright picture' }, 900, 1200)
     made.push(['media', upright])
     const long = await need('a question with more to read', '/api/faqs', { question: 'How long does a ring take?', answer: 'A solitaire takes 2 weeks, a bridal set 2 to 4 weeks.', detail: rich('A repair takes 3 to 5 days.'), _status: 'published' })
-    const ago = await need('a date in words', '/api/timeline', { year: '20 years ago', title: 'The second boutique opens.' })
+    const dates = [await need('a date in words', '/api/timeline', { year: '20 years ago', title: 'The second boutique opens.' }), await need('several years', '/api/timeline', { year: '2006 to 2010', title: 'The workshop grows.' }), await need('a decade', '/api/timeline', { year: '1990s', title: 'The first pieces are made to order.' })]
     const inText = [
       { blockType: 'richText', body: rich('It weighs 4.2 g and took 2 weeks. The next weighed 12 g and took 3 weeks, open from 10:00 to 19:00, and the third had 24 stones of 1.2 mm, seen in Kochi 682024 within 2 to 4 weeks of the first, or asked about on +91 98470 00001 in 3 days.') },
-      { blockType: 'image', media: upright }, { blockType: 'beforeAfter', heading: 'From paper to gold', before: photo, after: second, beforeLabel: 'Drawing', afterLabel: 'Finished piece' }, { blockType: 'timeline', mode: 'manual', entries: [ago] },
+      { blockType: 'image', media: upright }, { blockType: 'beforeAfter', heading: 'From paper to gold', before: photo, after: second, beforeLabel: 'Drawing', afterLabel: 'Finished piece' }, { blockType: 'timeline', mode: 'manual', entries: dates },
       ...['Visiting', 'Price', 'Certificates', 'Price', 'Repairs'].map((heading) => ({ blockType: 'faqGroup', heading, faqs: [faq, long] })),
     ]
     await need('a page with every ground and width', '/api/pages', { title: 'Every ground and width', slug: 'template-looks', layout: [...looks, ...inText], _status: 'published' })
