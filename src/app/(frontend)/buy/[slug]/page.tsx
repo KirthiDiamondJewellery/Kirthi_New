@@ -3,14 +3,15 @@ import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { AskUs } from '@/components/shop/AskUs'
 import { BuyForm } from '@/components/shop/BuyForm'
-import { ThePiece, Trial } from '@/components/shop/ThePiece'
-import { bySlug, cms, goldRate, lockedPieces, seller, settings, shop, shopTitle } from '@/lib/cms'
+import { long, ThePiece, Trial } from '@/components/shop/ThePiece'
+import { bySlug, cms, seller, settings, shop, shopTitle } from '@/lib/cms'
 import { askAbout } from '@/lib/contact'
 import { dayInWords } from '@/lib/india'
+import { offerFor } from '@/lib/offer'
 import type { Lock, Order, Quote, Site } from '@/lib/orders/contract'
 import { endOfNextWorkingDay } from '@/lib/orders/days'
-import { inTheWay, pieceCopyOf, quoteOf, waysOf } from '@/lib/orders/quote'
-import { can, orderNow, rootOf } from '@/lib/orders/rules'
+import { pieceCopyOf, waysOf } from '@/lib/orders/quote'
+import { can, orderNow } from '@/lib/orders/rules'
 import { seal } from '@/lib/orders/seal'
 import { legalName, termsFor, text } from '@/lib/orders/texts'
 import { near, weekday } from '@/lib/orders/words'
@@ -70,7 +71,7 @@ async function gone(slug: string) {
  */
 export default async function Buy({ params, searchParams }: Props) {
   const [{ slug }, { from }] = await Promise.all([params, searchParams])
-  const [payload, piece, found, site, open, rate, title] = await Promise.all([cms(), bySlug('pieces', slug), row(from), seller(), shop(), goldRate(), shopTitle()])
+  const [payload, piece, found, site, open, title] = await Promise.all([cms(), bySlug('pieces', slug), row(from), seller(), shop(), shopTitle()])
   const { s, facts, now } = site, earlier = found?.order.mode === open.mode ? found : null
   const own = earlier && (piece ? idOf(earlier.order.piece) === piece.id : earlier.order.pieceCopy?.slug === slug) ? earlier : null, order = own?.order
   // His order goes on where it is, unless it still waits and may be changed, or has ended without money.
@@ -83,7 +84,7 @@ export default async function Buy({ params, searchParams }: Props) {
   const enquiry = { 'data-piece-name': piece?.name ?? old?.name, 'data-piece-id': piece?.id ?? old?.id, 'data-ask': piece ? askAbout(piece.name, `${site.url}/shop/${slug}`) : undefined }
   const refusal = (says: string) => (
     <>
-      <div className="page-head"><div className="wrap">{back}<h1>{tie(piece?.name ?? old!.name, 'title')}</h1></div></div>
+      <div className="page-head"><div className="wrap">{back}<h1 className={long(piece?.name ?? old!.name) || undefined}>{tie(piece?.name ?? old!.name, 'title')}</h1></div></div>
       <section className="wrap">
         {piece ? <ThePiece copy={pieceCopyOf(piece, open)} named /> : null}
         <p className="says">{tie(says)}</p>
@@ -93,12 +94,9 @@ export default async function Buy({ params, searchParams }: Props) {
   )
   if (!piece && !waits) return <article className="buying" data-ground="stone" {...enquiry}>{refusal('This piece is no longer on the site. Please ask us.')}<AskUs /></article>
 
-  // A client's hold, or the hold that an order of his has come from, is not in his own way.
-  const root = !order || waits ? null : order.cameFrom ? ((await orderNow(payload, { id: rootOf(order) }))?.order ?? null) : order
-  const lock = inTheWay((await lockedPieces(open.mode)).get(piece?.id ?? 0) ?? null, root, now)
   // An order that waits keeps the price it was made for.
-  const quote: Quote = waits ? { price: order.priceCopy as Quote['price'], needsPan: Boolean(order.needsPan), why: null, gaps: [], until: null, ways: waysOf(order.amount ?? 0, s), byTransfer: Boolean(order.byTransfer) }
-    : quoteOf({ piece: piece!, rate, facts, shop: open, lock, hold: root?.state === 'held', now })
+  const offer = waits ? null : await offerFor(piece!, order ?? null, now), root = offer?.root, lock = offer?.lock ?? null
+  const quote: Quote = offer?.quote ?? { price: order!.priceCopy as Quote['price'], needsPan: Boolean(order!.needsPan), why: null, gaps: [], until: null, ways: waysOf(order!.amount ?? 0, s), byTransfer: Boolean(order!.byTransfer) }
   const { price, ways } = quote, made = piece ? piece.availability === 'made-to-order' : Boolean(order?.madeToOrder), copy = waits ? order.pieceCopy! : pieceCopyOf(piece!, open), huid = waits ? order.huid : piece!.huid
   const values = earlier ? told(earlier.order, Boolean(own)) : {}, sends = ways.includes('courier'), asksPan = quote.needsPan && !(waits ? order : root)?.panProof
   const officer = officerOf(site.house), privacy = (await pagesOf(payload, s)).find((p) => p.field === 'privacyPage')?.path ?? null, numbers = site.boutiques.map((b) => `${b.locality} ${b.phone}`).join(', ')
@@ -116,7 +114,7 @@ export default async function Buy({ params, searchParams }: Props) {
           press: waits ? null : `When you press Continue, ${quote.byTransfer ? `we hold the piece for you until the end of ${weekday(endOfNextWorkingDay(now, site.boutiques))}, for your bank transfer.` : `${made ? 'the price stands' : 'we hold the piece for you'} for ${s.payMinutes} minutes while you pay. You can ask for more time.`}`,
           notice: { seller: [legalName(s), s.headOffice?.replace(/\s*\n\s*/g, ', ')].filter(Boolean).join(', '), panDays: s.keepPanDays, officer: officer ? `${officer.name}, ${officer.email}` : null, privacy },
         }}
-        head={<div className="page-head"><div className="wrap">{back}<h1>Order {tie(copy.name, 'title')}</h1><p className="sub">Step 1 of 3: your details.</p></div></div>}
+        head={<div className="page-head"><div className="wrap">{back}<h1 className={long(copy.name) || undefined}>Order {tie(copy.name, 'title')}</h1><p className="sub">Step 1 of 3: your details.</p></div></div>}
         piece={<ThePiece copy={copy} />}
         applies={price ? <div className="applies">
           {price.gold ? <p>Price for {dayInWords(price.gold.rateDate)}, at that day&rsquo;s gold rate.</p> : null}

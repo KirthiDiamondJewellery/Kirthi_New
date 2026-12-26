@@ -4,7 +4,7 @@ import { prerenderToNodeStream } from 'react-dom/static'
 
 /** A page as the server sends it. The marks that React puts between texts are left out. */
 export const draw = async (node: unknown) => (await read((await prerenderToNodeStream(node as never)).prelude as never)).replace(/<!--.*?-->/g, '')
-const plain = (s: string) => s.replace(/&nbsp;|\u00a0|\s+/g, ' ').replace(/&#x27;|&rsquo;/g, '’').replace(/&quot;/g, '"').replace(/&amp;/g, '&').trim()
+const plain = (s: string) => s.replace(/&nbsp;|\u00a0|\s+/g, ' ').replace(/&#x27;|&rsquo;/g, '’').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/ (?=[.,;:?”])/g, '').trim()
 /** What somebody reads of it, on one line. */
 export const words = (html: string) => plain(html.replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<[^>]+>/g, ' '))
 /** The texts of every element like this one, in their order: `each(html, 'h2')`, `each(html, 'a', 'class="btn')`. */

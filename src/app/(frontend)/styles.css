@@ -775,6 +775,7 @@ section.wrap.full > :is(.richtext, blockquote) { grid-column: 2; }
 /* The form, an order and a complaint are read like papers: one column on the light ground, and no text smaller than 16 px. The buttons that lead elsewhere are not there. */
 html:has(.buying) :is(.dock, .bar-actions) { display: none; }
 .buying .page-head { padding-bottom: 10px; }
+@media (max-width: 899px) { .buying h1.long { font-size: min(40px, 9.4vw); line-height: 1.06; } }
 .buying section.wrap { padding-block: 26px; }
 .buying section.wrap:last-child { padding-bottom: var(--space); }
 .buying :is(.note, .meta, .mono, .applies, .says) { font-size: 16px; }
@@ -782,9 +783,12 @@ html:has(.buying) :is(.dock, .bar-actions) { display: none; }
 .buying a:not(.btn, .back) { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
 .applies p + p { margin-top: 8px; }
 .trial { padding: 10px var(--margin); background: #e2bd7c; color: #1b262d; font-size: 16px; text-align: center; }
-.ordered { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 18px; align-items: start; }
-.ordered:not(:has(.media)) { grid-template-columns: minmax(0, 1fr); }
+/* The words stand beside the photograph as long as there is room for them, also in large letters. */
+.ordered { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+.ordered > .media { flex: 0 0 112px; }
+.ordered > :not(.media) { flex: 1 1 10.5em; min-width: 0; }
 .ordered .name { font: 400 23px/1.15 var(--serif); }
+.ordered .name.long { font-size: 20px; }
 .ordered p:not(.name, .meta) { margin-top: 4px; }
 .buying .pricing { margin-top: 20px; }
 .buying .actions { margin-top: 20px; }
@@ -794,6 +798,30 @@ html:has(.buying) :is(.dock, .bar-actions) { display: none; }
 #now:empty { display: none; }
 #now h2 { font: 600 17px/1.35 var(--sans); }
 #now li a { display: block; padding-block: 8px; }
+/* An order: what holds now, what can be done, and below it everything that belongs to it. */
+#now p { max-width: 38em; }
+#now p + p { margin-top: 10px; }
+.buying section.wrap > p { max-width: 38em; }
+.buying section.wrap > * + :is(p, .ordered, .pricing, .given, form) { margin-top: 14px; }
+.buying .page-head + section.wrap:not(:has(> .sec:first-child)) { padding-top: 0; }
+.buying .page-head + section.wrap > .ordered:first-child, .buying section.wrap > .actions + .ordered { margin-top: 26px; }
+.buying form:not(.order-form) { display: block; max-width: none; }
+.ordered p.price:not(.name) { margin-top: 10px; }
+.buying .price .note { white-space: nowrap; }
+/* Beside the one thing to do there are others, each with its own words. */
+.or { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--rule); max-width: 38em; }
+.or .note + form { margin-top: 12px; }
+.given { max-width: 640px; }
+.given > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14em), 1fr)); gap: 2px 18px; padding: 11px 0; border-top: 1px solid var(--rule); }
+.given dt { color: var(--mute); }
+.given dd { margin: 0; }
+.account { padding: 14px 0; border-block: 1px solid var(--line); font-weight: 500; white-space: pre-line; }
+.buying .questions { padding-block: 10px; }
+.buying .questions:not(:has(details)) { display: none; }
+.buying .questions details:last-child { border-bottom: 1px solid var(--rule); }
+.buying .questions details > form { padding: 4px 0 24px; }
+.buying .questions details > .order-form > :first-child { margin-top: 0; }
+.buying .questions details > p { padding-bottom: 14px; }
 
 .order-form { display: block; max-width: 520px; margin-top: 10px; }
 .order-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -801,7 +829,7 @@ html:has(.buying) :is(.dock, .bar-actions) { display: none; }
 .order-form :is(fieldset, .if-courier, .if-collect, .if-chosen, .alone) { margin-top: 30px; }
 .order-form :is(.field, .choice, .if-other, .if-card, .if-own, .goes-on) { margin-top: 18px; }
 .order-form legend + .field, .order-form legend ~ .if-courier, .order-form legend + p { margin-top: 4px; }
-.order-form .choice legend, .order-form > :not(.alone) .field > label:not(.tick), .born label { display: block; padding: 0 0 6px; border: 0; font: 500 16px/1.35 var(--sans); color: var(--ink); }
+.order-form .choice legend, :is(.order-form, .order-form :not(.alone)) > .field > label:not(.tick), .born label { display: block; padding: 0 0 6px; border: 0; font: 500 16px/1.35 var(--sans); color: var(--ink); }
 .hint, .order-form .wrong { display: block; margin: 0 0 8px; font-size: 16px; line-height: 1.4; }
 .order-form .wrong { font-weight: 500; }
 .hint { color: var(--mute); }
@@ -819,7 +847,8 @@ html:has(.buying) :is(.dock, .bar-actions) { display: none; }
 @supports selector(:has(a)) {
   .only { display: none; }
   .order-form:not(:has([value="courier"]:checked)) .if-courier, .order-form:not(:has([value="collect"]:checked)) .if-collect, .order-form:not(:has([value="other"]:checked)) .if-other,
-  .order-form:not(:has([value="collect"]:checked, [value="courier"]:checked)) .if-chosen, .order-form:not(:has([value="collect"]:checked, [value="other"]:checked)) .if-own, .order-form:not(:has([name="panOther"]:checked)) .if-card { display: none; }
+  .order-form:not(:has([value="collect"]:checked, [value="courier"]:checked)) .if-chosen, .order-form:not(:has([value="collect"]:checked, [value="other"]:checked)) .if-own, .order-form:not(:has([name="panOther"]:checked)) .if-card,
+  .order-form:not(:has([name="why"]:checked:not([value="mind"]))) .if-wrong { display: none; }
 }
 
 /* On paper: dark letters on white, all pictures of a piece, and nothing that only works on a screen. The bar stands once, at the head of the first sheet. */
@@ -830,6 +859,8 @@ html:has(.buying) :is(.dock, .bar-actions) { display: none; }
   /* The answers that are closed on the screen are printed too. */
   .questions ::details-content { content-visibility: visible; }
   .questions summary::after { content: none !important; }
+  /* An order on paper: what was bought, from whom and on which terms. What can only be pressed stays on the screen. */
+  .buying form, .buying .or, .buying .questions details:has(form) { display: none !important; }
   main { min-height: 0; }
   .gallery-track { flex-wrap: wrap; }
   .gallery-track > * { flex-basis: calc(50% - 6px); }

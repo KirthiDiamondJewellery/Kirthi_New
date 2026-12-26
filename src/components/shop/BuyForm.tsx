@@ -5,6 +5,7 @@ import type { FormState } from '@/lib/orders/contract'
 import { money } from '@/lib/orders/words'
 import { STATES } from '@/lib/states'
 import { tie } from '@/lib/text'
+import { boxOf, fields } from './fields'
 import { PriceParts } from './PriceParts'
 
 type Action = (before: FormState, form: FormData) => Promise<FormState>
@@ -22,8 +23,6 @@ type Props = { action: Action; first: FormState; made: boolean; asksPan: boolean
 /** Somebody has pressed the button and the form did not arrive: the network, or a site that was renewed in the meantime. */
 const NOT_SENT = 'We could not accept the form. Please try once more, or call us.'
 const typed = (form: FormData) => Object.fromEntries([...form].filter((x): x is [string, string] => typeof x[1] === 'string'))
-/** The date of birth has three boxes and one sentence. */
-const boxOf = (name: string) => (name.startsWith('born') ? 'born' : name)
 
 /**
  * The form of a piece (13.4, 13.5), and whatever above it changes with an answer. It imports nothing of src/lib/orders but
@@ -60,24 +59,7 @@ export function BuyForm({ action, first, made, asksPan, boutiques, said, head, p
   const both = ways.includes('courier') && ways.includes('collect'), sends = ways.includes('courier')
   /** A part that is needed only after a certain choice. CSS shows it then (styles.css). A browser that cannot do that shows every part, and this line. */
   const only = (when: string, words: string) => (both ? { className: `if-${when}`, note: <p className="only">{words}</p> } : { className: undefined, note: null })
-  const blame = Object.fromEntries(wrong)
-  /** What belongs to a field: the hint, and what is wrong with it, both read out together with it. */
-  const about = (name: string, hint?: unknown) => [hint ? `f-${name}-hint` : '', blame[name] ? `f-${name}-error` : ''].filter(Boolean).join(' ') || undefined
-  const bad = (name: string) => (blame[name] ? true : undefined)
-  const aid = (name: string, hint?: ReactNode, when = '') => <>{hint ? <span id={`f-${name}-hint`} className={`hint ${when}`.trim()}>{hint}</span> : null}{blame[name] ? <span id={`f-${name}-error`} className="wrong">{blame[name]}</span> : null}</>
-  const field = (name: string, label: string, hint?: ReactNode, { lines, ...rest }: { lines?: number } & React.InputHTMLAttributes<HTMLInputElement> = {}) => {
-    const box = { id: `f-${name}`, name, defaultValue: values[name] ?? '', 'aria-describedby': about(name, hint), 'aria-invalid': bad(name) }
-    return <div className="field"><label htmlFor={`f-${name}`}>{label}</label>{aid(name, hint)}{lines ? <textarea {...box} rows={lines} autoComplete={rest.autoComplete} /> : <input {...box} {...rest} />}</div>
-  }
-  const choice = (name: string, legend: string, options: [value: string, label: string, note?: string][], begins?: string, main?: boolean) => (
-    <fieldset className={main ? undefined : 'choice'} role="radiogroup" aria-describedby={about(name)} aria-invalid={bad(name)}>
-      <legend>{legend}</legend>{aid(name)}
-      {options.map(([value, label, note], i) => <label key={value} className="tick"><input type="radio" id={i ? undefined : `f-${name}`} name={name} value={value} defaultChecked={(values[name] ?? begins) === value} /><span>{tie(label)}{note ? <small>{note}</small> : null}</span></label>)}
-    </fieldset>
-  )
-  const tick = (name: string, label: string) => (
-    <div className="field">{aid(name)}<label className="tick"><input type="checkbox" id={`f-${name}`} name={name} defaultChecked={values[name] === 'on'} aria-describedby={about(name)} aria-invalid={bad(name)} /><span>{label}</span></label></div>
-  )
+  const { about, bad, aid, field, choice, tick, pan } = fields(values, Object.fromEntries(wrong))
   const collected = only('collect', 'Only if you collect it.'), brought = only('courier', 'Only if a courier brings it.'), other = only('other', 'Only if somebody else receives it.'), own = only('own', 'Only if somebody else receives it, or if you collect it.')
   const { notice } = said
 
@@ -115,7 +97,7 @@ export function BuyForm({ action, first, made, asksPan, boutiques, said, head, p
             {field('reach', 'When can we reach you? (optional)', sends ? 'India time. We call or write before the piece leaves.' : 'India time.')}
           </fieldset>
 
-          {both ? choice('delivery', 'How you receive it', [['courier', 'By insured courier, to an address in India'], ['collect', 'I collect it at a boutique']], undefined, true)
+          {both ? choice('delivery', 'How you receive it', [['courier', 'By insured courier, to an address in India'], ['collect', 'I collect it at a boutique']], { main: true })
             : <fieldset><legend>How you receive it</legend><p>You collect this piece at a boutique.{said.tooDear ? ' At this value we do not send a piece by courier.' : ''}</p><input type="hidden" name="delivery" value="collect" /></fieldset>}
           <div className={collected.className}>
             {collected.note}
@@ -125,7 +107,7 @@ export function BuyForm({ action, first, made, asksPan, boutiques, said, head, p
           {both ? (
             <div className="if-courier">
               {brought.note}
-              {choice('who', 'Who receives it', [['self', 'I receive it myself'], ['other', 'Somebody else receives it', 'The bill goes into a closed envelope with your name on it.']], 'self')}
+              {choice('who', 'Who receives it', [['self', 'I receive it myself'], ['other', 'Somebody else receives it', 'The bill goes into a closed envelope with your name on it.']], { begins: 'self' })}
               <div className="if-other">
                 {other.note}
                 {field('recipientName', 'Name of the person who receives it', null, { autoComplete: 'section-to name' })}
@@ -165,18 +147,7 @@ export function BuyForm({ action, first, made, asksPan, boutiques, said, head, p
               <legend>PAN</legend>
               <p>{tie(said.pan)}</p>
               {said.stored ? <p>PAN ending {said.stored} is stored. Leave these fields empty to keep it.</p> : null}
-              {field('pan', 'PAN', null, { autoComplete: 'off', autoCapitalize: 'characters', spellCheck: false, className: 'narrow' })}
-              {tick('panOther', 'My name on the card is written differently.')}
-              <div className="if-card"><p className="only">Only if it is written differently.</p>{field('panName', 'Name as it stands on the card', null, { autoComplete: 'off' })}</div>
-              <fieldset className="choice" aria-describedby={about('born', true)}>
-                <legend>Date of birth</legend>
-                {aid('born', <>We need it once, to check the PAN on the tax department&rsquo;s page, and delete it then.</>)}
-                <div className="born">
-                  {([['bornDay', 'Day', 'bday-day'], ['bornMonth', 'Month', 'bday-month'], ['bornYear', 'Year', 'bday-year']] as const).map(([name, label, fills], i) => (
-                    <div key={name}><label htmlFor={i ? `f-${name}` : 'f-born'}>{label}</label><input id={i ? `f-${name}` : 'f-born'} name={name} inputMode="numeric" autoComplete={fills} defaultValue={values[name] ?? ''} aria-invalid={bad('born')} /></div>
-                  ))}
-                </div>
-              </fieldset>
+              {pan()}
             </fieldset>
           ) : null}
 
