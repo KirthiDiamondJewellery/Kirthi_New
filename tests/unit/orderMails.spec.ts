@@ -122,6 +122,8 @@ const MAILS: Record<MailKind, Case[]> = {
     ['by the buyer', ended(), { byWhom: 'buyer' }],
     ['by the house', ended(ANU), { byWhom: 'Anu', text: 'a stone has a crack we had not seen' }],
     ['paid by transfer', ended({ byTransfer: true, paymentId: 'bank:UTIB0001' }), { byWhom: 'buyer' }],
+    ['by the house, while his bank questions the payment', ended({ ...ANU, dispute: 'open' }), { byWhom: 'Anu', text: 'your bank questions the payment' }],
+    ['by the house, after his bank has taken the money', ended({ ...ANU, dispute: 'lost', refundSeen: READY.amount, refunded: READY.amount }), { byWhom: 'Anu', text: 'your bank has taken the payment back' }],
   ],
   'stands-again': [
     ['by telephone', order({ state: 'paid' }), { ids: { how: 'phone' } }],
@@ -140,6 +142,7 @@ const MAILS: Record<MailKind, Case[]> = {
     ['a change of mind', order({ state: 'returned', refundDue: READY.amount, refundBy: days(3), returnWhy: 'mind' })],
     ['less than the whole, by transfer', order({ state: 'returned', refundDue: 24000000, refundBy: days(3), returnWhy: 'fault', byTransfer: true })],
     ['it did not arrive', order({ state: 'returned', refundDue: READY.amount, refundBy: days(3), returnWhy: 'lost' })],
+    ['after his bank has taken the money', order({ state: 'returned', refundDue: READY.amount, returnWhy: 'mind', dispute: 'lost', refundSeen: READY.amount, refunded: READY.amount })],
   ],
   refunded: [
     ['by Razorpay', ended({ refundSeen: READY.amount, refunded: READY.amount, refundedAt: NOW.toISOString() }), { ids: { amount: READY.amount! } }],

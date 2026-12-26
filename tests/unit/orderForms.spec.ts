@@ -33,11 +33,11 @@ const FORMS: [string, Partial<Order>, string[]][] = [
   ['correct', { state: 'paid' }, [`${DETAILS}, (wishes), how, (called)`]], ['correct', { state: 'paid', madeToOrder: true }, [`${DETAILS}, wishes, how, (called)`]],
   ['return-wanted', { state: 'delivered' }, ['why, wish, (text), day, how']], ['repair-in', { state: 'delivered' }, ['']],
   ['take-back', { state: 'delivered' }, ['why, (note), (here)']], ['take-back', { state: 'delivered', deliveredAt: days(-9) }, ['why, (agree), (note), (here)']],
-  ['take-back', { state: 'sent' }, ['why, (note), (here)', '(note)']],
+  ['take-back', { state: 'sent' }, ['why, (note), (here)', '(note)']], ['take-back', { state: 'sent', delivery: 'collect', collectAt: 1 }, ['why, (note), (here)']],
   ['end-paid', { state: 'paid' }, ['reason, how']], ['here', { state: 'cancelled' }, ['']], ['stands-again', { state: 'cancelled' }, ['how']], ['part-ok', { state: 'paid', refundSeen: 100 }, ['']],
   ['refunded-otherwise', { state: 'cancelled' }, ['bankRef']], ['paper', { state: 'cancelled' }, ['refundPaper']],
   ['back-on-sale', { state: 'cancelled' }, ['']], ['back-on-sale', { state: 'returned', returnWhy: 'lost' }, ['found']],
-  ['resend', {}, ['']], ['note', {}, ['text, (toBuyer)']], ['note', { state: 'sold', buyerEmail: null }, ['text']],
+  ['resend', {}, ['']], ['note', {}, ['text, (toBuyer)']], ['note', { state: 'sold', buyerEmail: null }, ['text']], ['note', { state: 'held' }, ['text']],
 ]
 const all = [...FORMS.flatMap(([step, x]) => asks(step, x)), ...PIECE_STEPS.flatMap((step) => askPiece(step, { holder: order({ state: 'held' }), site, needsPan: true, staff: true }))]
 
@@ -66,8 +66,15 @@ describe('the forms of staff', () => {
     expect(says('paid-by-transfer', { byTransfer: true })).toMatch(/^Look into the account yourself\./)
     expect(says('end-paid', { state: 'paid' })).toMatch(/^Do not cancel because gold has become dearer\. .* the full amount back\.$/)
     // While a bank questions the payment it could go back twice, and afterwards it has gone back.
+    const lost = { dispute: 'lost', refundSeen: 24610000 } as const, through = '₹2,46,100 has gone back to him through the dispute already.'
     expect(says('end-paid', { state: 'paid', dispute: 'open' })).toMatch(/^The buyer’s bank questions this payment\. .* may pay twice\. /)
-    expect(says('end-paid', { state: 'paid', dispute: 'lost' })).toMatch(/nothing more is refunded\.$/)
+    expect(says('end-paid', { state: 'paid', ...lost })).toBe(`Call the buyer first. Then he gets an e-mail. ${through}`)
+    expect(says('end-paid', { state: 'paid', dispute: 'lost' })).toMatch(/ The money has gone back to him through the dispute already\.$/)
+    expect(says('take-back', { state: 'delivered', dispute: 'open' })).toBe('The buyer then gets an e-mail. His bank questions this payment, so refund nothing before it has decided.')
+    expect(says('take-back', { state: 'delivered', ...lost })).toBe(`The buyer then gets an e-mail. ${through}`)
+    // What was only a part, and what a dispute has taken, are two different things.
+    expect(asks('part-ok', { state: 'delivered', refundSeen: 100000 }).map((a) => a.button)).toEqual(['It was only a part'])
+    expect(asks('part-ok', { state: 'delivered', ...lost }).map((a) => a.button)).toEqual(['This is settled'])
     expect(says('here', { state: 'cancelled', refundDue: 24610000 })).toMatch(/a refund cannot be taken back/)
     expect(says('take-back', { state: 'delivered' })).toBe('The buyer then gets ₹2,46,100 back, and an e-mail about it.')
     // Whoever gets an e-mail by a step is named beside its button.
@@ -80,6 +87,15 @@ describe('the forms of staff', () => {
     // Whoever takes over an order is not introduced to the buyer again, and does not read that he is.
     const take = { kind: 'step', what: 'take' } as OrderEvent
     expect([[take], [take, take]].map((events) => saidOf('take', now({ state: 'paid' }, events), site))).toEqual(['You look after this order. The buyer gets an e-mail with your name.', 'You look after this order from now on.'])
+  })
+  it('offer as a reason only what can have happened', () => {
+    const why = (x: Partial<Order>) => { const b = asks('take-back', x)[0].boxes.find((b) => b.name === 'why')!; return 'options' in b ? b.options.map(([v]) => v) : [] }
+    // What somebody has collected has arrived, and a parcel that got lost has a button of its own.
+    expect([why({ state: 'delivered' }), why({ state: 'delivered', delivery: 'collect', collectAt: 1 }), why({ state: 'sent' }), why({ state: 'delivered', madeToOrder: true })]).toEqual([['mind', 'fault', 'different', 'late', 'lost'], ['mind', 'fault', 'different', 'late'], ['mind', 'fault', 'different', 'late'], ['fault', 'different', 'late', 'lost']])
+  })
+  it('call whoever has a piece held a client', () => {
+    expect(asks('resend', { state: 'held', buyerEmail: 'client@test.invalid' })[0].says).toEqual(['The client gets the e-mail with the link once more, at client@test.invalid.'])
+    expect(asks('resend', { state: 'paid', buyerEmail: 'buyer@test.invalid' })[0].says).toEqual(['The buyer gets the e-mail with the link to the order once more, at buyer@test.invalid.'])
   })
   it('close only the lines that a person may close', () => {
     const codes = STEPS.length ? (['dispute', 'wrong-amount', 'not-taken', 'refund-late', 'parcel-missing', 'bank-waiting', ...DONE_BY_HAND] as AlarmCode[]) : []

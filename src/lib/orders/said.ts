@@ -9,7 +9,12 @@ const of = (say: (o: Order, x: X) => string): Line => ({ of: say })
 const at = (iso?: string | null) => (iso ? new Date(iso) : null)
 const state = (who: 'buyer' | 'staff') => of((o) => `${LABEL[o.state](o)[who]}.`)
 const payBy = (o: Order) => { const by = at(o.payBy) ?? at(o.holdUntil); return by ? (o.byTransfer ? `the end of ${weekday(by)}` : hour(by)) : 'the end of the time' }
-const refundNow = (o: Order) => `Now ${o.byTransfer ? `pay ${money(o.refundDue ?? 0)} to the account the money came from` : `refund ${money(o.refundDue ?? 0)} in Razorpay`}.`
+/** What a bank has taken, or may still take, is never refunded as well, and what has gone back already goes back once. */
+const refundNow = (o: Order) => {
+  const left = (o.refundDue ?? 0) - (o.refundSeen ?? 0)
+  if (o.dispute === 'open') return 'Refund nothing before the bank has decided, unless Razorpay itself asks for it.'
+  return left <= 0 || (o.dispute === 'lost' && !o.refundSeen) ? 'Nothing more has to be refunded.' : `Now ${o.byTransfer ? `pay ${money(left)} to the account the money came from` : `refund ${money(left)} in Razorpay`}.`
+}
 const gone = (o: Order) => (o.dispute === 'open' ? 'The buyer’s bank questions this payment.' : o.dispute === 'lost' ? 'The payment was lost in a dispute.' : `${money((o.refundSeen ?? 0) - (o.refundOk ?? 0))} has gone back to this buyer.`)
 
 const NOTED = 'Noted.', MAIL = 'The buyer gets an e-mail.', NOTED_MAIL = `${NOTED} ${MAIL}`
@@ -50,7 +55,7 @@ const SAID: Record<SaidCode, { buyer?: Line; staff?: Line }> = {
   'end-paid': { staff: of((o) => `The buyer gets an e-mail. ${pieceIsBack(o) ? refundNow(o) : 'Now see where the piece is.'}`) },
   here: { staff: of(refundNow) }, 'take-back': { staff: of(refundNow) },
   'stands-again': { staff: 'The order stands again. The buyer gets an e-mail.' },
-  'part-ok': { staff: 'Noted. The order goes on.' },
+  'part-ok': { staff: of((o) => (o.dispute === 'lost' ? NOTED : 'Noted. The order goes on.')) },
   'repair-in': { staff: NOTED_MAIL }, 'refunded-otherwise': { staff: NOTED_MAIL }, paper: { staff: NOTED },
   'back-on-sale': { staff: 'The piece can be bought again.' },
   resend: { staff: 'The e-mail goes out again.' }, note: { staff: NOTED }, done: { staff: 'The line is gone.' },
@@ -64,7 +69,7 @@ const SAID: Record<SaidCode, { buyer?: Line; staff?: Line }> = {
   missing: both((x) => (x.fields ? `Please fill in: ${x.fields}.` : 'Something is missing. Please look at the fields again.')),
   'pan-wrong': both('Please check the PAN: five letters, four digits and one letter. And the date of birth.'),
   'under-way': both('The bank has not answered yet. The order cannot be ended while a payment is under way. Please look again in ten minutes.'),
-  'money-gone': { staff: of((o) => `Do not send the piece. ${gone(o)}`) },
+  'money-gone': { staff: of((o) => `Do not ${o.delivery === 'collect' ? 'hand over' : 'send'} the piece. ${gone(o)}`) },
   'no-answer': { buyer: 'Razorpay does not answer at the moment, so nothing was changed. Please try again in a few minutes, or call us.', staff: 'Razorpay does not answer, so nothing was changed. Please try again in a few minutes.' },
   'too-early': { staff: of((o) => (o.madeToOrder && o.state === 'paid' ? `Work can begin from ${clock(new Date(Math.max(Date.parse(o.paidAt ?? ''), Date.parse(o.knownAt ?? o.paidAt ?? '')) + LIMITS.beforeWork))}.` : 'Not on the day of payment. From tomorrow.')) },
   'answer-first': { staff: 'Answer the buyer first: the line at the top says what it is about. Then press Done there.' },

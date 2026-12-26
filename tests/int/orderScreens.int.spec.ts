@@ -258,7 +258,7 @@ describe('what stands on the screens', () => {
     fresh = await order('Quiet ring', { state: 'paid', handler: users.editor.id, buyerName: 'Anitha Secret', madeToOrder: false, paidAt: ago(60 * 24 * 2), knownAt: ago(60 * 24 * 2) })
     late = (await order('Late ring', { state: 'paid', handler: users.editor.id, buyerName: 'Anitha Secret', paidAt: ago(60 * 24 * 30), knownAt: ago(60 * 24 * 30), promisedFirst: ago(60 * 24 * 10), promisedBy: ago(60 * 24 * 10) })).id
     over = await order('Waiting anklet', { state: 'held', holdUntil: ago(30), buyerName: 'Rahul Secret' }, [{ kind: 'step', what: 'hold', by: users.editor.id, byWhom: 'Meera' }])
-    held = await order('Star pendant', { state: 'held', holdUntil: new Date(Date.now() + 40 * 3600_000).toISOString(), buyerName: 'Rahul Secret' }, [{ kind: 'step', what: 'hold', by: users.contributor.id, byWhom: 'Ravi' }])
+    held = await order('Star pendant', { state: 'held', placedAt: null, holdUntil: new Date(Date.now() + 40 * 3600_000).toISOString(), buyerName: 'Rahul Secret' }, [{ kind: 'step', what: 'hold', by: users.contributor.id, byWhom: 'Ravi' }])
     const told = { name: 'Anitha Secret', phone: '+91 98000 10001', text: 'The clasp does not close.', via: 'phone', state: 'new' }
     await make('complaints', { ...told, receivedAt: ago(60 * 24 * 10), copySentAt: ago(60 * 24 * 9), copySentBy: 'whatsapp', state: 'in-hand' })
     await make('complaints', told)
@@ -331,6 +331,17 @@ describe('what stands on the screens', () => {
     expect(await says(two)).toEqual([expect.not.stringContaining('more orders'), true, false])
     await now(two.id, { state: 'cancelled', closedAt: ago(10) })
     expect([await says(one), await says(two)]).toEqual([[expect.not.stringContaining('more orders'), false, true], [expect.not.stringContaining('more orders'), false, false]])
+  })
+  it('money that has gone back asks for what still makes sense where the piece is', async () => {
+    const lost = { dispute: 'lost', refundSeen: 24610000, refunded: 24610000 } as const, part = { refundSeen: 100000, refunded: 100000 } as const, away = { state: 'delivered', deliveredAt: ago(9 * 24 * 60), proofAt: ago(9 * 24 * 60) } as const, here = { ...away, repairSince: ago(60) }
+    const now = async (x: Partial<Order>) => { const { id } = await order('Disputed ring', { state: 'paid', handler: users.editor.id, ...x }, [{ kind: 'alarm', what: 'money-back', ids: { amount: x.refundSeen! } }]), html = await view(id, 'editor'), top = html.slice(html.indexOf('<section class="ko-now"'), html.indexOf('</section>')); return [buttons(top), buttons(html).filter((b) => /^(It was only a part|This is settled)$/.test(b)).length] }
+    // An order whose payment was lost cannot go on, so nothing says that it could, as long as the piece is in the house.
+    expect([await now(lost), await now({ ...lost, state: 'sent', sentAt: ago(60), delivery: 'collect', addressLine: null }), await now({ ...lost, ...here })]).toEqual([[['Cancel this order'], 0], [['Cancel this order'], 0], [['Take the piece back'], 0]])
+    expect([await now({ ...lost, ...away }), await now({ ...part, ...away }), await now(part), await now({ ...part, ...here })]).toEqual([[['This is settled', 'Take the piece back'], 1], [['It was only a part', 'Take the piece back'], 1], [['Cancel this order', 'It was only a part'], 1], [['Take the piece back', 'It was only a part'], 1]])
+  })
+  it('a hold speaks of the client, and of the hold', async () => {
+    const html = await view(held.id, 'editor')
+    expect([buttons(html).filter((b) => b.startsWith('Copy the link')), lines(html).filter((l) => /the buyer/i.test(l))]).toEqual([['Copy the link for the client'], []])
   })
   it('the screen of an order does not repeat what an address claims', async () => {
     const top = async (said: string) => lines(await view(fresh.id, 'editor', { said }))[0], { number } = (await row(fresh.id)).order
