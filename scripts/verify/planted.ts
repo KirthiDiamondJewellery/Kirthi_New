@@ -122,10 +122,12 @@ const faults = (site: string, secret: string): [string, Fault[]][] => [
     { what: 'a pass that opens a list', at: '/api/enquiries', says: /\/api\/enquiries answers whoever has only the password with 200/, change: answer(200) },
     { what: 'a page with the key that a browser may keep', at: '/admin/second-step', says: /The page that shows the key may be kept: public/, change: (a) => { shown = lettersIn(a.body.toString('utf8')) ?? shown; a.headers['cache-control'] = 'public, max-age=600' } },
     { what: 'a page for the code that a stranger is shown', at: '/admin/second-step', says: /A stranger is shown the page for the code/, change: add('<p>An owner can take the second step off your account.</p>') },
+    { what: 'a pass that counts again once nothing is set up any more', at: '/admin/second-step', says: /a pass that was used opens the set-up once more/, change: add(`<a href="otpauth://totp/planted?secret=${'A'.repeat(32)}">Planted</a>`) },
     { what: 'a set-up that a stranger can finish', at: '/api/users/second-step/set-up', says: /A stranger can set up a second step/, change: (a) => { if (a.status === 403) a.status = 200 } },
     { what: 'a code that counts twice', at: '/api/users/second-step', says: /A code that was used counts a second time/, change: (a) => { if (a.status === 401) a.status = 200 } },
     { what: 'a key that the site goes on telling', at: '/api/users', says: /\/api\/users gives away the key of a phone/, change: (a) => { a.body = Buffer.concat([a.body, Buffer.from(` ${shown}`)]) } },
-    { what: 'a record of changes that forgets who opened a request', at: /^\/api\/audit-log\?where/, says: /leaves 0 lines in the record/, change: (a) => { if (a.body.includes('"opened"')) swap(/"opened"/g, '"updated"')(a) } },
+    { what: 'a record of changes that forgets who opened a request', at: /^\/api\/audit-log\?where.*document/, says: /leaves 0 lines in the record/, change: (a) => { if (a.body.includes('"opened"')) swap(/"opened"/g, '"updated"')(a) } },
+    { what: 'a record of changes that forgets who read the list of requests', at: /^\/api\/audit-log\?where.*list%20opened/, says: /Whoever reads the list of requests, with its names and numbers, leaves no line/, change: (a) => { a.body = Buffer.from('{"docs":[]}') } },
     { what: 'a record of changes that forgets who signed in', at: '/api/audit-log?limit=100', says: /does not say “signed in: a phone with Android”/, change: swap(/"signed in"/g, '"updated"') },
   ]],
   ['bundle', [

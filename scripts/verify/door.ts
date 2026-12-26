@@ -46,12 +46,14 @@ async function fromOutside(base: string, admin: Admin, { fail, note }: Told, { e
   if (on.status !== 200) throw new Error(`The second step cannot be switched on: ${on.status} ${on.text.slice(0, 300)}`)
   if (!user((await owner.ask('/api/users/me')).text)) fail('Whoever is signed in when the second step is switched on is thrown out')
 
-  // Whoever opens a request leaves one line in the record of changes, however often. The list of requests leaves none.
+  // Whoever opens a request leaves one line in the record of changes, however often. Whoever reads the list leaves one about the list.
   const [[{ id: request }]] = await onDatabase(env, `INSERT INTO enquiries (name, phone) VALUES ('${ASKED_BY}', '+91 90000 00009') RETURNING id`)
-  const opened = async () => (JSON.parse((await owner.ask(`/api/audit-log?where[area][equals]=enquiries&where[document][equals]=${request}`)).text) as { docs: { action: string; userEmail: string; about: string }[] }).docs.filter((l) => l.action === 'opened')
+  const linesOf = async (where: string) => (JSON.parse((await owner.ask(`/api/audit-log?where[area][equals]=enquiries&${where}`)).text) as { docs: { action: string; userEmail: string; about: string }[] }).docs
+  const opened = async () => (await linesOf(`where[document][equals]=${request}`)).filter((l) => l.action === 'opened')
   if (!(await owner.ask('/api/enquiries?limit=100')).text.includes(ASKED_BY)) throw new Error('The list of requests does not show the one that was put into it')
   await sleep(1000)
   const early = (await opened()).length
+  if (!(await linesOf('where[action][equals]=list%20opened')).some((l) => l.userEmail === admin.email)) fail('Whoever reads the list of requests, with its names and numbers, leaves no line in the record')
   for (let i = 0; i < 3; i++) if ((await owner.ask(`/api/enquiries/${request}`)).status !== 200) fail('A request cannot be opened')
   // It is written after the answer has gone, so nobody waits for it.
   for (let i = 0; i < 12 && !(await opened()).length; i++) await sleep(250)
@@ -76,7 +78,7 @@ async function fromOutside(base: string, admin: Admin, { fail, note }: Told, { e
   const stranger = visitor(base), phone = app(letters)
   const seen = (await stranger.ask('/admin/second-step')).text
   if (lettersIn(seen) || seen.includes(ASKS)) fail('A stranger is shown the page for the code')
-  const code = await phone.next()
+  const code = await phone.next(), pass = fresh.jar.get(HALF.keys)!
   if ((await stranger.ask('/api/users/second-step/set-up', { code })).status !== 403) fail('A stranger can set up a second step')
   if ((await fresh.ask('/api/users/second-step/set-up', { code: wrongCode(phone.key) })).status !== 401) fail('A second step is set up with a code that proves nothing')
   const done = await fresh.ask('/api/users/second-step/set-up', { code }), spares = (JSON.parse(done.text) as { spares?: string[] }).spares ?? []
@@ -105,17 +107,24 @@ async function fromOutside(base: string, admin: Admin, { fail, note }: Told, { e
   for (const want of ['signed in: a phone with Android', 'wrong code refused: a phone with Android', 'second step set up: a phone with Android']) if (!lines.includes(want)) fail(`The record of changes does not say “${want}”`)
   if (told.some(([, text]) => text.includes('Pixel 10'))) fail('The record keeps the whole line that a browser sends about itself')
 
+  // Once nothing is set up any more, whoever has copied the pass of a sign-in that is over could set up a phone of their own with it.
+  const onceMore = async (when: string) => { const copied = visitor(base); copied.jar.set(HALF.keys, pass); if (lettersIn((await copied.ask('/admin/second-step')).text)) fail(`${when} a pass that was used opens the set-up once more`) }
   if (log) {
     // The phone is lost, and there is no other owner.
     const made = await runBeside('pnpm', ['-s', 'owner:link', admin.email, 'lost-phone'], env), token = made.out.match(/\/admin\/reset\/([0-9a-f]{40})/)?.[1], anew = visitor(base)
     if (!token) throw new Error('The command for a lost phone makes no link: ' + tail(made.out))
+    await onceMore('After “pnpm owner:link … lost-phone”')
     if (user((await owner.ask('/api/users/me')).text)) fail('After “pnpm owner:link … lost-phone” whoever finds the phone is still signed in on it')
     const reset = await anew.ask('/api/users/reset-password', { token, password: admin.password }), other = lettersIn((await anew.ask('/admin/second-step')).text)
     if (reset.status !== HALF.status || [...anew.jar.keys()].join() !== HALF.keys) fail(`A link for a new password goes past the second step: ${reset.status} ${reset.text.slice(0, 200)}`)
     if (!other || other === letters) throw new Error('After “pnpm owner:link … lost-phone” no other phone can be set up')
     if ((await anew.ask('/api/users/second-step/set-up', { code: await app(other).next() })).status !== 200) fail('After “pnpm owner:link … lost-phone” the new phone is not taken')
     if ((await ask('nobody', anew)).status !== 200) fail('The second step cannot be switched off again')
-  } else await ask('nobody', inside.who)
+  } else {
+    for (const who of ['nobody', 'everybody'] as const) await ask(who, inside.who)
+    await onceMore('Switched off and on again,')
+    await ask('nobody', inside.who)
+  }
   const [left] = await onDatabase(env, 'SELECT account FROM second_steps'), after = await visitor(base).ask('/api/users/login', admin)
   if (left.length) fail('Nobody is asked any more, and what was set up is still kept')
   if (after.status !== 200 || !user(after.text)) fail(`After it was switched off again a sign-in is answered with ${after.status}`)
@@ -125,6 +134,9 @@ async function fromOutside(base: string, admin: Admin, { fail, note }: Told, { e
 /** The same through the screens, at the width of a phone. */
 async function onAPhone(base: string, admin: Admin, { fail, note }: Told, shots: string) {
   const browser = await openChromium(), ctx = await browser.newContext({ viewport: { width: 390, height: 844 } }), page = await ctx.newPage()
+  // An older browser, or one inside another app, copies nothing.
+  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'clipboard', { value: undefined }))
+  const at = (what: string) => page.waitForFunction((it) => document.activeElement?.matches(it), what, { timeout: 5000 }).then(() => true, () => false)
   const looked = async (what: string, on: Page = page) => {
     await on.waitForLoadState('networkidle')
     const { cut, faded } = await reading(on)
@@ -152,10 +164,13 @@ async function onAPhone(base: string, admin: Admin, { fail, note }: Told, shots:
   await page.fill('#kd-code', '12 34')
   await page.keyboard.press('Enter')
   await page.locator('#kd-problem', { hasText: 'This is no code' }).waitFor({ timeout: 8000 }).catch(() => fail('A slip while it is set up is not named'))
-  await page.fill('#kd-code', await phone.next())
+  // As a program does it that fills in codes and does not tell the page.
+  await page.locator('#kd-code').evaluate((box, code) => { (box as HTMLInputElement).value = code }, await phone.next())
   await page.getByRole('button', { name: 'Finish' }).click()
-  await page.locator('.kd-spares li').nth(9).waitFor({ timeout: 10_000 })
+  await page.locator('.kd-spares li').nth(9).waitFor({ timeout: 10_000 }).catch(async () => { throw new Error('A code that stands in the box is not taken: ' + (await page.locator('#kd-problem').innerText().catch(() => ''))) })
   await looked('The spare codes')
+  await page.getByRole('button', { name: 'Copy' }).click()
+  await page.locator('.kd-spares [role=status]', { hasText: 'does not copy' }).waitFor({ timeout: 5000 }).catch(() => fail('Where nothing can be copied the button “Copy” does nothing and says nothing'))
   await page.getByRole('button', { name: /To the admin/ }).click()
   await page.waitForURL(/\/admin\/collections\/enquiries/, { timeout: 20_000 }).catch(() => fail(`After the set-up the person is not led to the page they had asked for, but to ${page.url()}`))
   await ctx.clearCookies()
@@ -170,6 +185,16 @@ async function onAPhone(base: string, admin: Admin, { fail, note }: Told, shots:
   await page.getByText('Second step at sign-in').waitFor({ timeout: 20_000 }).catch(() => fail('The page of an account says nothing about its second step'))
   await page.locator('.kd-consent').scrollIntoViewIfNeeded().catch(() => {})
   await page.screenshot({ path: `${shots}/second-step-account.png` })
+  // With the keys alone. What comes in place of a button is where one goes on, and what a screen reader reads out.
+  await page.waitForLoadState('networkidle')
+  await page.getByRole('button', { name: 'Ten new spare codes' }).press('Enter')
+  if (!(await at('#kd-code'))) fail('On the page of an account the box for the code opens behind the back of whoever uses the keys')
+  await page.fill('#kd-code', await phone.next())
+  await page.keyboard.press('Enter')
+  await page.locator('.kd-spares li').nth(9).waitFor({ timeout: 10_000 }).catch(() => fail('No new spare codes are made on the page of an account'))
+  if (!(await at('.kd-spares h2'))) fail('New spare codes appear on the page of an account, and a screen reader says nothing')
+  const sheets = (await page.pdf({ format: 'Letter' })).toString('latin1').match(/\/Type\s*\/Page\b(?!s)/g)?.length
+  if (sheets !== 1) fail(`Printed from the page of an account the spare codes take ${sheets} sheets`)
   await ask('nobody')
   await browser.close()
   note('Through the screens of a phone: the picture and the text for the app, a slip, the ten spare codes, the code at the next sign-in, and the page of the account.')
