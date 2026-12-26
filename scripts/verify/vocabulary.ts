@@ -138,13 +138,16 @@ export function sameEverywhere(pages: { path: string; html: string; jsonld: unkn
     }
   }
   const numbers = [...known.values()].map((k) => k.number)
-  for (const { path, jsonld } of pages) for (const block of jsonld as Thing[]) {
+  for (const { path, html, jsonld } of pages) for (const block of jsonld as Thing[]) {
     for (const point of [(block.contactPoint as Thing[] | undefined) ?? []].flat()) if (numbers.length && !numbers.includes(String(point.telephone))) wrong.add(`${path}: ${String(block['@type'])} names the number ${String(point.telephone)}, which stands on no page`)
     if (block['@type'] !== 'JewelryStore' || !known.size) continue
     const shown = known.get(bare(String(block.name))), address = (block.address ?? {}) as Thing
     if (!shown) { wrong.add(`${path}: the data speak of “${String(block.name)}”, a name that no page shows`); continue }
     if (shown.number !== block.telephone) wrong.add(`${path}: in the data the number of ${bare(String(block.name))} is ${String(block.telephone)}, and at ${shown.path} it is ${shown.number || 'missing'}`)
-    for (const part of ['streetAddress', 'addressLocality', 'postalCode']) if (address[part] && !shown.address.includes(bare(String(address[part])))) wrong.add(`${path}: in the data ${part} of ${bare(String(block.name))} is “${String(address[part])}”, and at ${shown.path} the address is “${shown.address}”`)
+    const beneathItsName = bare(html.match(/<address class="sub"[^>]*>(.*?)<\/address>/s)?.[1] ?? '')
+    for (const part of ['streetAddress', 'addressLocality', 'postalCode']) for (const [where, whole] of [[shown.path, shown.address], ...(beneathItsName ? [[`the head of ${path}`, beneathItsName]] : [])]) {
+      if (address[part] && !whole.includes(bare(String(address[part])))) wrong.add(`${path}: in the data ${part} of ${bare(String(block.name))} is “${String(address[part])}”, and at ${where} the address is “${whole}”`)
+    }
   }
   return { wrong: [...wrong], places: known.size }
 }

@@ -4,6 +4,7 @@ import { prerenderToNodeStream } from 'react-dom/static'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import config from '@/payload.config'
 import { runTogether } from '../../scripts/verify/reading'
+import { sameEverywhere } from '../../scripts/verify/vocabulary'
 
 vi.mock('next/headers', () => ({ draftMode: async () => ({ isEnabled: false }), headers: async () => new Headers() }))
 const { default: PiecePage } = await import('@/app/(frontend)/shop/[slug]/page')
@@ -148,6 +149,13 @@ describe('words that come from several boxes', () => {
     expect((await aboutPage(page('calicut'))).description).toContain(whole)
     expect(said(await draw(AnyPage(page('calicut'))))[0]).toMatchObject({ address: { streetAddress: '61/11508A, Opposite Federal Bank, Puthiyara' } })
     expect(await (await llms()).text()).toContain(`${whole} 673004.`)
+  })
+  it('the check that a boutique has one name, one address and one number reads the foot, the cards and its own page as they are drawn', async () => {
+    const [foot, visit, own] = [await draw(Footer()), await draw(AnyPage(page('visit'))), await draw(AnyPage(page('calicut')))], as = (path: string, html: string) => ({ path, html, jsonld: said(html) })
+    for (const html of [foot, visit]) expect(sameEverywhere([as('/', html)])).toEqual({ wrong: [], places: 1 })
+    expect(sameEverywhere([as('/', foot), as('/visit', visit), as('/calicut', own)])).toEqual({ wrong: [], places: 1 })
+    expect(sameEverywhere([as('/', foot), as('/calicut', own.replace('</h1><address class="sub"', '</h1><address class="sub" lang="en"').replaceAll('673004', '673001'))]).wrong).toEqual([expect.stringContaining('“673001”, and at / the address is')])
+    expect(sameEverywhere([as('/', foot), as('/calicut', own.replace(/(<address class="sub"[^>]*>)[^<]*/, '$1Somewhere else'))]).wrong).toHaveLength(3)
   })
 })
 
