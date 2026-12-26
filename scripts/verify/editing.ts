@@ -213,10 +213,22 @@ export async function editingJourneys(base: string, admin: Account, env: Record<
     // What stood there before, exactly.
     if (before) { const names = Object.keys(before).filter((k) => k !== 'id'); await sql(`UPDATE gold_rate SET ${names.map((k, i) => `"${k}" = $${i + 1}`).join(', ')}`, names.map((k) => before[k])) } else await sql('DELETE FROM gold_rate')
 
+    // 8. The words of the home page, changed on the phone and seen on the site. Then the old ones again.
+    await open(phone.page, '/admin/globals/home', '#field-headline')
+    const headlineBox = phone.page.locator('#field-headline'), old = await headlineBox.inputValue()
+    for (const headline of ['Changed on the phone.', old]) {
+      await headlineBox.fill(headline)
+      await phone.page.locator(button).tap()
+      if (!(await until(async () => (await (await fetch(base + '/')).text()).includes(`<h1>${headline}</h1>`), 15000, 500))) fail(`The headline of the home page, changed on a phone to “${headline}” and saved, does not reach the site: ${(await phone.page.locator('.payload-toast-item').allInnerTexts()).join(' | ').slice(0, 300)}`)
+      if (headline !== old) await shot(phone.page, 'admin-home-page-phone')
+      await comes(async () => !(await phone.page.locator(button).isEnabled()))
+    }
+
     for (const [list, id] of made) await call('DELETE', `/api/${list}/${id}`)
     if (errors.length) fail('Script errors in the admin: ' + [...new Set(errors)].slice(0, 3).join(' | '))
     note('Tried on two screens, one of them a phone: an older screen writes nothing and says why; the last word is kept when a link or “back” follows at once, and published when “Publish” does; without a connection, or when a save is refused, nothing is lost.')
     note('A plan was set in its window, its hour was moved to a minute ago, and the call that the host makes every ten minutes put the piece on the site.')
     note('A gold rate 4% above the last one was held back: the price stayed, the first screen said so, and after “Use this rate” and “Save” on a phone the site showed the new price.')
+    note('The headline of the home page was changed on a phone, stood on the site within seconds, and was changed back.')
   })
 }
