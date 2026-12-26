@@ -17,7 +17,7 @@ const JS_BUDGET = 170 * 1024, NOBODY = `/order/${'a'.repeat(40)}`
 /** A form that comes back within three seconds was filled in by a machine, and is not taken. */
 const A_PERSON = 3300
 /** The keys of a trial, made up. With them the shop can open, and nothing can leave it: nobody answers at that address. */
-const KEYS = { RAZORPAY_KEY_ID: 'rzp_test_made_up', RAZORPAY_KEY_SECRET: 'made-up-secret', RAZORPAY_WEBHOOK_SECRET: 'made-up-webhook', RAZORPAY_API: 'http://localhost:9' }
+export const KEYS = { RAZORPAY_KEY_ID: 'rzp_test_made_up', RAZORPAY_KEY_SECRET: 'made-up-secret', RAZORPAY_WEBHOOK_SECRET: 'made-up-webhook', RAZORPAY_API: 'http://localhost:9' }
 
 /** One save makes every page new. The build is shared with the site of the run, and so are the pages that lie in it. */
 async function renew(site: string, admin: { email: string; password: string }) {
@@ -27,7 +27,7 @@ async function renew(site: string, admin: { email: string; password: string }) {
 }
 
 /** A house that sells online, on a database of its own beside the one of the run, with an order in every state. It is opened as often as somebody wants to look at it: without the keys of Razorpay, or with them. */
-async function aShop(base: string, admin: { email: string; password: string }, env: Env) {
+export async function aShop(base: string, admin: { email: string; password: string }, env: Env) {
   const to = (name: string) => Object.assign(new URL(env.DATABASE_URL), { pathname: `/${name}` }).href, name = `${new URL(env.DATABASE_URL).pathname.slice(1)}_buying`
   const ask = async (statement: string) => { const c = new pg.Client({ connectionString: to('postgres') }); await c.connect(); try { await c.query(statement) } finally { await c.end() } }
   const gone = () => ask(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`), own = { ...env, DATABASE_URL: to(name) }
