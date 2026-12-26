@@ -49,6 +49,7 @@ const BANK = text('bankRef', 'Reference of the bank', { must: true })
 const PAYMENT = text('payment', 'Payment number (optional)', { hint: 'Only if it was paid through a Razorpay link that was made by hand. It begins with pay_.', like: ['\\s*pay_[A-Za-z0-9]{14,40}\\s*', 'A payment number begins with pay_, followed by at least 14 letters and digits. Please copy the whole of it.'] })
 const WHY: Choice[] = [['fault', 'It is faulty'], ['different', 'It is not as described'], ['late', 'It came after the promised date']]
 const MIND: Choice = ['mind', 'He has changed his mind'], LOST: Choice = ['lost', 'It did not arrive']
+const taken = (o: Order) => `${o.refundSeen ? money(o.refundSeen) : 'The money'} has gone back to him through the dispute already.`
 
 /** The bill, the hallmark and the PAN: what has to be right before a piece leaves the house, by courier or over the counter. */
 const papers = ({ o, today }: C): Box[] => [
@@ -120,11 +121,11 @@ const ON_ORDER: Record<string, (c: C) => Draft | Draft[]> = {
     long('text', 'What the buyer says (optional)'), date('day', 'He told us on', { must: true, to: today, value: day(o.returnAskedAt) }), { ...HOW, label: 'How did he tell us?', hint: undefined }] }),
   'repair-in': () => ({ button: 'It is here for repair or replacement', says: ['Press this when the piece is in the house. The buyer gets an e-mail. When it is finished, send it or put it aside as before.'], boxes: [] }),
   'take-back': ({ o, site }) => {
-    const until = returnUntil(o), over = until && until < site.now && !(o.returnWhy === 'mind' && o.returnAskedAt && new Date(o.returnAskedAt) <= until), under = o.state === 'sent' && o.delivery === 'courier', back = `The buyer then gets ${money(o.paidAmount ?? o.amount ?? 0)} back, and an e-mail about it.`
+    const until = returnUntil(o), over = until && until < site.now && !(o.returnWhy === 'mind' && o.returnAskedAt && new Date(o.returnAskedAt) <= until), under = o.state === 'sent' && o.delivery === 'courier', back = o.dispute === 'open' ? 'The buyer then gets an e-mail. His bank questions this payment, so refund nothing before it has decided.' : o.dispute === 'lost' ? `The buyer then gets an e-mail. ${taken(o)}` : `The buyer then gets ${money(o.paidAmount ?? o.amount ?? 0)} back, and an e-mail about it.`
     const note: Partial<Box> = { hint: 'For the house only. No names, no numbers of cards or papers.' }
     return [
       { button: 'Take the piece back', says: [back], boxes: [
-        one('why', 'Why?', [...(o.madeToOrder ? [] : [MIND]), ...WHY, ...(under ? [] : [LOST])], { value: words(o.returnWhy) }),
+        one('why', 'Why?', [...(o.madeToOrder ? [] : [MIND]), ...WHY, ...(under || o.delivery === 'collect' ? [] : [LOST])], { value: words(o.returnWhy) }),
         ...(over ? [tick('agree', `The 7 days ended on ${shortDay(until)}. The house agrees all the same.`, { when: 'mind', must: false })] : []),
         long('note', 'What is wrong with it? (optional)', note), tick('here', 'The piece lies in front of me', { when: 'not-lost', must: false })] },
       // A parcel on its way that never came: nobody looks for this beneath “take back”.
@@ -138,18 +139,18 @@ const ON_ORDER: Record<string, (c: C) => Draft | Draft[]> = {
   end: ({ o }) => (o.attempt === 'wrong'
     ? { button: 'End it and refund', says: [`The order ends, and ${money(o.paidAmount ?? 0)} has to go back. This screen then says how.`], boxes: [reason('Why it ends')] }
     : { button: 'End this order', says: [`The buyer can then no longer pay${o.madeToOrder ? '' : ', and the piece is free again'}. The site asks Razorpay first whether a payment is under way.`], boxes: [reason('Why it ends')] }),
-  // While the bank questions a payment, a refund by the house would come on top of what the bank takes. Once that is lost, the money has gone back.
-  'end-paid': ({ o }) => ({ button: 'Cancel this order', mind: o.dispute === 'open' ? 'The buyer’s bank questions this payment. Cancel only if Razorpay itself asks for the refund. Otherwise the house may pay twice.' : 'Do not cancel because gold has become dearer.',
-    says: [o.dispute === 'lost' ? 'Call the buyer first. The money has gone back through the dispute already, so nothing more is refunded.' : 'Call the buyer first. Then he gets an e-mail, and the full amount back.'], boxes: [reason('Why the house cancels'), HOW] }),
+  // While the bank questions a payment, a refund by the house would come on top of what the bank takes.
+  'end-paid': ({ o }) => ({ button: 'Cancel this order', mind: o.dispute === 'open' ? 'The buyer’s bank questions this payment. Cancel only if Razorpay itself asks for the refund. Otherwise the house may pay twice.' : o.dispute === 'lost' ? undefined : 'Do not cancel because gold has become dearer.',
+    says: [o.dispute === 'lost' ? `Call the buyer first. Then he gets an e-mail. ${taken(o)}` : 'Call the buyer first. Then he gets an e-mail, and the full amount back.'], boxes: [reason('Why the house cancels'), HOW] }),
   here: ({ o }) => ({ button: 'The piece lies in front of me', says: [`Press this only when you hold the piece in your hand. ${o.refundDue ? 'After that its money is refunded, and a refund cannot be taken back.' : ''}`.trim()], boxes: [] }),
   'stands-again': () => ({ button: 'The buyer wants it after all', says: ['The order then stands as before, and nothing goes back. The buyer gets an e-mail.'], boxes: [HOW] }),
-  'part-ok': ({ o }) => ({ button: 'It was only a part', says: [`${money((o.refundSeen ?? 0) - (o.refundOk ?? 0))} has gone back to the buyer. Press this if the house agreed to give back only this part. The order then goes on.`], boxes: [] }),
+  'part-ok': ({ o }) => (o.dispute === 'lost' ? { button: 'This is settled', says: ['Press this when it is settled with the buyer what becomes of the piece. The line then goes.'], boxes: [] } : { button: 'It was only a part', says: [`${money((o.refundSeen ?? 0) - (o.refundOk ?? 0))} has gone back to the buyer. Press this if the house agreed to give back only this part. The order then goes on.`], boxes: [] }),
   'refunded-otherwise': ({ o }) => ({ button: 'Paid back another way', mind: 'Only to the account the money came from. Never to another one because a caller asks for it.', says: [`Press this when ${money(o.refundDue ?? 0)} has left the account of the house. The buyer gets an e-mail that the money is on its way.`], boxes: [BANK] }),
   paper: ({ o }) => ({ button: 'Save the number', says: [o.billNumber ? `The credit note names the bill ${o.billNumber}.` : `The refund voucher names the receipt voucher ${o.number ?? o.reference}.`], boxes: [text('refundPaper', `Number of the ${o.billNumber ? 'credit note' : 'refund voucher'}`, { must: true, value: words(o.refundPaper) })] }),
   'back-on-sale': ({ o }) => ({ button: 'Back on sale', says: ['Press this when the piece is in the showcase again. Then anybody can buy it.'], boxes: o.returnWhy === 'lost' ? [tick('found', 'The parcel has been found')] : [] }),
   look: () => ({ button: 'Ask Razorpay now', says: [], boxes: [] }),
-  resend: ({ o }) => ({ button: 'Send the link again', says: [`The buyer gets the e-mail with the link to the order once more, at ${o.buyerEmail}.`], boxes: [] }),
-  note: ({ o }) => ({ button: 'Add a note', says: [], boxes: [long('text', 'Note', { must: true, hint: 'No names, no numbers of cards or papers.' }), ...(o.buyerEmail ? [tick('toBuyer', 'It belongs to the order: the buyer gets it by e-mail and reads it on the page of the order', { must: false })] : [])] }),
+  resend: ({ o }) => ({ button: 'Send the link again', says: [`${o.state === 'held' ? 'The client gets the e-mail with the link' : 'The buyer gets the e-mail with the link to the order'} once more, at ${o.buyerEmail}.`], boxes: [] }),
+  note: ({ o }) => ({ button: 'Add a note', says: [], boxes: [long('text', 'Note', { must: true, hint: 'No names, no numbers of cards or papers.' }), ...(o.buyerEmail && o.state !== 'held' && o.state !== 'sold' ? [tick('toBuyer', 'It belongs to the order: the buyer gets it by e-mail and reads it on the page of the order', { must: false })] : [])] }),
   // Every line that a person may close has a button of its own.
   done: ({ x }) => alarmsOf(x.events).filter(({ code }) => DONE_BY_HAND.includes(code)).map(({ code, e }) => ({ button: 'Done', says: [`Press this when ${DEALT[code] ?? 'it has been dealt with'}. The line then goes.`], boxes: [], send: { alarm: String(e.id) } })),
 }

@@ -51,6 +51,6 @@ export function told(e: OrderEvent, { order }: OrderNow, site: Site): Told {
     case 'message': return { ...line, who: 'Razorpay', what: `Message from Razorpay: ${e.what}` }
     case 'shown': return { ...line, what: 'The PAN was opened' }
     case 'note': return { ...line, what: e.to === 'buyer' || ids.toBuyer ? 'Note, also for the buyer' : 'Note' }
-    default: return { ...line, what: (e.what === 'deliver' && order.delivery === 'collect' ? 'Collected' : e.what === 'pan-ok' && order.panProof === 'form97' ? 'Form 97 signed' : e.what === 'pan-ok' && order.panProof === 'abroad' ? 'Lives outside India, passport seen' : STEPS[e.what]) ?? e.what }
+    default: return { ...line, what: (e.what === 'deliver' && order.delivery === 'collect' ? 'Collected' : e.what === 'pan-ok' && order.panProof === 'form97' ? 'Form 97 signed' : e.what === 'pan-ok' && order.panProof === 'abroad' ? 'Lives outside India, passport seen' : e.what === 'part-ok' && order.dispute === 'lost' ? 'Settled after the dispute' : STEPS[e.what]) ?? e.what }
   }
 }

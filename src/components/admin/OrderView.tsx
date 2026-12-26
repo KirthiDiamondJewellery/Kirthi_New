@@ -4,7 +4,7 @@ import { cache } from 'react'
 import { readable } from '@/lib/contact'
 import type { AlarmCode, Order, OrderNow, Site } from '@/lib/orders/contract'
 import { described, goesTo, ownAddress, paidBy, partsOf, placeOfSupply, taxOf } from '@/lib/orders/mails'
-import { alarmsOf, needs } from '@/lib/orders/needs'
+import { alarmsOf, isAway, needs } from '@/lib/orders/needs'
 import { can, canClaim, LABEL, LIMITS, openOrders, orderNow, pieceIsBack, returnUntil } from '@/lib/orders/rules'
 import { isSaid } from '@/lib/orders/said'
 import { type Ask, askDone, askOrder, askPiece, ORDER_STEPS, PIECE_STEPS, saidOf, staffOf } from '@/lib/orders/staffSteps'
@@ -23,7 +23,7 @@ const ORDERS = '/admin/collections/orders', RAZORPAY = 'https://dashboard.razorp
 /** They tell nobody anything and take nothing away, so their button stands there at once. */
 const HARMLESS = ['take', 'show-pan', 'look', 'more-time'], OUT = ['pack', 'send', 'ready'], GONE = ['cancelled', 'returned', 'expired', 'released']
 /** The other answers to the same question: beside an alarm, or beside the button that a line names. */
-const BESIDE: Record<string, string[]> = { 'show-pan': ['pan-ok', 'pan-ask'], 'pan-ok': ['pan-ask'], 'take-back': ['repair-in'], deliver: ['came-back'], 'paid-by-transfer': ['end'] }
+const BESIDE: Record<string, string[]> = { 'show-pan': ['pan-ok', 'pan-ask'], 'pan-ok': ['pan-ask'], 'take-back': ['repair-in'], 'part-ok': ['take-back'], deliver: ['came-back'], 'paid-by-transfer': ['end'] }
 const AT_ALARM: Partial<Record<AlarmCode, string[]>> = { 'money-back': ['part-ok'], return: ['repair-in'], 'parcel-missing': ['came-back', 'take-back'] }
 const keyOf = (a: Ask) => [a.step, ...Object.values(a.send ?? {})].join(' ')
 const when = (iso?: string | null) => (iso ? moment(new Date(iso)) : null)
@@ -84,9 +84,11 @@ export async function OrderView({ doc, payload, searchParams, user }: DocumentVi
 
   // What to do now: each line with its buttons. The open alarms come first, in the order of `alarmsOf`.
   const alarms = alarmsOf(x.events), shown = new Set<string>(), fresh = (asks: Ask[]) => asks.filter((a) => !shown.has(keyOf(a)) && shown.add(keyOf(a)))
-  const asked = (step: string) => (can(x, step, who, site) === true ? askOrder(step, x, site) : [])
+  // After a dispute that was lost the order cannot go on. While the piece is in the house, all that is left is to cancel it.
+  const may = (step: string) => (step === 'part-ok' && o.dispute === 'lost' && !isAway(o) ? 'not-now' : can(x, step, who, site))
+  const asked = (step: string) => (may(step) === true ? askOrder(step, x, site) : [])
   const now = needs(x, site).map((need, i) => {
-    const alarm = alarms[i], step = need.step ?? '', answer = step && can(x, step, who, site)
+    const alarm = alarms[i], step = need.step ?? '', answer = step && may(step)
     const beside = [step, ...(BESIDE[step] ?? []), ...((alarm && AT_ALARM[alarm.code]) ?? [])].filter((s, n, all) => s && all.indexOf(s) === n)
     // A PAN that can be shown is checked at the department. The two other proofs are for those who have none, and stand further down.
     const asks = beside.flatMap((s) => asked(s).filter((a) => !(s === 'pan-ok' && step === 'show-pan' && a.send?.proof !== 'pan') && !(s === 'take-back' && alarm?.code === 'parcel-missing' && a.send?.why !== 'lost')))
@@ -100,7 +102,7 @@ export async function OrderView({ doc, payload, searchParams, user }: DocumentVi
   const stop = o.packingAt && can(x, 'send', who, site) === 'stop-parcel' ? saidOf('stop-parcel', x, site) : null
   const first = now.find((n) => n.plain && n.asks.length)?.asks[0]
   // Everything else that can be done, and what cannot be done yet, with the reason.
-  const rest = ORDER_STEPS.filter((s) => s !== 'done' && s !== 'look').map((step) => ({ step, answer: can(x, step, who, site) }))
+  const rest = ORDER_STEPS.filter((s) => s !== 'done' && s !== 'look').map((step) => ({ step, answer: may(step) }))
   const others = rest.filter((r) => !(o.state === 'sold' && r.step === 'back-on-sale')).flatMap(({ step, answer }) => (answer === true ? fresh(askOrder(step, x, site)) : [])), notYet = rest.flatMap(({ step, answer }) => (answer === true || ['not-now', 'stop-parcel'].includes(answer) ? [] : [{ button: askOrder(step, x, site)[0].button, why: saidOf(answer, x, site) }]))
 
   // A hold, and a sale in the boutique, are steps on the piece. Here they stand as well, and bring their reader back to this screen.
@@ -111,7 +113,7 @@ export async function OrderView({ doc, payload, searchParams, user }: DocumentVi
   const wanted: Row[] = [['How it is received', o.delivery && (o.delivery === 'collect' ? `Collected at ${boutique(site, o.collectAt)?.name ?? 'a boutique'}` : 'By insured courier')], ['Somebody else may collect it', oneLine(o.otherCollects)], ['Received by', oneLine(o.recipientName)], ['The buyer’s own address', ownAddress(o)],
     [o.madeToOrder ? 'Size and wishes' : 'Wishes', o.wishes?.trim() && <span className="ko-asTyped">{o.wishes.trim()}</span>], ['Agreed', o.agreed?.trim() && <span className="ko-asTyped">{o.agreed.trim()}</span>]]
   const paid = Boolean(o.number), goes = paid && o.delivery === 'courier' && (['paid', 'making', 'sent'].includes(o.state) || Boolean(o.repairSince)), bill = paid ? forTheBill(o, site) : [], parcel = goes ? forTheCourier(o) : []
-  const link = `${site.url}/order/${o.token}`, step = (a: Ask, open = true) => <Step key={keyOf(a)} ask={a} action={action} open={open && HARMLESS.includes(a.step)} first={a === first} />
+  const link = `${site.url}/order/${o.token}`, reader = o.state === 'held' ? 'client' : 'buyer', step = (a: Ask, open = true) => <Step key={keyOf(a)} ask={a} action={action} open={open && HARMLESS.includes(a.step)} first={a === first} />
 
   return (
     <div className="ko gutter--left gutter--right">
@@ -140,7 +142,7 @@ export async function OrderView({ doc, payload, searchParams, user }: DocumentVi
             {need.step === 'here' && stop ? <p>{stop}</p> : null}
             <p>{need.text}</p>
             {why ? <p>{why}</p> : null}
-            {OUT.includes(need.step ?? '') ? <p>What goes on the bill{goes ? ' and what the courier needs' : ''} stands below, ready to copy.</p> : null}
+            {!why && OUT.includes(need.step ?? '') ? <p>What goes on the bill{goes ? ' and what the courier needs' : ''} stands below, ready to copy.</p> : null}
             {need.text.includes('Open Razorpay') ? <p><a className="ko-link" href={RAZORPAY} target="_blank" rel="noopener noreferrer">Open Razorpay</a></p> : null}
             {asks.map((a) => step(a))}
             {o.state === 'held' && !i ? claims.map(onPiece) : null}
@@ -180,7 +182,7 @@ export async function OrderView({ doc, payload, searchParams, user }: DocumentVi
       </Block> : null}
       {o.amount && (o.placedAt || o.paymentId) ? <Block title="Payment">
         <Rows rows={[['To be paid', money(o.amount)], ['Paid', o.paidAmount != null && money(o.paidAmount)], ['How', (o.paidAt || o.knownAt) && paidBy(o)], ['We knew of it at', when(o.knownAt)], ['Time to pay until', !paid && when(o.payBy)], ['Razorpay was asked at', when(o.askedAt)],
-          ['To go back', o.refundDue != null && money(o.refundDue)], ['Gone back so far', Boolean(o.refundSeen) && money(o.refundSeen!)], ['Refund arrived on its way', o.refundedAt && day(new Date(o.refundedAt))], ['Voucher or credit note', o.refundPaper],
+          ['To go back', o.refundDue != null && money(o.refundDue)], ['Gone back so far', Boolean(o.refundSeen) && money(o.refundSeen!)], ['Gone back in full on', o.refundedAt && day(new Date(o.refundedAt))], ['Voucher or credit note', o.refundPaper],
           ['Dispute at the bank', o.dispute && { open: `Open${o.disputeBy ? `, papers by ${shortDay(new Date(o.disputeBy))}` : ''}`, lost: 'Lost', over: 'Over' }[o.dispute]]]} />
         {fresh(asked('look')).map((a) => step(a))}
         <p><a href={RAZORPAY} target="_blank" rel="noopener noreferrer">Open Razorpay’s dashboard</a></p>
@@ -189,7 +191,7 @@ export async function OrderView({ doc, payload, searchParams, user }: DocumentVi
         {o.state === 'sold' ? claims.map(onPiece) : null}
         {others.map((a) => step(a, a.step !== 'take'))}
         {notYet.map((n) => <p key={n.button}><strong>{n.button}:</strong> {n.why}</p>)}
-        {o.state === 'awaiting' || o.state === 'held' || paid ? <div className="ko-step"><p>This link opens the order without a password. Give it to the buyer and to nobody else.</p><Copy text={link} label="Copy the link for the buyer" /></div> : null}
+        {o.state === 'awaiting' || o.state === 'held' || paid ? <div className="ko-step"><p>This link opens the {o.state === 'held' ? 'hold' : 'order'} without a password. Give it to the {reader} and to nobody else.</p><Copy text={link} label={`Copy the link for the ${reader}`} /></div> : null}
       </Block>
       <Block title="What happened"><Trail x={x} site={site} /></Block>
     </div>

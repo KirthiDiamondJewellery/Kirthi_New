@@ -65,6 +65,9 @@ const TEXTS: Record<TextName, (c: Said) => string> = {
     return `${collects(c) ? `ready for you${at ? ` at ${at}` : ''}` : `with ${x.to || o?.recipientName?.trim() || 'you'}`} by ${day(promised(site, o, x.date))} at the latest`
   },
   refund: ({ site, o }) => {
+    // What the bank decides on goes back through the bank, or not before it has decided. So no day can be named.
+    if (o?.dispute === 'open') return 'Your bank is looking into this payment. When it has decided, the money comes back to you: through your bank, or from us.'
+    if (o?.dispute === 'lost') return 'The dispute about your payment is settled, and the money goes back to the account or card you paid from.'
     const part = o?.refundDue != null && o.refundDue !== o.paidAmount, by = o?.refundBy ? new Date(o.refundBy) : addWorkingDays(site.now, LIMITS.refundWorkingDays, site.boutiques)
     return `${part ? money(o.refundDue!) : 'The full amount'} goes back to the ${o?.byTransfer ? 'account your transfer came from' : 'account or card you paid from'}. We start the refund by ${shortDay(by)}. Your bank then needs up to ${site.s.refundDays} working days to show it.`
   },
