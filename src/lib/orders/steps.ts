@@ -309,6 +309,8 @@ async function write({ deps, now: { order: o, events }, name, rule, by, at }: X,
       for (const e of lines) await t.write({ ...e, order: o.id })
       if (over) await t.close({ order: o.id, codes: over })
       if (done) await t.close({ id: done })
+      // With his money on its way back the hold from which he ordered is over too, if it was not since he paid.
+      if (boxes.refundDue && o.cameFrom) await t.also({ id: plain(o.cameFrom) as number, state: 'released', and: [{ closedAt: { exists: false } }] }, { closedAt: at.toISOString() })
       return row
     })
   } catch (e) { if (clashOf(e) !== 'key') throw e; return 'again' }

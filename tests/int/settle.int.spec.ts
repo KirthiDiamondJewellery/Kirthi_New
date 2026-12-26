@@ -2,7 +2,7 @@ import { getPayload, type Payload } from 'payload'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Order, Piece } from '@/lib/orders/contract'
 import { lockKey, moveOrder, orderNow } from '@/lib/orders/rules'
-import { settle } from '@/lib/orders/settle'
+import { settle, settling } from '@/lib/orders/settle'
 import { KV } from '@/lib/selling'
 import config from '@/payload.config'
 import type { Mood } from '../razorpay/standIn'
@@ -454,6 +454,38 @@ describe('an order ends', () => {
     const o = await w.order(await w.piece(), { byTransfer: true })
     w.clock.pass(9 * DAY)
     expect([await settled(o), w.rzp.seen]).toMatchObject([{ state: 'awaiting', holdsPiece: o.holdsPiece, attempt: null }, []])
+  })
+  it('by transfer: it ends when somebody ends it, but not while a payment is under way on the link it had', async () => {
+    const o = await w.linked(await w.piece()), p = w.rzp.pay(o.linkId!, 'silent-bank')
+    await moveOrder(payload, { id: o.id, state: 'awaiting' }, { byTransfer: true })
+    expect(await settling(w.deps, o.id, 'staff', { end: 'cancelled' })).toMatchObject({ heard: false, order: { state: 'awaiting', holdsPiece: o.holdsPiece, attempt: null, nextAskAt: null } })
+    w.rzp.pay(o.linkId!, 'failed', p.id)
+    expect(await settling(w.deps, o.id, 'staff', { end: 'cancelled' })).toMatchObject({ heard: true, order: { state: 'cancelled', holdsPiece: null } })
+  })
+  it('by transfer, and then the bank has taken an earlier attempt after all: it is paid through Razorpay, and its money goes back there', async () => {
+    const agreed = async () => { const o = await w.linked(await w.piece()), p = w.rzp.pay(o.linkId!, 'failed'); await moveOrder(payload, { id: o.id, state: 'awaiting' }, { byTransfer: true }); w.rzp.pay(o.linkId!, 'captured', p.id); return { o, p } }
+    const { o, p } = await agreed()
+    expect(await settled(o)).toMatchObject({ state: 'paid', paymentId: p.id, byTransfer: false })
+    // The same when somebody ends it in this moment. And when the link was made, but the answer got lost: nobody here knows that there is one.
+    const ends = await agreed(), lost = await agreed()
+    await moveOrder(payload, { id: lost.o.id, state: 'awaiting' }, { linkId: null, linkUrl: null })
+    for (const x of [ends, lost]) expect((await settling(w.deps, x.o.id, 'staff', { end: 'cancelled' })).order).toMatchObject({ state: 'paid', paymentId: x.p.id, byTransfer: false })
+  })
+  it('not when a colleague has agreed on a transfer in this moment, whoever wanted to end it', async () => {
+    for (const end of [undefined, 'cancelled'] as const) {
+      const o = await w.linked(await w.piece()), real = w.deps.fetcher
+      w.clock.pass(46 * MINUTE)
+      // Razorpay is asked about the link once to see what was paid, and a second time to close it.
+      let looks = 0
+      const until = w.at(2 * DAY), meanwhile = { ...w.deps, fetcher: (async (...x: Parameters<typeof fetch>) => { if (String(x[0]).includes(o.linkId!) && ++looks === 2) await moveOrder(payload, { id: o.id, state: 'awaiting' }, { byTransfer: true, payBy: until, holdUntil: until }); return real(...x) }) as typeof fetch }
+      expect((await settling(meanwhile, o.id, end ? 'staff' : 'timer', { end })).order).toMatchObject({ state: 'awaiting', byTransfer: true, holdUntil: until, holdsPiece: o.holdsPiece })
+    }
+    // And at the very last: after the last look at the order, and before its end is written.
+    const o = await w.linked(await w.piece()), write = payload.db.updateOne.bind(payload.db)
+    w.clock.pass(46 * MINUTE)
+    let agreed = false
+    const spy = vi.spyOn(payload.db, 'updateOne').mockImplementation(async (x) => { if (!agreed && x.data.state === 'expired') { agreed = true; await moveOrder(payload, { id: o.id, state: 'awaiting' }, { byTransfer: true }) } return write(x) })
+    try { expect([(await settling(w.deps, o.id, 'timer', {})).order, agreed]).toMatchObject([{ state: 'awaiting', byTransfer: true, holdsPiece: o.holdsPiece }, true]) } finally { spy.mockRestore() }
   })
   it('a hold of the house and a sale in the boutique are nobody’s payment', async () => {
     for (const state of ['held', 'sold', 'released'] as const) { const o = await w.order(await w.piece(), { state }); expect((await settled(o)).state).toBe(state) }

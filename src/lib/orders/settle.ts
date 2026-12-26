@@ -34,7 +34,7 @@ export const settle = async (deps: Deps, orderId: number, by: By, x?: Extra): Pr
 type Asked = Seen & { rzpOrder: string | null }
 /** All that Razorpay says about this order, or null: one answer was missing, refused or odd, and then nothing is known. */
 async function ask(deps: Deps, o: Order, x: Extra): Promise<Asked | null> {
-  if (o.byTransfer && !o.linkId && !x.payment) return { link: null, payments: [], rzpOrder: null }
+  if (o.byTransfer && !o.linkId && !x.payment && !x.end) return { link: null, payments: [], rzpOrder: null }
   const rzp = rzpFor(deps, o), link = rzp && (await heard(deps, linkOf(rzp, o)))
   if (!link?.ok) return null
   const own = link.value?.orderId ?? o.rzpOrderId ?? null, rzpOrder = own ?? (x.rzpOrder?.startsWith('order_') ? x.rzpOrder : null)
@@ -71,8 +71,8 @@ async function around({ payload, now }: Deps, o: Order, end: Around['end']): Pro
 }
 
 // ---- Writing (11.3) ----
-/** As soon as captured money is seen it stands on the order, whatever is decided about it: no payment is ever without a trace. */
-const money = (o: Order, p: Payment, at: Date): Partial<Order> => (o.paymentId ? {} : { paymentId: p.id, paymentMethod: p.method, paidAmount: p.amount, paidAt: new Date(p.at).toISOString(), knownAt: at.toISOString() })
+/** As soon as captured money is seen it stands on the order, whatever is decided about it: no payment is ever without a trace. It came through Razorpay and goes back there, also when a transfer was agreed on after an attempt that had failed at first. */
+const money = (o: Order, p: Payment, at: Date): Partial<Order> => (o.paymentId ? {} : { paymentId: p.id, paymentMethod: p.method, paidAmount: p.amount, paidAt: new Date(p.at).toISOString(), knownAt: at.toISOString(), ...(o.byTransfer ? { byTransfer: false } : {}) })
 const as = (o: Order): Where => ({ paymentId: o.paymentId ? { equals: o.paymentId } : { exists: false } })
 /** While a payment is under way an alarm can be open about it. These are over once the order says something else. */
 const settledAlarms = (events: OrderNow['events'], attempt: Order['attempt']) => openAlarms(events, 'not-collected', 'bank-waiting').filter((e) => e.what !== (attempt === 'taken' ? 'not-collected' : attempt === 'pending' ? 'bank-waiting' : ''))
@@ -214,7 +214,7 @@ async function look(deps: Deps, now: OrderNow, asked: Asked, by: By, x: Extra, s
       const failed = seen.payments.length > 0, clock = v.as === 'expired'
       const lines = x.end && x.lines ? x.lines : [step(clock ? 'expire' : 'end'), ...(clock && failed ? [mailLine('time-over', 'buyer', at)] : [])]
       // Somebody who has given more time, or agreed on a transfer in this moment, has been faster.
-      const and: Where[] = [{ holdUntil: { equals: o.holdUntil } }, { byTransfer: { not_equals: true } }]
+      const and: Where[] = [{ holdUntil: { equals: o.holdUntil } }, { byTransfer: o.byTransfer ? { equals: true } : { not_equals: true } }]
       if (!(await put(deps, now, { state: v.as, holdsPiece: null, closedAt: iso, attempt: failed ? 'failed' : null, nextAskAt: seen.link ? after(at, 10 * MINUTE) : null, ...NO_PAN(o), ...learned }, lines, { and, more: backToHold(o) }))) return 'lost'
       free()
       if (lines.some((e) => e.kind === 'mail')) mailsOut(deps)
@@ -270,7 +270,9 @@ export async function settling(deps: Deps, id: number, by: By, x: Extra = {}): P
   if (seen && first.state === 'awaiting' && first.nextAskAt) await together(payload, (t) => t.close({ order: null, codes: ['no-answer'] }))
   // Whoever loses a race looks at everything again with what he knows already, at most three times. No payment is dropped because another was faster.
   for (let lost = 0, rounds = 0; seen && lost < 3 && rounds < 12; rounds++) {
-    const went = await look(deps, (await orderNow(payload, { id }))!, seen, by, x, shut)
+    const row = (await orderNow(payload, { id }))!, promised = Boolean(row.order.byTransfer) !== Boolean(first.byTransfer)
+    // Whoever wanted to end it has not seen that a colleague has agreed on a transfer in this moment.
+    const went = await look(deps, row, seen, by, promised ? { ...x, end: undefined } : x, shut)
     if (went === 'done') break
     if (went === 'lost') lost++
     if (went === 'silent') seen = null

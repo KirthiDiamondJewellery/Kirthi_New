@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { books } from '@/lib/orders/books'
 import { claim } from '@/lib/orders/claim'
 import type { Actor, Kept, Order } from '@/lib/orders/contract'
+import { step } from '@/lib/orders/steps'
 import { tidy } from '@/lib/orders/tidy'
 import { KV } from '@/lib/selling'
 import config from '@/payload.config'
@@ -66,6 +67,18 @@ describe('payments', () => {
     const row = await w.row(other.id)
     expect([row.state, [row.paymentId, (await w.events(other.id)).find((e) => e.what === 'two-payments')?.ids?.payment].includes(second.id), await alarms(), (await w.row(o.id)).state]).toEqual(['paid', true, ['two-payments'], 'paid'])
     expect(await compare()).toEqual({ seen: 3, odd: [] })
+  }, LONG)
+  it('of an attempt that failed, and that a bank has taken after all when the buyer was to pay by transfer: before his transfer it pays the order, after it he has paid twice', async () => {
+    const agreed = async () => { const o = await linked(), p = w.rzp.pay(o.linkId!, 'failed'); expect(await step(w.deps, o.id, 'by-transfer', {}, MEERA)).toMatchObject({ ok: true }); return { o, p } }
+    const before = await agreed(), after = await agreed()
+    expect(await step(w.deps, after.o.id, 'paid-by-transfer', { bankRef: 'UTR 0077', seen: 'on' }, MEERA)).toMatchObject({ ok: true })
+    for (const { o, p } of [before, after]) w.rzp.pay(o.linkId!, 'captured', p.id)
+    // The timer asks Razorpay about neither of them: nothing is expected there any more.
+    await tidy(w.deps); await w.quiet()
+    expect(await w.row(before.o.id)).toMatchObject({ state: 'paid', paymentId: before.p.id, byTransfer: false })
+    expect(await w.row(after.o.id)).toMatchObject({ state: 'paid', paymentId: 'bank:UTR0077', byTransfer: true })
+    expect((await w.events(after.o.id)).filter((e) => e.kind === 'alarm').map((e) => [e.what, e.ids?.payment, e.doneAt])).toEqual([['two-payments', after.p.id, null]])
+    expect(await compare()).toEqual({ seen: 2, odd: [] })
   }, LONG)
   it('the button goes back as far as it is told', async () => {
     const o = await linked(); w.rzp.pay(o.linkId!, 'captured')

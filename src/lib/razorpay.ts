@@ -79,14 +79,16 @@ export function razorpay(fetcher: typeof fetch, keys: Keys): Razorpay {
     await new Promise((go) => setTimeout(go, 500 + Math.random() * 1000))
     return once('GET', path, read)
   }
-  /** Turns the pages until one is not full. What comes in meanwhile moves the others on, so each counts once. */
+  /** Turns the pages until one is not full. What comes in meanwhile moves the others on, so each counts once. A full page with nothing new on it is no answer to the question. */
   const list = async <V extends { id: string }>(path: string, read: Reader<V>, fits: (v: V) => boolean = () => true): Promise<Answer<V[]>> => {
     const found = new Map<string, V>()
     for (let skip = 0; ; skip += PAGE) {
       const page = await get(`${path}${path.includes('?') ? '&' : '?'}count=${PAGE}&skip=${skip}`, (raw) => (isRaw(raw) ? all(raw.items, read, fits) : null))
       if (!page.ok) return page
+      const had = found.size
       for (const v of page.value) found.set(v.id, v)
       if (page.value.length < PAGE) return { ok: true, value: [...found.values()] }
+      if (found.size === had) return silent
     }
   }
   /** It has to be the one that was asked about. */

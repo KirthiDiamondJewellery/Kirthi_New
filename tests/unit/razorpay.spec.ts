@@ -142,6 +142,10 @@ describe('The client', () => {
     const ids = good(await moving.paymentsBetween(new Date(NOW.getTime() - 1000), new Date(NOW.getTime() + 1000))).map((p) => p.id)
     expect(new Set(ids).size).toBe(ids.length)
     for (const p of all) expect(ids).toContain(p)
+    // A list that begins again with the same page each time would never end. What is behind it nobody knows.
+    let asked = 0
+    const stuck = razorpay(async (url, init) => { if (++asked > 5) throw new Error('It goes on for ever.'); return s.fetch(String(url).replace(/skip=\d+/, 'skip=0'), init) }, KEYS)
+    expect([await stuck.paymentsBetween(new Date(NOW.getTime() - 1000), new Date(NOW.getTime() + 1000)), asked]).toEqual([{ ok: false, why: 'silent' }, 2])
   })
 
   const SILENT: Mood[] = ['silent', 'busy', 'unknown-error', 'html-200']

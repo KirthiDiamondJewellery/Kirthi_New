@@ -525,12 +525,14 @@ describe('before payment', () => {
       expect(await end(await make())).toMatchObject({ code: 'under-way', row: { state: 'awaiting' }, lines: [] })
     })
     it('with a wrong amount: "End it and refund". The money goes back whole, the piece stays until somebody puts it back on sale', async () => {
-      const o = await w.linked(await w.piece(), PAN()), p = w.rzp.pay(o.linkId!, { amount: 24600000 })
+      const piece = await w.piece(), hold = await w.order(piece, { state: 'released', holdUntil: w.at(DAY) }), o = await w.linked(piece, { ...PAN(), cameFrom: hold.id }), p = w.rzp.pay(o.linkId!, { amount: 24600000 })
       await press(o, 'look')
       expect((await refused(o, 'cancel', {}, BUYER))?.code).toBe('not-now')
       expect(await press(o, 'end', { reason: 'The amount was wrong.' })).toMatchObject({
         code: 'ok end', row: { state: 'cancelled', refundDue: p.amount, paidAmount: p.amount, refundBy: TUESDAY, closedAt: w.at(0), holdsPiece: o.holdsPiece, panSealed: null, number: null, nextAskAt: null }, lines: ['mail cancelled', 'mail house-refund', 'step end'], over: ['wrong-amount'],
       })
+      // The hold from which he ordered is over as well. Without its day nobody would ever delete it.
+      expect(await w.row(hold.id)).toMatchObject({ state: 'released', closedAt: w.at(0) })
       // Nobody deletes it as an order that was never paid, and the refund is seen like any other.
       w.rzp.refund(p.id, p.amount, 'processed')
       expect((await press(o, 'look')).row).toMatchObject({ refunded: p.amount, refundedAt: w.at(0) })
@@ -566,6 +568,13 @@ describe('before payment', () => {
       for (const bankRef of ['UTR0042B', 'utr-0042 b']) expect(await refused(second, 'paid-by-transfer', { bankRef, seen: 'on' })).toEqual({ ok: false, code: 'missing', with: { fields: 'bankRef' } })
       expect(w.rzp.seen).toEqual([])
     })
+    it('ends when somebody ends it, the house or the buyer, whether it ever had a link or not', async () => {
+      const waits = async () => { const o = await w.linked(await w.piece(), PAN()); expect((await press(o, 'by-transfer')).code).toBe('ok by-transfer'); return o }
+      const never = () => order({ byTransfer: true, payBy: MONDAY, holdUntil: MONDAY, ...PAN() })
+      const ended = { state: 'cancelled', holdsPiece: null, closedAt: w.at(0), panSealed: null }
+      for (const o of [await waits(), await never()]) expect(await press(o, 'end', { reason: 'Nothing has come.' })).toMatchObject({ code: 'ok end', row: ended, lines: ['mail ended', 'step end'], line: { byWhom: 'Meera', text: 'Nothing has come.' } })
+      for (const o of [await waits(), await never()]) expect(await press(o, 'cancel', {}, BUYER)).toMatchObject({ code: 'ok cancel', row: ended, lines: ['step cancel'], line: { byWhom: 'Buyer' } })
+    })
     it('is not offered while no account is entered', async () => {
       await payload.updateGlobal({ slug: 'selling', data: { bankDetails: null } as never, context: { internal: true } })
       try { expect((await refused(await w.linked(await w.piece()), 'by-transfer'))?.code).toBe('not-now') } finally { await payload.updateGlobal({ slug: 'selling', data: { bankDetails: 'Test Bank, account 1' } as never, context: { internal: true } }) }
@@ -598,10 +607,10 @@ describe('nothing is changed', () => {
       // One person has pressed three times, and each press gets the answer of the one that has done it.
       expect([name, said.map((s) => s.code), lines.length === new Set(lines).size, lines.filter((l) => l === `step ${name}`).length]).toEqual([name, [name, name, name], true, 1])
     }
-    // This one asks Razorpay in between: the other two come while it is not done yet, and hear that something has changed.
+    // This one asks Razorpay in between. Whoever comes before it is done hears that something has changed, and whoever comes a moment later that it is done.
     const o = await order(), said = await Promise.all([1, 2, 3].map(() => step(w.deps, o.id, 'by-transfer', {}, MEERA)))
     await w.quiet()
-    expect([said.map((s) => s.code).sort(), (await w.trail(o.id)).sort(), (await w.row(o.id)).byTransfer]).toEqual([['by-transfer', 'changed-meanwhile', 'changed-meanwhile'], ['mail transfer', 'step by-transfer'], true])
+    expect([said.some((s) => s.ok), said.filter((s) => !['by-transfer', 'changed-meanwhile'].includes(s.code)), (await w.trail(o.id)).sort(), (await w.row(o.id)).byTransfer]).toEqual([true, [], ['mail transfer', 'step by-transfer'], true])
   })
   it('by a second person who presses the same a moment later: he hears that it has changed, or that it cannot be done', async () => {
     const o = await bought(), [a, b] = await Promise.all([step(w.deps, o.id, 'pack', {}, MEERA), step(w.deps, o.id, 'pack', {}, OWNER)])
