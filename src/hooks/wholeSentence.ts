@@ -20,6 +20,8 @@ export const wholeSentence: AfterErrorHook = ({ result }) => {
 
 type Several = { docs: unknown[]; errors: { id: number | string; message: string; isPublic?: boolean }[] }
 const COUNTED = ['error:unableToUpdateCount', 'error:unableToDeleteCount']
+/** A name as long as a paragraph is known by its beginning. */
+const short = (name: string) => (name.length > 60 ? `${name.slice(0, 59).trimEnd()}…` : name)
 
 /**
  * Several entries are changed from their list, and some are refused. For each of them the admin shows a message of its own,
@@ -34,7 +36,7 @@ export const nameTheRefused: CollectionAfterOperationHook = async ({ args, colle
   const reasons = new Map<string, string[]>(), total = several.docs.length + refused.length
   for (const e of refused) {
     const why = e.isPublic ? e.message : UNKNOWN
-    reasons.set(why, [...(reasons.get(why) ?? []), `“${headingOf(docs.find((d) => d.id === e.id) as never, String(e.id))}”`])
+    reasons.set(why, [...(reasons.get(why) ?? []), `“${short(headingOf(docs.find((d) => d.id === e.id) as never, String(e.id)))}”`])
   }
   const message = [...reasons].map(([why, names]) => `${names.join(', ')}: ${why}`).join('\n')
   several.errors = [{ ...refused[0], message, isPublic: true }]

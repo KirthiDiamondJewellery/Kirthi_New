@@ -45,7 +45,7 @@ export function ratesFrom22(rate22: number): Rates {
 export function decideRate(previous: number | null | undefined, next: number): { apply: boolean; reason?: string } {
   if (!plausible(next)) return { apply: false, reason: 'The rate read is not a plausible price for a gram of gold.' }
   if (!previous || !far(previous, next)) return { apply: true }
-  return { apply: false, reason: `The rate moved ${((Math.abs(next - previous) / previous) * 100).toFixed(1)}% in one step (from ${previous} to ${next}). Confirm it before prices change.` }
+  return { apply: false, reason: `The rate moved ${((Math.abs(next - previous) / previous) * 100).toFixed(1)}% in one step, from ${rs(previous)} to ${rs(next)}. Prices stay as they are until you say that it is right.` }
 }
 
 /** What is stored about the rate, as far as it matters here. */
