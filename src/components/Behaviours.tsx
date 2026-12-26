@@ -271,6 +271,8 @@ export function Behaviours() {
         if (second) zoom(s > 1 ? 1 : 2.5, e, true)
         lastTap = second ? 0 : e.timeStamp
       }
+      // An iPhone tells the page the first of two quick taps alone, and then that there were two. Every other browser has told both by then.
+      stage.ondblclick = (e) => { if (lastTap) zoom(s > 1 ? 1 : 2.5, e, true); lastTap = 0 }
       stage.onpointermove = (e) => {
         if (!pts.has(e.pointerId)) return
         pts.set(e.pointerId, e)

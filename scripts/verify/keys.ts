@@ -334,6 +334,11 @@ export async function viewerByFingers(page: Page, url: string, fail: Say) {
     if (now.near > 1 !== near) fail(`two taps on a picture ${near ? 'do not come nearer' : 'do not show the whole of it again'} (${now.near}×)`)
     await page.waitForTimeout(500)
   }
+  // An iPhone tells the page the first of two quick taps alone, and then that there were two.
+  await touch('touchStart', [200, 420, 0]); await touch('touchEnd')
+  await page.locator('.viewer-stage').dispatchEvent('dblclick', { clientX: 200, clientY: 420 })
+  const told = await atRest()
+  if (told.near > 1) fail(`two taps, told as an iPhone tells them, do nothing to a picture (${told.near}×)`)
   await page.keyboard.press('Escape')
   await until(page, '')
 }
