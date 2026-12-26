@@ -163,7 +163,7 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
     fs.writeFileSync(two + '/heavy-one.jpg', Buffer.concat([small, Buffer.alloc(LIMITS.photograph * MB)])); fs.writeFileSync(two + '/light-one.jpg', small)
     await page.goto(base + '/admin/collections/media')
     // On a busy machine the button is there a while before the script that answers it.
-    const button = page.getByRole('button', { name: /bulk upload/i }), chosen = page.locator('dialog input[type="file"]').first()
+    const button = page.getByRole('button', { name: /upload several/i }), chosen = page.locator('dialog input[type="file"]').first()
     await until(async () => { await button.click({ timeout: 2000 }).catch(() => {}); return chosen.waitFor({ state: 'attached', timeout: 2000 }).then(() => true, () => false) }, 40000, 100)
     await chosen.setInputFiles([two + '/heavy-one.jpg', two + '/light-one.jpg'])
     await page.locator('dialog').getByText('heavy-one').first().waitFor()
