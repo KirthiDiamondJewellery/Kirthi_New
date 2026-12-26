@@ -53,6 +53,8 @@ export async function writingJourneys(base: string, admin: { email: string; pass
     /** One of them at a screen, and what a hand does there. */
     const somebody = async (what: string, screen: BrowserContextOptions) => {
       const ctx = await browser.newContext(screen), page = await ctx.newPage(), { width, height } = screen.viewport!, finger = Boolean(screen.hasTouch)
+      // On an iPhone the admin holds the page behind a window in a way of its own. So this telephone says that it is one.
+      if (finger) await ctx.addInitScript(() => Object.defineProperty(navigator, 'platform', { get: () => 'iPhone' }))
       page.setDefaultTimeout(15000)
       page.on('pageerror', (e) => fail(`${what}: a script of the admin stopped: ${String(e).slice(0, 300)}`))
       const windows = page.locator('dialog[open]'), top = () => windows.last()
@@ -92,8 +94,18 @@ export async function writingJourneys(base: string, admin: { email: string; pass
       const choose = async (button: Locator, files: string[]) => { const [chooser] = await Promise.all([page.waitForEvent('filechooser', { timeout: 60000 }), press(button)]); await chooser.setFiles(files) }
       /** Until the next page is there the one before it can still be pressed, and it has links of the same name. */
       const goes = async (link: Locator, to: RegExp) => { await press(link); await page.waitForURL(to, { timeout: 30000 }) }
-      const opens = async (button: Locator) => { const before = await windows.count(); await press(button); if (!(await until(async () => (await windows.count()) > before, 15000, 50))) throw new Error('No window opened.') }
-      const closes = async (button: Locator) => { const before = await windows.count(); await press(button); if (!(await until(async () => (await windows.count()) < before, 40000, 50))) throw new Error('The window stays open.'); await keyboard() }
+      let stood = 0, jumped = false
+      const stands = () => page.evaluate(() => Math.round(scrollY))
+      const opens = async (button: Locator) => {
+        const before = await windows.count(); await button.scrollIntoViewIfNeeded(); if (!before) stood = await stands()
+        await press(button); if (!(await until(async () => (await windows.count()) > before, 15000, 50))) throw new Error('No window opened.')
+      }
+      const closes = async (button: Locator) => {
+        const before = await windows.count(); await press(button); if (!(await until(async () => (await windows.count()) < before, 40000, 50))) throw new Error('The window stays open.')
+        await keyboard(); let now = stood
+        // Whoever has chosen a photograph goes on where it was for, and has not to look for that place again. To a new section the admin goes down by itself.
+        if (!jumped && before === 1 && (jumped = !(await until(async () => (now = await stands()) > stood - 300, 2000, 50)))) fail(`${what}: a window was closed, and the page beneath it stands at ${now} px. When the window was opened it stood at ${stood} px`)
+      }
       /** Nobody works at the edge of the screen: there the bar with the buttons lies over the page, and a line that is dragged there makes it run. */
       const middle = (box: Locator) => box.evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' }))
       const inside = (button: string | RegExp) => top().getByRole('button', { name: button }).filter({ visible: true }).last()
