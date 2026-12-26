@@ -10,7 +10,7 @@ import { roleOf } from './access'
 import * as content from './collections/content'
 import { Documents, Media } from './collections/Media'
 import { Users } from './collections/Users'
-import { prepared } from './fields'
+import { askAgain, prepared } from './fields'
 import { editor } from './fields/editor'
 import { houseFields } from './fields/house'
 import { Announcements, BannedVocabulary, Facts, GoldRate, Home, Navigation, SiteSettings, Verification } from './globals'
@@ -44,7 +44,7 @@ const withHouseRules = (c: CollectionConfig): CollectionConfig => {
   // What is written over hours, by more than one person: nobody's work is lost, by them or by another screen.
   const written = typeof c.versions === 'object' && Boolean(c.versions.drafts), before = c.hooks?.beforeOperation ?? []
   return {
-    ...c, fields: houseFields([...c.fields, ...(written ? SAVER : []), ...(['faqs', 'journal', 'pages', 'policies', 'boutiques', 'timeline', 'techniques'].includes(c.slug) ? [prepared] : [])]),
+    ...c, fields: houseFields([...c.fields, askAgain, ...(written ? SAVER : []), ...(['faqs', 'journal', 'pages', 'policies', 'boutiques', 'timeline', 'techniques'].includes(c.slug) ? [prepared] : [])]),
     admin: { ...c.admin, hideAPIURL: true, components: { ...c.admin?.components, edit: { ...c.admin?.components?.edit, beforeDocumentControls: [`@/components/admin/KeepWork#${written ? 'KeepWork' : 'StillUnsaved'}`] } } },
     hooks: {
       ...c.hooks,
@@ -58,7 +58,7 @@ const withHouseRules = (c: CollectionConfig): CollectionConfig => {
     },
   }
 }
-const withGlobalRules = (g: GlobalConfig): GlobalConfig => ({ ...g, fields: houseFields(g.fields), admin: { ...g.admin, hideAPIURL: true, components: { ...g.admin?.components, elements: { ...g.admin?.components?.elements, beforeDocumentControls: ['@/components/admin/KeepWork#StillUnsaved'] } } }, hooks: { ...g.hooks, beforeOperation: [settingsNotOverNewer, ...(g.hooks?.beforeOperation ?? [])], beforeValidate: [...(g.hooks?.beforeValidate ?? []), withoutTheGoneInSettings], afterChange: [...(g.hooks?.afterChange ?? []), auditGlobal, revalidateGlobal] } })
+const withGlobalRules = (g: GlobalConfig): GlobalConfig => ({ ...g, fields: houseFields([...g.fields, askAgain]), admin: { ...g.admin, hideAPIURL: true, components: { ...g.admin?.components, elements: { ...g.admin?.components?.elements, beforeDocumentControls: ['@/components/admin/KeepWork#StillUnsaved'] } } }, hooks: { ...g.hooks, beforeOperation: [settingsNotOverNewer, ...(g.hooks?.beforeOperation ?? [])], beforeValidate: [...(g.hooks?.beforeValidate ?? []), withoutTheGoneInSettings], afterChange: [...(g.hooks?.afterChange ?? []), auditGlobal, revalidateGlobal] } })
 
 export default buildConfig({
   admin: {

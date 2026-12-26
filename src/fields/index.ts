@@ -8,6 +8,9 @@ import { codedSlug, kindOf, LIST_RESERVED, madeFrom, reservedProblem, rootSlug, 
 /** A box that staff neither fill in nor need to read. It is not on their screens either as a column, a filter, a box to change in several entries, or a difference between two versions. */
 export const UNSEEN = { hidden: true, disableBulkEdit: true, disableListColumn: true, disableListFilter: true, components: { Diff: '@/components/admin/Nothing#Nothing' } }
 
+/** Holds nothing and shows nothing. Stands in every form of the admin, so that the boxes that go with a choice always come up: the component says how. */
+export const askAgain: Field = { name: 'askAgain', type: 'ui', admin: { disableListColumn: true, components: { Field: '@/components/admin/AskAgain#AskAgain' } } }
+
 export const media = (name: string, label: string, description?: string, extra: Partial<Field> = {}): Field =>
   ({ name, label, type: 'upload', relationTo: 'media', admin: { description }, ...extra }) as Field
 

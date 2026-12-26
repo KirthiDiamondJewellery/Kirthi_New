@@ -177,7 +177,19 @@ export async function editingJourneys(base: string, admin: Account, env: Record<
     if (!(await comes(async () => (await kept('pieces', word)).shortDescription === 'Ask our concierge.'))) fail('What was typed right before a refused “Publish” is not in the draft')
     await desk.page.unrouteAll({ behavior: 'ignoreErrors' })
 
-    // 5. Where a link leads is said beneath it, while it is typed.
+    // 5. Whoever chooses something while the site still answers about the last word gets the boxes that go with the choice. The answer is held here until the choice is made.
+    let asks = () => {}, answers = () => {}
+    const about = new Promise<void>((r) => { asks = r }), pressed = new Promise<void>((r) => { answers = r })
+    await open(desk.page, '/admin/collections/media/create', '#field-alt')
+    await desk.page.route((u) => u.pathname.endsWith('/media/create'), async (r) => { if (r.request().method() === 'POST') { asks(); await pressed } await r.continue() })
+    await desk.page.fill('#field-alt', 'A ring on a table')
+    await Promise.race([about, sleep(15000)])
+    await desk.page.locator('label[for="field-provenance-original"]').click()
+    answers()
+    await desk.page.locator('#field-source').waitFor({ timeout: 15000 }).catch(() => fail('“Original” is chosen right after the description, and the box for the source does not come up'))
+    await desk.page.unrouteAll({ behavior: 'ignoreErrors' })
+
+    // 6. Where a link leads is said beneath it, while it is typed.
     await open(desk.page, '/admin/globals/navigation', '.render-fields')
     await desk.page.locator('.array-field__add-row').first().click()
     const link = desk.page.locator('input[id^="field-"][id$="link"], input[id^="field-"][id$="href"]').first()
@@ -188,7 +200,7 @@ export async function editingJourneys(base: string, admin: Account, env: Record<
       if (!(await comes(async () => want.test(await beneath.innerText().catch(() => ''))))) fail(`Beneath the link “${typed}” stands: ${(await beneath.innerText().catch(() => 'nothing')).replace(/\s+/g, ' ').slice(0, 200)}`)
     }
 
-    // 6. A piece that has never been on the site, planned on the screen for tomorrow. Tomorrow comes, the host calls, and it is there.
+    // 7. A piece that has never been on the site, planned on the screen for tomorrow. Tomorrow comes, the host calls, and it is there.
     const plan = await make('pieces', { name: 'Planned for tomorrow', slug: 'planned-for-tomorrow' })
     await open(desk.page, `/admin/collections/pieces/${plan}`, '#field-name')
     await desk.page.locator('.form-submit .popup button').last().click()

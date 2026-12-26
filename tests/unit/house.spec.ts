@@ -52,6 +52,9 @@ describe('what holds for every field in the admin', async () => {
     expect(own.filter((c) => !c.admin.components?.edit?.beforeDocumentControls?.includes(`@/components/admin/KeepWork#${drafts(c) ? 'KeepWork' : 'StillUnsaved'}`)).map((c) => c.slug)).toEqual([])
     expect(globals.filter((g) => !g.admin.components?.elements?.beforeDocumentControls?.includes('@/components/admin/KeepWork#StillUnsaved')).map((g) => g.slug)).toEqual([])
   })
+  it('every form asks once more for the boxes that go with a choice, where the admin would have forgotten to', () => {
+    expect([...own, ...globals].filter((of) => !of.fields.some((f) => 'name' in f && f.name === 'askAgain')).map((of) => of.slug)).toEqual([])
+  })
   it('fields are called by words: no capitals in the middle, no computer words', () => {
     const labels = all.flatMap(({ where, field }) => ('label' in field && typeof field.label === 'string' ? [[where, field.label] as const] : []))
     expect(labels.length).toBeGreaterThan(200)
