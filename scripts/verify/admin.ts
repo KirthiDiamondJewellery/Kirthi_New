@@ -289,6 +289,5 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
     note('Driven through the screens: the public form, sign-in, the dashboard, the piece edit screen at desktop and phone width, preview and leaving it, also of a piece that was never published.')
     note('Driven through the same API the screens use: upload, blocked publish, publish, usage and delete guard, drafts, version restore, unpublish.')
     note('A bridal story: refused without consent, published with it, and taken off the site with its photograph by the button for a client who no longer agrees, on a phone.')
-    note('Not covered yet: a film chosen on the upload screen, and building an article with inline media.')
   })
 }

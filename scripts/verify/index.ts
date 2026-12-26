@@ -1,6 +1,5 @@
 /**
  * verify: one command that runs all the checks and writes verify-report/index.html and report.json.
- * Not covered: many files uploaded at once, and an article with pictures in its text built through the screens.
  *
  *   pnpm verify                      build on a throwaway database, start the app, check it, clean up
  *   pnpm verify --url https://…      check production, or a deployment that waits to go live (no build, no test data).
@@ -38,6 +37,7 @@ import { storageStandIn } from '../../tests/storageStandIn'
 import { storyChecks, templateChecks } from './templates'
 import { toldChecks } from './told'
 import { ownAddress, trialAddress } from './trial'
+import { writingJourneys } from './writing'
 
 const args = process.argv.slice(2)
 const flag = (name: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined }
@@ -218,6 +218,7 @@ async function main() {
     if (!remote) await requestForm(base, admin)
     if (!remote) await adminJourneys(base, admin, 'verify-report/screens', store?.files)
     if (!remote) await editingJourneys(base, admin, env, 'verify-report/screens')
+    if (!remote) await writingJourneys(base, admin, 'verify-report/screens')
     if (!remote) await outageCheck(base, dbName, sql, env, () => server!.log())
     if (!remote) await silenceCheck(base, admin, dbName, sql, env, () => server!.log())
 
