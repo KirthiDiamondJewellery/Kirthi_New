@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { Lock, Order, OrderNow, Quote, Site } from '@/lib/orders/contract'
-import { callDay, openWhen } from '@/lib/orders/days'
+import { indiaDate } from '@/lib/india'
+import { callDay, openWhen, opensAt } from '@/lib/orders/days'
 import { can, keepUnpaidDays, LABEL, LIMITS, openAlarms, returnUntil } from '@/lib/orders/rules'
 import { isSaid, said } from '@/lib/orders/said'
 import { boutique, pieceName, text } from '@/lib/orders/texts'
@@ -13,7 +14,7 @@ export type Case =
   | 'waiting' | 'failed' | 'taken' | 'pending' | 'unknown' | 'wrong' | 'no-link' | 'over' | 'transfer' | 'transfer-over'
   | 'expired' | 'money-waits' | 'too-late' | 'ended-by-buyer' | 'ended-by-house' | 'cancelled-by-buyer' | 'cancelled-by-house'
   | 'paid' | 'about-to-begin' | 'being-made' | 'on-its-way' | 'to-collect' | 'delivered' | 'returning' | 'in-repair' | 'returned' | 'lost'
-  | 'held' | 'held-over' | 'ordering' | 'hold-over' | 'sold'
+  | 'held' | 'held-over' | 'ordering' | 'ordered' | 'hold-over' | 'sold'
 
 /** In these cases the page has the link to pay, and says until when. */
 export const PAYS: Case[] = ['waiting', 'failed']
@@ -46,7 +47,7 @@ export function caseOf(x: OrderNow, now: Date): Case {
     case 'delivered': return o.repairSince ? 'in-repair' : comesBack(o) ? 'returning' : 'delivered'
     case 'returned': return o.returnWhy === 'lost' ? 'lost' : 'returned'
     case 'held': return ahead(o.holdUntil, now) ? 'held' : 'held-over'
-    case 'released': return x.next ? 'ordering' : 'hold-over'
+    case 'released': return !x.next ? 'hold-over' : x.next.state === 'awaiting' ? 'ordering' : 'ordered'
     case 'sold': return 'sold'
   }
 }
@@ -67,13 +68,19 @@ function takenBy({ why, until }: Quote, lock: Lock | null, now: Date): string {
   return `Someone else is buying it at the moment.${until ? ` It may become free again at ${near(until, now)}.` : ''}${link}`
 }
 
-/** What the page still has to know of the piece as it is offered today: null when it is not on the site any more. */
-export type Offer = { quote: Quote; lock: Lock | null } | null
+/** What the page still has to know of the piece as it is offered today: null when it is not on the site any more. `root` is where all his orders for it have begun. */
+export type Offer = { quote: Quote; lock: Lock | null; root: Order | null } | null
 type C = { x: OrderNow; o: Order; site: Site; offer: Offer }
 const t = ({ site, o }: C, name: Parameters<typeof text>[0], more?: Record<string, string>) => text(name, site, o, more)
 const paid = (o: Order) => money(o.paidAmount ?? o.amount ?? 0)
-/** Whether the piece is free again after an unpaid order, and nothing where that means nothing or is not so. */
-const freeAgain = ({ o, offer }: C) => (o.madeToOrder || !offer || ['sold', 'held'].includes(offer.quote.why ?? '') ? '' : ', and the piece is free again')
+/** Until when the house holds the piece for him whatever becomes of his order: a client’s hold gets it back when the order ends unpaid (6.5). */
+export const holdGoesOn = (root: Order | null | undefined, now: Date) => (root && ['held', 'released'].includes(root.state) && !root.closedAt && ahead(root.holdUntil, now) ? clock(new Date(root.holdUntil!), now) : '')
+/** What has become of the piece after an unpaid order, and nothing where that means nothing or is not known. */
+function freeAgain({ o, offer, site }: C): string {
+  if (o.madeToOrder || !offer) return ''
+  const until = holdGoesOn(offer.root, site.now)
+  return until ? `. We still hold the piece for you until ${until}` : ['sold', 'held'].includes(offer.quote.why ?? '') ? '' : ', and the piece is free again'
+}
 const taken = ({ o, offer, site }: C) => (offer && !o.madeToOrder ? takenBy(offer.quote, offer.lock, site.now) : '')
 const minutes = (until: string, now: Date) => { const n = Math.ceil((Date.parse(until) - now.getTime()) / 60_000); return `${n} ${n === 1 ? 'minute' : 'minutes'}` }
 const small = (line: string) => line.charAt(0).toLowerCase() + line.slice(1)
@@ -131,20 +138,27 @@ const SAYS: Record<Case, (c: C) => string[]> = {
   held: (c) => ['This piece is held for you.', c.offer && !c.offer.quote.why ? t(c, 'held') : `We hold ${pieceName(c.o)} for you until ${clock(new Date(c.o.holdUntil!))}. You can see it here, come to the boutique, or call us.`],
   'held-over': () => ['This piece is held for you.', 'The time has ended. Please call us, and we will see whether the piece is still here.'],
   ordering: () => ['You are ordering this piece.'],
+  ordered: () => ['You have ordered this piece.', 'The link to your order is in your e-mail.'],
   'hold-over': () => ['This hold has ended.', 'Please ask us if you would still like the piece.'],
   sold: () => ['This piece has been sold to you at the boutique.'],
 }
 
 /** What is announced for a day is said only as long as it lies ahead. After that its own line says what has happened: the refund, or that a promise was not kept. */
-function toCome(line: string, { refundStartedAt, refunded, promisedBy }: Order, now: Date): string {
-  const over = [refundStartedAt || refunded ? / We start the refund by [^.]+\./ : null, refunded ? / Your bank then needs [^.]+\./ : null, promisedBy && !ahead(promisedBy, now) ? / The piece is [^.]+ at the latest\./ : null]
+function toCome(line: string, x: OrderNow, { now, boutiques }: Site): string {
+  const { refundStartedAt, refunded, promisedBy } = x.order, end = ending(x)
+  /** The next day on which somebody can call, as `callDay` names it: today until an hour before the last boutique closes. */
+  const call = (from: Date) => indiaDate(opensAt(new Date(from.getTime() + 3_600_000), boutiques))
+  const over = [
+    (refundStartedAt || refunded) && / We start the refund by [^.]+\./, refunded && / Your bank then needs [^.]+\./, promisedBy && !ahead(promisedBy, now) && / The piece is [^.]+ at the latest\./,
+    end?.what === 'late' && call(new Date(end.at)) < call(now) && / We will call you [^.]+\./, !openAlarms(x.events, 'return').length && / and call you [^.]+ to agree the day/,
+  ]
   return over.reduce<string>((left, part) => (part ? left.replace(part, '') : left), line)
 }
 
 /** The heading of an order and the sentences that stand directly below it. */
 export function says(x: OrderNow, site: Site, offer: Offer): { head: string; lines: string[] } {
   const [head, ...lines] = SAYS[caseOf(x, site.now)]({ x, o: x.order, site, offer })
-  return { head, lines: [...lines, notSent(x)].filter(Boolean).map((line) => toCome(line, x.order, site.now)) }
+  return { head, lines: [...lines, notSent(x)].filter(Boolean).map((line) => toCome(line, x, site)) }
 }
 
 /** Codes that say something only as long as this is so. The page can be opened again with the same address much later. */

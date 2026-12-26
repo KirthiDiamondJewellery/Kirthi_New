@@ -6,7 +6,7 @@ import { cache, type ReactNode } from 'react'
 import { AskUs, Callable } from '@/components/shop/AskUs'
 import { Closed, moneyLines, OrderCard, Seller, Step, Terms, ThePrice } from '@/components/shop/OrderCard'
 import { OrderWatch } from '@/components/shop/OrderWatch'
-import { answer, type Case, caseOf, isOver, markOf, PAYS, says } from '@/components/shop/says'
+import { answer, type Case, caseOf, holdGoesOn, isOver, markOf, PAYS, says } from '@/components/shop/says'
 import { allOf, ThePiece, Trial } from '@/components/shop/ThePiece'
 import { cms, seller, shop } from '@/lib/cms'
 import { offerFor } from '@/lib/offer'
@@ -24,7 +24,14 @@ type Props = { params: Promise<{ token: string }>; searchParams: Promise<{ said?
 
 /** In these cases the buyer is asked to pay, now or in a moment. In the others he has perhaps paid already. */
 const ASKED: Case[] = [...PAYS, 'no-link']
-const read = cache(async (token: string) => orderNow(await cms(), { token }))
+const idOf = (x: number | { id: number } | null | undefined) => (x && typeof x === 'object' ? x.id : x)
+/** The order, and for a client’s hold the order it has become. Once that one is paid the hold is closed, and only whoever has the piece then can tell that it came from there. */
+const read = cache(async (token: string): Promise<OrderNow | null> => {
+  const payload = await cms(), x = await orderNow(payload, { token })
+  if (x?.order.state !== 'released' || x.next || !x.lock) return x
+  const has = (await orderNow(payload, { id: x.lock.order }))?.order
+  return has && idOf(has.cameFrom) === x.order.id ? { ...x, next: has } : x
+})
 /**
  * The title stands in the history of the browser, so it says how far the order is, and neither a name nor a piece. An iPhone
  * offers to call whatever looks like a telephone number, also the number of a bank account. Here it leaves that to our own links.
@@ -34,7 +41,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: { absolute: x ? `${says(x, site, null).head.replace(/\.$/, '')}. Your order, ${site.house.name}` : `We cannot find this order, ${site.house.name}` }, robots: { index: false, follow: false }, formatDetection: { telephone: false } }
 }
 
-const idOf = (x: number | { id: number } | null | undefined) => (x && typeof x === 'object' ? x.id : x)
 /** The piece as it is offered today, for whoever would still like it. Null while it is not on the site. */
 async function today(o: Order, now: Date) {
   const id = idOf(o.piece)
@@ -68,7 +74,7 @@ async function Waiting({ x, site, kind }: { x: OrderNow; site: Site; kind: Case 
   const { order: o } = x, { s, now } = site, copy = o.pieceCopy!, price = o.priceCopy, may = (step: string) => can(x, step, { kind: 'buyer' }, site) === true
   const form = `/buy/${copy.slug}?from=${o.token}`, sum = money(o.amount ?? 0), byLink = PAYS.includes(kind), at = boutique(site, o.collectAt), note = s.paymentNote?.trim()
   // The browsers inside these two apps cannot open the page of a bank.
-  const inApp = /Instagram|FBAN|FBAV|FB_IAB/.test((await headers()).get('user-agent') ?? '')
+  const inApp = /Instagram|FBAN|FBAV|FB_IAB/.test((await headers()).get('user-agent') ?? ''), hold = o.cameFrom ? holdGoesOn((await orderNow(await cms(), { id: idOf(o.cameFrom)! }))?.order, now) : ''
   const button = byLink ? <a className="btn primary" href={o.linkUrl!}>Pay {sum}</a> : kind === 'unknown' ? <Step order={o} name="look" main>Look again</Step> : kind === 'no-link' ? <Step order={o} name="link" main>Try again</Step> : kind === 'over' && may('again') ? <Step order={o} name="again" main>End this order and begin again</Step> : null
   return (
     <>
@@ -122,7 +128,7 @@ async function Waiting({ x, site, kind }: { x: OrderNow; site: Site; kind: Case 
         <Seller site={site} />
         {byLink ? <div className="actions">{button}</div> : null}
       </section>
-      {may('cancel') ? <section className="wrap questions"><Closed title="End this order"><p>{o.madeToOrder ? 'Nothing is charged.' : 'The piece becomes free again, and nothing is charged.'}</p><Step order={o} name="cancel">Yes, end this order</Step></Closed></section> : null}
+      {may('cancel') ? <section className="wrap questions"><Closed title="End this order"><p>{tie(o.madeToOrder ? 'Nothing is charged.' : hold ? `Nothing is charged, and we go on holding the piece for you until ${hold}.` : 'The piece becomes free again, and nothing is charged.')}</p><Step order={o} name="cancel">Yes, end this order</Step></Closed></section> : null}
     </>
   )
 }
@@ -133,7 +139,7 @@ function Other({ x, site, kind, offer }: { x: OrderNow; site: Site; kind: Case; 
   const copy = kind === 'held' && offer ? pieceCopyOf(offer.piece, { s: site.s }) : o.pieceCopy, price = kind === 'held' ? offer?.quote.price : null
   return (
     <section className="wrap">
-      {next ? <p className="actions"><Link className="btn primary" href={`/order/${next.token}`} prefetch={false}>Go to your order</Link></p> : null}
+      {kind === 'ordering' ? <p className="actions"><Link className="btn primary" href={`/order/${next!.token}`} prefetch={false}>Go to your order</Link></p> : null}
       {copy ? <ThePiece copy={copy}>{kind === 'held' ? allOf(copy, offer?.piece.huid).map((line) => <p key={line}>{tie(line)}</p>) : undefined}</ThePiece> : null}
       {price ? <><ThePrice price={price} ways={offer!.quote.ways} />{price.gold ? <p className="note">The price follows the gold rate until you order.</p> : null}</> : null}
       {open && ['expired', 'ended-by-buyer', 'held'].includes(kind) ? <p className="actions"><Link className="btn primary" href={form!} prefetch={false}>{kind === 'held' ? 'Buy this piece' : 'Begin again'}</Link></p> : null}
