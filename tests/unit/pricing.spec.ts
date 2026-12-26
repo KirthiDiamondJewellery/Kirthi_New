@@ -79,6 +79,8 @@ describe('a fixed price', () => {
   it('is taken apart into what it is before GST and the GST in it, and the two always make up the price', () => {
     expect(fixedParts(246100, 3)).toEqual({ taxable: 238932, gst: 7168 })
     expect(fixedParts(99000, 0)).toEqual({ taxable: 99000, gst: 0 })
+    // Rounded up to a whole rupee, the part before GST would be more than the price, and the GST less than nothing.
+    expect(fixedParts(99000.5, 0)).toEqual({ taxable: 99000.5, gst: 0 })
     for (let total = 1; total < 600000; total += 397) {
       const { taxable, gst } = fixedParts(total, 3)
       expect([taxable + gst, Number.isInteger(taxable), Math.abs(gst - taxable * 0.03) < 1]).toEqual([total, true, true])

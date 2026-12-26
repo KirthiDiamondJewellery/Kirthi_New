@@ -62,9 +62,9 @@ export function goldValue({ goldWeight, goldPurity: p }: Priced, rates: Rates | 
   return rupees(goldWeight * (perGram(p, rates) ?? (rates.rate22 / FINE['22kt']) * FINE[p]))
 }
 
-/** A fixed price, which holds the GST already, taken apart: what it is before GST, in whole rupees, and the GST. */
+/** A fixed price, which holds the GST already, taken apart: what it is before GST, in whole rupees and never more than the price, and the GST. */
 export function fixedParts(total: number, gstPercent: number): { taxable: number; gst: number } {
-  const taxable = rupees(total / (1 + gstPercent / 100))
+  const taxable = Math.min(total, rupees(total / (1 + gstPercent / 100)))
   return { taxable, gst: total - taxable }
 }
 
