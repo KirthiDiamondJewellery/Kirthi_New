@@ -26,6 +26,8 @@ const details = { alt: 'A ring', provenance: 'original', source: 'Studio', taken
 const picture = (data = {}, f = file()) => payload.create({ collection: 'media', data: { ...details, ...data }, file: f })
 const page = (title: string, image: number) => payload.create({ collection: 'pages', data: { title, _status: 'published', layout: [{ blockType: 'image', media: image }] } as never })
 const said = async (p: Promise<unknown>) => p.then(() => 'nothing was refused', (e: Error) => e.message)
+/** What stands beneath the boxes, where the message only names them. */
+const beneath = async (p: Promise<unknown>) => p.then(() => [], (e: { data: { errors: { message: string }[] } }) => e.data.errors.map((x) => x.message))
 
 beforeAll(async () => {
   payload = await getPayload({ config: await config })
@@ -271,6 +273,8 @@ describe('the still picture of a film', () => {
     expect(await shown({ mainFilm: film, mainFilmPoster: film })).toMatch(/Poster frame/)
     expect(await said(payload.create({ collection: 'pieces', data: { name: 'A ring in a film', film: still, _status: 'published' } as never }))).toMatch(/Film/)
     expect(await shown({ mainFilm: film, mainFilmPoster: still, layout: [{ blockType: 'film', film, poster: still }] })).toBe('nothing was refused')
+    expect(await beneath(payload.create({ collection: 'pages', data: { title: 'Two films', _status: 'published', mainFilm: still, mainFilmPoster: film } as never }))).toEqual(['This is a photograph. Please choose a film here.', 'This is a film. Please choose a photograph here.'])
+    expect(await beneath(picture({ poster: film }, movie()))).toEqual(['This is a film. Please choose a photograph here.'])
   })
 })
 
@@ -304,17 +308,22 @@ describe('a paper', () => {
     await payload.delete({ collection: 'pieces', id: piece.id, ...as('owner') })
     await payload.delete({ collection: 'documents', id: sheet.id, ...as('owner') })
   })
-  it('that was filed elsewhere does not keep a photograph on the site when it is to be taken off', async () => {
+  it('that was filed elsewhere since, or that one may not see, keeps nobody from correcting a photograph or from taking it off the site', async () => {
     const paper = await payload.create({ collection: 'documents', data: { kind: 'Consent' }, file: file() }), original = await picture()
     const photo = await picture({ consentPaper: paper.id }), made = await picture({ provenance: 'ai-extended', sourceOriginal: original.id })
+    const change = (id: number, data: object, role = 'editor') => payload.update({ collection: 'media', id, data, ...as(role) })
+    // A contributor sees no consents, and no box for them.
+    expect((await change(photo.id, { alt: 'A ring on a hand' }, 'contributor')).alt).toBe('A ring on a hand')
+    const copy = await payload.duplicate({ collection: 'media', id: photo.id, ...as('contributor') })
+    expect([copy.consentPaper, (await payload.findByID({ collection: 'media', id: copy.id, depth: 0 })).consentPaper]).toEqual([undefined, paper.id])
     await payload.update({ collection: 'documents', id: paper.id, data: { kind: 'Other', title: 'Withdrawn' }, ...as('owner') })
     // The same with an original that turned out to be none.
-    await payload.update({ collection: 'media', id: original.id, data: { provenance: 'ai-extended' }, ...as('editor') })
-    for (const { id } of [photo, made]) {
-      expect((await payload.update({ collection: 'media', id, data: { withheld: true }, ...as('editor') })).readyToPublish).toBe(false)
-      // Before it is shown again, the box that names it has to be put right.
-      expect(await said(payload.update({ collection: 'media', id, data: { withheld: false }, ...as('editor') }))).toMatch(/following field is invalid/)
-    }
+    await change(original.id, { provenance: 'ai-extended' })
+    for (const { id } of [photo, made]) expect((await change(id, { withheld: true })).readyToPublish).toBe(false)
+    expect((await change(photo.id, { withheld: false })).readyToPublish).toBe(true)
+    // A new choice is looked at, and the reason stands beneath the box.
+    expect(await beneath(picture({ consentPaper: paper.id }))).toEqual(['This paper is not filed as a consent. Change its kind first, or choose another.'])
+    expect(await beneath(picture({ provenance: 'ai-extended', sourceOriginal: original.id }))).toEqual(['This is not marked as an original. Set its provenance first, or choose another.'])
   })
 })
 
