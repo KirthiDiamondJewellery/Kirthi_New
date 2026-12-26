@@ -17,7 +17,11 @@ export type Shop = { state: 'closed' | 'test' | 'live'; mode: Mode; missing: str
 export type Site = { s: Selling; house: SiteSetting; facts: Facts; boutiques: Boutique[]; url: string; now: Date }
 export type Keys = { id: string; secret: string; webhook: string; api: string }
 /** What stands in `payload.kv` under each name of `KV` in src/lib/selling.ts (4.1, 10.2, 12.3, 15.6). */
-export type Kept = { pause: NonNullable<Shop['pause']>; refusals: { n: number }; tidy: { startedAt: string; finishedAt?: string; left?: string[] }; number: string /* "W2627-0042" */ }
+export type Kept = {
+  pause: NonNullable<Shop['pause']>; refusals: { n: number }; number: string /* "W2627-0042" */
+  /** The last run of the timer. `left`: what it had to give up. `wholeAt`: when it last had to give up nothing. `pagesAt`: since when pages are not made new yet. `booksOn`: the day, in India, of the last comparison with Razorpay. */
+  tidy: { startedAt: string; finishedAt?: string; left?: string[]; wholeAt?: string; pagesAt?: string; booksOn?: string }
+}
 
 // ---- Codes ----
 /** What a step answers: its own name when it worked, or why it did not. `said()` has a sentence for each. */

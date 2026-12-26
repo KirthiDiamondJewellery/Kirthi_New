@@ -13,7 +13,7 @@ const sum = (refunds: Refund[], ...of: Refund['status'][]) => refunds.filter((r)
 const OVER: Dispute['status'][] = ['won', 'lost', 'closed']
 const disputesIn = (events: OrderEvent[]) => events.filter((e) => e.key?.startsWith('alarm:dispute:')).map((e) => (e.ids ?? {}) as Ids & { status?: Dispute['status'] })
 /** What the bank has taken back. Razorpay goes on calling the payment itself `captured`. */
-const lostIn = (events: OrderEvent[]) => disputesIn(events).filter((d) => d.status === 'lost').reduce((n, d) => n + (d.amount ?? 0), 0)
+export const lostIn = (events: OrderEvent[]) => disputesIn(events).filter((d) => d.status === 'lost').reduce((n, d) => n + (d.amount ?? 0), 0)
 
 /** Writes down what Razorpay says of a dispute. `order` is null when its payment stands on none: then the house has to look. */
 export async function disputed(deps: Deps, d: Dispute, order: number | null): Promise<void> {

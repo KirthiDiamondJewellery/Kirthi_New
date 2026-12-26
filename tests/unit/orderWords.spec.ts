@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Actor, Boutique, Order, SaidCode, State, TextName } from '@/lib/orders/contract'
 import { timeLeft } from '@/components/admin/DaysLeft'
-import { addWorkingDays, callDay, endOfNextWorkingDay, opensAt, openWhen, workingDay } from '@/lib/orders/days'
+import { addWorkingDays, afterOpening, callDay, endOfNextWorkingDay, opensAt, openWhen, workingDay } from '@/lib/orders/days'
 import { can, canClaim, LABEL, ON_PIECE, STEPS } from '@/lib/orders/rules'
 import { isSaid, said } from '@/lib/orders/said'
 import { text } from '@/lib/orders/texts'
@@ -54,6 +54,16 @@ describe('the working days of the house', () => {
     const opens = (from: string, b = both) => opensAt(at(from), b).toISOString()
     expect([opens('2026-12-26T06:00:00.000Z'), opens('2026-12-26T01:00:00.000Z'), opens('2026-12-26T13:30:00.000Z'), opens('2026-12-26T13:29:00.000Z')]).toEqual(['2026-12-26T06:00:00.000Z', '2026-12-26T04:30:00.000Z', '2026-12-28T04:30:00.000Z', '2026-12-26T13:29:00.000Z'])
     expect(opens('2026-12-26T01:00:00.000Z', [KOCHI, { ...CALICUT, hours: [{ days: ['Saturday'], opens: '09:00', closes: '12:00' }] } as Boutique])).toBe('2026-12-26T03:30:00.000Z')
+  })
+  it('two hours of opening are counted while somebody is there', () => {
+    const later = (from: string, b = both, hours = 2) => afterOpening(at(from), hours, b).toISOString(), early = { ...CALICUT, hours: [{ days: ['Saturday'], opens: '08:00', closes: '11:00' }] } as Boutique
+    // At noon; before opening; half an hour before closing time on Saturday; on Sunday; at closing time itself.
+    expect(['2026-12-26T06:30:00.000Z', '2026-12-26T01:00:00.000Z', '2026-12-26T13:00:00.000Z', '2026-12-27T06:30:00.000Z', '2026-12-26T13:30:00.000Z'].map((from) => later(from)))
+      .toEqual(['2026-12-26T08:30:00.000Z', '2026-12-26T06:30:00.000Z', '2026-12-28T06:00:00.000Z', '2026-12-28T06:30:00.000Z', '2026-12-28T06:30:00.000Z'])
+    // The two hours in which both are open are two hours, not four; and one that opens earlier begins the count.
+    expect([later('2026-12-26T01:00:00.000Z', [KOCHI, early], 3), later('2026-12-26T01:00:00.000Z', [KOCHI, early], 4)]).toEqual(['2026-12-26T05:30:00.000Z', '2026-12-26T06:30:00.000Z'])
+    // Longer than a day of theirs, over a holiday, and in a house that is closed for a year.
+    expect([later('2026-12-26T04:30:00.000Z', both, 10), later('2026-12-26T13:30:00.000Z', [shop({ exceptions: closed('2026-12-28') as never })]), later('2026-12-26T13:30:00.000Z', [shop({ hours: [{ days: [], opens: '10:00', closes: '19:00' }] as never })])]).toEqual(['2026-12-28T05:30:00.000Z', '2026-12-29T06:30:00.000Z', '2026-12-26T15:30:00.000Z'])
   })
   it('“We will call you” names a day on which somebody is there', () => {
     const calls = (from: string, b = both) => callDay(at(from), b)

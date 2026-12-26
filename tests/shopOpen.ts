@@ -3,6 +3,7 @@ import { vi } from 'vitest'
 import { ensureLink } from '@/lib/orders/link'
 import type { Boutique, Deps, NewEvent, Order, OrderEvent, Piece, Selling } from '@/lib/orders/contract'
 import { lockKey, orderNow, together } from '@/lib/orders/rules'
+import { settle } from '@/lib/orders/settle'
 import { keysOf } from '@/lib/selling'
 import { standIn } from './razorpay/standIn'
 import { NOW, orderFor } from './shop'
@@ -44,6 +45,15 @@ export async function shopOpen(payload: Payload, settings: Partial<Selling> = {}
     },
     /** The same, with its payment link. */
     linked: async (piece: Piece, x: Partial<Order> = {}) => ensureLink(deps, await world.order(piece, x)),
+    /** One that was paid on Razorpay's page, as settling has left it. `since` is what stands in its row by now. */
+    bought: async (piece: Piece, x: Partial<Order> = {}, since: Partial<Order> = {}) => {
+      const o = await world.linked(piece, x)
+      rzp.pay(o.linkId!, 'captured')
+      await settle(deps, o.id, 'message'); await quiet()
+      return world.write(o.id, since)
+    },
+    /** Writes into a row what no step would write: what time and other people have done to it. */
+    write: async (id: number, data: Partial<Order>) => { if (Object.keys(data).length) await payload.db.updateOne({ collection: 'orders', id, data } as never); return world.row(id) },
     row: async (id: number) => (await read(id)).order,
     events: async (id: number): Promise<OrderEvent[]> => (await read(id)).events.reverse(),
     /** Its trail in short, the oldest line first: "step pay", "mail paid", "alarm wish". */

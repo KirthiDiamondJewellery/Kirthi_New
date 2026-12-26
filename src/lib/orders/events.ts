@@ -1,5 +1,6 @@
 import type { Where } from 'payload'
 import { fault } from '../fault'
+import { indiaDate } from '../india'
 import { sendMail } from '../mailFoot'
 import { siteNow } from '../selling'
 import type { AlarmCode, Complaint, Deps, Ids, MailContext, MailKind, NewEvent, OrderEvent } from './contract'
@@ -27,11 +28,22 @@ export const alarmLines = (code: AlarmCode, ids: Ids | undefined, at: Date, { ke
   return [{ kind: 'alarm', what: code, ids, key, at: now }, ...(mail ? [mailLine('house-alarm', 'house', at, { ...ids, alarm: code })] : [])]
 }
 export const mailLine = (what: MailKind, to: 'buyer' | 'house', at: Date, ids?: Ids): NewEvent => ({ kind: 'mail', what, to, ids, at: at.toISOString(), dueAt: at.toISOString() })
+type Fact = { order?: number; fact: string; ids?: Ids; mail?: boolean }
 /** Rings once for each fact, with its mail to the house. `ids` say what the sentence of the alarm needs besides the order. */
-export async function raise(deps: Deps, code: AlarmCode, { order, fact, ids, mail = true }: { order?: number; fact: string; ids?: Ids; mail?: boolean }): Promise<void> {
+export async function raise(deps: Deps, code: AlarmCode, about: Fact): Promise<void> { await ring(deps, code, about) }
+/** The same for whoever counts. False: it has rung before. */
+export async function ring(deps: Deps, code: AlarmCode, { order, fact, ids, mail = true }: Fact): Promise<boolean> {
   const key = `alarm:${code}:${fact}`
   const rung = await once(deps, key, async (t) => { for (const e of alarmLines(code, ids, deps.now(), { key, mail })) await t.write({ ...e, order }) })
   if (rung && mail) mailsOut(deps)
+  return rung
+}
+/** An alarm about the house itself that rings at most once a day. When it does, the one of an earlier day is over, so that no list says the same thing twice. */
+export async function ringDaily(deps: Deps, code: AlarmCode, ids?: Ids, day = indiaDate(deps.now())): Promise<boolean> {
+  const { payload } = deps, rung = await payload.count({ collection: 'order-events', where: { key: { equals: `alarm:${code}:${day}` } }, overrideAccess: true })
+  if (rung.totalDocs) return false
+  await together(payload, (t) => t.close({ order: null, codes: [code] }))
+  return ring(deps, code, { fact: day, ids })
 }
 
 /** The alarm about this fact is over, if it was open. */
@@ -77,14 +89,16 @@ async function told({ payload }: Deps, e: OrderEvent, now: string) {
 /**
  * Sends the mails whose time has come, the oldest first. Whoever has raised the number of tries sends, so one mail never
  * goes out twice because two of us were at it. If the server stops between sending and writing it does: better than never.
+ * `longest`: after so many milliseconds no other one is begun, because a silent mail server costs half a minute for each.
  */
-export async function sendDue(deps: Deps, limit = 20): Promise<{ sent: number; waiting: number }> {
-  const { payload } = deps, open: Where[] = [{ kind: { equals: 'mail' } }, { doneAt: { exists: false } }], due: Where = { dueAt: { less_than_equal: deps.now().toISOString() } }
+export async function sendDue(deps: Deps, limit = 20, longest = Infinity): Promise<{ sent: number; waiting: number }> {
+  const { payload } = deps, began = Date.now(), open: Where[] = [{ kind: { equals: 'mail' } }, { doneAt: { exists: false } }], due: Where = { dueAt: { less_than_equal: deps.now().toISOString() } }
   let sent = 0
   if (!process.env.SMTP_HOST) {
     // Nothing is counted as tried, so that they leave as soon as there is a server.
     await payload.db.updateOne({ collection: 'order-events', data: { problem: NO_SERVER }, where: { and: [...open, due, { problem: { not_equals: NO_SERVER } }] }, options: { atomic: true } } as never)
   } else for (const e of (await payload.find({ collection: 'order-events', where: { and: [...open, due] }, sort: ['dueAt', 'id'], limit, pagination: false, depth: 0, overrideAccess: true })).docs as OrderEvent[]) {
+    if (Date.now() - began >= longest) break
     const now = deps.now(), tries = (e.tries ?? 0) + 1
     if (!(await change(deps, e.id, { tries, dueAt: nextTry(now, tries) }, [open[1], due]))) continue
     const problem = await send(deps, e), over = !problem || problem === 'Not needed any more.'
