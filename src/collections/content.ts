@@ -264,7 +264,7 @@ export const Policies: CollectionConfig = {
   fields: [
     { name: 'title', type: 'text', required: true },
     ...slug('title', { root: true }),
-    lastReviewed,
+    lastReviewed('Shown on the page. Update it whenever the wording is checked.'),
     tabs({ label: 'Policy', fields: [{ name: 'summary', type: 'textarea' }, { name: 'body', type: 'richText', required: true }] }),
   ],
 }
@@ -279,7 +279,7 @@ export const Faqs: CollectionConfig = {
     { name: 'answer', label: 'Direct answer', type: 'textarea', required: true, admin: { description: '40 to 60 words that answer the question on their own.' } },
     { name: 'detail', type: 'richText' },
     row({ name: 'category', type: 'text', admin: { description: 'For finding it in this list. Not shown on the site.' } }, { name: 'sortOrder', type: 'number', admin: { description: 'The order in which AI assistants read them. On a page, the order is set in its section.' } }),
-    lastReviewed,
+    lastReviewed('When the wording was last checked, for your own records. Not shown on the site.'),
   ],
 }
 

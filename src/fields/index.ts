@@ -140,4 +140,4 @@ export const consent: Field = {
   ],
 }
 
-export const lastReviewed: Field = { name: 'lastReviewed', type: 'date', admin: { position: 'sidebar', description: 'Shown on policies. Update it whenever the wording is checked.' } }
+export const lastReviewed = (description: string): Field => ({ name: 'lastReviewed', type: 'date', admin: { position: 'sidebar', description } })

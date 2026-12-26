@@ -57,6 +57,11 @@ describe('what holds for every field in the admin', async () => {
     const parts = all.find(({ where }) => /^home\..*parts$/.test(where))?.field as { admin?: { components?: { RowLabel?: { clientProps?: { from?: string[] } } } } }
     expect(parts.admin?.components?.RowLabel?.clientProps?.from?.slice(0, 2)).toEqual(['label', 'part'])
   })
+  it('the page about the last check of the site has nothing to type in, because the check fills it in', () => {
+    const told = all.filter(({ where, field }) => where.startsWith('verification.') && field.type !== 'row')
+    expect(told.length).toBe(5)
+    expect(told.filter(({ field }) => !(field.admin as { readOnly?: boolean } | undefined)?.readOnly).map(({ where }) => where)).toEqual([])
+  })
   it('nobody outside is asked for a portrait of whoever is signed in', async () => expect((await config).admin.avatar).toBe('default'))
   it('nobody meets a technical tab, and no picture is fetched from an address on the internet', () => {
     for (const c of [...own, ...globals]) expect(c.admin?.hideAPIURL, c.slug).toBe(true)

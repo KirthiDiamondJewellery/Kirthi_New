@@ -111,13 +111,15 @@ export const BannedVocabulary: GlobalConfig = {
   fields: [{ name: 'inUse', type: 'ui', admin: { components: { Field: '@/components/admin/WordsInUse#WordsInUse' } } }, { name: 'terms', type: 'array', defaultValue: DEFAULT_WORDS, fields: [row({ name: 'term', type: 'text', required: true }, { name: 'useInstead', type: 'text', admin: { description: 'Proposed to whoever is refused. Nothing is changed by itself.' } })] }],
 }
 
+const toRead = { admin: { readOnly: true } }
+
 /** The result of the last full check of the live site, written by the nightly run and shown on the dashboard. */
 export const Verification: GlobalConfig = {
   slug: 'verification', label: 'Last check of the site', admin: { group: 'Settings', description: 'Filled in by the check that will run every night once the site is live. Not edited by hand.' }, access: { read: isStaff, update: isOwner },
   fields: [
-    { name: 'checkedAt', type: 'date', admin: { date: { pickerAppearance: 'dayAndTime' } } },
-    row({ name: 'passed', type: 'number' }, { name: 'failed', type: 'number' }, { name: 'waiting', type: 'number' }),
-    { name: 'reportUrl', type: 'text' },
+    { name: 'checkedAt', type: 'date', admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } } },
+    row({ name: 'passed', type: 'number', ...toRead }, { name: 'failed', type: 'number', ...toRead }, { name: 'waiting', type: 'number', ...toRead }),
+    { name: 'reportUrl', type: 'text', ...toRead },
   ],
 }
 
