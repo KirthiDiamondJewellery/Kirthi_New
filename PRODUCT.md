@@ -1,96 +1,142 @@
-# Product
+# Product: the new website of Kirthi Diamond Jewellery
 
 <!-- impeccable:product-schema 1 -->
 
-Written from the owner's build brief of 2026-12-02 and their decisions in chat, without a separate interview, because the brief states it is the spec. Items the owner has not yet confirmed are marked "Open".
+This paper says what the new site is for, what it does today and what it does not do yet.
+
+As of 26 December 2026. Written from the code of that day, from the owner's brief, and from what the owner has confirmed since. Decisions are in `docs/decisions.md`, open questions in `docs/questions.md`. While the repository is public, that second file is only a short note, and the full list lies outside it. Numbers such as A13 belong to `docs/decisions-needed.md`, which gives the reasons.
+
+## In short
+
+- It will replace the present website at kirthidiamonds.com.
+- It has two sides: the pages that visitors read, and the admin, where the house writes them.
+- It is built and tested, except for what stands under "What it does not do yet". It is not hosted, so nobody can visit it.
+- 28 addresses of the present site stay. Four open without anything from the house: Home, The Boutique, The Journal and the request form. The other 24 open one by one, as the house publishes their texts. Each of them has a draft.
+- Nothing can be bought on it yet. Visitors can ask for a consultation, or about a piece. Once the two boutiques are published in the admin, they can also call, or write by WhatsApp.
 
 ## Platform
 
 web
 
-## Stack
-
-Next.js (App Router), React 19, TypeScript strict, Payload CMS 3.x with Postgres in the same app at `/admin`, media in object storage behind an image CDN, hosted on Vercel in the Mumbai region. Confirmed by the owner on 2026-12-02.
-
 ## Users
 
-- **Visitors.** People in Kerala and the Malayali diaspora considering a significant diamond purchase: brides and their families, clients commissioning a bespoke piece, and buyers comparing certified diamonds. Most arrive on a mid-range Android phone on mobile data. They are deciding whether to trust this house with a large sum, so they look for proof: certification, process, real work, real people, a real address.
-- **Staff.** Non-technical boutique staff and the owner, often on a phone, who upload photographs and film and edit every word without a developer.
-- **The owner, Shekar.** Decision-maker. Reviews at each gate and approves every AI-extended asset by name.
-- **Search engines and AI answer engines.** Treated as readers: they must receive the full content of every page without running JavaScript.
+Who the site is for. The list follows the pages that the brief asks for. There are no figures about visitors yet.
 
-## Product Purpose
+| Who | What they come for |
+|---|---|
+| Brides and their families | What the house has made, how long a set takes, where to come |
+| Someone choosing a ring or another piece | The stones, the certificate, the gold, and how the price is made up |
+| Someone who wants a piece made for them | How it goes, how long it takes, what the price rests on |
+| Someone looking for a boutique | Address, opening hours, telephone, the way there |
+| Search engines and AI assistants | The same text that people read, complete in the page |
+| The owner and the staff | To change words and pictures from a phone, without help |
 
-The website of Kirthi Diamond Jewellery, a designer-led bespoke diamond house with boutiques in Palarivattom, Kochi and Puthiyara, Calicut. It has three jobs:
+## What it is for
 
-1. Show the house's real work and the evidence behind it, and lead a visitor to a consultation, an enquiry, a purchase, a call, a WhatsApp message or directions.
-2. Sell pieces online through the Boutique, with payment by Razorpay.
-3. Be found and quoted, by search engines and by AI answer engines, for diamond, bridal and bespoke jewellery questions in Kerala.
+1. Bring people to the house: to a boutique, to the telephone, to a consultation.
+2. Show the evidence, which the brief calls the real difference of the house: certificates, stones and weights, drawings, the workshop, the finished work.
+3. Sell pieces online, with payment through Razorpay. The owner decided this on 2 December 2026. It is not built yet.
+4. Stay in the house's own hands: staff change the content themselves, without a developer.
 
-Success: a visitor on a mid-range phone sees a fast, calm, distinctive site; the owner can change any word or picture from a phone; one command says whether the site is fit to ship.
+The brief says when it has succeeded. A visitor with a mid-range Android phone on mobile data sees a fast, calm, distinctive site that does not look like the website of a jewellery chain. The owner can change any word or picture from their phone. One command says whether the site is fit to go out.
 
-## Positioning
+## What it does today
 
-A bespoke house whose difference is evidence. Diamonds above 0.30 ct carry a GIA or IGI report. Gold is BIS-hallmarked. Pieces are designed and made by named people in a workshop that can be shown. A chain jeweller cannot truthfully show its designer's drawings, its certificate for the stone in front of you, and the hands that set it.
+### For visitors
 
-Open: the certification threshold, hallmark purities (18kt, 22kt) and founding dates (house 2006, family trade 1975) are as published on the current site and await the owner's confirmation.
+| Page | What it shows |
+|---|---|
+| Home | The headline, a line about the house, and a list of its parts. A part is listed once its page is published. Below them, whatever sections the house puts there. |
+| The Boutique | The collections, and the pieces, 24 on a page. While nothing is listed it says so and offers a consultation. |
+| A piece | Photographs to swipe and enlarge, the drawing laid over the finished piece, with a handle to slide between them, a film, metal, weight, stones, certificate, care, the price, with its parts when it follows the gold rate, and buttons to ask about it, by form or by WhatsApp with the name of the piece already written |
+| A collection | Its idea, a photograph, films and its pieces |
+| The Journal | Articles, 12 on a page. Each has a direct answer at the top and an author, and sources where they are given. |
+| A boutique | Address, opening hours, holidays, telephone, WhatsApp, the way there, photographs, people |
+| Pages of the house | The Heritage, Our Methodology, The Maison and others, put together from sections: texts, pictures, films, tables, questions |
+| A bridal story | The couple's photographs, the pieces, the words of the house and their own. Only with their written consent |
+| A commission | A piece made for one client: the idea, the drawing, the making, the finished piece |
+| Policies | The wording, and the day it was last reviewed |
+| The request form (`/contact`) | Name, telephone or WhatsApp, boutique, and what the visitor wants to talk about. Below it both boutiques with every way to reach them, once they are published. On every other page the same form opens from a button |
 
-## Operating Context
+What the house leaves empty is left out, and the page closes up.
 
-- Purchases are considered and high-value. The website is one step in a process that usually includes a visit to a boutique and a consultation.
-- Bridal commissions involve families, traditions and long lead times.
-- A piece is usually one of a kind. Stock of one.
-- Certificates (GIA, IGI), hallmarks (BIS), sketches, CAD renders and making-of photographs are working documents of the house and are part of what a client is shown.
-- Staff photograph and film in the boutiques and workshop and upload from phones.
-- Two boutiques, each with its own phone number and hours.
+### For the house, in the admin
 
-## Capabilities and Constraints
+- Drafts save themselves. A preview shows them as on a phone, a tablet and a desktop screen. An entry can be published at a set time, and the first screen says what is planned and what did not happen. The last 50 versions are kept, to go back to. The home page, the settings, and the lists "Authors", "People", "Timeline", "Craft techniques" and "Testimonials and press" have no drafts: what is saved there counts on the site at once.
+- When an entry, a photograph or a page of the settings is open on two screens, the older one cannot write over the newer one: nothing is saved from it, and it says who changed what it holds, and when. Whatever the house writes, from a piece to a quote, lies in a trash for 30 days when it is deleted, and can be brought back. Photographs, films, papers, requests, redirects and accounts are deleted for good.
+- A link that would lead nowhere says so while it is being written, and is left out of the page.
+- Three roles: owner, editor, and contributor, who writes drafts and cannot publish. A record says who changed which entry, and when.
+- It refuses to publish a word the house does not use, a gap in square brackets that nobody has filled in, a link to a page that does not exist, a picture without a description or its origin, a picture extended with AI that the owner has not approved, and the story of a client without the consent ticked and the signed paper attached.
+- The words of a client, entered under "Testimonials and press" or in their story or commission, appear nowhere until the house has ticked that the person agreed. The section "Pull quote" asks for no tick, so the words of a client do not belong there. When a client takes back their consent, the button "The client no longer agrees" takes the story down, and with it every photograph and film in it that no other page shows. Those that are shown elsewhere too are listed, and the house decides about them.
+- The library keeps a web version of each photograph, at most 2,880 pixels on the longer side. The camera's own files stay with the house. What is said in a film can stand on it as captions, from a file or as pasted text.
 
-- Every page of the current site is covered, and every existing URL keeps working or redirects once.
-- **The Boutique launches empty.** No product is migrated, recreated or seeded. The owner uploads every piece. Every place that lists pieces has a designed empty state and hides when there is nothing to show.
-- **Online sales through Razorpay** (owner, 2026-12-02). Each piece can be set to buy online or to enquire. Open: delivery scope, tax display, returns terms, PAN collection threshold.
-- **Nothing is created by AI from scratch.** AI may only extend a real professional photograph or film of Kirthi's work, people or premises, supplied by the owner, without changing a piece's design or a person's appearance. Every AI-extended asset is linked to its source, records the tool and what was done, and is published only after the owner approves it. No stock. Until real media exists for a slot, the slot shows a flat tonal block at the intended proportions.
-- **Existing imagery is unverified** until the owner confirms it is a real Kirthi photograph.
-- **Nothing is hard-coded.** Every word, image, navigation item, address, phone number and SEO field comes from the admin.
-- **No invented facts.** Dates, addresses, phones, hours, certifications and policies come from the owner.
-- Mobile is the primary interface: designed and tested at 360 to 390 px first.
-- Performance budgets on a mid-range phone on throttled 4G: LCP at or under 2.5 s, CLS at or under 0.1, INP at or under 200 ms, public JavaScript at or under 170 KB gzipped on first load.
-- A verification engine (`verify`) gates every change, every deploy and runs nightly.
-- Terminology: "consultation" or "bespoke consultation". "The Boutique" is the shop. "Pieces", not products. "Kirthi Brides". "The Journal". "The Maison", "The Heritage", "Our Methodology".
+### By itself, once it is hosted
 
-## Brand Commitments
+- Reads the gold rate every hour from 8:45 to 18:45, and works out the prices. A step of more than 3% waits for a person's yes. When the rate is more than three days old, a piece priced by it shows "Price on request".
+- Stores each request before it thanks the visitor, then mails it to the boutique, once a mail service is connected. If a mail does not go out, the admin says so.
+- Leaves out a photograph after the last day on which it may be used. Every page is made new at night, so that a page nobody has opened for a week is right too.
+- Keeps the lists that search engines and AI assistants read, and sends old addresses to their new page once that page is published.
+- Notes its own faults for the owner. A page that cannot be shown says that the fault is the site's, and gives the telephone numbers of the boutiques.
+- Is opened every night by a program that looks at every page and writes to the house when something is wrong, once that is switched on (runbook, "The nightly check").
 
-- Name: Kirthi Diamond Jewellery. "A bespoke diamond house."
-- **Voice:** quiet, exact, unhurried. Plain statements. No superlatives. No exclamation marks.
-- **Banned vocabulary:** "concierge", "private viewing", "private appointment". Open: whether "private consultation" joins the list.
-- **Not a typical jewellery website.** The owner has ruled out: black and gold, script or high-contrast fashion serifs with wide letter-spacing, sparkle effects, auto-rotating hero carousels, "shop by category" tile grids, offer banners, trust-badge strips, pop-ups, model shots with stock gloss.
-- **The existing website is not a design reference.** It is used only to understand what pages and content are required.
-- The bar is the best websites in the world; the owner should be able to submit the finished site to Awwwards.
-- At most two type families, self-hosted and subset.
-- Logo: a PNG exists on the current site. Open: vector logo files and any brand colours from the owner.
+### For whoever looks after the site
 
-## Evidence on Hand
+One app: Next.js 16 for the pages, Payload CMS 3 for the admin, with a Postgres database. The owner chose Vercel in Mumbai as host.
 
-- Copy of every current page, exported to `docs/discovery/data/copy/`. Raw material to restructure, not to reuse as is.
-- Ten journal articles (190 to 500 words each).
-- Two YouTube films referenced by the current site. Open: whether they are real Kirthi footage.
-- Published facts awaiting confirmation: see `docs/discovery/gate-0.md` section 7.
+`pnpm verify` is the one command. It builds a copy, opens every page at six widths and writes a report. The last complete run, on 26 December on GitHub's machines: 38 checks passed, none failed, and 3 wait for something that does not exist yet, two for real photographs and one for the finished home page. It takes 18 minutes there.
 
-Absent, and not to be fabricated:
-- **No verified photograph or film of any piece, person, workshop or boutique exists in the project yet.**
-- No pieces, prices, certificates or stone data.
-- No bridal stories with consent. The one name on the current site is unconfirmed.
-- No testimonials, press mentions, ratings or reviews.
-- No author credentials beyond the name shown on the current journal.
+`pnpm load:texts <folder> write` puts the prepared texts into the admin as drafts. Without `write` it only says what it would do (`docs/launch.md`, Part 2, step 9).
 
-## Product Principles
+## What it does not do yet, and why
 
-1. **Show the proof.** Certificates, grading data, drawings, process and people are primary content, not supporting detail.
-2. **Only what is real.** Real photographs, real facts, real pieces. An honest gap is better than a convincing fake.
-3. **The phone comes first.** If it is slow, cramped or awkward on a mid-range phone, it is wrong.
-4. **The owner holds the pen.** Anything a visitor can see or a search engine can read is editable by staff, and hard to break.
-5. **Every page ends in a next step.** Consultation, enquiry, purchase, WhatsApp, call or directions.
+**Waits for the owner**
 
-## Accessibility & Inclusion
+| Not yet | Why |
+|---|---|
+| Be visited, by the public or by the owner on their phone | The hosting account is not open yet. |
+| Open the 24 addresses | Drafts are written for all of them: the pages of the house, ten articles, and the policies for a site that does not sell yet. They wait for the owner's yes and for answers to short questions. The terms, the privacy page and the exchange policy also need the accountant or a lawyer. |
+| Show bridal stories and commissions | Their pages are ready. They stay empty until a client has agreed in writing. |
+| Show real pictures | Twelve photographs of rings have come. Necklaces, both boutiques, people, the workshop and film are missing. |
+| Send mail | No mail service is connected (A11). Requests are kept in the admin. |
+| Sell online | Designed, not built yet. To open, it needs the Razorpay account, the final terms and the accountant's answers. |
+| Have the necklace on the home page, and more movement | Three versions are being made, and the owner chooses one, or none. The necklace also needs its photograph. |
+| Ask for a second step at sign-in | Not decided (A13) |
+| Count visitors | Not decided (A20). Search Console shows how many come from Google. |
+| Say under the request form what happens to the data | The owner decides the sentence, and how long requests are kept (`docs/questions.md`). Until then nothing deletes them by itself. |
 
-WCAG 2.2 AA throughout. Touch targets at least 44 px. Everything works by touch and by keyboard. All motion respects `prefers-reduced-motion`. All content readable with JavaScript disabled. Film has captions and never plays sound without being asked.
+**Waits for whoever looks after the site**
+
+| Not yet | Why |
+|---|---|
+| Keep signed papers under lock | The store for files is open to everybody who has the address of a file. The closed store has to be there before the first signed consent is uploaded. |
+| Make lighter copies of films for phones | The owner has put it off until the first real film is ready. |
+| Show its speed with real photographs | So far only a small test picture was used: 1.6 to 1.8 seconds measured, up to 3.2 estimated. The hosted site will tell (A17). |
+| Let the house change every word | Titles and introductions of The Boutique, The Journal and Contact, and what the first two say while nothing is listed, can be written in the admin, under Pages. How a bridal story, a commission and the page of a boutique end is written under Navigation, "How a page ends". Still in the code: headings inside pages, the words on some buttons, the labels of the form, the error pages. |
+
+**Boxes in the admin that do nothing on the site yet**
+
+- Home page: "The piece shown on the home page", "The drawing of that piece", "Prompt title", "Prompt text", and in the list of parts "Part", "Position across (%)" and "Position down (%)"
+- Navigation, in the menu: "Links beneath it", "Featured image"
+- Settings: all of Announcements. In Site settings "Logo", "Short name", "Default title", "Analytics ID", "Sites that may be embedded", and "Network" under "Social links". In Facts "Terms for online orders", "Exchange policy name"
+- Pieces: "Certificate file", "360-degree spin frames", and "Role" of a picture unless it is "Hero" or "Sketch". Articles: "Tags". Questions: "Category", "Last reviewed", and "Detail" where the question stands under an article. Press mentions: "Publication logo"
+- Sections: "Embed", which leaves an empty frame on the page, "File" in a certificate panel, "Caption" and "Credit" of each picture in a gallery of the style "Swipe", and under "Layout" of a spacer or a divider everything but "Hide this section"
+
+Other boxes show on no page and are told to machines only. Search engines read "Founded year" in Facts, "Default description", "Google verification", "Bing verification" and the addresses under "Social links" in Site settings, and "Latitude" and "Longitude" of a boutique. "How it is sold" decides whether they are told the price of a piece. The file for AI assistants, `llms.txt`, holds "Founded year", "Family in the diamond trade since", "The house, in a sentence" and "Hallmark statement" from Facts, and "Default description". "Certification statement" stands in it too, and below the certificate of a piece.
+
+**Meant that way:** nothing from another website is let into a page. A film is uploaded, up to 200 MB. A map is a link.
+
+## Rules that stay
+
+- Only real photographs and films. AI may extend a real one, never make one. The original stays in the library, the tool is named, the owner approves, and the piece and the people in it are not changed.
+- Nothing is invented: no names, dates, figures or awards. One date still waits: the year 2006 stands ready on the home page and in Facts, and is not confirmed (B7).
+- The Boutique starts empty. The house enters every piece itself.
+- Every page has a next step: a consultation, a question about a piece, WhatsApp, a call, the way there.
+- The voice is quiet and exact. The admin lists the words the house does not use. The shop is The Boutique, its goods are pieces, a meeting is a consultation or a bespoke consultation.
+- Not a typical jewellery website: no black and gold, sparkle, pictures that turn by themselves, category tiles, offer banners, rows of badges, pop-ups or stock models. The present website is not a model for the design.
+- The phone comes first. Whatever is tapped is at least 44 pixels high. Only a link within running text is as high as its line.
+- Every page can be read with a keyboard, with a screen reader, and without JavaScript, the small programs that run in a browser. The measure is [WCAG 2.2](https://www.w3.org/TR/WCAG22/), level AA, the published guidelines for accessible websites.
+- Fast on a mid-range phone with a slow 4G line: the main content within 2.5 seconds (LCP), an answer to a tap within 200 milliseconds (INP), a layout that hardly moves while it loads (CLS at most 0.1), at most 170 KB of JavaScript (149 KB in the last run), a main picture of at most 200 KB.
+
+## To keep this paper true
+
+When something under "not yet" is done, take it out there and add it above. A design tool reads the comment under the title, the word under "Platform" and the table under "Users". Leave those three where they are.
