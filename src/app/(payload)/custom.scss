@@ -160,6 +160,8 @@ html[data-theme='dark'] .ko { --ko-gold: #d9b06a; --ko-red: #ff9c8f; }
 .ko-head:not(:has(img)) { grid-template-columns: 1fr; }
 .ko-head img { width: 100%; height: auto; }
 .ko-head > div { display: grid; gap: 4px; }
+/* A number goes to the next line as a whole, and is not cut at its hyphen or its spaces. */
+.ko-head :is(h1 span, a[href^='tel:']) { display: inline-block; }
 
 /* What to do now. The most urgent lines come first, in bold and beside a red line. */
 .ko-now > ul:not(:has(> li:not([class]))) { list-style: none; padding: 0; gap: 20px; }

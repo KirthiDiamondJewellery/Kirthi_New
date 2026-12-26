@@ -13,7 +13,7 @@ import { KV, shopOf, siteNow } from '@/lib/selling'
 import { timeLeft } from './DaysLeft'
 import { Step } from './Steps'
 
-const ORDERS = '/admin/collections/orders', MINUTE = 60_000, TWELVE = 12
+const ORDERS = '/admin/collections/orders', MINUTE = 60_000, DAY = 24 * 60 * MINUTE, TWELVE = 12
 /** The timer of orders comes every ten minutes. Three times without it is no chance any more. */
 const SILENT = 30 * MINUTE
 /** A form on this screen brings its reader back to it. */
@@ -69,6 +69,8 @@ function Held({ open, site }: { open: OrderNow[]; site: Site }) {
   )
 }
 
+/** What the house owes next to whoever has complained: a copy within 48 hours, then an answer. */
+const owed = (c: Complaint) => (c.copySentAt ? Date.parse(c.settleBy ?? c.createdAt) : Date.parse(c.receivedAt ?? c.createdAt) + 2 * DAY)
 /** On the first screen: which orders need somebody, what is held, which complaints wait, and whether online buying is open (15.2). What is empty is left out, so that it does not stand in the way of what is not. */
 export async function ShopCards({ payload, user }: { payload: Payload; user?: unknown }) {
   const who = staffOf(user), site = await siteNow(payload, new Date())
@@ -78,7 +80,7 @@ export async function ShopCards({ payload, user }: { payload: Payload; user?: un
     return docs.length ? <Card title="Held now" count={docs.length}><ul>{(docs as Order[]).map((o) => <Question key={o.id} o={o} site={site} />)}</ul></Card> : null
   }
   const [open, shop, complaints, trouble, pieces] = await Promise.all([
-    openOrders(payload), shopOf(payload, site), payload.find({ collection: 'complaints', where: { state: { not_equals: 'settled' } }, sort: 'receivedAt', limit: TWELVE, depth: 0, overrideAccess: true }), shopTroubles(payload, site),
+    openOrders(payload), shopOf(payload, site), payload.find({ collection: 'complaints', where: { state: { not_equals: 'settled' } }, pagination: false, depth: 0, overrideAccess: true }), shopTroubles(payload, site),
     payload.find({ collection: 'pieces', where: { and: [{ _status: { equals: 'published' } }, { sellingMode: { not_equals: 'enquire' } }] }, pagination: false, depth: 0, select: ASKED }),
   ])
   // A hold whose time is over is asked about in the card beneath, with its buttons.
@@ -92,7 +94,7 @@ export async function ShopCards({ payload, user }: { payload: Payload; user?: un
       </Card> : null}
       <Held open={open} site={site} />
       {complaints.totalDocs ? <Card title="Complaints" count={complaints.totalDocs}>
-        <ul>{(complaints.docs as Complaint[]).map((c) => <li key={c.id} className="kd-line"><Link href={`/admin/collections/complaints/${c.id}`}>{c.number}<span>{c.copySentAt && c.settleBy ? `Settle by ${shortDay(new Date(c.settleBy))}, ${timeLeft(c, site.now)}` : timeLeft(c, site.now)}</span></Link></li>)}</ul>
+        <ul>{(complaints.docs as Complaint[]).sort((a, b) => owed(a) - owed(b)).slice(0, TWELVE).map((c) => <li key={c.id} className={`kd-line${owed(c) - site.now.getTime() < DAY ? ' kd-urgent' : ''}`}><Link href={`/admin/collections/complaints/${c.id}`}>{c.number}<span>{c.copySentAt ? `Settle by ${shortDay(new Date(owed(c)))}, ${timeLeft(c, site.now)}` : `Confirm by ${near(new Date(owed(c)), site.now)}`}</span></Link></li>)}</ul>
         <More n={complaints.totalDocs} href="/admin/collections/complaints" />
       </Card> : null}
       <Card title="Selling online" count={{ live: 'Open', test: 'Trial', closed: 'Closed' }[shop.state]}>

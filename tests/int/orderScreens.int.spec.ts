@@ -6,6 +6,7 @@ import { signTime } from '@/lib/enquiry'
 import type { Actor, NewEvent, Order, Said } from '@/lib/orders/contract'
 import { orderNow, together } from '@/lib/orders/rules'
 import { RAN } from '@/lib/orders/staffEndpoints'
+import { near } from '@/lib/orders/words'
 import { KV, mailServer } from '@/lib/selling'
 import config from '@/payload.config'
 import { aPiece, orderFor } from '../shop'
@@ -50,8 +51,9 @@ const order = async (name: string, x: Partial<Order>, events: NewEvent[] = []) =
 const row = async (id: number) => (await orderNow(payload, { id }))!
 const draw = async (node: unknown) => (await read((await prerenderToNodeStream(node as never)).prelude as never)).replace(/<!--.*?-->/g, '')
 /** What somebody reads on a screen, line by line. */
-const lines = (html: string) => html.replace(/<(style|script)[^]*?<\/\1>/g, '').replace(/<\/?(p|h[1-6]|li|ul|ol|div|section|summary|button|label|dt|dd|legend|small|header|details|form|span|option)[^>]*>/g, '\n').replace(/<[^>]+>/g, '').replace(/&#x27;/g, '’').replace(/&quot;/g, '"').replace(/&amp;/g, '&').split('\n').map((l) => l.trim()).filter(Boolean)
-const cards = async (who: string) => { const html = await draw(await Dashboard({ payload, user: users[who] as never })); return Object.fromEntries([...html.matchAll(/<section class="kd-card[^>]*>([^]*?)<\/section>/g)].map((m) => { const [title, ...rest] = lines(m[1]); return [title.replace(/ ?\S*$/, (x) => (/\d|Open|Trial|Closed/.test(x) ? '' : x)), rest] })) as Record<string, string[]> }
+const lines = (html: string) => html.replace(/<(style|script)[^]*?<\/\1>/g, '').replace(/(<h1>[^<]*)<span>([^<]*)<\/span>/g, '$1$2').replace(/<\/?(p|h[1-6]|li|ul|ol|div|section|summary|button|label|dt|dd|legend|small|header|details|form|span|option)[^>]*>/g, '\n').replace(/<[^>]+>/g, '').replace(/&#x27;/g, '’').replace(/&quot;/g, '"').replace(/&amp;/g, '&').split('\n').map((l) => l.trim()).filter(Boolean)
+const board = async (who: string) => draw(await Dashboard({ payload, user: users[who] as never }))
+const cards = async (who: string) => { const html = await board(who); return Object.fromEntries([...html.matchAll(/<section class="kd-card[^>]*>([^]*?)<\/section>/g)].map((m) => { const [title, ...rest] = lines(m[1]); return [title.replace(/ ?\S*$/, (x) => (/\d|Open|Trial|Closed/.test(x) ? '' : x)), rest] })) as Record<string, string[]> }
 const view = async (id: number, who: string, searchParams: object = {}) => draw(await OrderView({ doc: { id }, payload, searchParams, user: users[who] } as never))
 const tab = async (id: number, who: string, searchParams: object = {}, hasPublishedDoc = true) => draw(await PieceNowTab({ doc: { id }, hasPublishedDoc, payload, searchParams, user: users[who] } as never))
 /** The names of the buttons on a screen, each once. */
@@ -142,7 +144,7 @@ describe('the PAN of a buyer', () => {
     expect((await press('editor', path, { do: 'show-pan' })).to).toMatch(/said=fault$/)
   })
   it('stands nowhere else', async () => {
-    const { id, piece: on } = await withPan(), html = [await view(id, 'owner'), await tab(on, 'owner'), await draw(await Dashboard({ payload, user: users.owner as never })), (await handleEndpoints({ config, request: new Request(`${HOUSE}/api/orders/${id}`, { headers: { authorization: `JWT ${token.owner}` } }) }).then((r) => r.text()))].join('\n')
+    const { id, piece: on } = await withPan(), html = [await view(id, 'owner'), await tab(on, 'owner'), await board('owner'), (await handleEndpoints({ config, request: new Request(`${HOUSE}/api/orders/${id}`, { headers: { authorization: `JWT ${token.owner}` } }) }).then((r) => r.text()))].join('\n')
     expect(html).not.toMatch(/ABCPT|1985-03|14\/03\/1985/)
     expect((await press('contributor', `/orders/${id}/step`, { do: 'show-pan' })).status).toBe(403)
   })
@@ -247,13 +249,17 @@ describe('the tab “Check”', () => {
 
 describe('what stands on the screens', () => {
   let late: number, fresh: { id: number; piece: number }, over: { id: number; piece: number }, held: { id: number; piece: number }
+  const yesterday = ago(60 * 30)
   beforeAll(async () => {
     for (const collection of ['order-events', 'orders'] as const) await payload.delete({ collection, where: { id: { exists: true } }, overrideAccess: true })
     fresh = await order('Quiet ring', { state: 'paid', handler: users.editor.id, buyerName: 'Anitha Secret', madeToOrder: false, paidAt: ago(60 * 24 * 2), knownAt: ago(60 * 24 * 2) })
     late = (await order('Late ring', { state: 'paid', handler: users.editor.id, buyerName: 'Anitha Secret', paidAt: ago(60 * 24 * 30), knownAt: ago(60 * 24 * 30), promisedFirst: ago(60 * 24 * 10), promisedBy: ago(60 * 24 * 10) })).id
     over = await order('Waiting anklet', { state: 'held', holdUntil: ago(30), buyerName: 'Rahul Secret' }, [{ kind: 'step', what: 'hold', by: users.editor.id, byWhom: 'Meera' }])
     held = await order('Star pendant', { state: 'held', holdUntil: new Date(Date.now() + 40 * 3600_000).toISOString(), buyerName: 'Rahul Secret' }, [{ kind: 'step', what: 'hold', by: users.contributor.id, byWhom: 'Ravi' }])
-    await make('complaints', { name: 'Anitha Secret', phone: '+91 98000 10001', text: 'The clasp does not close.', via: 'phone', state: 'new' })
+    const told = { name: 'Anitha Secret', phone: '+91 98000 10001', text: 'The clasp does not close.', via: 'phone', state: 'new' }
+    await make('complaints', { ...told, receivedAt: ago(60 * 24 * 10), copySentAt: ago(60 * 24 * 9), copySentBy: 'whatsapp', state: 'in-hand' })
+    await make('complaints', told)
+    await make('complaints', { ...told, receivedAt: yesterday })
   })
 
   it('on the first screen the most urgent order stands first, then what is held, the complaints, and whether anything can be bought', async () => {
@@ -263,11 +269,13 @@ describe('what stands on the screens', () => {
     expect(all.Orders.join(' ')).toMatch(/Late since .*Write the bill and send it\. All orders$/)
     const [question, ...asked] = all['Held now']
     expect([question, asked.filter((l) => /^(It is|Sold)/.test(l)), asked.slice(-2)]).toEqual(['Is Waiting anklet still in the showcase?', ['It is here, and nobody is waiting for it', 'It is here, and nobody is waiting for it', 'Sold to this client', 'Sold to this client'], ['Star pendant', expect.stringMatching(/^for Rahul Secret until /)]])
-    expect(all.Complaints.join(' ')).toMatch(/Confirm by/i)
+    // First the copy that is owed today, then the one that has a day more, then the answer in three weeks.
+    expect(all.Complaints.filter((l) => /by /.test(l))).toEqual([`Confirm by ${near(new Date(Date.parse(yesterday) + 48 * 3600_000), new Date())}`, expect.stringMatching(/^Confirm by \d\d:\d\d on /), expect.stringMatching(/^Settle by \d+ \w+, \d+ days left$/)])
+    expect((await board('editor')).match(/<h3>Complaints[\s\S]*?<\/section>/)![0].match(/kd-urgent/g)).toHaveLength(1)
     expect(all['Selling online'][0]).toMatch(/^Razorpay’s three keys are not set\. .* \d+ more things are missing\.$/)
   })
   it('a contributor is asked for the piece in the showcase, and sees no order, no complaint and no name', async () => {
-    const html = await draw(await Dashboard({ payload, user: users.contributor as never })), all = await cards('contributor')
+    const html = await board('contributor'), all = await cards('contributor')
     expect([html.includes('Is Waiting anklet still in the showcase?'), html.includes('Star pendant'), /Secret|W2627|\/admin\/collections\/(orders|complaints)|globals\/selling"/.test(html), Object.keys(all).some((k) => ['Orders', 'Complaints', 'Selling online'].includes(k))]).toEqual([true, false, false, false])
   })
   it('the tab of a piece names the client to staff only, and gives his link also to whoever has made the hold', async () => {

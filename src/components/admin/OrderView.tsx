@@ -116,7 +116,7 @@ export async function OrderView({ doc, payload, searchParams, user }: DocumentVi
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {c?.image ? <img src={sized(c.image.url, 640)} alt={c.image.alt} width={c.image.width} height={c.image.height} /> : null}
         <div>
-          <h1>{paid ? `Order ${o.number}` : `Reference ${o.reference}`}</h1>
+          <h1>{paid ? 'Order' : 'Reference'} <span>{paid ? o.number : o.reference}</span></h1>
           <p>{c ? <><a href={`/admin/collections/pieces/${c.id}`}>{pieceName(o)}</a>{c.reference ? `, ref. ${c.reference}` : ''}{o.madeToOrder ? ', made to order' : ''}</> : pieceName(o)}</p>
           <p className="ko-state">{LABEL[o.state](o).staff}</p>
           {o.promisedBy && ['paid', 'making', 'sent'].includes(o.state) ? <p>Promised by {day(new Date(o.promisedBy))}</p> : null}
