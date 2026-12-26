@@ -60,7 +60,7 @@ describe('an address that does not exist', () => {
 
 describe('the list of addresses', () => {
   /** What a database does that has fallen silent: nothing, until whoever asks gives up. */
-  const silent = (signal: AbortSignal) => new Promise((_, no) => signal.addEventListener('abort', () => no(signal.reason)))
+  const silent = (signal?: AbortSignal) => new Promise((_, no) => signal?.addEventListener('abort', () => no(signal.reason)))
   const timed = async (path: string) => { const t = performance.now(), r = await visit(path); return { ...r, took: performance.now() - t } }
   it('goes on being used while a new one does not come: nobody waits for it longer than a moment', async () => {
     const now = Date.now.bind(Date)
@@ -81,6 +81,11 @@ describe('the list of addresses', () => {
     const before = asked.length
     for (const path of ['/shop', '/about', '/never']) expect((await timed(path)).took, path).toBeLessThan(100)
     expect(asked.length).toBe(before)
+    // Then it is asked for again: a question that got no answer does not stand in the way of the next one.
+    later += 6_000
+    answer = async () => undefined
+    paths.push('/new')
+    expect((await visit('/new')).opens).toBe(true)
   }, 15_000)
   it('is not waited for without end by the first visitor either: then the page decides', async () => {
     answer = silent

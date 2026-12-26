@@ -94,6 +94,19 @@ describe('a database that falls silent', () => {
   }, 90_000)
 })
 
+describe('saves that had only just begun when it fell silent', () => {
+  it('give their connections back, or a few of them would leave the site without any', async () => {
+    // All that the site may have are there, and none has rested long enough to be asked for a sign of life.
+    const all = await Promise.all(Array(5).fill(null).map(() => payload.db.pool.connect()))
+    for (const one of all) one.release()
+    open = false
+    const begun = Array(5).fill(null).map(() => payload.create({ collection: 'timeline', data: { year: '1986', title: 'One more year', text: 'Words' } as never }))
+    expect((await Promise.allSettled(begun)).map((r) => r.status)).toEqual(Array(5).fill('rejected'))
+    open = true
+    expect(await api('POST', '/timeline', { year: '1986', title: 'One more year', text: 'Words' })).toMatchObject({ status: 201 })
+  })
+})
+
 describe('a connection that is cut off in the middle of a save', () => {
   it('fails that one save, and does not end the whole site for everybody else', async () => {
     const ended = vi.fn(), before = (await payload.count({ collection: 'timeline' })).totalDocs

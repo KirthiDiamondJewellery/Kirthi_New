@@ -24,7 +24,7 @@ async function strangers(base: string) {
  * look at the photographs that went well counts for five minutes.
  */
 export async function healthCheck(base: string, admin: { email: string; password: string }, stored: Map<string, unknown>) {
-  await check('health', '/health: all is well with a photograph on the site, not when the storage has lost it, and whatever strangers send', async ({ fail, note }) => {
+  await check('health', '/health: all is well with a photograph on the site, and not when the storage has lost it', async ({ fail, note }) => {
     const { token } = (await (await fetch(base + '/api/users/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(admin) })).json()) as { token: string }
     const headers = { authorization: `JWT ${token}` }, form = new FormData()
     form.append('file', new Blob([new Uint8Array(await sharp({ create: { width: 640, height: 800, channels: 3, background: '#8a6a2c' } }).jpeg().toBuffer())], { type: 'image/jpeg' }), 'health.jpg')
