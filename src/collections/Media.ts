@@ -1,5 +1,6 @@
-import type { CollectionAfterChangeHook, CollectionBeforeChangeHook, CollectionConfig } from 'payload'
+import type { CollectionAfterChangeHook, CollectionBeforeChangeHook, CollectionConfig, UploadFieldSingleValidation } from 'payload'
 import { APIError } from 'payload'
+import { upload } from 'payload/shared'
 import { editorField, fileOrStaff, isEditorOrOwner, isStaff, nobody, ownerField, papersFor, roleOf, staffField } from '@/access'
 import { UNSEEN } from '@/fields'
 import { wordProblems } from '@/hooks/publishRules'
@@ -8,6 +9,7 @@ import { copyHere, edges, LONGEST } from '@/lib/edits'
 import { MEDIA_TYPES, PAPER_TYPES } from '@/lib/fileKinds'
 import { detailProblems, mayBeShown, standing } from '@/lib/mediaRules'
 import { mediaUsage, paperUsage, restingOn, type Usage } from '@/lib/mediaUsage'
+import { oneAtATime } from '@/lib/oneAtATime'
 import { forgetCopies, forgetDeleted, forgetHidden } from '@/lib/pictures'
 import { fileDoor, folder, forgetUpload, keepOnlyOurs, sayPlainly, uploadRules } from '@/lib/storage'
 
@@ -17,6 +19,9 @@ const isOriginal = (_: unknown, s: { provenance?: string }) => s?.provenance ===
 const idOf = (v: unknown) => (v && typeof v === 'object' ? String((v as { id?: unknown }).id ?? '') : String(v ?? ''))
 const titles = (used: Usage[]) => used.slice(0, 5).map((u) => u.title).join(', ') + (used.length > 5 ? ` and ${used.length - 5} more` : '')
 
+/** A picture can be taken off the site whatever has become of the entries it names. A paper that was filed under another kind must not hold it there. */
+const unlessOff: UploadFieldSingleValidation = (value, options) => upload(value, (options.data as { withheld?: boolean | null }).withheld ? { ...options, filterOptions: undefined } : options)
+
 /**
  * The owner approves one picture, made in one way from one original. When any of that changes, the approval was for
  * something else and falls. Who approved and when is written here, from the account that is signed in.
@@ -25,8 +30,9 @@ const approval: CollectionBeforeChangeHook = async ({ data, originalDoc: before,
   const now = { ...(before ?? {}), ...data }
   const newFile = operation === 'update' && (Boolean(req.file) || ['filename', 'filesize', 'width', 'height'].some((k) => (now[k] ?? null) !== (before?.[k] ?? null)))
   if (newFile && before?.id) {
-    const from = (await restingOn(req.payload, before.id, req)).filter((r) => r.as === 'original')
-    if (from.length) throw new APIError(`This is the original of “${from[0].filename}”, so its file stays as it is. Upload the new photograph as an item of its own.`, 400, undefined, true)
+    const resting = await restingOn(req.payload, before.id, req), made = resting.find((r) => r.as === 'original'), film = resting.find((r) => r.as === 'poster')
+    if (made) throw new APIError(`This is the original of “${made.filename}”, so its file stays as it is. Upload the new photograph as an item of its own.`, 400, undefined, true)
+    if (film && now.mimeType?.startsWith('video/')) throw new APIError(`This is the poster frame of the film “${film.filename}”, so it stays a photograph. Upload the new film as an item of its own.`, 400, undefined, true)
   }
   if (now.provenance !== 'ai-extended') return { ...data, approved: false, approvedBy: null, approvedOn: null }
   const other = operation === 'update' && (newFile || idOf(now.sourceOriginal) !== idOf(before?.sourceOriginal) || ['provenance', 'aiTool', 'aiNote'].some((k) => (now[k] || '') !== (before?.[k] || '')))
@@ -37,10 +43,11 @@ const approval: CollectionBeforeChangeHook = async ({ data, originalDoc: before,
 }
 
 /** What was made from an original leaves the site with it, and comes back with it. Nothing else about it changes, so it is not saved as if somebody had done so. */
-const passOn: CollectionAfterChangeHook = async ({ doc, operation, req }) => {
+const passOn: CollectionAfterChangeHook = async ({ data, doc, operation, previousDoc, req }) => {
   if (operation !== 'update') return doc
   const made = (await req.payload.find({ collection: 'media', where: { sourceOriginal: { equals: doc.id } }, limit: 0, pagination: false, depth: 0, req, overrideAccess: true })).docs
-  const changed = made.map((m) => ({ m, now: standing(m, doc) })).filter(({ m, now }) => m.readyToPublish !== now.readyToPublish || (m.originalExpires ?? null) !== now.originalExpires)
+  // Whoever saves may want only a few boxes in the answer. The original is judged by all of them.
+  const changed = made.map((m) => ({ m, now: standing(m, { ...previousDoc, ...data }) })).filter(({ m, now }) => m.readyToPublish !== now.readyToPublish || (m.originalExpires ?? null) !== now.originalExpires)
   for (const { m, now } of changed) await req.payload.db.updateOne({ collection: 'media', id: m.id, data: now, req })
   await forgetCopies(req.payload, changed.filter(({ m, now }) => mayBeShown(m) && !mayBeShown({ ...m, ...now })).map(({ m }) => m))
   return doc
@@ -94,6 +101,8 @@ export const Media: CollectionConfig = {
         const merged = { ...(originalDoc ?? {}), ...data }
         const missing = detailProblems(merged)
         const from = merged.provenance === 'ai-extended' && idOf(merged.sourceOriginal)
+        // Its original can be taken off the site at this very moment. Then this waits until that is done, or that until this is.
+        await oneAtATime(req, ...[originalDoc?.id, from].filter(Boolean).map((one) => `media ${one}`))
         Object.assign(data, standing(merged, from ? await req.payload.findByID({ collection: 'media', id: from, depth: 0, disableErrors: true, req, overrideAccess: true }) : null))
         // What nobody can see may keep a word that was banned since: it has to leave the site at once.
         const words = merged.withheld ? [] : await wordProblems(req, collection.fields, { alt: merged.alt, title: merged.title, caption: merged.caption, credit: merged.credit })
@@ -130,7 +139,7 @@ export const Media: CollectionConfig = {
       { name: 'source', label: 'Photographer or source', type: 'text' },
       { name: 'takenOn', label: 'Date made', type: 'date' },
     ] },
-    { name: 'sourceOriginal', label: 'The original it was made from', type: 'upload', relationTo: 'media', admin: { condition: isAi }, filterOptions: { provenance: { equals: 'original' } } },
+    { name: 'sourceOriginal', label: 'The original it was made from', type: 'upload', relationTo: 'media', admin: { condition: isAi }, filterOptions: { provenance: { equals: 'original' } }, validate: unlessOff },
     { type: 'row', admin: { condition: isAi }, fields: [{ name: 'aiTool', label: 'Tool used', type: 'text' }, { name: 'aiNote', label: 'What was done', type: 'textarea', access: { read: staffField } }] },
     { type: 'row', admin: { condition: isAi }, fields: [
       { name: 'approved', label: 'Approved by the owner', type: 'checkbox', access: { create: ownerField, update: ownerField }, admin: { description: 'Tick this only after comparing it with the original: the piece and the people in it are unchanged, and everyone shown has agreed in writing to work of this kind. The approval falls when the file, the original, the tool or the note is changed.' } },
@@ -154,7 +163,7 @@ export const Media: CollectionConfig = {
     { type: 'collapsible', label: 'Details', admin: { initCollapsed: true, description: 'The caption and the credit stand below the picture where a page shows them. The title of a film is told to search engines. Everything else here is for your own records.' }, fields: [
       { name: 'title', type: 'text' }, { name: 'caption', type: 'text' }, { name: 'credit', type: 'text' },
       { type: 'row', fields: [{ name: 'location', type: 'text' }, { name: 'peopleShown', type: 'text', access: { read: staffField } }] },
-      { name: 'consentPaper', label: 'The paper in which they agree', type: 'upload', relationTo: 'documents', access: { read: editorField }, filterOptions: { kind: { equals: 'Consent' } }, admin: { description: 'For your own records, when people can be recognised. The paper is kept as long as the photograph is there.' } },
+      { name: 'consentPaper', label: 'The paper in which they agree', type: 'upload', relationTo: 'documents', access: { read: editorField }, filterOptions: { kind: { equals: 'Consent' } }, validate: unlessOff, admin: { description: 'For your own records, when people can be recognised. The paper is kept as long as the photograph is there.' } },
       { name: 'piecesShown', type: 'relationship', relationTo: 'pieces', hasMany: true },
       { name: 'album', type: 'text', index: true, admin: { description: 'A folder name, to keep a large library tidy.' } },
       { name: 'tags', type: 'text', hasMany: true },

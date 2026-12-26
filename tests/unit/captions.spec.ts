@@ -10,6 +10,9 @@ describe('the words of a film', () => {
     const srt = '\uFEFF1\r\n00:00:01,000 --> 00:00:04,000\r\nThe wax is cut,\r\nby hand.\r\n\r\n2\r\n00:00:05,000 --> 00:00:07,500\r\nപിന്നെ വാർക്കുന്നു.\r\n'
     expect(captions(srt)).toEqual({ words: 'WEBVTT\n\n1\n00:00:01.000 --> 00:00:04.000\nThe wax is cut,\nby hand.\n\n2\n00:00:05.000 --> 00:00:07.500\nപിന്നെ വാർക്കുന്നു.\n' })
     expect(captions(srt.replaceAll('\r\n', '\r'))).toEqual(captions(srt))
+    // A programme that is careless with the ends of its lines, and one that writes the hour with one figure.
+    expect(captions(srt.replaceAll('\r\n', '\r\r\n'))).toEqual(captions(srt))
+    expect(captions(srt.replace(/00:(\d\d:\d\d,)/g, '0:$1'))).toEqual(captions(srt))
   })
   it.each([
     ['WEBVTT\n\n00:01.000 --> 00:04.000\nOne.\n\n0:05 --> 00:07.000\nTwo.', /^Line 6 of the captions should have two times.*It says “0:05 --> 00:07\.000”/],
