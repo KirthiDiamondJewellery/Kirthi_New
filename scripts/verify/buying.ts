@@ -164,7 +164,8 @@ export async function buyingPages(base: string, admin: { email: string; password
     const goTo = async (page: Page, what: string) => { for (let n = 0; n < 120; n++) { await page.keyboard.press('Tab'); const f = await focus(page); if (f.name === what || f.text === what || f.value === what) return true } fail(`The Tab key never reaches “${what}”`); return false }
     const answered = (page: Page) => page.waitForFunction(() => document.activeElement?.id === 'now' || location.pathname.startsWith('/order/'), undefined, { timeout: 30_000 }).then(() => true, () => false)
     const keys = await aPage(1280, { isMobile: false, hasTouch: false })
-    await keys.goto(site + form, { waitUntil: 'load' })
+    // Its order keeps the piece from everybody else, so it is another one than below.
+    await keys.goto(site + rows.pieces['long-name'].replace('/shop/', '/buy/'), { waitUntil: 'load' })
     await keys.waitForTimeout(A_PERSON)
     await goTo(keys, 'courier'); await keys.keyboard.press('Space')
     await goTo(keys, 'state'); await keys.keyboard.type('Tamil')
