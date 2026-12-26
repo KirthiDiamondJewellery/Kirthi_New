@@ -4,6 +4,7 @@ import { getRangeRequestInfo } from 'payload/internal'
 import { isEditorOrOwner } from '@/access'
 import { write } from '@/hooks/audit'
 import { type Filed, placesOf, remember, takeOut } from './leftovers'
+import { onlyOurPapers } from './liveStore'
 import { fileAddress } from './storage'
 import { hasStore, heldBack, isLocked, keyOf, LOCKED, newFolder, NO_LOCK, papersKey, PRIVATE } from './stores'
 
@@ -123,8 +124,9 @@ const OURS = '@/components/admin/PapersUpload#PapersUpload'
  * Stands after the storage plugin for papers and puts our own reader, and our own way of sending a paper from the browser, in
  * the place of its ready-made ones: both know open stores alone.
  */
-export const closedStore = ({ admin, collections, ...config }: Config): Config => ({
+export const closedStore = ({ admin, collections, onInit, ...config }: Config): Config => ({
   ...config,
+  onInit: async (payload) => { await onInit?.(payload); await onlyOurPapers() },
   admin: {
     ...admin, dependencies: { ...admin?.dependencies, [OURS]: { type: 'function', path: OURS } },
     components: { ...admin?.components, providers: admin?.components?.providers?.map((p) => {

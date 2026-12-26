@@ -152,7 +152,7 @@ It never changes what that person may do.
 
 - The live site leaves a mark in its database. A trial version or a laptop that was given the live address finds the mark and stops. Nothing is changed.
 - It leaves one in its store too, a small file called `this-is-the-store-of-the-live-site.txt`. A trial version that was given the key of that store is not deployed: a photograph deleted there would be gone from the live site. Leave the file where it is.
-- The store for papers gets such a file too, in the folder `locked`. Every deployment asks for one there, once with the key and once without. When the store gives it out without the key, or does not answer clearly, the deployment stops.
+- The store for papers gets such a file too, in the folder `locked`. Every deployment asks for one there, once with the key and once without. When the store gives it out without the key, or does not answer clearly, the deployment stops. A trial version that was given the key of the live store for papers is not deployed, and on a laptop the site does not start with it.
 - When the tables cannot be brought up to date, the deployment stops and the site that is running stays as it is. Each change of the tables is a step of its own: when a later one fails, the earlier ones stay.
 - Before a deployment that changes tables, make a backup with `pg_dump` (see [Backups](#backups)). At Supabase the daily ones come by themselves, and there is no button for one by hand.
 - To go back, bring that backup into a new database and give its address to the live site. `pnpm payload migrate:down` is refused at the live database like every other command.

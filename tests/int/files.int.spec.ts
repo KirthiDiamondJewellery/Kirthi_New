@@ -7,7 +7,7 @@ import path from 'node:path'
 import { getPayload, handleEndpoints, type Payload, type SanitizedConfig } from 'payload'
 import sharp from 'sharp'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { lookAtLock, lookAtStore, STORE_MARK } from '@/lib/liveStore'
+import { lookAtLock, lookAtStore, onlyOurPapers, STORE_MARK } from '@/lib/liveStore'
 import { storageStandIn } from '../storageStandIn'
 
 /** The files of the live site: that a preview cannot touch them, and that a copy of them can be kept and brought back. */
@@ -102,6 +102,35 @@ describe('the store for papers', () => {
       expect([[...own.files.keys()], [...own.locked.keys()]]).toEqual([[], []])
     } finally { Object.assign(process.env, live.env); await own.close() }
   }, 30_000)
+  it('is not given to a site that begins its work on a computer, when it is that of the live site', async () => {
+    const own = await storageStandIn(), site = { NEXT_RUNTIME: 'nodejs' }
+    const start = async (what: string, settings: Record<string, string>) => {
+      vi.resetModules()
+      for (const [name, value] of Object.entries({ ...own.env, ...settings })) vi.stubEnv(name, value)
+      try { const p = await getPayload({ config: await (await import('@/payload.config')).default, key: what }); await p.db.destroy?.(); return 'starts' } finally { vi.unstubAllEnvs() }
+    }
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    try {
+      expect(await start('a store of its own', site)).toBe('starts')
+      expect([...own.locked.keys()]).toEqual([])
+      own.locked.set(MARK, { data: Buffer.from('x'), type: 'text/plain', at: new Date().toISOString() })
+      await expect(start('pnpm dev', site)).rejects.toThrow(/^This is the store for papers of the live site.* take PAPERS_READ_WRITE_TOKEN out of the file \.env\.$/)
+      // The deployment has looked before, and a build or a script touches no file.
+      for (const [what, settings] of Object.entries({ 'the live site': { ...site, VERCEL_ENV: 'production' }, 'a trial version': { ...site, VERCEL_ENV: 'preview' }, 'pnpm build': { ...site, NEXT_PHASE: 'phase-production-build' }, 'pnpm owner:link': {} })) expect(await start(what, settings), what).toBe('starts')
+    } finally { await own.close() }
+  }, 120_000)
+  it('is not waited for when it takes a question and says nothing', async () => {
+    const silent = createServer(() => undefined)
+    await new Promise<void>((ready) => silent.listen(0, '127.0.0.1', ready))
+    vi.stubEnv('VERCEL_BLOB_API_URL', `http://127.0.0.1:${(silent.address() as AddressInfo).port}`)
+    vi.stubEnv('PAPERS_READ_WRITE_TOKEN', PAPERS); vi.stubEnv('NEXT_RUNTIME', 'nodejs')
+    try {
+      const from = performance.now()
+      for (const stage of ['production', 'preview']) expect(await lookAtLock(stage, PAPERS, 300)).toMatch(/^The store for papers does not say clearly whether it is locked: it has not answered for 0\.3 seconds\. Try again/)
+      await expect(onlyOurPapers(300)).rejects.toThrow(/^The store for papers does not say whether it belongs to the live site: it has not answered for 0\.3 seconds\. Take PAPERS_READ_WRITE_TOKEN out of the file \.env, or try again/)
+      expect(performance.now() - from).toBeLessThan(5000)
+    } finally { vi.unstubAllEnvs(); silent.closeAllConnections(); silent.close() }
+  }, 10_000)
 })
 
 describe('a copy of the photographs, films and papers', () => {
