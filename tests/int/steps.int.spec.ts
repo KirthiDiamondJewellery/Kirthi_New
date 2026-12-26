@@ -566,6 +566,13 @@ describe('before payment', () => {
       for (const bankRef of ['UTR0042B', 'utr-0042 b']) expect(await refused(second, 'paid-by-transfer', { bankRef, seen: 'on' })).toEqual({ ok: false, code: 'missing', with: { fields: 'bankRef' } })
       expect(w.rzp.seen).toEqual([])
     })
+    it('ends when somebody ends it, the house or the buyer, whether it ever had a link or not', async () => {
+      const waits = async () => { const o = await w.linked(await w.piece(), PAN()); expect((await press(o, 'by-transfer')).code).toBe('ok by-transfer'); return o }
+      const never = () => order({ byTransfer: true, payBy: MONDAY, holdUntil: MONDAY, ...PAN() })
+      const ended = { state: 'cancelled', holdsPiece: null, closedAt: w.at(0), panSealed: null }
+      for (const o of [await waits(), await never()]) expect(await press(o, 'end', { reason: 'Nothing has come.' })).toMatchObject({ code: 'ok end', row: ended, lines: ['mail ended', 'step end'], line: { byWhom: 'Meera', text: 'Nothing has come.' } })
+      for (const o of [await waits(), await never()]) expect(await press(o, 'cancel', {}, BUYER)).toMatchObject({ code: 'ok cancel', row: ended, lines: ['step cancel'], line: { byWhom: 'Buyer' } })
+    })
     it('is not offered while no account is entered', async () => {
       await payload.updateGlobal({ slug: 'selling', data: { bankDetails: null } as never, context: { internal: true } })
       try { expect((await refused(await w.linked(await w.piece()), 'by-transfer'))?.code).toBe('not-now') } finally { await payload.updateGlobal({ slug: 'selling', data: { bankDetails: 'Test Bank, account 1' } as never, context: { internal: true } }) }

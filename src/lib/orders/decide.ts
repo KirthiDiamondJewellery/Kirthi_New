@@ -23,11 +23,13 @@ export function decide(o: Order, seen: Seen, x: Around): Verdict {
   if (o.state === 'expired' || o.state === 'cancelled') return payment ? lateMoney(payment) : { do: 'nothing' }
   // From here on the order is `awaiting`.
   if (payment) return right(payment) ? { do: 'pay', payment, swap: false } : payment.status === 'refunded' ? { do: 'late', payment } : { do: 'wrong', payment }
-  if (o.byTransfer) return { do: 'nothing' }
+  const linkPaid = seen.link?.status === 'paid' || seen.link?.status === 'partially_paid'
+  // What a person has promised, no clock takes back: this order ends when somebody ends it, and nothing may be under way on the link it had.
+  if (o.byTransfer) return !x.end ? { do: 'nothing' } : linkPaid || seen.payments.some((p) => p.status !== 'failed') ? { do: 'unknown' } : { do: 'end', as: x.end }
   const taken = seen.payments.find((p) => p.status === 'authorized')
   if (taken) return { do: 'taken', payment: taken }
   if (seen.payments.some((p) => p.status === 'created')) return { do: 'wait' }
-  if (seen.link?.status === 'paid' || seen.link?.status === 'partially_paid') return { do: 'unknown' } // The list lags behind.
+  if (linkPaid) return { do: 'unknown' } // The list lags behind.
   const end = x.end ?? (o.holdUntil && Date.parse(o.holdUntil) <= x.now.getTime() ? 'expired' : null)
   if (seen.link?.status === 'cancelled') return { do: 'end', as: end ?? 'cancelled' }
   if (end) return { do: 'end', as: end }
