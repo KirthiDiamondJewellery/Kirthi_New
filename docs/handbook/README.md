@@ -66,6 +66,7 @@ From then on the website asks for a code at every sign-in. If the app shows "Kir
 | You have a new phone, or the old one is lost and you have spare codes | Sign in, with a code from the old phone or a spare one. Open your account, the round picture at the top right, and press **I have a new phone**. It asks for one more code. Every other device is signed out then, the old phone too. At your next sign-in you set it up on the new phone. |
 | The phone is lost, and there is no spare code | Call an owner. They open Settings, Users, your name, and press **The phone is lost**, then **Take it off**. You are signed out everywhere, on the lost phone too. After that your password lets you in, and you set it up on another phone. |
 | You are the only owner, or the set-up does not work on any phone | Call whoever looks after the website. It takes them one command. |
+| The page says that the key of the site was changed | No phone counts any more, and no spare code. Call whoever looks after the website. One command lets an owner in, and the owner takes the second step off everybody else, as for a lost phone. |
 | There were too many wrong codes | The page says until when you wait. Five in a row close the account for a quarter of an hour, and every five more take twice as long as those before. **Force Unlock** ends that wait too. If it was not you who typed them, somebody knows your password: choose a new one with **Forgot password?** |
 
 If you are the owner who is called: speak with the person yourself before you take anything off. A mail or a message that asks for it can come from somebody who has found out their password.
@@ -74,11 +75,11 @@ On the page of your account you see how many spare codes are left, and can have 
 
 ## Who did what
 
-Under Settings, **Record of changes**, the owner sees who changed, published, took down or deleted something, and when. It also says who signed in and from which kind of device, for example "a phone with Android", that a wrong code was refused, and who opened a request from the website: one line for each person, request and day. Nobody can change it.
+Under Settings, **Record of changes**, the owner sees who changed, published, took down or deleted something, and when. It also says who signed in and from which kind of device, for example "a phone with Android", that a wrong code was refused, and who opened a request from the website: one line for each person, request and day. The list of requests shows names and numbers too, so whoever reads it stands there as well, once a day, as "list opened". The first page of the admin names the five newest requests, and that leaves no line. Nobody can change the record.
 
 A line keeps the list and the number of an entry, and not what it is called. The title you read there is looked up at that moment, so it is the one the entry has now. When an entry is gone for good, only its kind and number are left, for example "Enquiry 12". Lines from before that was so keep the title they were written with.
 
-The lines stay for good. If the owner types a number under Settings, Site settings, **Signing in and the record**, **Months the record of changes is kept**, older ones are deleted every night.
+The lines stay for good. If the owner types a number under Settings, Site settings, **Signing in and the record**, **Months the record of changes is kept**, older ones are deleted every night. It takes a whole number from 12 to 120.
 
 ## Requests from the website
 

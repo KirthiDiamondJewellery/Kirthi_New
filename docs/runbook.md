@@ -213,7 +213,7 @@ The keys of the phones lie in the database under a lock that is made from `PAYLO
 - **Work that was cut off.** The host ends every call after five minutes. A plan or a mail that was cut off in the middle is taken up again a quarter of an hour later. After the fifth time it is given up, and the first screen of the admin says so.
 - **A photograph that must not be seen any more** is taken off in the admin (**Take it off the site**). The site then tells the host to throw away the sizes it has made of it. If the first screen of the admin says that this did not work, remove them by hand: in the host's project open **CDN**, then **Caches**, press **Purge**, choose **Delete** and **Source Image**, and enter the address `/api/media/file/` with the file's name as the admin shows it (a space is written `%20`). After the first deployment, try once whether it works: open a photograph on a page, copy the address of the picture (it begins with `/_next/image`), take it off, and open that address again. It must not show anything.
 - Every night, ten minutes past midnight in India, the host calls `/housekeeping`. All pages are made new, so that nothing that follows the calendar stays behind on a page that is seldom opened, photographs whose right has ended are forgotten, and lines of the record of changes go that are older than the owner has set.
-- Nothing is saved, and nobody is signed in, without the line in the record of changes. When it cannot be written, the person is told that nothing was saved. Only that a request was opened is written after the answer has gone, because a request must be readable whatever happens. If that line cannot be written, the host's log says so.
+- Nothing is saved, and nobody is signed in, without the line in the record of changes. When it cannot be written, the person is told that nothing was saved. Only that a request was opened, or the list of them, is written after the answer has gone, because a request must be readable whatever happens. If that line cannot be written, the host's log says so.
 
 ## The nightly check
 
@@ -282,6 +282,12 @@ pg_restore --schema=public --no-owner --no-privileges --exit-on-error --dbname "
 ```
 
 Give the pooled address of the new database to the live site as `DATABASE_URL`, and deploy. The old database stays untouched until everybody is content. What came in after the backup stands only there.
+
+**Who can sign in is then what it was on the day of the backup.** Somebody who has left since has an account again, and the old password of whoever changed theirs is the right one again. A lost phone that was taken off counts again, and so does a spare code that was used. A phone that was set up after the backup does not count: [Somebody has lost the phone](#somebody-has-lost-the-phone) says how its owner gets in. So the first thing an owner does on the new database, before the others sign in:
+
+1. Under **Users**, delete whoever has left, and type a new password for whoever has changed theirs because somebody else knew it.
+2. If the site asks for a second step: under **Site settings**, **Signing in and the record**, set **Ask for a second step** to "Nobody", save, and then back to what it was. Everybody sets it up anew at their next sign-in, and deletes the old entry in the app.
+3. Delete the requests once more that somebody had asked the house to delete.
 
 When files are missing in the store, `pnpm bring:files ../kirthi-files` puts back those that the database names. It needs `BLOB_READ_WRITE_TOKEN` and `DATABASE_URL` in the file `.env`, and overwrites nothing.
 
