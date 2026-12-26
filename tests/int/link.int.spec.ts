@@ -146,6 +146,10 @@ describe('more time', () => {
     expect(await moreTime(w.deps, o)).toMatchObject({ payBy: second.payBy, moreTime: 2 })
     expect([(await w.row(o.id)).payBy, (w.rzp.seen.at(-1)!.body as { expire_by: number }).expire_by * 1000]).toEqual([second.payBy, Date.parse(second.payBy!)])
   })
+  it('is not written over the time of a transfer that a colleague has agreed on in this moment', async () => {
+    const o = await linked(), until = w.at(2 * DAY), agreed = { byTransfer: true, payBy: until, holdUntil: until }, meanwhile = { ...w.deps, fetcher: (async (...x: Parameters<typeof fetch>) => { const said = await w.rzp.fetch(...x); await moveOrder(payload, { id: o.id, state: 'awaiting' }, agreed); return said }) as typeof fetch }
+    expect([await moreTime(meanwhile, o), await w.row(o.id)]).toMatchObject([null, agreed])
+  })
   it('is not given for a link that has just been paid', async () => {
     const o = await linked()
     w.rzp.pay(o.linkId!, 'captured')
