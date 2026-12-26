@@ -12,6 +12,8 @@ img { display: block; max-width: 100%; }
 table { border-collapse: collapse; width: 100%; }
 [hidden] { display: none !important; }
 :focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 3px; }
+/* The ring is for the keyboard. Safari also puts it round whatever a window gives the focus to after a tap: the wordmark in the menu, the grip of the sheet. A field shows by its own edge that somebody writes in it. */
+[data-touched] :focus-visible:not(input, select, textarea) { outline: none; }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* Dialogs */
@@ -39,6 +41,8 @@ dialog.menu .stagger > * {
 dialog.sheet { position: fixed; inset: auto 0 0 0; width: 100%; overflow: visible; }
 dialog.sheet .panel {
   max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain;
+  /* With the keyboard up an iPhone shows more than the screen holds, and the page came to light beneath the sheet. */
+  box-shadow: 0 50vh var(--bg);
   transform: translateY(0);
   transition: transform 420ms cubic-bezier(0.32, 0.72, 0, 1);
   padding-bottom: env(safe-area-inset-bottom);
@@ -212,7 +216,10 @@ table.cmp tbody th { width: 27%; }
 sup { color: var(--gold-text); }
 
 /* Dialogs */
-dialog.menu .panel { padding: 0 var(--pad) 28px; display: grid; grid-template: auto 1fr auto / minmax(0, 1fr); }
+dialog.menu .panel { padding: 0 var(--pad); display: grid; grid-template: auto 1fr auto auto / minmax(0, 1fr); }
+/* The strip beneath its own bar at the foot is filled by an iPhone with the colour of what is fixed or sticky at that edge. It passes over anything as large as the screen, so beneath the dark menu the strip stayed as pale as the page. The menu and the viewer each end with something smaller of their own. */
+.menu-edge, .viewer-bottom { position: sticky; bottom: 0; background: var(--bg); }
+.menu-edge { height: 12px; margin: 16px calc(var(--pad) * -1) 0; }
 /* As high as the bar it covers, so that the logo and the button stay where they are. */
 .menu-top { display: flex; align-items: center; min-height: 58px; padding: 4px 0; }
 .menu-close { flex: none; min-height: 44px; padding-left: 16px; }
@@ -292,7 +299,7 @@ input:focus, select:focus, textarea:focus { border-color: currentColor; outline:
   table.cmp { font-size: 16.5px; }
 
   /* Menu: the parts of the house in two columns. Enquiry: a panel at the side instead of a sheet from below. */
-  dialog.menu .panel { padding-bottom: 48px; }
+  .menu-edge { margin-top: 36px; }
   .menu-top { min-height: 72px; }
   .menu-list { columns: 2; column-gap: 72px; }
   .menu-list li { break-inside: avoid; }
@@ -744,7 +751,7 @@ section.wrap.full > :is(.richtext, blockquote) { grid-column: 2; }
 /* A window with little height: a phone on its side, or a page enlarged to four times its size. Bars that stay at both edges would leave half of it for reading, so there they go with the page. */
 @media (max-height: 420px) {
   html { scroll-padding: 12px 0; }
-  .bar.top, .dock { position: static; }
+  .bar.top, .dock, .menu-edge { position: static; }
   .sheet-grip { position: relative; }
   dialog.sheet .panel { scroll-padding-top: 0; }
 }

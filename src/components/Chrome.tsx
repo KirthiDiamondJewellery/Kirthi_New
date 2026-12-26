@@ -53,6 +53,7 @@ export async function Menu() {
               {shops.flatMap((b) => [<a key={b.id} className="btn" href={tel(b.phone)}>Call {b.locality}</a>, ' '])}
             </div>
           </div>
+          <span className="menu-edge" />
         </div>
       </dialog>
       {/* Without JavaScript the Menu link lands here: the same links, in the page. */}
