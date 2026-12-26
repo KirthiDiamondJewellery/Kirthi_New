@@ -78,7 +78,7 @@ async function aShop(base: string, admin: Who, run: Run) {
     const image = await save('media', upload)
 
     return {
-      base, razorpay, letters: post.mails, there: there.url, deepa, ask, read, gold, log, close,
+      base, razorpay, letters: post.mails, post, there: there.url, deepa, ask, read, gold, log, close,
       /** A ready ring of the value at which a PAN is asked for. It can be bought when this has been said. */
       piece: async (name: string) => {
         const own = `${++rings}`.padStart(4, '0'), slug = `verify-ring-${own}`, at = `/shop/${slug}`, form = `/buy/${slug}`
@@ -178,10 +178,19 @@ async function walk(w: World, { signIn, staffWalk }: Staff, browser: Browser, en
   await pay(page).tap(); await page.waitForURL(`${w.there}/l/**`); await page.fill('[name=contact]', me.typed.phone); await page.getByRole('button', { name: 'Let it fail' }).tap(); await page.getByText('The payment has failed.').waitFor()
   for (let n = 0; n < 3 && !page.url().startsWith(base); n++) await page.goBack()
   await mustRead(page, '#now', /This attempt did not go through\./, 'After an attempt that failed')
+  // A mail server takes its time. Whoever comes back from paying opens his page while his receipt is still on its way.
+  w.post.slow = 2000
   await shot('failed'); await pay(page).tap(); await page.waitForURL(`${w.there}/l/**`); await page.getByRole('button', { name: 'Pay', exact: true }).tap(); await page.waitForURL(mine, { timeout: 30_000 })
   await mustRead(page, 'h1', /^Paid\.$/, 'After the payment')
-  await shot('paid')
-  if (!(await words(page, 'main')).includes(`We have received ${sum} for this piece. It is yours.`)) say('The page of a paid order does not say what we have received')
+  const told = await words(page, 'main')
+  await shot('paid'); w.post.slow = 0
+  if (!told.includes(`We have received ${sum} for this piece. It is yours.`)) say('The page of a paid order does not say what we have received')
+  if (/has not gone out/.test(told)) say('Whoever has just paid reads that his mail has not gone out, while it is being sent')
+  // The check is checked: the page does say so when nobody has got the mail.
+  const gone = (at: Date | null) => w.ask(`UPDATE order_events SET done_at = $2 WHERE order_id = $1 AND kind = 'mail' AND what = 'paid' AND due_at IS NULL RETURNING id`, o.id, at)
+  await until(async () => (await gone(null)).length, 20_000, 250); await page.goto(mine)
+  if (!(await reads(page, 'main', /has not gone out/))) say('This check does not notice that a page says nothing about a mail nobody has got')
+  await gone(new Date())
   // Every message comes twice, and long after the buyer. Nothing happens a second time.
   const answers = (await w.hear('doubled')).map((r) => r.status)
   if (answers.length < 6 || answers.some((s) => s !== 200)) say(`Razorpay’s messages are answered with ${answers.join(', ')}`)
@@ -295,14 +304,15 @@ async function race(w: World, { fail, note, stopped }: { fail: Say; note: Say; s
 
   let boutique = 0
   for (let n = 0; n < 10 && !stopped(); n++) {
-    // The way through the admin is the shorter one, so it begins a little later each time: each of the two is to win some of them.
-    const [web, desk] = await Promise.all([send(w, piece.form, more.pop()!), sleep(n * 25).then(() => w.now(piece.id, 'sold'))]), sold = desk === 'sold'
+    // Each of the two is to win some of them: at first the boutique begins earlier, at the end the buyer.
+    const ahead = (5 - n) * 80, [web, desk] = await Promise.all([sleep(Math.max(0, ahead)).then(() => send(w, piece.form, more.pop()!)), sleep(Math.max(0, -ahead)).then(() => w.now(piece.id, 'sold'))]), sold = desk === 'sold'
     if (Boolean(web.token) === sold) fail(`Against the boutique, round ${n + 1}: ${sold ? 'both have the piece' : 'neither has it'}. Staff read “${desk}”, the buyer “${web.says.slice(0, 300)}”`)
     if (sold && !web.token && !/has been sold|held at the moment/.test(web.says)) fail(`Against the boutique, round ${n + 1}: the buyer reads “${web.says.slice(0, 300)}”`)
     if (!sold && desk !== 'buyer-paying') fail(`Against the boutique, round ${n + 1}: staff read “${desk}”`)
     if (web.token) await end(w, web.token)
     if (sold) { boutique++; const free = await w.now(piece.id, 'back-on-sale'); if (free !== 'back-on-sale') fail(`A sale in the boutique cannot be undone: “${free}”`) }
   }
+  if (!stopped() && boutique % 10 === 0) fail(`Against the boutique the same one was first ten times, so nobody knows what the other way round would have been: the boutique ${boutique} times`)
   const rows = await w.orders(piece.id)
   if (rows.some((o) => o.holds_piece)) fail('At the end somebody still has the piece')
   if (rows.length !== 60) fail(`Sixty times somebody was first, and ${rows.length} orders are kept: whoever comes second leaves nothing behind`)

@@ -87,8 +87,8 @@ async function told({ payload }: Deps, e: OrderEvent, now: string) {
 }
 
 /**
- * Sends the mails whose time has come, the oldest first. Whoever has raised the number of tries sends, so one mail never
- * goes out twice because two of us were at it. If the server stops between sending and writing it does: better than never.
+ * Sends the mails whose time has come, the oldest first. Whoever has put off the next try sends, so one mail never goes
+ * out twice because two of us were at it. If the server stops between sending and writing it does: better than never.
  * `longest`: after so many milliseconds no other one is begun, because a silent mail server costs half a minute for each.
  */
 export async function sendDue(deps: Deps, limit = 20, longest = Infinity): Promise<{ sent: number; waiting: number }> {
@@ -99,10 +99,11 @@ export async function sendDue(deps: Deps, limit = 20, longest = Infinity): Promi
     await payload.db.updateOne({ collection: 'order-events', data: { problem: NO_SERVER }, where: { and: [...open, due, { problem: { not_equals: NO_SERVER } }] }, options: { atomic: true } } as never)
   } else for (const e of (await payload.find({ collection: 'order-events', where: { and: [...open, due] }, sort: ['dueAt', 'id'], limit, pagination: false, depth: 0, overrideAccess: true })).docs as OrderEvent[]) {
     if (Date.now() - began >= longest) break
-    const now = deps.now(), tries = (e.tries ?? 0) + 1
-    if (!(await change(deps, e.id, { tries, dueAt: nextTry(now, tries) }, [open[1], due]))) continue
+    const now = deps.now(), tries = (e.tries ?? 0) + 1, dueAt = nextTry(now, tries)
+    // The first try is counted when something has come of it: whoever comes back from paying opens his page at this moment, and would read that no mail has gone out.
+    if (!(await change(deps, e.id, e.dueAt === e.at ? { dueAt } : { tries, dueAt }, [open[1], due]))) continue
     const problem = await send(deps, e), over = !problem || problem === 'Not needed any more.'
-    await change(deps, e.id, over ? { doneAt: now.toISOString(), dueAt: null, problem } : { problem })
+    await change(deps, e.id, { tries, problem, ...(over ? { doneAt: now.toISOString(), dueAt: null } : {}) })
     if (!problem) { sent++; await told(deps, e, now.toISOString()) }
   }
   return { sent, waiting: (await payload.count({ collection: 'order-events', where: { and: open }, overrideAccess: true })).totalDocs }

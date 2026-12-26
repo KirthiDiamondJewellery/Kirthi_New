@@ -17,9 +17,9 @@ function textOf(mail: string): string {
   return (how === 'base64' ? Buffer.from(body, 'base64').toString('utf8') : how === 'quoted-printable' ? unquoted(body) : bytes(body).toString('utf8')).replaceAll('\r\n', '\n').trim()
 }
 
-/** A mail server on this machine that keeps what it gets, so that no test ever writes to anybody. It takes every name and every password. */
-export async function mailSink(port = 0): Promise<{ port: number; mails: Caught[]; close: () => Promise<void> }> {
-  const mails: Caught[] = [], open = new Set<Socket>()
+/** A mail server on this machine that keeps what it gets, so that no test ever writes to anybody. It takes every name and every password, and as many milliseconds for each mail as `slow` says. */
+export async function mailSink(port = 0): Promise<{ port: number; mails: Caught[]; slow: number; close: () => Promise<void> }> {
+  const mails: Caught[] = [], open = new Set<Socket>(), sink = { port, mails, slow: 0, close: () => new Promise<void>((done) => { server.close(() => done()); for (const s of open) s.destroy() }) }
   const server = createServer((socket) => {
     let from = '', to: string[] = [], letter: string[] | null = null, rest = ''
     const say = (line: string) => socket.write(`${line}\r\n`)
@@ -30,7 +30,7 @@ export async function mailSink(port = 0): Promise<{ port: number; mails: Caught[
         const mail = letter.join('\r\n'), head = mail.slice(0, mail.indexOf('\r\n\r\n'))
         mails.push({ from, to: to.join(', '), replyTo: inWords(header(head, 'reply-to')), subject: inWords(header(head, 'subject')), text: textOf(mail) })
         letter = null
-        return void say('250 kept')
+        return void setTimeout(() => say('250 kept'), sink.slow)
       }
       const word = line.slice(0, 4).toUpperCase()
       if (word === 'EHLO') { say('250-sink'); say('250-8BITMIME'); return void say('250 AUTH PLAIN') }
@@ -48,5 +48,5 @@ export async function mailSink(port = 0): Promise<{ port: number; mails: Caught[
     say('220 sink')
   })
   await new Promise<void>((ready, failed) => { server.on('error', failed); server.listen(port, '127.0.0.1', ready) })
-  return { port: (server.address() as AddressInfo).port, mails, close: () => new Promise((done) => { server.close(() => done()); for (const s of open) s.destroy() }) }
+  return Object.assign(sink, { port: (server.address() as AddressInfo).port })
 }

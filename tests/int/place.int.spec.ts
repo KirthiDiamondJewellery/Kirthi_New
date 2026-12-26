@@ -371,8 +371,8 @@ describe('a client for whom the house holds the piece', () => {
 describe('something goes wrong', () => {
   it.each<[string, (nul: string) => { mockRestore: () => void }]>([
     ['the table refuses the order', (nul) => { const create = payload.create.bind(payload); return vi.spyOn(payload, 'create').mockImplementation(((x: { collection: string; data: object }) => create((x.collection === 'orders' ? { ...x, data: { ...x.data, reach: nul } } : x) as never)) as never) }],
-    // What the database says about a question that fails repeats the question, with his number and his address.
-    ['his other orders cannot be read', (nul) => { const find = payload.find.bind(payload); return vi.spyOn(payload, 'find').mockImplementation(((x: { where?: Where }) => find((JSON.stringify(x.where ?? null).includes('buyerEmail') ? { ...x, where: { or: [x.where!, { buyerName: { equals: nul } }] } } : x) as never)) as never) }],
+    // A fault can repeat the whole question, with his number and his address in it.
+    ['his other orders cannot be read', () => { const find = payload.find.bind(payload); return vi.spyOn(payload, 'find').mockImplementation((async (x: { where?: Where }) => { if (JSON.stringify(x.where ?? null).includes('buyerEmail')) throw Object.assign(new Error('Failed query: select … params: 919847012345, anitha@test.invalid'), { cause: { code: '53300' } }); return find(x as never) }) as never) }],
   ])('on our side, because %s: he hears that nothing has been ordered, what he typed is kept, and no word of him is in the log', async (_, breaks) => {
     const p = await piece(), own = sealed(p), log: unknown[] = [], spy = vi.spyOn(payload.logger, 'error').mockImplementation(((...x: unknown[]) => { log.push(x) }) as never), broken = breaks('\u0000')
     try {
