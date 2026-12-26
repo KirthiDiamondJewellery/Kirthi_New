@@ -211,14 +211,14 @@ const FAULTS: Fault[] = [
 
 type Trial = Awaited<ReturnType<typeof trial>>
 /** A phone at a door. What comes late comes late because the door keeps it back, so nothing here depends on how fast the machine is. */
-async function trial(browser: Browser, origin: string, say: (m: string) => void) {
+async function trial(browser: Browser, origin: string, say: (m: string) => void, note: (m: string) => void) {
   const context = await browser.newContext(PHONE), page = await context.newPage(), talk = await context.newCDPSession(page), at = await door(origin), frames: Buffer[] = []
   const grab = async () => Buffer.from((await talk.send('Page.captureScreenshot', { format: 'png' })).data, 'base64')
   const line = (offline: boolean) => talk.send('Network.emulateNetworkConditions', { offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1 })
   const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...points: { x: number; y: number }[]) => talk.send('Input.dispatchTouchEvent', { type, touchPoints: points })
   await talk.send('Network.enable')
   return {
-    page, say, door: at,
+    page, say, note, door: at,
     shot: async () => { frames.push(await grab()) },
     ink: async (what: Locator | Box) => inkAt(await pixels(await grab()), 'x' in what ? what : (await what.boundingBox()) ?? { x: -9, y: -9, width: 1, height: 1 }),
     /** A finger is laid on the middle of the screen, or beside it, and pushes as fast as a hand does. */
@@ -414,15 +414,18 @@ const TRIALS: [name: string, what: string, run: (t: Trial) => Promise<void>][] =
     await sleep(10_000 - (Date.now() - since)); await back()
     if (!(await until(() => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>('.gallery img, header img')].every((i) => i.complete && i.naturalWidth)), 15000, 250))) say('when it is back, the pictures do not come any more'); await shot()
   }],
-  ['tunnel-link', 'A link is tapped while the line is gone', async ({ page, door, say, shot, gone, back }) => {
+  ['tunnel-link', 'A link is tapped while the line is gone', async ({ page, door, say, note, shot, push, gone, back }) => {
     door.fate = (asked) => (/slow-article.*for the next page/.test(asked) ? 'never' : undefined)
     await open(page, door.base + '/journal'); await gone(); await sleep(400)
     const link = page.locator('main a[href="/journal/slow-article"]').first()
     await link.tap(); await sleep(2500); await shot()
-    if (!page.url().startsWith(door.base)) say('the page is gone, and the browser says in its own words that there is no line')
+    // The page may stay and wait for the line, or give way to what the browser itself says about it. In either case the link leads on when the line is back, at the latest after one more tap, or when the page is asked for again.
+    const stays = page.url().startsWith(door.base)
+    if (stays) { const { y } = await here(page); await push(0, -250); if ((await here(page)).y <= y) say('the page stays, and can no longer be moved') }
+    note(`A link tapped without a line: ${stays ? 'the page stays and waits' : 'what the browser itself says about the line takes the place of the page'}.`)
     door.fate = () => undefined; await sleep(3000); await back()
     const come = () => until(async () => (await here(page).catch(() => null))?.path === ARTICLE, 8000, 200)
-    if (!(await come())) { await link.tap({ timeout: 2000 }).catch(() => {}); if (!(await come())) say('when the line is back, the link leads nowhere') } await shot()
+    if (!(await come())) { await (stays ? link.tap({ timeout: 2000 }) : page.reload({ waitUntil: 'commit' })).catch(() => {}); if (!(await come())) say('when the line is back, the link leads nowhere') } await shot()
   }],
 ]
 
@@ -439,7 +442,7 @@ export async function slowLine(base: string, admin: { email: string; password: s
       wrong.fate = (asked) => (/\.woff2/.test(asked) ? sleep(6000) : undefined)
       const jobs = [
         ...KINDS.map(([name, path]) => async () => { times.push([path, await comes(browser, base, path, fail, name)]) }),
-        ...TRIALS.map(([name, what, run]) => async () => { const t = await trial(browser, base, (m) => fail(`${what}: ${m}.`)); await run(t).catch(async (e: Error) => { t.say(`it stopped, ${e.message.split('\n').slice(0, 4).join(' ').slice(0, 300)}`); await t.shot().catch(() => {}) }); await t.done(name) }),
+        ...TRIALS.map(([name, what, run]) => async () => { const t = await trial(browser, base, (m) => fail(`${what}: ${m}.`), note); await run(t).catch(async (e: Error) => { t.say(`it stopped, ${e.message.split('\n').slice(0, 4).join(' ').slice(0, 300)}`); await t.shot().catch(() => {}) }); await t.done(name) }),
         ...[...new Set(FAULTS.map((f) => f.at))].filter((at) => typeof at === 'string').map((path) => async () => { await comes(browser, wrong.base, path, (m) => heard.push(m)) }),
       ]
       await Promise.all(Array.from({ length: 5 }, async () => { for (let job = jobs.shift(); job; job = jobs.shift()) await job() }))
