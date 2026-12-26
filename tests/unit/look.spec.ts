@@ -99,7 +99,7 @@ describe('the answer to the person', () => {
     expect(answer([request, story], { found: 3, now })).toBe([
       'Dear Anita Test,',
       'On [day] you asked what we hold about you.',
-      'This is what we hold:\nYour request of 3 May 2026, with your name, your phone number and your message.\nThe bridal story “By the water”. Everybody can see it at https://site.test/brides/by-the-water.\n[What there is in the mailbox, on WhatsApp and on paper. If there is nothing, take this line out.]',
+      'This is what we hold:\n• Your request of 3 May 2026, with your name, your phone number and your message.\n• The bridal story “By the water”. Everybody can see it at https://site.test/brides/by-the-water.\n• [What there is in the mailbox, on WhatsApp and on paper. If there is nothing, take this line out.]',
       'We use this only to [what for, such as answering your request].',
       'These companies keep it for us: [host], [database] and [mail].',
       'We delete it on [day].',
@@ -114,10 +114,10 @@ describe('the answer to the person', () => {
   })
   it('says one thing once, although it was found in fifty lines', () => {
     const line = { says: 'Lines in the record of changes of our website.' }
-    expect(answer([line, request, line, line], { found: 4, now })).toContain('This is what we hold:\nLines in the record of changes of our website.\nYour request of 3 May 2026, with your name, your phone number and your message.\n[')
+    expect(answer([line, request, line, line], { found: 4, now })).toContain('This is what we hold:\n• Lines in the record of changes of our website.\n• Your request of 3 May 2026, with your name, your phone number and your message.\n• [')
   })
   it('waits for somebody to say which of them it is, and says so when nothing was found at all', () => {
-    expect(answer([], { found: 2, now })).toContain('This is what we hold:\n[Tick above what belongs to this person. If nothing does, write that we hold nothing about them on our website.]')
+    expect(answer([], { found: 2, now })).toContain('This is what we hold:\n• [Tick above what belongs to this person. If nothing does, write that we hold nothing about them on our website.]')
     const nothing = answer([], { found: 0, now })
     expect(nothing).toMatch(/^Dear \[name\],/)
     expect(nothing).toContain('We hold nothing about you on our website.\n[What there is in the mailbox, on WhatsApp and on paper. If there is nothing, take this line out.]')
@@ -125,9 +125,9 @@ describe('the answer to the person', () => {
   })
   it('leaves a gap for what only the owner can open, also when nothing else was found', () => {
     const gap = '[What the owner finds under Team and Record of changes, which only they can open.]'
-    expect(answer([request], { found: 1, closed: ['Team', 'Record of changes'], now })).toContain(`your message.\n${gap}\n[What there is in the mailbox`)
+    expect(answer([request], { found: 1, closed: ['Team', 'Record of changes'], now })).toContain(`your message.\n• ${gap}\n• [What there is in the mailbox`)
     const alone = answer([], { found: 0, closed: ['Team', 'Record of changes'], now })
-    expect(alone).toContain(`This is what we hold:\n${gap}\n`); expect(alone).not.toMatch(/nothing about|Tick above/)
+    expect(alone).toContain(`This is what we hold:\n• ${gap}\n`); expect(alone).not.toMatch(/nothing about|Tick above/)
   })
   it('names the Data Protection Board from the day on which it can be asked, not before', () => {
     expect(answer([request], { found: 1, now: new Date('2027-05-12T18:00:00Z') })).not.toContain('Data Protection Board')

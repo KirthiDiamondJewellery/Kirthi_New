@@ -24,7 +24,7 @@ export function answer(theirs: Told[], { found, closed = [], contact, now }: { f
     `Dear ${theirs.find((t) => t.name)?.name ?? '[name]'},`,
     'On [day] you asked what we hold about you.',
     ...(held.length ? [
-      ['This is what we hold:', ...held, ELSEWHERE].join('\n'),
+      ['This is what we hold:', ...[...held, ELSEWHERE].map((h) => `• ${h}`)].join('\n'),
       'We use this only to [what for, such as answering your request].',
       'These companies keep it for us: [host], [database] and [mail].',
       ...(theirs.length && theirs.every((t) => t.goes) ? [] : [`We delete ${rest ? 'the rest' : 'it'} on [day].`]),
