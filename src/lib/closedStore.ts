@@ -5,7 +5,7 @@ import { isEditorOrOwner } from '@/access'
 import { write } from '@/hooks/audit'
 import { type Filed, placesOf, remember, takeOut } from './leftovers'
 import { onlyOurPapers } from './liveStore'
-import { fileAddress } from './storage'
+import { fileAddress, inWords } from './storage'
 import { hasStore, heldBack, isLocked, keyOf, LOCKED, newFolder, NO_LOCK, papersKey, PRIVATE } from './stores'
 
 const refuse = (message: string, status = 400) => new APIError(message, status, undefined, true)
@@ -26,9 +26,6 @@ export const signedOnlyLocked: CollectionBeforeValidateHook = ({ data, originalD
   throw refuse(papersKey() ? 'This paper still lies in the open file store, where a signed one must not lie. Press “Move it into the locked store” first, then choose “Consent” again.'
     : 'Signed papers need the locked file store, and that is not set up yet. If this is a signed paper, delete it here and keep it in the house until whoever looks after the site has set the store up.')
 }
-
-/** What somebody who may open a paper reads instead of it. */
-const inWords = (why: string, status: number) => new Response(why, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8' } })
 
 /** The bytes of a paper. The key goes only to the store that has a lock, and nothing on the way may keep a copy. */
 const load = (path: string, { url, uploadedAt }: HeadBlobResult, range?: string) => fetch(`${url}?${isLocked('documents', path) ? 'cache=0' : uploadedAt.toISOString()}`, {

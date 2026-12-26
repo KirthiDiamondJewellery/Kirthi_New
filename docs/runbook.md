@@ -173,6 +173,8 @@ From then on every new paper goes there, whatever its kind, and the admin says s
 
 Whoever loses this key or takes it away cannot open the papers any more, and neither can the site: it says so instead of showing one. They are still there. A new key of the same store goes into the same setting.
 
+When the site says that a paper is not in the file store any more, look first whether the key belongs to the right store. If it does, the file is gone, and comes back from the copy the house keeps (see [Backups](#backups)).
+
 ## When something breaks
 
 **`/health`** answers 200 when the site can do its work and 503 when it cannot, with one word for each part. Let a service outside look at it every five minutes and tell a person. The host cannot report that it is down itself.

@@ -192,17 +192,19 @@ describe('a paper, once there is a locked store', () => {
     await now.payload.delete({ collection: 'bridal-stories', id })
     await remove(paper)
   })
-  it('says so when it cannot be given out, instead of answering with nothing', async () => {
+  it('says why it is not given out, in letters that can be read on a phone', async () => {
     const doc = await saved(await sent('consent.png', await scan(), { kind: 'Consent' }))
+    // Bare text has no width of its own. A phone lays it out for a wide screen, and its letters are five pixels high.
+    const told = async (r: Response) => { const page = await r.text(); expect([r.headers.get('content-type'), page]).toEqual(['text/html; charset=utf-8', expect.stringContaining('<meta name="viewport" content="width=device-width')]); return [r.status, page.match(/<p>(.*)<\/p>/)?.[1]] }
     store.busy.get = /./
-    const busy = await read(doc, who.editor)
-    expect([busy.status, await busy.text()]).toEqual([503, expect.stringMatching(/^This paper cannot be opened at the moment\..* try again/)])
+    expect(await told(await read(doc, who.editor))).toEqual([503, expect.stringMatching(/^This paper cannot be opened at the moment\..* try again/)])
     delete store.busy.get
     store.locked.clear()
-    const gone = await read(doc, who.editor)
-    expect([gone.status, gone.headers.get('content-type'), await gone.text()]).toEqual([404, 'text/plain; charset=utf-8', expect.stringMatching(/^This paper is not in the file store any more\..* whoever looks after the site/)])
-    // Nobody else hears even that.
-    for (const other of [stranger, who.contributor]) expect(await (await read(doc, other)).text()).not.toMatch(/file store/)
+    expect(await told(await read(doc, who.editor))).toEqual([404, expect.stringMatching(/^This paper is not in the file store any more\..* whoever looks after the site/)])
+    // Nobody else hears even that. Whose session has ended opens the paper from a page that still stands there.
+    const browser = { accept: 'text/html,application/xhtml+xml,*/*;q=0.8' }
+    for (const other of [stranger, who.contributor]) expect(await told(await read(doc, { ...other, ...browser }))).toEqual([403, expect.stringMatching(/^You are not allowed to do this, or you are no longer signed in\. Sign in again/)])
+    expect(await said(await read(doc))).toEqual([403, expect.stringMatching(/^You are not allowed to do this/)])
     await remove(doc)
   })
   it('lies where the site puts it, not where a form says', async () => {

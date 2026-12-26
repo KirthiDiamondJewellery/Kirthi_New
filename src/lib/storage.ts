@@ -17,6 +17,8 @@ const DOOR = '/file/:filename'
 export const fileAddress = ({ collection, filename }: { collection: { slug: string }; filename: string }) => `/api/${collection.slug}/file/${encodeURIComponent(filename)}`
 /** Payload's own way of handing out a file, from a folder or from storage. It stands behind the door below. */
 const give = (req: PayloadRequest) => (req.payload.collections[req.routeParams!.collection as Shelf].config.endpoints || []).filter((e) => e.path === DOOR && e.method === 'get').at(-1)!.handler(req)
+/** What somebody reads who opens a paper and does not get it. It comes as a page of its own, because a phone lays out bare text for a wide screen, in letters that nobody can read. */
+export const inWords = (why: string, status: number) => new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>The paper was not opened</title></head><body style="max-width:34rem;margin:2rem auto;padding:0 1.25rem;font:1.125rem/1.5 system-ui,sans-serif"><p>${why}</p></body></html>`, { status, headers: { 'Content-Type': 'text/html; charset=utf-8' } })
 /**
  * The address of a file. What a stranger may see at this moment, a browser may keep for four hours, and so may the copies
  * made of it for each width of screen: that long a deleted picture may still be seen. Nobody keeps anything else: a
@@ -39,7 +41,11 @@ export const fileDoor = (library: Library): Endpoint => ({ path: DOOR, method: '
       if (!req.user || !(e instanceof Forbidden)) throw e
     }
   }
-  answer ??= await give(req)
+  try { answer ??= await give(req) } catch (e) {
+    // The session has ended, and the page from which somebody opens the paper still stands there.
+    if (library === 'papers' && e instanceof Forbidden && req.headers.get('accept')?.includes('text/html')) return inWords(e.message, 403)
+    throw e
+  }
   // Storage writes a year of its own into the answer.
   answer.headers.delete('Cache-Control')
   return answer
