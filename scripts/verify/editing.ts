@@ -14,10 +14,12 @@ type Entry = Record<string, unknown> & { id?: number }
 export async function editingJourneys(base: string, admin: Account, env: Record<string, string>, shotsDir?: string) {
   await check('admin-editing', 'Editing in the admin: two screens, the last word, no connection, links, and a plan that is carried out', async ({ fail, note }) => {
     const browser = await openChromium(), errors: string[] = []
+    let cut = false // while the check itself has taken the connection away
     if (shotsDir) fs.mkdirSync(shotsDir, { recursive: true })
     const person = async (screen: BrowserContextOptions, who = admin) => {
       const ctx = await browser.newContext(screen), page = await ctx.newPage()
-      page.on('pageerror', (e) => errors.push(String(e)))
+      // On a slow phone the admin still asks for somebody's settings then, and nobody catches the failure of that (Payload 3.94.2). It is no fault of a script.
+      page.on('pageerror', (e) => { if (!cut || !/Failed to fetch/.test(String(e))) errors.push(String(e)) })
       await page.goto(base + '/admin/login')
       await page.fill('input[name="email"]', who.email)
       await page.fill('input[name="password"]', who.password)
@@ -99,6 +101,7 @@ export async function editingJourneys(base: string, admin: Account, env: Record<
     // 3. No connection: it is said, leaving is asked about, and what was typed is saved as soon as there is one again.
     const far = await make('pieces', { name: 'No connection' })
     await open(phone.page, `/admin/collections/pieces/${far}`, '#field-name')
+    cut = true
     await phone.ctx.setOffline(true)
     await phone.page.fill('#field-reference', 'typed on the way')
     await line.waitFor({ timeout: 15000 }).catch(() => {})
@@ -110,6 +113,7 @@ export async function editingJourneys(base: string, admin: Account, env: Record<
     await phone.ctx.setOffline(false)
     await phone.page.evaluate(() => window.dispatchEvent(new Event('online')))
     if (!(await comes(async () => (await kept('pieces', far)).reference === 'typed on the way'))) fail('What was typed without a connection is not saved when it is back')
+    cut = false
 
     // 4. What was refused is not saved. On a page without drafts it can be tried again, and whoever leaves is asked. The last
     // letters before a refused “Publish” go into the draft.
