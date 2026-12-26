@@ -29,7 +29,7 @@ export const signedIn: AuthStrategy = {
   },
 }
 
-export type Account = { id: number; email: string; name?: string | null; role?: string | null; hash?: string | null; loginAttempts?: number | null; lockUntil?: string | null; strangersLockedUntil?: string | null; sessions?: { id: string }[] | null }
+export type Account = { id: number; email: string; name?: string | null; role?: string | null; hash?: string | null; loginAttempts?: number | null; lockUntil?: string | null; strangersLockedUntil?: string | null; usedPasses?: Record<string, number> | null; sessions?: { id: string }[] | null }
 export const account = (payload: Payload, email?: string, req?: PayloadRequest) => (email ? payload.db.findOne<Account>({ collection: 'users', where: { email: { equals: email.trim().toLowerCase() } }, req }) : null)
 export const closed = (until?: string | null) => Boolean(until) && new Date(until!) > new Date()
 const mark = (id: number) => `payload-device-${id}`

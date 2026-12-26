@@ -89,5 +89,7 @@ export const Users: CollectionConfig = {
     { name: 'secondStep', type: 'ui', admin: { disableListColumn: true, components: { Field: '@/components/admin/SecondStep#SecondStepOf' } } },
     // Until then only a device that is known is let through (src/lib/signIn.ts).
     { name: 'strangersLockedUntil', type: 'date', hidden: true, access: { create: () => false, update: () => false } },
+    // The passes to the page for the code that have been used, until they would have ended anyway (src/lib/secondStep.ts).
+    { name: 'usedPasses', type: 'json', hidden: true, access: { create: () => false, update: () => false } },
   ],
 }

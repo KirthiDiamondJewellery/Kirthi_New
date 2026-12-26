@@ -13,7 +13,7 @@ import config from '@payload-config'
 import { getPayload } from 'payload'
 import { thisIsForTheLiveSite } from '../src/lib/liveDatabase'
 import { ownerLink } from '../src/lib/ownerLink'
-import { hasSecondStep, lostPhone } from '../src/lib/secondStep'
+import { askNobody, hasSecondStep, lostPhone } from '../src/lib/secondStep'
 
 const said = process.argv.slice(2).map((a) => a.trim()).filter((a) => a && !a.endsWith('owner-link.ts')), email = said.find((a) => a.includes('@')), more = said.filter((a) => a !== email).join(' ')
 if (!email) { console.error('Say for whom: pnpm owner:link name@example.com'); process.exit(1) }
@@ -23,7 +23,7 @@ const payload = await getPayload({ config })
 try {
   const { link, made } = await ownerLink(payload, email, process.env.NEXT_PUBLIC_SITE_URL || '')
   if (more === 'no-second-step') {
-    await payload.updateGlobal({ slug: 'site-settings', data: { secondStep: 'nobody' } })
+    await askNobody(payload)
     console.log('Nobody is asked for a second step any more, and what was set up is forgotten. An owner can switch it on again in the site settings.')
   }
   if (more === 'lost-phone') console.log((await lostPhone(payload, email)) ? 'The second step is off this account, and it is signed out everywhere. It is set up anew at the next sign-in.' : 'There was no second step on this account.')

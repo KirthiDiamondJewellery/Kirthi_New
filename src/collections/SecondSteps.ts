@@ -18,8 +18,6 @@ export const SecondSteps: CollectionConfig = {
     { name: 'last', type: 'number', required: true, hidden: true },
     // The spare codes that are left, as sums from which nobody can work them out.
     { name: 'spares', type: 'json', required: true, hidden: true },
-    // The passes that have been used, until they would have ended anyway.
-    { name: 'passes', type: 'json', hidden: true },
     // Wrong codes in a row, and how long whoever typed them has to wait.
     { name: 'wrong', type: 'json', hidden: true },
   ],

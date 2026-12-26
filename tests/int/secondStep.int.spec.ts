@@ -27,7 +27,7 @@ type Browser = ReturnType<typeof browser>
 /** Time goes on by itself nowhere in these tests, because a code counts for half a minute. */
 const later = (seconds: number) => vi.setSystemTime(Date.now() + seconds * 1000)
 
-const row = async (email: string) => (await payload.db.findOne({ collection: 'users', where: { email: { equals: email } } })) as unknown as { id: number; sessions?: unknown[]; loginAttempts?: number; lockUntil?: string | null; hash: string }
+const row = async (email: string) => (await payload.db.findOne({ collection: 'users', where: { email: { equals: email } } })) as unknown as { id: number; sessions?: unknown[]; loginAttempts?: number; lockUntil?: string | null; hash: string; usedPasses?: Record<string, number> | null }
 const held = async (email: string) => (await payload.db.find({ collection: 'second-steps', where: { account: { equals: (await row(email)).id } }, pagination: false })).docs as unknown as Record<string, unknown>[]
 const lines = async (action: string) => (await payload.find({ collection: 'audit-log', where: { action: { equals: action } }, sort: 'id', pagination: false, depth: 0 })).docs
 const ask = (who: 'nobody' | 'owner' | 'everybody') => payload.updateGlobal({ slug: 'site-settings', data: { secondStep: who } })
@@ -40,7 +40,7 @@ async function setUp(b: Browser, email: string) {
   expect(r.status).toBe(200)
   const { spares } = (await r.json()) as { spares: string[] }
   later(30)
-  return { key, spares }
+  return { key, spares, used: Object.keys((await row(email)).usedPasses ?? {}) }
 }
 
 const people = async () => { for (const [email, role] of [[OWNER, 'owner'], [SECOND, 'owner'], [EDITOR, 'editor']] as const) await payload.create({ collection: 'users', data: { email, password: PASSWORD, role } }) }
@@ -172,6 +172,32 @@ describe('between the password and the code', () => {
     expect(await before.page()).toBeNull()
     expect((await before.code(now(key))).status).toBe(403)
     for (const email of [OWNER, EDITOR]) await payload.update({ collection: 'users', where: { email: { equals: email } }, data: { password: PASSWORD } })
+  })
+  it('a pass that was used stays used when the second step is taken off, and when it is switched off and on again', async () => {
+    await ask('everybody')
+    const pass = 'payload-second-step', own = browser(), next = browser(), copies: string[] = []
+    // One with which the second step was set up, and one with which a code was given. Somebody has copied both.
+    await own.signIn(OWNER)
+    copies.push(own.jar.get(pass)!)
+    const key = keyOf(((await own.page()) as { letters: string }).letters)
+    expect((await own.code(now(key), '/set-up')).status).toBe(200)
+    later(30)
+    await next.signIn(OWNER)
+    copies.push(next.jar.get(pass)!)
+    expect((await next.code(now(key))).status).toBe(200)
+    const opens = async () => { for (const copy of copies) { const thief = browser(); thief.jar.set(pass, copy); expect([await thief.page(), (await thief.code(now(key, 1), '/set-up')).status, await thief.inside()]).toEqual([null, 403, null]) } }
+    await opens()
+    // What is saved in between, as the admin does it, does not forget them.
+    expect((await own.ask(`/api/users/${(await row(OWNER)).id}`, { name: 'Made Up' }, 'PATCH')).status).toBe(200)
+    expect(await lostPhone(payload, OWNER)).toBe(true)
+    await opens()
+    await ask('nobody')
+    await ask('everybody')
+    await opens()
+    // It is remembered no longer than it would have opened anything.
+    later(16 * 60)
+    const { used } = await setUp(browser(), OWNER)
+    expect(used).toHaveLength(1)
   })
   it('one can go back to the sign-in page, and the pass is gone', async () => {
     await ask('everybody')
@@ -583,9 +609,15 @@ describe('a lost phone', () => {
     const b = browser()
     await b.signIn(OWNER)
     expect((await b.page())?.is).toBe('set-up')
+    // Another setting is not right any more, because its rule came later. Nobody can sign in to mend it, so it must not stand in the way.
+    await payload.updateGlobal({ slug: 'site-settings', data: { social: [{ network: 'Made up', url: 'https://house.test/made-up' }], allowedEmbedHosts: ['house.test'] } })
+    await payload.db.pool.query(`UPDATE site_settings SET whatsapp = 'no number'`)
     expect(type(OWNER, 'no-second-step')).toEqual({ ok: true, said: ['Nobody is asked for a second step any more, and what was set up is forgotten. An owner can switch it on again in the site settings.', KNOWN, LINK] })
     expect([await held(EDITOR), await b.page()]).toEqual([[], null])
     expect((await lines('second step for nobody')).at(-1)).toMatchObject({ userEmail: 'system', area: 'site-settings' })
+    // Nothing else in the settings is touched.
+    expect(await payload.findGlobal({ slug: 'site-settings' })).toMatchObject({ secondStep: 'nobody', whatsapp: 'no number', social: [{ network: 'Made up', url: 'https://house.test/made-up' }], allowedEmbedHosts: ['house.test'] })
+    await payload.updateGlobal({ slug: 'site-settings', data: { whatsapp: null, social: [], allowedEmbedHosts: [] } })
     for (const email of [OWNER, EDITOR]) expect((await browser().signIn(email)).status).toBe(200)
   }, 180_000)
 })
@@ -680,7 +712,7 @@ describe('what is kept', () => {
       if (path.startsWith('/api/second-steps')) expect([403, 404, 501], path).toContain(r.status)
       answers.push(text)
     }
-    for (const secret of [letters, String((await held(OWNER))[0].sealed), ...(((await held(OWNER))[0].spares as string[]))]) expect(answers.join('\n').includes(secret)).toBe(false)
+    for (const secret of [letters, pass.split('.')[1], String((await held(OWNER))[0].sealed), ...(((await held(OWNER))[0].spares as string[]))]) expect(answers.join('\n').includes(secret)).toBe(false)
     expect((await payload.find({ collection: 'second-steps', overrideAccess: true })).docs.map((d) => Object.keys(d).sort())).toEqual([['createdAt', 'id', 'updatedAt']])
   })
   it('of one account is worth nothing for another', async () => {
@@ -702,7 +734,7 @@ describe('what is kept', () => {
     await b.signIn(OWNER)
     expect(await b.page()).toEqual({ is: 'lost' })
     const r = await b.code(now(key))
-    expect([r.status, await says(r), (await row(OWNER)).loginAttempts]).toEqual([401, expect.stringMatching(/^The key of the site was changed/), 0])
+    expect([r.status, await says(r), (await row(OWNER)).loginAttempts]).toEqual([401, expect.stringMatching(/^The key of the site was changed\b.* Tell whoever looks after the site/), 0])
   })
 })
 
@@ -717,7 +749,10 @@ describe('when something cannot be read or written', () => {
       expect([...b.jar.keys()]).toEqual([])
     } finally { payload.db.findGlobal = findGlobal }
     expect((await row(EDITOR)).sessions ?? []).toEqual([])
-    expect((await payload.db.pool.query(`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND state LIKE 'idle in transaction%'`)).rows[0].n).toBe(0)
+    // The fault itself is noted for the owner once the answer is out, and that is a step of its own which ends in a moment.
+    const open = async () => (await payload.db.pool.query(`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND state LIKE 'idle in transaction%'`)).rows[0].n
+    for (let i = 0; i < 100 && (await open()); i++) await new Promise((r) => setTimeout(r, 50))
+    expect(await open()).toBe(0)
     expect((await browser().signIn(EDITOR)).status).toBe(200)
   })
   it('a second step that cannot be stored lets nobody in, uses nothing up, and leaves none of its secrets in the log', async () => {

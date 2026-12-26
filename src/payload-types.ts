@@ -6100,6 +6100,15 @@ export interface User {
   name?: string | null;
   role: 'owner' | 'editor' | 'contributor';
   strangersLockedUntil?: string | null;
+  usedPasses?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -6149,15 +6158,6 @@ export interface SecondStep {
   sealed: string;
   last: number;
   spares:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  passes?:
     | {
         [k: string]: unknown;
       }
@@ -10752,6 +10752,7 @@ export interface UsersSelect<T extends boolean = true> {
   name?: T;
   role?: T;
   strangersLockedUntil?: T;
+  usedPasses?: T;
   updatedAt?: T;
   createdAt?: T;
   email?: T;
@@ -10779,7 +10780,6 @@ export interface SecondStepsSelect<T extends boolean = true> {
   sealed?: T;
   last?: T;
   spares?: T;
-  passes?: T;
   wrong?: T;
   updatedAt?: T;
   createdAt?: T;

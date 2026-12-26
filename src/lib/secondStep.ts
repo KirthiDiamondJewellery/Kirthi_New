@@ -18,14 +18,15 @@ import { type Account, account, atTheDoor, closed, notBefore } from './signIn'
 type Req = PayloadRequest
 /** Wrong codes in a row, for each device that is known and for all others together, and how long they have to wait. A new password ends the waiting, not the count. */
 type Wrong = { of: string; by: Record<string, { times: number; until: number }> }
-type Held = { id: number; account: number; sealed: string; last: number; spares: string[]; passes?: Record<string, number> | null; wrong?: Wrong | null; createdAt: string }
+type Held = { id: number; account: number; sealed: string; last: number; spares: string[]; wrong?: Wrong | null; createdAt: string }
 
 const PASS = 'payload-second-step', PASS_LASTS = 15 * 60_000, BY_LINK = 'link'
 const AGAIN = 'This took too long, or it was finished in another window. Please sign in again.'
 const NO_CODE = 'This is no code. A code from the app has six figures, a spare code has eight.'
 const WRONG = 'This code is not right. A code counts for half a minute and only once, so wait for the next one. If none is taken, let the phone set its clock by itself.'
 const CLOSED = 'There were too many wrong tries, so this account is closed for a quarter of an hour. After that, sign in again.'
-const NEW_KEY = 'The key of the site was changed, so it cannot look at the codes of your phone any more. Another owner can take the second step off your account, under Settings, Users. Without another owner, whoever looks after the site does it.'
+/** Everybody who has set it up is out then, every owner too. So this does not send anybody to an owner, as the other pages do. */
+export const NEW_KEY = 'The key of the site was changed, so it cannot look at the codes of anybody’s phone any more, nor at the spare ones. Tell whoever looks after the site: they let an owner in with one command, and the owner takes the second step off your account. Your password stays.'
 const refuse = (message: string, status = 401): never => { throw new APIError(message, status, undefined, true) }
 
 /** Who is asked. A setting that cannot be read lets nobody in: the error goes on to whoever wanted to sign in. */
@@ -69,12 +70,11 @@ async function whoWaits(payload: Payload, headers: Headers, req?: Req) {
   const [id, mark, ...stamp] = (parseCookies(headers).get(PASS) ?? '').split('.')
   const user = /^\d{1,9}$/.test(id) && mark ? await payload.db.findOne<Account>({ collection: 'users', where: { id: { equals: Number(id) } }, req }) : null
   const at = user && verifyTime(passKey(payload, user, mark), stamp.join('.'))
-  if (!user || !at || Date.now() - at > PASS_LASTS || !(await asksFor(payload, user, req))) return null
-  const held = await heldFor(payload, user.id, req)
-  return held?.passes?.[mark] ? null : { user, held, mark }
+  if (!user || !at || Date.now() - at > PASS_LASTS || user.usedPasses?.[mark] || !(await asksFor(payload, user, req))) return null
+  return { user, held: await heldFor(payload, user.id, req), mark }
 }
-/** Until its pass ends a used one is remembered. */
-const used = (mark: string, before?: Held['passes']) => Object.fromEntries([...Object.entries(before ?? {}).filter(([, until]) => until > Date.now()), [mark, Date.now() + PASS_LASTS]])
+/** Until its pass ends a used one is remembered, and that on the account: what was set up can be taken off before then, and the pass would set up another phone. */
+const used = (mark: string, before: Account['usedPasses']) => Object.fromEntries([...Object.entries(before ?? {}).filter(([, until]) => until > Date.now()), [mark, Date.now() + PASS_LASTS]])
 
 /** What the page after the password shows: the box for a code, or what has to be set up first. The key comes from the pass, so nothing is stored before a code has proved that the phone has it. */
 const newKey = (payload: Payload, mark: string) => createHmac('sha256', keyFor(payload, 'new phones')).update(mark).digest().subarray(0, 20)
@@ -125,15 +125,10 @@ const about = (req: Req, user: Account) => ({ area: 'users', document: String(us
 const noted = (req: Req, user: Account, entry: { action: string }) => orNoSession(user, write(req, { ...about(req, user), ...entry })
   .catch(() => refuse('You were not signed in, because this could not be written into the record of changes. Please try again.', 500)))
 
-/**
- * For one account one thing after the other: its row is held until the end. Of two who send the same code at the same moment
- * the second finds it used, and of twenty tries sent at once each is counted before the next is looked at. What is thrown in
- * here leaves everything as it was, so a refusal that is to be counted is handed back instead.
- */
-async function holding<T>(req: Req, id: number, work: () => Promise<T>): Promise<T> {
+/** What is thrown in here leaves everything as it was, so a refusal that is to be counted is handed back instead. */
+async function inOneStep<T>(req: Req, work: () => Promise<T>): Promise<T> {
   await initTransaction(req)
   try {
-    await req.payload.db.updateOne({ collection: 'users', id, data: { loginAttempts: { $inc: 0 }, updatedAt: null }, returning: false, req })
     const done = await work()
     await commitTransaction(req)
     return done
@@ -142,6 +137,14 @@ async function holding<T>(req: Req, id: number, work: () => Promise<T>): Promise
     throw e
   }
 }
+/**
+ * For one account one thing after the other: its row is held until the end. Of two who send the same code at the same moment
+ * the second finds it used, and of twenty tries sent at once each is counted before the next is looked at.
+ */
+const holding = <T>(req: Req, id: number, work: () => Promise<T>) => inOneStep(req, async () => {
+  await req.payload.db.updateOne({ collection: 'users', id, data: { loginAttempts: { $inc: 0 }, updatedAt: null }, returning: false, req })
+  return work()
+})
 
 /**
  * Looks at a code and writes down what came of it. Hands back why it was refused, or nothing. A wrong code counts like a wrong
@@ -172,15 +175,15 @@ async function lookAt(req: Req, user: Account, held: Held, typed: string, pass?:
   const { loginAttempts, lockUntil, strangersLockedUntil } = user, times = before.times + 1
   await payload.db.updateOne({ collection: 'users', id: user.id, data: { loginAttempts, lockUntil, strangersLockedUntil, updatedAt: null }, returning: false, req })
   const wrong = { of, by: right ? rest : { ...rest, [who]: { times, until: times % most ? 0 : Date.now() + lockTime * 2 ** Math.min(times / most - 1, 6) } } }
-  await payload.db.updateOne({ collection: 'second-steps', id: held.id, data: { wrong, ...(right ? { spares, last: at ?? held.last, ...(pass ? { passes: used(pass, held.passes) } : {}) } : {}) }, returning: false, req })
+  await payload.db.updateOne({ collection: 'second-steps', id: held.id, data: { wrong, ...(right ? { spares, last: at ?? held.last } : {}) }, returning: false, req })
   if (right) return
   await write(req, { ...about(req, user), action: 'wrong code refused' })
   return WRONG
 }
 
-/** The rest of a sign-in, as Payload does it after the password: a session, a token, and what the house has to do then. */
-async function letIn(req: Req, user: Account) {
-  const { payload } = req, collectionConfig = payload.collections.users.config, all = user as never
+/** The rest of a sign-in, as Payload does it after the password: a session, a token, and what the house has to do then. The pass is used up with it, in the same write of the account. */
+async function letIn(req: Req, user: Account, mark: string) {
+  const { payload } = req, collectionConfig = payload.collections.users.config, all = Object.assign(user, { usedPasses: used(mark, user.usedPasses) }) as never
   const { sid } = await addSessionToUser({ collectionConfig, payload, req, user: all })
   const { token } = await jwtSign({ fieldsToSign: getFieldsToSign({ collectionConfig, email: user.email, sid, user: all }), secret: payload.secret, tokenExpiration: collectionConfig.auth.tokenExpiration })
   req.user = all
@@ -203,7 +206,7 @@ const enter: Endpoint['handler'] = async (req) => {
     if (!now?.held) return { no: AGAIN, status: 403 }
     const no = await lookAt(req, now.user, now.held, typed, now.mark)
     if (no) return { no }
-    await letIn(req, now.user)
+    await letIn(req, now.user, now.mark)
     return { left: figures(typed).length === 8 ? now.held.spares.length - 1 : undefined }
   }))
   return answer({ message: 'You are signed in.', left })
@@ -219,9 +222,9 @@ const setUp: Endpoint['handler'] = async (req) => {
     const { user, mark } = now, key = newKey(req.payload, mark), last = whenOf(key, figures(typed), 0)
     if (last === null) return { no: figures(typed).length === 6 ? WRONG : NO_CODE }
     const { shown, kept } = tenSpares(req.payload, user.id)
-    await req.payload.db.create({ collection: 'second-steps', data: { account: user.id, sealed: seal(req.payload, user.id, key), last, spares: kept, passes: used(mark) }, req })
+    await req.payload.db.create({ collection: 'second-steps', data: { account: user.id, sealed: seal(req.payload, user.id, key), last, spares: kept }, req })
     await noted(req, user, { action: 'second step set up' })
-    await letIn(req, user)
+    await letIn(req, user, mark)
     return { spares: shown }
   }))
   return answer({ message: 'You are signed in.', spares })
@@ -294,10 +297,20 @@ async function forgetUnasked(req: Req, who: Who) {
 }
 export const forgetWithRole: CollectionAfterChangeHook = async ({ doc, previousDoc, operation, req }) => { if (operation === 'update' && doc.role !== previousDoc?.role) await forgetUnasked(req, await whoIsAsked(req.payload, req)); return doc }
 export const forgetWithAccount: CollectionAfterDeleteHook = async ({ id, doc, req }) => { await drop(req, Number(id)); return doc }
-export const noteWhoIsAsked: GlobalAfterChangeHook = async ({ doc, previousDoc, global, req }) => {
-  const who = (doc.secondStep ?? 'nobody') as Who, before = previousDoc?.secondStep ?? 'nobody'
-  if (who === before) return doc
+async function nowAsked(req: Req, who: Who, at?: string) {
   await forgetUnasked(req, who)
-  await write(req, { at: doc.updatedAt, action: `second step for ${who === 'owner' ? 'the owner' : who}`, area: global.slug, document: global.slug })
+  await write(req, { ...(at ? { at } : {}), action: `second step for ${who === 'owner' ? 'the owner' : who}`, area: 'site-settings', document: 'site-settings' })
+}
+export const noteWhoIsAsked: GlobalAfterChangeHook = async ({ doc, previousDoc, req }) => {
+  const who = (doc.secondStep ?? 'nobody') as Who
+  if (who !== (previousDoc?.secondStep ?? 'nobody')) await nowAsked(req, who, doc.updatedAt)
   return doc
+}
+/** For a house in which nobody can set it up (scripts/owner-link.ts). Only this one box is written: another one that is not right any more would refuse the whole form, and nobody could sign in to mend it. */
+export async function askNobody(payload: Payload) {
+  const req = await createLocalReq({}, payload)
+  await inOneStep(req, async () => {
+    await payload.db.updateGlobal({ slug: 'site-settings', data: { secondStep: 'nobody' }, req })
+    await nowAsked(req, 'nobody')
+  })
 }
