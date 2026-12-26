@@ -59,7 +59,7 @@ const closed = (m: MediaLike, now: Date) => [...(m.withheld ? ['It was taken off
  */
 export const provenanceProblems = (m: MediaLike, now = new Date()) => [...detailProblems(m), ...closed(m, now)]
 /** Why nothing that was made from this original may be shown. Whoever no longer wants to be seen in the one is seen in the other too. */
-export const originalProblems = (m: MediaLike, now = new Date()) => [...originProblems(m), ...closed(m, now)]
+export const originalProblems = (m: MediaLike, now = new Date()) => [...(m.provenance === 'ai-extended' ? ['It was itself made from another picture.'] : originProblems(m)), ...closed(m, now)]
 
 /** What the library notes down beside a picture for the pages: that nothing stands against it, and until when its original may be used. */
 export const standing = (m: MediaLike, original?: MediaLike | null) => ({

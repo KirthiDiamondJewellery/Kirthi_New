@@ -17,17 +17,20 @@ const percent = (v: unknown, otherwise: number) => (v === undefined || v === '' 
  */
 export const edges: CollectionBeforeOperationHook = async ({ args, operation, req }) => {
   const { data, id } = args as { data?: Record<string, unknown>; id?: number | string }, asked = req.query?.uploadEdits as Asked | undefined
-  if (!asked || !req.user || !(operation === 'create' || (operation === 'update' && id))) return args
-  const stored = req.file ? null : await req.payload.findByID({ collection: 'media', id: id!, depth: 0, disableErrors: true, req, overrideAccess: true })
-  if (!(req.file?.mimetype ?? stored?.mimeType)?.startsWith('image/')) return args
+  if (!asked || !req.user || (operation !== 'create' && operation !== 'update')) return args
+  const stored = req.file || !id ? null : await req.payload.findByID({ collection: 'media', id, depth: 0, disableErrors: true, req, overrideAccess: true })
+  if (!(req.file?.mimetype ?? stored?.mimeType)?.startsWith('image/')) {
+    // A film has no edges to be cut, and many pictures at once have none in common.
+    delete req.query.uploadEdits
+    return args
+  }
   const [x, y, width, height] = (['x', 'y', 'width', 'height'] as const).map((k, i) => percent(asked.crop?.[k], i < 2 ? 0 : 100)), whole = width > 99.9 && height > 99.9
   const [fx, fy] = (['x', 'y'] as const).map((k) => percent(asked.focalPoint?.[k], 50))
   // The middle is counted in the picture as it was before the cut.
   const middle = whole ? { x: fx, y: fy } : { x: percent(((fx - x) / width) * 100, 50), y: percent(((fy - y) / height) * 100, 50) }
   if (whole && stored) {
-    Object.assign(data!, { focalX: Math.round(middle.x), focalY: Math.round(middle.y) })
     delete req.query.uploadEdits
-    return args
+    return Object.assign(args, { data: { ...data, focalX: Math.round(middle.x), focalY: Math.round(middle.y) } })
   }
   req.query.uploadEdits = { focalPoint: middle }
   if (whole) return args

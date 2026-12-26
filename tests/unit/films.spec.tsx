@@ -49,6 +49,14 @@ describe('a film', () => {
   it('has its caption beneath it like a photograph', () => expect(html(<Figure media={film()} caption="At the bench" />)).toContain('<figcaption><span>At the bench</span></figcaption>'))
 })
 
+describe('the first photograph of a page', () => {
+  it('is fetched before the others, and not announced: a browser would fetch the first one of every page that a link leads to', () => {
+    const seen = html(<Media media={still(900, 1100)} priority />)
+    expect(seen).toContain('fetchPriority="high"')
+    expect(seen).not.toContain('rel="preload"')
+  })
+})
+
 describe('a film that goes round', () => {
   let less: boolean, refuse: string | null, seen: (is: boolean) => void, watched: number, page: HTMLElement, root: ReturnType<typeof createRoot>, playing: boolean
   beforeEach(() => {
