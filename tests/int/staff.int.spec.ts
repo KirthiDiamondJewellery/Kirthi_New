@@ -340,6 +340,29 @@ describe('settings, photographs and the short lists, which are on the site as so
       expect((await ask('GET', `${path}?depth=0`, 'editor')).json, path).toMatchObject(hers)
     }
   })
+  it.each([
+    ['authors', { credentials: 'Writes, and edits' }, { biography: 'Has written for ten years.' }],
+    ['media', { source: 'Another house' }, { alt: 'A gold ring on wood' }],
+    ['documents', { kind: 'Certificate' }, { title: 'Signed by both' }],
+  ] as const)('%s, several at once: what somebody saves in one of them after all were read is not covered, for there are no versions to look it up in', async (list, all, one) => {
+    const make = () => (list === 'media' ? photo() : list === 'documents' ? paper() : payload.create({ collection: list, data: { name: 'One of two', credentials: 'Writes' } as never })), made = [await make(), await make()], read = payload.db.find
+    for (const d of made) await payload.db.updateOne({ collection: list, id: d.id, data: { updatedAt: sooner(d.updatedAt, 60) } as never })
+    const form = await payload.findByID({ collection: list, id: made[1].id, depth: 0 })
+    const begun = new Promise<void>((on) => { vi.spyOn(payload.db, 'find').mockImplementation(async (args) => { const found = await read.call(payload.db, args); if (args.collection === list && !args.select) { vi.mocked(payload.db.find).mockRestore(); on(); await new Promise((r) => setTimeout(r, 1500)) } return found as never }) })
+    const many = ask('PATCH', `/${list}${several(made.map((d) => d.id as number))}`, 'anna', all)
+    await begun
+    const single = await ask('PATCH', `/${list}/${made[1].id}`, 'editor', { ...form, ...one })
+    // Whichever comes first: the other one is told, and what was answered as saved stands there.
+    expect([single, await many].filter((r) => r.status !== 200).map((r) => r.says)).toEqual([expect.stringMatching(/^“[^”]+”: This was saved from somewhere else in the same moment, so it stays as it is\. Do it once more for this one\.$|^Anna changed this on /)])
+    expect(await Promise.all(made.map((d) => payload.findByID({ collection: list, id: d.id, depth: 0 })))).toMatchObject([all, single.status === 200 ? one : all])
+  })
+  it('and two changes of the same authors at the same moment both stand there', async () => {
+    const ids = [] as number[]
+    for (const name of ['Anna’s author', 'The editor’s author']) ids.push((await payload.create({ collection: 'authors', data: { name, credentials: 'Writes' } as never })).id)
+    const both = await overlap('updateOne', () => ask('PATCH', `/authors${several(ids, '&sort=id')}`, 'anna', { credentials: 'Writes, and edits' }), () => ask('PATCH', `/authors${several(ids, '&sort=-id')}`, 'editor', { biography: 'Has written for ten years.' }))
+    expect(both.map((r) => r.status)).toEqual([200, 200])
+    for (const id of ids) expect(await payload.findByID({ collection: 'authors', id })).toMatchObject({ credentials: 'Writes, and edits', biography: 'Has written for ten years.' })
+  })
   it('a program that holds an entry while it writes, and a person who saves it just then, do not stop one another', async () => {
     const { id } = await payload.create({ collection: 'authors', data: { name: 'Held for a moment', credentials: 'Writes' } as never })
     const step = await db().beginTransaction()
@@ -507,7 +530,7 @@ describe('several entries changed from the list', () => {
     const gone = await ask('DELETE', `/authors${several([signs.id, idle.id])}`, 'owner')
     expect([gone.says, gone.json.message]).toEqual([expect.stringMatching(/^“Signs”: This is in use and cannot be deleted/), 'Unable to delete 1 out of 2 Authors.'])
     // What nobody has named yet is counted: its number would read like a name.
-    const blank = await Promise.all([1, 2].map(() => payload.create({ collection: 'pieces', draft: true, data: { _status: 'draft' } as never })))
+    const nameless = () => payload.create({ collection: 'pieces', draft: true, data: { _status: 'draft' } as never }), blank = [await nameless(), await nameless()]
     expect((await ask('PATCH', `/pieces${several([...blank, bad].map((p) => p.id), '&draft=true')}`, 'editor', { reference: 'S 2032', _status: 'published' })).says).toMatch(/^“Bad words”, 2 without a name: This is not on the site yet/)
     // A name as long as a paragraph is known by its beginning.
     const long = await piece({ name: `A ring ${'of a very long name '.repeat(20)}`, shortDescription: 'A private consultation.', _status: 'draft' })

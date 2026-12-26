@@ -295,7 +295,7 @@ Sometimes the admin says that something is still being saved from somewhere else
 
 ## Changing several at once
 
-Tick the entries in a list. The buttons that appear then publish them, take them down, change one box in all of them, or delete them. An entry with a change that is still waiting stays as it is, and the admin names it. Publish it, or take it down, on its own page. An entry that is not on the website yet does not go there together with one changed box: choose **Save Draft** for it.
+Tick the entries in a list. The buttons that appear then publish them, take them down, change one box in all of them, or delete them. An entry with a change that is still waiting stays as it is, and the admin names it. Publish it, or take it down, on its own page. One that somebody saves in the same moment stays as it is too: do it once more for that one. An entry that is not on the website yet does not go there together with one changed box: choose **Save Draft** for it.
 
 A copy of a story, a commission or a quote starts without the consent, because it will be about somebody else. A copy of a piece starts without its reference number, its certificate and its hallmark, because they belong to one piece alone.
 
