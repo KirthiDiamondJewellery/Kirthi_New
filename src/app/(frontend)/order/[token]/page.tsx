@@ -171,7 +171,7 @@ export default async function TheOrder({ params, searchParams }: Props) {
       </div>
       {over ? <section className="wrap"><p>Order {o.number}, {day(new Date(o.knownAt ?? o.paidAt ?? o.createdAt))}</p><p>For a copy of the papers, please ask us.</p></section>
         : waits ? <Waiting x={x} site={site} kind={kind} /> : o.number ? <OrderCard x={x} site={site} /> : <Other x={x} site={site} kind={kind} offer={offer} />}
-      {waits && !o.byTransfer && kind !== 'wrong' ? <OrderWatch payBy={o.payBy ?? null} mark={markOf(x, now)} more={PAYS.includes(kind) ? can(x, 'more-time', { kind: 'buyer' }, site) === true : null} /> : null}
+      {waits && !['wrong', 'transfer', 'transfer-over'].includes(kind) ? <OrderWatch payBy={o.payBy ?? null} mark={markOf(x, now)} more={PAYS.includes(kind) ? can(x, 'more-time', { kind: 'buyer' }, site) === true : null} /> : null}
       <AskUs />
     </article>
   )

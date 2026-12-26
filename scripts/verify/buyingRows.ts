@@ -138,6 +138,8 @@ await one('unwanted', 'Your piece is on its way.', { ...sent, ...other, ...refus
 await one('back-here', HERE, { ...paid, ...taken }, home)
 await one('back-made', HERE, { ...making, workToldAt: at(-50) }, home, MADE)
 await one('back-unwanted', HERE, { ...paid, ...taken, ...refused }, [...home, ['alarm', 'return']])
+// A colleague has agreed on a bank transfer, and Razorpay has not yet said that its link is closed.
+await one('transfer-half', PAY, { ...waiting, byTransfer: true, nextAskAt: at(2) })
 
 console.log('ROWS ' + JSON.stringify({ pieces, orders }))
 process.exit(0)

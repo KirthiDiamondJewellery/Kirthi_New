@@ -33,7 +33,8 @@ export function caseOf(x: OrderNow, now: Date): Case {
   const { order: o } = x, by = ending(x)?.what
   switch (o.state) {
     case 'awaiting':
-      if (o.byTransfer) return ahead(o.payBy, now) ? 'transfer' : 'transfer-over'
+      // As long as Razorpay is still to be asked, the link may be open, and somebody paying on it. Until that is certain nobody gets the account.
+      if (o.byTransfer) return o.nextAskAt ? 'unknown' : ahead(o.payBy, now) ? 'transfer' : 'transfer-over'
       if (o.attempt && !['failed', 'unknown'].includes(o.attempt)) return o.attempt
       // Whoever never had a link cannot have paid on it, also when Razorpay has not answered since. With the link his time begins anew.
       if (!o.linkUrl) return 'no-link'
