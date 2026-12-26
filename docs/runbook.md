@@ -10,6 +10,7 @@ For the person who looks after the site. The people who write in it need the [ha
 | Put a new version online | [A change of the tables](#a-change-of-the-tables), [Every later deployment](#every-later-deployment) |
 | Repair something | [When something breaks](#when-something-breaks), [Back to the version before](#back-to-the-version-before), [Backups](#backups) |
 | Let somebody in again | [Somebody has lost their password](#somebody-has-lost-their-password) |
+| Look after it while it runs | [The nightly check](#the-nightly-check), [Once a month: the packages](#once-a-month-the-packages) |
 
 On 25 December 2026 nothing in this paper had been tried at either host. What happens there was read in their documents. Everything else was tried on a computer, with stand-ins for the store and for the pooled address of a database.
 
@@ -202,6 +203,18 @@ It does nothing until it is switched on, once the site is live, the repository i
 **A version that waits to go live** is checked in the same way, as soon as the host has built it ([Every later deployment](#every-later-deployment)). Any other version can be checked by hand: **Run workflow**, with its address, `https://….vercel.app`. The result stands in the summary of that run alone, never in the admin. In the project folder it is `pnpm verify --url https://….vercel.app`, with the secret of step 3 in `VERCEL_AUTOMATION_BYPASS_SECRET`. The check wants such an address to keep search engines away, and says so when it does not.
 
 One page of every kind is measured for speed each night, and at least two others; the others take turns.
+
+## Once a month: the packages
+
+The site stands on the work of others: Next.js, Payload, React, sharp and a few tools. Weaknesses are found in them now and then, and mended in a newer version. Every version is written out in `package.json`, so nothing changes by itself, and somebody has to look.
+
+1. `pnpm audit` names the known weaknesses. One in something that visitors or staff use is mended within days; one in a tool that runs only on a developer's machine can wait for the next quiet week. On 26 December 2026 it named one of the second kind, an old esbuild inside a tool of Payload's.
+2. `pnpm outdated` names what is newer. Read what its makers say has changed. Take nothing that is less than a week old, unless it mends a weakness.
+3. What belongs together is raised together: `payload` and everything beginning with `@payloadcms/`, `next` and `eslint-config-next`, `react` and `react-dom`. Payload says which versions of Next.js it works with.
+4. Run `pnpm install`, then `pnpm verify`, and look at every picture that differs. After a new Payload go through the admin once on a phone as well: this site leans on some of its inner workings, and a few of its repairs may no longer be needed. The comments in `src/hooks` and `src/components/admin` say where.
+5. From there on it is a deployment like any other ([Every later deployment](#every-later-deployment)).
+
+The version of Node stands in `.nvmrc` and in `package.json`. The host takes it from there, and a deployment with another one stops.
 
 ## Back to the version before
 
