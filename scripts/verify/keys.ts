@@ -96,7 +96,8 @@ export async function viewerByKeys(page: Page, url: string, fail: Say) {
   if (next.file === first.file || !next.count.startsWith('2 of ')) fail(`the arrow keys do not go on to the next picture: the viewer says “${next.count}”`)
   await page.keyboard.press('Escape')
   if (!(await until(page, ''))) fail('the picture viewer does not close on Escape')
-  if (!(await picture(1).evaluate((p) => p === document.activeElement))) fail('after the viewer closes, the keyboard does not return to the picture seen last')
+  // The page hears of the closing a moment after it.
+  if (!(await picture(1).evaluate(async (p) => { for (let n = 0; n < 20 && p !== document.activeElement; n++) await new Promise((r) => setTimeout(r, 50)); return p === document.activeElement }))) fail('after the viewer closes, the keyboard does not return to the picture seen last')
 }
 
 /** On a phone: two fingers bring a picture nearer, and it stays where it is when one of them is lifted. One finger pushes the whole picture on to the next. */

@@ -138,7 +138,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
     })
     // A piece priced from the gold rate: gold at the day's rate, plus stones and labour, plus GST.
     const day = (ago = 0) => indiaDate(new Date(Date.now() - ago * 86400_000))
-    const setRate = (rate22: number, date = day()) => fetch(base + '/api/globals/gold-rate', { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ rate22, rateDate: `${date}T00:00:00.000Z`, automatic: false }) })
+    const setRate = (rate22: number, date = day(), keepDays = 3) => fetch(base + '/api/globals/gold-rate', { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ rate22, rateDate: `${date}T00:00:00.000Z`, keepDays, automatic: false }) })
     await setRate(11615)
     const priced = await post('/api/pieces', { name: 'Priced piece', slug: 'template-priced', goldWeight: 4.2, goldPurity: '18kt', diamondValue: 250000, labour: 18000, _status: 'published' })
     if (!priced.doc) return fail('Could not create the priced test piece: ' + JSON.stringify(priced).slice(0, 300))
@@ -163,10 +163,10 @@ export async function templateChecks(base: string, admin: { email: string; passw
       await setRate(11700)
       if (!(await until(async () => (await page1()).includes('₹3,17,483'), 20000, 500))) fail('After the gold rate moved from 11,615 to 11,700 the price did not move to ₹3,17,483 within 20 seconds')
       else note('Priced piece: ₹3,17,180 at a 22kt rate of 11,615 (18kt 9,510), then ₹3,17,483 within seconds of the rate moving to 11,700.')
-      // A slip of the finger does not reprice the house.
-      const slip = await setRate(1170)
-      if (slip.status !== 400) fail(`A gold rate of Rs 1,170 typed by hand was answered ${slip.status}; it should be refused`)
-      // A rate that nobody renewed for days makes no price, neither on the page nor for search engines.
+      // A slip of the finger neither reprices the house nor takes its prices away.
+      for (const [what, slip] of [['of Rs 1,170', await setRate(1170)], ['for nine days ago', await setRate(11700, day(9))]] as const) if (slip.status !== 400) fail(`A gold rate ${what} typed by hand was answered ${slip.status}; it should be refused`)
+      // A rate that nobody renewed for days makes no price, neither on the page nor for search engines. It is entered while the house still uses a rate for longer.
+      await setRate(11700, day(9), 30)
       await setRate(11700, day(9))
       if (!(await until(async () => { const x = await page1(); return x.includes('Price on request') && !x.includes('₹3,17,483') }, 20000, 500))) fail('A piece priced by a gold rate that is nine days old does not change to “Price on request”')
       else if (/"offers"/.test(await (await fetch(base + '/shop/template-priced')).text())) fail('A piece without a price today still offers one in its Product data')
@@ -258,6 +258,8 @@ export async function templateChecks(base: string, admin: { email: string; passw
         await page.keyboard.press('Escape'); await page.waitForTimeout(500)
         await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(300)
         for (const src of await settle(page)) fail(`@${width}: a picture on the full piece never came: ${src}`)
+        // The keyboard closed the sheet, so the button that opened it wears the ring.
+        await page.evaluate(() => (document.activeElement as HTMLElement).blur())
         compare(`piece-full-${width}`, await whole(page), fail, note)
         await viewerByKeys(page, base + '/shop/template-full', (m) => fail(`@${width}: ${m}`))
         if (width === 390) await viewerByFingers(page, base + '/shop/template-full', (m) => fail(`@${width}: ${m}`))
@@ -270,7 +272,13 @@ export async function templateChecks(base: string, admin: { email: string; passw
       if (m.imgs || m.gallery) fail(`@${width}: the minimal piece shows an empty gallery or image`)
       if (m.sections !== 1) fail(`@${width}: the minimal piece has ${m.sections} sections; only its heading block should remain`)
       if (width === 390) compare('piece-minimal-390', await whole(page), fail, note)
-      if (width === 390) compare('dock-390', await page.locator('.dock').screenshot({ animations: 'disabled' }), fail, note)
+      if (width === 390) {
+        // The buttons at the foot of a phone step back while the page's own is in sight.
+        await page.goto(base + '/shop/template-full', { waitUntil: 'load' })
+        for (let y = 0; y < 6000 && !(await page.locator('.dock').isVisible()); y += 300) { await page.evaluate((y) => scrollTo({ top: y, behavior: 'instant' }), y); await page.waitForTimeout(300) }
+        if (await page.locator('.dock').isVisible()) compare('dock-390', await page.locator('.dock').screenshot({ animations: 'disabled' }), fail, note)
+        else fail('Nowhere on the full piece do the buttons at the foot of a phone come into sight')
+      }
       await ctx.close()
     }
 
