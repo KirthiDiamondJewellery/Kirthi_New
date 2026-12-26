@@ -14,6 +14,10 @@ describe('the words of a film', () => {
     expect(captions(srt.replaceAll('\r\n', '\r\r\n'))).toEqual(captions(srt))
     expect(captions(srt.replace(/00:(\d\d:\d\d,)/g, '0:$1'))).toEqual(captions(srt))
   })
+  it.each(['->', '—>', '–>', '→'])('are read when a telephone, or whoever typed them, has written the arrow as %s', (arrow) => {
+    const vtt = 'WEBVTT\n\n00:01.000 --> 00:04.000\nThe wax is cut.\n\n00:05.000 --> 00:07.000 line:80%\nThen it is cast, 10 -> 12 hours.\n'
+    expect(captions(vtt.replace('--> 00:07', `${arrow} 00:07`))).toEqual({ words: vtt })
+  })
   it.each([
     ['WEBVTT\n\n00:01.000 --> 00:04.000\nOne.\n\n0:05 --> 00:07.000\nTwo.', /^Line 6 of the captions should have two times.*It says “0:05 --> 00:07\.000”/],
     ['WEBVTT\n\n00:04.000 --> 00:01.000\nOne.', /^Line 3 of the captions: the words end before they begin/],
@@ -21,6 +25,9 @@ describe('the words of a film', () => {
     ['WEBVTT', /^These are not captions/],
     ['WEBVTT\n\n00:01.000 --> 00:04.000\n', /^These are not captions/],
     ['The wax is cut by hand.', /^These are not captions/],
+    // A browser leaves out what stands between two empty lines and has no time.
+    ['1\n00:00:01,000 --> 00:00:04,000\nThe wax is cut,\n\nby hand.\n\n2\n00:00:05,000 --> 00:00:07,000\nThen it is cast.', /^Line 5 of the captions: .*no time/],
+    ['WEBVTT\n\n00:01.000 --> 00:04.000\nThe wax is cut.\n\n00:05.000 --> 00:07.000\n\nThen it is cast.', /^Line 8 of the captions: .*no time/],
     ['1\n00:00:01,000 --> 00:00:04,000\nCaf\uFFFD', /cannot be read.*UTF-8/],
   ])('%j is refused, with the line that is wrong', (text, why) => expect(captions(text).problem).toMatch(why))
 })
