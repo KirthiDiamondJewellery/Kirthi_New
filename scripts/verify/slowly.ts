@@ -319,7 +319,9 @@ const TRIALS: [name: string, what: string, run: (t: Trial) => Promise<void>][] =
     const at = await film.boundingBox(); await shot()
     if (!at || at.x < 0 || at.x + at.width > SCREEN.width) return say('three pushes of the finger do not bring it into sight')
     if ((await ink(film)).light < 60) say('its still picture is not shown')
-    await film.evaluate((v: HTMLVideoElement) => { void v.play().catch(() => {}) }); await sleep(900); await shot()
+    // Its button is the browser's own. Should it lie elsewhere one day, the film is asked for without it.
+    await page.touchscreen.tap(at.x + 24, at.y + at.height - 48); await sleep(300)
+    await film.evaluate((v: HTMLVideoElement) => { if (v.paused) void v.play().catch(() => {}) }); await sleep(600); await shot()
     if ((await ink(film)).light < 60) say('as soon as it is asked for, its still picture is gone, and there is nothing yet')
     await page.goBack(); await sleep(900); await shot()
     if ((await here(page)).path !== '/shop') say('the way back does not lead back while the film is coming')
