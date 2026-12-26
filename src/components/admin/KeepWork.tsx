@@ -3,6 +3,7 @@
 import { ConfirmationModal, useConfig, useDocumentDrawerContext, useDocumentInfo, useField, useForm, useFormBackgroundProcessing, useFormModified, useFormProcessing, useFormSubmitted, useModal, useRouteTransition, useTranslation } from '@payloadcms/ui'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { type Boxes, plain, saves } from './InTurn'
 
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms))
 /** The link behind a click that would leave the page, or nothing: another tab, a download, a place on this page, a link in a text that is being written. */
@@ -98,7 +99,7 @@ function usePressedTooSoon(saving: boolean) {
 export function KeepWork() {
   const { id, collectionSlug, hasPublishedDoc, mostRecentVersionIsAutosaved, setMostRecentVersionIsAutosaved, setUnpublishedVersionCount, unpublishedVersionCount } = useDocumentInfo()
   const { config } = useConfig()
-  const { setBackgroundProcessing, submit } = useForm()
+  const { getFields, setBackgroundProcessing, setModified, submit } = useForm()
   const modified = useFormModified(), saving = useFormBackgroundProcessing()
   const { openModal } = useModal()
   const { startRouteTransition } = useRouteTransition()
@@ -153,12 +154,28 @@ export function KeepWork() {
   usePressedTooSoon(saving)
   // “Publish” was pressed right after the last letter, and refused. The admin's own saving found the form busy and does not come
   // back, so the letters go into the draft from here, once. Where another screen is newer, that would be refused as well.
-  const failed = useFormSubmitted()
+  const failed = useFormSubmitted(), [left, setLeft] = useState(false)
+  if (left && !modified) setLeft(false)
   useEffect(() => {
-    if (!failed || !modified) return
+    if (!modified || !(failed || left)) return
     const soon = setTimeout(() => { if (!now.current.refused) void now.current.save() }, 1000)
     return () => clearTimeout(soon)
-  }, [failed, modified])
+  }, [failed, left, modified])
+
+  // On a slow line two saves can be on their way at once, and the end of the second took everything for saved that had been typed
+  // during both (Payload 3.94.2): “Save Draft” went grey, nobody who left was asked, and the words stood on this screen alone. So
+  // after every save what was sent is compared with what stands in the boxes by then, and only that says whether something is left.
+  useEffect(() => {
+    const hear = (had: Boxes) => {
+      if (had.savedFrom?.value !== name) return
+      const more = Object.entries(getFields()).some(([path, box]) => plain(box.value) !== plain(had[path]?.value))
+      // Where the form called it saved, the admin's own saving may not come back for it.
+      if (more && !now.current.modified) setLeft(true)
+      setModified(more)
+    }
+    saves.add(hear)
+    return () => { saves.delete(hear) }
+  }, [getFields, name, setModified])
 
   const here = useRef(true)
   useEffect(() => { here.current = true; return () => { here.current = false } }, [])

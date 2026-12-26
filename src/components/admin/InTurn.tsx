@@ -7,9 +7,11 @@ import { type ReactNode, useCallback, useEffect, useRef } from 'react'
 /** A form looks at a change a quarter of a second after it was made. A slow machine needs a little longer. */
 const LOOKED = 600
 const TOUCHES = ['input', 'click', 'pointerup', 'keydown'] as const
-type Boxes = Record<string, { value?: unknown; initialValue?: unknown; rows?: { id: string; collapsed?: boolean }[] }>
+export type Boxes = Record<string, { value?: unknown; initialValue?: unknown; rows?: { id: string; collapsed?: boolean }[] }>
 /** Nothing is the same however it is written, and a text is the same in whatever order its parts are kept. */
-const plain = (value: unknown) => JSON.stringify(value ?? '', (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v))
+export const plain = (value: unknown) => JSON.stringify(value ?? '', (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v))
+/** Whoever is in here hears of every save what was in the boxes when it began. */
+export const saves = new Set<(had: Boxes) => void>()
 
 /**
  * After every change a form asks the site which boxes belong on it now. A change made while such an answer is on its way was
@@ -31,12 +33,14 @@ export function InTurn({ children }: { children?: ReactNode }) {
     return () => { for (const t of TOUCHES) window.removeEventListener(t, touched, true) }
   }, [])
   const inTurn = useCallback<ServerFunctionClient>(async (args) => {
+    // Only the question after a save brings both: what was in the boxes when it began, and what is stored now.
+    const { formState: had, data: stored } = (args.args ?? {}) as { formState?: Boxes; data?: unknown }
+    if (had && stored) for (const hear of saves) hear(had)
     // What was changed well before the question is part of it, and nobody has to wait.
     const since = performance.now() - 200, answer = await serverFunction(args)
     if (args.name === 'form-state') for (let left; last.current > since && (left = last.current + LOOKED - performance.now()) > 0;) await new Promise((r) => setTimeout(r, Math.ceil(left)))
-    // Only the question after a save brings both: what was in the boxes when it began, and what is stored now.
-    const { formState: had = {}, data: stored } = (args.args ?? {}) as { formState?: Boxes; data?: unknown }, state = (answer as { state?: Boxes } | undefined)?.state
-    for (const [path, was] of Object.entries(had)) {
+    const state = (answer as { state?: Boxes } | undefined)?.state
+    for (const [path, was] of Object.entries(had ?? {})) {
       const is = state?.[path]
       for (const row of is?.rows ?? []) if (was.rows?.some((r) => r.id === row.id)) delete row.collapsed
       if (is && stored && plain(is.value) === plain(was.value)) { delete is.value; delete is.initialValue }
