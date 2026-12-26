@@ -11,7 +11,7 @@ import { workbench } from './templates'
 /** A weak line on a train: 400 kilobits a second to the phone and 150 from it, and 400 ms each way. */
 const LINE = { offline: false, latency: 800, downloadThroughput: 400_000 / 8, uploadThroughput: 150_000 / 8 }
 /** The phone is a quarter as fast as GitHub's machines usually are, on which this work takes USUAL ms. Now and then one of them is five times slower than the others: then it is slowed down less. */
-const USUAL = 500, slower = async (browser: Browser) => { const page = await browser.newPage(), took = await page.evaluate(() => { const t = performance.now(); let x = 1; for (let i = 0; i < 1e8; i++) x = (x * 31 + i) | 0; return performance.now() - t + (x ? 0 : 1) }); await page.close(); return { took, rate: Math.min(6, Math.max(1, (4 * USUAL) / took)) } }
+const USUAL = 550, slower = async (browser: Browser) => { const page = await browser.newPage(), took = await page.evaluate(() => { const t = performance.now(); let x = 1; for (let i = 0; i < 1e8; i++) x = (x * 31 + i) | 0; return performance.now() - t + (x ? 0 : 1) }); await page.close(); return { took, rate: Math.min(6, Math.max(1, (4 * USUAL) / took)) } }
 const SCREEN = { width: 390, height: 800 }, PHONE = { viewport: SCREEN, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, SCREENS = 'verify-report/screens'
 /** How long the first words may take on that line, in ms, and how long everything in sight. They take about 3 and 10 seconds. */
 const WORDS = 5000, ALL = 25_000, UNSEEN = 'words that cannot be seen: '
@@ -358,7 +358,8 @@ const TRIALS: [name: string, what: string, run: (t: Trial) => Promise<void>][] =
     const stood = await here(page); pages['slow-piece'].letGo(); await sleep(1200); await shot()
     if ((await here(page)).title !== 'The Boutique') say(`the page of the first link comes after all: “${(await here(page)).title}”`)
     pages['slow-list-8'].letGo(); if (!(await arrives('Slow list piece 8'))) say(`the page of the second link does not come: ${JSON.stringify(await here(page))}`); await sleep(300); await shot()
-    await page.goBack(); await arrives('The Boutique'); if (!(await soon(async () => Math.abs((await here(page)).y - stood.y) <= 60))) say(`the way back leads to another place on the page: ${(await here(page)).y} px, and it was ${stood.y}`)
+    // It has to stay there too, so it is asked only after a moment.
+    await page.goBack(); await arrives('The Boutique'); await sleep(900); if (!(await soon(async () => Math.abs((await here(page)).y - stood.y) <= 60))) say(`the way back leads to another place on the page: ${(await here(page)).y} px, and it was ${stood.y}`)
     // And the other way round: the page that is wanted comes first, the other one after it.
     await link('slow-list-7').tap(); await sleep(700); await link('slow-list-6').tap(); await sleep(300)
     pages['slow-list-6'].letGo(); if (!(await arrives('Slow list piece 6'))) say(`the second of two links does not lead on: ${JSON.stringify(await here(page))}`)
