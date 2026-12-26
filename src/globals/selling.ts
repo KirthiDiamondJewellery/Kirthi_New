@@ -31,7 +31,7 @@ export const Selling: GlobalConfig = {
     { label: 'Open or closed', fields: [
       { name: 'panel', type: 'ui', admin: { components: { Field: '@/components/admin/SellingPanel#SellingPanel' } } },
       { name: 'on', label: 'Online buying is open', type: 'checkbox', defaultValue: false },
-      { name: 'alertsTo', label: 'New orders and alarms go to', type: 'text', hasMany: true, validate: eachAnAddress, admin: { description: 'One address for each person who has to know. The boutique that has the piece gets the mail about a new order as well, at its address for enquiries. Empty: the address in the site settings.' } },
+      { name: 'alertsTo', label: 'New orders and alarms go to', type: 'text', hasMany: true, validate: eachAnAddress, admin: { placeholder: 'Type an address, then press Enter', description: 'One address for each person who has to know. The boutique that has the piece gets the mail about a new order as well, at its address for enquiries. Empty: the address in the site settings.' } },
     ] },
     { label: 'Who sells', description: 'Stands on the page “Who you buy from”, beside every order and on its receipt. Who answers complaints is written in the site settings, because it also stands at the foot of every mail.', fields: [
       text('legalName', 'Legal name, exactly as registered'),
