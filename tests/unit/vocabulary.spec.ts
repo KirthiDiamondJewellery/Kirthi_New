@@ -29,7 +29,10 @@ describe('what the site tells machines, read by the vocabulary of schema.org and
     const offer = { '@type': 'Offer', price: 0, priceCurrency: '₹', url: '/shop/ring', availability: 'https://schema.org/Soon' }
     expect(wrong({ ...top, '@type': 'Product', name: 'Ring', image: '/a.webp', offers: offer })).toEqual(['Product, image is “/a.webp”, and has to be a whole address', 'Product, offers, price is “0”, and has to be a number above nothing', 'Product, offers, priceCurrency is “₹”, and has to be three capital letters',
       'Product, offers, url is “/shop/ring”, and has to be a whole address', 'Product, offers, availability is “https://schema.org/Soon”, and has to be ItemAvailability'])
-    expect(wrong({ ...top, '@type': 'Product', name: 'Ring' })).toEqual(['Product is missing image', 'Product is missing offers'])
+    expect(wrong({ ...top, '@type': 'Product', name: 'Ring' })).toEqual(['Product is missing offers'])
+    // A photograph is asked for only of what can be bought online.
+    const bare = (availability: string | null) => wrong(product(site, { name: 'Ring', path: '/shop/ring', images: [], price: 120000, currency: 'INR', availability } as never))
+    expect([bare('InStoreOnly'), bare('InStock'), bare(null)]).toEqual([[], ['Product can be bought online and is missing image'], ['Product can be bought online and is missing image']])
     expect(wrong(jewelryStore(site, { ...kochi, phone: '12345', hours: [{ days: ['Monday'], opens: '10 am', closes: '25:00' }], special: [] }))).toEqual(['JewelryStore, telephone is “12345”, and has to be a number with its country code',
       'JewelryStore, openingHoursSpecification, opens is “10 am”, and has to be Time', 'JewelryStore, openingHoursSpecification, closes is “25:00”, and has to be Time'])
     expect(wrong(videoObject(site, { name: 'x', description: 'x', thumbnail: '/a.webp', uploaded: '2026-12-01', durationSeconds: 5 }))).toEqual(['VideoObject, uploadDate is “2026-12-01”, and has to be a day with its hour and time zone'])

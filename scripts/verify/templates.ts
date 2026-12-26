@@ -252,7 +252,8 @@ export async function templateChecks(base: string, admin: { email: string; passw
           else note(`The piece is shared with its photograph as a JPEG of ${Math.round(bytes.length / 1024)} KB, 1200 wide.`)
         }
       }
-      if (/"offers"/.test(f.ld)) fail(`@${width}: a piece sold by enquiry emits an offer`)
+      // Its price stands on the page, so it stands in the data as well, as that of a piece which is sold in the boutiques.
+      if (!/"offers":\{"@type":"Offer","price":350000,"priceCurrency":"INR","availability":"https:\/\/schema.org\/InStoreOnly"/.test(f.ld)) fail(`@${width}: the Product data of a piece sold by enquiry does not offer its price as sold in the boutiques`)
 
       if (width === 390 || width === 1440) {
         // A mouse cannot swipe, so there the gallery has two buttons. A finger needs none.

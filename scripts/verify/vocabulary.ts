@@ -22,7 +22,7 @@ const GOOGLE: Record<string, { needs: string[]; likes: string[] }> = {
   WebSite: { needs: ['name', 'url'], likes: [] },
   BreadcrumbList: { needs: ['itemListElement.position', 'itemListElement.name', 'itemListElement.item'], likes: [] },
   CollectionPage: { needs: ['name', 'mainEntity.itemListElement.position', 'mainEntity.itemListElement.url'], likes: ['description'] },
-  Product: { needs: ['name', 'image', 'offers'], likes: ['description', 'sku', 'material', 'brand.name'] },
+  Product: { needs: ['name', 'offers'], likes: ['image', 'description', 'sku', 'material', 'brand.name'] },
   Offer: { needs: ['price|priceSpecification', 'priceCurrency|priceSpecification', 'url'], likes: [] },
   BlogPosting: { needs: ['headline', 'author.name', 'datePublished', 'dateModified'], likes: ['image', 'description'] },
   Article: { needs: ['headline', 'publisher'], likes: ['image', 'dateModified', 'description'] },
@@ -77,6 +77,8 @@ export function judge(block: Thing): Verdict {
     const kinds = kindsOf(type), rule = GOOGLE[kinds.find((k) => GOOGLE[k]) ?? '']
     for (const way of rule?.needs ?? []) if (lacks(thing, way)) v.wrong.push(`${at} is missing ${way.replace('|', ' or ')}`)
     for (const way of rule?.likes ?? []) if (lacks(thing, way)) v.better.push(`${type} without ${way.replace('|', ' or ')}`)
+    // What can be bought by a click is shown among the offers of Google only with its photograph.
+    if (type === 'Product' && lacks(thing, 'image') && !lacks(thing, 'offers') && !String((thing.offers as Thing).availability).endsWith('/InStoreOnly')) v.wrong.push(`${at} can be bought online and is missing image`)
     for (const [word, said] of Object.entries(thing)) {
       if (word.startsWith('@')) continue
       const range = kinds.map((k) => TYPES[k][1][word]).find(Boolean)

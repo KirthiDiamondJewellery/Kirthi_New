@@ -104,7 +104,7 @@ it('what a visitor reads', async () => {
     '/shop/coin-24: ₹1,58,550, GST at 5%; for Google: offer 158550 InStoreOnly',
     '/shop/ring-22: ₹1,47,000, GST at 5%; for Google: offer 147000 InStoreOnly',
     '/shop/ring-sold: no price, no line for GST; for Google: no offer',
-    '/shop/ring-ask: ₹1,47,000, GST at 5%; for Google: no offer',
+    '/shop/ring-ask: ₹1,47,000, GST at 5%; for Google: offer 147000 InStoreOnly',
     '/shop/ring-fixed: ₹99,000, no line for GST; for Google: offer 99000 InStoreOnly',
     '/shop/ring-made: ₹1,47,000, GST at 5%; for Google: offer 147000 InStoreOnly',
     '/shop/ring-dear: ₹2,62,500, GST at 5%, note about PAN; for Google: offer 262500 InStoreOnly',

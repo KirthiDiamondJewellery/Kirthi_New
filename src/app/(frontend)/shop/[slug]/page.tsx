@@ -57,8 +57,7 @@ export default async function PiecePage({ params }: Props) {
   const total = fixed ?? worked?.total ?? null
   const showPrice = total !== null && piece.availability !== 'sold'
   const onRequest = !showPrice && piece.availability !== 'sold' && (piece.goldWeight ?? 0) > 0
-  // Nothing can be paid for on the site yet, so the page speaks only of asking, and its data says that a piece is sold in the boutiques.
-  const priced = showPrice && piece.sellingMode !== 'enquire'
+
   const rateDay = rate.rateDate ? dayInWords(rate.rateDate) : null
   const cells: [string, string | null | undefined, boolean?][] = [
     ['Metal', [piece.metal, piece.purity].filter(Boolean).join(', ')], ['Hallmark', piece.hallmark], ['Weight', weight], ['Size', sentences(piece.dimensions, piece.sizes)],
@@ -153,7 +152,8 @@ export default async function PiecePage({ params }: Props) {
 
       <JsonLd data={[
         product(site, { name: piece.name, path, description: piece.shortDescription ?? undefined, images: absolute, sku: piece.reference ?? undefined, material: [piece.metal, piece.purity].filter(Boolean).join(' ') || undefined,
-          price: priced ? total : null, currency: 'INR', availability: 'InStoreOnly' }),
+          // Nothing can be paid for on the site yet, so the page speaks only of asking, and its data says that the piece is sold in the boutiques at the price that stands here.
+          price: showPrice ? total : null, currency: 'INR', availability: 'InStoreOnly' }),
         breadcrumbList(site, [{ name: 'Home', path: '/' }, { name: shop, path: '/shop' }, ...(collection ? [{ name: collection.name, path: `/shop/collections/${collection.slug}` }] : []), { name: piece.name, path }]),
       ]} />
     </article>
