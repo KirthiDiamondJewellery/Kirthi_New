@@ -26,6 +26,13 @@ async function numbersToCall(payload?: Payload) {
   return numbers ? `Please call ${numbers}.` : 'Please call the boutique.'
 }
 
+/** What was sent, in words. Anything else that somebody puts into a request, a list, a file or nothing at all, is left out. */
+async function sentWith(request: NextRequest) {
+  const json = (request.headers.get('content-type') ?? '').includes('application/json')
+  const all: unknown = json ? await request.json().catch(() => null) : Object.fromEntries((await request.formData().catch(() => new FormData())).entries())
+  return Object.fromEntries(Object.entries(all ?? {}).filter(([, v]) => typeof v === 'string')) as Record<string, string>
+}
+
 /**
  * Receives the consultation request and piece enquiry forms. Everything is checked here, on the server.
  * The form works without JavaScript: a plain post is answered with a redirect to the contact page, which shows the answer.
@@ -33,9 +40,7 @@ async function numbersToCall(payload?: Payload) {
  */
 export async function POST(request: NextRequest) {
   const wantsJson = (request.headers.get('accept') ?? '').includes('application/json')
-  const raw = (request.headers.get('content-type') ?? '').includes('application/json')
-    ? ((await request.json().catch(() => ({}))) as Record<string, string>)
-    : (Object.fromEntries((await request.formData().catch(() => new FormData())).entries()) as Record<string, string>)
+  const raw = await sentWith(request)
   // Asked about a piece, the page goes on showing which one.
   const about = raw.piece && /^\d{1,9}$/.test(raw.piece) ? `&piece=${raw.piece}` : ''
   const reply = (status: number, body: Record<string, unknown>, query: string) =>

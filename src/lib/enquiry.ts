@@ -5,7 +5,9 @@ export type EnquiryInput = Partial<Record<'name' | 'phone' | 'email' | 'boutique
 export type EnquiryData = { name: string; phone: string; email?: string; boutiqueChoice?: string; message?: string; context?: string; page?: string }
 type Result = { ok: true; data: EnquiryData } | { ok: false; errors: Record<string, string> }
 
-const clean = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max + 1) : '')
+/** The database takes no control characters, and nobody types them. */
+const readable = (v: unknown) => (typeof v === 'string' ? v.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim() : '')
+const clean = (v: unknown, max: number) => readable(v).replace(/\s+/g, ' ').slice(0, max + 1)
 
 /** Checks a request on the server. Only the fields a visitor may set are kept; anything else is dropped. */
 export function validateEnquiry(input: EnquiryInput): Result {
@@ -13,7 +15,7 @@ export function validateEnquiry(input: EnquiryInput): Result {
   const name = clean(input.name, 120)
   const rawPhone = clean(input.phone, 40)
   const email = clean(input.email, 160)
-  const message = typeof input.message === 'string' ? input.message.trim() : ''
+  const message = readable(input.message)
   if (!name) errors.name = 'Please give your name.'
   else if (name.length > 120) errors.name = 'That name is too long.'
   const digits = rawPhone.replace(/[\s().-]/g, '')
@@ -30,8 +32,9 @@ export const signTime = (secret: string, at = Date.now()) => `${at}.${createHmac
 export function verifyTime(secret: string, stamp?: string | null): number | null {
   const [at, sig] = (stamp ?? '').split('.')
   if (!at || !sig || !/^\d+$/.test(at)) return null
-  const want = createHmac('sha256', secret).update(at).digest('hex').slice(0, 32)
-  return sig.length === want.length && timingSafeEqual(Buffer.from(sig), Buffer.from(want)) ? Number(at) : null
+  // Compared as bytes, and so are the lengths: an accented letter has two, and two lengths that differ throw.
+  const want = Buffer.from(createHmac('sha256', secret).update(at).digest('hex').slice(0, 32)), got = Buffer.from(sig)
+  return got.length === want.length && timingSafeEqual(got, want) ? Number(at) : null
 }
 
 /** Something unusual about a request, in words for staff. `robot` means that it is almost certainly not a person. */

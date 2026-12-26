@@ -1,4 +1,5 @@
 import { renameSync } from 'node:fs'
+import { inspect } from 'node:util'
 import { NextRequest } from 'next/server'
 import pg from 'pg'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -7,6 +8,7 @@ import sharp from 'sharp'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Dashboard } from '@/components/admin/Dashboard'
 import { onRequestError } from '@/instrumentation'
+import { forTheLog } from '@/lib/failed'
 import { forget, health } from '@/lib/health'
 import { flushProblems, forgetProblems } from '@/lib/problems'
 import config from '@/payload.config'
@@ -130,11 +132,36 @@ describe('the health address', () => {
   it('does not say so because of what a stranger sends', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 6 * HOUR })
     for (const c of CALLS) await called(c, 0)
-    await visitor({ name: 'A\u0000' })
+    const words = 'Hello, my name is Anita Test', said: unknown[] = [], log = vi.spyOn(payload.logger, 'error').mockImplementation(((x: { err?: unknown }) => { said.push(forTheLog(x.err ?? x)) }) as never)
+    for (const body of ['null', '5', '[]', '"words"', '{', '']) expect((await enquire(new NextRequest('http://localhost/enquire', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json', 'x-forwarded-for': `10.7.1.${++line}` }, body }))).status, body).toBe(400)
+    // Where a word belongs, somebody can put anything, and a character that no keyboard makes.
+    for (const odd of [null, 5, ['a'], { a: 'b' }, true, 'A\u0000']) for (const field of ['t', 'message', 'website', 'piece', 'page', 'context', 'boutique', 'email']) expect(await visitor({ [field]: odd }), `${field} ${JSON.stringify(odd)}`).toBe(field === 'email' && odd === 'A\u0000' ? 400 : 200)
+    expect(await visitor({ name: 'A\u0000' })).toBe(200)
+
+    const door = async (path: string, init: RequestInit = {}) => { const r = await handleEndpoints({ config, request: new Request(`http://localhost:3000/api${path}`, init) }); return `${r.status} ${await r.text()}` }
+    const form = (body: unknown, type = 'multipart/form-data; boundary=q') => ({ method: 'POST', headers: { 'content-type': type }, body, duplex: 'half' }) as RequestInit
+    const part = (name: string, value: string) => `--q\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}`, end = '\r\n--q--\r\n'
+    /** What arrives of a request whose sender goes into a tunnel: the beginning, and then an end or nothing. */
+    const cut = (begun: string, then?: Error) => new ReadableStream({ start: (c) => { c.enqueue(new TextEncoder().encode(begun)) }, pull: (c) => { if (then) c.error(then) } })
+    const gone = Object.assign(new Error('aborted'), { code: 'ECONNRESET' }), all = payload.config.upload as { uploadTimeout?: number }
+    all.uploadTimeout = 200
     expect(await signIn({ email: 'a\u0000@b.co', password: 'x' })).toBe(400)
-    const half = await handleEndpoints({ config, request: new Request('http://localhost:3000/api/users/login', { method: 'POST', headers: { 'content-type': 'multipart/form-data; boundary=q' }, body: '--q' }) })
-    expect(half.status).toBe(400)
+    for (const [what, path, init] of [
+      ['half a form', '/users/login', form(part('a', words))], ['no form at all', '/users/login', form(words, 'multipart/form-data')], ['words in the place of the fields', '/users/login', form(part('_payload', words) + end)], ['half of the fields', '/users/login', form(part('_payload', `{"name":"${words}`) + end)],
+      ['a sign-in that broke off', '/users/login', form(cut('{"email":', gone), 'application/json')], ['a file that broke off', '/users/login', form(cut(part('a', words), gone))], ['a file that does not go on', '/users/login', form(cut(part('file"; filename="Anita Test.jpg', 'xxxx')))],
+      ['a question that is none', `/pieces?where=${words}`, {}], ['another one', `/globals/facts?data=${words}`, {}], ['half a letter in the address', `/pieces/${words}%E0`, {}],
+    ] as [string, string, RequestInit][]) expect(await door(path, init), what).toMatch(/^400 .*cannot be read, or it did not arrive in full, so nothing was saved/)
+    delete all.uploadTimeout
+    // Payload reads this one before it minds its own errors, so it is Next that hears of it.
+    const thrown = await door('/pieces', { method: 'POST', headers: { 'content-type': 'application/json', 'X-HTTP-Method-Override': 'GET' }, body: `{"a": ${words}` }).catch((e) => e)
+    expect(thrown).toBeInstanceOf(SyntaxError)
+    await onRequestError(thrown, { path: '/api/pieces', method: 'POST', headers: {} }, { ...where, routePath: '/(payload)/api/[...slug]', routeType: 'route' } as never)
+
+    await new Promise((r) => setTimeout(r, 200))
+    log.mockRestore()
     expect(await noted()).toEqual([])
+    expect(said.length).toBeGreaterThan(5)
+    expect(inspect(said, { depth: 9 })).not.toMatch(/Hello|Anita/)
     await well()
   })
   it('says when mails about requests do not get out, once an hour has passed and as long as nobody has answered', async () => {

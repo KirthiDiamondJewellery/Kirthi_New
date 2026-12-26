@@ -58,5 +58,7 @@ describe('spam checks that ask nothing of the visitor', () => {
     const t = Date.now()
     expect(verifyTime(secret, signTime(secret, t))).toBe(t)
     expect(verifyTime('other', signTime(secret, t))).toBeNull()
+    // As many letters as a signature has, and more bytes.
+    expect(verifyTime(secret, `${t}.${'é'.repeat(32)}`)).toBeNull()
   })
 })

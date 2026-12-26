@@ -8,7 +8,7 @@ const pending = new Map<string, Counted>()
 const MINUTE = 60_000
 
 /** What an error says about the site, without what it says about a person: a database error repeats all that was to be written behind "params", and in quotes what it could not read. */
-export const plain = (message: string, length = 200) => message.split(/\bparams\b/)[0].replace(/: "[^"]*"/g, ': …').replace(/[^\s@]+@[^\s@]+/g, '…').replace(/\+?\d[\d\s-]{6,}\d/g, '…').slice(0, length).trim()
+export const plain = (message: string, length = 200) => message.split(/\bparams\b/)[0].replace(/(\.{3})?"[^]*"(\.{3})?(?= is not valid JSON)/, '…').replace(/: "[^"]*"/g, ': …').replace(/[^\s@]+@[^\s@]+/g, '…').replace(/\+?\d[\d\s-]{6,}\d/g, '…').slice(0, length).trim()
 
 /** Notes a fault for the owner's first screen. It must never cause a second one, so whatever goes wrong here ends here. */
 export async function noteProblem(error: unknown, at: { page: string; path: string }) {
