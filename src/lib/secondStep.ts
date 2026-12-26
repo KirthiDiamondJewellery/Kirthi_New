@@ -23,7 +23,7 @@ type Held = { id: number; account: number; sealed: string; last: number; spares:
 const PASS = 'payload-second-step', PASS_LASTS = 15 * 60_000, BY_LINK = 'link'
 const AGAIN = 'This took too long, or it was finished in another window. Please sign in again.'
 const NO_CODE = 'This is no code. A code from the app has six figures, a spare code has eight.'
-const WRONG = 'This code is not right. A code counts for half a minute and only once, so wait for the next one. If none is taken, let the phone set its clock by itself.'
+const WRONG = 'This code is not right. A code counts for half a minute and only once, so wait for the next one. If none is taken, let the phone set its clock by itself, and if the app shows “Kirthi admin” twice, try the other entry.'
 const CLOSED = 'There were too many wrong tries, so this account is closed for a quarter of an hour. After that, sign in again.'
 /** Everybody who has set it up is out then, every owner too. So this does not send anybody to an owner, as the other pages do. */
 export const NEW_KEY = 'The key of the site was changed, so it cannot look at the codes of anybody’s phone any more, nor at the spare ones. Tell whoever looks after the site: they let an owner in with one command, and the owner takes the second step off your account. Your password stays.'

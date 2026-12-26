@@ -250,6 +250,17 @@ describe('setting it up', () => {
     await next.signIn(OWNER)
     expect(await next.page()).toEqual({ is: 'code' })
   })
+  it('begun anew leaves two entries in the app, and who types the code of the older one is told to try the other', async () => {
+    await ask('owner')
+    const b = browser(), letters = async () => { expect((await b.signIn(OWNER)).status).toBe(202); return keyOf(((await b.page()) as { letters: string }).letters) }
+    const older = await letters()
+    // The page was open for longer than a quarter of an hour, and the phone has the key already.
+    later(16 * 60)
+    expect((await b.code(now(older), '/set-up')).status).toBe(403)
+    const newer = await letters(), slip = await b.code(now(older), '/set-up')
+    expect([slip.status, await says(slip)]).toEqual([401, expect.stringContaining('if the app shows “Kirthi admin” twice, try the other entry')])
+    expect((await b.code(now(newer), '/set-up')).status).toBe(200)
+  })
   it('at the same moment in two browsers leaves one phone, and the code that proved it does not count again', async () => {
     await ask('owner')
     const both = [browser(), browser()]
@@ -353,7 +364,7 @@ describe('wrong codes', () => {
     vi.unstubAllGlobals()
     const from = performance.now(), r = await b.code(typed)
     expect(performance.now() - from).toBeGreaterThan(990)
-    expect([r.status, await says(r)]).toEqual([401, 'This code is not right. A code counts for half a minute and only once, so wait for the next one. If none is taken, let the phone set its clock by itself.'])
+    expect([r.status, await says(r)]).toEqual([401, 'This code is not right. A code counts for half a minute and only once, so wait for the next one. If none is taken, let the phone set its clock by itself, and if the app shows “Kirthi admin” twice, try the other entry.'])
     const line = (await lines('wrong code refused')).at(-1)!
     expect(line).toMatchObject({ userEmail: OWNER, area: 'users', document: String((await row(OWNER)).id), title: 'a phone with Android' })
     expect(JSON.stringify(line)).not.toContain(typed)
