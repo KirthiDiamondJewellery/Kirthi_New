@@ -9,6 +9,9 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
   await check('admin-journeys', 'Admin journeys: sign in, enquiry, upload, blocked publish, publish, edit, preview, restore, unpublish, consent', async ({ fail, note }) => {
     const browser = await openChromium()
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } })
+    // Whoever is asked for a picture, a font or a script by these screens learns who works here, and when. Nobody is.
+    const strangers = new Set<string>()
+    await ctx.route((u) => /^https?:$/.test(u.protocol) && !['localhost', '127.0.0.1', new URL(base).hostname].includes(u.hostname), (r) => { strangers.add(new URL(r.request().url()).hostname); return r.abort() })
     const page = await ctx.newPage()
     const errors: string[] = []
     page.on('pageerror', (e) => errors.push(String(e)))
@@ -212,6 +215,7 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
     await call('DELETE', `/api/pieces/${id}`)
     await call('DELETE', `/api/media/${mediaId}`)
     if (errors.length) fail('Script errors in the admin or site: ' + errors.slice(0, 3).join(' | '))
+    if (strangers.size) fail(`The admin asks ${[...strangers].join(', ')} for something, and tells them who works here and when`)
     await browser.close()
     note('Driven through the screens: the public form, sign-in, the dashboard, the piece edit screen at desktop and phone width, preview and leaving it.')
     note('Driven through the same API the screens use: upload, blocked publish, publish, usage and delete guard, drafts, version restore, unpublish.')

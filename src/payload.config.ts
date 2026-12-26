@@ -62,6 +62,8 @@ const withGlobalRules = (g: GlobalConfig): GlobalConfig => ({ ...g, fields: hous
 export default buildConfig({
   admin: {
     user: Users.slug,
+    // Payload would ask gravatar.com for a portrait on every screen, and tell them who works here and when: their mail address goes along as a code.
+    avatar: 'default',
     dateFormat: 'd MMMM yyyy, HH:mm',
     // Whoever plans a publication means the time in India, wherever the phone thinks it is.
     timezones: { supportedTimezones: [{ label: 'India', value: 'Asia/Kolkata' }], defaultTimezone: 'Asia/Kolkata' },

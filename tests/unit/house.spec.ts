@@ -57,6 +57,7 @@ describe('what holds for every field in the admin', async () => {
     const parts = all.find(({ where }) => /^home\..*parts$/.test(where))?.field as { admin?: { components?: { RowLabel?: { clientProps?: { from?: string[] } } } } }
     expect(parts.admin?.components?.RowLabel?.clientProps?.from?.slice(0, 2)).toEqual(['label', 'part'])
   })
+  it('nobody outside is asked for a portrait of whoever is signed in', async () => expect((await config).admin.avatar).toBe('default'))
   it('nobody meets a technical tab, and no picture is fetched from an address on the internet', () => {
     for (const c of [...own, ...globals]) expect(c.admin?.hideAPIURL, c.slug).toBe(true)
     for (const c of own.filter((c) => c.upload)) expect(c.upload.pasteURL, c.slug).toBe(false)
