@@ -71,5 +71,6 @@ describe('what the house is told about the rate', () => {
 describe('the guard', () => {
   it('lets three in a hundred through, up and down, and not a rupee more', () => {
     for (const [from, to, apply] of [[10000, 10300, true], [10000, 10301, false], [10000, 9700, true], [10000, 9699, false], [11700, 11700, true]] as const) expect(decideRate(from, to).apply, `${from} to ${to}`).toBe(apply)
+    expect(decideRate(13400, 14500).reason).toBe('The rate moved 8.2% in one step, from Rs 13,400 to Rs 14,500. Prices stay as they are until you say that it is right.')
   })
 })

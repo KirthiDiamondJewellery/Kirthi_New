@@ -378,6 +378,9 @@ describe('several entries changed from the list', () => {
     const article = await payload.create({ collection: 'journal', data: { title: 'Signed', summary: 'S.', directAnswer: 'A.', author: signs.id, _status: 'published' } as never })
     const gone = await ask('DELETE', `/authors${several([signs.id, idle.id])}`, 'owner')
     expect([gone.says, gone.json.message]).toEqual([expect.stringMatching(/^“Signs”: This is in use and cannot be deleted/), 'Unable to delete 1 out of 2 Authors.'])
+    // A name as long as a paragraph is known by its beginning.
+    const long = await piece({ name: `A ring ${'of a very long name '.repeat(20)}`, shortDescription: 'A private consultation.', _status: 'draft' })
+    expect((await ask('PATCH', `/pieces${several([long.id, good.id], '&draft=true')}`, 'editor', { _status: 'published' })).says).toMatch(/^“A ring of a very long name[^”]{20,33}…”: This cannot/)
     await payload.delete({ collection: 'journal', id: article.id }); await payload.delete({ collection: 'authors', id: signs.id })
   })
 })
@@ -641,6 +644,14 @@ describe('before something is published', () => {
     // Figures in brackets, such as a note, are no gap.
     const fine = await ask('POST', '/pages', 'owner', { title: 'Without gaps', introduction: 'Since 1975 [1].', _status: 'published' })
     expect([fine.status, fine.says]).toEqual([201, ''])
+  })
+  it('a box that is needed is not filled by spaces alone', async () => {
+    for (const [list, entry, box] of [['pieces', { name: '  ' }, 'Name'], ['faqs', { question: 'Open on Sundays?', answer: ' \n ' }, 'Direct answer'], ['pages', { title: 'About', layout: [{ blockType: 'pullQuote', quote: ' ' }] }, 'Quote']] as const) {
+      const r = await ask('POST', `/${list}`, 'editor', { ...entry, _status: 'published' })
+      expect([list, r.status, r.says]).toEqual([list, 400, expect.stringMatching(new RegExp(`${box}$`))])
+      // While it is being written nothing is asked.
+      expect((await ask('POST', `/${list}?draft=true`, 'editor', { ...entry, _status: 'draft' })).status).toBe(201)
+    }
   })
   it('an address typed by hand is kept, also when it looks like one the site would make', async () => {
     const ring = (await ask('POST', '/pieces?draft=true', 'editor', { name: 'Third ring', slug: 'third-ring-3', _status: 'draft' })).json.doc as Entry

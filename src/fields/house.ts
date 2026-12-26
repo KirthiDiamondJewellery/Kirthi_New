@@ -1,5 +1,5 @@
-import type { Block, Field } from 'payload'
-import { toWords } from 'payload/shared'
+import type { Block, Field, TextareaFieldValidation, TextFieldSingleValidation } from 'payload'
+import { text, textarea, toWords } from 'payload/shared'
 
 /** The words a row can be known by: its name if it has one, else the first of its short texts and choices that is filled in. */
 const NAMES = ['label', 'title', 'name', 'heading', 'question']
@@ -13,6 +13,10 @@ const called = (name: string) => SAID[name] ?? toWords(name).replace(/(?<=\s)[A-
 /** What one line of a list is called, on the button that adds it and while it is empty. Without this it is “Add Child” and “Add Hour”. */
 const ONE: Record<string, string> = { menu: 'Entry', children: 'Link', footer: 'Link', social: 'Link', hours: 'Line', exceptions: 'Special day', piecesDescribed: 'Piece', making: 'Stage' }
 
+/** Payload asks of a box that is required only that something is in it. A space is something, and would give a page without a name. */
+const filled = <T>(v: T) => (typeof v === 'string' && !v.trim() ? '' : v) as T
+const NOT_BLANK = { text: ((v, o) => text(filled(v), o)) as TextFieldSingleValidation, textarea: ((v, o) => textarea(filled(v), o)) as TextareaFieldValidation }
+
 /** A block used in several places stays one and the same. */
 const seen = new WeakMap<Block, Block>()
 const houseBlock = (b: Block): Block => { if (!seen.has(b)) seen.set(b, { ...b, fields: houseFields(b.fields) }); return seen.get(b)! }
@@ -20,10 +24,12 @@ const houseBlock = (b: Block): Block => { if (!seen.has(b)) seen.set(b, { ...b, 
 /**
  * What holds for every field in the admin, whoever adds it. Days are typed and shown the Indian way: with the month first,
  * 5 March would be kept as 3 May, and nobody would notice. A folded row says what is in it instead of "Part 03". Names are written as words.
+ * And a box that is required is not filled by a space.
  */
 export function houseFields(fields: Field[]): Field[] {
   return fields.map((field): Field => {
     const f = 'name' in field && field.name && field.type !== 'ui' && field.type !== 'join' && field.label === undefined ? ({ ...field, label: called(field.name) } as Field) : field
+    if ((f.type === 'text' || f.type === 'textarea') && f.required && !f.validate) return { ...f, validate: NOT_BLANK[f.type] } as Field
     if (f.type === 'tabs') return { ...f, tabs: f.tabs.map((t) => ({ ...t, fields: houseFields(t.fields) })) }
     if (f.type === 'blocks') return { ...f, blocks: f.blocks.map(houseBlock) }
     if (f.type === 'date') {
