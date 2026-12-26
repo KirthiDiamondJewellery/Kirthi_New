@@ -82,7 +82,7 @@ export async function Dock({ place = 'dock' }: { place?: 'dock' | 'bar-actions' 
 export async function Sheet() {
   const [s, nav, shops] = await Promise.all([settings(), navigation(), boutiques()])
   const chat = chats(shops, s.whatsapp)
-  return (
+  return (<>
     <dialog className="sheet" id="enquire" aria-labelledby="enquire-title">
       <div className="panel">
         <button className="sheet-grip" data-close aria-label="Close"><span>Close</span></button>
@@ -100,7 +100,8 @@ export async function Sheet() {
         </div>
       </div>
     </dialog>
-  )
+    <div className="beneath" aria-hidden="true" />
+  </>)
 }
 
 export function Viewer() {

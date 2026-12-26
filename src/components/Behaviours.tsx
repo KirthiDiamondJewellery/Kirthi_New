@@ -12,9 +12,10 @@ const fill = () => document.querySelectorAll<HTMLFormElement>('.ask form').forEa
 /**
  * From page to page: where and when the last tap was and which window was open then, until when another one there does not count, which
  * page is shown, the link by which each page was left, whether this is the way back, when a page was asked for and when a window was
- * opened, on which page and how far down, and the timer that shuts the menu when the chosen page is slow to come.
+ * opened, on which page and how far down, the timer that shuts the menu when the chosen page is slow to come, and what Next.js has
+ * written into the browser's history for the address at which the last tap was.
  */
-const way = { x: 0, y: 0, at: 0, open: undefined as string | undefined, deaf: 0, asked: 0, shown: 0, stood: ['', 0] as [string, number], page: '', by: {} as Record<string, string | null>, back: false, menu: undefined as ReturnType<typeof setTimeout> | undefined }
+const way = { x: 0, y: 0, at: 0, open: undefined as string | undefined, deaf: 0, asked: 0, shown: 0, stood: ['', 0] as [string, number], page: '', by: {} as Record<string, string | null>, back: false, menu: undefined as ReturnType<typeof setTimeout> | undefined, entry: ['', null] as [string, unknown] }
 
 /**
  * The site's interactions, kept small and free of libraries: the menu and the enquiry sheet, the swipe
@@ -39,6 +40,7 @@ export function Behaviours() {
       way.shown = performance.now()
       way.stood = [location.href, scrollY]
       d.showModal()
+      goOn()
     }
     const close = (d: HTMLDialogElement | null) => {
       if (!d?.open || 'closing' in d.dataset) return
@@ -150,6 +152,7 @@ export function Behaviours() {
     const onTap = (e: MouseEvent) => {
       const { clientX: x, clientY: y, timeStamp: at } = e, open = $('dialog[open]')?.id
       byHand(e.detail > 0)
+      if (history.state) way.entry = [location.href, history.state]
       if (e.detail) {
         const twice = at - way.at < 500 && open !== way.open, early = at < way.deaf || (!way.back && location.pathname !== way.page)
         if ((twice || early) && Math.hypot(x - way.x, y - way.y) < 24) { e.preventDefault(); return e.stopImmediatePropagation() }
@@ -163,6 +166,9 @@ export function Behaviours() {
     }
     // Whoever goes back has tapped nothing on the page that comes, and the next tap counts at once.
     const onBack = () => { way.back = true; way.deaf = 0 }
+    // For a jump to a place in the same page the browser makes an entry of its own, which Next.js does not know. Whoever came back to it
+    // from another page saw the address change and the page stay. So it gets what stands in the entry the jump was made from.
+    const onJump = (e: HashChangeEvent) => { if (!history.state && e.oldURL === way.entry[0]) history.replaceState(way.entry[1], '') }
     const onCancel = (e: Event) => { if (e.target instanceof HTMLDialogElement) { e.preventDefault(); close(e.target) } }
 
     // A request goes out without leaving the page. What was typed stays until it has arrived, and what is wrong is said where it is.
@@ -309,7 +315,9 @@ export function Behaviours() {
     }
 
     // Sheet: follows the finger exactly, and closes on distance or speed. On a wide screen it stands at the side and has a word to press.
-    const sheet = $<HTMLDialogElement>('dialog.sheet'), grip = sheet && $('.sheet-grip', sheet), panel = sheet && $('.panel', sheet)
+    const sheet = $<HTMLDialogElement>('dialog.sheet'), grip = sheet && $('.sheet-grip', sheet), panel = sheet && $('.panel', sheet), beneath = $('.beneath')
+    /** The page goes on beneath the sheet in its colour (styles.css), also when the phone pushes the page about to make room for the keyboard. */
+    const goOn = () => { if (sheet?.open && beneath) beneath.style.top = `${sheet.getBoundingClientRect().bottom - root.getBoundingClientRect().top}px` }
     let startY = 0, lastY = 0, lastT = 0, v = 0, dragging = false
     const down = (e: PointerEvent) => { if (matchMedia('(min-width: 900px)').matches) return; dragging = true; startY = lastY = e.clientY; lastT = e.timeStamp; v = 0; grip!.setPointerCapture(e.pointerId); sheet!.dataset.dragging = '' }
     const move = (e: PointerEvent) => { if (!dragging) return; const dy = e.clientY - startY; v = (e.clientY - lastY) / (e.timeStamp - lastT || 16); lastY = e.clientY; lastT = e.timeStamp; panel!.style.transform = `translateY(${dy < 0 ? dy * 0.2 : dy}px)` }
@@ -335,6 +343,7 @@ export function Behaviours() {
         ticking = false
         // On the line itself. A value of the whole page would have the browser look through the styles of everything in it, in every frame.
         if (thread) thread.style.transform = `scaleX(${(scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight)).toFixed(4)})`
+        goOn()
       })
     }
     const onTrack = (e: Event) => {
@@ -348,11 +357,11 @@ export function Behaviours() {
 
     document.addEventListener('click', onClick); document.addEventListener('keydown', onKey); document.addEventListener('cancel', onCancel, true); document.addEventListener('close', onClose, true)
     document.addEventListener('submit', onSubmit); document.addEventListener('input', onInput); document.addEventListener('scroll', onTrack, { capture: true, passive: true }); document.addEventListener('focusin', onFocus)
-    addEventListener('scroll', onScroll, { passive: true }); addEventListener('resize', onScroll); addEventListener('click', onTap, true); addEventListener('popstate', onBack)
+    addEventListener('scroll', onScroll, { passive: true }); addEventListener('resize', onScroll); addEventListener('click', onTap, true); addEventListener('popstate', onBack); addEventListener('hashchange', onJump)
     return () => {
       document.removeEventListener('click', onClick); document.removeEventListener('keydown', onKey); document.removeEventListener('cancel', onCancel, true); document.removeEventListener('close', onClose, true)
       document.removeEventListener('submit', onSubmit); document.removeEventListener('input', onInput); document.removeEventListener('scroll', onTrack, true); document.removeEventListener('focusin', onFocus)
-      removeEventListener('scroll', onScroll); removeEventListener('resize', onScroll); removeEventListener('click', onTap, true); removeEventListener('popstate', onBack)
+      removeEventListener('scroll', onScroll); removeEventListener('resize', onScroll); removeEventListener('click', onTap, true); removeEventListener('popstate', onBack); removeEventListener('hashchange', onJump)
     }
   }, [])
 
@@ -380,8 +389,8 @@ export function Behaviours() {
     // Words that were typed before this script was there, or that the browser has brought back, count as well.
     document.querySelectorAll<HTMLInputElement>(`main ${FIELD} > :is(input, textarea)`).forEach((f) => { if (f.value) typed[f.name] ??= f.value })
     fill()
-    // A tap on Menu before this script was there has only changed the address. It is answered now.
-    if (location.hash === '#site-menu') { history.replaceState(null, '', location.pathname + location.search); document.querySelector<HTMLElement>('header [data-open="menu"]')?.click() }
+    // A tap on Menu before this script was there has only changed the address. It is answered now. What Next.js has written into the entry stays in it, or the way back would end at the next page.
+    if (location.hash === '#site-menu') { history.replaceState(history.state, '', location.pathname + location.search); document.querySelector<HTMLElement>('header [data-open="menu"]')?.click() }
     dispatchEvent(new Event('scroll'))
     // The main buttons of the page itself, between the bar and the dock. While one is in sight, the dock steps back (styles.css).
     const seen = new Set<Element>()

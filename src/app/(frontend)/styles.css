@@ -41,8 +41,6 @@ dialog.menu .stagger > * {
 dialog.sheet { position: fixed; inset: auto 0 0 0; width: 100%; overflow: visible; }
 dialog.sheet .panel {
   max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain;
-  /* With the keyboard up an iPhone shows more than the screen holds, and the page came to light beneath the sheet. */
-  box-shadow: 0 50vh var(--bg);
   transform: translateY(0);
   transition: transform 420ms cubic-bezier(0.32, 0.72, 0, 1);
   padding-bottom: env(safe-area-inset-bottom);
@@ -51,6 +49,9 @@ dialog.sheet .panel {
 @starting-style { dialog.sheet[open] .panel { transform: translateY(100%); } }
 dialog.sheet[data-closing] .panel { transform: translateY(100%); transition-duration: 280ms; }
 dialog.sheet[data-dragging] .panel { transition: none; }
+/* With the keyboard up an iPhone shows a strip of the page beneath the lower edge of the screen, and cuts everything there that belongs to a window. So it is the page that goes on in the colour of the sheet (Behaviours.tsx says where). */
+.beneath { display: none; position: absolute; z-index: 12; right: 0; width: 100%; height: 100vh; }
+dialog.sheet[open]:not([data-closing]) + .beneath { display: block; }
 /* It stays at the upper edge while the form is pushed up beneath it: a phone has no other button that closes the sheet. */
 .sheet-grip { display: block; width: 100%; height: 44px; touch-action: none; cursor: grab; position: sticky; top: 0; z-index: 1; background: var(--bg); }
 .sheet-grip::after { content: ""; position: absolute; left: 50%; top: 12px; width: 40px; height: 4px; margin-left: -20px; border-radius: 4px; background: currentColor; opacity: 0.25; }
@@ -308,6 +309,7 @@ input:focus, select:focus, textarea:focus { border-color: currentColor; outline:
   .menu-actions { max-width: 620px; flex-wrap: nowrap; }
   .menu-actions .btn.primary { flex-basis: auto; }
   dialog.sheet { inset: 0 0 0 auto; width: min(520px, 100%); height: 100dvh; }
+  .beneath { width: min(520px, 100%); }
   dialog.sheet .panel { height: 100%; max-height: none; overflow: auto; padding-top: 14px; }
   @starting-style { dialog.sheet[open] .panel { transform: translateX(100%); } }
   dialog.sheet[data-closing] .panel { transform: translateX(100%); }
@@ -558,7 +560,7 @@ input, select, textarea { border-radius: 4px; }
   --main: var(--plate); --on-main: #eef2f3; --main-over: #2c3b45; --edge: rgba(22, 32, 42, 0.35);
 }
 @media screen {
-  html:has(main [data-ground="stone"]), .tone-stone, dialog.sheet .panel {
+  html:has(main [data-ground="stone"]), .tone-stone, dialog.sheet .panel, .beneath {
     --bg: var(--paper); --behind: #d3dcdf; --ink: #1b262d; --mute: #46555d; --rule: rgba(27, 38, 45, 0.18); --gold-text: #73501f;
   }
   [data-kind="home"], .page-head:not([data-ground="stone"] *), .tone-deep, .bar.top, .skip, dialog:is(.menu, .viewer) .panel {
@@ -566,7 +568,7 @@ input, select, textarea { border-radius: 4px; }
     --main: #f1efe7; --on-main: var(--plate); --main-over: #dfe6e8; --edge: rgba(237, 241, 242, 0.4);
   }
 }
-html, body, .tone-stone, .tone-deep, .page-head, [data-kind="home"], .bar.top, .skip, dialog .panel { background: var(--bg); color: var(--ink); }
+html, body, .tone-stone, .tone-deep, .page-head, [data-kind="home"], .bar.top, .skip, dialog .panel, .beneath { background: var(--bg); color: var(--ink); }
 /* A field is the same everywhere. Its edge can be told from the field and from the light grounds. On the dark one the field itself stands out. */
 input, select, textarea { background: #f4f7f8; border-color: #5a676f; color: #16202a; }
 
