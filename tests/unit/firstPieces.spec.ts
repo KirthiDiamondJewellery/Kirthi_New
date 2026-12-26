@@ -436,6 +436,10 @@ describe('a photograph', async () => {
 
 describe('the folder', () => {
   const one = filled({ Pieces: [RING] })
+  it('of the runbook lies beside the repository, and is not taken along when somebody has put it inside', async () => {
+    const [, name] = /^pnpm load:pieces \.\.\/(\S+)$/m.exec(await readFile('docs/runbook.md', 'utf8'))!
+    expect((await readFile('.gitignore', 'utf8')).split('\n')).toContain(`/${name}/`)
+  })
   it('is there, and is a folder', async () => {
     expect((await readPieces('/nowhere/at/all', c)).mistakes).toEqual(['There is no folder /nowhere/at/all.'])
     expect((await readPieces('package.json', c)).mistakes).toEqual(['package.json is a file. Name the folder in which it lies.'])

@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { constants, deflateRawSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { sheetsIn } from '@/lib/sheet'
 import { book, parts, type Value, zip } from '../workbook'
@@ -33,6 +34,10 @@ describe('a workbook that a program has really written', () => {
 })
 
 describe('what Excel writes', () => {
+  it('is read as well when a program has written each tag into a line of its own', () => {
+    const cell = '<c r="A1" t="s">\n  <v>0</v>\n</c>\n<c r="B1" t="inlineStr">\n  <is>\n    <t>Size</t>\n  </is>\n</c>\n<c r="C1">\n  <v>4.2</v>\n</c>'
+    expect(page(`\n<row r="1">\n${cell}\n</row>\n`, { 'xl/sharedStrings.xml': `<sst xmlns="${MAIN}">\n  <si>\n    <t>Name*</t>\n  </si>\n</sst>` })).toEqual({ Pieces: [[1, 'Name*', 'Size', 4.2]] })
+  })
   it('keeps its words in a list of their own, in parts when some of them are bold, and with a reading aid that belongs to no word', () => {
     const list = `<sst xmlns="${MAIN}" count="4" uniqueCount="4"><si><t>Name*</t></si><si><r><t xml:space="preserve">Invented </t></r><r><rPr><b/><sz val="11"/><rFont val="Calibri"/></rPr><t>ring</t></r><rPh sb="0" eb="8"><t>READING AID</t></rPh><phoneticPr fontId="1"/></si><si/><si><t>One_x000D_\nTwo&#10;Three_x005F_x000D_ &amp; &lt;4&gt; &#8377;&#x20B9; it&apos;s</t></si></sst>`
     expect(page('<row r="1" spans="1:3" x14ac:dyDescent="0.3"><c r="A1" t="s"><v>0</v></c></row><row r="2" spans="1:3" ht="28.8"><c r="A2" s="1" t="s"><v>1</v></c><c r="B2" s="1" t="s"><v>2</v></c><c r="C2" t="s"><v>3</v></c></row>', { 'xl/sharedStrings.xml': list }))
@@ -92,6 +97,9 @@ describe('a day', () => {
 describe('a file that is not such a workbook', () => {
   const NOT = 'is not a spreadsheet. Put the workbook (.xlsx) into the folder.', AGAIN = 'is damaged, or was not copied whole. Copy it once more. If that does not help, open it in Excel and save it again.'
   const whole = book({ Pieces: [['Name*']] })
+  /** Its page is not packed, so that a figure can be exchanged in it. */
+  const altered = zip({ ...parts(['Pieces']), 'xl/worksheets/sheet1.xml': { data: '<worksheet><sheetData><row r="1"><c r="A1"><v>7</v></c></row></sheetData></worksheet>', stored: true } })
+  altered.write('8', altered.indexOf('<v>7') + 3)
   it.each<[string, string, Buffer, string]>([
     ['an old Excel file, really from LibreOffice', 'old.xls', real('libreoffice.xls'), 'is an old Excel file. Open it and save it as an Excel workbook (.xlsx).'],
     ['a locked one, really from LibreOffice', 'locked.xlsx', real('locked.xlsx'), 'is locked with a password. Open it and save it again without one.'],
@@ -108,6 +116,7 @@ describe('a file that is not such a workbook', () => {
     ['nothing at all', 'pieces.xlsx', Buffer.alloc(0), 'is empty. It was probably not copied whole. Copy it once more.'],
     ['half a file', 'pieces.xlsx', whole.subarray(0, whole.length / 2), AGAIN],
     ['a file with a hole in it', 'pieces.xlsx', Buffer.concat([whole.subarray(0, 300), Buffer.alloc(200), whole.subarray(500)]), AGAIN],
+    ['a workbook in which a figure has changed on its way', 'pieces.xlsx', altered, AGAIN],
     ['a workbook without its pages', 'pieces.xlsx', zip(parts(['Pieces'])), AGAIN],
     ['a workbook without its list of words', 'pieces.xlsx', zip(parts(['Pieces'], { 'xl/worksheets/sheet1.xml': '<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c></row></sheetData></worksheet>' })), AGAIN],
     ['a page that breaks off', 'pieces.xlsx', zip(parts(['Pieces'], { 'xl/worksheets/sheet1.xml': '<worksheet><sheetData><row r="1"><c r="A1"><v>7</v></c></row><row r="2"><c r="A2' })), AGAIN],
@@ -125,6 +134,13 @@ describe('a file that is too large', () => {
     expect(read(with2({}))).toBe(says)
     expect(read(with2({ says: 1000 }))).toBe(says)
     expect(read(zip({ ...parts(['Pieces']), 'xl/worksheets/sheet1.xml': '<worksheet/>', 'xl/media/image1.png': { data: 'x', says: 101 * MB } }))).toBe(says)
+  })
+  it('is given up as soon as it is too much, and not only once all of it is unpacked', () => {
+    // 400 MB of blanks, packed in parts, so that they never lie in memory here.
+    const part = deflateRawSync(Buffer.alloc(20 * MB, ' '), { finishFlush: constants.Z_SYNC_FLUSH }), body = Buffer.concat([...Array(20).fill(part), deflateRawSync('')])
+    const file = zip({ ...parts(['Pieces']), 'xl/worksheets/sheet1.xml': { data: 'x', body } }), most = () => process.resourceUsage().maxRSS / 1024, before = most()
+    expect(read(file)).toBe(says)
+    expect(most() - before).toBeLessThan(300)
   })
   it('has no more than 2,000 rows on a sheet, not counting those in which nothing stands', () => {
     const rows = (n: number): (Value[] | null)[] => Array.from({ length: n * 2 }, (_, i) => (i % 2 ? [false, '', false] : [`KD-${i}`]))

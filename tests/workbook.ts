@@ -1,8 +1,8 @@
 import { crc32, deflateRawSync } from 'node:zlib'
 import { plainHeading, SHEETS } from '@/lib/firstPieces'
 
-/** One file in a zip. What is not usual about it is said: it is kept as it is, it lies about its size, it is locked, or its size follows behind it. */
-type Packed = { data: string | Buffer; stored?: boolean; says?: number; locked?: boolean; late?: boolean }
+/** One file in a zip. What is not usual about it is said: it is kept as it is, it lies about its size, it is locked, its size follows behind it, or it was packed elsewhere. */
+type Packed = { data: string | Buffer; stored?: boolean; says?: number; locked?: boolean; late?: boolean; body?: Buffer }
 const u16 = (...n: number[]) => { const b = Buffer.alloc(n.length * 2); n.forEach((v, i) => b.writeUInt16LE(v, i * 2)); return b }
 const u32 = (...n: number[]) => { const b = Buffer.alloc(n.length * 4); n.forEach((v, i) => b.writeUInt32LE(v >>> 0, i * 4)); return b }
 const u64 = (...n: number[]) => { const b = Buffer.alloc(n.length * 8); n.forEach((v, i) => b.writeBigUInt64LE(BigInt(v), i * 8)); return b }
@@ -13,8 +13,8 @@ export function zip(files: Record<string, string | Buffer | Packed>, { long = fa
   const parts: Buffer[] = [], list: Buffer[] = []
   let at = 0
   for (const [path, f] of Object.entries(files)) {
-    const { data, stored = false, says, locked = false, late = false } = typeof f === 'string' || Buffer.isBuffer(f) ? { data: f } as Packed : f
-    const raw = Buffer.from(data as string), body = stored ? raw : deflateRawSync(raw), name = Buffer.from(path), size = says ?? raw.length, crc = crc32(raw)
+    const { data, stored = false, says, locked = false, late = false, body: packed } = typeof f === 'string' || Buffer.isBuffer(f) ? { data: f } as Packed : f
+    const raw = Buffer.from(data as string), body = packed ?? (stored ? raw : deflateRawSync(raw)), name = Buffer.from(path), size = says ?? raw.length, crc = crc32(raw)
     const kind = [(locked ? 1 : 0) | (late ? 8 : 0) | 0x800, stored ? 0 : 8, 0, 0x5b9a]
     const head = Buffer.concat([u32(0x04034b50), u16(20, ...kind), late ? u32(0, 0, 0) : u32(crc, body.length, size), u16(name.length, 0), name])
     const tail = late ? Buffer.concat([u32(0x08074b50, crc, body.length, size)]) : Buffer.alloc(0)

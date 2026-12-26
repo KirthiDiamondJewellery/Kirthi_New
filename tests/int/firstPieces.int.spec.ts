@@ -242,7 +242,7 @@ describe('each piece and each photograph', () => {
     vi.spyOn(payload, 'update').mockImplementation((async (o: Loose) => { if (o.id === first.id && !saved) { saved = true; expect(await status('PATCH', `/pieces/${first.id}?draft=true&autosave=true`, { metal: 'Words of the house', _status: 'draft' })).toBe(200) } return real.update(o) }) as never)
     vi.spyOn(payload, 'create').mockImplementationOnce((async (o: unknown) => { expect(await status('POST', '/pieces?draft=true', { name: 'Entered by hand', reference: 'd3', _status: 'draft' })).toBe(201); return real.create(o) }) as never)
     const report = await load(own)
-    expect([report.made, report.renewed, ['D1', 'D2', 'D3'].map((r) => why(report, r))]).toEqual([[], [], ['somebody in the house has written or changed it. What the workbook says of it has changed since: put that in by hand', 'somebody has it open in the admin. Load the pieces again later', 'somebody in the house has written or changed it']])
+    expect([report.made, report.renewed, report.left.map((l) => l.what), ['D1', 'D2', 'D3'].map((r) => why(report, r))]).toEqual([[], [], ['D1, Invented D1', 'D2, Invented D2', 'D3, Invented D3'], ['somebody in the house has written or changed it. What the workbook says of it has changed since: put that in by hand', 'somebody has it open in the admin. Load the pieces again later', 'somebody in the house has written or changed it']])
     expect((await newest('pieces')).filter((d) => /^d\d/i.test(d.reference ?? '')).map((d) => [d.reference, d.name, d.metal])).toEqual([['D1', 'Invented D1', 'Words of the house'], ['D2', 'Invented D2', null], ['d3', 'Entered by hand', null]])
   }, 60_000)
 
