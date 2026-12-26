@@ -250,6 +250,8 @@ export async function movedWhole(page: Page, url: string, fail: Say) {
         }),
         // The line beside a quotation stands right beside its words.
         ...[...s.querySelectorAll('.richtext > blockquote')].filter((e) => { r.selectNodeContents(e); const lines = r.getClientRects(); return lines.length === 1 && lines[0].left - e.getBoundingClientRect().left > 20 }),
+        // The number of a step stands right above its words, also beside a step that is taller.
+        ...[...s.querySelectorAll('.rows > :has(> .n)')].filter((e) => { r.selectNodeContents(e.firstElementChild!); return e.lastElementChild!.getBoundingClientRect().top - r.getBoundingClientRect().bottom > 12 }),
         // The name of a picture or a field keeps its place, and each of its lines begins at the left.
         ...[...s.querySelectorAll('figcaption > :first-child, .form label > span')].filter((e) => { r.selectNodeContents(e); return [...r.getClientRects()].some((line) => line.left > e.getBoundingClientRect().left + 2) }),
         ...[...s.querySelectorAll(':scope > .sec')].filter((e) => innerWidth >= 900 && !e.closest('[data-ground="stone"]') && Math.abs(e.getBoundingClientRect().left - margin) > 2),

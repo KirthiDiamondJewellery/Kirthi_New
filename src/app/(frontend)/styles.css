@@ -363,7 +363,7 @@ figure.fig figcaption { margin-top: 8px; font-size: 14px; color: var(--mute); di
 :is(.align-center, .align-end) :is(.actions, .map-links, .words) { justify-content: var(--at); }
 :is(.align-center, .align-end) .richtext :is(ul, ol) { padding-left: 0; list-style-position: inside; }
 :is(.align-center, .align-end) .richtext blockquote { width: fit-content; }
-:is(.align-center, .align-end) .rows > * { grid-template-columns: 1fr; }
+:is(.align-center, .align-end) .rows > * { grid-template-columns: 1fr; align-content: start; }
 :is(.align-center, .align-end) :is(figcaption, .ends, .form) { text-align: start; }
 :is(.align-center, .align-end) > :is(.compare, .ends, .gallery, .form, .richtext:has(> figure)) { justify-self: var(--at); width: 100%; }
 /* A sentence or a photograph narrower than its cell moves as a whole. A question to press leaves its sign at the end of the line, and in the middle an unseen one stands opposite. */
