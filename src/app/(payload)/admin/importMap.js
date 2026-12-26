@@ -33,6 +33,7 @@ import { Name as Name_d7ed92f763485b2e89a6bc352d474dad } from '@/components/admi
 import { Phone as Phone_d7ed92f763485b2e89a6bc352d474dad } from '@/components/admin/RequestCells'
 import { Remark as Remark_1ea4fbc643ee8043814fbbd7d16b4aa1 } from '@/components/admin/Remark'
 import { Status as Status_d7ed92f763485b2e89a6bc352d474dad } from '@/components/admin/RequestCells'
+import { Day as Day_4805a20bc8bb25c0345541d1bd07f4ca } from '@/components/admin/NotUsed'
 import { default as default_b170299315f66bca5b95d96d4e05c311 } from '@/components/admin/LookLink'
 import { Look as Look_21a93fb7f31fce77ae013c20d0fb7660 } from '@/components/admin/Look'
 import { WordsInUse as WordsInUse_8feea8418209888c555954a937f56ee7 } from '@/components/admin/WordsInUse'
@@ -80,6 +81,7 @@ export const importMap = {
   "@/components/admin/RequestCells#Phone": Phone_d7ed92f763485b2e89a6bc352d474dad,
   "@/components/admin/Remark#Remark": Remark_1ea4fbc643ee8043814fbbd7d16b4aa1,
   "@/components/admin/RequestCells#Status": Status_d7ed92f763485b2e89a6bc352d474dad,
+  "@/components/admin/NotUsed#Day": Day_4805a20bc8bb25c0345541d1bd07f4ca,
   "@/components/admin/LookLink#default": default_b170299315f66bca5b95d96d4e05c311,
   "@/components/admin/Look#Look": Look_21a93fb7f31fce77ae013c20d0fb7660,
   "@/components/admin/WordsInUse#WordsInUse": WordsInUse_8feea8418209888c555954a937f56ee7,

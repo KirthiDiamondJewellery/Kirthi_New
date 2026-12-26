@@ -94,6 +94,11 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
       // A right number is dialled as soon as it stands in its box, also before it is saved.
       await page.locator('#field-rightPhone').fill('090000 00001')
       if (!(await page.locator('.kd-answer a[href="tel:+919000000001"]').waitFor({ timeout: 10000 }).then(() => true, () => false))) fail('A request with a right number still calls ' + (await ways.first().getAttribute('href')))
+      // The box for the day stands beneath the tick at once, also where the line is slow or gone for a moment.
+      await page.context().setOffline(true)
+      await page.locator('#field-doNotUse').click()
+      if (!(await page.locator('#field-goesOn').waitFor({ timeout: 10000 }).then(() => true, () => false))) fail('A request that is ticked as not used any more has no box for the day on which it goes')
+      await page.context().setOffline(false)
       // Somebody asks what the house holds about them. A look by their number finds the request, writes the answer, and leaves nothing of it in the address.
       await page.goto(base + '/admin')
       await page.getByRole('link', { name: 'Look for a person' }).click()
@@ -130,6 +135,8 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
     await page.locator('input[type="file"]').first().setInputFiles({ name: 'IMG 2031.jpg', mimeType: 'image/jpeg', buffer: photograph })
     await page.fill('#field-alt', 'A ring on a table')
     await page.locator('label[for="field-provenance-original"]').click()
+    // Payload forgets to ask for the boxes beneath a choice that is made just before the answer to an earlier question. The next change brings them.
+    if (!(await page.locator('#field-source').waitFor({ timeout: 8000 }).then(() => true, () => false))) { note('On the upload screen the boxes beneath “Original” came only after another change.'); await page.fill('#field-alt', 'A ring on a wooden table') }
     await page.fill('#field-source', 'Verification')
     await page.locator('#field-takenOn input').fill('05/03/2026')
     await page.keyboard.press('Escape')

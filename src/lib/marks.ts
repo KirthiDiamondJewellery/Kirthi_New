@@ -31,7 +31,7 @@ export const RIGHT: Field[] = [
 ]
 export const MARKS: Field[] = [
   { name: 'doNotUse', label: 'Do not use this any more', type: 'checkbox', index: true, admin: { position: 'sidebar', description: 'For somebody who has asked for that. Nobody is asked to reply any more, and no mail goes out about it.' } },
-  { name: 'goesOn', label: 'Deleted on', type: 'date', validate: notPast, admin: { position: 'sidebar', condition: (d) => Boolean(d?.doNotUse), description: 'In the early hours of this day the site deletes the request for good. Empty means that it stays, and that the first screen asks about it after a month.' } },
+  { name: 'goesOn', label: 'Deleted on', type: 'date', validate: notPast, admin: { position: 'sidebar', components: { Field: '@/components/admin/NotUsed#Day' }, description: 'In the early hours of this day the site deletes the request for good. Empty means that it stays, and that the first screen asks about it after a month.' } },
   // Written below, whatever is sent. The sentence at the top of the page says it, and the list can show it and be narrowed by it.
   { name: 'markedOn', label: 'Not used since', type: 'date', admin: { position: 'sidebar', disableBulkEdit: true, components: { Field: '@/components/admin/Nothing#Nothing' } } },
 ]

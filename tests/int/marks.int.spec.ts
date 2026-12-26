@@ -224,6 +224,8 @@ describe('the day on which it goes', () => {
     expect(await edit(id, { doNotUse: true, goesOn: day(-1) })).toMatchObject({ status: 400, says: 'This day has passed. Choose a later one.' })
     expect((await now(id))!.doNotUse).toBeFalsy()
     expect((await edit(id, { goesOn: day(3) })).json.doc!.goesOn ?? null).toBeNull()
+    // Without the tick its box is not there, so a day that was typed before stands in nobody's way.
+    expect((await edit(id, { doNotUse: false, goesOn: day(-1) })).status).toBe(200)
     const { json } = await edit(id, { doNotUse: true, goesOn: day(3) })
     expect(json.doc).toMatchObject({ goesOn: day(3), markedOn: expect.stringMatching(new RegExp(`^${new Date().toISOString().slice(0, 10)}`)) })
     expect((await edit(id, { doNotUse: false })).json.doc).toMatchObject({ goesOn: null, markedOn: null })
