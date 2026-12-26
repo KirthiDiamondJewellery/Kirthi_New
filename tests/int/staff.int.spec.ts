@@ -281,6 +281,13 @@ describe('a page that stands open in two places', () => {
     }
     expect([(await read()).consent?.takenBackOn, (await read())._status]).toEqual([expect.stringMatching(/T12:00/), 'draft'])
   })
+  it('nor by somebody who publishes a change to that story in the same moment', async () => {
+    const story = (await ask('POST', '/bridal-stories?depth=0', 'editor', { title: 'Another wedding', consent: { confirmed: true, document: (await paper()).id }, _status: 'published' })).json.doc
+    const [takenBack, published] = await overlap('createVersion', () => ask('POST', `/bridal-stories/${story.id}/consent-taken-back`, 'owner'), () => ask('PATCH', `/bridal-stories/${story.id}?depth=0`, 'editor', { ...story, savedFrom: 'desk', location: 'Kochi', _status: 'published' }))
+    expect([takenBack.status, published.status, published.says]).toEqual([200, 409, expect.stringMatching(/^This was changed on /)])
+    const now = await payload.findByID({ collection: 'bridal-stories', id: story.id, depth: 0 })
+    expect([now._status, now.consent?.takenBackOn]).toEqual(['draft', expect.stringMatching(/T12:00/)])
+  })
   it('asks nothing of the buttons that change only the state', async () => {
     const ring = await piece({ name: 'Only the state' })
     expect((await ask('PATCH', `/pieces/${ring.id}`, 'editor', { _status: 'draft' })).status).toBe(200)
