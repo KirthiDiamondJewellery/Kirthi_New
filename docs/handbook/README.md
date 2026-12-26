@@ -173,7 +173,7 @@ The owner or an editor is needed only when one of these happens. The first scree
 3. Under **Consent to publish**, tick the confirmation and attach the signed document. A story cannot be published without both. If the story shows a picture extended with AI, the paper has to cover that as well, and there is a second tick for it. The ticks, the document and your notes stay in the admin: they are never sent to the website. The document cannot be deleted while a story, a commission or a photograph names it.
 4. Write the bride's name exactly as she permits it, or leave it empty. Write the date of the wedding with the day first: `15/08/2026`. The page shows the month and the year, never the day. Look at the month under the title before you publish.
 5. **Hero image or film** is the picture at the top of the page, and the one shown wherever the story is listed or shared. A story without one is listed by its title alone.
-6. Under **Photographs and film**, add the photographs in the order they should be seen. The page lays them out by itself and never crops them: a wide one has a row to itself, two upright ones stand side by side, a single upright one on its own. In a long run of one shape the page changes between one and two. To make a pair, put two upright photographs one after the other.
+6. Under **Photographs and film**, add the photographs in the order they should be seen. [Several go in at once](#filling-a-gallery). The page lays them out by itself and never crops them: a wide one has a row to itself, two upright ones stand side by side, a single upright one on its own. In a long run of one shape the page changes between one and two. To make a pair, put two upright photographs one after the other.
 7. Under **The pieces**, choose the pieces she wore, or describe them with a photograph each. How long it took is there too, and the credits: who photographed and filmed the day, with a link to their website if they have one.
 8. Use the **eye** button to see the page, then choose **Publish changes**.
 
@@ -182,6 +182,12 @@ The title and the consent are all that is required. Whatever you leave empty doe
 Anyone can read the address of a story and the names of the files you upload. Leave the family's name out of both, unless they have agreed to it.
 
 Each story has its own address, `/brides/` followed by its name, and leads to the next one. To show stories on a page, add the section **Selection of bridal stories** to it. Choose them by hand, or set it to **Latest**: the newest wedding comes first, and stories without a date come last. The section shows six unless you set another number.
+
+### Filling a gallery
+
+Beneath every list of photographs, in stories, articles, pages and boutiques, stand two buttons. **Choose several from the library** opens the library: tick the photographs in the order in which they should stand, then press **Select** with their number, above the list or, on a phone, beneath it. The search there looks into their names, alt texts and captions. **Upload several** adds photographs from your phone or computer to the library and to this list at once.
+
+Each row shows its photograph. To move one, take it by the six dots at its left. On a phone, rest your finger on them for a moment first. The caption of the library stands beneath the photograph unless you write another one into the row.
 
 ### When the client no longer agrees
 

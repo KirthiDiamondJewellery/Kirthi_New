@@ -23,7 +23,7 @@ export const neededMedia = (name: string, label: string): Field => media(name, l
 export const neededEntry: RelationshipFieldSingleValidation = (v, options) => relationship(v, { ...options, required: true })
 
 export const gallery = (name: string, label: string, description?: string): Field => ({
-  name, label, type: 'array', labels: { singular: 'Image or film', plural: 'Images and films' }, admin: { description, initCollapsed: true },
+  name, label, type: 'array', labels: { singular: 'Image or film', plural: 'Images and films' }, admin: { description, initCollapsed: true, components: { afterInput: ['@/components/admin/SeveralAtOnce#SeveralAtOnce'] } },
   fields: [neededMedia('item', 'Image or film'), { name: 'caption', type: 'text' }, { name: 'credit', type: 'text', admin: { description: 'Photographer or videographer.' } }],
 })
 
