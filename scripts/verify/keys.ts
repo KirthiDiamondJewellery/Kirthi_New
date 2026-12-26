@@ -31,6 +31,26 @@ export async function menuByKeys(page: Page, url: string, fail: Say) {
   await page.keyboard.press('Escape')
   if (!(await until(page, ''))) fail(`after Escape in the enquiry sheet this is still open: ${await open(page)}`)
   if (await page.evaluate(() => !document.activeElement || document.activeElement === document.body)) fail('after the enquiry sheet closes, the keyboard has lost its place on the page')
+  // At a second Escape the browser itself shuts a window, at once. What is left of the first one must not shut it when it is opened again.
+  await button.focus()
+  await page.keyboard.press('Enter')
+  await until(page, 'menu')
+  await page.waitForTimeout(500)
+  for (const key of ['Escape', 'Escape']) await page.keyboard.press(key)
+  if (!(await until(page, ''))) return fail('Escape pressed twice leaves the menu open')
+  await button.focus()
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(900)
+  if ((await open(page)) !== 'menu') return fail('the menu shuts by itself when it is opened again right after Escape was pressed twice')
+  // While it moves away, something small in it may come to the end of a movement of its own. That does not end the large one.
+  const gone = await page.evaluate(() => {
+    const menu = document.querySelector<HTMLDialogElement>('#menu')!
+    menu.querySelector<HTMLElement>('[data-close]')!.click()
+    menu.querySelector('a')!.dispatchEvent(new TransitionEvent('transitionend', { bubbles: true }))
+    return !menu.open
+  })
+  if (gone) fail('the menu is gone before it has moved away, as soon as something in it has finished a small movement')
+  if (!(await until(page, ''))) fail('the menu does not close with its own button')
 }
 
 /** What lies open when the visitor goes back does not stay on top of the page before. */
@@ -131,7 +151,8 @@ export async function viewerByFingers(page: Page, url: string, fail: Say) {
   for (let i = 1; i <= 6; i++) await touch('touchMove', [230 - i * 8, 460 + i * 4, 0], [270 + i * 8, 440 - i * 4, 1])
   const pinched = await atRest()
   if (pinched.near < 2) fail('two fingers do not bring a picture nearer')
-  await touch('touchEnd', [182, 484, 0]); await touch('touchMove', [184, 484, 0])
+  // Named is the finger that is lifted. The other one stays, and moves a little, as fingers do.
+  await touch('touchEnd', [182, 484, 0]); await touch('touchMove', [320, 416, 1])
   const held = await atRest()
   if (Math.hypot(held.x - pinched.x, held.y - pinched.y) > 10) fail(`when one of two fingers is lifted, the picture jumps by ${Math.round(held.x - pinched.x)} and ${Math.round(held.y - pinched.y)} px`)
   await touch('touchEnd')
@@ -146,7 +167,7 @@ export async function viewerWhole(browser: Browser, url: string, fail: Say) {
     await page.goto(url, { waitUntil: 'load' })
     await page.waitForTimeout(400)
     await page.locator('main [data-zoom]').first().click()
-    if (!(await until(page, 'viewer'))) { fail(`the picture viewer does not open at ${width}×${height}`); continue }
+    if (!(await until(page, 'viewer'))) { fail(`the picture viewer does not open at ${width}×${height}`); await page.close(); continue }
     await page.waitForTimeout(500)
     const over = await page.evaluate(() => {
       const [img, stage, hint] = ['.viewer-img', '.viewer-stage', '.viewer-bottom'].map((s) => document.querySelector(s)!.getBoundingClientRect())
