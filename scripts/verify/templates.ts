@@ -170,7 +170,8 @@ export async function templateChecks(base: string, admin: { email: string; passw
       const first = await until(async () => { const x = await page1(); return x.includes('₹3,17,180') ? x : null }, 15000, 500)
       if (!first) fail('A piece of 4.2 g of 18kt gold at Rs 9,510, Rs 2,50,000 of diamonds and Rs 18,000 labour should cost ₹3,17,180 with 3% GST; the page does not show that')
       else {
-        for (const want of ['Gold, 4.2 g of 18 carat (750)', '₹39,942', 'Diamonds', '₹2,50,000', 'Labour', '₹18,000', 'GST at 3%', '₹9,238', `Price for ${new Date(day()).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}`, 'PAN or another ID', 'Enquire about this piece']) if (!first.includes(want)) fail(`The priced piece does not show “${want}”`)
+        for (const want of ['Gold, 4.2 g of 18 carat (750)', '₹39,942', 'Diamonds', '₹2,50,000', 'Labour', '₹18,000', 'GST at 3%', '₹9,238', `Price for ${new Date(day()).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}`, 'Enquire about this piece']) if (!first.includes(want)) fail(`The priced piece does not show “${want}”`)
+        if (/another ID/.test(first)) fail('The priced piece asks for “PAN or another ID”, but above the limit the law wants the PAN')
         if (first.includes('Coloured stones')) fail('The priced piece shows a coloured stones line though it has none')
         const html = await (await fetch(base + '/shop/template-priced')).text()
         if (!/"offers":\{"@type":"Offer","price":317180,"priceCurrency":"INR","availability":"https:\/\/schema.org\/InStoreOnly"/.test(html)) fail('The priced piece does not offer its worked-out price, as sold in the boutiques, in its Product data')
@@ -245,7 +246,8 @@ export async function templateChecks(base: string, admin: { email: string; passw
           else note(`The piece is shared with its photograph as a JPEG of ${Math.round(bytes.length / 1024)} KB, 1200 wide.`)
         }
       }
-      if (/"offers"/.test(f.ld)) fail(`@${width}: a piece sold by enquiry emits an offer`)
+      // Its price stands on the page, so it stands in the data as well, as that of a piece which is sold in the boutiques.
+      if (!/"offers":\{"@type":"Offer","price":350000,"priceCurrency":"INR","availability":"https:\/\/schema.org\/InStoreOnly"/.test(f.ld)) fail(`@${width}: the Product data of a piece sold by enquiry does not offer its price as sold in the boutiques`)
 
       if (width === 390 || width === 1440) {
         // A mouse cannot swipe, so there the gallery has two buttons. A finger needs none.
