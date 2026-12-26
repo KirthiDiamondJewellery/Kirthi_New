@@ -2,7 +2,7 @@
 
 import { toast, useUploadHandlers } from '@payloadcms/ui'
 import { type ReactNode, useEffect } from 'react'
-import { sending } from '@/lib/fileKinds'
+import { answered, sending } from '@/lib/fileKinds'
 
 const waits = (yes: boolean) => {
   if (yes) toast.warning('There is no connection at the moment. The file is sent as soon as there is one again. Please keep this window open.', { id: 'no-connection', duration: Infinity })
@@ -18,6 +18,11 @@ export function Uploads({ children }: { children?: ReactNode }) {
       if (send) setUploadHandler({ collectionSlug, handler: sending(library, send, undefined, waits) })
     }
   }, [getUploadHandler, setUploadHandler])
+  useEffect(() => {
+    const ask = window.fetch
+    window.fetch = answered(ask)
+    return () => { window.fetch = ask }
+  }, [])
   return children
 }
 export default Uploads

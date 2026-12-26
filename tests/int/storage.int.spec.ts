@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Dashboard } from '@/components/admin/Dashboard'
 import { hasLocalMatch } from 'next/dist/shared/lib/match-local-pattern'
-import { type Send, sending } from '@/lib/fileKinds'
+import { answered, type Send, sending } from '@/lib/fileKinds'
 import { permissionIn, storageStandIn } from '../storageStandIn'
 
 vi.mock('next/headers', () => ({ draftMode: async () => ({ isEnabled: false }), headers: async () => new Headers() }))
@@ -512,6 +512,17 @@ describe('a file that does not arrive', () => {
     expect([away, said]).toEqual([0, [true, false]])
     await payload.delete({ collection: 'media', where: { filename: { equals: 'on the way.webp' } } })
     expect(kept()).toEqual([])
+  })
+  it('or whose form gets no answer, or only that of a host that gave up, is not counted as saved either', async () => {
+    const form = { method: 'POST', body: new FormData() }, broken = async () => { throw new TypeError('Failed to fetch') }, gaveUp = async () => new Response('FUNCTION_INVOCATION_TIMEOUT', { status: 504 })
+    for (const host of [broken, gaveUp]) {
+      const r = await answered(host)('/api/media?depth=0', form)
+      expect([r.status, ((await r.json()) as { errors: { message: string }[] }).errors[0].message]).toEqual([503, 'No answer came back, so this may not be saved. Please look in the list first. If it is not saved, save it again.'])
+    }
+    // Whatever the site says itself is handed on as it is, and so is everything else the admin asks for.
+    const own = Response.json({ doc: {} }, { status: 201 })
+    expect(await answered(async () => own)('/api/documents', form)).toBe(own)
+    for (const other of [['/api/users/me'], ['/api/media/7/usage'], ['/admin/collections/media', form]] as Parameters<typeof fetch>[]) await expect(answered(broken)(...other)).rejects.toThrow('Failed to fetch')
   })
 })
 
