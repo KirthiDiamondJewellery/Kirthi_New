@@ -4351,7 +4351,7 @@ export interface Faq {
    */
   sortOrder?: number | null;
   /**
-   * Shown on policies. Update it whenever the wording is checked.
+   * When the wording was last checked, for your own records. Not shown on the site.
    */
   lastReviewed?: string | null;
   savedBy?: number | null;
@@ -6007,7 +6007,7 @@ export interface Policy {
   slug: string;
   publishedSlug?: string | null;
   /**
-   * Shown on policies. Update it whenever the wording is checked.
+   * Shown on the page. Update it whenever the wording is checked.
    */
   lastReviewed?: string | null;
   summary?: string | null;

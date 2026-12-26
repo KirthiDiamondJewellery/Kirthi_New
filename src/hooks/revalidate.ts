@@ -15,9 +15,9 @@ export async function refresh(path = '/', type: 'page' | 'layout' = 'layout') {
 export const PRICED = '/(frontend)/shop/[slug]'
 export const refreshPrices = () => refresh(PRICED, 'page')
 
-export const revalidateOnChange: CollectionAfterChangeHook = async ({ doc, previousDoc, req }) => {
+export const revalidateOnChange: CollectionAfterChangeHook = async ({ doc, req }) => {
   // Saving a draft changes nothing a visitor can see, so nothing is refreshed. Anything else is published, taken down, or put in the trash.
-  if (savesDraft(req, doc._status) && Boolean(doc.deletedAt) === Boolean(previousDoc?.deletedAt)) return doc
+  if (savesDraft(req, doc._status)) return doc
   await refresh()
   return doc
 }

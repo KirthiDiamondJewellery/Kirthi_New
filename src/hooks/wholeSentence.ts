@@ -22,6 +22,11 @@ type Several = { docs: unknown[]; errors: { id: number | string; message: string
 const COUNTED = ['error:unableToUpdateCount', 'error:unableToDeleteCount']
 /** A name as long as a paragraph is known by its beginning. */
 const short = (name: string) => (name.length > 60 ? `${name.slice(0, 59).trimEnd()}…` : name)
+/** Entries by their names. What nobody has named yet is counted: a bare number would read like a name. */
+const listed = (names: string[]) => {
+  const named = names.filter(Boolean), rest = names.length - named.length
+  return [...named.map((n) => `“${short(n)}”`), ...(rest ? [`${rest} without a name`] : [])].join(', ')
+}
 
 /**
  * Several entries are changed from their list, and some are refused. For each of them the admin shows a message of its own,
@@ -36,9 +41,9 @@ export const nameTheRefused: CollectionAfterOperationHook = async ({ args, colle
   const reasons = new Map<string, string[]>(), total = several.docs.length + refused.length
   for (const e of refused) {
     const why = e.isPublic ? e.message : UNKNOWN
-    reasons.set(why, [...(reasons.get(why) ?? []), `“${short(headingOf(docs.find((d) => d.id === e.id) as never, String(e.id)))}”`])
+    reasons.set(why, [...(reasons.get(why) ?? []), headingOf(docs.find((d) => d.id === e.id) as never, '')])
   }
-  const message = [...reasons].map(([why, names]) => `${names.join(', ')}: ${why}`).join('\n')
+  const message = [...reasons].map(([why, names]) => `${listed(names)}: ${why}`).join('\n')
   several.errors = [{ ...refused[0], message, isPublic: true }]
   // Payload counts the list of refusals for the sentence that gives their number, and that has only one entry now.
   const boxes = Object.keys(data ?? {}).some((k) => k !== '_status' && k !== 'deletedAt'), t = req.t as (key: string, more?: object) => string
