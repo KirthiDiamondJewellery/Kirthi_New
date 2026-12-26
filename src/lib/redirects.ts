@@ -9,10 +9,11 @@ export const readable = (path: string) => { try { return decodeURI(path).normali
 export const normalisePath = (input: string): string => `/${readable(input.trim().split('#')[0].split('?')[0]).toLowerCase()}/`.replace(/\/{2,}/g, '/').slice(0, -1) || '/'
 
 export const isExternal = (to: string) => /^https?:\/\//i.test(to)
-/** An address as a rule keeps it: the path when it is one of this site, and the full address when it is not. */
+/** An address as a rule keeps it: the path when it is one of this site, and the full address as a browser writes it when it is not. A telephone begins it with a capital letter. */
 export const tidyAddress = (typed: string, site = siteOrigin()) => {
-  const own = ownPath(typed, site)
-  return own === null && isExternal(typed.trim()) ? typed.trim() : normalisePath(own ?? typed)
+  const own = ownPath(typed, site), address = typed.trim()
+  if (own !== null || !isExternal(address)) return normalisePath(own ?? typed)
+  return URL.canParse(address) ? new URL(address).href : address
 }
 /** For a rule such as /post/*, the part that every address of the family begins with. */
 const stem = (from: string) => (from.endsWith('/*') ? normalisePath(from).slice(0, -1) : null)
@@ -60,8 +61,8 @@ export function redirectProblem(rule: { from: string; to: string; gone?: boolean
   if (live?.has(from)) return `There is a page at ${from}, so nothing can be sent away from there. Take that page down first, or change its own address.`
   if (existing.some((r) => normalisePath(r.from) === from)) return `A redirect from ${from} already exists.`
   if (rule.gone) return null
-  if (/^\/\//.test(rule.to.trim())) return 'To send visitors to another site, write its full address, starting with https://.'
   const to = tidyAddress(rule.to, site)
+  if (/^\/\//.test(rule.to.trim()) || (isExternal(to) && !URL.canParse(to))) return 'To send visitors to another site, write its full address, starting with https://.'
   if (isExternal(to)) return null
   if (/[?#]/.test(rule.to)) return 'Write the new address without a question mark, a # and what follows them.'
   if (to.includes('*')) return 'The new address is one page, so it has no star.'
