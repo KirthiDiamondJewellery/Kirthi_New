@@ -24,21 +24,21 @@ const useTitle = (title: string) => useLayoutEffect(() => {
   return () => later.disconnect()
 }, [title])
 
-function One({ e, theirs, tick }: { e: Entry; theirs: boolean; tick: () => void }) {
+function One({ e, it, theirs, tick }: { e: Entry; it: string; theirs: boolean; tick: () => void }) {
   return (
     <li>
       <Out to={e.href}>{e.title}</Out>
       {e.places.map((p, i) => <p key={i}><b>{p.name}:</b> <span lang={langOf(p.text)}>{p.text}</span>{e.open.length && !p.seen ? ' (only staff see this)' : ''}</p>)}
       {e.more ? <p>And in {e.more === 1 ? 'one more box' : `${e.more} more boxes`} of it.</p> : null}
-      {e.open.length ? <p><b>Everybody can see it at</b> {e.open.map((at) => <Out key={at} to={at}>{at === '/' ? 'the home page' : at}</Out>)}</p> : null}
+      {e.open.length ? <p><b>Everybody can see {it} at</b> {e.open.map((at) => <Out key={at} to={at}>{at === '/' ? 'the home page' : at}</Out>)}</p> : null}
       {(e.open.length || e.notes.length ? e.notes : ['Only staff can see it.']).map((note) => <p key={note}>{note}</p>)}
       <label><input type="checkbox" checked={theirs} onChange={tick} aria-label={`It is this person: ${e.title}`} /> It is this person</label>
     </li>
   )
 }
 
-function List({ of: { name, href, count, closed, entries: here }, ticked, tick }: { of: Found; ticked: (e: Entry) => boolean; tick: (e: Entry) => void }) {
-  const lines = (some: Entry[]) => <ul>{some.map((e) => <One key={e.id} e={e} theirs={ticked(e)} tick={() => tick(e)} />)}</ul>, more = count - closed - here.length
+function List({ of: { list, name, href, count, closed, entries: here }, ticked, tick }: { of: Found; ticked: (e: Entry) => boolean; tick: (e: Entry) => void }) {
+  const lines = (some: Entry[]) => <ul>{some.map((e) => <One key={e.id} e={e} it={list === 'media' ? 'the photograph or film' : 'it'} theirs={ticked(e)} tick={() => tick(e)} />)}</ul>, more = count - closed - here.length
   return (
     <section className="kd-card">
       <h2>{name} <b>{count}</b></h2>

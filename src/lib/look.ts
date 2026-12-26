@@ -42,18 +42,20 @@ function passage(text: string, f: Finder, length = 160): string {
   return `${from ? '…' : ''}${all.slice(from, to)}${to < all.length ? '…' : ''}`
 }
 
-/** The boxes of an entry in which some of it stands, the most telling first, and what of it they hold together. */
-function placesIn(list: string, { fields, admin }: Config, { doc, live = false }: State, f: Finder): { places: Place[]; bits: number } {
-  const { skip = [] } = LOOKED_IN[list], held: { place: Place; bits: number }[] = []
+/** The boxes of an entry in which some of it stands, the most telling first, what of it they hold together, and whether visitors see the person there. */
+function placesIn(list: string, { fields, admin }: Config, { doc, live = false }: State, f: Finder): { places: Place[]; bits: number; seen: boolean } {
+  const { skip = [], shows = [] } = LOOKED_IN[list], held: { place: Place; bits: number; seen: boolean }[] = []
   eachBox(fields, doc, (box, holder, section, path, notes) => {
     const value = holder[box.name]
     if (!WORDS.includes(box.type) || NOBODYS.includes(box.name) || skip.includes(path.split('.')[0])) return
     // The address visitors last knew is nearly always the one that stands above it.
     if (box.name === 'publishedSlug' && value === holder.slug) return
     const texts = typeof value === 'string' && !section ? [value] : wordsIn(value), bits = texts.map(f.bits)
-    if (bits.some(Boolean)) held.push({ bits: bits.reduce((a, b) => a | b), place: { name: placeOf(fields, doc, path), text: passage(texts[bits.indexOf(Math.max(...bits))], f), seen: live && visitorsSee(list, box.name, section, path, notes) } })
+    if (!bits.some(Boolean)) return
+    const seen = live && visitorsSee(list, box.name, section, path, notes)
+    held.push({ bits: bits.reduce((a, b) => a | b), seen: seen || shows.includes(path), place: { name: placeOf(fields, doc, path), text: passage(texts[bits.indexOf(Math.max(...bits))], f), seen } })
   }, undefined, '', typeof admin?.description === 'string' ? admin.description : '')
-  return { places: held.sort((a, b) => b.bits - a.bits).map((h) => h.place), bits: held.reduce((all, h) => all | h.bits, 0) }
+  return { places: held.sort((a, b) => b.bits - a.bits).map((h) => h.place), bits: held.reduce((all, h) => all | h.bits, 0), seen: held.some((h) => h.seen) }
 }
 
 /** Where everybody can see an entry that is on the site, or what is to be said instead. */
@@ -69,20 +71,22 @@ async function reach(list: string, doc: Row, shown: Shown): Promise<{ open: stri
   return open.length ? { open } : { open, note: list === 'media' ? 'No page shows it, but whoever has the address of its file can open it.' : `No page shows it. ${STAFF}` }
 }
 
-/** The line for the answer to the person: what it is, what of theirs it holds, where it can be seen and when it goes. */
+/** The line for the answer to the person: what it is, what of theirs it holds, where it can be seen, what belongs to it and when it goes. */
 function line(list: string, { doc, old }: State, title: string, open: string[], goes: boolean): string {
-  const { as, holds = {} } = LOOKED_IN[list], filled = (v: unknown) => (Array.isArray(v) ? v.length > 0 : v !== null && v !== undefined && v !== '')
-  const what = as.replace('{title}', () => title).replace('{day}', () => dayInWords(String(doc.createdAt))), of = [...new Set(Object.entries(holds).filter(([box]) => filled(doc[box])).map(([, said]) => said))]
+  const { as, holds, beside } = LOOKED_IN[list], filled = (v: unknown) => (Array.isArray(v) ? v.length > 0 : v !== null && v !== undefined && v !== '')
+  const within = (path: string) => path.split('.').reduce<unknown>((v, box) => (v as Row | null | undefined)?.[box], doc)
+  const named = (boxes: Record<string, string> = {}) => [...new Set(Object.entries(boxes).filter(([path]) => filled(within(path))).map(([, said]) => said))], of = named(holds), more = named(beside)
+  const what = as.replace('{title}', () => title).replace('{day}', () => dayInWords(String(doc.createdAt)))
   const said = `${old ? 'an earlier version of ' : ''}${what}${of.length ? `, with ${andList(of)}` : ''}.`
-  return `${said[0].toUpperCase()}${said.slice(1)}${open.length ? ` Everybody can see it at ${andList(open.map((path) => siteOrigin() + path))}.` : ''}${goes ? ` We delete it on ${dayInWords(String(doc.goesOn))}.` : ''}`
+  return `${said[0].toUpperCase()}${said.slice(1)}${open.length ? ` Everybody can see it at ${andList(open.map((path) => siteOrigin() + path))}.` : ''}${more.length ? ` With it we keep ${andList(more)}, which no page shows.` : ''}${goes ? ` We delete it on ${dayInWords(String(doc.goesOn))}.` : ''}`
 }
 
 /** One entry, told by the first of its states that holds what was typed. */
 async function told(list: string, config: Config, id: Id, states: State[], hit: Hit, f: Finder, most: number, shown: Shown): Promise<Entry> {
   const read = states.map((state) => ({ state, ...placesIn(list, config, state, f) })), holds = read.find((r) => f.enough(r.bits))
-  const { state, places } = holds ?? { state: { ...states[0], live: false, note: `It stands in a part of it that cannot be shown here. ${STAFF}` }, places: [] }
+  const { state, places, seen } = holds ?? { state: { ...states[0], live: false, note: `It stands in a part of it that cannot be shown here. ${STAFF}` }, places: [], seen: false }
   const { doc } = state, { open, note } = state.live ? await reach(list, doc, shown) : { open: [] as string[], note: undefined }
-  const seen = places.some((p) => p.seen), goes = Boolean(doc.doNotUse && doc.goesOn)
+  const goes = Boolean(doc.doNotUse && doc.goesOn)
   // The last version is the entry itself, and beneath a change that waits there is one for what is on the site.
   const same = Number(hit.last) + Number(Boolean(state.live && f.enough(hit.now) && !hit.last)), older = state.old || states[0].doc.deletedAt ? 0 : hit.times - same
   const title = String((doc.filename ? doc.title || doc.filename : list === 'enquiries' ? doc.rightName || doc.name : null) || ('label' in config && typeof config.label === 'string' ? config.label : headingOf(doc)))

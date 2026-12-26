@@ -145,6 +145,19 @@ describe('every list', () => {
       if (!slug.startsWith('payload-')) expect(boxesOf(payload.config.collections.find((c) => c.slug === slug)!.fields.filter((f) => !('hidden' in f && f.hidden))), slug).toEqual([])
     }
   })
+  it('has every box that is named in its line', () => {
+    const ways = (fields: Field[], at = ''): string[] => fields.flatMap((f): string[] =>
+      f.type === 'tabs' ? f.tabs.flatMap((t) => ways(t.fields, 'name' in t && t.name ? `${at}${t.name}.` : at))
+      : 'name' in f && f.name ? [at + f.name, ...('fields' in f ? ways(f.fields, `${at}${f.name}.`) : [])] : 'fields' in f ? ways(f.fields, at) : [])
+    let named = 0
+    for (const { slug, fields } of [...lists(), ...settings()]) {
+      const { holds = {}, beside = {}, person = [], kept = [], shows = [], skip = [] } = LOOKED_IN[slug], there = ways(fields)
+      // Where the files of a list lie is known only once there is a store for them.
+      const boxes = [...Object.keys(holds), ...Object.keys(beside), ...person, ...(kept === true ? [] : kept), ...shows, ...skip.filter((b) => !['prefix', '_objectKey'].includes(b))]
+      expect(boxes.filter((b) => !there.includes(b)), slug).toEqual([]); named += boxes.length
+    }
+    expect(named).toBeGreaterThan(50)
+  })
   it('is searched in every box for words, and says in which boxes somebody stands', async () => {
     const want: string[] = []
     let boxes = 0
@@ -203,14 +216,18 @@ describe('where visitors can see it', () => {
     const { id } = await story({ title: 'By the water', brideName: 'Revathi Storyname', consent: { confirmed: true, document: paper.id, notes: 'Agreed by Bhavani Noteperson.' }, layout: [{ blockType: 'richText', hidden: true, body: text('With Chandrika Hiddenperson.') }, { blockType: 'pullQuote', quote: 'Said by Damayanti Quoteperson.' }] })
     const bride = await only('bridal-stories', 'Revathi Storyname')
     expect(bride).toMatchObject({ id, title: 'By the water', href: `/admin/collections/bridal-stories/${id}`, open: ['/brides/by-the-water'], places: [{ name: 'The bride’s name or initials, as she permits', text: 'Revathi Storyname', seen: true }] })
-    expect(bride.says).toBe('The bridal story “By the water”. Everybody can see it at https://house.test/brides/by-the-water.')
+    // No name stands in the title of the signed paper, so it is not found by itself. The answer names it beside the story.
+    const kept = ' With it we keep the signed consent paper and our notes about the consent, which no page shows.'
+    expect(bride.says).toBe(`The bridal story “By the water”. Everybody can see it at https://house.test/brides/by-the-water.${kept}`)
     for (const [typed, place] of [['Bhavani Noteperson', 'Consent to publish, Notes'], ['Chandrika Hiddenperson', 'Content, section 1 (Text), Body']]) {
       const e = await only('bridal-stories', typed)
       expect(e).toMatchObject({ open: [], places: [{ name: place, seen: false }] })
       expect(e.notes).toEqual(['Visitors can see this entry, but not the part of it where this stands.'])
-      expect(e.says).toBe('The bridal story “By the water”.')
+      expect(e.says).toBe(`The bridal story “By the water”.${kept}`)
     }
     expect((await only('bridal-stories', 'Damayanti Quoteperson')).open).toEqual(['/brides/by-the-water'])
+    await make('case-studies', { title: 'A ring for two', clientQuote: 'Said by Gayathri Clientname.', finished: [{ item: (await picture()).id }], consent: { confirmed: true, document: paper.id }, _status: 'published' })
+    expect((await only('case-studies', 'Gayathri Clientname')).says).toBe('The story of a commission, “A ring for two”, with its pictures. Everybody can see it at https://house.test/bespoke/a-ring-for-two. With it we keep the signed consent paper, which no page shows.')
     // A section can have a name by which staff find it again. No page shows that name.
     await page({ layout: [{ blockType: 'pullQuote', blockName: 'By Ezhil Sectionname', quote: 'Kind.' }] })
     expect(await only('pages', 'Ezhil Sectionname')).toMatchObject({ open: [], places: [{ seen: false }] })
@@ -272,8 +289,14 @@ describe('where visitors can see it', () => {
   it('a photograph where it is shown, and its file while whoever has the address can open it', async () => {
     const m = await picture({ peopleShown: 'Omana Photoname', source: 'Padmini Sourcename' }, 'by-the-river.png')
     expect(await only('media', 'Omana Photoname')).toMatchObject({ open: [], notes: ['No page shows it, but whoever has the address of its file can open it.'] })
-    const { slug } = await story({ hero: m.id })
-    expect(await only('media', 'Omana Photoname')).toMatchObject({ open: [`/brides/${slug}`], places: [{ name: 'People shown', seen: true }] })
+    const { slug } = await story({ brideName: 'Rohini Herself', hero: m.id })
+    // The note is for staff, but whoever it names is in the picture, and that is what everybody sees.
+    vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://house.test')
+    expect(await only('media', 'Omana Photoname')).toMatchObject({ open: [`/brides/${slug}`], places: [{ name: 'People shown', seen: false }], notes: [],
+      says: `The photograph or film “by-the-river.webp”. Everybody can see it at https://house.test/brides/${slug}. With it we keep a note of who can be seen in it, which no page shows.` })
+    expect((await only('bridal-stories', 'Rohini Herself')).says).toBe(`The bridal story “A wedding ${n}”, with its pictures. Everybody can see it at https://house.test/brides/${slug}. With it we keep the signed consent paper, which no page shows.`)
+    await change('media', m.id, { consentPaper: paper.id, location: 'Fort Kochi' })
+    expect((await only('media', 'Omana Photoname')).says).toMatch(/ With it we keep a note of who can be seen in it, a note of where it was taken and the signed consent paper, which no page shows\.$/)
     // The name of the photographer stands in a box that no page shows.
     expect(await only('media', 'Padmini Sourcename')).toMatchObject({ open: [], places: [{ seen: false }] })
     // A portrait stands where the person does.
@@ -334,6 +357,9 @@ describe('what is found', () => {
     const e = byNumber.find((x) => x.id === request.id)!
     expect(e).toMatchObject({ list: 'enquiries', name: 'Vasantha First', href: `/admin/collections/enquiries/${request.id}`, open: [], places: [{ name: 'Phone', text: PHONE }] })
     expect(e.says).toMatch(/^Your request of \d+ \w+ \d{4}, with your name, your phone number, your e-mail address and your message\.$/)
+    // What the site has added by itself is told as well.
+    await make('enquiries', { name: 'Urmila Oddname', phone: PHONE, doubt: 'It was sent within two seconds.', sender: 'a-code' })
+    expect((await only('enquiries', 'Urmila Oddname')).says).toMatch(/, with your name, your phone number, a code made from your internet address and a remark about how it was sent\.$/)
   })
   it('a request that is not used any more, with the day on which it goes, and one with the right name', async () => {
     await make('enquiries', { name: 'Wrong Name', rightName: 'Yamuna Rightname', phone: PHONE, notes: 'Called.', doNotUse: true, goesOn: '2027-01-05T12:00:00.000Z' })
@@ -386,7 +412,7 @@ describe('what is found', () => {
     expect(mine.map((l) => [l.list, l.count, l.closed, l.entries.length])).toEqual([['users', 1, 1, 0], ['audit-log', 1, 1, 0]])
     expect(JSON.stringify(mine)).not.toMatch(/bhanu/i)
     expect(owners.map((l) => [l.list, l.count, l.closed])).toEqual([['users', 1, 0], ['audit-log', 1, 0]])
-    expect(owners[0].entries[0]).toMatchObject({ id: colleague.id, says: 'Your account for our website, with your name and your e-mail address.' })
+    expect(owners[0].entries[0]).toMatchObject({ id: colleague.id, says: 'Your account for our website and what signing in needs, with your name, your e-mail address and your role.' })
     expect(JSON.stringify(owners)).not.toMatch(/salt|hash|sessions/)
     // The same for a setting, should there ever be one that is for the owner alone.
     await payload.updateGlobal({ slug: 'banned-vocabulary', data: { terms: [{ term: 'Chitra Wordname' }] } })

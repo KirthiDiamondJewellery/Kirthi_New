@@ -4,18 +4,24 @@ export type Looked = {
   as: string
   /** Boxes that the answer names when something is in them, as “with your name and your phone number”. */
   holds?: Record<string, string>
+  /** The same for what belongs to an entry and stands on no page, as “With it we keep the signed consent paper”. */
+  beside?: Record<string, string>
   /** The boxes with the name of the person whose entry it is, the best first. The answer begins with it. */
   person?: string[]
   /** Boxes that only staff see, `true` for all of them. One whose note says that it is not shown yet does not have to be named. */
   kept?: true | string[]
+  /** Those of them that say who can be seen in it. For whoever stands there it counts where the picture is shown. */
+  shows?: string[]
   /** Boxes in which nobody has written anything: the site fills them for itself. */
   skip?: string[]
   /** Where visitors read it when it has no page of its own. */
   at?: string
 }
 
-const YOU = { name: 'your name', credentials: 'your qualifications', role: 'your role', biography: 'a text about you', portrait: 'your portrait' }
-const FILE = ['url', 'thumbnailURL', 'mimeType', 'prefix', '_objectKey', 'sizes']
+const YOU = { credentials: 'your qualifications', biography: 'a text about you', portrait: 'your portrait' }
+/** A signed paper is best without a name in its title, and then a look does not find it. So the answer names it beside what it belongs to. */
+const CONSENT = { 'consent.document': 'the signed consent paper', 'consent.notes': 'our notes about the consent' }
+const FILE = ['url', 'thumbnailURL', 'mimeType', 'prefix', '_objectKey']
 
 /**
  * Where “Look for a person” looks: this is the one place that says it. Every box for words of a list that has a line here
@@ -24,14 +30,14 @@ const FILE = ['url', 'thumbnailURL', 'mimeType', 'prefix', '_objectKey', 'sizes'
  */
 export const LOOKED_IN: Record<string, Looked> = {
   enquiries: { as: 'your request of {day}', person: ['rightName', 'name'], kept: true, skip: ['doubt', 'sender'],
-    holds: { name: 'your name', phone: 'your phone number', email: 'your e-mail address', boutique: 'the boutique you asked for', boutiqueChoice: 'the boutique you asked for', message: 'your message', piece: 'what it is about', context: 'what it is about', page: 'the page you sent it from', sender: 'a code made from your internet address', notes: 'our notes about it' } },
-  'bridal-stories': { as: 'the bridal story “{title}”', kept: ['consent'] },
-  'case-studies': { as: 'the story of a commission, “{title}”', kept: ['consent'] },
+    holds: { name: 'your name', phone: 'your phone number', email: 'your e-mail address', boutique: 'the boutique you asked for', boutiqueChoice: 'the boutique you asked for', message: 'your message', piece: 'what it is about', context: 'what it is about', page: 'the page you sent it from', sender: 'a code made from your internet address', doubt: 'a remark about how it was sent', notes: 'our notes about it' } },
+  'bridal-stories': { as: 'the bridal story “{title}”', holds: { hero: 'its pictures', gallery: 'its pictures', films: 'its pictures' }, beside: CONSENT, kept: ['consent'] },
+  'case-studies': { as: 'the story of a commission, “{title}”', holds: { sketches: 'its pictures', cad: 'its pictures', finished: 'its pictures' }, beside: CONSENT, kept: ['consent'] },
   testimonials: { as: 'what “{title}” has said about our house' },
-  people: { as: 'your entry among the people of our house', person: ['name'], holds: YOU },
-  authors: { as: 'your entry among the authors of our articles', person: ['name'], holds: YOU },
-  users: { as: 'your account for our website', person: ['name'], holds: { name: 'your name', email: 'your e-mail address' }, kept: true, skip: ['salt', 'hash', 'resetPasswordToken', 'sessions'] },
-  media: { as: 'the photograph or film “{title}”', kept: ['source', 'aiTool', 'aiNote', 'approvedBy', 'location', 'album', 'tags', 'usageRights'], skip: FILE },
+  people: { as: 'your entry among the people of our house', person: ['name'], holds: { name: 'your name', role: 'your role', ...YOU } },
+  authors: { as: 'your entry among the authors of our articles', person: ['name'], holds: { name: 'your name', ...YOU } },
+  users: { as: 'your account for our website and what signing in needs', person: ['name'], holds: { name: 'your name', email: 'your e-mail address', role: 'your role' }, kept: true, skip: ['salt', 'hash', 'resetPasswordToken', 'sessions'] },
+  media: { as: 'the photograph or film “{title}”', beside: { peopleShown: 'a note of who can be seen in it', location: 'a note of where it was taken', consentPaper: 'the signed consent paper' }, shows: ['peopleShown'], kept: ['peopleShown', 'source', 'aiTool', 'aiNote', 'approvedBy', 'location', 'album', 'tags', 'usageRights'], skip: [...FILE, 'sizes'] },
   documents: { as: 'the paper “{title}”', kept: true, skip: FILE },
   boutiques: { as: 'the page of our boutique “{title}”', kept: ['enquiryEmail'] },
   pages: { as: 'the page “{title}”' },
