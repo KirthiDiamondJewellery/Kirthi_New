@@ -1,6 +1,6 @@
 import { pbkdf2 } from 'node:crypto'
 import { promisify } from 'node:util'
-import { type AuthStrategy, type CollectionAfterErrorHook, type CollectionAfterLoginHook, type CollectionAfterOperationHook, type CollectionBeforeOperationHook, JWTAuthentication, LockedAuth, type Payload } from 'payload'
+import { type AuthStrategy, type CollectionAfterErrorHook, type CollectionAfterLoginHook, type CollectionAfterOperationHook, type CollectionBeforeOperationHook, commitTransaction, initTransaction, JWTAuthentication, LockedAuth, type Payload } from 'payload'
 import { generateCookie, parseCookies } from 'payload/shared'
 import { write } from '@/hooks/audit'
 import { signTime, verifyTime } from './enquiry'
@@ -72,12 +72,19 @@ export const knowDevice: CollectionAfterLoginHook<Account> = ({ collection, req,
   req.responseHeaders.append('Set-Cookie', generateCookie({ name: mark(user.id), value: signTime(markKey(req.payload, user.id)), path: '/api/users', maxAge: YEAR, httpOnly: true, sameSite: 'Lax', secure: collection.auth.cookies.secure, returnCookieAsObject: false }) as string)
 }
 
+/** Payload would save an unlocking before the line about it is written. Begun here, the two are one step in the database. */
+export const beforeUnlock: CollectionBeforeOperationHook = async ({ args, operation, req }) => {
+  if (operation === 'unlock') req.context.stepBegun = await initTransaction(req)
+  return args
+}
 /** A lock that somebody lifts is lifted for everybody, and it stands in the record of changes. */
 export const noteUnlock: CollectionAfterOperationHook = async ({ args, operation, req, result }) => {
-  const user = operation === 'unlock' && (await account(req.payload, (args as { data: { email?: string } }).data.email))
+  if (operation !== 'unlock') return result
+  const user = await account(req.payload, (args as { data: { email?: string } }).data.email)
   if (user) {
-    await req.payload.db.updateOne({ collection: 'users', id: user.id, data: { strangersLockedUntil: null }, returning: false })
+    await req.payload.db.updateOne({ collection: 'users', id: user.id, data: { strangersLockedUntil: null }, req, returning: false })
     await write(req, { action: 'lock lifted', area: 'users', document: String(user.id), title: user.name || user.email })
   }
+  if (req.context.stepBegun) await commitTransaction(req)
   return result
 }
