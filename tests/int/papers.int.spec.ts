@@ -180,6 +180,18 @@ describe('a paper, once there is a locked store', () => {
     expect([(await fetch(at)).status, (await fetch(at, { headers: { authorization: `Bearer ${store.env.BLOB_READ_WRITE_TOKEN}` } })).status]).toEqual([403, 403])
     await remove(consent, report)
   })
+  it('is not found out by the order of a list either, and stays with its story when a contributor saves that', async () => {
+    const paper = await saved(await sent('consent of nobody.png', await scan(), { kind: 'Consent' })), area = '/api/bridal-stories'
+    const { doc: { id } } = (await (await post(`${area}?draft=true`, { title: 'A story', _status: 'draft', consent: { document: paper.id } }, who.editor)).json()) as { doc: { id: number } }
+    // Beside papers of their own, whose names they choose, the place of this one would tell how it is called.
+    for (const [list, by] of [[area, 'consent.document.filename'], [area, '-consent.document.title'], [`${area}/versions`, 'version.consent.document.filename'], ['/api/case-studies', 'consent.document.filename'], ['/api/media', 'consentPaper.filename']]) {
+      expect([by, (await call(`${list}?draft=true&sort=${by}`, { headers: who.contributor })).status, (await call(`${list}?draft=true&sort=${by}`, { headers: who.editor })).status]).toEqual([by, 400, 200])
+    }
+    expect((await post(`${area}/${id}?draft=true`, { title: 'A better title', consent: { coversAi: true } }, who.contributor, 'PATCH')).status).toBe(200)
+    expect(await now.payload.findByID({ collection: 'bridal-stories', id, depth: 0, draft: true })).toMatchObject({ title: 'A better title', consent: { document: paper.id, coversAi: true } })
+    await now.payload.delete({ collection: 'bridal-stories', id })
+    await remove(paper)
+  })
   it('says so when it cannot be given out, instead of answering with nothing', async () => {
     const doc = await saved(await sent('consent.png', await scan(), { kind: 'Consent' }))
     store.busy.get = /./
