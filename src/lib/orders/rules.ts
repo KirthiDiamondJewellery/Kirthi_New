@@ -62,6 +62,10 @@ export function isLate(o: Order, now: Date): boolean {
 export const returnUntil = (o: Order): Date | null => (o.deliveredAt && !o.madeToOrder ? new Date(Date.parse(dayBegins(new Date(o.deliveredAt), LIMITS.returnDays + 1)) - 1) : null)
 /** Whether the piece is in the house again, or never left it, so that money may go back. Never with the courier, and not while nobody has looked. */
 export const pieceIsBack = (o: Order) => Boolean(!o.number || o.pieceHereAt || o.returnWhy === 'lost' || (o.madeToOrder && !o.workBegunAt))
+/** The piece has left the house. One that is in for repair, or waits to be collected, has not. */
+export const isAway = (o: Order) => (o.state === 'delivered' && !o.repairSince) || (o.state === 'sent' && o.delivery === 'courier')
+/** Nothing of the money is left: all of it has gone back, or a bank has taken it. */
+export const allGone = (o: Order) => o.dispute === 'lost' || (o.refundSeen ?? 0) >= (o.paidAmount ?? Infinity)
 /** "2627" for the year from April 2026 to March 2027, as it is in India. */
 export function financialYear(at: Date): string {
   const [year, month] = indiaDate(at).split('-').map(Number), from = month < 4 ? year - 1 : year
@@ -201,7 +205,8 @@ function conditions(name: string, x: OrderNow, who: Actor, site: Site): boolean 
     case 'end-paid': return !o.deliveredAt && (o.state !== 'sent' || waits)
     case 'here': return Boolean(o.number) && !pieceIsBack(o)
     case 'stands-again': return Boolean(o.number) && !o.refundSeen && !o.refunded && Boolean(o.madeToOrder || o.holdsPiece)
-    case 'part-ok': return (o.refundSeen ?? 0) > (o.refundOk ?? 0) && o.refundDue == null
+    // After this step the piece may go. So nobody says it of the whole amount while the piece is still here.
+    case 'part-ok': return (o.refundSeen ?? 0) > (o.refundOk ?? 0) && o.refundDue == null && (isAway(o) || !allGone(o))
     case 'repair-in': return !o.repairSince
     case 'refunded-otherwise':
       if (!o.refundDue || (o.refunded ?? 0) >= o.refundDue) return false

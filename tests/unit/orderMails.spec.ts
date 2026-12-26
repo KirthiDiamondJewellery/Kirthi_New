@@ -118,11 +118,15 @@ const MAILS: Record<MailKind, Case[]> = {
     ['with a reason', order({ state: 'cancelled' }), { text: 'the piece was sold in the boutique', byWhom: 'Anu' }],
     ['without one', order({ state: 'cancelled' }), { byWhom: 'Anu' }],
   ],
+  // Whoever refunds first and ends the order afterwards has no day to promise any more.
   cancelled: [
     ['by the buyer', ended(), { byWhom: 'buyer' }],
     ['by the house', ended(ANU), { byWhom: 'Anu', text: 'a stone has a crack we had not seen' }],
     ['paid by transfer', ended({ byTransfer: true, paymentId: 'bank:UTIB0001' }), { byWhom: 'buyer' }],
     ['by the house, while his bank questions the payment', ended({ ...ANU, dispute: 'open' }), { byWhom: 'Anu', text: 'your bank questions the payment' }],
+    ['by the house, while the refund is under way', ended({ ...ANU, refundSeen: READY.amount }), { byWhom: 'Anu', text: 'a stone has a crack we had not seen' }],
+    ['by the house, after all of it has gone back', ended({ ...ANU, refundSeen: READY.amount, refunded: READY.amount }), { byWhom: 'Anu', text: 'a stone has a crack we had not seen' }],
+    ['by the house, because Razorpay itself asked for the refund', ended({ ...ANU, dispute: 'open', refundSeen: READY.amount, refunded: READY.amount }), { byWhom: 'Anu', text: 'Razorpay has asked us to refund this payment' }],
     ['by the house, after his bank has taken the money', ended({ ...ANU, dispute: 'lost', refundSeen: READY.amount, refunded: READY.amount }), { byWhom: 'Anu', text: 'your bank has taken the payment back' }],
   ],
   'stands-again': [
@@ -142,6 +146,7 @@ const MAILS: Record<MailKind, Case[]> = {
     ['a change of mind', order({ state: 'returned', refundDue: READY.amount, refundBy: days(3), returnWhy: 'mind' })],
     ['less than the whole, by transfer', order({ state: 'returned', refundDue: 24000000, refundBy: days(3), returnWhy: 'fault', byTransfer: true })],
     ['it did not arrive', order({ state: 'returned', refundDue: READY.amount, refundBy: days(3), returnWhy: 'lost' })],
+    ['after all of it has gone back', order({ state: 'returned', refundDue: READY.amount, refundBy: days(3), returnWhy: 'mind', refundSeen: READY.amount, refunded: READY.amount })],
     ['after his bank has taken the money', order({ state: 'returned', refundDue: READY.amount, returnWhy: 'mind', dispute: 'lost', refundSeen: READY.amount, refunded: READY.amount })],
   ],
   refunded: [
@@ -240,7 +245,7 @@ describe('a mail that is no longer true is not sent', () => {
     'late money came after all': [['time-over', o({ state: 'expired', paymentId: 'pay_1' })], ['ended', o({ state: 'cancelled', paymentId: 'pay_1' })], ['money-waits', o({ state: 'expired', paymentId: 'pay_1', refundDue: 1 })]],
     'it has been cancelled': [['work-begun', ended()], ['sent', ended()], ['ready', ended()], ['hello', ended(ANU)], ['late', ended(LATE)], ['new-date', ended()], ['house-order', ended()]],
     'it stands again': [['cancelled', o({ state: 'paid' })], ['house-refund', o({ state: 'paid' })]],
-    'the money is back': [['cancelled', ended(gone)], ['taken-back', o({ state: 'returned', refundDue: READY.amount, ...gone })], ['house-refund', ended(gone)], ['too-late', o({ state: 'expired', paymentId: 'pay_1', refundDue: READY.amount, ...gone })]],
+    'the money is back': [['house-refund', ended(gone)], ['too-late', o({ state: 'expired', paymentId: 'pay_1', refundDue: READY.amount, ...gone })]],
     'a bank questions the payment, so nobody may refund it': [['house-refund', ended({ dispute: 'open' })], ['house-refund', ended({ dispute: 'lost' })]],
     'it has arrived': [['arrived-ask', o({ state: 'delivered' })], ['sent', o({ state: 'delivered' })], ['ready', o({ state: 'delivered', ...AT_KOCHI })], ['late', o({ state: 'delivered', ...LATE })]],
     'it came back': [['sent', o({ state: 'paid' })], ['arrived-ask', o({ state: 'paid' })], ['delivered', o({ state: 'returned' })], ['return-noted', o({ state: 'returned', returnAskedAt: NOW.toISOString() })]],

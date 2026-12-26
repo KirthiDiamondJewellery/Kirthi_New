@@ -176,6 +176,13 @@ describe('the right to cancel, and money back', () => {
     expect([pays({}), pays({}, 'editor'), pays({ dispute: 'open' }), pays({ dispute: 'lost' }), pays({ refundSeen: 100 }), pays({ refunded: 24610000, refundSeen: 24610000 }), pays({ refundDue: null }), pays({ byTransfer: true, refundSeen: 100, refunded: 100 })]).toEqual([true, 'not-now', 'in-dispute', 'in-dispute', 'refund-runs', 'not-now', 'not-now', true])
     expect([allows('part-ok', { ...o, refundSeen: 100 }), allows('part-ok', { state: 'paid', refundSeen: 100, refundOk: 100 }), allows('paper', o)]).toEqual(['not-now', 'not-now', 'not-now'])
   })
+  it('nobody confirms “only a part” of the whole amount while the piece can still go', () => {
+    const part = { refundSeen: 100000 }, all = { refundSeen: 24610000 }, lost = { dispute: 'lost' as const, refundSeen: 5000000 }, says = (x: Partial<Order>) => [part, all, lost].map((gone) => allows('part-ok', { ...x, ...gone }))
+    // In the house, at a boutique, or in for repair: what follows would be “Write the bill and send it”.
+    for (const here of [{ state: 'paid' }, { state: 'making', ...made }, { state: 'sent', ...collected }, { state: 'delivered', repairSince: days(-1) }] as Partial<Order>[]) expect(says(here), JSON.stringify(here)).toEqual([true, 'not-now', 'not-now'])
+    // Away: it only says that the matter is settled with the buyer.
+    for (const away of [{ state: 'sent' }, { state: 'delivered' }] as Partial<Order>[]) expect(says(away), JSON.stringify(away)).toEqual([true, true, true])
+  })
   it('after “it did not arrive” only the owner puts the piece on sale again, and nobody without its lock', () => {
     const back = { state: 'returned' as const }, lost = { ...back, returnWhy: 'lost' as const }
     expect([allows('back-on-sale', back), allows('back-on-sale', lost), allows('back-on-sale', lost, 'owner'), allows('back-on-sale', { ...back, holdsPiece: null }), allows('repair-in', { state: 'delivered', repairSince: days(-1) })]).toEqual([true, 'not-now', true, 'not-now', 'not-now'])

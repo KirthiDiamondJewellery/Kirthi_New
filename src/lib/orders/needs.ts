@@ -2,7 +2,7 @@ import { indiaDate } from '../india'
 import { gist } from '../text'
 import type { AlarmCode, Ids, Need, Order, OrderEvent, OrderNow, Site } from './contract'
 import { waysOf } from './quote'
-import { isLate, LIMITS, openAlarms, pieceIsBack } from './rules'
+import { allGone, isAway, isLate, LIMITS, openAlarms, pieceIsBack } from './rules'
 import { boutique, pieceName } from './texts'
 import { money, near, shortDay, weekday } from './words'
 
@@ -24,8 +24,6 @@ const sum = (paise: unknown, currency?: unknown) => (typeof currency === 'string
 /** Razorpay names a moment in seconds. */
 const moment = (n: number) => new Date(n < 1e12 ? n * 1000 : n)
 const lost = (paise?: number | null) => `The payment was lost in the dispute.${paise ? ` ${money(paise)} has been taken from the balance.` : ''}`
-/** The piece has left the house. One that is in for repair, or waits to be collected, has not. */
-export const isAway = (o: Order) => (o.state === 'delivered' && !o.repairSince) || (o.state === 'sent' && o.delivery === 'courier')
 const keep = (o: Order | null) => `Do not ${o?.delivery === 'collect' ? 'hand over' : 'send'} the piece`, STOP = 'all the courier and stop the parcel.'
 /** What ends an order while its piece is here. After a first delivery it is no longer cancelled, but taken back. */
 const ending = (o: Order | null) => (o?.deliveredAt ? { step: 'take-back', button: 'Take the piece back' } : { step: 'end-paid', button: 'Cancel this order' })
@@ -43,9 +41,11 @@ const ALARMS: Record<AlarmCode, (a: Alarm) => string> = {
   'not-collected': (a) => `The buyer has paid, but Razorpay has not collected the money. Open Razorpay, Payments, ${paidWith(a)}, and press Capture before ${shortDay(new Date(Date.parse(a.e.at) - LIMITS.notCollected + 3 * DAY))}. Then look at the capture setting: it must be automatic.`,
   'two-payments': ({ o, ids }) => `Paid twice. Refund payment ${ids.payment ?? 'that came second'}, ${money(ids.amount ?? o?.amount ?? 0)}, in Razorpay today.${o?.paymentId ? ` Leave ${o.paymentId} alone, it belongs to the order.` : ''}`,
   'money-back': ({ o, ids }) => {
-    const away = o && isAway(o)
-    if (o?.dispute === 'lost') return `${lost(o.refundSeen)} ${!away ? `${keep(o)}.` : o.state === 'sent' ? `C${STOP} Then call the buyer.` : 'Call the buyer: he has the piece as well.'}`
-    return `${money(ids.amount ?? (o?.refundSeen ?? 0) - (o?.refundOk ?? 0))} has gone back to this buyer. ${!away ? `${keep(o)}. Press “${ending(o).button}”, or confirm that “It was only a part”.` : `If that was agreed, press “It was only a part”. ${o.state === 'sent' ? `Otherwise c${STOP}` : 'If the piece is back as well, press “Take the piece back”. Otherwise call the buyer.'}`}`
+    const away = o && isAway(o), under = o?.state === 'sent', stop = `C${STOP} Then call the buyer.`, back = 'If the piece is back as well, press “Take the piece back”. Otherwise call the buyer.'
+    if (o?.dispute === 'lost') return `${lost(o.refundSeen)} ${!away ? `${keep(o)}.` : under ? stop : 'Call the buyer: he has the piece as well.'}`
+    // A line of the trail about an earlier part stays one about that part.
+    if (o && allGone(o) && (ids.amount ?? Infinity) + (o.refundOk ?? 0) >= (o.paidAmount ?? 0)) return `The full amount, ${money(o.refundSeen ?? 0)}, has gone back to this buyer. ${!away ? `${keep(o)}. Press “${ending(o).button}”.` : under ? stop : back}`
+    return `${money(ids.amount ?? (o?.refundSeen ?? 0) - (o?.refundOk ?? 0))} has gone back to this buyer. ${!away ? `${keep(o)}. Press “${ending(o).button}”, or confirm that “It was only a part”.` : `If that was agreed, press “It was only a part”. ${under ? `Otherwise c${STOP}` : back}`}`
   },
   'refund-failed': () => 'A refund did not go through. Do not start it again. Write to Razorpay’s support.',
   'refund-late': ({ o }) => `The refund of ${money((o?.refundDue ?? 0) - (o?.refundSeen ?? 0))} has not been started. The buyer was told${o?.refundBy ? `: by ${shortDay(new Date(o.refundBy))}` : ' that it would be'}. ${o?.byTransfer ? 'Pay it back by bank transfer' : 'Open Razorpay'} today.`,
@@ -73,8 +73,8 @@ export const isAlarm = (code: unknown): code is AlarmCode => CODES.includes(code
  * `code`, `text` and `count`, the refusals in a row (no-links), `missing` (closed-itself), `count` (many-holds).
  */
 export const alarmSays = (code: AlarmCode, e: OrderEvent, o: Order | null, site: Site) => ALARMS[code]({ o, e, ids: e.ids ?? {}, site })
-/** The open alarms among these lines, the most urgent first. */
-export const alarmsOf = (events: OrderEvent[]) => CODES.flatMap((code) => openAlarms(events, code).map((e) => ({ code, e })))
+/** The open alarms among these lines, the most urgent first. Money that goes back in parts rings for each, and each names the sum of them all: only the newest is told. */
+export const alarmsOf = (events: OrderEvent[]) => CODES.flatMap((code) => openAlarms(events, code).slice(0, code === 'money-back' ? 1 : undefined).map((e) => ({ code, e })))
 
 /** The button that answers an alarm. Those without one are closed by “Done”, or by themselves. */
 const ANSWER: Partial<Record<AlarmCode, string>> = { 'wrong-amount': 'end', 'not-taken': 'take', 'cancel-wish': 'end-paid', return: 'take-back', 'parcel-missing': 'deliver', 'bank-waiting': 'look' }
@@ -104,6 +104,8 @@ export function needs({ order: o, events }: OrderNow, site: Site): Need[] {
   const promised = at(o.promisedBy), ahead = promised ? daysFrom(now, promised) : null, late = isLate(o, now), soon = ahead !== null && ahead <= LIMITS.remindDays
   const paid = Math.max(Date.parse(o.paidAt ?? ''), Date.parse(o.knownAt ?? o.paidAt ?? '')), begins = new Date(paid + LIMITS.beforeWork)
   const lies = boutique(site, o.handlerAt ?? o.pieceCopy?.liesAt), goal = boutique(site, o.collectAt)
+  // Once nothing of the money is left, no line asks for what would take the order further.
+  const alive = !allGone(o), sold = state === 'paid' && alive, making = state === 'making' && alive
   // While its money is gone, or the buyer wants to cancel, nobody is told to send it.
   const whole = !disputed && seen <= (o.refundOk ?? 0), mayGo = panProven && whole && !open('cancel-wish')
   const goes = mayGo && (state === 'paid' ? !made && Boolean(handler || o.packingAt) : state === 'making' && Boolean(o.workToldAt) && (soon || late || Boolean(o.packingAt)))
@@ -118,8 +120,8 @@ export function needs({ order: o, events }: OrderNow, site: Site): Need[] {
     ...alarms.map(({ code, e }) => urgent(alarmSays(code, e, o, site), code !== 'money-back' ? ANSWER[code] : isAway(o) ? 'part-ok' : ending(o).step)),
     o.dispute === 'lost' && !open('dispute') && !open('money-back') && !ended && !isAway(o) && urgent(`${lost(seen)} ${keep(o)}.`, ending(o).step),
     Boolean(o.disputeBy) && o.dispute === 'open' && !open('dispute') && urgent(`The papers for the bank must be with Razorpay by ${shortDay(new Date(o.disputeBy!))}.`),
-    late && urgent(`Late since ${shortDay(new Date(o.promisedFirst!))}. Call the buyer.`, 'new-date'),
-    state === 'paid' && !made && !handler && !o.packingAt && !open('not-taken') && urgent('Take it out of the showcase now.', 'take'),
+    late && alive && urgent(`Late since ${shortDay(new Date(o.promisedFirst!))}. Call the buyer.`, 'new-date'),
+    sold && !made && !handler && !o.packingAt && !open('not-taken') && urgent('Take it out of the showcase now.', 'take'),
     // Money that goes back, and money that waits
     // It was being packed when the order ended, so the courier may have it at any moment.
     !back && (owes || (state === 'cancelled' && Boolean(o.number))) && { ...today(`Where is the piece?${owes ? ` Then the refund of ${left} can start.` : ''}`, 'here'), level: o.packingAt && !o.sentAt ? 'urgent' : 'today' },
@@ -128,14 +130,14 @@ export function needs({ order: o, events }: OrderNow, site: Site): Need[] {
     state === 'awaiting' && Boolean(o.byTransfer) && over(o.payBy) && today(`Has the transfer of ${money(o.amount ?? 0)} arrived? Look into the account.`, 'paid-by-transfer'),
     state === 'held' && over(o.holdUntil) && today(`The time of the hold is over. Is ${pieceName(o)} still in the showcase?`),
     // Papers and wishes of the buyer
-    (state === 'paid' || state === 'making') && !panProven && (o.panWanted ? { ...today(`Waiting for the buyer’s PAN since ${shortDay(new Date(asked ?? now))}. Call the buyer.`), level: since(asked) >= 2 ? 'urgent' : 'today' } : today('Check the PAN.', o.panSealed ? 'show-pan' : 'pan-ok')),
-    state === 'delivered' && Boolean(o.repairSince) && today(`In for repair since ${shortDay(new Date(o.repairSince!))}.`, courier ? 'send' : 'ready'),
+    (sold || making) && !panProven && (o.panWanted ? { ...today(`Waiting for the buyer’s PAN since ${shortDay(new Date(asked ?? now))}. Call the buyer.`), level: since(asked) >= 2 ? 'urgent' : 'today' } : today('Check the PAN.', o.panSealed ? 'show-pan' : 'pan-ok')),
+    state === 'delivered' && Boolean(o.repairSince) && today(`In for repair since ${shortDay(new Date(o.repairSince!))}.`, !whole ? undefined : courier ? 'send' : 'ready'),
     (state === 'delivered' || state === 'sent') && Boolean(o.returnAskedAt) && !o.repairSince && !open('return') && { ...info('The buyer returns the piece. When it is here, press “Take the piece back” or “It is here for repair or replacement”.', 'take-back'), level: since(o.returnAskedAt) > site.s.courierMissing ? 'today' : 'info' },
     // A piece that is made to order
-    state === 'paid' && Boolean(made) && (panProven && now >= begins ? today('Work can begin.', handler ? 'begin' : 'take') : today(`Call about the size${o.wishes?.trim() ? `: “${gist(o.wishes, 200)}”` : ''}.${now < begins ? ` Work can begin from ${near(begins, now)}.` : ''}`, handler ? undefined : 'take')),
-    state === 'making' && !o.workToldAt && stuck && today('Tell the buyer that work has begun: the e-mail does not go out.', 'told'),
+    state === 'paid' && Boolean(made) && whole && (panProven && now >= begins ? today('Work can begin.', handler ? 'begin' : 'take') : today(`Call about the size${o.wishes?.trim() ? `: “${gist(o.wishes, 200)}”` : ''}.${now < begins ? ` Work can begin from ${near(begins, now)}.` : ''}`, handler ? undefined : 'take')),
+    making && !o.workToldAt && stuck && today('Tell the buyer that work has begun: the e-mail does not go out.', 'told'),
     // Out of the house
-    state === 'paid' && !made && !courier && Boolean(lies && goal && lies.id !== goal.id) && today(`Bring it from ${lies!.locality} to ${goal!.locality}, with a delivery challan.`),
+    state === 'paid' && !made && !courier && whole && Boolean(lies && goal && lies.id !== goal.id) && today(`Bring it from ${lies!.locality} to ${goal!.locality}, with a delivery challan.`),
     goes && today(send, out),
     state === 'sent' && !courier && whole && since(o.sentAt) >= QUIET && today(`Waits to be collected since ${shortDay(new Date(o.sentAt!))}. Call the buyer.`, 'deliver'),
     state === 'sent' && courier && since(o.sentAt) >= QUIET && !open('parcel-missing') && today(`Sent ${days(since(o.sentAt))} ago. Ask the courier.`, 'deliver'),
@@ -146,9 +148,9 @@ export function needs({ order: o, events }: OrderNow, site: Site): Need[] {
     (o.refunded ?? 0) > 0 && !o.refundPaper && (ended || (seen <= (o.refundOk ?? 0) && o.dispute !== 'lost')) && today('The number of the refund voucher or credit note is missing.', 'paper'),
     events.some((e) => e.kind === 'mail' && e.to !== 'house' && !e.doneAt && (e.tries ?? 0) >= 3) && today('A mail to the buyer does not go out.'),
     // How things stand
-    (state === 'paid' || state === 'making') && !late && soon && info(`Promised by ${shortDay(promised!)}, ${inDays(ahead!)}.`),
-    state === 'making' && Boolean(o.workToldAt) && !soon && !late && info(`Being made.${promised ? ` Promised by ${shortDay(promised)}.` : ''} When it is finished, write the bill and ${courier ? 'send it' : 'put it aside'}.`, out),
-    state === 'making' && !o.workToldAt && !stuck && info('The e-mail that work has begun is on its way to the buyer. Until it has left, he can still cancel.'),
+    (sold || making) && !late && soon && info(`Promised by ${shortDay(promised!)}, ${inDays(ahead!)}.`),
+    state === 'making' && whole && Boolean(o.workToldAt) && !soon && !late && info(`Being made.${promised ? ` Promised by ${shortDay(promised)}.` : ''} When it is finished, write the bill and ${courier ? 'send it' : 'put it aside'}.`, out),
+    making && !o.workToldAt && !stuck && info('The e-mail that work has begun is on its way to the buyer. Until it has left, he can still cancel.'),
     state === 'awaiting' && Boolean(o.attempt && UNDER_WAY[o.attempt]) && info(`${UNDER_WAY[o.attempt!]} The site asks again by itself.`, 'look'),
     state === 'awaiting' && (!o.attempt || o.attempt === 'failed') && !(o.byTransfer && over(o.payBy)) && info(o.byTransfer ? `Waits for a bank transfer until the end of ${weekday(new Date(o.payBy ?? now))}.`
       : over(o.payBy) ? 'The time to pay is over. The site asks Razorpay once more, then the order ends by itself.' : `Waits for payment until ${near(new Date(o.payBy ?? now), now)}.`),

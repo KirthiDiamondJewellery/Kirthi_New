@@ -333,11 +333,18 @@ describe('what stands on the screens', () => {
     expect([await says(one), await says(two)]).toEqual([[expect.not.stringContaining('more orders'), false, true], [expect.not.stringContaining('more orders'), false, false]])
   })
   it('money that has gone back asks for what still makes sense where the piece is', async () => {
-    const lost = { dispute: 'lost', refundSeen: 24610000, refunded: 24610000 } as const, part = { refundSeen: 100000, refunded: 100000 } as const, away = { state: 'delivered', deliveredAt: ago(9 * 24 * 60), proofAt: ago(9 * 24 * 60) } as const, here = { ...away, repairSince: ago(60) }
+    const all = { refundSeen: 24610000, refunded: 24610000 } as const, lost = { ...all, dispute: 'lost' } as const, part = { refundSeen: 100000, refunded: 100000 } as const, away = { state: 'delivered', deliveredAt: ago(9 * 24 * 60), proofAt: ago(9 * 24 * 60) } as const, here = { ...away, repairSince: ago(60) }
     const now = async (x: Partial<Order>) => { const { id } = await order('Disputed ring', { state: 'paid', handler: users.editor.id, ...x }, [{ kind: 'alarm', what: 'money-back', ids: { amount: x.refundSeen! } }]), html = await view(id, 'editor'), top = html.slice(html.indexOf('<section class="ko-now"'), html.indexOf('</section>')); return [buttons(top), buttons(html).filter((b) => /^(It was only a part|This is settled)$/.test(b)).length] }
-    // An order whose payment was lost cannot go on, so nothing says that it could, as long as the piece is in the house.
-    expect([await now(lost), await now({ ...lost, state: 'sent', sentAt: ago(60), delivery: 'collect', addressLine: null }), await now({ ...lost, ...here })]).toEqual([[['Cancel this order'], 0], [['Cancel this order'], 0], [['Take the piece back'], 0]])
+    // An order without its money cannot go on, so nothing says that it could, as long as the piece is in the house.
+    expect([await now(lost), await now({ ...lost, state: 'sent', sentAt: ago(60), delivery: 'collect', addressLine: null }), await now({ ...lost, ...here }), await now(all)]).toEqual([[['Cancel this order'], 0], [['Cancel this order'], 0], [['Take the piece back'], 0], [['Cancel this order'], 0]])
     expect([await now({ ...lost, ...away }), await now({ ...part, ...away }), await now(part), await now({ ...part, ...here })]).toEqual([[['This is settled', 'Take the piece back'], 1], [['It was only a part', 'Take the piece back'], 1], [['Cancel this order', 'It was only a part'], 1], [['Take the piece back', 'It was only a part'], 1]])
+  })
+  it('marks what comes next, and nothing where several answers are possible', async () => {
+    const next = async (x: Partial<Order>, events: NewEvent[] = []) => (await view((await order('Marked ring', { handler: users.editor.id, ...x }, events)).id, 'editor')).match(/<details class="ko-step ko-first"><summary>([^<]+)/g)?.map((m) => m.split('>').at(-1)) ?? []
+    const away = { state: 'sent', sentAt: ago(24 * 60) } as const, late = { state: 'paid', promisedFirst: ago(24 * 60), promisedBy: ago(24 * 60) } as const
+    expect([await next(away), await next(late), await next({ state: 'paid' })]).toEqual([['Delivered'], ['I am packing this'], ['I am packing this']])
+    // Its money is gone and the parcel has to be stopped. That it was delivered is not what anybody should wait for.
+    expect([await next({ ...away, dispute: 'lost', refundSeen: 24610000 }, [{ kind: 'alarm', what: 'money-back' }]), await next({ state: 'delivered', deliveredAt: ago(60), returnAskedAt: ago(30), returnWhy: 'fault' }, [{ kind: 'alarm', what: 'return' }])]).toEqual([[], []])
   })
   it('a hold speaks of the client, and of the hold', async () => {
     const html = await view(held.id, 'editor')

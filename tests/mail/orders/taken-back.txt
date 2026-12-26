@@ -37,6 +37,19 @@ We never call to ask for a card number, a one-time code or a second payment.
 Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
 Complaints: https://test.invalid/complaints
 
+=== after all of it has gone back
+Subject: Order W2627-0001: we have taken the piece back
+
+Dear Test Buyer,
+
+The piece is back with us. The full amount is on its way back to the account or card you paid from.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
 === after his bank has taken the money
 Subject: Order W2627-0001: we have taken the piece back
 

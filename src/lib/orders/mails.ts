@@ -87,9 +87,10 @@ const byBuyer = ({ e }: X) => /^(the )?buyer$/i.test(e.byWhom ?? '')
 const dayFrom = (d: Date, now: Date) => { const n = Math.round((Date.parse(indiaDate(d)) - Date.parse(indiaDate(now))) / DAY); return n <= 0 ? 'today' : n === 1 ? 'tomorrow' : `on ${weekday(d)}` }
 /** The way out that the order page offers him just now. */
 const wayOut = ({ o, site }: X) => ['cancel', 'cancel-wish'].find((step) => can({ order: o, events: [], lock: null, next: null }, step, { kind: 'buyer' }, site) === true)
-const owes = (o: Order) => Boolean(o.refundDue) && (o.refunded ?? 0) < o.refundDue!
-/** After a dispute that was lost he has had the mail about his money already. */
-const weWrite = (o: Order) => (o.dispute === 'lost' ? '' : ` We will write to you when ${o.dispute === 'open' ? 'the money is on its way' : sent(o)}.`)
+/** All of his money has left already: somebody has refunded first, and ended the order afterwards. What a bank has taken is told in other words. */
+const left = (o: Order): Record<string, string> => (o.dispute !== 'lost' && (o.refundSeen ?? 0) >= (o.refundDue ?? Infinity) ? { left: 'all' } : {})
+/** Not once he has had the mail about his money. */
+const weWrite = (o: Order) => (o.dispute === 'lost' || (o.refunded ?? 0) >= (o.refundDue ?? Infinity) ? '' : ` We will write to you when ${o.dispute === 'open' && !left(o).left ? 'the money is on its way' : sent(o)}.`)
 
 /** False means that it is no longer true. After an open bracket stands the subject. */
 const TO_BUYER = {
@@ -182,7 +183,7 @@ const TO_BUYER = {
   ended: ({ o, e, says }) => o.state === 'cancelled' && !o.paymentId && !o.refundDue && [`Your order ${o.reference} has ended`, says('ended', { reason: e.text ?? '' })],
   cancelled: (x) => {
     const { o, e, number, piece, says } = x
-    return o.state === 'cancelled' && (owes(o) || o.dispute === 'lost') && [`Order ${number} is cancelled`, `${byBuyer(x) ? `Your order for ${piece} is cancelled, as you asked. ${says('refund')}` : says('cancelled', { reason: e.text ?? '' })}${weWrite(o)}`]
+    return o.state === 'cancelled' && Boolean(o.refundDue) && [`Order ${number} is cancelled`, `${byBuyer(x) ? `Your order for ${piece} is cancelled, as you asked. ${says('refund', left(o))}` : says('cancelled', { reason: e.text ?? '', ...left(o) })}${weWrite(o)}`]
   },
   'stands-again': ({ o, ids, number, piece, link, says }) => ['paid', 'making'].includes(o.state) && [`Order ${number} stands again`,
     `As we agreed${how(ids)}, your order for ${piece} stands again. Nothing has gone back to you, and nothing more is to be paid. The piece is ${says('by')}.`, yours(link)],
@@ -190,7 +191,7 @@ const TO_BUYER = {
   'repair-in': ({ o, number, says }) => o.state === 'delivered' && Boolean(o.repairSince) && [`Order ${number}: your piece has reached us`, says('repair')],
   'taken-back': ({ o, number, says }) => {
     const lost = o.returnWhy === 'lost'
-    return o.state === 'returned' && (owes(o) || o.dispute === 'lost') && [`Order ${number}: ${lost ? 'your parcel did not arrive' : 'we have taken the piece back'}`, `${lost ? 'Your parcel did not arrive, and we are sorry.' : 'The piece is back with us.'} ${says('refund')}${weWrite(o)}`]
+    return o.state === 'returned' && Boolean(o.refundDue) && [`Order ${number}: ${lost ? 'your parcel did not arrive' : 'we have taken the piece back'}`, `${lost ? 'Your parcel did not arrive, and we are sorry.' : 'The piece is back with us.'} ${says('refund', left(o))}${weWrite(o)}`]
   },
   refunded: ({ o, e, site, ids, number }) => {
     const back = money(ids.amount ?? o.refunded ?? 0), byBank = Boolean(o.byTransfer || ids.bankRef)

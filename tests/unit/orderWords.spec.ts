@@ -104,9 +104,9 @@ describe('every code has a sentence', () => {
       ['deliver', 'staff', anOrder({ state: 'delivered', deliveredAt: '2027-01-08T06:00:00.000Z' }), {}, 'Done. The buyer can return the piece until 15 January.'], ['deliver', 'staff', anOrder({ state: 'delivered', madeToOrder: true }), {}, 'Done.'],
       ['here', 'staff', ended, {}, 'Now refund ₹2,46,100 in Razorpay.'], ['take-back', 'staff', { ...ended, byTransfer: true }, {}, 'Now pay ₹2,46,100 to the account the money came from.'],
       // What a bank has taken, or may still take, is not refunded as well.
-      ['here', 'staff', { ...ended, refundSeen: 10000000 }, {}, 'Now refund ₹1,46,100 in Razorpay.'], ['here', 'staff', { ...ended, dispute: 'open' }, {}, 'Refund nothing before the bank has decided, unless Razorpay itself asks for it.'],
+      ['here', 'staff', { ...ended, refundSeen: 10000000 }, {}, 'Now refund ₹1,46,100 in Razorpay.'], ['here', 'staff', { ...ended, dispute: 'open' }, {}, 'Refund nothing before the bank has decided, unless Razorpay itself asks for it.'], ['here', 'staff', { ...ended, dispute: 'open', refundSeen: 24610000 }, {}, 'Nothing more has to be refunded.'],
       ['here', 'staff', { ...ended, dispute: 'lost' }, {}, 'Nothing more has to be refunded.'], ['end-paid', 'staff', { ...ended, dispute: 'lost', refundSeen: 24610000, pieceHereAt: '2026-12-25T10:40:00.000Z' }, {}, 'The buyer gets an e-mail. Nothing more has to be refunded.'],
-      ['part-ok', 'staff', anOrder({ state: 'paid' }), {}, 'Noted. The order goes on.'], ['part-ok', 'staff', anOrder({ state: 'delivered', dispute: 'lost' }), {}, 'Noted.'],
+      ['part-ok', 'staff', anOrder({ state: 'paid' }), {}, 'Noted. The order goes on.'], ['part-ok', 'staff', anOrder({ state: 'delivered', dispute: 'lost' }), {}, 'Noted.'], ['part-ok', 'staff', anOrder({ state: 'delivered', refundSeen: 24610000 }), {}, 'Noted.'],
       ['end-paid', 'staff', ended, {}, 'The buyer gets an e-mail. Now see where the piece is.'], ['correct', 'staff', o, { state: '27' }, 'Changed. The buyer gets an e-mail. The bill carries the new State. The sum stays the same.'],
       ['missing', 'staff', null, { fields: 'the number of the bill, the HUID' }, 'Please fill in: the number of the bill, the HUID.'], ['fault', 'buyer', null, {}, 'Something went wrong on our side, and nothing was changed. Please try again, or call us.'],
       ['money-gone', 'staff', { ...ended, refundSeen: 120000 }, {}, 'Do not send the piece. ₹1,200 has gone back to this buyer.'], ['money-gone', 'staff', { ...ended, dispute: 'open', refundSeen: 5 }, {}, 'Do not send the piece. The buyer’s bank questions this payment.'],
@@ -157,6 +157,9 @@ describe('the sentences that stand in several places', () => {
     // While a bank decides about the payment, and afterwards, the house can name no day.
     expect(says('refund', { ...back, dispute: 'open' })).toBe('Your bank is looking into this payment. When it has decided, the money comes back to you: through your bank, or from us.')
     expect(says('refund', { ...back, dispute: 'lost' })).toBe('The dispute about your payment is settled, and the money goes back to the account or card you paid from.')
+    // Somebody has refunded first, and ended the order afterwards.
+    expect([says('refund', back, { left: 'all' }), says('refund', { ...back, refundDue: 120000, byTransfer: true }, { left: 'all' })]).toEqual(['The full amount is on its way back to the account or card you paid from.', '₹1,200 is on its way back to the account your transfer came from.'])
+    expect(says('cancelled', back, { left: 'all' })).toContain('we are sorry. The full amount is on its way back to the account or card you paid from. If you would like')
     // Nobody has taken it yet: the boutique that has the piece, and for a piece made to order every one.
     expect([says('cancelled', back), says('cancelled', { ...back, madeToOrder: true })].map((s) => s.split('call ')[1])).toEqual(['our boutique in Kochi: +91 98000 00001.', 'our boutique in Kochi: +91 98000 00001, or our boutique in Calicut: +91 98000 00002.'])
   })
