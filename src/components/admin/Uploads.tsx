@@ -15,7 +15,7 @@ export function Uploads({ children }: { children?: ReactNode }) {
   useEffect(() => {
     for (const [collectionSlug, library] of [['media', 'media'], ['documents', 'papers']] as const) {
       const send = getUploadHandler({ collectionSlug })
-      if (send) setUploadHandler({ collectionSlug, handler: sending(library, send, { waits }) })
+      if (send) setUploadHandler({ collectionSlug, handler: sending(library, send, undefined, waits) })
     }
   }, [getUploadHandler, setUploadHandler])
   return children

@@ -7,8 +7,6 @@ export type Library = 'media' | 'papers'
 export const kindOf = (library: Library, type: string): keyof typeof LIMITS => (library === 'papers' ? 'paper' : type.startsWith('video/') ? 'film' : 'photograph')
 
 export type Send = (asked: { file: File; docPrefix?: string; updateFilename: (name: string) => void }) => Promise<unknown>
-/** How the browser finds out whether the site can be reached, and what it tells whoever sits before it. */
-type Line = { reachable?: () => Promise<boolean>; waits?: (yes: boolean) => void }
 const siteAnswers = () => fetch('/robots.txt', { cache: 'no-store' }).then(() => true, () => false)
 /**
  * Stands in the browser around the storage plugin's own way of sending a file ahead of its form. Of a file that is too large
@@ -17,7 +15,7 @@ const siteAnswers = () => fetch('/robots.txt', { cache: 'no-store' }).then(() =>
  * It counts one as saved too that could not be asked about at all. So without a connection it says so and waits, and when
  * the site answers again the file is sent once more.
  */
-export const sending = (library: Library, send: Send, { reachable = siteAnswers, waits = () => {} }: Line = {}): Send => async (asked) => {
+export const sending = (library: Library, send: Send, reachable: () => Promise<boolean> = siteAnswers, waits: (yes: boolean) => void = () => {}): Send => async (asked) => {
   const { name, size, type } = asked.file, tooLarge = size > LIMITS[kindOf(library, type)] * MB
   for (;;) {
     try {

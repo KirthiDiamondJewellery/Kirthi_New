@@ -473,7 +473,7 @@ describe('a file that does not arrive', () => {
       await put(p.pathname!, file, { access: 'public', token: p.token, contentType: file.type })
       return p.clientUploadContext
     }
-    const context = await sending(collection === 'media' ? 'media' : 'papers', plugin, { reachable: async () => !(away && away--), waits: (yes) => said.push(yes) })({ file, updateFilename: (n) => { filename = n } })
+    const context = await sending(collection === 'media' ? 'media' : 'papers', plugin, async () => !(away && away--), (yes) => said.push(yes))({ file, updateFilename: (n) => { filename = n } })
     const form = new FormData()
     form.append('file', JSON.stringify({ clientUploadContext: context, collectionSlug: collection, filename, mimeType: type, size: file.size }))
     form.append('_payload', JSON.stringify(fields))
