@@ -3,7 +3,7 @@ on:
   pull_request:
   workflow_dispatch:
   push:
-    branches: [main, phase-4-templates]
+    branches: [main, phase-4-templates, wip/verify-try]
 jobs:
   verify:
     # Every pull request and every change to main is checked. A failure holds back a merge only if the repository's
