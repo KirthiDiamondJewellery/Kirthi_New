@@ -1,10 +1,17 @@
-import { figures, plain } from './contact'
+import { figures, fullNumber, plain } from './contact'
 
 /** What was typed, told apart. `asOne` is the name the way somebody writes it in one word. What stands in too many names is left `aside`. */
 export type Sought = { words: string[]; asOne: string; numbers: string[]; addresses: string[]; aside: string[] }
 
 const TITLE = /^(and|mr|mrs|ms|miss|dr|smt|shri|sri)$/i
 const MUCH = 'This is more than a name, a number and an address. Look for one person at a time.'
+
+/**
+ * What is compared of a number is how it ends: ten figures, which is a whole number in India. In the Gulf it has fewer, and
+ * is written without its country code there, so of a number from abroad it is eight. A zero in front is dialled only
+ * inside a country and stands in no number that begins with its code.
+ */
+const ending = (run: string, all: string) => { const full = fullNumber(run); return full && !full.startsWith('91') ? full.slice(-8) : all.slice(-10).replace(/^0+(?=\d{6})/, '') }
 
 /** Reads what was typed, or says what to type instead. An address has an @, a telephone number has six figures or more, and the rest is a name. */
 export function understood(typed: string): Sought | string {
@@ -17,7 +24,7 @@ export function understood(typed: string): Sought | string {
       const all = figures(run)
       if (all.length < 6) return run
       if (all.length > 15) two = true
-      numbers.push(all.slice(-10))
+      numbers.push(ending(run, all))
       return ' '
     })
   if (two) return 'These are too many figures for one number. Put a comma between two numbers.'
