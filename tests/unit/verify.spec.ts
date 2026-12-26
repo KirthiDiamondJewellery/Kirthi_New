@@ -6,8 +6,10 @@ import sharp from 'sharp'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import config from '@/payload.config'
 import { addressChecks } from '../../scripts/verify/addresses'
-import { apart, check, closeWithCheck, key, plan, results, bringKey, withKey, type Result } from '../../scripts/verify/lib'
+import { joined } from '../../scripts/verify/join'
+import { apart, aside, check, closeWithCheck, key, plan, results, bringKey, withKey, type Result } from '../../scripts/verify/lib'
 import { MARKERS, ONLY_HERE } from '../../scripts/verify/onlyHere'
+import { PARTS, partOf } from '../../scripts/verify/parts'
 import { runTogether } from '../../scripts/verify/reading'
 import { writeReport } from '../../scripts/verify/report'
 import { doors, measuredFirst, ofEachKind, photographed, secretNames, siteChecks, without } from '../../scripts/verify/site'
@@ -136,6 +138,46 @@ describe('the report', () => {
     expect(readFileSync(path.join(dir, 'index.html'), 'utf8')).toContain('Nothing failed, but 1 check was not run here. This is not a full verdict.')
     expect(says([good, { ...good, id: 'c', status: 'skipped', reason: 'Left out with --skip.' }])).toMatchObject({ ok: true, complete: false, leftOut: 1 })
     expect(says([good, { ...good, id: 'd', status: 'fail' }])).toMatchObject({ ok: false, complete: false })
+  })
+})
+
+describe('a run in parts', () => {
+  const done = (id: string, status: Result['status'] = 'pass', more: Partial<Result> = {}): Result => ({ id, title: id, status, ms: 5, notes: status === 'fail' ? ['FAIL: broken'] : [], ...more })
+  const there = (id: string) => done(id, 'skipped', { apart: true, reason: 'It runs beside this one.' })
+  const part = (list: Result[], finished = true) => ({ summary: { finished }, results: list })
+  const short = (list: Result[]) => list.map((r) => `${r.id} ${r.status}`)
+
+  it('has every check in exactly one of them, and GitHub starts them all', () => {
+    const named = Object.values(PARTS).flat(), known = ONLY_HERE.map(([id]) => id)
+    expect(named.filter((id) => !known.includes(id)), 'only checks that need a site of their own are named').toEqual([])
+    expect(new Set(named).size).toBe(named.length)
+    expect([partOf('tests'), partOf('performance')]).toEqual(['code', 'site'])
+    const run = readFileSync('.github/workflows/verify.yml', 'utf8')
+    expect(run.match(/part: \[([^\]]+)\]/)?.[1].split(', ')).toEqual(Object.keys(PARTS))
+    expect(run, 'what the host and the repository wait for is the one that joins them').toMatch(/^ {2}verify:\n(?:.*\n)*? {4}needs: part$/m)
+  })
+  it('leaves to the others what is theirs, and says so', async () => {
+    plan.part = 'lists'
+    let ran = ''
+    for (const id of ['tests', 'template-piece', 'performance', 'build']) await check(id, id, () => { ran += id + ' ' })
+    expect(ran, 'the build is needed everywhere').toBe('template-piece build ')
+    expect(results.filter((r) => r.status === 'skipped').map((r) => [r.id, r.apart, /“(\w+)”/.exec(r.reason!)?.[1]])).toEqual([['tests', true, 'code'], ['performance', true, 'site']])
+    // The pages of a full site are read by checks that belong to another part.
+    expect((await aside(['crawl', 'security'], async () => { await check('crawl', 'c', () => {}); await check('security', 's', () => {}) })).map((r) => r.id)).toEqual(['crawl', 'security'])
+    expect(plan.part).toBe('lists')
+  })
+  it('becomes one report, in which nothing is good that nobody has seen', () => {
+    const one = part([done('build'), there('a'), done('b'), there('c')])
+    expect(short(joined({ one, two: part([done('build', 'fail'), done('a'), there('b'), done('c', 'waiting')]) }))).toEqual(['build fail', 'a pass', 'b pass', 'c waiting'])
+    // Run by none, and that is no check that has no place here.
+    const missed = joined({ one, two: part([done('build'), there('a'), there('b'), done('c')]) })
+    expect([short(missed), missed[1].apart]).toEqual([['build pass', 'a skipped', 'b pass', 'c pass'], undefined])
+    // A machine that never came, and one that was stopped on the way.
+    expect(joined({ one, two: null }).find((r) => r.status === 'fail')).toMatchObject({ id: 'engine', title: 'The part “two”', notes: ['FAIL: It has left no report.'] })
+    const stopped = joined({ one, two: part([done('build'), done('a')], false) })
+    expect([short(stopped), stopped[4].notes]).toEqual([['build pass', 'a pass', 'b pass', 'c skipped', 'engine fail'], ['FAIL: It stopped before its end.']])
+    // What broke in one of them keeps its words, and the name of the part.
+    expect(joined({ one, two: part([done('build', 'fail'), done('engine', 'fail', { title: 'The run' })]) }).at(-1)).toMatchObject({ id: 'engine', title: 'The run, in the part “two”', notes: ['FAIL: broken'] })
   })
 })
 
