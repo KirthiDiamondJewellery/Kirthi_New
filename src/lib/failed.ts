@@ -23,11 +23,13 @@ const unreadable = (error: unknown, read = false) => {
 
 /**
  * Next hears of some errors that are no fault of the site either: a request that Payload reads before it minds its own
- * errors, and a call of the admin's functions by somebody who is not signed in, often from a page left open overnight.
+ * errors, and a call of the admin's functions from a page that was left open overnight, or since before the last
+ * deployment. The calls of strangers are sorted out in src/instrumentation.ts.
  */
 export function isNoFault(error: unknown, { routePath, routeType }: { routePath: string; routeType: string }) {
-  const message = String((error as Broken | undefined)?.message), called = routeType === 'action'
-  return /^The router state header/.test(message) || (called && /^(Unauthorized|Unknown Server Function)/.test(message)) || ((called || routePath.includes('/api/')) && unreadable(error))
+  const { name = '', message = '' } = (error ?? {}) as Broken, called = routeType === 'action'
+  if (called && (/^(InvalidCharacter|Operation)Error$/.test(name) || /^(Unauthorized|Unknown Server Function|Invalid Server Action payload)/.test(message))) return true
+  return /^The router state header/.test(message) || ((called || routePath.includes('/api/')) && unreadable(error))
 }
 
 /** A visitor's request that could not be stored. The owner finds it on the first screen, and /health says it for an hour. */
