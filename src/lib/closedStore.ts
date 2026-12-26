@@ -1,5 +1,5 @@
 import { BlobNotFoundError, head, type HeadBlobResult, put } from '@vercel/blob'
-import { APIError, type CollectionBeforeValidateHook, commitTransaction, type Config, type Endpoint, initTransaction, isolateObjectProperty, killTransaction, type UploadConfig } from 'payload'
+import { APIError, type CollectionAfterOperationHook, type CollectionBeforeValidateHook, commitTransaction, type Config, type Endpoint, initTransaction, isolateObjectProperty, killTransaction, type UploadConfig } from 'payload'
 import { getRangeRequestInfo } from 'payload/internal'
 import { isEditorOrOwner } from '@/access'
 import { write } from '@/hooks/audit'
@@ -24,6 +24,13 @@ export const signedOnlyLocked: CollectionBeforeValidateHook = ({ data, originalD
   if (req.file || data?.kind !== 'Consent' || originalDoc?.kind === 'Consent' || !liesOpen(originalDoc)) return data
   throw refuse(papersKey() ? 'This paper still lies in the open file store, where a signed one must not lie. Press “Move it into the locked store” first, then choose “Consent” again.'
     : 'Signed papers need the locked file store, and that is not set up yet. If this is a signed paper, delete it here and keep it in the house until whoever looks after the site has set the store up.')
+}
+
+/** A paper that came inside its form gets a name from the store that nobody can guess. The answer to the form still held the address of the old one, where nothing lies. */
+export const addressOfNow: CollectionAfterOperationHook = ({ operation, result }) => {
+  const paper = result as { filename?: string | null; url?: string | null }
+  if ((operation === 'create' || operation === 'updateByID') && paper.filename && paper.url) paper.url = fileAddress({ collection: { slug: 'documents' }, filename: paper.filename })
+  return result
 }
 
 /** The bytes of a paper. The key goes only to the store that has a lock, and nothing on the way may keep a copy. */
@@ -60,7 +67,7 @@ export const readPaper: NonNullable<UploadConfig['handlers']>[number] = async (r
 /**
  * Takes one paper out of the open store and into the locked one. The house does this paper by paper, because nothing is
  * moved behind its back. It may be the only copy there is, so the old file goes only when the new one has been read again.
- * The new place stays on the list of leftovers for a night: whatever goes wrong here, no copy is forgotten in a store.
+ * Until the entry names the new place, that stands on the list of leftovers: whatever goes wrong here, no copy is forgotten.
  */
 export const lockAway: Endpoint = { path: '/:id/lock-away', method: 'post', handler: async (req) => {
   if (!isEditorOrOwner({ req })) throw refuse('An editor or the owner does this.', 403)
@@ -91,7 +98,10 @@ export const lockAway: Endpoint = { path: '/:id/lock-away', method: 'post', hand
     // Somebody may have changed the paper, or exchanged its file, while this was on its way. Then theirs stands.
     const { docs, errors } = await payload.update({ collection: 'documents', where: { and: [{ id: { equals: id } }, { updatedAt: { equals: paper.updatedAt } }] }, data: { prefix, _objectKey: null }, depth: 0, req: own, overrideAccess: true })
     if (errors.length) throw new Error(errors[0].message)
-    if ((moved = Boolean(docs.length))) await write(req, { at: docs[0].updatedAt, action: 'moved into the locked store', area: 'documents', document: id, title: `Paper ${id}` })
+    if ((moved = Boolean(docs.length))) {
+      await payload.db.deleteMany({ collection: 'leftovers', where: { path: { equals: path } }, req })
+      await write(req, { at: docs[0].updatedAt, action: 'moved into the locked store', area: 'documents', document: id, title: `Paper ${id}` })
+    }
     await commitTransaction(req)
   } catch (e) { await killTransaction(req); throw e }
   await takeOut(req, 'documents', [moved ? old : path])

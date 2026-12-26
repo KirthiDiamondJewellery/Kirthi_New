@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { MovePaper } from '@/components/admin/MovePaper'
 import { sendPaper } from '@/components/admin/PapersUpload'
 import { kindsChosen, type Send, sending } from '@/lib/fileKinds'
+import { paper } from '../paper'
 import { permissionIn, storageStandIn } from '../storageStandIn'
 
 vi.mock('next/headers', () => ({ draftMode: async () => ({ isEnabled: false }), headers: async () => new Headers() }))
@@ -66,9 +67,9 @@ async function sent(name: string, data: Buffer, fields: { kind?: string; title?:
   return call(`/api/documents${onto ? `/${onto}` : ''}`, { method: onto ? 'PATCH' : 'POST', headers: as, body: form })
 }
 /** The file inside the form, as a program sends it, and the admin on a computer without a store. */
-function inTheForm(name: string, data: Buffer, fields: object, as = who.editor, onto?: number) {
+function inTheForm(name: string, data: Buffer, fields: object, as = who.editor, onto?: number, type = 'image/png') {
   const form = new FormData()
-  form.append('file', new Blob([new Uint8Array(data)], { type: 'image/png' }), name)
+  form.append('file', new Blob([new Uint8Array(data)], { type }), name)
   form.append('_payload', JSON.stringify(fields))
   return call(`/api/documents${onto ? `/${onto}` : ''}`, { method: onto ? 'PATCH' : 'POST', headers: as, body: form })
 }
@@ -109,6 +110,14 @@ describe('a paper, once there is a locked store', () => {
     expect((await bytes(await read(exchanged, who.editor))).equals(await scan(90))).toBe(true)
     await remove(browser, form)
     expect(lies()).toEqual(NOTHING)
+  })
+  it('is mostly a PDF, and is given out byte for byte at the address that the site names', async () => {
+    const data = paper('nobody has signed this'), type = 'application/pdf'
+    const browser = await saved(await sent('consent.pdf', data, { kind: 'Consent' }, who.editor, { type })), form = await saved(await inTheForm('report.pdf', data, { kind: 'Consent' }, who.editor, undefined, type))
+    for (const doc of [browser, form]) { const r = await call(doc.url, { headers: who.editor }); expect([r.status, r.headers.get('content-type'), (await bytes(r)).equals(data)]).toEqual([200, type, true]) }
+    expect(lies()).toEqual({ open: [], locked: ['locked/<key>/consent.pdf', `locked/${form.filename}`] })
+    await remove(browser, form)
+    await vi.waitFor(() => expect(lies()).toEqual(NOTHING))
   })
   it('cannot be copied, so no second one is made anywhere', async () => {
     const doc = await saved(await sent('once.png', await scan(), { kind: 'Consent' })), before = lies()
@@ -166,7 +175,16 @@ describe('a paper, once there is a locked store', () => {
     const other = await saved(await inTheForm('consent.png', await scan(10), { kind: 'Certificate', prefix: place.split('/').slice(0, -1).join('/') } as object, who.contributor))
     expect(lies().locked).toEqual([`locked/${other.filename}`, 'locked/<key>/consent.png'].sort())
     expect((await bytes(await read(mine, who.editor))).equals(await scan())).toBe(true)
-    await remove(mine, other)
+    // Nor by the other word of its place, nor afterwards. Whoever could choose the place could have any paper given out as their own.
+    const [folder, key] = [place.split('/').slice(0, 2).join('/'), place.split('/')[2]], way = { prefix: folder, _objectKey: key, filename: 'consent.png' }
+    const third = await saved(await inTheForm('consent.png', await scan(20), { kind: 'Certificate', ...way }, who.contributor)), wants = async () => (await read({ filename: 'consent.png' }, who.contributor)).status
+    expect([third.prefix, third._objectKey ?? null, await wants()]).toEqual(['locked', null, 403])
+    await post(`/api/documents/${third.id}`, { ...way, url: mine.url }, who.contributor, 'PATCH')
+    const { docs } = await now.payload.find({ collection: 'documents', where: { id: { equals: third.id } }, depth: 0 }) as unknown as { docs: Doc[] }
+    expect([docs[0].prefix, docs[0]._objectKey ?? null]).toEqual(['locked', null])
+    const got = await read({ filename: 'consent.png' }, who.contributor)
+    expect(got.status === 200 && (await bytes(got)).equals(await scan()), 'a contributor is given the paper of an editor').toBe(false)
+    await remove(mine, other, third)
   })
   it('leaves nothing behind when it is refused, or no form ever comes for it', async () => {
     expect(await said(await sent('consent.png', await scan(), { kind: 'Consent' }, who.contributor))).toEqual([403, expect.stringMatching(/Contributors can add certificates/)])
@@ -226,6 +244,9 @@ describe('as long as there is only the open store', () => {
   it('the admin says so', async () => {
     expect(describe_()).toMatch(/signed papers do not belong here yet: keep them in the house until the locked file store is set up/)
     expect(await note(await openPapers('owner'))).toBe('')
+    // Chosen for several files in one step, the kind would not reach the part of the browser that sends them. So it is chosen for each, where only that lets a file set out.
+    const alone = (state: State) => Boolean((state.config.collections.find((c) => c.slug === 'documents')!.fields.find((f) => 'name' in f && f.name === 'kind')!.admin as { disableBulkEdit?: boolean }).disableBulkEdit)
+    expect([alone(open), alone(locked)]).toEqual([true, false])
   })
 })
 
@@ -275,6 +296,8 @@ describe('a paper from the time before there was a locked store', () => {
     expect((await move(signed, who.editor)).status).toBe(200)
     expect(lies()).toEqual({ open: ['<key>/report.png'], locked: ['locked/<key>/signed.png'] })
     expect((await bytes(await read(signed, who.owner))).equals(data)).toBe(true)
+    // Neither place is left on the list of files to be deleted.
+    expect((await now.payload.find({ collection: 'leftovers', pagination: false })).docs.filter((l) => l.path.endsWith('/signed.png'))).toEqual([])
     const { docs: [line] } = await now.payload.find({ collection: 'audit-log', where: { document: { equals: String(signed.id) } }, sort: '-id', limit: 1 })
     // The name of a file can be the name of a client, so the log does not have it.
     expect(line).toMatchObject({ action: 'moved into the locked store', title: `Paper ${signed.id}`, userEmail: 'editor@test.invalid' })

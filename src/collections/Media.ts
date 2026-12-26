@@ -4,7 +4,7 @@ import { editorField, fileOrStaff, isEditorOrOwner, isStaff, nobody, ownerField,
 import { UNSEEN } from '@/fields'
 import { wordProblems } from '@/hooks/publishRules'
 import { captions, captionsDoor } from '@/lib/captions'
-import { lockAway, signedOnlyLocked } from '@/lib/closedStore'
+import { addressOfNow, lockAway, signedOnlyLocked } from '@/lib/closedStore'
 import { copyHere, edges, LONGEST } from '@/lib/edits'
 import { MEDIA_TYPES, PAPER_TYPES } from '@/lib/fileKinds'
 import { detailProblems, mayBeShown, standing } from '@/lib/mediaRules'
@@ -182,6 +182,7 @@ export const Documents: CollectionConfig = {
   endpoints: [fileDoor('papers'), lockAway],
   hooks: {
     beforeOperation: [uploadRules('papers')],
+    afterOperation: [addressOfNow],
     afterError: [forgetUpload, sayPlainly('papers')],
     beforeValidate: [({ data, req }) => {
       if (roleOf(req) === 'contributor' && data?.kind !== 'Certificate') throw new APIError('Contributors can add certificates: choose “Certificate” as the kind. Consent forms are added by an editor or the owner.', 403, undefined, true)
@@ -195,7 +196,8 @@ export const Documents: CollectionConfig = {
   upload: { mimeTypes: PAPER_TYPES, staticDir: folder('documents'), pasteURL: false },
   fields: [
     { name: 'title', type: 'text' },
-    { name: 'kind', type: 'select', options: ['Consent', 'Certificate', 'Other'], admin: { description: 'Say what it is. A consent form stays between the owner and the editors.', components: { afterInput: [{ path: '@/components/admin/PaperKind#PaperKind', clientProps: { refused: heldBack('Consent') } }] } } },
+    // Where the kind decides whether a file may set out at all, it is chosen for each paper by itself: “Edit all” does not tell it to the browser's part (PaperKind.tsx).
+    { name: 'kind', type: 'select', options: ['Consent', 'Certificate', 'Other'], admin: { disableBulkEdit: Boolean(heldBack(undefined)), description: 'Say what it is. A consent form stays between the owner and the editors.', components: { afterInput: [{ path: '@/components/admin/PaperKind#PaperKind', clientProps: { refused: heldBack('Consent') } }] } } },
     { name: 'openPaper', type: 'ui', admin: { disableListColumn: true, components: { Field: '@/components/admin/OpenPaper#OpenPaper' } } },
   ],
 }

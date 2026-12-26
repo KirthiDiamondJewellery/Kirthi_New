@@ -97,7 +97,7 @@ A consent form carries a name, an address and a signature. It belongs under **Do
 
 Whoever looks after the site sets that store up once. The words above the list **Documents** say whether it is there. As long as it is not, the admin refuses signed papers before they have travelled, so keep them in the house. Certificates can be uploaded all the same.
 
-Always choose the kind of a paper: **Consent**, **Certificate** or **Other**.
+Always choose the kind of a paper: **Consent**, **Certificate** or **Other**. When you upload several at once, choose it for each of them.
 
 Papers that were uploaded before there was a lock do not move by themselves. The list **Documents** names them. An editor or the owner opens each one, the signed ones first, and presses **Move it into the locked store**.
 

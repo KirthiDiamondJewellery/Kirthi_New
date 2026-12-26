@@ -12,6 +12,6 @@ import { kindsChosen } from '@/lib/fileKinds'
 export function PaperKind({ refused }: { refused?: string | null }) {
   const kind = useFormFields(([f]) => f.kind?.value), before = useFormFields(([f]) => f.kind?.initialValue), file = useFormFields(([f]) => f.file?.value)
   useEffect(() => { if (file instanceof File) kindsChosen.set(file, kind) }, [file, kind])
-  return refused && kind === 'Consent' && (before !== 'Consent' || file instanceof File) ? <div className="kd-why" role="alert"><p>{refused}</p></div> : null
+  return refused && kind === 'Consent' && (before !== 'Consent' || file instanceof File) ? <p className="kd-held" role="alert">{refused}</p> : null
 }
 export default PaperKind

@@ -71,6 +71,8 @@ html[data-theme='dark'] .kd-card h3 b { color: #d9b06a; }
 .kd-why { margin: -10px 0 22px; font-size: 14px; }
 .kd-why p { margin: 0; }
 .kd-why ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 6px; }
+/* Why a kind of paper is not taken: right beneath the box, before the note that always stands there. */
+.kd-held { margin: 8px 0 0; font-size: 14px; }
 
 /* The file that captions are taken from */
 .kd-file { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 8px; font-size: 14px; }

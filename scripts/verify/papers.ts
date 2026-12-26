@@ -1,3 +1,4 @@
+import { paper } from '../../tests/paper'
 import type { storageStandIn } from '../../tests/storageStandIn'
 import { check, until } from './lib'
 
@@ -11,7 +12,7 @@ export async function papersCheck(base: string, admin: { email: string; password
   await check('papers', 'A signed paper lies in the locked store alone, and only staff can open it', async ({ fail, note }) => {
     const { token } = (await (await fetch(base + '/api/users/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(admin) })).json()) as { token: string }
     const staff = { authorization: `JWT ${token}` }, form = new FormData()
-    form.append('file', new Blob([`%PDF-1.4\n% ${WORDS}\n%%EOF\n`], { type: 'application/pdf' }), 'verification-signed.pdf')
+    form.append('file', new Blob([new Uint8Array(paper(WORDS))], { type: 'application/pdf' }), 'verification-signed.pdf')
     form.append('_payload', JSON.stringify({ title: 'Verification paper', kind: 'Consent' }))
     const made = (await (await fetch(base + '/api/documents', { method: 'POST', headers: staff, body: form })).json()) as { doc?: { id: number; url: string } }
     if (!made.doc) throw new Error('A signed paper could not be uploaded: ' + JSON.stringify(made).slice(0, 300))
@@ -29,6 +30,6 @@ export async function papersCheck(base: string, admin: { email: string; password
     await fetch(`${base}/api/documents/${made.doc.id}`, { method: 'DELETE', headers: staff })
     // Its file goes a moment after the answer.
     if (!(await until(async () => !lyingIn(locked).length, 5000, 100))) fail('A deleted paper is still in the locked store')
-    note('A paper of the kind “Consent”: staff opened it, whole and in pieces, and a stranger was refused, at the site and at the store. It lay in the locked store and not in the open one, and was gone after it was deleted.')
+    note('A paper of the kind “Consent” was uploaded and deleted again. In between staff and a stranger asked for it, whole and in pieces, at the site and at the store. Both stores were searched for it, before and after.')
   })
 }

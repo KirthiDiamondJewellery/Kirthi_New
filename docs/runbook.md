@@ -54,8 +54,8 @@ The live site refuses to be deployed without the first five, or when one of them
 6. **The store for photographs and films.** On the page **Storage**: **Create Storage**, **Blob**, access **Public**, region Mumbai. Neither can be changed later, and the site cannot show photographs from a private store. Tick **Add a read-write token env var to this connection**, or there is no `BLOB_READ_WRITE_TOKEN`. The host connects a new store to Preview as well. Take that away on the page of the store, under **Projects**, **Update Project Connection**.
 7. **The store for papers.** A second one with a lock, see [The locked store for papers](#the-locked-store-for-papers). The site can go online without it, and then takes no signed papers.
 8. **The other settings** of the table above.
-8. **The tables.** The files in `src/migrations` make them. `pnpm verify` must find nothing missing under `schema`.
-9. **The domain comes last**, when everything works at the address of the host: [Moving the domain](#moving-the-domain).
+9. **The tables.** The files in `src/migrations` make them. `pnpm verify` must find nothing missing under `schema`.
+10. **The domain comes last**, when everything works at the address of the host: [Moving the domain](#moving-the-domain).
 
 Trial versions can wait. One without a database of its own is not deployed, which harms nothing. [Backups](#backups) says how to give it one.
 
