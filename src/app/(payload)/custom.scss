@@ -79,6 +79,10 @@ html[data-theme='dark'] .nav__link.active, html[data-theme='dark'] .nav__link:ho
 @media (max-width: 768px) { .template-default__nav-toggler::after { display: none; } }
 /* Where the same words are given to several entries, the button lies over the foot of the window. The last box was beneath it, out of reach on a small screen or with the keyboard open. */
 @media (max-width: 1024px) { .edit-many__main, .edit-many-bulk-uploads__main { padding-bottom: 128px; } }
+/* A window of the admin was as high as the screen of a telephone would be without the bar of the browser. Its foot lay beneath that bar, and with it “Save” and the button that takes the photographs that were ticked. */
+.drawer { height: 100dvh; }
+/* An iPhone writes a button in a blue of its own when nobody has given it a colour: the crosses, the arrows, the names in a list. */
+@layer payload-default { :where(button) { color: inherit; } }
 /* The two arrows that sort a list stand side by side, and each is hit on its own with a mouse as well. */
 .sort-column__button { min-width: 24px; }
 

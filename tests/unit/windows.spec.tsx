@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import fs from 'node:fs'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -58,6 +59,15 @@ it('the way back closes the uppermost window, and leaves the page only when none
 it('whoever loads the page anew while files wait to be saved is asked', () => {
   const asked = (page: string) => { document.querySelector('main')!.innerHTML = page; return !window.dispatchEvent(new Event('beforeunload', { cancelable: true })) }
   expect([asked('<div class="file-selections__fileRow"></div>'), asked('')]).toEqual([true, false])
+})
+
+it('a window ends above the bar of a telephone’s browser, and its cross is not blue on an iPhone', () => {
+  const [ours, theirs] = ['src/app/(payload)/custom.scss', 'node_modules/@payloadcms/ui/dist/elements/Drawer/index.scss'].map((f) => fs.readFileSync(f, 'utf8'))
+  expect(ours).toMatch(/^\.drawer \{ height: 100dvh; \}$/m)
+  // In the admin's own layer and without any weight, so that every colour that the admin gives a button counts for more.
+  expect(ours).toMatch(/^@layer payload-default \{ :where\(button\) \{ color: inherit; \} \}$/m)
+  // Once the admin does the first by itself, our line can go.
+  expect(theirs).toContain('height: 100vh;')
 })
 
 const file = (name: string, type: string) => new File(['x'], name, { type })
