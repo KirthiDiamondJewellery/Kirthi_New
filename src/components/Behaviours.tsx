@@ -138,7 +138,7 @@ export function Behaviours() {
     const onTap = (e: MouseEvent) => {
       const { clientX: x, clientY: y, timeStamp: at } = e, open = $('dialog[open]')?.id
       if (e.detail) {
-        const twice = at - way.at < 500 && open !== way.open, early = at < way.deaf || location.pathname !== way.page
+        const twice = at - way.at < 500 && open !== way.open, early = at < way.deaf || (!way.back && location.pathname !== way.page)
         if ((twice || early) && Math.hypot(x - way.x, y - way.y) < 24) { e.preventDefault(); return e.stopImmediatePropagation() }
         Object.assign(way, { x, y, at, open })
       }
