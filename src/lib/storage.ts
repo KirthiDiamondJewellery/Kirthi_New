@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { generateClientTokenFromReadWriteToken, getPayloadFromClientToken } from '@vercel/blob/client'
-import type { CollectionAfterErrorHook, CollectionAfterOperationHook, CollectionBeforeOperationHook, Config, Endpoint, PayloadRequest } from 'payload'
+import type { CollectionAfterErrorHook, CollectionAfterOperationHook, CollectionBeforeOperationHook, Config, Endpoint, PayloadRequest, Where } from 'payload'
 import { APIError, Forbidden, isolateObjectProperty } from 'payload'
 import { kindOf, type Library, LIMITS, MB, MEDIA_TYPES, PAPER_TYPES } from './fileKinds'
 import { remember, sentIn, type Shelf, takeOut } from './leftovers'
+import { oneAtATime } from './oneAtATime'
 
 /** Where files are kept on a machine without storage. Tests name a folder of their own, so that nothing of theirs stays behind. */
 export const folder = (name: string) => (process.env.FILES_DIR ? `${process.env.FILES_DIR}/${name}` : name)
@@ -67,6 +68,8 @@ export function plainName(name: string, kind: string) {
  */
 async function freeName(req: PayloadRequest, name: string) {
   const dot = name.lastIndexOf('.'), stem = dot > 0 ? name.slice(0, dot) : name, end = name.slice(stem.length)
+  // Two at the same moment would both find it free. “image” and “image-1” can end up with the same name, so they stand in one row.
+  await oneAtATime(req, `photograph ${stem.replace(/(-\d+)+$/, '')}`)
   const { docs } = await req.payload.db.find<{ filename: string }>({ collection: 'media', where: { filename: { like: stem } }, select: { filename: true }, pagination: false, req })
   const taken = new Set(docs.map((d) => d.filename))
   let n = 0
@@ -77,8 +80,20 @@ async function freeName(req: PayloadRequest, name: string) {
 const FRESH = 'freshUpload'
 type Fresh = { path: string; name: string }
 
+/**
+ * Whoever saves or deletes an entry waits until others who have the same one in hand are done, and then finds the file they
+ * have put there. Otherwise a save would bring back a file that is gone, and a new one would lie in storage for ever.
+ * A stranger is refused a moment later, and makes nobody wait.
+ */
+async function afterOthers({ id, overrideAccess, where }: { id?: number | string; overrideAccess?: boolean; where?: Where }, collection: Shelf, req: PayloadRequest) {
+  if (!req.user && !overrideAccess) return
+  const ids = id ? [id] : (await req.payload.find({ collection, where, select: { filename: true }, limit: 0, pagination: false, depth: 0, req, overrideAccess: true })).docs.map((d) => d.id)
+  await oneAtATime(req, ...ids.map((one) => `file of ${collection} ${one}`))
+}
+
 /** Says plainly when a file is too large, and notes where a file lies that the browser has sent to storage ahead of the form. */
-export const uploadRules = (library: Library): CollectionBeforeOperationHook => async ({ args, operation, req }) => {
+export const uploadRules = (library: Library): CollectionBeforeOperationHook => async ({ args, collection, operation, req }) => {
+  if (operation === 'update' || operation === 'delete') await afterOthers(args, collection.slug as Shelf, req)
   if (req.file && ['create', 'update', 'updateByID'].includes(operation)) {
     const sent = (req.file as { clientUploadContext?: { prefix?: string; _objectKey?: string } }).clientUploadContext
     const kind = kindOf(library, req.file.mimetype)
@@ -96,6 +111,9 @@ export const uploadRules = (library: Library): CollectionBeforeOperationHook => 
 const freshIn = (req: PayloadRequest) => req.context[FRESH] as Fresh | undefined
 /** What Payload says when the form comes without its file, or storage does not give out what a browser has sent there, means nothing to anybody here. */
 export const sayPlainly = (library: Library): CollectionAfterErrorHook => ({ error, req }) => {
+  // A film or a paper is given its name before it travels, which can take minutes. The other of that name arrived first.
+  if ((error as { data?: { errors?: { path?: string }[] } }).data?.errors?.some((e) => e.path === 'filename'))
+    return { response: { errors: [{ message: 'Nothing was saved, because another file of this name was saved a moment ago. Please save again. This one then gets a name of its own.' }] }, status: 400 }
   if (!/client upload reference|response from the upload handler/i.test(error.message)) return
   const kinds = library === 'papers' ? 'Papers can be PDF, JPEG or PNG files.' : 'Photographs can be JPEG, PNG, WebP, AVIF or TIFF files, and film MP4, MOV or WebM.'
   const why = req.user ? `the file did not arrive. ${kinds} If yours is one of these, please try again in a few minutes.` : 'you are no longer signed in. Please sign in, then upload the file again.'

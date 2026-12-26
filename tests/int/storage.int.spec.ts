@@ -31,8 +31,8 @@ async function permission(collection: keyof typeof route, name: string, type: st
   const given = await post(route[collection], { type: 'blob.generate-client-token', payload: { pathname, clientPayload: JSON.stringify({ collectionSlug: collection, mimeType: type, signedReceipt: clientUploadContext.signedReceipt }), multipart: false } }, who)
   return { status: given.status, token: given.ok ? ((await given.json()) as { clientToken: string }).clientToken : '', pathname, filename, clientUploadContext }
 }
-async function upload(collection: keyof typeof route, name: string, type: string, data: Buffer, fields: object, who: Record<string, string>, onto?: number) {
-  const p = await permission(collection, name, type, who)
+async function upload(collection: keyof typeof route, name: string, type: string, data: Buffer, fields: object, who: Record<string, string>, onto?: number, given?: Awaited<ReturnType<typeof permission>>) {
+  const p = given ?? (await permission(collection, name, type, who))
   await put(p.pathname!, new Blob([new Uint8Array(data)], { type }), { access: 'public', token: p.token!, contentType: type })
   const form = new FormData()
   form.append('file', JSON.stringify({ clientUploadContext: { signedReceipt: p.clientUploadContext!.signedReceipt }, collectionSlug: collection, filename: p.filename, mimeType: type, size: data.length }))
@@ -570,5 +570,70 @@ describe('the permission a browser gets', () => {
   it('is given to staff only, and only for the kinds of file the site uses', async () => {
     expect((await permission('media', 'a.jpg', 'image/jpeg', {})).status).toBeGreaterThanOrEqual(401)
     expect((await permission('media', 'a.html', 'text/html', editor)).status).toBeGreaterThanOrEqual(400)
+  })
+})
+
+describe('two at the same moment', () => {
+  // On the host a save has a connection of its own. With the single one of the tests above, each would wait for the other anyway.
+  beforeAll(() => { (payload.db as unknown as { pool: { options: { max: number } } }).pool.options.max = 5 })
+  const film = () => readFileSync(new URL('../film.mp4', import.meta.url))
+  const three = <T,>(work: (n: number) => Promise<T>) => Promise.all([0, 1, 2].map(work))
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+  const add = async (name: string) => (await upload('media', name, 'image/jpeg', await photograph(), ready, editor)).body.doc!
+  const jpeg = async (name: string) => { const data = await photograph(); return { data, mimetype: 'image/jpeg', name, size: data.length } }
+  /** What the first has done is not stored yet when the second comes. */
+  const meanwhile = async <T,>(first: (req: never) => Promise<unknown>, second: () => Promise<T>) => {
+    const step = (await payload.db.beginTransaction())!
+    let answer: Promise<T>
+    try { await first({ transactionID: step } as never); answer = second(); await wait(1000) } finally { await payload.db.commitTransaction(step) }
+    return answer
+  }
+
+  it('photographs get a name each', async () => {
+    const all = await three(async () => upload('media', 'image.jpg', 'image/jpeg', await photograph(), ready, editor))
+    expect(all.map((r) => r.body.doc?.filename ?? r.body.errors).sort()).toEqual(['image-1.webp', 'image-2.webp', 'image.webp'])
+    // “image” finds its name taken, and would take the one that “image-3” brings.
+    const last = await meanwhile(async (req) => payload.create({ collection: 'media', data: ready as never, file: await jpeg('image-3.jpg'), req }), () => add('image.jpg'))
+    expect(last?.filename).toBe('image-4.webp')
+    await payload.delete({ collection: 'media', where: { filename: { like: 'image' } } })
+    expect(kept()).toEqual([])
+  })
+  it('a film or a paper that finds its name taken when it arrives is told so, and has one of its own the next time', async () => {
+    for (const [library, name, type, data, fields] of [['media', 'bench.mp4', 'video/mp4', film(), { ...ready, alt: 'A film' }], ['documents', 'consent.png', 'image/png', await sharp(await photograph()).png().toBuffer(), { kind: 'Consent' }]] as const) {
+      const ways = [await permission(library, name, type, editor), await permission(library, name, type, editor)]
+      const send = (way?: (typeof ways)[number]) => upload(library, name, type, data, fields, editor, undefined, way)
+      const first = await send(ways[0]), second = await send(ways[1]), again = await send()
+      expect([second.status, second.body.errors?.[0].message]).toEqual([400, 'Nothing was saved, because another file of this name was saved a moment ago. Please save again. This one then gets a name of its own.'])
+      expect([first, again].map((r) => r.body.doc?.filename)).toEqual([name, name.replace('.', '-1.')])
+      expect(kept()).toEqual([`<key>/${name.replace('.', '-1.')}`, `<key>/${name}`])
+      await remove(library, first.body.doc, again.body.doc)
+    }
+  })
+  it('exchange the file of one entry, and nothing of the one that does not stay lies in storage', async () => {
+    const photo = await add('first.jpg')
+    const paper = (await upload('documents', 'first.png', 'image/png', await sharp(await photograph()).png().toBuffer(), { kind: 'Consent' }, editor)).body.doc!
+    const [photos, papers] = await Promise.all([
+      three(async (n) => upload('media', `photo ${n}.jpg`, 'image/jpeg', await photograph(900, 1100, 60 + n * 60), ready, editor, photo.id)),
+      three(async (n) => upload('documents', `paper ${n}.png`, 'image/png', await sharp(await photograph()).png().toBuffer(), {}, editor, paper.id)),
+    ])
+    expect([...photos, ...papers].map((r) => r.status)).toEqual([200, 200, 200, 200, 200, 200])
+    const stays = [await payload.findByID({ collection: 'media', id: photo.id }), await payload.findByID({ collection: 'documents', id: paper.id })]
+    expect(kept()).toEqual(stays.flatMap((d) => [d.filename, ...Object.values((d as { sizes?: Record<string, { filename?: string | null }> }).sizes ?? {}).map((s) => s.filename)]).map((name) => `<key>/${name}`).sort())
+    await remove('media', photo); await remove('documents', paper)
+    expect(kept()).toEqual([])
+  })
+  it('one exchanges a file, and another changes or deletes its entry in the list: it is the new file that stays or goes', async () => {
+    const one = await add('old.jpg'), beside = await add('beside.jpg'), both = `/api/media?where[id][in][0]=${one.id}&where[id][in][1]=${beside.id}`
+    const change = async (path: string, who: Record<string, string>) => (await call(path, { method: 'PATCH', headers: { 'content-type': 'application/json', ...who }, body: '{"caption":"In the hall"}' })).status
+    const exchange = (name: string) => async (req: never) => {
+      await payload.update({ collection: 'media', id: one.id, data: {}, file: await jpeg(name), req })
+      // A stranger is refused at once. Otherwise anybody could fill the site with calls that wait.
+      expect(await Promise.race([change(`/api/media/${one.id}`, {}), wait(20_000)])).toBe(403)
+    }
+    expect(await meanwhile(exchange('new.jpg'), () => change(both, editor))).toBe(200)
+    expect(await payload.findByID({ collection: 'media', id: one.id })).toMatchObject({ caption: 'In the hall', filename: 'new.webp' })
+    expect(kept()).toEqual(expect.arrayContaining(['<key>/beside.webp', '<key>/new.webp']))
+    expect((await meanwhile(exchange('newer.jpg'), () => call(both, { method: 'DELETE', headers: editor }))).status).toBe(200)
+    expect(kept()).toEqual([])
   })
 })
