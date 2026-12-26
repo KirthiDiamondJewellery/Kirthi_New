@@ -152,9 +152,9 @@ describe('every list', () => {
       : 'name' in f && f.name ? [at + f.name, ...('fields' in f ? ways(f.fields, `${at}${f.name}.`) : [])] : 'fields' in f ? ways(f.fields, at) : [])
     let named = 0
     for (const { slug, fields } of [...lists(), ...settings()]) {
-      const { holds = {}, beside = {}, person = [], kept = [], shows = [], skip = [] } = LOOKED_IN[slug], there = ways(fields)
+      const { holds = {}, beside = {}, person = [], kept = [], skip = [] } = LOOKED_IN[slug], there = ways(fields)
       // Where the files of a list lie is known only once there is a store for them.
-      const boxes = [...Object.keys(holds), ...Object.keys(beside), ...person, ...(kept === true ? [] : kept), ...shows, ...skip.filter((b) => !['prefix', '_objectKey'].includes(b))]
+      const boxes = [...Object.keys(holds), ...Object.keys(beside), ...person, ...(kept === true ? [] : kept), ...skip.filter((b) => !['prefix', '_objectKey'].includes(b))]
       expect(boxes.filter((b) => !there.includes(b)), slug).toEqual([]); named += boxes.length
     }
     expect(named).toBeGreaterThan(50)
@@ -216,29 +216,35 @@ describe('where visitors can see it', () => {
     vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://house.test')
     const { id } = await story({ title: 'By the water', brideName: 'Revathi Storyname', consent: { confirmed: true, document: paper.id, notes: 'Agreed by Bhavani Noteperson.' }, layout: [{ blockType: 'richText', hidden: true, body: text('With Chandrika Hiddenperson.') }, { blockType: 'pullQuote', quote: 'Said by Damayanti Quoteperson.' }] })
     const bride = await only('bridal-stories', 'Revathi Storyname')
-    expect(bride).toMatchObject({ id, title: 'By the water', href: `/admin/collections/bridal-stories/${id}`, open: ['/brides/by-the-water'], places: [{ name: 'The bride’s name or initials, as she permits', text: 'Revathi Storyname', seen: true }] })
+    expect(bride).toMatchObject({ id, title: 'By the water', href: `/admin/collections/bridal-stories/${id}`, seen: true, open: ['/brides/by-the-water'], places: [{ name: 'The bride’s name or initials, as she permits', text: 'Revathi Storyname', seen: true }] })
     // No name stands in the title of the signed paper, so it is not found by itself. The answer names it beside the story.
     const kept = ' With it we keep the signed consent paper and our notes about the consent, which no page shows.'
     expect(bride.says).toBe(`The bridal story “By the water”. Everybody can see it at https://house.test/brides/by-the-water.${kept}`)
-    for (const [typed, place] of [['Bhavani Noteperson', 'Consent to publish, Notes'], ['Chandrika Hiddenperson', 'Content, section 1 (Text), Body']]) {
-      const e = await only('bridal-stories', typed)
-      expect(e).toMatchObject({ open: [], places: [{ name: place, seen: false }] })
-      expect(e.notes).toEqual(['Visitors can see this entry, but not the part of it where this stands.'])
-      expect(e.says).toBe(`The bridal story “By the water”.${kept}`)
-    }
+    // A bride may allow her initials alone. Her name then stands only in what staff see, and the story is hers all the same: she hears where it is.
+    for (const [typed, place] of [['Bhavani Noteperson', 'Consent to publish, Notes'], ['Chandrika Hiddenperson', 'Content, section 1 (Text), Body']])
+      expect(await only('bridal-stories', typed)).toMatchObject({ seen: false, open: ['/brides/by-the-water'], places: [{ name: place, seen: false }], notes: [] })
+    expect((await only('bridal-stories', 'Bhavani Noteperson')).says).toBe(bride.says)
+    expect((await only('bridal-stories', 'Chandrika Hiddenperson')).says).toBe('The bridal story “By the water”. Everybody can see it at https://house.test/brides/by-the-water. With it we keep the signed consent paper, our notes about the consent and what stands under “Content, section 1 (Text), Body”, which no page shows.')
     expect((await only('bridal-stories', 'Damayanti Quoteperson')).open).toEqual(['/brides/by-the-water'])
-    await make('case-studies', { title: 'A ring for two', clientQuote: 'Said by Gayathri Clientname.', finished: [{ item: (await picture()).id }], consent: { confirmed: true, document: paper.id }, _status: 'published' })
-    expect((await only('case-studies', 'Gayathri Clientname')).says).toBe('The story of a commission, “A ring for two”, with its pictures. Everybody can see it at https://house.test/bespoke/a-ring-for-two. With it we keep the signed consent paper, which no page shows.')
+    await make('case-studies', { title: 'A ring for two', clientQuote: 'Said by Gayathri Clientname.', finished: [{ item: (await picture()).id }], consent: { confirmed: true, document: paper.id, notes: 'Signed by Kousalya Consentname.' }, _status: 'published' })
+    for (const typed of ['Gayathri Clientname', 'Kousalya Consentname']) expect((await only('case-studies', typed)).says, typed).toBe('The story of a commission, “A ring for two”, with its pictures. Everybody can see it at https://house.test/bespoke/a-ring-for-two. With it we keep the signed consent paper and our notes about the consent, which no page shows.')
     // A section can have a name by which staff find it again. No page shows that name.
-    await page({ layout: [{ blockType: 'pullQuote', blockName: 'By Ezhil Sectionname', quote: 'Kind.' }] })
-    expect(await only('pages', 'Ezhil Sectionname')).toMatchObject({ open: [], places: [{ seen: false }] })
+    const { slug } = await page({ title: 'About us', layout: [{ blockType: 'pullQuote', blockName: 'By Ezhil Sectionname', quote: 'Kind.' }] })
+    expect(await only('pages', 'Ezhil Sectionname')).toMatchObject({ seen: false, open: [`/${slug}`], places: [{ seen: false }], says: 'A note with the page “About us”, under “Content, section 1 (Pull quote), Block Name”. Only our staff can see it.' })
   })
   it('not a draft, nor a change that is not published yet', async () => {
     const draft = await story({ brideName: 'Eesha Draftname', _status: 'draft' })
-    expect(await only('bridal-stories', 'Eesha Draftname')).toMatchObject({ id: draft.id, open: [], notes: ['It is a draft. Only staff can see it.'] })
+    expect(await only('bridal-stories', 'Eesha Draftname')).toMatchObject({ id: draft.id, open: [], notes: ['It is a draft. Only staff can see it.'], says: `The bridal story “${draft.title}”, with the signed consent paper. Only our staff can see it.` })
     const live = await story({ brideName: 'Initials only' })
     await change('bridal-stories', live.id, { brideName: 'Fatima Changename', _status: 'draft' }, { draft: true })
-    expect(await only('bridal-stories', 'Fatima Changename')).toMatchObject({ id: live.id, open: [], notes: ['It stands in a change that is not published yet. Only staff can see it.'] })
+    expect(await only('bridal-stories', 'Fatima Changename')).toMatchObject({ id: live.id, seen: false, open: [`/brides/${live.slug}`], notes: ['It stands in a change that is not published yet.'], says: expect.stringMatching(/ Everybody can see it at .* With it we keep the signed consent paper and a change that is not published yet, which no page shows\.$/) })
+  })
+  it('not a section that is hidden in such a change, nor one of a kind that the site no longer has', async () => {
+    const live = await story({})
+    await change('bridal-stories', live.id, { layout: [{ blockType: 'richText', hidden: true, body: text('With Fareeda Hiddenchange.') }], _status: 'draft' }, { draft: true })
+    expect((await only('bridal-stories', 'Fareeda Hiddenchange')).says).toMatch(/\. With it we keep the signed consent paper and a change that is not published yet, which no page shows\.$/)
+    const old = (await payload.db.create({ collection: 'pages', data: { title: 'From before', slug: 'from-before', _status: 'published', layout: [{ blockType: 'noLongerHere', text: 'With Meenakshi Goneblock.' }] } })) as unknown as Doc
+    expect(await only('pages', 'Meenakshi Goneblock')).toMatchObject({ id: old.id, seen: false, open: ['/from-before'], places: [], notes: ['It stands in a part of it that cannot be shown here.'], says: 'A note with the page “From before”. Only our staff can see it.' })
   })
   it('not what lies in the trash, nor an earlier version', async () => {
     const gone = await story({ brideName: 'Gayathri Trashname' })
@@ -246,11 +252,12 @@ describe('where visitors can see it', () => {
     const trashed = await only('bridal-stories', 'Gayathri Trashname')
     expect(trashed).toMatchObject({ open: [], href: `/admin/collections/bridal-stories/trash/${gone.id}` })
     expect(trashed.notes).toEqual(['In the trash since 20 December 2026. Only staff can see it.'])
+    expect(trashed.says).toBe(`The bridal story “${gone.title}”, with the signed consent paper. Only our staff can see it.`)
     const renamed = await story({ brideName: 'Hemalatha Oldname' })
     await change('bridal-stories', renamed.id, { brideName: 'H.' })
     const old = await only('bridal-stories', 'Hemalatha Oldname')
-    expect(old.open).toEqual([]); expect(old.href).toMatch(new RegExp(`^/admin/collections/bridal-stories/${renamed.id}/versions/\\d+$`))
-    expect(old.notes[0]).toMatch(/^Only in an earlier version, of \d+ \w+ \d{4} at .+\. Only staff can see it\.$/)
+    expect(old).toMatchObject({ seen: false, open: [`/brides/${renamed.slug}`], says: expect.stringMatching(/ Everybody can see it at .* With it we keep the signed consent paper and an earlier version of it, which no page shows\.$/) }); expect(old.href).toMatch(new RegExp(`^/admin/collections/bridal-stories/${renamed.id}/versions/\\d+$`))
+    expect(old.notes[0]).toMatch(/^Only in an earlier version, of \d+ \w+ \d{4} at \d+:\d+ [ap]m\.$/)
     // The same name in the entry as it is now, and in versions before it: both are said.
     await change('bridal-stories', renamed.id, { brideName: 'Hemalatha Oldname', timeTaken: '4 weeks' })
     expect((await only('bridal-stories', 'Hemalatha Oldname'))).toMatchObject({ open: [expect.stringMatching(/^\/brides\//)], notes: ['It stands in 1 earlier version too.'], says: expect.stringMatching(/ With it we keep the signed consent paper and an earlier version of it, which no page shows\.$/) })
@@ -258,11 +265,44 @@ describe('where visitors can see it', () => {
     await change('bridal-stories', renamed.id, { brideName: 'H.' })
     const both = await only('bridal-stories', 'Hemalatha Oldname')
     expect(both.notes).toEqual([expect.stringMatching(/^Only in an earlier version, of /), 'It stands in 1 earlier version too.'])
-    expect(both.says).toBe(`2 earlier versions of the bridal story “${renamed.title}”. With it we keep the signed consent paper, which no page shows.`)
+    expect(both.says).toMatch(/^The bridal story “.*”\. Everybody can see it at .* With it we keep the signed consent paper and 2 earlier versions of it, which no page shows\.$/)
+    // A box that is gone from the entry is not told as if it were still there: the earlier version is what is left of it.
+    const hid = await story({ layout: [{ blockType: 'richText', hidden: true, body: text('With Iravati Hiddenonce.') }] })
+    // What belongs to the story is told as it is now.
+    await change('bridal-stories', hid.id, { layout: [], consent: { confirmed: true, document: paper.id, notes: 'Signed.' } })
+    expect((await only('bridal-stories', 'Iravati Hiddenonce')).says).toMatch(/\. With it we keep the signed consent paper, our notes about the consent and an earlier version of it, which no page shows\.$/)
+    // As long as the story is not on the site, its earlier versions are not either.
+    await change('bridal-stories', renamed.id, { _status: 'draft' })
+    expect((await only('bridal-stories', 'Hemalatha Oldname'))).toMatchObject({ open: [], notes: [expect.stringMatching(/^Only in an earlier version, .* Only staff can see it\.$/), expect.anything()], says: `The bridal story “${renamed.title}”, with the signed consent paper and 2 earlier versions of it. Only our staff can see it.` })
+  })
+  it('of an entry that only mentions somebody the answer names what does', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://house.test')
+    const author = await make('authors', { name: 'Nobody else', credentials: 'Gemmologist' }), article = await make('journal', { title: 'On light', slug: 'on-light', author: author.id, summary: 'About light.', directAnswer: 'Light is returned by the facets of a stone.', tags: ['By Fousiya Tagname'], _status: 'published' }), at = { seen: false, open: ['/journal/on-light'] }
+    expect(await only('journal', 'Fousiya Tagname')).toMatchObject({ ...at, places: [{ name: 'Tags', seen: false }], says: 'A note with the article “On light”, under “Tags”. Only our staff can see it.' })
+    await change('journal', article.id, { subtitle: 'Told by Gowri Changename', _status: 'draft' }, { draft: true })
+    expect(await only('journal', 'Gowri Changename')).toMatchObject({ ...at, says: 'A change to the article “On light” that is not published yet. Only our staff can see it.' })
+    await change('journal', article.id, { subtitle: 'Told by Gowri Changename', _status: 'published' })
+    expect(await only('journal', 'Gowri Changename')).toMatchObject({ seen: true, open: at.open, says: expect.stringMatching(/^The article “On light”\. Everybody can see it at https:\/\/house\.test\/journal\/on-light\./) })
+    await change('journal', article.id, { subtitle: 'Told by nobody', tags: ['By Fousiya Tagname', 'Told by Gowri Changename'], _status: 'published' })
+    const noted = await only('journal', 'Gowri Changename')
+    expect(noted.says).toMatch(/^A note with the article “On light”, under “Tags”, and (an|\d+) earlier versions? of it\. Only our staff can see them\.$/)
+    await change('journal', article.id, { tags: [], _status: 'published' })
+    expect(await only('journal', 'Gowri Changename')).toMatchObject({ ...at, says: expect.stringMatching(/^\d+ earlier versions of the article “On light”\. Only our staff can see them\.$/) })
+    expect((await only('journal', 'Fousiya Tagname')).says).toMatch(/^\d+ earlier versions of the article “On light”\. Only our staff can see them\.$/)
+  })
+  it('one earlier version is one, and an entry that is not on the site has no address', async () => {
+    const quiet = await page({ title: 'Quiet hours', introduction: 'Kept by Jameela Onceonly.' })
+    await change('pages', quiet.id, { introduction: 'Kept by nobody.' })
+    const once = 'An earlier version of the page “Quiet hours”. Only our staff can see it.'
+    expect((await only('pages', 'Jameela Onceonly')).says).toBe(once)
+    await change('pages', quiet.id, { _status: 'draft' })
+    expect(await only('pages', 'Jameela Onceonly')).toMatchObject({ open: [], says: once })
+    await page({ title: 'Loud hours', introduction: 'Kept by Kadeeja Draftonly.', _status: 'draft' })
+    expect(await only('pages', 'Kadeeja Draftonly')).toMatchObject({ open: [], says: 'The page “Loud hours”. Only our staff can see it.' })
   })
   it('a testimonial where a page shows it, and only once the person has agreed', async () => {
     const t = await make('testimonials', { source: 'Indira Quotename', text: 'Kind.', consentConfirmed: true })
-    expect(await only('testimonials', 'Indira Quotename')).toMatchObject({ open: [], notes: ['No page shows it. Only staff can see it.'] })
+    expect(await only('testimonials', 'Indira Quotename')).toMatchObject({ open: [], notes: ['No page shows it. Only staff can see it.'], says: 'What “Indira Quotename” has said about our house. Only our staff can see it.' })
     const shown = await page({ layout: [{ blockType: 'testimonial', testimonial: t.id }] })
     await page({ layout: [{ blockType: 'testimonial', testimonial: t.id, hidden: true }] })
     await page({ layout: [{ blockType: 'testimonial', testimonial: t.id }], _status: 'draft' })
@@ -290,11 +330,11 @@ describe('where visitors can see it', () => {
     expect((await only('media', 'Xenia Withinname')).open).toEqual([`/${pictured.slug}`])
     await make('faqs', { question: 'Who is Malathi Answername?', answer: 'Somebody made up for a test.', category: 'About Nalini Categoryname', _status: 'published' })
     expect((await only('faqs', 'Malathi Answername')).open).toEqual(['/llms.txt'])
-    expect((await only('faqs', 'Nalini Categoryname')).open).toEqual([])
+    expect(await only('faqs', 'Nalini Categoryname')).toMatchObject({ seen: false, open: ['/llms.txt'], says: 'A note with the answer to the question “Who is Malathi Answername?”, under “Category”. Only our staff can see it.' })
   })
   it('a photograph where it is shown, and its file while whoever has the address can open it', async () => {
     const m = await picture({ peopleShown: 'Omana Photoname', source: 'Padmini Sourcename' }, 'by-the-river.png')
-    expect(await only('media', 'Omana Photoname')).toMatchObject({ open: [], notes: ['No page shows it, but whoever has the address of its file can open it.'] })
+    expect(await only('media', 'Omana Photoname')).toMatchObject({ open: [], notes: ['No page shows it, but whoever has the address of its file can open it.'], says: 'The photograph or film “by-the-river.webp”, with a note of who can be seen in it. No page shows it.' })
     const { slug } = await story({ brideName: 'Rohini Herself', hero: m.id })
     // The note is for staff, but whoever it names is in the picture, and that is what everybody sees.
     vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://house.test')
@@ -303,8 +343,8 @@ describe('where visitors can see it', () => {
     expect((await only('bridal-stories', 'Rohini Herself')).says).toBe(`The bridal story “A wedding ${n}”, with its pictures. Everybody can see it at https://house.test/brides/${slug}. With it we keep the signed consent paper, which no page shows.`)
     await change('media', m.id, { consentPaper: paper.id, location: 'Fort Kochi' })
     expect((await only('media', 'Omana Photoname')).says).toMatch(/ With it we keep a note of who can be seen in it, a note of where it was taken and the signed consent paper, which no page shows\.$/)
-    // The name of the photographer stands in a box that no page shows.
-    expect(await only('media', 'Padmini Sourcename')).toMatchObject({ open: [], places: [{ seen: false }] })
+    // The name of the photographer stands in a box that no page shows. What everybody sees is their picture.
+    expect(await only('media', 'Padmini Sourcename')).toMatchObject({ seen: false, open: [`/brides/${slug}`], places: [{ seen: false }], says: expect.stringMatching(/ Everybody can see it at .* and what stands under “Photographer or source”, which no page shows\.$/) })
     // A portrait stands where the person does.
     const face = await picture({ peopleShown: 'Rukmini Facename' }), person = await make('people', { name: 'R.', role: 'Setter', portrait: face.id })
     const where = await page({ layout: [{ blockType: 'people', mode: 'manual', people: [person.id] }] })
@@ -330,7 +370,7 @@ describe('where visitors can see it', () => {
     const moving = await make('media', { ...details, title: 'With Zarina Filmname', poster: still.id }, { file: { data: film, mimetype: 'video/mp4', name: 'a-film.mp4', size: film.length } })
     const { slug } = await page({ layout: [{ blockType: 'gallery', items: [{ item: still.id }, { item: moving.id }] }, { blockType: 'embed', url: 'https://films.test/1', title: 'Varsha Framename at the bench' }] })
     expect(await only('media', 'Zarina Filmname')).toMatchObject({ open: [`/${slug}`], places: [{ name: 'Title', seen: true }] })
-    expect(await only('media', 'Yamuna Titlename')).toMatchObject({ open: [], places: [{ name: 'Title', seen: false }] })
+    expect(await only('media', 'Yamuna Titlename')).toMatchObject({ seen: false, open: [`/${slug}`], places: [{ name: 'Title', seen: false }] })
     await change('media', moving.id, { captions: 'WEBVTT\n\n00:00.100 --> 00:00.900\nQuincy Captionname closes the clasp.\n' })
     expect(await only('media', 'Quincy Captionname')).toMatchObject({ open: [`/${slug}`], places: [{ name: 'Captions (film only)', seen: true }] })
     // Nothing of another website is shown yet, but the title is in the page, for whoever has it read out.
@@ -344,14 +384,19 @@ describe('where visitors can see it', () => {
   })
   it('a notice, as long as the site shows none, and an address that holds a name, which is said once', async () => {
     await payload.updateGlobal({ slug: 'announcements', data: { items: [{ text: 'Closed for the wedding of Wahida Noticename.' }] } as never })
-    expect(await only('announcements', 'Wahida Noticename')).toMatchObject({ open: [], places: [{ seen: false }] })
+    // Neither the notices nor the settings are a page. What visitors do not see there is told as it is, and not with an address.
+    expect(await only('announcements', 'Wahida Noticename')).toMatchObject({ open: [], notes: [], places: [{ seen: false }] })
     await story({ title: 'Uma Slugname' })
     expect((await only('bridal-stories', 'Uma Slugname')).places.map((p) => p.name)).toEqual(['Title', 'Address'])
   })
   it('an old address that was a name', async () => {
     const { id } = await story({ title: 'Tulasi Addressname' })
     await change('bridal-stories', id, { title: 'In spring', slug: 'in-spring' })
-    expect(await only('redirects', 'Tulasi Addressname')).toMatchObject({ open: ['/brides/tulasi-addressname'] })
+    expect(await only('redirects', 'Tulasi Addressname')).toMatchObject({ seen: true, open: ['/brides/tulasi-addressname'] })
+    // The entry on the page is the version in which she stands. The answer calls the story what it is called now.
+    expect(await only('bridal-stories', 'Tulasi Addressname')).toMatchObject({ title: 'Tulasi Addressname', open: ['/brides/in-spring'], says: expect.stringMatching(/^The bridal story “In spring”\. Everybody can see it at \S*\/brides\/in-spring\. /) })
+    await make('redirects', { from: '/old-page', gone: true, note: 'Asked for by Lalitha Notename.' })
+    expect(await only('redirects', 'Lalitha Notename')).toMatchObject({ open: [], notes: [], says: 'A note with an old address of our website, under “Note”. Only our staff can see it.' })
   })
   it('an entry is called what its list calls it, never by its number alone', async () => {
     const put = (collection: 'redirects' | 'problems' | 'leftovers' | 'users', data: object) => payload.db.create({ collection, data: data as never })
@@ -363,10 +408,12 @@ describe('where visitors can see it', () => {
       ['users', ['unniarcha.headingname@test.invalid']], ['redirects', ['/brides/unniarcha-headingname']], ['problems', ['/brides/[slug]']], ['leftovers', ['media/unniarcha-headingname.webp']],
     ])
   })
-  it('who answers complaints stands in the mails of the site, on no page', async () => {
+  it('who answers complaints stands in the mails of the site, on no page, and who is warned stands nowhere', async () => {
     await payload.updateGlobal({ slug: 'site-settings', data: { name: 'The house', complaints: { name: 'Usha Complaintname', contact: '0484 0000000' } } as never })
-    expect(await only('site-settings', 'Usha Complaintname')).toMatchObject({ open: [], places: [{ name: 'Who answers complaints, Name', seen: false }] })
+    expect(await only('site-settings', 'Usha Complaintname')).toMatchObject({ open: [], notes: [], places: [{ name: 'Who answers complaints, Name', seen: false }], says: 'A note with the list of settings of our website, under “Who answers complaints, Name”. Only our staff can see it.' })
     expect((await look('Usha Complaintname')).contact).toBe('Usha Complaintname, 0484 0000000')
+    await payload.updateGlobal({ slug: 'gold-rate', data: { warnTo: 'viji.warnname@mail.test' } as never })
+    expect(await only('gold-rate', 'viji.warnname@mail.test')).toMatchObject({ open: [], notes: [], places: [{ name: 'Send warnings to', seen: false }], says: 'A note in the settings of the gold rate.' })
   })
 })
 

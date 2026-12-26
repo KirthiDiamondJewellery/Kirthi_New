@@ -24,13 +24,15 @@ const useTitle = (title: string) => useLayoutEffect(() => {
   return () => later.disconnect()
 }, [title])
 
-function One({ e, it, theirs, tick }: { e: Entry; it: string; theirs: boolean; tick: () => void }) {
+/** One entry that was found. Visitors can see an entry without seeing the person in it: a bride may allow her initials alone. */
+export function One({ e, list, theirs, tick }: { e: Entry; list: string; theirs: boolean; tick: () => void }) {
+  const where = list === 'media' ? 'Everybody can see the photograph or film at' : e.seen ? 'Everybody can see it at' : 'Without this, everybody can see it at'
   return (
     <li>
       <Out to={e.href}>{e.title}</Out>
       {e.places.map((p, i) => <p key={i}><b>{p.name}:</b> <span lang={langOf(p.text)}>{p.text}</span>{e.open.length && !p.seen ? ' (only staff see this)' : ''}</p>)}
       {e.more ? <p>And in {e.more === 1 ? 'one more box' : `${e.more} more boxes`} of it.</p> : null}
-      {e.open.length ? <p><b>Everybody can see {it} at</b> {e.open.map((at) => <Out key={at} to={at}>{at === '/' ? 'the home page' : at}</Out>)}</p> : null}
+      {e.open.length ? <p><b>{where}</b> {e.open.map((at) => <Out key={at} to={at}>{at === '/' ? 'the home page' : at}</Out>)}</p> : null}
       {(e.open.length || e.notes.length ? e.notes : ['Only staff can see it.']).map((note) => <p key={note}>{note}</p>)}
       <label><input type="checkbox" checked={theirs} onChange={tick} aria-label={`It is this person: ${e.title}`} /> It is this person</label>
     </li>
@@ -38,7 +40,7 @@ function One({ e, it, theirs, tick }: { e: Entry; it: string; theirs: boolean; t
 }
 
 function List({ of: { list, name, href, count, closed, entries: here }, ticked, tick }: { of: Found; ticked: (e: Entry) => boolean; tick: (e: Entry) => void }) {
-  const lines = (some: Entry[]) => <ul>{some.map((e) => <One key={e.id} e={e} it={list === 'media' ? 'the photograph or film' : 'it'} theirs={ticked(e)} tick={() => tick(e)} />)}</ul>, more = count - closed - here.length
+  const lines = (some: Entry[]) => <ul>{some.map((e) => <One key={e.id} e={e} list={list} theirs={ticked(e)} tick={() => tick(e)} />)}</ul>, more = count - closed - here.length
   return (
     <section className="kd-card">
       <h2>{name} <b>{count}</b></h2>

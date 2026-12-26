@@ -18,8 +18,12 @@ import { andList, oneLine } from './text'
 
 /** A box that holds some of what was typed: what it is called, the words, and whether visitors see them now. */
 export type Place = { name: string; text: string; seen: boolean }
-/** What was found, as the page shows it: `sure` when it was found by a number or an address, `open` the addresses where everybody can see it now, and `says` its line in the answer to the person. */
-export type Entry = Told & { id: Id; title: string; href: string; sure: boolean; places: Place[]; more: number; open: string[]; notes: string[] }
+/**
+ * What was found, as the page shows it: `sure` when it was found by a number or an address, `open` the addresses where
+ * everybody can see the entry now, `seen` whether the person stands in what they see there, and `says` its line in the
+ * answer to the person.
+ */
+export type Entry = Told & { id: Id; title: string; href: string; sure: boolean; places: Place[]; more: number; seen: boolean; open: string[]; notes: string[] }
 export type Found = { list: string; name: string; href: string; count: number; closed: number; entries: Entry[] }
 export type Look = { lists: Found[]; contact: string | null }
 
@@ -42,9 +46,9 @@ function passage(text: string, f: Finder, length = 160): string {
   return `${from ? '…' : ''}${all.slice(from, to)}${to < all.length ? '…' : ''}`
 }
 
-/** The boxes of an entry in which some of it stands, the most telling first, what of it they hold together, and whether visitors see the person there. */
-function placesIn(list: string, { fields, admin }: Config, { doc, live = false }: State, f: Finder): { places: Place[]; bits: number; seen: boolean } {
-  const { skip = [], shows = [] } = LOOKED_IN[list], held: { place: Place; bits: number; seen: boolean }[] = []
+/** The boxes of an entry in which some of it stands, the most telling first, and what of it they hold together. `ours` are those that visitors never see and that the answer has no words of its own for. */
+function placesIn(list: string, { fields, admin }: Config, { doc, live = false }: State, f: Finder): { places: Place[]; bits: number; ours: string[] } {
+  const { skip = [], holds, beside } = LOOKED_IN[list], held: { place: Place; bits: number; ours: boolean }[] = []
   eachBox(fields, doc, (box, holder, section, path, notes) => {
     const value = holder[box.name]
     if (!WORDS.includes(box.type) || NOBODYS.includes(box.name) || skip.includes(path.split('.')[0])) return
@@ -52,56 +56,75 @@ function placesIn(list: string, { fields, admin }: Config, { doc, live = false }
     if (box.name === 'publishedSlug' && value === holder.slug) return
     const texts = typeof value === 'string' && !section ? [value] : wordsIn(value), bits = texts.map(f.bits)
     if (!bits.some(Boolean)) return
-    const seen = live && visitorsSee(list, box.name, holder, section, path, notes)
-    held.push({ bits: bits.reduce((a, b) => a | b), seen: seen || shows.includes(path), place: { name: placeOf(fields, doc, path), text: passage(texts[bits.indexOf(Math.max(...bits))], f), seen } })
+    const open = visitorsSee(list, box.name, holder, section, path, notes)
+    held.push({ bits: bits.reduce((a, b) => a | b), ours: !open && !(path in { ...holds, ...beside }), place: { name: placeOf(fields, doc, path), text: passage(texts[bits.indexOf(Math.max(...bits))], f), seen: live && open } })
   }, undefined, '', typeof admin?.description === 'string' ? admin.description : '')
-  return { places: held.sort((a, b) => b.bits - a.bits).map((h) => h.place), bits: held.reduce((all, h) => all | h.bits, 0), seen: held.some((h) => h.seen) }
+  return { places: held.sort((a, b) => b.bits - a.bits).map((h) => h.place), bits: held.reduce((all, h) => all | h.bits, 0), ours: held.flatMap((h) => (h.ours ? h.place.name : [])) }
 }
 
-/** Where everybody can see an entry that is on the site, or what is to be said instead. */
-async function reach(list: string, doc: Row, shown: Shown): Promise<{ open: string[]; note?: string }> {
+/** Where everybody can see an entry that is on the site, or what is to be said instead. A setting and an old address are no page: they are seen there only when what was found is. */
+async function reach(list: string, doc: Row, seen: boolean, shown: Shown): Promise<{ open: string[]; note?: string }> {
   const { at, kept } = LOOKED_IN[list], own = pathOf(list, doc)
   if (list === 'documents') return { open: [], note: 'No page leads to it. As long as the store for papers is an open one, whoever has the exact address of the file can open it.' }
   if (kept === true) return { open: [] }
-  if (list === 'redirects') return { open: [String(doc.from)] }
-  if (!PAGELESS.includes(list)) return { open: [own ?? at ?? '/'] }
+  if (list === 'redirects') return { open: seen ? [String(doc.from)] : [] }
+  if (!PAGELESS.includes(list)) return { open: own ? [own] : seen ? [at ?? '/'] : [] }
   if (list === 'media' && !mayBeShown(doc)) return { open: [], note: `${doc.withheld ? 'It was taken off the site.' : 'It may not be shown at present.'} ${STAFF}` }
   if (list === 'testimonials' && !maySpeak(doc)) return { open: [], note: `It may not be shown yet. ${STAFF}` }
   const open = [...(at ? [at] : []), ...(await shown(list, doc.id as Id))]
   return open.length ? { open } : { open, note: list === 'media' ? 'No page shows it, but whoever has the address of its file can open it.' : `No page shows it. ${STAFF}` }
 }
 
-/** The line for the answer to the person: what it is, what of theirs it holds, where it can be seen, what belongs to it and when it goes. `older` is in how many earlier versions they stand too. */
-function line(list: string, { doc, old }: State, title: string, open: string[], older: number, goes: boolean): string {
-  const { as, holds, beside } = LOOKED_IN[list], filled = (v: unknown) => (Array.isArray(v) ? v.length > 0 : v !== null && v !== undefined && v !== '')
+/** What is held of somebody in one entry. `first` is the entry as it is on the site, and else as it was saved last, `older` in how many earlier versions they stand besides, and `ours` what only staff see of it. */
+type Held = { state: State; first: State; title: string; seen: boolean; ours: string[]; open: string[]; older: number; goes: boolean }
+
+/**
+ * The line for the answer to the person. An entry that is theirs is told with where everybody can see it and with all
+ * that belongs to it, wherever in it they stand. Of one that only mentions them it is told what does.
+ */
+function line(list: string, { state, first, title, seen, ours, open, older, goes }: Held): string {
+  const { as, holds, beside, theirs, kept } = LOOKED_IN[list], { doc } = theirs ? first : state, filled = (v: unknown) => (Array.isArray(v) ? v.length > 0 : v !== null && v !== undefined && v !== '')
   const within = (path: string) => path.split('.').reduce<unknown>((v, box) => (v as Row | null | undefined)?.[box], doc)
-  const named = (boxes: Record<string, string> = {}) => [...new Set(Object.entries(boxes).filter(([path]) => filled(within(path))).map(([, said]) => said))], of = named(holds)
-  const versions = (n: number) => (n === 1 ? 'an earlier version' : `${n} earlier versions`), more = [...named(beside), ...(older && !old ? [`${versions(older)} of it`] : [])]
+  const named = (boxes: Record<string, string> = {}) => [...new Set(Object.entries(boxes).filter(([path]) => filled(within(path))).map(([, said]) => said))]
   const what = as.replace('{title}', () => title).replace('{day}', () => dayInWords(String(doc.createdAt)))
-  const said = `${old ? `${versions(older + 1)} of ` : ''}${what}${of.length ? `, with ${andList(of)}` : ''}.`
-  return `${said[0].toUpperCase()}${said.slice(1)}${open.length ? ` Everybody can see it at ${andList(open.map((path) => siteOrigin() + path))}.` : ''}${more.length ? ` With it we keep ${andList(more)}, which no page shows.` : ''}${goes ? ` We delete it on ${dayInWords(String(doc.goesOn))}.` : ''}`
+  const times = older + Number(Boolean(state.old)), earlier = times === 1 ? 'an earlier version' : `${times} earlier versions`, waits = first.live && !state.live && !state.old
+  const under = ours.length && kept !== true && !state.old && !waits ? `under ${andList(ours.map((name) => `“${name}”`))}` : ''
+  const said = (words: string, ...more: string[]) => `${words[0].toUpperCase()}${words.slice(1)}${more.length ? `, with ${andList(more)}` : ''}.`
+  if (kept !== true && !theirs && !seen && (first.live || state.old)) {
+    const it = state.old ? `${earlier} of ${what}` : waits ? `a change to ${what} that is not published yet` : `a note with ${what}${under && `, ${under}`}`, also = times > 0 && !state.old
+    return `${said(also ? `${it}, and ${earlier} of it` : it)} Only our staff can see ${also || times > 1 ? 'them' : 'it'}.`
+  }
+  const of = named(holds), more = [...named(beside), ...(under ? [`what stands ${under}`] : []), ...(waits ? ['a change that is not published yet'] : []), ...(times ? [`${earlier} of it`] : [])]
+  const told = open.length
+    ? `${said(what, ...of)} Everybody can see it at ${andList(open.map((path) => siteOrigin() + path))}.${more.length ? ` With it we keep ${andList(more)}, which no page shows.` : ''}`
+    : `${said(what, ...of, ...more)}${kept === true ? '' : list === 'media' ? ' No page shows it.' : ' Only our staff can see it.'}`
+  return `${told}${goes ? ` We delete it on ${dayInWords(String(doc.goesOn))}.` : ''}`
+}
+
+/** What an entry is called: by its title, and where it has none that headingOf knows, such as an old address, by what its list takes for one. */
+function called(list: string, config: Config, doc: Row): string {
+  if ('label' in config && typeof config.label === 'string') return config.label
+  const { useAsTitle = 'id' } = config.admin as { useAsTitle?: string }
+  return String((doc.filename ? doc.title || doc.filename : list === 'enquiries' ? doc.rightName || doc.name : null) || headingOf(doc, String(doc[useAsTitle] || doc.id)))
 }
 
 /** One entry, told by the first of its states that holds what was typed. */
 async function told(list: string, config: Config, id: Id, states: State[], hit: Hit, f: Finder, most: number, shown: Shown): Promise<Entry> {
-  const read = states.map((state) => ({ state, ...placesIn(list, config, state, f) })), holds = read.find((r) => f.enough(r.bits))
-  const { state, places, seen } = holds ?? { state: { ...states[0], live: false, note: `It stands in a part of it that cannot be shown here. ${STAFF}` }, places: [], seen: false }
-  const { doc } = state, { open, note } = state.live ? await reach(list, doc, shown) : { open: [] as string[], note: undefined }
+  const read = states.map((state) => ({ state, ...placesIn(list, config, state, f) })), [first] = states
+  const { state, places, ours } = read.find((r) => f.enough(r.bits)) ?? { state: { ...first, note: 'It stands in a part of it that cannot be shown here.' }, places: [], ours: [] }
+  const { doc } = state, seen = places.some((p) => p.seen), { open, note } = first.live ? await reach(list, first.doc, seen, shown) : { open: [] as string[], note: undefined }
   const goes = Boolean(doc.doNotUse && doc.goesOn)
   // The last version is the entry itself, and beneath a change that waits there is one for what is on the site.
-  const same = Number(hit.last) + Number(Boolean(state.old || (state.live && f.enough(hit.now) && !hit.last))), older = states[0].doc.deletedAt ? 0 : Math.max(0, hit.times - same)
-  // Where an entry has nothing that headingOf knows, such as an old address, it is called what its list calls it.
-  const { useAsTitle = 'id' } = config.admin as { useAsTitle?: string }
-  const title = String((doc.filename ? doc.title || doc.filename : list === 'enquiries' ? doc.rightName || doc.name : null) || ('label' in config && typeof config.label === 'string' ? config.label : headingOf(doc, String(doc[useAsTitle] || doc.id))))
+  const same = Number(hit.last) + Number(Boolean(state.old || (state.live && f.enough(hit.now) && !hit.last))), older = first.doc.deletedAt ? 0 : Math.max(0, hit.times - same)
   return {
-    id, title, href: state.href, sure: f.sure(hit.now | hit.then), places: places.slice(0, most), more: Math.max(0, places.length - most), open: seen ? open : [], goes,
+    id, title: called(list, config, doc), href: state.href, sure: f.sure(hit.now | hit.then), places: places.slice(0, most), more: Math.max(0, places.length - most), seen, open, goes,
     notes: [
-      state.note,
+      state.note && (open.length ? state.note : `${state.note} ${STAFF}`),
       doc.doNotUse ? (goes ? `It is not used any more, and is deleted for good on ${dayInWords(String(doc.goesOn))}.` : 'It is not used any more. No day is set on which it is deleted.') : null,
-      open.length && !seen ? 'Visitors can see this entry, but not the part of it where this stands.' : note,
+      note,
       older ? `It stands in ${older === 1 ? '1 earlier version' : `${older} earlier versions`} too.` : null,
     ].filter((n) => typeof n === 'string'),
-    says: line(list, state, title, seen ? open : [], older, goes), name: LOOKED_IN[list].person?.map((box) => doc[box]).find(Boolean) as string | undefined,
+    says: line(list, { state, first, title: called(list, config, LOOKED_IN[list].theirs ? first.doc : doc), seen, ours, open, older, goes }), name: LOOKED_IN[list].person?.map((box) => doc[box]).find(Boolean) as string | undefined,
   }
 }
 
@@ -110,7 +133,7 @@ export async function lookFor(req: PayloadRequest, sought: Sought, most = { entr
   const { payload } = req, f = finder(sought), found = await lookInto(payload, f), lists: Found[] = []
   let at: ReturnType<typeof shownAt> | undefined
   const shown: Shown = async (list, id) => (await (at ??= shownAt(payload, req)))(list, id)
-  const once = (updatedAt: unknown) => `Only in an earlier version, of ${momentInWords(String(updatedAt))}. ${STAFF}`
+  const once = (updatedAt: unknown) => `Only in an earlier version, of ${momentInWords(String(updatedAt))}.`
 
   for (const [list, hits] of Object.keys(LOOKED_IN).flatMap((l) => (found.has(l) ? [[l, found.get(l)!] as const] : []))) {
     const setting = payload.config.globals.find((g) => g.slug === list)
@@ -131,9 +154,9 @@ export async function lookFor(req: PayloadRequest, sought: Sought, most = { entr
     const rule = await config.access.read({ req }), some = typeof rule === 'object' ? await read(ids, { select: { createdAt: true } }) : null, may = rule === true ? ids : ids.filter((id) => some?.has(id))
     const first = may.slice(0, most.entries), stored = await read(first), here = first.filter((id) => stored.has(id)), newest = drafts ? await read(here, { draft: true }) : new Map<Id, Doc>()
     const states = new Map(here.map((id): [Id, State[]] => {
-      const doc = stored.get(id)!, trash = doc.deletedAt ? `In the trash since ${dayInWords(String(doc.deletedAt))}. ${STAFF}` : undefined, own = `${href}/${trash ? 'trash/' : ''}${id}`
+      const doc = stored.get(id)!, trash = doc.deletedAt ? `In the trash since ${dayInWords(String(doc.deletedAt))}.` : undefined, own = `${href}/${trash ? 'trash/' : ''}${id}`
       const published = !drafts || doc._status === 'published', draft = newest.get(id), waits = published ? 'It stands in a change that is not published yet.' : 'It is a draft.'
-      return [id, [...(published || !draft ? [{ doc, live: published && !trash, href: own, note: trash }] : []), ...(draft ? [{ doc: draft, href: own, note: trash ?? `${waits} ${STAFF}` }] : [])]]
+      return [id, [...(published || !draft ? [{ doc, live: published && !trash, href: own, note: trash }] : []), ...(draft ? [{ doc: draft, href: own, note: trash ?? waits }] : [])]]
     }))
     const gone = here.filter((id) => hits.get(id)!.version && !states.get(id)!.some((s) => f.enough(placesIn(list, config, s, f).bits)))
     if (gone.length) for (const v of (await payload.findVersions({ ...asked, where: { id: { in: gone.map((id) => hits.get(id)!.version!) } } })).docs as unknown as { id: Id; parent: Id; updatedAt: string; version: Row }[])

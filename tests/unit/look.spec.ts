@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { LookFor } from '@/components/admin/LookFor'
+import { LookFor, One } from '@/components/admin/LookFor'
 import { answer } from '@/lib/lookAnswer'
 import { finder, understood, type Sought } from '@/lib/lookFor'
 
@@ -36,6 +36,17 @@ it('what is typed has no way into an address: its box has no name, and nothing c
   const page = renderToStaticMarkup(createElement(LookFor))
   expect(page).toMatch(/<input [^>]*id="look-for"/); expect(page).not.toMatch(/<input [^>]*\bname=/); expect(page).toMatch(/<input [^>]*autoComplete="off"/i)
   expect(page).toMatch(/<button type="submit"[^>]* disabled=""/)
+})
+
+it('an entry says where everybody can see it, and says so too when the person does not stand in what they see', () => {
+  const shown = (e: object, list = 'bridal-stories') => renderToStaticMarkup(createElement(One, { list, theirs: false, tick: () => undefined, e: { id: 1, title: 'By the water', href: '/admin', sure: false, more: 0, goes: false, says: '', places: [], notes: [], seen: false, open: ['/brides/by-the-water'], ...e } })).replace(/<[^>]*>/g, '|').replace(/\|+/g, '|')
+  const bride = { name: 'The bride’s name', text: 'Anita Test', seen: true }, note = { name: 'Notes', text: 'Agreed by Anita Test.', seen: false }
+  expect(shown({ places: [bride, note], seen: true })).toContain('|The bride’s name:| |Anita Test|Notes:| |Agreed by Anita Test.| (only staff see this)|Everybody can see it at| |/brides/by-the-water|')
+  expect(shown({ places: [note] })).toContain('|Agreed by Anita Test.| (only staff see this)|Without this, everybody can see it at| |/brides/by-the-water|')
+  expect(shown({ places: [note] }, 'media')).toContain('|Everybody can see the photograph or film at| |/brides/by-the-water|')
+  // Where nobody sees anything of the entry, this is said once, and not beside every box.
+  expect(shown({ places: [bride, note], open: [] })).toContain('|Anita Test|Notes:| |Agreed by Anita Test.|Only staff can see it.|')
+  expect(shown({ places: [bride], open: [], notes: ['It is a draft. Only staff can see it.'] })).toContain('|Anita Test|It is a draft. Only staff can see it.|')
 })
 
 describe('a name', () => {

@@ -10,8 +10,8 @@ export type Looked = {
   person?: string[]
   /** Boxes that only staff see, `true` for all of them. One whose note says that it is not shown yet does not have to be named. */
   kept?: true | string[]
-  /** Those of them that say who can be seen in it. For whoever stands there it counts where the picture is shown. */
-  shows?: string[]
+  /** An entry is about whoever stands in it, and not only a mention. They hear where everybody can see it, also when their name stands only in what visitors do not see. */
+  theirs?: true
   /** Boxes in which nobody has written anything: the site fills them for itself. */
   skip?: string[]
   /** Where visitors read it when it has no page of its own. */
@@ -31,13 +31,13 @@ const FILE = ['url', 'thumbnailURL', 'mimeType', 'prefix', '_objectKey']
 export const LOOKED_IN: Record<string, Looked> = {
   enquiries: { as: 'your request of {day}', person: ['rightName', 'name'], kept: true, skip: ['doubt', 'sender'],
     holds: { name: 'your name', phone: 'your phone number', email: 'your e-mail address', boutique: 'the boutique you asked for', boutiqueChoice: 'the boutique you asked for', message: 'your message', piece: 'what it is about', context: 'what it is about', page: 'the page you sent it from', sender: 'a code made from your internet address', doubt: 'a remark about how it was sent', notes: 'our notes about it' } },
-  'bridal-stories': { as: 'the bridal story “{title}”', holds: { hero: 'its pictures', gallery: 'its pictures', films: 'its pictures' }, beside: CONSENT, kept: ['consent'] },
-  'case-studies': { as: 'the story of a commission, “{title}”', holds: { sketches: 'its pictures', cad: 'its pictures', finished: 'its pictures' }, beside: CONSENT, kept: ['consent'] },
+  'bridal-stories': { as: 'the bridal story “{title}”', theirs: true, holds: { hero: 'its pictures', gallery: 'its pictures', films: 'its pictures' }, beside: CONSENT, kept: ['consent'] },
+  'case-studies': { as: 'the story of a commission, “{title}”', theirs: true, holds: { sketches: 'its pictures', cad: 'its pictures', finished: 'its pictures' }, beside: CONSENT, kept: ['consent'] },
   testimonials: { as: 'what “{title}” has said about our house' },
   people: { as: 'your entry among the people of our house', person: ['name'], holds: { name: 'your name', role: 'your role', ...YOU } },
   authors: { as: 'your entry among the authors of our articles', person: ['name'], holds: { name: 'your name', ...YOU } },
   users: { as: 'your account for our website and what signing in needs', person: ['name'], holds: { name: 'your name', email: 'your e-mail address', role: 'your role' }, kept: true, skip: ['salt', 'hash', 'resetPasswordToken', 'sessions'] },
-  media: { as: 'the photograph or film “{title}”', beside: { peopleShown: 'a note of who can be seen in it', location: 'a note of where it was taken', consentPaper: 'the signed consent paper' }, shows: ['peopleShown'], kept: ['peopleShown', 'source', 'aiTool', 'aiNote', 'approvedBy', 'location', 'album', 'tags', 'usageRights'], skip: [...FILE, 'sizes'] },
+  media: { as: 'the photograph or film “{title}”', theirs: true, beside: { peopleShown: 'a note of who can be seen in it', location: 'a note of where it was taken', consentPaper: 'the signed consent paper' }, kept: ['peopleShown', 'source', 'aiTool', 'aiNote', 'approvedBy', 'location', 'album', 'tags', 'usageRights'], skip: [...FILE, 'sizes'] },
   documents: { as: 'the paper “{title}”', kept: true, skip: FILE },
   boutiques: { as: 'the page of our boutique “{title}”', kept: ['enquiryEmail'] },
   pages: { as: 'the page “{title}”' },
@@ -50,13 +50,13 @@ export const LOOKED_IN: Record<string, Looked> = {
   techniques: { as: '“{title}”, in the description of our work' },
   home: { as: 'our home page', kept: ['promptTitle', 'promptText', 'signatureDrawing'], at: '/' },
   navigation: { as: 'the menu of our website', at: '/' },
-  'site-settings': { as: 'the settings of our website', kept: ['complaints'], at: '/' },
-  facts: { as: 'the facts about our house', at: '/llms.txt' },
-  announcements: { as: 'the notices on our website', at: '/' },
+  'site-settings': { as: 'the list of settings of our website', kept: ['complaints'], at: '/' },
+  facts: { as: 'the list of facts about our house', at: '/llms.txt' },
+  announcements: { as: 'the list of notices on our website', at: '/' },
   redirects: { as: 'an old address of our website', kept: ['note'] },
-  'gold-rate': { as: 'the settings of the gold rate', kept: true, skip: ['heldSession', 'warned', 'overruled'] },
-  verification: { as: 'the settings of the nightly check', kept: true, skip: ['told'] },
-  'banned-vocabulary': { as: 'the list of words we do not use', kept: true },
+  'gold-rate': { as: 'a note in the settings of the gold rate', kept: true, skip: ['heldSession', 'warned', 'overruled'] },
+  verification: { as: 'a note in the settings of the nightly check', kept: true, skip: ['told'] },
+  'banned-vocabulary': { as: 'a word in the list of words we do not use', kept: true },
   'audit-log': { as: 'lines in the record of changes of our website', kept: true },
   problems: { as: 'a fault that our website has noted', kept: true, skip: ['key'] },
   leftovers: { as: 'the address of a file that waits to be deleted', kept: true },
