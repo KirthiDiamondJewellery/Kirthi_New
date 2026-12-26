@@ -35,5 +35,8 @@ export const sending = (library: Library, send: Send, reachable: () => Promise<b
 export const answered = (ask: typeof fetch): typeof fetch => async (to, init) => {
   if (!(init?.body instanceof FormData) || !/\/api\/(media|documents)(\?|$)/.test(String(to))) return ask(to, init)
   const answer = await ask(to, init).catch(() => null)
-  return answer?.headers.get('content-type')?.includes('json') ? answer : Response.json({ errors: [{ message: 'No answer came back, so this may not be saved. Please look in the list first. If it is not saved, save it again.' }] }, { status: 503 })
+  if (answer?.headers.get('content-type')?.includes('json')) return answer
+  const says = { errors: [{ message: 'No answer came back, so this may not be saved. Please look in the list first. If it is not saved, save it again.' }] }
+  // Response.json() is not known to every phone that is still in use.
+  return new Response(JSON.stringify(says), { status: 503, headers: { 'Content-Type': 'application/json' } })
 }
