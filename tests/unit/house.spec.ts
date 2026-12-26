@@ -58,6 +58,11 @@ describe('what holds for every field in the admin', async () => {
     const parts = all.find(({ where }) => /^home\..*parts$/.test(where))?.field as { admin?: { components?: { RowLabel?: { clientProps?: { from?: string[] } } } } }
     expect(parts.admin?.components?.RowLabel?.clientProps?.from?.slice(0, 2)).toEqual(['label', 'part'])
   })
+  it('every page looks after what was typed and not saved: into the draft where there is one, and elsewhere by leaving “Save” to be pressed again', () => {
+    const drafts = (c: (typeof own)[number]) => Boolean(c.versions?.drafts)
+    expect(own.filter((c) => !c.admin.components?.edit?.beforeDocumentControls?.includes(`@/components/admin/KeepWork#${drafts(c) ? 'KeepWork' : 'StillUnsaved'}`)).map((c) => c.slug)).toEqual([])
+    expect(globals.filter((g) => !g.admin.components?.elements?.beforeDocumentControls?.includes('@/components/admin/KeepWork#StillUnsaved')).map((g) => g.slug)).toEqual([])
+  })
   it('nobody meets a technical tab, and no picture is fetched from an address on the internet', () => {
     for (const c of [...own, ...globals]) expect(c.admin?.hideAPIURL, c.slug).toBe(true)
     for (const c of own.filter((c) => c.upload)) expect(c.upload.pasteURL, c.slug).toBe(false)
