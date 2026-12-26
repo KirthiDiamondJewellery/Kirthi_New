@@ -12,7 +12,7 @@ For the person who looks after the site. The people who write in it need the [ha
 | Let somebody in again | [Somebody has lost their password](#somebody-has-lost-their-password) |
 | Look after it while it runs | [The nightly check](#the-nightly-check), [Once a month: the packages](#once-a-month-the-packages) |
 
-On 25 December 2026 nothing in this paper had been tried at either host. What happens there was read in their documents. Everything else was tried on a computer, with stand-ins for the store and for the pooled address of a database.
+On 26 December 2026 nothing in this paper had been tried at either host. What happens there was read in their documents. Everything else was tried on a computer or on GitHub's machines, with stand-ins for the store, the mail server, the pooled address of a database, the secure address and the host's lock.
 
 ## Settings on the host
 
@@ -214,7 +214,9 @@ It does nothing until it is switched on, once the site is live, the repository i
 
 **A version that waits to go live** is checked in the same way, as soon as the host has built it ([Every later deployment](#every-later-deployment)). Any other version can be checked by hand: **Run workflow**, with its address, `https://….vercel.app`. The result stands in the summary of that run alone, never in the admin. In the project folder it is `pnpm verify --url https://….vercel.app`, with the secret of step 3 in `VERCEL_AUTOMATION_BYPASS_SECRET`. The check wants such an address to keep search engines away, and says so when it does not.
 
-One page of every kind is measured for speed each night, and at least two others; the others take turns.
+One page of every kind is measured for speed each night, and at least two others; the others take turns. With all seven parts of the necklace the home page may get 96 of 100 for accessibility there, because of `target-size`: at some window heights the bar at the foot of a phone covers a part of one row. The row scrolls free, the check asks for 95, and nothing has to be repaired.
+
+**Rehearsed on 26 December 2026** on GitHub's machines, with the steps of `live.yml` as they are written, against a filled test site behind https that stood in for the live one. A night takes about half an hour. With every photograph in its place it passed. With one photograph gone from the store it failed, named the photograph and the page it stands on, and the site wrote one mail to whoever looks after it, "Check of the website: 1 check failed". With the photograph back it passed, and a second mail said "Check of the website: everything is right again". A photograph that the store still knows and does not give out is noticed as well. The check of a version that waits behind the lock was refused without the key, with the sentence that says where the key belongs, and passed with it. What is left to try is the same at the host itself.
 
 **What the checks cost.** Nothing, as long as the repository is public. In a private one GitHub counts the time of its machines, and the free plan includes US$12 a month ([GitHub](https://docs.github.com/en/billing/concepts/product-billing/github-actions), read on 26 December 2026). A night costs about US$0.18, the check of a version that waits as much again, and the complete check of a change US$0.34. So every night and some twelve changes a month are free. When the free part is used up and no way to pay is entered, GitHub runs nothing until the next month begins: no night, and a version that waits for its check waits on. So whoever makes the repository private enters a way to pay there, and a budget that keeps it small: **Settings** of the account that owns the repository, **Billing and licensing**, **Budgets and alerts**, **New budget**, for the product Actions, US$10 a month, with the box for alerts ([GitHub](https://docs.github.com/en/billing/how-tos/set-up-budgets)).
 

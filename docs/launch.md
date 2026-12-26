@@ -55,7 +55,7 @@ Tick a box when somebody has seen the result. How things are done stands in `doc
 - [ ] Look through "Where the site departs from this today" in `DESIGN.md`. What kept people from using the site well was repaired on 25 December: the two keyboard rings, borders of fields, the hint in the picture viewer, buttons in a "Deep" section, loops that could not be paused, captions of films, closing the enquiry panel. What stands there now can wait.
 - [ ] Build the chosen motion into the real site and run the check. If it is not ready, or the photograph of the necklace is missing, the site can open with the home page as it is now, a headline and a list. The owner says whether it may (`docs/questions.md`).
 - [ ] Build what `docs/personal-data.md` lists as needed by the opening: the sentence under the request form, the contact person's details, logs that last longer than a day.
-- [ ] Try the check of a hosted site on the first one (Part 3). It is written, together with the nightly check, and was tried on a copy of the site on a computer; nobody could try it at the host yet.
+- [ ] Try the check of a hosted site on the first one (Part 3). It is written, together with the nightly check, and both were rehearsed on GitHub's machines against a test site behind https and behind a lock like the host's; at the host itself nobody could try them yet.
 - [ ] Build the two-step sign-in for the admin, if the owner wants it (A13; recommended: yes). It has to be there before Part 3, because from Part 2 on anybody who knows the address can open the sign-in page.
 
 ## 2. Hosting
