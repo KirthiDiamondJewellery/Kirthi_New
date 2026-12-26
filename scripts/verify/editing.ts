@@ -177,13 +177,17 @@ export async function editingJourneys(base: string, admin: Account, env: Record<
     if (!(await comes(async () => (await kept('pieces', word)).shortDescription === 'Ask our concierge.'))) fail('What was typed right before a refused “Publish” is not in the draft')
     await desk.page.unrouteAll({ behavior: 'ignoreErrors' })
 
-    // 5. Whoever chooses something while the site still answers about the last word gets the boxes that go with the choice. The answer is held here until the choice is made.
-    let asks = () => {}, answers = () => {}
+    // 5. Whoever chooses something while the site still answers about the last words gets the boxes that go with the choice.
+    // Payload fetches its settings before the first question. They are held here until the choice is made. A second question waits behind the first, and is answered a little later.
+    let asks = () => {}, answers = () => {}, questions = 0
     const about = new Promise<void>((r) => { asks = r }), pressed = new Promise<void>((r) => { answers = r })
     await open(desk.page, '/admin/collections/media/create', '#field-alt')
-    await desk.page.route((u) => u.pathname.endsWith('/media/create'), async (r) => { if (r.request().method() === 'POST') { asks(); await pressed } await r.continue() })
-    await desk.page.fill('#field-alt', 'A ring on a table')
+    await desk.page.route((u) => u.pathname.startsWith('/api/payload-preferences/'), async (r) => { asks(); await pressed; await r.continue() })
+    await desk.page.route((u) => u.pathname.endsWith('/media/create'), async (r) => { if (r.request().method() === 'POST' && ++questions === 2) await sleep(300); await r.continue() })
+    await desk.page.fill('#field-alt', 'A ring')
     await Promise.race([about, sleep(15000)])
+    await desk.page.fill('#field-alt', 'A ring on a table')
+    await sleep(400)
     await desk.page.locator('label[for="field-provenance-original"]').click()
     answers()
     await desk.page.locator('#field-source').waitFor({ timeout: 15000 }).catch(() => fail('“Original” is chosen right after the description, and the box for the source does not come up'))
