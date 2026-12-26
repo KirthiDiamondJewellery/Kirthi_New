@@ -18,6 +18,11 @@ describe('the words of a film', () => {
     const vtt = 'WEBVTT\n\n00:01.000 --> 00:04.000\nThe wax is cut.\n\n00:05.000 --> 00:07.000 line:80%\nThen it is cast, 10 -> 12 hours.\n'
     expect(captions(vtt.replace('--> 00:07', `${arrow} 00:07`))).toEqual({ words: vtt })
   })
+  it('are read at once, however long they are, with empty lines between them or without', () => {
+    const long = (between: string) => 'WEBVTT\n\n' + Array.from({ length: 50_000 }, (_, i) => `00:01.000 --> 00:04.000\nLine ${i}`).join(between), from = performance.now()
+    expect([long('\n'), long('\n\n'), long('\n') + '-'.repeat(100_000)].map((text) => captions(text).problem)).toEqual([undefined, undefined, undefined])
+    expect(performance.now() - from).toBeLessThan(10_000)
+  })
   it.each([
     ['WEBVTT\n\n00:01.000 --> 00:04.000\nOne.\n\n0:05 --> 00:07.000\nTwo.', /^Line 6 of the captions should have two times.*It says “0:05 --> 00:07\.000”/],
     ['WEBVTT\n\n00:04.000 --> 00:01.000\nOne.', /^Line 3 of the captions: the words end before they begin/],
