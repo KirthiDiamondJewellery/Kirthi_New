@@ -74,9 +74,9 @@ export const staysWhileTaken: CollectionBeforeChangeHook = async ({ context, dat
   else if (holder!.state === 'held') throw no(`It is held for a client${until(holder!.holdUntil, now)}. End the hold first (/admin/collections/pieces/${id}/now).`)
   return data
 }
-/** “Take it off the site” on that tab. Nothing is sold by it. */
+/** “Take it off the site” on that tab. Nothing is sold by it. The tab gives its own name, or a form that stands open elsewhere would take this for its own “Unpublish” and could put the piece back (see olderScreen.ts). */
 export const takeOffTheSite = (req: PayloadRequest, id: number) =>
-  req.payload.update({ collection: 'pieces', id, data: { _status: 'draft' }, depth: 0, req, user: req.user, overrideAccess: false, context: { takenOff: true } })
+  req.payload.update({ collection: 'pieces', id, data: { _status: 'draft', savedFrom: 'Sold or held' }, depth: 0, req, user: req.user, overrideAccess: false, context: { takenOff: true } })
 
 /** The papers of a sale name their piece for years, so it is never deleted for good while there is an order. */
 export const staysWithOrders: CollectionBeforeDeleteHook = async ({ id, req }) => {

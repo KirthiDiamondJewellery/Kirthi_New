@@ -159,6 +159,12 @@ describe('a piece comes off the site', () => {
     const three = await ring()
     expect([(await trash(three)).status, await state(three)]).toEqual([200, 'in the trash'])
   })
+  it('and no form that stood open before puts it back, not even the same person’s', async () => {
+    const id = await ring(), form = await payload.findByID({ collection: 'pieces', id, depth: 0, draft: true })
+    expect(await hide(id)).toBe(`303 /admin/collections/pieces/${id}/now?said=hide`)
+    const late = await ask('PATCH', `/pieces/${id}?depth=0`, { ...form, savedFrom: 'phone', _status: 'published' })
+    expect([late.status, late.says, await state(id)]).toEqual([409, expect.stringMatching(/^You changed this .*on another screen/), 'draft'])
+  })
   it('by that button at any time once it is sold, or when it is made to order', async () => {
     const [sold, bought, made] = [await ring(), await ring(), await ring({ availability: 'made-to-order' })]
     await has(sold, { state: 'sold' }); await has(bought, { state: 'delivered' })
