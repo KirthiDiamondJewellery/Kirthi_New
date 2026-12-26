@@ -22,14 +22,18 @@ function TextLink({ to, children }: { to: Target; children: ReactNode }) {
   return <a href={href} {...(to.newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{children}</a>
 }
 
+type Sizes = (media: unknown) => string
+/** As wide as the column of a text, and no taller than the window (styles.css). */
+const inColumn: Sizes = (m) => `(min-width: 900px) min(70vw, ${Math.round(86 * ratioOf(shapeOf(m)))}vh), 100vw`
+
 /**
  * How running text is drawn. Pictures come at the size the screen needs, with their caption. A link to an entry leads
  * to its page, and is plain text as long as that page is not there. The page's title is its only main heading.
  */
-const converters: JSXConvertersFunction = ({ defaultConverters }) => ({
+const converters = (sizes: Sizes): JSXConvertersFunction => ({ defaultConverters }) => ({
   ...defaultConverters,
   heading: ({ node, nodesToJSX }) => { const Tag = node.tag === 'h1' ? 'h2' : node.tag; return <Tag>{nodesToJSX({ nodes: node.children })}</Tag> },
-  upload: ({ node }) => (node.relationTo === 'media' ? <Figure media={node.value} natural sizes={`(min-width: 900px) min(70vw, ${Math.round(86 * ratioOf(shapeOf(node.value)))}vh), 100vw`} /> : null),
+  upload: ({ node }) => (node.relationTo === 'media' ? <Figure media={node.value} natural sizes={sizes(node.value)} /> : null),
   link: ({ node, nodesToJSX }) => <TextLink to={node.fields as Target}>{nodesToJSX({ nodes: node.children })}</TextLink>,
   autolink: ({ node, nodesToJSX }) => <TextLink to={node.fields as Target}>{nodesToJSX({ nodes: node.children })}</TextLink>,
   relationship: () => null,
@@ -41,7 +45,8 @@ const says = (n: Node): boolean => (n.type === 'upload' ? Boolean(n.value && typ
 /** Whether a text says anything. The editor leaves an empty paragraph behind when everything is deleted. */
 export const hasText = (v: unknown) => Boolean((v as { root?: Node } | null)?.root?.children?.some(says))
 
-export function Rich({ data, className = '', style }: { data: unknown; className?: string; style?: ComponentProps<'div'>['style'] }) {
+/** "sizes" is for a section that gives the photographs in its text more room than the column. */
+export function Rich({ data, className = '', style, sizes = inColumn }: { data: unknown; className?: string; style?: ComponentProps<'div'>['style']; sizes?: Sizes }) {
   if (!hasText(data)) return null
-  return <div className={`richtext${className ? ' ' + className : ''}`} style={style}><RichText data={tie(data) as Data} converters={converters} disableContainer /></div>
+  return <div className={`richtext${className ? ' ' + className : ''}`} style={style}><RichText data={tie(data) as Data} converters={converters(sizes)} disableContainer /></div>
 }

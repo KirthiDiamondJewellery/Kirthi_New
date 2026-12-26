@@ -158,18 +158,26 @@ export async function beneathHead(page: Page, url: string, fail: Say) {
 export async function widthSettings(page: Page, url: string, fail: Say) {
   for (const width of [320, 390, 900, 1366, 1920]) {
     await visit(page, url, width)
-    const { whole, margin, all } = await page.evaluate(() => ({
+    const { whole, margin, column, all, names } = await page.evaluate(() => ({
       whole: document.documentElement.scrollWidth, margin: parseFloat(getComputedStyle(document.querySelector('.bar.top')!).paddingLeft),
-      all: [...document.querySelectorAll('section.wrap.bleed')].flatMap((s) => [...s.querySelectorAll('figure, .pair, .grid-gallery, .gallery, .compare, .split, .cmp-frame, .richtext')].filter((e) => !e.parentElement!.closest('.pair, .grid-gallery, .gallery, .split, .compare')).map((e) => {
+      // Where the words of a section without a width of its own stand. At "Full bleed" words keep this place, and on a reading page at "Wide" too.
+      column: document.querySelector('section.wrap:not(.bleed, .align-center, .align-end) > .richtext')?.getBoundingClientRect().toJSON() as DOMRect | undefined,
+      all: [...document.querySelectorAll('section.wrap.bleed')].flatMap((s) => [...s.querySelectorAll('figure, .pair, .grid-gallery, .gallery, .compare, .split, .cmp-frame, .richtext > :not(figure)')].filter((e) => !e.parentElement!.closest('.pair, .grid-gallery, .gallery, .split, .compare, .techniques')).map((e) => {
         // Of photographs in rows, the photographs reach the edges, not only the frame around them.
         const sides = (e.matches('.grid-gallery') ? [...e.children] : [e]).map((x) => x.getBoundingClientRect())
-        return { what: `${s.getAttribute('data-block')}, ${s.matches('.full') ? 'full bleed' : 'wide'},`, full: s.matches('.full'), words: e.matches('.richtext'), table: e.matches('.cmp-frame'), left: Math.round(Math.min(...sides.map((r) => r.left))), right: Math.round(Math.max(...sides.map((r) => r.right))) }
+        return { what: `${s.getAttribute('data-block')}, ${s.matches('.full') ? 'full bleed' : 'wide'},`, full: s.matches('.full'), words: e.matches('.richtext > :not(figure)'), kept: s.matches(':is(.full, [data-ground="stone"] *):not(.align-center, .align-end)'), table: e.matches('.cmp-frame'), left: Math.round(Math.min(...sides.map((r) => r.left))), right: Math.round(Math.max(...sides.map((r) => r.right))) }
       })),
+      // A name begins right beneath its picture, at the margin when the picture reaches the edge of the window, and in rows a little further in.
+      names: [...document.querySelectorAll('section.wrap.bleed :is(figcaption, .gallery-meta) > :first-child')].filter((e) => e.getClientRects().length).map((e) => {
+        const at = e.closest('figure, .gallery')!.querySelector('.media')!.getBoundingClientRect().left
+        return { name: e.textContent, by: Math.round(e.getBoundingClientRect().left - at), want: e.closest('.full > :is(.pair, .grid-gallery)') ? 12 : at < 1 ? Math.round(parseFloat(getComputedStyle(e.closest('section')!).paddingLeft)) : 0 }
+      }).filter((n) => Math.abs(n.by - n.want) > 1),
     }))
     if (whole > width) fail(`at ${width} px the page is ${whole} px wide`)
     if (!all.length) fail('nothing on this page is set to “Wide” or “Full bleed”')
-    for (const { what, full, words, table, left, right } of all) {
-      const [from, to] = full && !words && !table ? [0, width] : [Math.round(margin), Math.round(width - margin)]
+    for (const { name, by, want } of names) fail(`at ${width} px the name “${name}” begins ${by} px further in than its picture instead of ${want}`)
+    for (const { what, full, words, kept, table, left, right } of all) {
+      const [from, to] = words && kept && column ? [Math.round(column.left), Math.round(column.right)] : full && !words && !table ? [0, width] : [Math.round(margin), Math.round(width - margin)]
       // On a phone there is no room to give, so "Wide" changes nothing there, and a table is pushed sideways from edge to edge.
       const good = words ? left >= from - 1 && right <= to + 1 : (width < 900 && (!full || table)) || (Math.abs(left - from) < 2 && Math.abs(right - to) < 2)
       if (!good) fail(`at ${width} px ${what} stands from ${left} to ${right} instead of ${from} to ${to}`)
@@ -190,6 +198,14 @@ export async function movedWhole(page: Page, url: string, fail: Say) {
       }), astray: set.flatMap((s) => [
         // The words of a question end before its sign, and the point after a number is not among the words measured.
         ...[...s.querySelectorAll(':is(.cta, .place, .techniques > div, .people > div, .years > li, .rows > *, .rows > * > div, .questions summary, .questions > details) > :not(summary)')].filter((e) => { r.selectNodeContents(e); const end = s.matches('.align-end'), is = r.getBoundingClientRect(), box = e.parentElement!.getBoundingClientRect(); return is.width && Math.abs(end ? is.right - box.right : (is.left + is.right - box.left - box.right) / 2) > (end && e.matches('summary > *') ? 40 : 6) }),
+        // Words in a text stand in the middle or at the end of the column that words have there.
+        ...[...s.querySelectorAll(':scope > .richtext > :is(p, h2, h3)')].filter((e) => {
+          const own = s.appendChild(document.createElement('blockquote')); own.style.justifySelf = 'stretch'
+          const box = own.getBoundingClientRect(); own.remove(); r.selectNodeContents(e); const is = r.getBoundingClientRect()
+          return Math.abs(s.matches('.align-end') ? is.right - box.right : (is.left + is.right - box.left - box.right) / 2) > 6
+        }),
+        // The line beside a quotation stands right beside its words.
+        ...[...s.querySelectorAll('.richtext > blockquote')].filter((e) => { r.selectNodeContents(e); const lines = r.getClientRects(); return lines.length === 1 && lines[0].left - e.getBoundingClientRect().left > 20 }),
         // The name of a picture or a field keeps its place, and each of its lines begins at the left.
         ...[...s.querySelectorAll('figcaption > :first-child, .form label > span')].filter((e) => { r.selectNodeContents(e); return [...r.getClientRects()].some((line) => line.left > e.getBoundingClientRect().left + 2) }),
         ...[...s.querySelectorAll(':scope > .sec')].filter((e) => innerWidth >= 900 && !e.closest('[data-ground="stone"]') && Math.abs(e.getBoundingClientRect().left - margin) > 2),

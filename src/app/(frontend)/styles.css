@@ -378,16 +378,17 @@ figure.fig figcaption { margin-top: 8px; font-size: 14px; color: var(--mute); di
 .align-end { --at: end; text-align: end; justify-items: end; }
 /* Words move to the middle or the end. Pictures, lists and tables keep the whole column. */
 :is(.align-center, .align-end) > :is(:has(.media), .tiles, .stories, .strip, .journal-list, .people, .techniques, .rows, .questions, .cmp-frame, .embed, ul, ol, dl) { justify-self: stretch; }
-/* With the words go their buttons, a number to call and the marks and numbers of a list. What names a picture, one side of it or a field of the form keeps its place beside it. */
+/* With the words go their buttons, a number to call, the marks and numbers of a list and the line beside a quotation. What names a picture, one side of it or a field of the form keeps its place beside it. */
 :is(.align-center, .align-end) :is(.cta, .place, .cert > div) { display: grid; justify-items: var(--at); }
 :is(.align-center, .align-end) :is(.actions, .map-links, .words) { justify-content: var(--at); }
 :is(.align-center, .align-end) .richtext :is(ul, ol) { padding-left: 0; list-style-position: inside; }
+:is(.align-center, .align-end) .richtext blockquote { width: fit-content; }
 :is(.align-center, .align-end) .rows > * { grid-template-columns: 1fr; }
 :is(.align-center, .align-end) :is(figcaption, .ends, .form) { text-align: start; }
-:is(.align-center, .align-end) > :is(.compare, .ends, .gallery, .form) { justify-self: var(--at); width: 100%; }
+:is(.align-center, .align-end) > :is(.compare, .ends, .gallery, .form, .richtext:has(> figure)) { justify-self: var(--at); width: 100%; }
 /* A sentence or a photograph narrower than its cell moves as a whole. A question to press leaves its sign at the end of the line, and in the middle an unseen one stands opposite. */
-:is(.align-center, .align-end) :is(.sub, .alone, .questions :is(p, .richtext)) { margin-left: auto; }
-.align-center :is(.sub, .alone, .questions :is(p, .richtext)) { margin-right: auto; }
+:is(.align-center, .align-end) :is(.sub, .alone, .questions :is(p, .richtext), .richtext > :not(figure)) { margin-left: auto; }
+.align-center :is(.sub, .alone, .questions :is(p, .richtext), .richtext > :not(figure)) { margin-right: auto; }
 :is(.align-center, .align-end) .questions h3 { flex: 1; }
 .align-center .questions summary::before { content: "+"; visibility: hidden; font: 400 22px/1 var(--sans); }
 .space-s { height: 24px; } .space-m { height: 56px; } .space-l { height: 104px; }
@@ -685,7 +686,9 @@ main > :has(> div:nth-last-child(1 of :not(script)) > [class*="tone-"]) + .back-
 /* ---- Bridal stories, commissions, and the people, dates and techniques of the house ---- */
 /* These two pages have many parts, some of them blocks. Every part sits the same distance from the one before, except after a toned band or a line, where it keeps its own space above. */
 :is([data-kind="story"], [data-kind="commission"]) section:not([class*="tone-"], :has(> :is([class*="tone-"], hr)) + div > *, :has(> :is([class*="tone-"], hr)) + *) { padding-top: 0; }
-:is([data-kind="story"], [data-kind="commission"]) .richtext { max-width: 38em; }
+:is([data-kind="story"], [data-kind="commission"]) .richtext:not(.bleed > *) { max-width: 38em; }
+/* A text that was given more width gives it to its photographs. Its words keep their measure, and a heading, whose own letters are larger, has the same one. */
+:is([data-kind="story"], [data-kind="commission"]) .bleed > .richtext > :not(figure) { max-width: min(38em, 684px); }
 /* Line breaks typed into a plain text field stay where they were typed. */
 :is([data-kind="story"], [data-kind="commission"]) :is(.quote, .note, .rows p), :is(.people, .years, .techniques) .sub { white-space: pre-line; }
 :is(h1, .quote):lang(ml) { line-height: 1.35; }
@@ -731,7 +734,7 @@ figcaption > span, .byline > span { min-width: 0; }
   .bleed > :is(.gallery, .compare, .ends) { max-width: none; }
   /* A row has three columns. Two photographs share it, so that they reach both ends of the width they were given. */
   .bleed .grid-gallery:has(> :last-child:nth-child(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  [data-ground="stone"] .bleed > :not(.sec, .richtext, blockquote, p, h2, .empty, form, .cert) { width: calc(100% + 2 * (var(--pad) - var(--margin))); margin-inline: calc(var(--margin) - var(--pad)); }
+  [data-ground="stone"] .bleed > :not(.sec, .richtext, blockquote, p, h2, .empty, form, .cert), [data-ground="stone"] .bleed > .richtext > figure { width: calc(100% + 2 * (var(--pad) - var(--margin))); margin-inline: calc(var(--margin) - var(--pad)); }
   section.wrap:is(.photos, .bleed) > .sec:first-child { grid-row: auto; position: static; padding-bottom: 24px; }
   /* Upright photographs that stand alone take turns, at the right-hand edge and at the left. */
   .photos > .vh ~ :nth-child(odd of .upright) { justify-self: end; width: 100%; }
@@ -748,10 +751,14 @@ figcaption > span, .byline > span { min-width: 0; }
 /* "Full bleed": pictures and films reach both edges of the window, on a phone as well. The words keep their place. */
 section.wrap.full > :is(figure, .media, .gallery, .embed, .compare, div:not(.cert):has(> :is(figure, .media))) { width: calc(100% + 2 * var(--pad)); max-width: none; margin-inline: calc(var(--pad) * -1); }
 .full .gallery-track { gap: 0; padding-inline: 0; margin-inline: 0; }
-section.wrap.full > :is(.richtext, blockquote) { grid-column: 2; }
+section.wrap.full > :is(.richtext, blockquote), section.wrap.full > .richtext > * { grid-column: 2; }
+/* Of a text with a photograph only the photograph reaches the edges. */
+section.wrap.full > .richtext:has(> figure) { display: contents; }
+section.wrap.full > .richtext > figure { grid-column: 1 / -1; width: calc(100% + 2 * var(--pad)); margin-inline: calc(var(--pad) * -1); }
 .bleed :is(.gallery-track > *, .compare .media) { max-height: 84svh; }
-.full :is(figcaption, .gallery-meta) { padding-inline: var(--pad); }
-.full :is(.pair, .grid-gallery) figcaption { padding-inline: 12px; }
+/* What stands beneath a picture that reaches the edge begins at the margin. A picture that stays between the margins has its name right beneath it. */
+.full > figure > figcaption, .full > div > figure > figcaption, .full > .gallery > .gallery-meta { padding-inline: var(--pad); }
+.full > :is(.pair, .grid-gallery) figcaption { padding-inline: 12px; }
 .full .split > :not(.media) { padding-inline: var(--margin); }
 @media (min-width: 900px) {
   .full .split > :not(.media) { padding-left: 0; }

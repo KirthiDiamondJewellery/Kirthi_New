@@ -105,6 +105,8 @@ async function shared(page: Page, path: string, width: number, fail: (m: string)
   if (info.emptySections) fail(`${path} @${width}: ${info.emptySections} empty section(s) left on the page`)
 }
 
+/** A text of these paragraphs with a photograph and a quotation beneath them. */
+const pictured = (media: number, ...paras: string[]) => { const text = rich(...paras); text.root.children.push({ type: 'upload', version: 3, format: '', id: '66f0a1b2c3d4e5f6a7b8c9d0', relationTo: 'media', value: media, fields: null } as never, { ...rich('A quotation.').root.children[0], type: 'quote' }); return text }
 const rich = (...paras: string[]) => ({ root: { type: 'root', format: '', indent: 0, version: 1, direction: 'ltr', children: paras.map((text) => ({ type: 'paragraph', format: '', indent: 0, version: 1, direction: 'ltr', children: [{ type: 'text', text, format: 0, detail: 0, mode: 'normal', style: '', version: 1 }] })) } })
 /** The words of a page as a reader sees them, in order. */
 const words = (html: string) => html.slice(html.indexOf('<main'), html.indexOf('</main>')).replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/&#x27;|&rsquo;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').toLowerCase()
@@ -473,20 +475,18 @@ export async function templateChecks(base: string, admin: { email: string; passw
     // Every ground a section can have, and every width, with the things that can go wrong on them.
     const looks = [
       ...['page', 'stone', 'deep'].map((tone) => ({ blockType: 'callToAction', heading: 'Come and see', label: 'Ask about the setting, the stone and the time', action: 'consultation', tone })),
-      ...['wide', 'full'].flatMap((width) => [{ blockType: 'image', media: photo }, { blockType: 'imagePair', first: photo, second }, { blockType: 'gallery', style: 'swipe', items: [{ item: photo }, { item: second }] }, { blockType: 'gallery', style: 'grid', items: [{ item: photo }, { item: second }] }, { blockType: 'richText', body: rich('Words keep their measure.') }, { blockType: 'comparisonTable', columns: [{ label: 'GIA' }, { label: 'IGI' }], rows: [{ label: 'Founded', cells: [{ value: '1931' }, { value: '1975' }] }] }].map((b) => ({ ...b, width }))),
+      ...['wide', 'full'].flatMap((width) => [{ blockType: 'image', media: photo }, { blockType: 'imagePair', first: photo, second }, { blockType: 'gallery', style: 'swipe', items: [{ item: photo }, { item: second }] }, { blockType: 'gallery', style: 'grid', items: [{ item: photo }, { item: second }] }, { blockType: 'richText', body: rich('Words keep their measure.') }, { blockType: 'richText', body: pictured(photo, 'Words keep it above a photograph too.') }, { blockType: 'comparisonTable', columns: [{ label: 'GIA' }, { label: 'IGI' }], rows: [{ label: 'Founded', cells: [{ value: '1931' }, { value: '1975' }] }] }].map((b) => ({ ...b, width }))),
     ]
     // With them what a reader meets inside a text: numbers, an upright photograph, a comparison, dates in words and in figures, more than eight questions in five groups, two of one heading, a source of several lines.
     const upright = await upload('pages-upright.jpg', 260, { alt: 'An upright picture' }, 900, 1200)
     made.push(['media', upright])
     const long = await need('a question with more to read', '/api/faqs', { question: 'How long does a ring take?', answer: 'A solitaire takes 2 weeks, a bridal set 2 to 4 weeks.', detail: rich('A repair takes 3 to 5 days.'), _status: 'published' })
     const dates = [await need('a date in words', '/api/timeline', { year: '20 years ago', title: 'The second boutique opens.' }), await need('several years', '/api/timeline', { year: '2006 to 2010', title: 'The workshop grows.' }), await need('a decade', '/api/timeline', { year: '1990s', title: 'The first pieces are made to order.' })]
-    const pictured = rich('The ring as it was drawn.')
-    pictured.root.children.push({ type: 'upload', version: 3, format: '', id: '66f0a1b2c3d4e5f6a7b8c9d0', relationTo: 'media', value: upright, fields: null } as never)
     const inText = [
       { blockType: 'richText', body: rich('It weighs 4.2 g and took 2 weeks. The next weighed 12 g and took 3 weeks, open from 10:00 to 19:00, and the third had 24 stones of 1.2 mm, seen in Kochi 682024 within 2 to 4 weeks of the first, or asked about on +91 98470 00001 in 3 days.') },
       { blockType: 'image', media: upright }, { blockType: 'beforeAfter', heading: 'From paper to gold', before: photo, after: second, beforeLabel: 'Drawing', afterLabel: 'Finished piece' }, { blockType: 'timeline', mode: 'manual', entries: dates },
       ...['Visiting', 'Price', 'Certificates', 'Price', 'Repairs'].map((heading) => ({ blockType: 'faqGroup', heading, faqs: [faq, long] })),
-      ...['center', 'end'].flatMap((alignment) => [{ blockType: 'beforeAfter', heading: 'Two sides', before: photo, after: second }, { blockType: 'richText', heading: 'With a drawing', body: pictured }, { blockType: 'callToAction', heading: 'Call us', text: 'In daylight and under the lamp we show how one stone differs from the next.', action: 'call' }, { blockType: 'boutiqueCard' }, { blockType: 'people', mode: 'manual', people: [personId] }, { blockType: 'faqGroup', heading: 'Asked here', faqs: [long] }].map((b) => ({ ...b, alignment }))),
+      ...['center', 'end'].flatMap((alignment) => [{ blockType: 'beforeAfter', heading: 'Two sides', before: photo, after: second }, { blockType: 'richText', body: pictured(upright, 'The ring as it was drawn.') }, { blockType: 'callToAction', heading: 'Call us', text: 'In daylight and under the lamp we show how one stone differs from the next.', action: 'call' }, { blockType: 'boutiqueCard' }, { blockType: 'people', mode: 'manual', people: [personId] }, { blockType: 'faqGroup', heading: 'Asked here', faqs: [long] }].map((b) => ({ ...b, alignment }))),
     ]
     await need('a page with every ground and width', '/api/pages', { title: 'Every ground and width', slug: 'template-looks', layout: [...looks, ...inText], _status: 'published' })
     await need('an article with every ground and width', '/api/journal', { title: 'Every ground and width', slug: 'template-article-looks', summary: 'A test of the looks.', directAnswer: 'A test of the looks.', author, publishedOn: '2020-01-01T00:00:00.000Z', layout: [...looks, ...inText], sources: [{ title: 'A source whose title is so long that it takes more than one line of an article, on a wide screen as well as on a phone', url: 'https://example.com/report' }, { title: 'A short source' }], _status: 'published' })
@@ -506,9 +506,10 @@ export async function templateChecks(base: string, admin: { email: string; passw
     const technique = await need('a technique with an upright photograph', '/api/techniques', { name: 'Hand setting', explanation: 'Each claw is cut for its stone.', photographs: [{ item: upright, caption: 'Held at the bench, before the last of its four claws is closed over the stone and polished' }] })
     await need('a page set to the middle and to the end', '/api/pages', { title: 'In the middle and at the end', slug: 'template-middle', _status: 'published', layout: ['center', 'end'].flatMap((alignment) => [
       { blockType: 'faqGroup', heading: 'Questions', faqs: [faq, long] }, { blockType: 'processSteps', heading: 'Steps', steps: [{ title: 'Drawing', text: 'By hand.' }, { title: 'Setting', text: 'Under the loupe.' }] }, { blockType: 'timeline', mode: 'manual', entries: dates }, { blockType: 'techniques', mode: 'manual', techniques: [technique] },
-      { blockType: 'comparisonTable', columns: [{ label: 'GIA' }, { label: 'IGI' }], rows: [{ label: 'Founded', cells: [{ value: '1931' }, { value: '1975' }] }] }, { blockType: 'embed', url: base + '/', title: 'A film' }].map((b) => ({ ...b, alignment }))) })
+      { blockType: 'comparisonTable', columns: [{ label: 'GIA' }, { label: 'IGI' }], rows: [{ label: 'Founded', cells: [{ value: '1931' }, { value: '1975' }] }] }, { blockType: 'embed', url: base + '/', title: 'A film' }].map((b) => ({ ...b, alignment }))).concat({ blockType: 'techniques', mode: 'manual', techniques: [technique], width: 'full' } as never) })
     if (!(await until(async () => (await read('/template-middle')).status === 200, 20000, 500))) return fail('The page set to the middle and to the end did not appear')
     for (const path of ['/template-looks', '/journal/template-article-looks', '/template-middle']) await movedWhole(eye, base + path, (m) => fail(`${path}: ${m}`))
+    await widthSettings(eye, base + '/template-middle', (m) => fail(`/template-middle: ${m}`))
     await need('the words of The Boutique', '/api/pages', { title: 'What we make', slug: 'shop', kicker: 'From the bench', introduction: 'Words written for the list of pieces.', layout: [{ blockType: 'callToAction', heading: 'Ask beneath the list', action: 'whatsapp' }], _status: 'published' })
     await need('the words of The Journal', '/api/pages', { title: 'Notes from the bench', slug: 'journal', introduction: 'Words written for the list of articles.', _status: 'published' })
     await need('the words of Contact', '/api/pages', { title: 'Talk to us', slug: 'contact', layout: [{ blockType: 'boutiqueCard' }, { blockType: 'enquiryForm', heading: 'What to write', text: 'Words above the form.', alignment: 'center' }], _status: 'published' })
@@ -622,7 +623,7 @@ export async function storyChecks(base: string, admin: { email: string; password
       making: [{ title: 'The structure', text: 'Each link was made flat.\nThen it was curved.', media: wide }, { title: 'Polish', text: 'The inside first.' }, { title: 'The last day', media: film }], cad: [{ item: wide, caption: 'The clasp' }], finished: [{ item: hero, caption: 'The collar, finished' }],
       timeTaken: 'Four weeks from the agreed drawing', clientQuote: 'I asked for something quiet, and it is.', layout: [{ blockType: 'richText', body: rich('It came back once, a year later.') }, hiddenBlock], consent, _status: 'published',
     })
-    await need('case-studies', { title: 'Told only in blocks', slug: 'template-commission-blocks', brief: rich('One ring, for every day.'), layout: [{ blockType: 'richText', body: rich('Words on a coloured ground.'), tone: 'stone' }, { blockType: 'image', media: wide }, { blockType: 'divider' }, { blockType: 'richText', body: rich('Words after a line.') }], consent, _status: 'published' })
+    await need('case-studies', { title: 'Told only in blocks', slug: 'template-commission-blocks', brief: rich('One ring, for every day.'), layout: [{ blockType: 'richText', body: rich('Words on a coloured ground.'), tone: 'stone' }, { blockType: 'image', media: wide }, { blockType: 'divider' }, { blockType: 'richText', body: rich('Words after a line.') }, ...['start', 'center'].flatMap((alignment) => ['text', 'wide', 'full'].map((width) => ({ blockType: 'richText', body: pictured(wide, 'Words above a photograph.'), alignment, width })))], consent, _status: 'published' })
     await need('case-studies', { title: 'Still on paper', slug: 'template-commission-drawn', sortOrder: 2, sketches: [{ item: sketch }], consent, _status: 'published' })
     await need('case-studies', { title: 'Minimal commission', slug: 'template-commission-minimal', consent, _status: 'published' })
     await need('case-studies', { title: 'Draft commission', slug: 'template-commission-draft', consent, _status: 'draft' })
@@ -825,6 +826,7 @@ export async function storyChecks(base: string, admin: { email: string; password
     }
     const eye = await browser.newPage()
     for (const path of ['/brides', '/bespoke', '/template-house']) await roomForWords(eye, base + path, (m) => fail(`${path}: ${m}`))
+    for (const look of [widthSettings, movedWhole]) await look(eye, base + '/bespoke/template-commission-blocks', (m) => fail(`/bespoke/template-commission-blocks: ${m}`))
     // Without JavaScript everything is there to read and to see, and a film can still be played.
     const plain = await (await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 800 } })).newPage()
     for (const [path, wants] of expect) {
