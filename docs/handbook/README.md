@@ -268,6 +268,8 @@ The admin stops a page from being published and tells you why, in a sentence:
 - **A link that leads nowhere.** It names the address and the place of the link. A page that is still a draft counts as there: the link waits for it. An entry that was deleted does not, nor does a file that is not in the media library.
 - **You are a contributor.** Save the draft and ask an editor or the owner.
 
+What you typed stays on your screen. Put right what is named, then press the button again. On a page without drafts, such as Facts or Navigation, nothing of it is saved until then.
+
 ## Publishing at a set time
 
 The small arrow beside **Publish changes** opens **Schedule Publish**. Choose **Publish** or **Unpublish**, then the day and the hour in Indian time, wherever you are. The page goes online within about ten minutes after that, and the same way a page can be taken down. Everything the admin asks before publishing is asked again at that moment. If something is missing then, nothing happens, and the first screen says so under **Plans that did not happen**, with the reason.
