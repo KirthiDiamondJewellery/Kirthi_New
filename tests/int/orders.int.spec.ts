@@ -1,7 +1,7 @@
 import { getPayload, handleEndpoints, type Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { NewEvent, Order, State } from '@/lib/orders/contract'
-import { clashOf, lockKey, moveOrder, newReference, newToken, openOrders, orderNow, together } from '@/lib/orders/rules'
+import { clashOf, holderOf, lockKey, moveOrder, newReference, newToken, openOrders, orderNow, together } from '@/lib/orders/rules'
 import config from '@/payload.config'
 
 vi.mock('next/cache', () => ({ revalidatePath: () => {} }))
@@ -156,9 +156,13 @@ describe('one way to read an order', () => {
     expect(JSON.stringify(now)).not.toContain('editor@orders.invalid')
     expect([now!.events.map((e) => e.what), now!.lock, now!.next]).toEqual([['expire', 'place'], null, null])
     const other = await make({ piece: piece.id, holdsPiece: lockKey('live', piece.id), holdUntil: NOW })
-    // A trial for the same piece says nothing about the real one.
-    await make({ mode: 'test', piece: piece.id, holdsPiece: lockKey('test', piece.id) })
+    // A trial for the same piece says nothing about the real one. In a trial the real one counts, as it does for whoever has the piece now.
+    const trial = await make({ mode: 'test', piece: piece.id, holdsPiece: lockKey('test', piece.id) }), over = await make({ mode: 'test', piece: piece.id, state: 'expired' })
+    const whoHas = async (id: number) => (await orderNow(payload, { id }))!.lock?.order
     expect((await orderNow(payload, { id: mine!.id }))!.lock).toEqual({ order: other!.id, state: 'awaiting', until: new Date(NOW), byTransfer: false, attempt: null })
+    expect([await whoHas(over!.id), (await holderOf(payload, piece.id, 'test'))!.id, await whoHas(trial!.id)]).toEqual([other!.id, other!.id, trial!.id])
+    await moveOrder(payload, { id: other!.id, state: 'awaiting' }, { state: 'expired', holdsPiece: null })
+    expect([await whoHas(over!.id), (await holderOf(payload, piece.id, 'test'))!.id, await whoHas(mine!.id), await holderOf(payload, piece.id, 'live')]).toEqual([trial!.id, trial!.id, undefined, null])
     for (const odd of ['', 'x'.repeat(40), mine!.token.toUpperCase(), `${mine!.token}0`, newToken()]) expect(await orderNow(payload, { token: odd })).toBeNull()
   })
   it('finds every order that may need somebody, and no other', async () => {

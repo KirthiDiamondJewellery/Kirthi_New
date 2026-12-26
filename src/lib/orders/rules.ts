@@ -41,6 +41,10 @@ const underWay = (o: Order) => o.attempt === 'pending' || o.attempt === 'taken' 
 const paidSomething = (o: Order) => Boolean(o.paymentId) || o.attempt === 'wrong'
 
 export const lockKey = (mode: Order['mode'], pieceId: number) => `${mode === 'test' ? 'test-' : ''}${pieceId}`
+/** The locks that count for a row of this kind, the first of them first: in a trial a real one and then one of the trial, on the real site only real ones. */
+const locksOn = (mode: Order['mode'], piece: number) => (mode === 'test' ? [lockKey('live', piece), lockKey('test', piece)] : [lockKey('live', piece)])
+/** Of the rows found for these locks the one that has the piece. */
+const firstOf = (locks: string[], holders: Order[]) => locks.flatMap((lock) => holders.find((h) => h.holdsPiece === lock) ?? [])[0] ?? null
 export const lockOf = (holder: Order): Lock => ({ order: holder.id, state: holder.state, until: holder.holdUntil ? new Date(holder.holdUntil) : null, byTransfer: Boolean(holder.byTransfer), attempt: holder.attempt ?? null })
 /** The first row of this buyer for this piece: a client's hold, or an order that ended. */
 export const rootOf = (order: Order): number => idOf(order.cameFrom) ?? order.id
@@ -273,7 +277,7 @@ export function dueForDeletion(row: Order | OrderEvent | Complaint | Enquiry, s:
 
 // ---- Reading ----
 const secret = { depth: 0, showHiddenFields: true, overrideAccess: true } as const
-const pieceKey = (o: Order) => { const piece = idOf(o.piece); return piece && !o.madeToOrder ? lockKey(o.mode, piece) : null }
+const locksFor = (o: Order) => { const piece = idOf(o.piece); return piece && !o.madeToOrder ? locksOn(o.mode, piece) : [] }
 const find = async (payload: Payload, where: Where, limit = 0, req?: PayloadRequest) => (await payload.find({ collection: 'orders', where, limit, pagination: false, sort: '-id', req, ...secret })).docs as Order[]
 /** Pages and mails say who looks after an order, so that name comes along. Nothing else of the account does. */
 async function withNames(payload: Payload, orders: Order[]) {
@@ -288,10 +292,10 @@ export async function orderNow(payload: Payload, by: { id: number } | { token: s
   const [order] = await find(payload, 'token' in by ? { token: { equals: by.token } } : { id: { equals: by.id } }, 1)
   return order ? (await complete(payload, [order]))[0] : null
 }
-/** Who has this piece now: the row with its lock, or nobody. In a trial a real lock counts before one of the trial, on the real site only real ones count. */
+/** Who has this piece now: the row with its lock, or nobody. */
 export async function holderOf(payload: Payload, piece: number, mode: Order['mode'], req?: PayloadRequest): Promise<Order | null> {
-  const rows = await find(payload, { holdsPiece: { in: mode === 'test' ? [lockKey('live', piece), lockKey('test', piece)] : [lockKey('live', piece)] } }, 0, req)
-  return rows.find((o) => o.mode === 'live') ?? rows[0] ?? null
+  const locks = locksOn(mode, piece)
+  return firstOf(locks, await find(payload, { holdsPiece: { in: locks } }, 0, req))
 }
 /** Those of these pieces that have an order, now or earlier. */
 export async function everOrdered(payload: Payload, pieces: (number | string)[], req?: PayloadRequest): Promise<(number | string)[]> {
@@ -314,7 +318,7 @@ export async function openOrders(payload: Payload): Promise<OrderNow[]> {
 }
 async function complete(payload: Payload, orders: Order[]): Promise<OrderNow[]> {
   if (!orders.length) return []
-  const wanted = [...new Set(orders.filter((o) => !o.holdsPiece).map(pieceKey).filter((k) => k !== null))]
+  const wanted = [...new Set(orders.filter((o) => !o.holdsPiece).flatMap(locksFor))]
   // A client's hold that has passed its lock on: the order it has become.
   const passed = orders.filter((o) => o.state === 'released' && !o.closedAt).map((o) => o.id)
   const [events, holders, next] = await Promise.all([
@@ -324,7 +328,7 @@ async function complete(payload: Payload, orders: Order[]): Promise<OrderNow[]> 
   ])
   await withNames(payload, orders)
   return orders.map((order) => {
-    const holder = order.holdsPiece ? order : holders.find((h) => h.holdsPiece === pieceKey(order))
+    const holder = order.holdsPiece ? order : firstOf(locksFor(order), holders)
     return { order, events: events.filter((e) => idOf(e.order) === order.id), lock: holder ? lockOf(holder) : null, next: next.find((o) => idOf(o.cameFrom) === order.id) ?? null }
   })
 }
