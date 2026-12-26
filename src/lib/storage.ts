@@ -140,11 +140,12 @@ export const uploadRules = (library: Library): CollectionBeforeOperationHook => 
   if (library === 'papers') delete req.query?.uploadEdits
   const shelf = collection.slug as Shelf, staff = req.user || overrideAccess
   // A cut of the photograph that is there is sent by the site itself (edits.ts), and so is a copy, or a file that came inside its form.
-  let ours = operation === 'update' && Boolean(req.query?.uploadEdits)
+  let ours = operation === 'update' && Boolean(req.query?.uploadEdits), photograph = false
   if (req.file && ['create', 'update', 'updateByID'].includes(operation)) {
     const sent = (req.file as { clientUploadContext?: { prefix?: string; _objectKey?: string } }).clientUploadContext
     const kind = kindOf(library, req.file.mimetype)
     ours = !sent
+    photograph = kind === 'photograph'
     // What a browser has sent ahead already lies in storage under a plain name (see limitUploads).
     if (!sent) req.file.name = plainName(req.file.name, kind)
     const path = sent && [sent.prefix, sent._objectKey, req.file.name].filter(Boolean).join('/')
@@ -159,9 +160,10 @@ export const uploadRules = (library: Library): CollectionBeforeOperationHook => 
     if (library === 'media' && staff) await noPlace(req.file)
     // A film that takes the place of a photograph would keep the measures of that, and the names of its small pictures, which are gone.
     if (kind === 'film' && operation === 'update') Object.assign(((args as { data?: object }).data ??= {}), { width: null, height: null, sizes: Object.fromEntries((collection.upload.imageSizes ?? []).map((s) => [s.name, { filename: null, filesize: null, height: null, mimeType: null, url: null, width: null }])) })
-    if (ours || kind === 'photograph') req.file.name = await freeName(req, shelf, req.file.name, kind === 'photograph' ? '.webp' : undefined)
   }
+  // Before anything is held for this entry: noting the folder ends the transaction (see atOnce), and would let it go.
   if (ours && staff && hasStore(shelf)) await ownFolder(req, shelf)
+  if (req.file && (ours || photograph)) req.file.name = await freeName(req, shelf, req.file.name, photograph ? '.webp' : undefined)
   if (ours && req.file) {
     // Where a file lies is for the site to say, not for a form: of a paper it also tells which store has it. In the folder of the one it replaces it would be looked for in the wrong store, once the key for papers has been set or taken away in between.
     const data = ((args as { data?: Filed }).data ??= {})
