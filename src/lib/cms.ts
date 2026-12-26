@@ -33,19 +33,21 @@ export const siteInfo = cache(async (): Promise<SiteInfo> => {
 
 const published = { _status: { equals: 'published' } } as const
 export { PER_PAGE }
+// Pieces and articles entered in the same moment go by their number, the last first. Without it the database gives them now in one order and
+// now in another, and one of them may stand on two pages of a list and another on none.
 /** Every published piece or article, for the lists that need them all (llms.txt, the feed). Only what a list shows is read. The cover of an article or a collection may be a film, whose still picture lies a step deeper. */
-export const publishedPieces = cache(async () => shown((await (await cms()).find({ collection: 'pieces', where: published, sort: ['sortOrder', '-createdAt'], limit: 2000, depth: 1, pagination: false, select: { name: true, slug: true, shortDescription: true, reference: true, availability: true, images: true, featured: true, sortOrder: true, createdAt: true, seo: { noindex: true } } })).docs))
-export const publishedArticles = cache(async () => shown((await (await cms()).find({ collection: 'journal', where: published, sort: ['-publishedOn', '-createdAt'], limit: 2000, depth: 2, pagination: false, select: { title: true, slug: true, summary: true, directAnswer: true, category: true, cover: true, publishedOn: true, createdAt: true, featured: true, sortOrder: true, seo: { noindex: true } } })).docs))
+export const publishedPieces = cache(async () => shown((await (await cms()).find({ collection: 'pieces', where: published, sort: ['sortOrder', '-createdAt', '-id'], limit: 2000, depth: 1, pagination: false, select: { name: true, slug: true, shortDescription: true, reference: true, availability: true, images: true, featured: true, sortOrder: true, createdAt: true, seo: { noindex: true } } })).docs))
+export const publishedArticles = cache(async () => shown((await (await cms()).find({ collection: 'journal', where: published, sort: ['-publishedOn', '-createdAt', '-id'], limit: 2000, depth: 2, pagination: false, select: { title: true, slug: true, summary: true, directAnswer: true, category: true, cover: true, publishedOn: true, createdAt: true, featured: true, sortOrder: true, seo: { noindex: true } } })).docs))
 const listed = <T extends { docs: unknown[] }>(found: T): T => ({ ...found, docs: shown(found.docs) })
 /** What a list shows of a piece. */
 const tile = { name: true, slug: true, reference: true, availability: true, images: true } as const
 /** One page of a list, with the count of pages. */
-export const piecesPage = cache(async (page: number) => listed(await (await cms()).find({ collection: 'pieces', where: published, sort: ['sortOrder', '-createdAt'], limit: PER_PAGE.pieces, page, depth: 1, select: tile })))
-export const articlesPage = cache(async (page: number) => listed(await (await cms()).find({ collection: 'journal', where: published, sort: ['sortOrder', '-publishedOn', '-createdAt'], limit: PER_PAGE.journal, page, depth: 2, select: { title: true, slug: true, summary: true, category: true, cover: true, publishedOn: true, sortOrder: true } })))
+export const piecesPage = cache(async (page: number) => listed(await (await cms()).find({ collection: 'pieces', where: published, sort: ['sortOrder', '-createdAt', '-id'], limit: PER_PAGE.pieces, page, depth: 1, select: tile })))
+export const articlesPage = cache(async (page: number) => listed(await (await cms()).find({ collection: 'journal', where: published, sort: ['sortOrder', '-publishedOn', '-createdAt', '-id'], limit: PER_PAGE.journal, page, depth: 2, select: { title: true, slug: true, summary: true, category: true, cover: true, publishedOn: true, sortOrder: true } })))
 
 /** A piece belongs to a collection when either side says so: first those chosen in the collection, in that order, then those that name it themselves. */
 export async function piecesOf(c: Pick<Collection, 'id' | 'pieces'>) {
-  const naming = await (await cms()).find({ collection: 'pieces', where: { and: [published, { collection: { equals: c.id } }] }, sort: ['sortOrder', '-createdAt'], limit: 2000, depth: 1, pagination: false, select: tile })
+  const naming = await (await cms()).find({ collection: 'pieces', where: { and: [published, { collection: { equals: c.id } }] }, sort: ['sortOrder', '-createdAt', '-id'], limit: 2000, depth: 1, pagination: false, select: tile })
   return joined<Pick<Piece, 'id' | keyof typeof tile>>(chosen(c), shown(naming.docs))
 }
 const chosen = (c: Pick<Collection, 'pieces'>) => (c.pieces ?? []).filter((p): p is Piece => typeof p === 'object' && p._status === 'published')
