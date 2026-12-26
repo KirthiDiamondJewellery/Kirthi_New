@@ -44,6 +44,17 @@ export function opensAt(from: Date, b: Shop[]): Date {
   const next = following(from, b)[0]
   return next ? openings(next, b)[0].opens : from
 }
+/** The moment at which the house has been open for so many hours since then. */
+export function afterOpening(from: Date, hours: number, b: Shop[]): Date {
+  let at = from.getTime(), left = hours * HOUR
+  for (const day of [indiaDate(from), ...following(from, b)]) for (const { opens, closes } of openings(day, b)) {
+    const start = Math.max(opens.getTime(), at), room = closes.getTime() - start
+    if (room >= left) return new Date(start + left)
+    // Two boutiques that are open at the same time do not make two hours of one.
+    if (room > 0) { left -= room; at = closes.getTime() }
+  }
+  return new Date(from.getTime() + hours * HOUR)
+}
 /** For "We will call you …": "today" until an hour before the last boutique closes, then "tomorrow", "on Monday", or a day with its date when it is a week away. */
 export function callDay(from: Date, b: Shop[]): string {
   if (openings(indiaDate(from), b).some((o) => o.closes.getTime() - HOUR >= from.getTime())) return 'today'

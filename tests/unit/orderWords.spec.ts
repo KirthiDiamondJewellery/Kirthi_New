@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Actor, Boutique, Order, SaidCode, State, TextName } from '@/lib/orders/contract'
 import { timeLeft } from '@/components/admin/DaysLeft'
-import { addWorkingDays, callDay, endOfNextWorkingDay, opensAt, openWhen, workingDay } from '@/lib/orders/days'
+import { addWorkingDays, afterOpening, callDay, endOfNextWorkingDay, opensAt, openWhen, workingDay } from '@/lib/orders/days'
 import { can, canClaim, LABEL, ON_PIECE, STEPS } from '@/lib/orders/rules'
 import { isSaid, said } from '@/lib/orders/said'
 import { text } from '@/lib/orders/texts'
@@ -54,6 +54,16 @@ describe('the working days of the house', () => {
     const opens = (from: string, b = both) => opensAt(at(from), b).toISOString()
     expect([opens('2026-12-26T06:00:00.000Z'), opens('2026-12-26T01:00:00.000Z'), opens('2026-12-26T13:30:00.000Z'), opens('2026-12-26T13:29:00.000Z')]).toEqual(['2026-12-26T06:00:00.000Z', '2026-12-26T04:30:00.000Z', '2026-12-28T04:30:00.000Z', '2026-12-26T13:29:00.000Z'])
     expect(opens('2026-12-26T01:00:00.000Z', [KOCHI, { ...CALICUT, hours: [{ days: ['Saturday'], opens: '09:00', closes: '12:00' }] } as Boutique])).toBe('2026-12-26T03:30:00.000Z')
+  })
+  it('two hours of opening are counted while somebody is there', () => {
+    const later = (from: string, b = both, hours = 2) => afterOpening(at(from), hours, b).toISOString(), early = { ...CALICUT, hours: [{ days: ['Saturday'], opens: '08:00', closes: '11:00' }] } as Boutique
+    // At noon; before opening; half an hour before closing time on Saturday; on Sunday; at closing time itself.
+    expect(['2026-12-26T06:30:00.000Z', '2026-12-26T01:00:00.000Z', '2026-12-26T13:00:00.000Z', '2026-12-27T06:30:00.000Z', '2026-12-26T13:30:00.000Z'].map((from) => later(from)))
+      .toEqual(['2026-12-26T08:30:00.000Z', '2026-12-26T06:30:00.000Z', '2026-12-28T06:00:00.000Z', '2026-12-28T06:30:00.000Z', '2026-12-28T06:30:00.000Z'])
+    // The two hours in which both are open are two hours, not four; and one that opens earlier begins the count.
+    expect([later('2026-12-26T01:00:00.000Z', [KOCHI, early], 3), later('2026-12-26T01:00:00.000Z', [KOCHI, early], 4)]).toEqual(['2026-12-26T05:30:00.000Z', '2026-12-26T06:30:00.000Z'])
+    // Longer than a day of theirs, over a holiday, and in a house that is closed for a year.
+    expect([later('2026-12-26T04:30:00.000Z', both, 10), later('2026-12-26T13:30:00.000Z', [shop({ exceptions: closed('2026-12-28') as never })]), later('2026-12-26T13:30:00.000Z', [shop({ hours: [{ days: [], opens: '10:00', closes: '19:00' }] as never })])]).toEqual(['2026-12-28T05:30:00.000Z', '2026-12-29T06:30:00.000Z', '2026-12-26T15:30:00.000Z'])
   })
   it('“We will call you” names a day on which somebody is there', () => {
     const calls = (from: string, b = both) => callDay(at(from), b)
@@ -108,7 +118,7 @@ describe('every code has a sentence', () => {
       ['money-gone', 'staff', { ...ended, refundSeen: 120000 }, {}, 'Do not send the piece. ₹1,200 has gone back to this buyer.'], ['money-gone', 'staff', { ...ended, dispute: 'open', refundSeen: 5 }, {}, 'Do not send the piece. The buyer’s bank questions this payment.'],
       ['too-early', 'staff', anOrder({ state: 'paid', madeToOrder: true, paidAt: '2026-12-25T08:51:00.000Z', knownAt: '2026-12-25T08:52:00.000Z' }), {}, 'Work can begin from 14:22 on 26 December, India time.'], ['too-early', 'staff', anOrder({ state: 'paid' }), {}, 'Not on the day of payment. From tomorrow.'],
       ['stop-parcel', 'staff', ended, {}, 'The buyer cancelled at 16:10 on 25 December. Call the courier and stop the parcel. Do not refund yet.'], ['stop-parcel', 'staff', ended, { by: 'house' }, 'The order was cancelled at 16:10 on 25 December. Call the courier and stop the parcel. Do not refund yet.'],
-      ['buyer-paying', 'staff', o, {}, 'Somebody is buying this piece online and can pay until 14:35. Take no money for it before then.'], ['buyer-paying', 'staff', { ...o, byTransfer: true, payBy: '2026-12-28T18:29:59.999Z' }, {}, 'Ordered online. We wait for a bank transfer until the end of Monday, 28 December. Take no money for it in the meantime.'],
+      ['buyer-paying', 'staff', o, {}, 'Somebody is buying this piece online and can pay until 14:35. Take no money for it before then.'], ['buyer-paying', 'staff', { ...o, attempt: 'unknown' }, {}, 'Somebody has ordered this piece online, and the payment is not clear yet. Take no money for it until the piece is free again.'], ['buyer-paying', 'staff', { ...o, byTransfer: true, payBy: '2026-12-28T18:29:59.999Z' }, {}, 'Ordered online. We wait for a bank transfer until the end of Monday, 28 December. Take no money for it in the meantime.'],
       ['hold', 'staff', anOrder({ state: 'held', buyerEmail: null, holdUntil: '2026-12-28T08:30:00.000Z' }), { name: 'Deepa', link: 'https://test.invalid/order/x' }, 'Held for Deepa until 14:00 on 28 December. Copy the link for the client: https://test.invalid/order/x'],
     ]
     expect(table.map(([code, who, order, x]) => [code, said(code, who, order, x)])).toEqual(table.map(([code, , , , wanted]) => [code, wanted]))
