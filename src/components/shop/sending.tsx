@@ -38,7 +38,7 @@ export function useSending<S extends State>(action: Action<S>, first: S) {
   }, [n])
   const now = (more?: ReactNode) => (
     <div id="now" ref={box} role="status" aria-atomic="true" tabIndex={-1} className={amiss ? 'errors' : undefined}>
-      {wrong.length ? <><h2>Please look at {wrong.length > 1 ? `these ${wrong.length} fields` : 'this field'} again</h2><ul>{wrong.map(([name, says]) => <li key={name}><a href={`#f-${name}`} onClick={(e) => { const to = document.getElementById(`f-${name}`); if (!to) return; e.preventDefault(); to.scrollIntoView({ block: 'center' }); to.focus({ preventScroll: true }) }}>{says}</a></li>)}</ul></> : null}
+      {wrong.length ? <><h2>{`Please look at ${wrong.length > 1 ? `these ${wrong.length} fields` : 'this field'} again`}</h2><ul>{wrong.map(([name, says]) => <li key={name}><a href={`#f-${name}`} onClick={(e) => { const to = document.getElementById(`f-${name}`); if (!to) return; e.preventDefault(); to.scrollIntoView({ block: 'center' }); to.focus({ preventScroll: true }) }}>{says}</a></li>)}</ul></> : null}
       {form ? <p>{tie(form)}</p> : null}
       {more}
     </div>

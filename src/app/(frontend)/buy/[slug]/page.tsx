@@ -117,7 +117,7 @@ export default async function Buy({ params, searchParams }: Props) {
         head={<div className="page-head"><div className="wrap">{back}<h1 className={long(copy.name) || undefined}>Order {tie(copy.name, 'title')}</h1><p className="sub">Step 1 of 3: your details.</p></div></div>}
         piece={<ThePiece copy={copy} />}
         applies={price ? <div className="applies">
-          {price.gold ? <p>Price for {dayInWords(price.gold.rateDate)}, at that day&rsquo;s gold rate.</p> : null}
+          {price.gold ? <p>{tie(`Price for ${dayInWords(price.gold.rateDate)}, at that day’s gold rate.`)}</p> : null}
           {huid ? <p>Hallmark: HUID {huid}. You can check it in the BIS Care app.</p> : null}
           {copy.certificate ? <p>Certificate: {copy.certificate}</p> : null}
           <p>{tie(`If you pay today, the piece is ${text('by', site, null, { paise: `${price.total}`, date: new Date(now.getTime() + copy.days * 86_400_000).toISOString() })}.`)}</p>
