@@ -122,5 +122,8 @@ export const settingsNotOverNewer: NonNullable<NonNullable<GlobalConfig['hooks']
 export const noteSaver: CollectionBeforeChangeHook = async ({ data, collection, context, originalDoc, req }) => {
   // Which entries are among several that are changed at once, or which one an earlier version belongs to, is not known before this.
   if (originalDoc?.id) await itsTurnSoon(req, collection.slug, originalDoc.id)
+  // Several are all read before the first is written. What was saved in one of them since would lie beneath the older text, and nobody would be told.
+  if ((context.several as { collection: string } | null | undefined)?.collection === collection.slug && Date.parse((await newestOf(req, collection.slug, originalDoc.id))?.updatedAt ?? '') > Date.parse(originalDoc.updatedAt))
+    throw new APIError('This was saved from somewhere else in the same moment, so it stays as it is. Do it once more for this one.', 409, undefined, true)
   return { ...data, savedBy: req.payloadAPI === 'local' || context.takenBack ? null : (req.user?.id ?? null), savedFrom: context.savedFrom ?? null }
 }

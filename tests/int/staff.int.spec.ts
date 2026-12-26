@@ -229,6 +229,7 @@ describe('a page that stands open in two places', () => {
   })
   describe('two saves of one entry that overlap', () => {
     const inList = async (id: number) => (await payload.find({ collection: 'pieces', where: { id: { equals: id } }, draft: true, depth: 0 })).docs.map((d) => `${d._status} ${d.shortDescription}`)
+    const OVERTAKEN = 'This was saved from somewhere else in the same moment, so it stays as it is. Do it once more for this one.'
     it('“Publish” pressed while the last letters are on their way: the entry stands in its list once, as it was published', async () => {
       const ring = await piece({ name: 'Typed and published' }), form = { ...(await open(ring.id)), savedFrom: 'desk' }
       const [typing, publishing] = await overlap('createVersion', () => ask('PATCH', `/pieces/${ring.id}${TYPING}`, 'editor', { ...form, shortDescription: 'Typed and mo', _status: 'draft' }), () => ask('PATCH', `/pieces/${ring.id}?depth=0`, 'editor', { ...form, shortDescription: 'Typed and more.', _status: 'published' }))
@@ -241,10 +242,20 @@ describe('a page that stands open in two places', () => {
       expect([anna.status, editor.status, editor.says]).toEqual([200, 409, expect.stringMatching(/^Anna changed this/)])
       expect(await inList(ring.id)).toEqual(['draft Written by anna.'])
     })
-    it('a box changed in the list while somebody types there', async () => {
+    it('a box changed in the list while somebody types there: the words stay, and whoever changed the box is told', async () => {
       const ring = await piece({ name: 'Typed and ticked', _status: 'draft' }), form = { ...(await open(ring.id)), savedFrom: 'desk' }
       const [typing, ticked] = await overlap('createVersion', () => ask('PATCH', `/pieces/${ring.id}${TYPING}`, 'anna', { ...form, shortDescription: 'Typed.', _status: 'draft' }), () => ask('PATCH', `/pieces${several([ring.id], '&draft=true')}`, 'editor', { reference: 'S 2033', _status: 'draft' }))
-      expect([typing.status, ticked.status, (await inList(ring.id)).length]).toEqual([200, 200, 1])
+      expect([typing.status, ticked.status, ticked.says]).toEqual([200, 400, `“Typed and ticked”: ${OVERTAKEN}`])
+      expect(await inList(ring.id)).toEqual(['draft Typed.'])
+    })
+    it('the same when all were read before the words arrived, and that entry’s turn comes after; the others are changed', async () => {
+      const ids = [(await piece({ name: 'Changed at once', _status: 'draft' })).id, (await piece({ name: 'Typed in meanwhile', _status: 'draft' })).id], form = { ...(await open(ids[1])), savedFrom: 'desk' }, read = payload.db.queryDrafts
+      const begun = new Promise<void>((on) => { vi.spyOn(payload.db, 'queryDrafts').mockImplementationOnce(async (args) => { const all = await read.call(payload.db, args); on(); await new Promise((r) => setTimeout(r, 1500)); return all as never }) })
+      const many = ask('PATCH', `/pieces${several(ids, '&draft=true')}`, 'anna', { metal: 'Gold', _status: 'draft' })
+      await begun
+      expect((await ask('PATCH', `/pieces/${ids[1]}${TYPING}`, 'editor', { ...form, shortDescription: 'The last words.', _status: 'draft' })).status).toBe(200)
+      expect([(await many).status, (await many).says]).toEqual([400, `“Typed in meanwhile”: ${OVERTAKEN}`])
+      expect(await Promise.all(ids.map(open))).toMatchObject([{ metal: 'Gold' }, { metal: null, shortDescription: 'The last words.' }])
     })
     it('two people change one box each of the same entries, from lists in opposite orders: both boxes stand there', async () => {
       const ids = [(await piece({ name: 'First of both', _status: 'draft' })).id, (await piece({ name: 'Second of both', _status: 'draft' })).id]
