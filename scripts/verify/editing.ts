@@ -92,6 +92,18 @@ export async function editingJourneys(base: string, admin: Account, env: Record<
     await desk.page.locator('.collection-list').waitFor({ timeout: 20000 }).catch(() => fail('Whoever goes back from an entry to its list still has the entry on the screen'))
     if (!(await comes(async () => (await kept('pieces', last)).reference === 'typed before going back'))) fail('The last word is lost when somebody goes back at once')
 
+    // Whoever pressed a link by mistake and writes on while the last words are still being saved keeps those as well.
+    await open(desk.page, `/admin/collections/pieces/${last}`, '#field-name')
+    let written = () => {}
+    const on = new Promise<void>((r) => { written = r })
+    await desk.page.route(/autosave=true/, async (r) => { await on; await r.continue() })
+    await desk.page.fill('#field-reference', 'pressed by mistake')
+    await desk.page.locator('.step-nav a').last().click({ noWaitAfter: true })
+    await desk.page.fill('#field-reference', 'pressed by mistake, and written on')
+    written()
+    if (!(await comes(async () => (await kept('pieces', last)).reference === 'pressed by mistake, and written on'))) fail('What is written while a page is about to go is lost')
+    await desk.page.unrouteAll({ behavior: 'ignoreErrors' })
+
     // While the admin saves the last word by itself its buttons are grey. “Publish”, pressed just then, is carried out all the same.
     const button = '#action-publish, #action-save', soon = await make('pieces', { name: 'Pressed at once' })
     await open(desk.page, `/admin/collections/pieces/${soon}`, '#field-name')

@@ -99,11 +99,11 @@ export function KeepWork() {
   const { id, collectionSlug, hasPublishedDoc, mostRecentVersionIsAutosaved, setMostRecentVersionIsAutosaved, setUnpublishedVersionCount, unpublishedVersionCount } = useDocumentInfo()
   const { config } = useConfig()
   const { setBackgroundProcessing, submit } = useForm()
-  const modified = useFormModified(), saving = useFormBackgroundProcessing(), sending = useFormProcessing()
-  const { closeModal, openModal } = useModal()
-  const { drawerSlug } = useDocumentDrawerContext()
+  const modified = useFormModified(), saving = useFormBackgroundProcessing()
+  const { openModal } = useModal()
   const { startRouteTransition } = useRouteTransition()
   const router = useRouter()
+  const sending = useFormProcessing(), { closeModal } = useModal(), { drawerSlug } = useDocumentDrawerContext()
   const asking = `kd-leave-${useId()}`
 
   // This screen's own name. The form fills itself in once more just after it has appeared, and what was set before that is
@@ -163,11 +163,13 @@ export function KeepWork() {
   const here = useRef(true)
   useEffect(() => { here.current = true; return () => { here.current = false } }, [])
   const leave = useCallback(async (go: () => void) => {
-    leaving.current = () => { givenUp.current = true; go() }
-    const saved = await now.current.save()
+    leaving.current = go
+    let saved = await now.current.save()
+    // Whoever pressed by mistake and writes on meanwhile has given nothing up. That is saved as well, here, or below while the next page loads.
+    for (let i = 0; i < 5 && saved && here.current && now.current.modified; i++) saved = await now.current.save()
     // Whoever did not wait for that is somewhere else by now, and is not fetched back.
     if (!here.current) return
-    if (saved) leaving.current()
+    if (saved) go()
     else openModal(now.current.asking)
   }, [openModal])
   useAskBeforeBack(modified || busy, leave)
@@ -208,7 +210,7 @@ export function KeepWork() {
         : late ? <p className="kd-unsaved" role="status">{LATE[late]}</p> : null}
       <ConfirmationModal
         modalSlug={asking} heading="Leave without saving?" body="What you typed last could not be saved. Stay on this page to try again, or to copy it."
-        cancelLabel="Stay on this page" confirmLabel="Leave without it" onConfirm={() => leaving.current()}
+        cancelLabel="Stay on this page" confirmLabel="Leave without it" onConfirm={() => { givenUp.current = true; leaving.current() }}
       />
     </>
   )
