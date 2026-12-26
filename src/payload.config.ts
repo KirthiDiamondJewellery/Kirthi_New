@@ -72,7 +72,7 @@ export default buildConfig({
     components: {
       beforeDashboard: ['@/components/admin/Dashboard#Dashboard'],
       graphics: { Logo: '@/components/admin/Logo#Logo', Icon: '@/components/admin/Logo#Icon' },
-      header: ['@/components/admin/WayBack#WayBack'],
+      header: ['@/components/admin/WayBack#WayBack', '@/components/admin/MenuShut#MenuShut'],
     },
     // See a draft on the real page, at phone, tablet and desktop widths, beside the editor.
     livePreview: {
