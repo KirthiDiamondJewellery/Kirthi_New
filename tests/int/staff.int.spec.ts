@@ -210,6 +210,14 @@ describe('a page that stands open in two places', () => {
     const said = (await payload.find({ collection: 'audit-log', where: { document: { equals: String(ring.id) }, area: { equals: 'pieces' } }, sort: 'id' })).docs.map((d) => `${d.userEmail?.split('@')[0]} ${d.action}`)
     expect(said).toEqual(['anna created', 'contributor updated'])
   })
+  it('and so does somebody who has first taken that page down', async () => {
+    const ring = await piece({ name: 'Anna’s ring on the site' })
+    const types = async (who: string, savedFrom: string, shortDescription: string) => expect((await ask('PATCH', `/pieces/${ring.id}${TYPING}`, who, { ...(await open(ring.id)), savedFrom, shortDescription, _status: 'draft' })).status).toBe(200)
+    await types('anna', 'desk', 'An hour of work.')
+    expect((await ask('PATCH', `/pieces/${ring.id}?unpublishAllLocales=true`, 'editor', { _status: 'draft' })).status).toBe(200)
+    for (const t of ['Sh', 'Short.']) await types('editor', 'phone', t)
+    expect((await versions(ring.id)).map((v) => v.version.shortDescription).slice(0, 3)).toEqual(['Short.', 'Sh', 'An hour of work.'])
+  })
   it('the end of a consent is not undone by a form that was open before, not even by the same person’s', async () => {
     const hero = (await photo()).id, story = (await ask('POST', '/bridal-stories?depth=0', 'editor', { title: 'A wedding', hero, consent: { confirmed: true, document: (await paper()).id }, _status: 'published' })).json.doc
     const read = async () => (await payload.findByID({ collection: 'bridal-stories', id: story.id, draft: true, depth: 0 }))
@@ -342,6 +350,13 @@ describe('several entries changed from the list', () => {
     expect((await open(two.id)).shortDescription).toBe('A change waiting')
     expect((await ask('PATCH', `/pieces/${two.id}`, 'editor', { _status: 'draft' })).status).toBe(200)
     expect((await open(two.id)).shortDescription).toBe('A change waiting')
+  })
+  it('taking several down leaves alone what is not on the site, also when nobody has sorted those out first', async () => {
+    const [half, live] = [(await ask('POST', '/pieces?draft=true', 'anna', { name: 'Still being written', _status: 'draft' })).json.doc as Entry, await piece({ name: 'To come down' })]
+    await ask('PATCH', `/pieces/${half.id}${TYPING}`, 'anna', { ...(await open(half.id)), shortDescription: 'An hour of work.', _status: 'draft' })
+    const r = await ask('PATCH', `/pieces${several([half.id, live.id])}`, 'editor', { _status: 'draft' })
+    expect([r.status, r.json.docs.map((d: Entry) => d.name)]).toEqual([200, ['To come down']])
+    expect([(await onSite(live.id))?._status, (await open(half.id)).shortDescription]).toEqual(['draft', 'An hour of work.'])
   })
   it('one that nobody has published yet does not go on the site together with one box', async () => {
     const [half, live] = [(await ask('POST', '/pieces?draft=true', 'anna', { name: 'Half written', shortDescription: 'Half a sen', _status: 'draft' })).json.doc as Entry, await piece({ name: 'Long there' })]
@@ -566,6 +581,22 @@ describe('what was deleted', () => {
     const back = await ask('PATCH', `/policies/${policy.id}?trash=true`, 'editor', { deletedAt: null, _status: 'published' })
     expect([back.status, back.says]).toEqual([400, expect.stringMatching(/already in use/)])
     expect((await ask('PATCH', `/policies/${policy.id}?trash=true`, 'editor', { deletedAt: null, slug: 'rules-of-old', _status: 'published' })).status).toBe(200)
+  })
+  it('goes into the trash as well when somebody else has meanwhile taken the address in its draft, and keeps the one visitors know', async () => {
+    const drafted = async (name: string) => {
+      const ring = await piece({ name })
+      expect((await ask('PATCH', `/pieces/${ring.id}${TYPING}`, 'anna', { ...(await open(ring.id)), slug: `${ring.slug}-of-old`, _status: 'draft' })).json.doc.slug).toBe(`${ring.slug}-of-old`)
+      await piece({ name: `The other ${name}`, slug: `${ring.slug}-of-old` })
+      return ring
+    }
+    const [alone, first, second] = [await drafted('Shell ring'), await drafted('Wave ring'), await drafted('Moon ring')]
+    for (const [path, rings] of [[`/${alone.id}`, [alone]], [several([first.id, second.id]), [first, second]]] as const) {
+      const r = await ask('PATCH', `/pieces${path}`, 'editor', trash)
+      expect([r.status, r.says]).toEqual([200, ''])
+      for (const ring of rings) expect(await payload.findByID({ collection: 'pieces', id: ring.id, trash: true })).toMatchObject({ slug: ring.slug, deletedAt: expect.any(String) })
+    }
+    expect((await ask('PATCH', `/pieces/${alone.id}?trash=true`, 'editor', { deletedAt: null, _status: 'published' })).status).toBe(200)
+    expect(await onSite(alone.id)).toMatchObject({ slug: 'shell-ring', _status: 'published' })
   })
   it('an author or a testimonial that a page needs cannot be deleted, and the page is named', async () => {
     const author = await payload.create({ collection: 'authors', data: { name: 'Needed', credentials: 'Writer' } })
