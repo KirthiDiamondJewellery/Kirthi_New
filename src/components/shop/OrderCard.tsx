@@ -21,7 +21,7 @@ export const Step = ({ order, name, main, children }: { order: Order; name: stri
   <form method="post" action={`/order/${order.token}/step`}><button className={main ? 'btn primary' : 'btn'} name="do" value={name}>{children}</button></form>
 )
 /** Something that is there for whoever wants it, and closed until then. */
-export const Closed = ({ title, children }: { title: string; children: ReactNode }) => <details><summary><h3>{title}</h3></summary>{children}</details>
+export const Closed = ({ title, children }: { title: string; children: ReactNode }) => <details><summary><h2>{title}</h2></summary>{children}</details>
 export const ThePrice = ({ price, ways }: { price: PriceCopy; ways: Way[] }) => (
   <div className="pricing">
     <p className="price">{money(price.total)} <span className="note">including GST</span></p>
@@ -125,7 +125,7 @@ async function Another({ o, now }: { o: Order; now: Date }) {
   if (open.state === 'closed' || open.mode !== o.mode) return null
   const [payload, rate, locks] = await Promise.all([cms(), goldRate(), lockedPieces(open.mode)]), facts = await payload.findGlobal({ slug: 'facts', depth: 0 })
   const pieces = (await payload.find({ collection: 'pieces', where: { _status: { equals: 'published' } }, sort: ['sortOrder', '-createdAt'], pagination: false, limit: 2000, depth: 0 })).docs as Piece[]
-  const free = pieces.flatMap((piece) => { const q = quoteOf({ piece, rate, facts, shop: open, lock: locks.get(piece.id) ?? null, hold: false, now }); return q.price && !q.why ? [{ slug: piece.slug, says: `${piece.name}, ${money(q.price.total)}` }] : [] })
+  const free = pieces.flatMap((piece) => { const q = quoteOf({ piece, rate, facts, shop: open, lock: locks.get(piece.id) ?? null, hold: false, now }); return q.price && !q.why ? [{ slug: piece.slug, says: [piece.name, piece.reference, money(q.price.total)].filter(Boolean).join(', ') }] : [] })
   return free.length ? (
     <Closed title="Order another piece with the same details">
       <form className="order-form" method="post" action={`/order/${o.token}/step`}>

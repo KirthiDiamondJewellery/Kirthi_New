@@ -8,6 +8,9 @@ import { fields } from './fields'
 import { PriceParts } from './PriceParts'
 import { type Action, ForMachines, SendIt, useSending } from './sending'
 
+/** The list of src/lib/states.ts goes by the numbers of the tax department, and nobody looks for his State by number. */
+const BY_NAME = [...STATES].sort((a, b) => (a.name < b.name ? -1 : 1))
+
 /** What the page has to say beside the fields. It is made on the server, together with the price, and comes anew with every answer. */
 type Said = {
   pan: ReactNode; terms: string; press: string | null
@@ -105,7 +108,7 @@ export function BuyForm({ action, first, made, asksPan, boutiques, said, head, p
               {aid('state', 'The State where you live. It decides how the GST is split. If you live abroad and want to collect the piece yourself, please call us before you order.', collected.className)}
               <select id="f-state" name="state" defaultValue={values.state ?? ''} autoComplete={`${both ? 'section-to shipping ' : ''}address-level1`} aria-describedby={about('state', true)} aria-invalid={bad('state')}>
                 <option value="">Please choose</option>
-                {STATES.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}
+                {BY_NAME.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}
               </select>
             </div>
             {both && !made ? <div className="if-courier">{field('wishes', 'Anything the courier should know? (optional)', null, { lines: 2 })}</div> : null}

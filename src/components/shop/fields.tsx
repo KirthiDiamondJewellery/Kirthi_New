@@ -11,7 +11,8 @@ export const boxOf = (name: string) => (name.startsWith('born') ? 'born' : name)
 export function fields(values: Record<string, string> = {}, wrong: Record<string, string> = {}) {
   const about = (name: string, hint?: unknown) => [hint ? `f-${name}-hint` : '', wrong[name] ? `f-${name}-error` : ''].filter(Boolean).join(' ') || undefined
   const bad = (name: string) => (wrong[name] ? true : undefined)
-  const aid = (name: string, hint?: ReactNode, when = '') => <>{hint ? <span id={`f-${name}-hint`} className={`hint ${when}`.trim()}>{hint}</span> : null}{wrong[name] ? <span id={`f-${name}-error`} className="wrong">{wrong[name]}</span> : null}</>
+  /** A hint that stands there only `when` lies within what the field points to: what it points to itself is read out also while nobody can see it. */
+  const aid = (name: string, hint?: ReactNode, when?: string) => <>{hint ? <span id={`f-${name}-hint`} className={when ? undefined : 'hint'}>{when ? <span className={`hint ${when}`}>{hint}</span> : hint}</span> : null}{wrong[name] ? <span id={`f-${name}-error`} className="wrong">{wrong[name]}</span> : null}</>
   const field = (name: string, label: string, hint?: ReactNode, { lines, ...rest }: { lines?: number } & InputHTMLAttributes<HTMLInputElement> = {}) => {
     const box = { id: `f-${name}`, name, defaultValue: values[name] ?? '', 'aria-describedby': about(name, hint), 'aria-invalid': bad(name) }
     return <div className="field"><label htmlFor={`f-${name}`}>{label}</label>{aid(name, hint)}{lines ? <textarea {...box} rows={lines} autoComplete={rest.autoComplete} /> : <input {...box} {...rest} />}</div>
