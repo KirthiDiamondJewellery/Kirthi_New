@@ -423,7 +423,7 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
     const send = (path: string, body: object, method = 'POST') => fetch(base + path, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
     const read = [...lists, ...settings.map((g) => `globals/${g}`)].flatMap((n) => [`/api/${n}`, `/api/${n}/versions`])
     for (const p of read) { const r = await fetch(base + p), said = await r.text(); if (![401, 403, 404, 501].includes(r.status) && said !== '{"message":"Not Found","value":null}') fail(`${p} answers a stranger with ${r.status}`) }
-    const change = [...lists.flatMap((n) => [['POST', `/api/${n}`], ...['PATCH', 'DELETE'].flatMap((m) => [[m, `/api/${n}/999999999`], [m, `/api/${n}?where[id][equals]=999999999`]])]), ...settings.map((g) => ['POST', `/api/globals/${g}`])]
+    const change = [...lists.flatMap((n) => [['POST', `/api/${n}`], ...['PATCH', 'DELETE'].flatMap((m) => [[m, `/api/${n}/999999999`], [m, `/api/${n}?where[id][equals]=999999999`]])]), ...settings.map((g) => ['POST', `/api/globals/${g}`]), ['POST', '/api/enquiries/look']]
     for (const [method, p] of change) { const { status } = await send(p, {}, method); if (![401, 403, 501].includes(status)) fail(`A stranger who sends ${method} to ${p} is not turned away but answered with ${status}`) }
     // The host calls these by the clock. A stranger has to hear "not allowed". "Not found" would mean that the host finds nothing there either.
     const timed = (JSON.parse(fs.readFileSync('vercel.json', 'utf8')) as { crons: { path: string }[] }).crons.map((c) => c.path)

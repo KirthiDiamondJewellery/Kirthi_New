@@ -108,6 +108,7 @@ const faults = (site: string, secret: string): [string, Fault[]][] => [
     { what: 'earlier versions that anybody can read', at: '/api/pages/versions', says: /\/api\/pages\/versions answers a stranger with 200/, change: answer(200) },
     { what: 'a list that anybody can add to', at: '/api/journal', says: /A stranger who sends POST to \/api\/journal is not turned away but answered with 201/, change: (a, _, method) => { if (method === 'POST') a.status = 201 } },
     { what: 'a stranger who gets as far as asking whether an entry is there', at: '/api/media/999999999', says: /A stranger who sends DELETE to \/api\/media\/999999999 is not turned away but answered with 404/, change: (a, _, method) => { if (method === 'DELETE') a.status = 404 } },
+    { what: 'a look for a person that anybody can make', at: '/api/enquiries/look', says: /A stranger who sends POST to \/api\/enquiries\/look is not turned away but answered with 200/, change: answer(200) },
     { what: 'a key in what the site says of its health', at: '/health', says: /\/health contains PAYLOAD_SECRET/, change: (a) => { a.body = Buffer.concat([a.body, Buffer.from(secret)]) } },
     { what: 'a key in a file of the build', at: '/shop', says: /\.next\/server\/app\/index\.html contains PLANTED_TOKEN/, change: () => {} },
   ]],
