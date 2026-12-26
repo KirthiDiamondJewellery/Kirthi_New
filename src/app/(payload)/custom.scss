@@ -54,7 +54,7 @@ html[data-theme='dark'] .nav__link.active, html[data-theme='dark'] .nav__link:ho
 
 /* A finger needs 44 px. On a phone and a tablet the small buttons keep their looks and answer beyond their edges as well, and in a list the whole cell leads to the entry. */
 @media (max-width: 1024px), (pointer: coarse) {
-  .nav-toggler, .step-nav a, .app-header__account, button.array-field__header-action, button.blocks-field__header-action, .popup-button, .collapsible__drag, .array-field__add-row, .blocks-field__drawer-toggler, .upload__createNewToggler, .upload__listToggler, .list-create-new-doc__create-new-button, .list-header__create-new-button, .default-list-view-tabs__button, .list-controls .pill, .clickable-arrow, .paginator__page, .card__actions .btn, .doc-controls .btn, .doc-tab {
+  .nav-toggler, .step-nav a, .app-header__account, button.array-field__header-action, button.blocks-field__header-action, .popup-button, .collapsible__drag, .array-field__add-row, .blocks-field__drawer-toggler, .upload__createNewToggler, .upload__listToggler, .list-create-new-doc__create-new-button, .list-header__create-new-button, .default-list-view-tabs__button, .list-controls .pill, .clickable-arrow, .paginator__page, .card__actions .btn, .doc-controls .btn, .live-preview-toggler, .confirmation-modal .btn, .doc-tab {
     position: relative; inset: auto;
     &::after { content: ''; position: absolute; top: 50%; left: 50%; width: max(100%, 30px); height: max(100%, 44px); transform: translate(-50%, -50%); }
   }
@@ -62,7 +62,12 @@ html[data-theme='dark'] .nav__link.active, html[data-theme='dark'] .nav__link:ho
   .nav-toggler::after { width: 44px; }
   .close-modal-button { box-sizing: content-box; padding: 12px; margin: -12px; }
   tbody td > :is(a, button):only-child::after { content: ''; position: absolute; inset: 0; }
+  /* Both would cut the larger areas off at their own edges. */
+  .list-controls .pill { overflow: visible; }
+  .doc-controls__controls { padding-block: 7px; margin-block: -7px; }
 }
+/* On a phone the menu has a button in the header. The one of the larger screens has no sign there, so it must not answer either. */
+@media (max-width: 768px) { .template-default__nav-toggler::after { display: none; } }
 /* The two arrows that sort a list stand side by side, and each is hit on its own with a mouse as well. */
 .sort-column__button { min-width: 24px; }
 
