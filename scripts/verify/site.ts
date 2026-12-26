@@ -397,6 +397,12 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       if (!r.ok || !got) fail(`${page} shows ${name}, which does not open (${r.status}${r.ok ? ', empty' : ''})`)
       else if (r.headers.get('content-type')?.startsWith('video/') && (r.status !== 206 || got !== 2)) fail(`${page}: the film ${name} is not handed out in the pieces that are asked for, so no iPhone plays it`)
     }
+    // Whoever does not need the captions of a film never notices that they are gone.
+    const said = new Map([...pages.values()].flatMap((p) => [...p.html.matchAll(/<track\b[^>]*\ssrc="([^"]*)"/g)].map((m) => [m[1].replace(/&amp;/g, '&'), p.path] as const)))
+    for (const [address, page] of said) {
+      const r = await fetch(new URL(address, base)), words = await r.text()
+      if (!r.ok || !words.startsWith('WEBVTT')) fail(`${page}: the captions of a film do not open (${r.status})`)
+    }
     // A visitor waits for the first photograph of a page. A phone has two to three points for each of the page's, so most of them ask for the copy of 1200.
     const first = new Map<string, string>()
     for (const p of pages.values()) for (const [tag] of p.html.matchAll(/<img\b[^>]*\sfetchpriority="high"[^>]*>/gi)) {
