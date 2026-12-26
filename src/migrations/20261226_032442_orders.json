@@ -17524,11 +17524,11 @@
       "checkConstraints": {
         "orders_live_holds_piece": {
           "name": "orders_live_holds_piece",
-          "value": "case when \"orders\".\"made_to_order\" is true then \"orders\".\"holds_piece\" is null\n      else (\"orders\".\"state\" in ('awaiting','paid','sent','delivered','held','sold') and \"orders\".\"holds_piece\" is not null)\n        or (\"orders\".\"state\" in ('expired','released') and \"orders\".\"holds_piece\" is null)\n        or \"orders\".\"state\" in ('cancelled','returned') end"
+          "value": "case when \"orders\".\"made_to_order\" is true then \"orders\".\"holds_piece\" is null\n      else (\"orders\".\"state\" in ('awaiting','paid','sent','delivered','held','sold') and \"orders\".\"holds_piece\" is not null)\n        or (\"orders\".\"state\" in ('expired','released') and \"orders\".\"holds_piece\" is null)\n        or \"orders\".\"state\" in ('cancelled','returned') end\n      and coalesce(\"orders\".\"holds_piece\" = case \"orders\".\"mode\" when 'test' then 'test-' else '' end || \"orders\".\"piece_id\"::text, true)"
         },
         "orders_money_has_payment": {
           "name": "orders_money_has_payment",
-          "value": "\"orders\".\"state\" not in ('paid','making','sent','delivered','returned')\n      or (\"orders\".\"payment_id\" is not null and \"orders\".\"paid_at\" is not null and \"orders\".\"number\" is not null and coalesce(\"orders\".\"paid_amount\", -1) = coalesce(\"orders\".\"amount\", -2))"
+          "value": "\"orders\".\"state\" not in ('paid','making','sent','delivered','returned')\n      or (trim(\"orders\".\"payment_id\") <> '' and \"orders\".\"paid_at\" is not null and trim(\"orders\".\"number\") <> '' and \"orders\".\"amount\" > 0 and \"orders\".\"paid_amount\" = \"orders\".\"amount\") is true"
         },
         "orders_test_stays_test": {
           "name": "orders_test_stays_test",

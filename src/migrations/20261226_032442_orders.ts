@@ -142,9 +142,10 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	CONSTRAINT "orders_live_holds_piece" CHECK (case when "orders"."made_to_order" is true then "orders"."holds_piece" is null
         else ("orders"."state" in ('awaiting','paid','sent','delivered','held','sold') and "orders"."holds_piece" is not null)
           or ("orders"."state" in ('expired','released') and "orders"."holds_piece" is null)
-          or "orders"."state" in ('cancelled','returned') end),
+          or "orders"."state" in ('cancelled','returned') end
+        and coalesce("orders"."holds_piece" = case "orders"."mode" when 'test' then 'test-' else '' end || "orders"."piece_id"::text, true)),
   	CONSTRAINT "orders_money_has_payment" CHECK ("orders"."state" not in ('paid','making','sent','delivered','returned')
-        or ("orders"."payment_id" is not null and "orders"."paid_at" is not null and "orders"."number" is not null and coalesce("orders"."paid_amount", -1) = coalesce("orders"."amount", -2))),
+        or (trim("orders"."payment_id") <> '' and "orders"."paid_at" is not null and trim("orders"."number") <> '' and "orders"."amount" > 0 and "orders"."paid_amount" = "orders"."amount") is true),
   	CONSTRAINT "orders_test_stays_test" CHECK (("orders"."mode" = 'test' and coalesce("orders"."holds_piece", 'test-') like 'test-%' and coalesce("orders"."number", 'TEST') like 'TEST%')
         or ("orders"."mode" = 'live' and coalesce("orders"."holds_piece", '') not like 'test-%' and coalesce("orders"."number", '') not like 'TEST%'))
   );

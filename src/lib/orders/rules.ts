@@ -338,26 +338,38 @@ class Faster extends Error {}
 /**
  * Everything that belongs together, that is rows, their lines in the trail and their mails, all or nothing.
  * Null: somebody else was faster, and nothing was written. It throws when the database refuses, or when the connection breaks at COMMIT.
+ * One write that fails undoes them all, even if `work` has caught the fault: whoever wants to try again calls this anew.
  */
 export async function together<R>(payload: Payload, work: (t: T) => Promise<R>): Promise<R | null> {
   const db = payload.db as unknown as PostgresAdapter
   try {
     return await db.drizzle.transaction(async (tx) => {
       await tx.execute(sql`select set_config('lock_timeout', '5s', true), set_config('idle_in_transaction_session_timeout', '15s', true)`)
-      // Payload finds a running transaction by its number. Its own commit hides a failure; drizzle's does not.
-      const transactionID = randomUUID()
-      db.sessions[transactionID] = { db: tx, resolve: async () => {}, reject: async () => {} }
-      const req = { payload, transactionID, context: {} } as unknown as PayloadRequest
-      const update = async (w: Where1, data: Partial<Order>) => (await db.updateOne({ collection: 'orders', data, req, options: { atomic: true },
+      const writes: Promise<unknown>[] = []
+      let over = false
+      // Payload finds a running transaction by its number. Its own commit hides a failure; drizzle's does not. After a fault
+      // Payload drops the number and would write the rest beside the transaction, so each write has a number of its own.
+      const write = <X>(one: (req: PayloadRequest) => Promise<X>) => {
+        if (over) throw new Error('This comes after the end of its step.')
+        const transactionID = randomUUID()
+        db.sessions[transactionID] = { db: tx, resolve: async () => {}, reject: async () => {} }
+        const done = one({ payload, transactionID, context: {} } as unknown as PayloadRequest).finally(() => { delete db.sessions[transactionID] })
+        done.catch(() => {})
+        writes.push(done)
+        return done
+      }
+      const update = (w: Where1, data: Partial<Order>) => async (req: PayloadRequest) => (await db.updateOne({ collection: 'orders', data, req, options: { atomic: true },
         where: { and: [{ id: { equals: w.id } }, { state: { in: [w.state].flat() } }, ...(w.and ?? [])] } })) as Order | null
       try {
-        return await work({
-          make: (data) => payload.create({ collection: 'orders', data: data as never, req, depth: 0, showHiddenFields: true }) as Promise<Order>,
-          move: async (w, data) => { const row = await update(w, data); if (!row) throw new Faster(); return row },
-          also: update,
-          write: async (e) => { await payload.create({ collection: 'order-events', data: { at: new Date().toISOString(), ...e } as never, req, depth: 0 }) },
+        const answer = await work({
+          make: (data) => write((req) => payload.create({ collection: 'orders', data: data as never, req, depth: 0, showHiddenFields: true }) as Promise<Order>),
+          move: (w, data) => write(async (req) => { const row = await update(w, data)(req); if (!row) throw new Faster(); return row }),
+          also: (w, data) => write(update(w, data)),
+          write: (e) => write(async (req) => { await payload.create({ collection: 'order-events', data: { at: new Date().toISOString(), ...e } as never, req, depth: 0 }) }),
         })
-      } finally { delete db.sessions[transactionID] }
+        for (const one of writes) await one
+        return answer
+      } finally { over = true; await Promise.allSettled(writes) }
     })
   } catch (e) { if (e instanceof Faster) return null; throw e }
 }

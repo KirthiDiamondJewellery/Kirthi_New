@@ -1,6 +1,6 @@
 import { getPayload, handleEndpoints, type Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import type { NewEvent, Order, State } from '@/lib/orders/contract'
+import type { NewEvent, Order, State, T } from '@/lib/orders/contract'
 import { clashOf, holderOf, lockKey, moveOrder, newReference, newToken, openOrders, orderNow, together } from '@/lib/orders/rules'
 import config from '@/payload.config'
 
@@ -61,6 +61,16 @@ describe('the database refuses', () => {
     expect(await says(() => moveOrder(payload, { id: w!.id, state: 'awaiting' }, { paymentId: 'pay_odd', paidAmount: 100, paidAt: NOW, attempt: 'wrong' }))).toBe('stored')
     expect(await says(() => moveOrder(payload, { id: w!.id, state: 'awaiting' }, { state: 'paid', number: 'W2627-0999' }))).toBe(no)
   })
+  it('“paid” with nothing written where the payment or the number stands, or with nothing paid', async () => {
+    const no = 'orders_money_has_payment', odd: Partial<Order>[] = [{ paymentId: '' }, { paymentId: ' ' }, { number: '' }, { amount: 0, paidAmount: 0 }, { amount: -1, paidAmount: -1 }]
+    for (const x of odd) expect([x, await says(() => make({ state: 'paid', holdsPiece: `5${++n}`, ...paid(x) }))]).toEqual([x, no])
+  })
+  it('a lock that names another piece than its row', async () => {
+    const piece = await payload.create({ collection: 'pieces', data: { name: 'Lotus ring', _status: 'draft' } as never }), no = 'orders_live_holds_piece', own = (mode: Order['mode']) => lockKey(mode, piece.id)
+    for (const [mode, holdsPiece] of [['live', `${piece.id + 1}`], ['live', ''], ['live', `0${piece.id}`], ['test', `test-${piece.id + 1}`], ['test', 'test-']] as const) expect([mode, holdsPiece, await says(() => make({ mode, piece: piece.id, holdsPiece }))]).toEqual([mode, holdsPiece, no])
+    const o = await make({ piece: piece.id, holdsPiece: own('live') })
+    expect([await says(() => make({ mode: 'test', piece: piece.id, holdsPiece: own('test') })), await says(() => moveOrder(payload, { id: o!.id, state: 'awaiting' }, { holdsPiece: `${piece.id + 1}` }))]).toEqual(['stored', no])
+  })
   it('a trial that holds a real piece or takes a real number, and the other way round', async () => {
     const no = 'orders_test_stays_test', test = { mode: 'test' as const }
     expect(await Promise.all([says(() => make({ ...test, holdsPiece: '501' })), says(() => make({ holdsPiece: 'test-501' })), says(() => make({ ...test, state: 'paid', holdsPiece: 'test-502', ...paid() })), says(() => make({ state: 'paid', holdsPiece: '503', ...paid({ number: 'TEST-0001' }) }))])).toEqual([no, no, no, no])
@@ -119,6 +129,20 @@ describe('what belongs together is written together', () => {
     await expect(moveOrder(payload, { id: o!.id, state: 'awaiting' }, { state: 'expired', holdsPiece: null }, [step('expire'), mail('time-over')])).rejects.toThrow()
     expect([(await stored(o!.id)).state, await lines(o!.id)]).toEqual(['awaiting', ['step place']])
     expect(Object.keys((payload.db as unknown as { sessions: object }).sessions)).toEqual([])
+  })
+  it('nothing at all, too, when the step itself has caught the refusal, and no line that stands alone', async () => {
+    const before = await count(), line: NewEvent = { kind: 'note', what: 'note' }
+    const caught = (refused: (t: T) => Promise<unknown>) => says(() => together(payload, async (t) => { const o = await t.make(row({ holdsPiece: `3${++n}` })); await refused(t).catch(() => null); await t.write(line).catch(() => null); return o }))
+    expect([await caught((t) => t.make(row({ holdsPiece: '31' }))), await caught((t) => t.move({ id: 0, state: 'paid' }, { state: 'sent' }))]).toEqual(['holdsPiece', 'somebody was faster'])
+    expect(await caught((t) => t.write({ ...line, what: null as never }))).toMatch(/invalid/)
+    // Two at once, of which the slower one comes when the step has failed already.
+    const wait = () => new Promise((r) => setTimeout(r, 300))
+    expect(await says(() => together(payload, (t) => Promise.all([t.move({ id: 0, state: 'paid' }, { state: 'sent' }), wait().then(() => t.write(line))])))).toBe('somebody was faster')
+    await wait(); await wait()
+    expect(await count()).toEqual(before)
+    // One that nobody waited for belongs to its step all the same.
+    await together(payload, async (t) => { void t.write(line); void t.write(line).then(() => t.write(line)) })
+    expect(await count()).toEqual([before[0], before[1] + 3])
   })
   it('of two steps at the same moment one counts, and the other writes nothing', async () => {
     const o = await make({ holdsPiece: '33' })
