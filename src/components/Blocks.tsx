@@ -90,7 +90,7 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
         return (
           <Section b={b}>
             <div className="gallery">
-              <div className="gallery-track">{items.map((i, n) => <Media key={i.id ?? n} media={i.item} zoom sizes="100vw" priority={priority && n === 0} />)}</div>
+              <div className="gallery-track">{items.map((i, n) => <Media key={i.id ?? n} media={i.item} caption={i.caption} credit={i.credit} zoom sizes="100vw" priority={priority && n === 0} />)}</div>
               <GalleryMeta count={items.length} />
             </div>
           </Section>
