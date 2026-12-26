@@ -12,9 +12,9 @@ export const AT_WORK = Boolean(process.env.NEXT_RUNTIME) && process.env.NEXT_PHA
 /**
  * How long a question may take in all, with the time it stands in the queue for a connection. When the database has fallen
  * silent the visitor is told so after that, and not only when the host gives up after minutes. Everything else takes the
- * time it needs.
+ * time it needs, and so does a site that is being written: it changes its own tables while it starts.
  */
-const PATIENCE = AT_WORK ? 5_000 : 0
+const PATIENCE = AT_WORK && process.env.NODE_ENV !== 'development' ? 5_000 : 0
 /** Once nothing has come for so long, whoever comes in the next quarter of a minute does not wait as long to find it out anew. */
 const LESS = 2_000, KNOWN_FOR = 15_000
 let answeredAt = 0, silentUntil = 0
