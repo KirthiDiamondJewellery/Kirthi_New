@@ -198,14 +198,14 @@ export async function comesUp(page: Page, url: string, fail: Say) {
     await page.goto(url, { waitUntil: 'load' })
     await page.waitForTimeout(400)
     const seen = await page.evaluate(async (wide) => {
-      const sheet = document.querySelector<HTMLDialogElement>('#enquire')!, panel = sheet.querySelector('.panel')!, at = () => { const r = panel.getBoundingClientRect(); return wide ? r.left : r.top }
+      const sheet = document.querySelector<HTMLDialogElement>('#enquire')!, panel = sheet.querySelector('.panel')!, edge = wide ? 'left' : 'top'
       window.scrollTo(0, 40)
       ;[...document.querySelectorAll<HTMLElement>('[data-open="enquire"]')].find((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden')!.click()
-      const first = at(), from = performance.now()
+      const first = panel.getBoundingClientRect()[edge], from = performance.now()
       let pushed = 0
       while (performance.now() - from < 900) { await new Promise(requestAnimationFrame); pushed = Math.max(pushed, sheet.scrollTop, sheet.scrollLeft) }
       const r = panel.getBoundingClientRect(), grip = sheet.querySelector('.sheet-grip')!, g = grip.getBoundingClientRect()
-      return { first, last: at(), pushed, below: innerHeight - r.bottom, seen: grip.contains(document.elementFromPoint(g.left + g.width / 2, g.top + g.height / 2)), y: scrollY }
+      return { first, last: r[edge], pushed, below: innerHeight - r.bottom, seen: grip.contains(document.elementFromPoint(g.left + g.width / 2, g.top + g.height / 2)), y: scrollY }
     }, width >= 900)
     if (seen.pushed > 1) say(`the browser scrolls the window of the enquiry sheet by ${Math.round(seen.pushed)} px to show the button in it`)
     if (seen.first - seen.last < 200) say(`the enquiry sheet does not come up, it stands there at once (from ${Math.round(seen.first)} to ${Math.round(seen.last)})`)
