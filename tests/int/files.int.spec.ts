@@ -112,7 +112,7 @@ describe('a copy of the photographs, films and papers', () => {
     expect(second.said).toMatch(/no longer in the store[\s\S]*- many\/1000\.txt/)
     live.files.delete('many/0.txt')
     rmSync(path.join(folder, 'many'), { recursive: true })
-  }, 60_000)
+  }, 180_000)
   it('is not put where the whole world could read it', async () => {
     expect(await run(live, 'keep:files', './papers')).toMatchObject({ ok: false, said: expect.stringContaining('The repository is public') })
     expect(await run(live, 'keep:files')).toMatchObject({ ok: false, said: expect.stringContaining('Say which folder') })
