@@ -591,13 +591,17 @@ describe('nothing is changed', () => {
     expect(await step(w.deps, 999999, 'note', { text: 'x' }, MEERA)).toEqual({ ok: false, code: 'not-now' })
   })
   it('by the slower one of two who press at once: one line, one mail', async () => {
-    for (const [was, name, typed, by] of [[{ state: 'paid' }, 'take', { boutique: `${w.boutiques[0].id}` }, MEERA], [{ state: 'paid' }, 'cancel', {}, BUYER], [{ state: 'paid', packingAt: NOON }, 'cancel-wish', {}, BUYER], [{ state: 'delivered' }, 'return-wanted', { why: 'mind' }, BUYER], [{ state: 'delivered' }, 'take-back', { why: 'mind', here: 'on' }, MEERA]] as const) {
+    for (const [was, name, typed, by] of [[{ state: 'paid' }, 'take', { boutique: `${w.boutiques[0].id}` }, MEERA], [{ state: 'paid' }, 'cancel', {}, BUYER], [{ state: 'paid', packingAt: NOON }, 'cancel-wish', {}, BUYER], [{ state: 'delivered' }, 'return-wanted', { why: 'mind' }, BUYER], [{ state: 'delivered' }, 'take-back', { why: 'mind', here: 'on' }, MEERA], [{ byTransfer: true }, 'paid-by-transfer', { bankRef: 'UTR 0042 B', seen: 'on' }, MEERA], [{}, 'cancel', {}, BUYER], [{}, 'end', { reason: 'It is damaged.' }, MEERA]] as const) {
       const o = await order(was as Partial<Order>), said = await Promise.all([1, 2, 3].map(() => step(w.deps, o.id, name, typed as Typed, by)))
       await w.quiet()
       const lines = await w.trail(o.id)
       // One person has pressed three times, and each press gets the answer of the one that has done it.
       expect([name, said.map((s) => s.code), lines.length === new Set(lines).size, lines.filter((l) => l === `step ${name}`).length]).toEqual([name, [name, name, name], true, 1])
     }
+    // This one asks Razorpay in between: the other two come while it is not done yet, and hear that something has changed.
+    const o = await order(), said = await Promise.all([1, 2, 3].map(() => step(w.deps, o.id, 'by-transfer', {}, MEERA)))
+    await w.quiet()
+    expect([said.map((s) => s.code).sort(), (await w.trail(o.id)).sort(), (await w.row(o.id)).byTransfer]).toEqual([['by-transfer', 'changed-meanwhile', 'changed-meanwhile'], ['mail transfer', 'step by-transfer'], true])
   })
   it('by a second person who presses the same a moment later: he hears that it has changed, or that it cannot be done', async () => {
     const o = await bought(), [a, b] = await Promise.all([step(w.deps, o.id, 'pack', {}, MEERA), step(w.deps, o.id, 'pack', {}, OWNER)])
