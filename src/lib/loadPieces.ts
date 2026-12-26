@@ -11,11 +11,13 @@ import { ratesToday } from './goldRate'
 import { remember } from './leftovers'
 import { whose } from './liveDatabase'
 import { storeFor } from './liveStore'
-import { cannotBeShown, type MediaLike } from './mediaRules'
+import { type MediaLike, provenanceProblems } from './mediaRules'
 import { mediaUsages, type Usage } from './mediaUsage'
 import { oneAtATime } from './oneAtATime'
+import { holderOf } from './orders/rules'
 import { alone, backWhen, GONE, inHand, markOf, problemsOf, TRASHED } from './preparedTexts'
 import { gapsOf } from './pricing'
+import { modeNow } from './selling'
 import { forgetUpload } from './storage'
 import { andList, oneLine } from './text'
 
@@ -40,12 +42,16 @@ const ofPiece = (p: Piece) => `first-pieces/piece/${tidy(p.reference)}`, ofPhoto
 const titleOf = (d: Row) => [d.reference, d.name].filter(Boolean).join(', ')
 /** The mark of what is said of a photograph, in the workbook or in the library. */
 const wordsOf = (m: Row) => markOf(['alt', 'provenance', 'source', 'takenOn', 'withheld', 'peopleShown'].map((box) => m[box] || null))
-const PICTURE = /^(“[^”]+”)( cannot be shown yet: .*)$/
-/** Photographs that lack the same are named in one sentence, after everything else. */
-function together(problems: string[]) {
-  const all = new Map<string, string[]>()
-  for (const says of problems.filter((s) => PICTURE.test(s)).sort(new Intl.Collator('en', { numeric: true }).compare)) { const [, name, rest] = PICTURE.exec(says)!; all.set(rest, [...(all.get(rest) ?? []), name]) }
-  return [...problems.filter((s) => !PICTURE.test(s)), ...[...all].map(([rest, names]) => andList(names) + rest)]
+/** What the library misses, with the box that the workbook has for it and the heading over that. A name under “Photographer or source” says that it is a photograph. */
+const EMPTY: Record<string, [box: string, heading: string]> = { 'Alt text is missing.': ['alt', 'What it shows'], 'Provenance is not set.': ['source', 'Photographer or source'], 'The date the photograph or film was made is missing.': ['takenOn', 'Taken on'] }
+/** What keeps photographs from the site, in the words of the workbook as far as it is missing there. Those that lack the same are named in one sentence, each as it is called in the folder. */
+function notShown(photographs: [Photograph, MediaLike][]) {
+  const all = new Map<string, { names: string[]; needs: string[]; more: string[] }>()
+  for (const [{ name, boxes }, m] of photographs) {
+    const why = provenanceProblems(m), own = (says: string) => (EMPTY[says] && !boxes[EMPTY[says][0]] ? EMPTY[says][1] : undefined), needs = why.flatMap((w) => own(w) ?? []), more = why.filter((w) => !own(w)).map((w) => (m.withheld && boxes.withheld && /on purpose/.test(w) ? 'Somebody can be recognised there.' : w))
+    if (why.length) all.set(why.join(), { needs, more, names: [...(all.get(why.join())?.names ?? []), `“${name}”`] })
+  }
+  return [...all.values()].map(({ names, needs, more }) => `${andList(names)} cannot be shown yet: ${[...(needs.length ? [`${names.length > 1 ? 'They need' : 'It needs'} ${andList(needs.map((h) => `“${h}”`))} on the sheet “Photographs”.`] : []), ...more].join(' ')}`)
 }
 
 /** Where a word of the workbook is an entry of the admin, and what is said when there is none. */
@@ -118,7 +124,8 @@ export async function loadPieces(payload: Payload, read: Read, { write = false, 
   for (const p of open) {
     const is = p.boxes as Partial<Entry>, on = (heading: string, words: string, o?: Entry) => { if (o) report.mistakes.push(`Pieces, row ${p.row}, ${heading}: “${words}” already stands on ${o.name ? `“${o.name}”` : 'another piece'}${o.reference ? ` (${o.reference})` : ''} in the admin. ${TAKEN}`) }
     for (const huid of huidsOf(is)) on('HUID', huid, others.find((o) => huidsOf(o).includes(huid)))
-    on('Report number', is.certificateNumber!, others.find((o) => sameReport(o, is)))
+    const one = others.find((o) => sameReport(o, is))
+    if (one) on('Report number', sameReport(one, is)!, one)
   }
   const media = payload.collections.media.config.fields as Field[], spoken = [...unlike.filter((p) => !judgeWords(p, sent(p)!.note, sent(p)!.entry!)), ...toSend].filter((p) => p.boxes.alt && !p.boxes.withheld)
   if (spoken.length && (await wordProblems(req, media, { alt: spoken.map((p) => p.boxes.alt).join('\n') })).length)
@@ -184,14 +191,15 @@ export async function loadPieces(payload: Payload, read: Read, { write = false, 
 
   // 4. Piece after piece, each with its photographs before it.
   const lists = { collection: await find('collections', {}, { draft: true, trash: false, select: { name: true } }), liesAt: await find('boutiques', {}, { draft: true, trash: false, select: { name: true, slug: true, locality: true } }) }
-  const todo = new Map<string, string[]>()
+  const todo = new Map<string, { pieces: string[]; says: (pieces: string[]) => string }>()
+  /** What somebody has to do in the admin, said once for all the pieces that wait for it. The last piece comes first here, so the words are those of the first. */
+  const toDo = (what: string, p: Piece, says: (pieces: string[]) => string) => todo.set(what, { says, pieces: [p.reference, ...(todo.get(what)?.pieces ?? [])] })
   /** The entries that the words of the workbook name, as far as they are there. */
   const related = (p: Piece) => Object.fromEntries((['collection', 'liesAt'] as const).map((box) => {
     const words = p.named[box], { list, at, is } = NAMED[box], found = words ? lists[box].filter((d) => is(d, words)) : []
-    if (words && found.length !== 1) {
-      const says = found.length ? `There are ${found.length} ${list} “${words}” in the admin, so none is chosen for {}. If one of them is there by mistake, put it into the trash under ${at}, and load the pieces again. If both are right, choose one at each piece in the admin.` : `There is no ${list.slice(0, -1)} “${words}” in the admin yet. It is needed for {}. Make it under ${at} (a draft is enough), and load the pieces again.`
-      todo.set(says, [p.reference, ...(todo.get(says) ?? [])])
-    }
+    if (words && found.length !== 1) toDo(`${list} ${bare(words)}`, p, (pieces) => found.length
+      ? `There are ${found.length} ${list} “${words}” in the admin, so none is chosen for ${andList(pieces)}. If one of them is there by mistake, put it into the trash under ${at}, and load the pieces again. If both are right, choose one at each piece in the admin.`
+      : `There is no ${list.slice(0, -1)} “${words}” in the admin yet. It is needed for ${andList(pieces)}. Make it under ${at} (a draft is enough), and load the pieces again.`)
     return [box, found.length === 1 ? found[0].id : null]
   }))
   const save = async (p: Piece, data: Row, mark: string, says: string) => {
@@ -207,28 +215,35 @@ export async function loadPieces(payload: Payload, read: Read, { write = false, 
       return { id, is: now.id ? ('renewed' as const) : ('made' as const) }
     })
   }
-  const asked: { what: string; doc: Row }[] = []
+  const asked: { p: Piece; doc: Row }[] = []
   for (const p of [...read.pieces].reverse()) {
     const known = first.known(p), what = titleOf(p), says = markOf([p.boxes, p.named, p.photographs.map(({ photo, role }) => [photo.mark, role])])
+    // The admin has no such choice. A sale is an entry of its own there, which leaves the piece as it is.
+    if (p.sold && ![TRASHED, GONE].includes(known.why ?? '') && !(known.id && (await holderOf(payload, known.id, modeNow(), req))?.state === 'sold'))
+      toDo('sold', p, (pieces) => `${andList(pieces)} ${pieces.length > 1 ? 'are' : 'is'} sold. Before ${pieces.length > 1 ? 'one of them' : 'it'} is published, open it in the admin and press “Sold in the boutique” on the tab “Sold or held”. Without that the site offers it for sale.`)
     if (!open.includes(p)) { const left = judge(p, known, '', says); if (left && left !== 'same') report.left.unshift({ what, why: left.why }); continue }
     const images: Row[] = []
     for (const { photo, role } of p.photographs) { const image = await place(photo); if (image) images.push({ image, role }) }
     const data = { ...p.boxes, ...related(p), images, _status: 'draft' }, mark = markOf(data)
     const done = judge(p, known, mark, says) === 'same' ? { id: known.id!, is: 'same' as const } : write ? await save(p, data, mark, says) : { id: known.id, is: known.id ? ('renewed' as const) : ('made' as const) }
     if ('why' in done) report.left.unshift({ what, why: done.why })
-    else { report[done.is].unshift(what); asked.unshift({ what, doc: { ...data, id: done.id } }) }
+    else { report[done.is].unshift(what); asked.unshift({ p, doc: { ...data, id: done.id } }) }
   }
-  report.todo = [...todo].map(([says, pieces]) => says.replace('{}', andList(pieces))).sort()
+  report.todo = [...todo.values()].map(({ says, pieces }) => says(pieces)).sort()
 
   // 5. What each piece still lacks, in the words of the rules that are asked when the owner publishes it, and when somebody buys it.
   const owner = isolateObjectProperty(req, 'user'), rates = ratesToday(await payload.findGlobal({ slug: 'gold-rate', depth: 0, req }))
   owner.user = { collection: 'users', role: 'owner' } as never
-  const written = write && asked.length ? await find('pieces', { id: { in: asked.map(({ doc }) => doc.id) } }, { draft: true }) : [], later = new Map([...placed.values()].map(({ id, as }) => [id, as]))
-  for (const { what, doc: data } of asked) {
-    const doc = (written.find((d) => d.id === data.id) ?? data) as unknown as Entry, waits = (doc.images ?? []).flatMap((i) => later.get(i.image as number) ?? []), images = doc.images?.filter((i) => !later.get(i.image as number))
-    const publish = [...(await problemsOf(checkPublishable(owner, payload.collections.pieces.config.fields as Field[], { ...doc, images }, { fair: true, more: pieceProblems }))), ...waits.flatMap((m) => cannotBeShown(m))]
-    const buy = doc.sellingMode === 'enquire' ? [] : gapsOf(doc, rates)
-    if (publish.length || buy.length) report.lacks.push({ what, publish: together(publish), buy })
+  const written = write && asked.length ? await find('pieces', { id: { in: asked.map(({ doc }) => doc.id) } }, { draft: true }) : [], now = write ? await library() : sent
+  for (const { p, doc: data } of asked) {
+    const doc = (written.find((d) => d.id === data.id) ?? data) as unknown as Entry
+    const publish = [
+      ...(await problemsOf(checkPublishable(owner, payload.collections.pieces.config.fields as Field[], { ...doc, images: [] }, { fair: true, more: (r, d) => pieceProblems(r, d, p.stoneRows) }))),
+      ...notShown(p.photographs.flatMap(({ photo }): [Photograph, MediaLike][] => { const m = placed.get(photo)?.as ?? now(photo)?.entry; return m ? [[photo, m]] : [] })),
+    ]
+    // Nobody can buy what is sold. And that a boutique has to be entered first is said above.
+    const buy = p.sold || doc.sellingMode === 'enquire' ? [] : gapsOf({ ...doc, liesAt: doc.liesAt ?? p.named.liesAt }, rates)
+    if (publish.length || buy.length) report.lacks.push({ what: titleOf(p), publish, buy })
   }
 
   // 6. What an earlier run made and the workbook does not have, and what somebody wanted back that was never away.

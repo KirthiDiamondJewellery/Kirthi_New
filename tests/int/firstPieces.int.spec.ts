@@ -13,6 +13,7 @@ import { markAsLive, thisIsForTheLiveSite } from '@/lib/liveDatabase'
 import { STORE_MARK } from '@/lib/liveStore'
 import { type Loaded, loadPieces } from '@/lib/loadPieces'
 import config from '@/payload.config'
+import { orderFor } from '../shop'
 import { storageStandIn } from '../storageStandIn'
 import { filled, type Line } from '../workbook'
 
@@ -143,18 +144,22 @@ describe('the first pieces, loaded from a spreadsheet', () => {
     expect(portrait).toMatchObject({ withheld: true, peopleShown: 'Somebody who can be recognised', readyToPublish: false })
   })
 
-  it('say what is still missing in the words of the site, before they are written and after', async () => {
+  it('say what is still missing, in the words and the rows of the workbook, before they are written and after', async () => {
     const after = await load(folder)
     expect(after.lacks).toEqual([
-      { what: ALL[0], publish: ['“KD-1001-2.webp” cannot be shown yet: Alt text is missing. Provenance is not set.'], buy: [] },
+      { what: ALL[0], publish: ['“KD-1001-2.jpg” cannot be shown yet: It needs “What it shows” and “Photographer or source” on the sheet “Photographs”.'], buy: [] },
       { what: ALL[1], publish: ['Please type the fixed price a second time. It is new, or differs by more than a fifth from the last one.'], buy: ['The HUID is missing.', 'It is not said which boutique has it.'] },
-      { what: ALL[2], publish: ['Say of each diamond whether it is natural or laboratory-grown: Stones, row 1.', '“portrait.webp” cannot be shown yet: It was taken off the site on purpose.'], buy: [] },
+      { what: ALL[2], publish: ['Say of each diamond whether it is natural or laboratory-grown: Stones, row 4.', '“portrait.jpg” cannot be shown yet: Somebody can be recognised there.'], buy: [] },
     ])
-    expect(JSON.parse(JSON.stringify(before.lacks).replaceAll('.jpg', '.webp'))).toEqual(after.lacks)
-    // The same as somebody is told who presses “Publish”.
+    expect(before.lacks).toEqual(after.lacks)
+    // Somebody who presses “Publish” is told the same, in the words of the admin.
+    const there = (says: string) => ({
+      [after.lacks[0].publish[0]]: '“KD-1001-2.webp” cannot be shown yet: Alt text is missing. Provenance is not set.',
+      [after.lacks[2].publish[0]]: 'Say of each diamond whether it is natural or laboratory-grown: Stones, row 1.', [after.lacks[2].publish[1]]: '“portrait.webp” cannot be shown yet: It was taken off the site on purpose.',
+    })[says] ?? says
     for (const { what, publish } of after.lacks) {
       const { status: no, json } = await ask('PATCH', `/pieces/${(await piece(what.split(',')[0])).id}`, { _status: 'published' })
-      expect([no, json.errors[0].message], what).toEqual([400, `This cannot be published yet. ${publish.join(' ')}`])
+      expect([no, json.errors[0].message], what).toEqual([400, `This cannot be published yet. ${publish.map(there).join(' ')}`])
     }
   }, 60_000)
 
@@ -299,7 +304,7 @@ describe('each piece and each photograph', () => {
   it('is not loaded at all while a hallmark or a report stands on another one, or words are used that the house does not use', async () => {
     const report = (n: string): Line => ({ 'Report from': 'IGI', 'Report number': n })
     expect(await status('POST', '/pieces?draft=true', { name: 'Older ring', reference: 'H0', huid: 'HU11AA', certificateLab: 'IGI', certificateNumber: 'LG 123', _status: 'draft' })).toBe(201)
-    const own = await folderWith({ Pieces: [one('H1', { HUID: 'hu11aa' }), one('H2', report('lg-123')), one('H3', { 'Net weight': '4,2' })], Photographs: [{ 'File name': 'H1-1.jpg', 'Reference number': 'H1', 'What it shows': 'A ring beside the concierge' }] }, { 'H1-1.jpg': photo('picture 8') }), was = await written()
+    const own = await folderWith({ Pieces: [one('H1', { HUID: 'hu11aa' }), one('H2', report('LG 122, lg-123')), one('H3', { 'Net weight': '4,2' })], Photographs: [{ 'File name': 'H1-1.jpg', 'Reference number': 'H1', 'What it shows': 'A ring beside the concierge' }] }, { 'H1-1.jpg': photo('picture 8') }), was = await written()
     for (const write of [false, true]) expect((await load(own, { write })).mistakes).toEqual([
       'Pieces, row 2, HUID: “HU11AA” already stands on “Older ring” (H0) in the admin. Each piece has one of its own. Correct it, or put the other piece into the trash if that is wrong.',
       'Pieces, row 3, Report number: “lg-123” already stands on “Older ring” (H0) in the admin. Each piece has one of its own. Correct it, or put the other piece into the trash if that is wrong.',
@@ -334,7 +339,8 @@ describe('each piece and each photograph', () => {
     const [, second, third] = (await newest('media')).filter((m) => m.filename.startsWith('K1'))
     expect(await status('PATCH', `/media/${second.id}`, { alt: 'Words of the house' })).toBe(200)
     await fill(own, { Pieces: [one('K1')], Photographs: words('A ring') })
-    expect(lacks(await load(own, { write: false }), 'K1')?.publish).toEqual(['“K1-2.webp” cannot be shown yet: Provenance is not set.'])
+    // The workbook says who took it, and the library does not have it: here the words of the admin help.
+    expect(lacks(await load(own, { write: false }), 'K1')?.publish).toEqual(['“K1-2.jpg” cannot be shown yet: Provenance is not set.'])
     const report = await load(own)
     expect([report.photographs, await alts(), report.same]).toEqual([{ made: [], renewed: ['K1-1.jpg', 'K1-3.jpg'], same: [] }, ['A ring', 'Words of the house', 'A ring'], ['K1, Invented K1']])
     expect(why(report, 'K1-2.jpg')).toBe('somebody in the house has changed its words. What the workbook says of it has changed since: put that in by hand')
@@ -367,6 +373,8 @@ describe('each piece and each photograph', () => {
     // One list of the admin after the other, whatever the order of the pieces.
     const says = (n: number, list: string, words: string, at: string) => `There are ${n} ${list} “${words}” in the admin, so none is chosen for O1 and O2. If one of them is there by mistake, put it into the trash under ${at}, and load the pieces again. If both are right, choose one at each piece in the admin.`
     expect([report.made.length, report.todo]).toEqual([2, [says(2, 'collections', 'monsoon', 'The Boutique, Collections'), says(3, 'boutiques', 'Calicut', 'The house, Boutiques')]])
+    // That the boutique has to be there first is said once, and not again of each piece.
+    expect(report.lacks.map((l) => l.buy)).toEqual([[expect.stringContaining('gold weight')], [expect.stringContaining('gold weight')]].map(([w]) => ['The HUID is missing.', w]))
     expect((await those('O')).map((d) => [d.collection, d.liesAt])).toEqual([[null, null], [null, null]])
     // The others go, and the one that is left is meant.
     for (const [list, slug] of [['collections', 'monsoon'], ['boutiques', 'beach-road'], ['boutiques', 'third']]) expect(await status('PATCH', `/${list}/${(await newest(list)).find((d) => d.slug === slug)!.id}`, { deletedAt: new Date().toISOString() })).toBe(200)
@@ -374,10 +382,35 @@ describe('each piece and each photograph', () => {
     expect([next.todo, next.renewed.length, (await those('O')).map((d) => [d.collection, d.liesAt])]).toEqual([[], 2, Array(2).fill([await id('collections', 'monsoon-2'), await id('boutiques', 'calicut')])])
   }, 60_000)
 
-  it('names photographs that lack the same in one sentence', async () => {
-    const own = await folderWith({ Pieces: [one('N1', { 'How it is sold': 'By enquiry only' })], Photographs: [{ 'File name': 'N1-2.jpg', 'Reference number': 'N1', 'What it shows': 'A ring' }] }, { 'N1-1.jpg': photo('picture 14'), 'N1-2.jpg': photo('picture 15'), 'N1-3.jpg': photo('picture 16') })
-    const says = (end: string) => [{ what: 'N1, Invented N1', publish: [`“N1-1.${end}” and “N1-3.${end}” cannot be shown yet: Alt text is missing. Provenance is not set.`, `“N1-2.${end}” cannot be shown yet: Provenance is not set.`], buy: [] }]
-    expect([(await load(own, { write: false })).lacks, (await load(own)).lacks]).toEqual([says('jpg'), says('webp')])
+  it('asks once for a collection, however its name is written in each row', async () => {
+    const own = await folderWith({ Pieces: ['Palace Garden', 'palace garden ', 'PALACE GARDEN'].map((words, i) => one(`R${i + 1}`, { Collection: words })) })
+    for (const write of [false, true]) expect((await load(own, { write })).todo).toEqual(['There is no collection “Palace Garden” in the admin yet. It is needed for R1, R2 and R3. Make it under The Boutique, Collections (a draft is enough), and load the pieces again.'])
+  }, 60_000)
+
+  it('that is sold is never offered: somebody is told what to press before it is published, until that is done', async () => {
+    const own = await folderWith({ Pieces: [one('S1', { 'Is it ready, or made to order?': 'Sold' }), one('S2', { 'Is it ready, or made to order?': 'sold' }), one('S3')] }), says = (which: string) => `${which} sold. Before ${which.endsWith('are') ? 'one of them' : 'it'} is published, open it in the admin and press “Sold in the boutique” on the tab “Sold or held”. Without that the site offers it for sale.`
+    for (const write of [false, true]) {
+      const report = await load(own, { write })
+      // What a piece needs before it can be bought is asked of the one that can be.
+      expect([report.made.length, report.todo, report.lacks.map((l) => l.what)]).toEqual([3, [says('S1 and S2 are')], ['S3, Invented S3']])
+    }
+    const [first, second] = await those('S')
+    expect([first.availability, second.availability]).toEqual(['available', 'available'])
+    // Held for a client is not sold. A piece that somebody has published in the meantime is named all the more.
+    const holds = async (id: number, state: 'held' | 'sold') => payload.create({ collection: 'orders', data: orderFor(id, { state }) as never })
+    const held = await holds(first.id, 'held')
+    await holds(second.id, 'sold')
+    expect((await load(own)).todo).toEqual([says('S1 is')])
+    await payload.update({ collection: 'pieces', id: first.id, data: { _status: 'published' } })
+    expect([(await load(own)).todo, why(await load(own), 'S1')]).toEqual([[says('S1 is')], 'it is on the site, or has been'])
+    await payload.update({ collection: 'orders', id: held.id, data: { state: 'sold' } as never })
+    expect((await load(own)).todo).toEqual([])
+  }, 60_000)
+
+  it('names photographs that lack the same in one sentence, in the words of the workbook', async () => {
+    const row = (n: number, more: Line = {}) => ({ 'File name': `N1-${n}.jpg`, 'Reference number': 'N1', ...more }), own = await folderWith({ Pieces: [one('N1', { 'How it is sold': 'By enquiry only' })], Photographs: [row(2, { 'What it shows': 'A ring' }), row(4, { 'What it shows': 'A ring', 'Photographer or source': 'Studio' })] }, Object.fromEntries([1, 2, 3, 4].map((n) => [`N1-${n}.jpg`, photo(`picture ${n + 13}, N`)])))
+    const says = [{ what: 'N1, Invented N1', publish: ['“N1-1.jpg” and “N1-3.jpg” cannot be shown yet: They need “What it shows” and “Photographer or source” on the sheet “Photographs”.', '“N1-2.jpg” cannot be shown yet: It needs “Photographer or source” on the sheet “Photographs”.', '“N1-4.jpg” cannot be shown yet: It needs “Taken on” on the sheet “Photographs”.'], buy: [] }]
+    for (const write of [false, true, true]) expect((await load(own, { write })).lacks).toEqual(says)
   }, 60_000)
 
   it('comes with a file whose name does not fit what it is', async () => {
@@ -413,7 +446,7 @@ describe('pnpm load:pieces', () => {
     const folder = await own('P2', 'P2'), dry = await run([folder]), done = await run([folder, 'write']), again = await run([folder, 'write'])
     await fill(folder, { Pieces: [{ 'Reference number': 'P2', Name: 'Invented', Collection: 'Lotus' }], Photographs: [{ 'File name': 'P2-1.jpg', 'Reference number': 'P2', 'What it shows': 'Eight squares' }] })
     const words = await run([folder, 'write'])
-    expect([dry.ok, dry.said]).toEqual([true, expect.stringMatching(/^Database: \S+ on 127\.0\.0\.1\.[\s\S]*Would be made\n {2}P2, Invented\n[\s\S]*To do\n {2}There is no collection “Lotus”[\s\S]*Still missing, in the words of the admin\n {2}P2, Invented\n {6}To publish it: “P2-1\.jpg” cannot be shown yet: [\s\S]*1 piece to make, 0 to renew, 0 unchanged, 0 left as they are\. 1 photograph to upload\.\nNothing was written\. To write it: pnpm load:pieces "[^"]+" write\n$/)])
+    expect([dry.ok, dry.said]).toEqual([true, expect.stringMatching(/^Database: \S+ on 127\.0\.0\.1\.[\s\S]*Would be made\n {2}P2, Invented\n[\s\S]*To do\n {2}There is no collection “Lotus”[\s\S]*Still missing\n {2}P2, Invented\n {6}To publish it: “P2-1\.jpg” cannot be shown yet: [\s\S]*1 piece to make, 0 to renew, 0 unchanged, 0 left as they are\. 1 photograph to upload\.\nNothing was written\. To write it: pnpm load:pieces "[^"]+" write\n$/)])
     expect([done.ok, done.said]).toEqual([true, expect.stringMatching(/Made\n {2}P2, Invented\n[\s\S]*1 piece made, 0 renewed, 0 unchanged, 0 left as they are\. 1 photograph uploaded\.\nWhat was written is not on the site\. The drafts wait under The Boutique, Pieces\. .+\n$/)])
     // Pieces that are on the site by now are left alone too, so nothing is said here of where they are.
     expect(again.said).toMatch(/0 pieces made, 0 renewed, 1 unchanged, 0 left as they are\. 0 photographs uploaded\.\nThere is nothing to write\.\n$/)

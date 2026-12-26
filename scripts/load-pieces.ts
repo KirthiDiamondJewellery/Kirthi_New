@@ -38,7 +38,7 @@ try {
   several(write ? 'Renewed' : 'Would be renewed', r.renewed)
   several('Left as it is', r.left.map((l) => `${l.what}: ${l.why.replace(/\.$/, '')}.`))
   several('To do', r.todo)
-  several('Still missing, in the words of the admin', r.lacks.map(({ what, publish, buy }) => [what, publish.length && `To publish it: ${publish.join(' ')}`, buy.length && `To sell it online: ${buy.join(' ')}`].filter(Boolean).join('\n      ')))
+  several('Still missing', r.lacks.map(({ what, publish, buy }) => [what, publish.length && `To publish it: ${publish.join(' ')}`, buy.length && `To sell it online: ${buy.join(' ')}`].filter(Boolean).join('\n      ')))
   several('Made by an earlier run, and not in this workbook. Put into the trash what is not wanted any more', r.over)
   const { made, renewed } = r.photographs, words = renewed.length ? ` New words for ${number(renewed.length, 'photograph')}.` : ''
   console.log(`\n${number(r.made.length, 'piece')} ${write ? 'made' : 'to make'}, ${r.renewed.length} ${write ? 'renewed' : 'to renew'}, ${r.same.length} unchanged, ${r.left.length} left as they are. ${number(made.length, 'photograph')} ${write ? 'uploaded' : 'to upload'}.${words}`)
