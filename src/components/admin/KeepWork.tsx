@@ -2,7 +2,7 @@
 
 import { ConfirmationModal, useConfig, useDocumentInfo, useField, useForm, useFormBackgroundProcessing, useFormModified, useFormProcessing, useFormSubmitted, useModal, useRouteTransition } from '@payloadcms/ui'
 import { useRouter } from 'next/navigation'
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { type Boxes, plain, saves } from './InTurn'
 
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms))
@@ -33,19 +33,33 @@ export function StillUnsaved() {
 /**
  * While something is saved by itself the buttons beside it are grey, and a press on them was lost without a word: just when
  * somebody has typed the last letter and presses “Publish”. It is carried out as soon as that save is through. A grey button
- * hears nothing, so custom.scss lets the press through to the box around it.
+ * hears nothing, so custom.scss lets the press through to the box around it. And a press takes a tenth of a second. When a save
+ * began or ended just then, the button had one colour under the finger that came down and another under the one that let go, and
+ * for a browser that is no press at all.
  */
 function usePressedTooSoon(saving: boolean) {
-  const pressed = useRef<HTMLButtonElement | null>(null)
+  const pressed = useRef<HTMLButtonElement | null>(null), busy = useRef(saving)
+  // In the same moment in which the button changes its colour, so that no press comes in between.
+  useLayoutEffect(() => { busy.current = saving }, [saving])
+  useEffect(() => { if (!saving) { pressed.current?.click(); pressed.current = null } }, [saving])
   useEffect(() => {
-    if (!saving) { pressed.current?.click(); pressed.current = null; return }
-    const onClick = (e: MouseEvent) => {
-      const grey = (e.target as Element).querySelector<HTMLButtonElement>(':scope > button:disabled')
-      if (grey?.closest('.form-submit')) pressed.current = grey
+    let began: HTMLButtonElement | null = null, grey = false
+    const under = (e: PointerEvent) => {
+      const here = document.elementFromPoint(e.clientX, e.clientY), button = here?.closest('button') ?? here?.querySelector<HTMLButtonElement>(':scope > button:disabled')
+      return button?.closest('.form-submit') ? button : null
     }
-    document.addEventListener('click', onClick, true)
-    return () => document.removeEventListener('click', onClick, true)
-  }, [saving])
+    const onDown = (e: PointerEvent) => { began = e.button ? null : under(e); grey = Boolean(began?.disabled && busy.current) }
+    const onUp = (e: PointerEvent) => {
+      const button = began
+      began = null
+      if (!button || button !== under(e)) return
+      if (button.disabled && busy.current) pressed.current = button
+      else if (grey) button.click()
+    }
+    document.addEventListener('pointerdown', onDown, true)
+    document.addEventListener('pointerup', onUp, true)
+    return () => { document.removeEventListener('pointerdown', onDown, true); document.removeEventListener('pointerup', onUp, true) }
+  }, [])
 }
 
 /**
