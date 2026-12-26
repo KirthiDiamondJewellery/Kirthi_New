@@ -96,7 +96,8 @@ export default buildConfig({
       breakpoints: [{ name: 'phone', label: 'Phone', width: 390, height: 844 }, { name: 'tablet', label: 'Tablet', width: 820, height: 1180 }, { name: 'desktop', label: 'Desktop', width: 1440, height: 900 }],
     },
     // Why something was refused, and what to do about it, takes a sentence or two. The admin's own four seconds are too short for that.
-    toast: { duration: 15_000 },
+    // Of several files each refusal is a message of its own. They stand one beneath the other, where only the last could be read.
+    toast: { duration: 15_000, expand: true },
     meta: { titleSuffix: ' · Kirthi admin', icons: [{ rel: 'icon', type: 'image/png', url: '/icon.png' }, { rel: 'apple-touch-icon', url: '/apple-icon.png' }] },
   },
   // Payload would tell its makers how this site is built, and how often its admin is opened.
