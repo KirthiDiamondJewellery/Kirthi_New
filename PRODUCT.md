@@ -83,7 +83,7 @@ What the house leaves empty is left out, and the page closes up.
 
 One app: Next.js 16 for the pages, Payload CMS 3 for the admin, with a Postgres database. The owner chose Vercel in Mumbai as host.
 
-`pnpm verify` is the one command. It builds a copy, opens every page at six widths and writes a report. The last complete run, on 26 December on GitHub's machines: 38 checks passed, none failed, and 3 wait for something that does not exist yet, two for real photographs and one for the finished home page. It takes 18 minutes there.
+`pnpm verify` is the one command. It builds a copy, opens every page at six widths and writes a report. The last complete run, on 26 December on GitHub's machines: 39 checks passed, none failed, and 3 wait for something that does not exist yet, two for real photographs and one for the finished home page. It takes 18 minutes there.
 
 `pnpm load:texts <folder> write` puts the prepared texts into the admin as drafts. Without `write` it only says what it would do (`docs/launch.md`, Part 2, step 9).
 
