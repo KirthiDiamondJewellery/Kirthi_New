@@ -6,7 +6,7 @@ import { layout } from '@/blocks'
 import { consent, featured, gallery, lastReviewed, media, NOT_YET, place, seoTab, slug, sortOrder, UNSEEN, whole } from '@/fields'
 import { webLink } from '@/fields/links'
 import { notWhileUsed } from '@/hooks/inUse'
-import { isHuid, pieceProblems, priceSaidTwice, tidyHuid } from '@/hooks/pieces'
+import { isHuid, pieceProblems, priceSaidTwice, staysWhileTaken, staysWithOrders, tidyHuid } from '@/hooks/pieces'
 import { noteSeveral, publishRules } from '@/hooks/publishRules'
 import { indexNow } from '@/hooks/indexNow'
 import { clearRedirectAt, forgetAddresses, redirectOnSlugChange, rememberPublishedSlug } from '@/hooks/slugRedirect'
@@ -43,7 +43,7 @@ export const Pieces: CollectionConfig = {
   admin: { useAsTitle: 'name', group: 'The Boutique', defaultColumns: ['name', 'reference', 'sold', '_status'], description: 'Every piece here is added by the house. The Boutique shows nothing until a piece is published.',
     components: { views: { edit: { now: { path: '/now', Component: '@/components/admin/PieceNow#PieceNowTab', tab: { label: 'Sold or held', href: '/now' } } } } } },
   ...piecePage,
-  hooks: { ...piecePage.hooks, beforeChange: [...piecePage.hooks.beforeChange, priceSaidTwice] },
+  hooks: { ...piecePage.hooks, beforeChange: [...piecePage.hooks.beforeChange, staysWhileTaken, priceSaidTwice], beforeDelete: [staysWithOrders] },
   endpoints: [{ path: '/:id/now', method: 'post', handler: pieceNow }],
   fields: [
     { name: 'sold', label: 'Sold or held', type: 'ui', admin: { position: 'sidebar', components: { Field: '@/components/admin/PieceNow#PieceNow', Cell: '@/components/admin/PieceNow#PieceNowCell' } } },
@@ -84,12 +84,12 @@ export const Pieces: CollectionConfig = {
       { label: 'Price', description: 'The price is worked out for you: the gold at today\'s rate, plus what you enter here for diamonds, coloured stones, labour and hallmarking, plus GST. It follows the gold rate by itself.', fields: [
         row({ name: 'goldWeight', label: 'Gold weight to charge (g)', type: 'number', min: 0, admin: { description: 'Usually the net weight.' } }, { name: 'goldPurity', label: 'Gold purity', type: 'select', defaultValue: '18kt', options: [...PURITIES.map((value) => ({ label: purityInWords(value)!, value })), { label: 'No gold in this piece', value: NO_GOLD }], admin: { description: 'Gold of 18, 22 and 24 carat follows the rate of the day. The others need a fixed price.' } }),
         row({ name: 'diamondValue', label: 'Diamonds (Rs)', type: 'number', min: 0 }, { name: 'colouredStoneValue', label: 'Coloured stones (Rs)', type: 'number', min: 0 }, { name: 'labour', label: 'Labour (Rs)', type: 'number', min: 0 }, { name: 'hallmarkCharge', label: 'Hallmarking (Rs, before GST)', type: 'number', min: 0 }),
-        { name: 'pricePreview', type: 'ui', admin: { disableListColumn: true, components: { Field: '@/components/admin/PricePreview#PricePreview' } } },
+        { name: 'pricePreview', type: 'ui', admin: { disableListColumn: true, components: { Field: '@/components/admin/PriceToday#PriceToday' } } },
         { name: 'sellingMode', label: 'How it is sold', type: 'radio', defaultValue: 'buy', options: [{ label: 'Buy online, or enquire', value: 'buy' }, { label: 'By enquiry only', value: 'enquire' }], admin: { description: 'Once online buying is open, every piece can be bought unless you choose otherwise here.' } },
         row({ name: 'price', label: 'Fixed price instead (Rs, including GST)', type: 'number', min: 0, admin: { description: 'Leave empty to use the worked-out price. Fill only for a piece whose price should not follow the gold rate.' } },
           { name: 'priceAgain', label: 'The same price once more', type: 'number', min: 0, admin: { condition: (d) => Boolean(d?.price), description: 'Asked for when the fixed price is new, or differs by more than a fifth from the one on the site.' } }),
         { name: 'priceNote', type: 'text', admin: { description: 'Stands behind “including GST”.' } },
-        { name: 'availability', type: 'select', defaultValue: 'available', options: [{ label: 'Available', value: 'available' }, { label: 'Made to order', value: 'made-to-order' }, { label: 'Sold', value: 'sold' }] },
+        { name: 'availability', type: 'select', defaultValue: 'available', options: [{ label: 'Available', value: 'available' }, { label: 'Made to order', value: 'made-to-order' }], admin: { description: 'That a piece is sold is not chosen here. It is said on the tab “Sold or held”, or by an order.' } },
         row({ name: 'promiseDays', label: 'Delivered within how many days of payment?', type: 'number', validate: whole(1, 120), admin: { description: 'Needed for “Made to order”. Empty for a ready piece: the usual number of days.' } }, { name: 'leadTime', type: 'text', admin: { description: 'In words. Shown only while the piece cannot be bought online.' } }),
         { name: 'liesAt', label: 'Which boutique has it', type: 'relationship', relationTo: 'boutiques', hooks: ofOnePiece, admin: { description: 'Needed before a ready piece can be bought online. It is never said on the site.' } },
         { name: 'customisable', label: 'Made-to-order and customisable options', type: 'textarea' },

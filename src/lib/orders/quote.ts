@@ -15,6 +15,8 @@ export function lockSays(lock: Lock | null, now: Date): { why: 'sold' | 'held' |
   if (over && lock.state === 'awaiting' && !lock.byTransfer && (!lock.attempt || lock.attempt === 'failed')) return { why: null, until: null }
   return { why: 'held', until: over ? null : lock.until }
 }
+/** The same of a piece. One that is made to order is made anew for every buyer: whoever has the one that stood on its page before is in nobody's way. */
+export const takenNow = (piece: Pick<Piece, 'availability'>, lock: Lock | null, now: Date) => lockSays(piece.availability === 'made-to-order' ? null : lock, now)
 /** Who stands in the way of this buyer. His own order or hold does not, except a hold whose time is over: first a person looks whether the piece is still there. */
 export const inTheWay = (lock: Lock | null, own: Order | null, now: Date) => (lock && own?.id === lock.order && !(lock.state === 'held' && lock.until && lock.until <= now) ? null : lock)
 
@@ -38,7 +40,7 @@ function priceNow(piece: Piece, rate: GoldRate, percent: number, now: Date): Pri
 
 /** `lock` is who stands in the way: see `inTheWay`. `hold`: the buyer comes from a hold that the house has made for him. */
 export function quoteOf({ piece, rate, facts, shop: { state, s }, lock, hold, now }: { piece: Piece; rate: GoldRate; facts: Facts; shop: Shop; lock: Lock | null; hold: boolean; now: Date }): Quote {
-  const price = priceNow(piece, rate, facts.gstPercent ?? 3, now), total = price?.total ?? 0, taken = lockSays(lock, now), gaps = gapsOf(piece, ratesToday(rate, now))
+  const price = priceNow(piece, rate, facts.gstPercent ?? 3, now), total = price?.total ?? 0, taken = takenNow(piece, lock, now), gaps = gapsOf(piece, ratesToday(rate, now))
   const byRate = !piece.price && (piece.goldWeight ?? 0) > 0 && isRated(piece.goldPurity), above = total > paise(s.maxOnline), byTransfer = above && hold && Boolean(s.bankDetails?.trim())
   const why = taken.why ?? (state === 'closed' ? 'closed' : piece.sellingMode === 'enquire' ? 'enquiry' : byRate && !price ? 'no-rate' : byRate && rate.heldRate22 ? 'rate-held' : gaps.length || !price ? 'incomplete' : above && !byTransfer ? 'above-limit' : null)
   return { price, needsPan: total > paise(facts.idThreshold ?? 200000), why, gaps, until: taken.until, ways: waysOf(total, s), byTransfer }

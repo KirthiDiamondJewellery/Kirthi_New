@@ -1,4 +1,5 @@
 import type { Boutique, Facts, GoldRate, Order, OrderEvent, OrderNow, Piece, Selling, Shop, Site } from '@/lib/orders/contract'
+import { lockKey, newReference, newToken } from '@/lib/orders/rules'
 
 /** What the tests of online buying start from: a house, a piece and an order that exist nowhere. Each test changes what it is about. */
 export const NOW = new Date('2026-12-26T06:30:00.000Z') // Saturday, noon in India
@@ -32,6 +33,12 @@ export function anOrder(x: Partial<Order> = {}): Order {
     ...(paid ? { number: 'W2627-0001', paymentId: 'pay_1', paidAmount: 24610000, paidAt: days(-2), knownAt: days(-2), promisedFirst: days(12), promisedBy: days(12) } : {}),
     ...(['expired', 'cancelled'].includes(state) ? { closedAt: days(-1) } : {}), ...(state === 'sent' ? { sentAt: days(-1) } : {}), ...(state === 'delivered' ? { sentAt: days(-1), deliveredAt: days(-1) } : {}), ...x,
   } as Order
+}
+let rows = 0
+/** The same as a new row for the table: an order for this piece, whose numbers stand on no other row. */
+export function orderFor(piece: number, x: Partial<Order> = {}): Omit<Order, 'id'> {
+  const { id: _, ...o } = anOrder({ ...x, piece }), own = `${++rows}`.padStart(4, '0')
+  return { ...o, holdsPiece: o.holdsPiece && lockKey(o.mode, piece), reference: newReference(), token: newToken(), ...(o.linkId ? { linkId: `plink_${own}` } : {}), ...(o.paymentId ? { paymentId: `pay_${own}`, number: `${o.mode === 'test' ? 'TEST' : 'W'}2627-${own}` } : {}) }
 }
 /** The same after it was paid and then ended. */
 export const paidThenEnded = (x: Partial<Order> = {}) => anOrder({ ...anOrder({ state: 'paid' }), state: 'cancelled', closedAt: days(-1), refundDue: 24610000, ...x })

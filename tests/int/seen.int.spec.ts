@@ -3,6 +3,7 @@ import { text as read } from 'node:stream/consumers'
 import { prerenderToNodeStream } from 'react-dom/static'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import config from '@/payload.config'
+import { orderFor } from '../shop'
 
 /** Fills the house with published, hidden and unpublished things, asks the real sitemap, robots.txt, llms.txt and pages, and compares what a visitor, Google and an assistant get with what they should get. */
 vi.mock('next/headers', () => ({ draftMode: async () => ({ isEnabled: false }), headers: async () => new Headers() }))
@@ -32,9 +33,12 @@ beforeAll(async () => {
   const gold = { goldWeight: 10, labour: 20000 }
   for (const p of [
     { name: 'Coin of 24kt', slug: 'coin-24', goldPurity: '24kt', ...gold }, { name: 'Ring of 22kt', slug: 'ring-22', goldPurity: '22kt', ...gold },
-    { name: 'Ring that is sold', slug: 'ring-sold', goldPurity: '22kt', availability: 'sold', ...gold }, { name: 'Ring to ask for', slug: 'ring-ask', goldPurity: '22kt', sellingMode: 'enquire', ...gold },
+    { name: 'Ring that is sold', slug: 'ring-sold', goldPurity: '22kt', ...gold }, { name: 'Ring to ask for', slug: 'ring-ask', goldPurity: '22kt', sellingMode: 'enquire', ...gold },
     { name: 'Ring at a fixed price', slug: 'ring-fixed', goldPurity: '22kt', price: 99000, ...gold }, { name: 'Ring made to order', slug: 'ring-made', goldPurity: '22kt', availability: 'made-to-order', ...gold }, { name: 'Dear ring', slug: 'ring-dear', goldPurity: '22kt', goldWeight: 10, labour: 130000 },
-  ]) await make('pieces', { ...p, _status: 'published' })
+  ]) {
+    const { id } = await make('pieces', { ...p, _status: 'published' })
+    if (p.slug === 'ring-sold') await make('orders', orderFor(id, { state: 'sold' }))
+  }
 }, 120_000)
 afterAll(async () => { await payload.db.destroy?.() })
 

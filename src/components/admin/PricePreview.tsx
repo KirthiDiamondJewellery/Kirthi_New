@@ -10,7 +10,7 @@ const num = (f: { value?: unknown } | undefined) => (typeof f?.value === 'number
 const words = (f: { value?: unknown } | undefined) => String(f?.value ?? '')
 
 /** Shows the worked-out price as the figures are typed, at the current gold rate, and what the piece still lacks before it can be bought online. */
-export function PricePreview() {
+export function PricePreview({ sold, waits }: { sold: boolean; waits: string[] }) {
   const piece = useFormFields(([f]) => ({
     goldWeight: num(f.goldWeight), goldPurity: words(f.goldPurity), diamondValue: num(f.diamondValue), colouredStoneValue: num(f.colouredStoneValue), labour: num(f.labour), hallmarkCharge: num(f.hallmarkCharge), price: num(f.price),
     availability: words(f.availability), sellingMode: words(f.sellingMode), promiseDays: num(f.promiseDays), liesAt: Boolean(f.liesAt?.value), huid: words(f.huid), hallmarkExempt: words(f.hallmarkExempt), isRing: Boolean(f.isRing?.value), sizes: words(f.sizes), ringInside: num(f.ringInside),
@@ -22,7 +22,7 @@ export function PricePreview() {
     void read('gold-rate').then((j) => j && setRate(j))
     void read('facts').then((j) => j && setFacts(j))
   }, [])
-  const { shown, worked, says } = priceToday(piece, rate, facts)
+  const { shown, worked, says } = priceToday({ ...piece, sold: sold && piece.availability !== 'made-to-order', waits }, rate, facts)
   return (
     <div className="kd-card" style={{ margin: '4px 0 20px', maxWidth: 520 }}>
       <h3>Price today {shown ? <b>{inr(shown)}</b> : null}</h3>

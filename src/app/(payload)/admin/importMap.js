@@ -24,7 +24,7 @@ import { UnderlineFeatureClient as UnderlineFeatureClient_e70f5e05f09f93e00b997e
 import { BoldFeatureClient as BoldFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { ItalicFeatureClient as ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { RowName as RowName_4bc5b34265e34b6c90d42272753cf8e8 } from '@/components/admin/RowName'
-import { PricePreview as PricePreview_62c9ed86e01e0d5e98c416d305cead20 } from '@/components/admin/PricePreview'
+import { PriceToday as PriceToday_001407a888c730822cfd50e45c9bae07 } from '@/components/admin/PriceToday'
 import { SeoPreview as SeoPreview_4c7afb572ddc29943378234c0fe6a0ae } from '@/components/admin/SeoPreview'
 import { KeepWork as KeepWork_2f14c839f3c17fda09a4bb1944d79321 } from '@/components/admin/KeepWork'
 import { PieceNowTab as PieceNowTab_29f1e5cba9c7271ea81f79757dd6e848 } from '@/components/admin/PieceNow'
@@ -74,7 +74,7 @@ export const importMap = {
   "@payloadcms/richtext-lexical/client#BoldFeatureClient": BoldFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/richtext-lexical/client#ItalicFeatureClient": ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@/components/admin/RowName#RowName": RowName_4bc5b34265e34b6c90d42272753cf8e8,
-  "@/components/admin/PricePreview#PricePreview": PricePreview_62c9ed86e01e0d5e98c416d305cead20,
+  "@/components/admin/PriceToday#PriceToday": PriceToday_001407a888c730822cfd50e45c9bae07,
   "@/components/admin/SeoPreview#SeoPreview": SeoPreview_4c7afb572ddc29943378234c0fe6a0ae,
   "@/components/admin/KeepWork#KeepWork": KeepWork_2f14c839f3c17fda09a4bb1944d79321,
   "@/components/admin/PieceNow#PieceNowTab": PieceNowTab_29f1e5cba9c7271ea81f79757dd6e848,

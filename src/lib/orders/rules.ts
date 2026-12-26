@@ -274,7 +274,7 @@ export function dueForDeletion(row: Order | OrderEvent | Complaint | Enquiry, s:
 // ---- Reading ----
 const secret = { depth: 0, showHiddenFields: true, overrideAccess: true } as const
 const pieceKey = (o: Order) => { const piece = idOf(o.piece); return piece && !o.madeToOrder ? lockKey(o.mode, piece) : null }
-const find = async (payload: Payload, where: Where, limit = 0) => (await payload.find({ collection: 'orders', where, limit, pagination: false, sort: '-id', ...secret })).docs as Order[]
+const find = async (payload: Payload, where: Where, limit = 0, req?: PayloadRequest) => (await payload.find({ collection: 'orders', where, limit, pagination: false, sort: '-id', req, ...secret })).docs as Order[]
 /** Pages and mails say who looks after an order, so that name comes along. Nothing else of the account does. */
 async function withNames(payload: Payload, orders: Order[]) {
   const ids = [...new Set(orders.map((o) => idOf(o.handler)).filter((id) => id !== null))]
@@ -287,6 +287,17 @@ export async function orderNow(payload: Payload, by: { id: number } | { token: s
   if ('token' in by && !/^[0-9a-f]{40}$/.test(by.token)) return null
   const [order] = await find(payload, 'token' in by ? { token: { equals: by.token } } : { id: { equals: by.id } }, 1)
   return order ? (await complete(payload, [order]))[0] : null
+}
+/** Who has this piece now: the row with its lock, or nobody. In a trial a real lock counts before one of the trial, on the real site only real ones count. */
+export async function holderOf(payload: Payload, piece: number, mode: Order['mode'], req?: PayloadRequest): Promise<Order | null> {
+  const rows = await find(payload, { holdsPiece: { in: mode === 'test' ? [lockKey('live', piece), lockKey('test', piece)] : [lockKey('live', piece)] } }, 0, req)
+  return rows.find((o) => o.mode === 'live') ?? rows[0] ?? null
+}
+/** Those of these pieces that have an order, now or earlier. */
+export async function everOrdered(payload: Payload, pieces: (number | string)[], req?: PayloadRequest): Promise<(number | string)[]> {
+  if (!pieces.length) return []
+  const { docs } = await payload.find({ collection: 'orders', where: { piece: { in: pieces } }, pagination: false, depth: 0, select: { piece: true }, overrideAccess: true, req })
+  return [...new Set(docs.map((o) => idOf(o.piece)).filter((id) => id !== null))]
 }
 /** Every order that may need somebody: under way, held, by transfer, money owed or waiting, a paper missing, a lock left behind, an open alarm, a mail that does not go out. */
 export async function openOrders(payload: Payload): Promise<OrderNow[]> {

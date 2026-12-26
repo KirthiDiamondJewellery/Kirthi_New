@@ -228,7 +228,12 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
       const back = await call('GET', `/api/pieces/${id}?draft=true`)
       if (back.body.name !== 'Journey piece') fail(`After restoring, the name is “${back.body.name}”`)
     }
-    await call('PATCH', `/api/pieces/${id}`, { _status: 'draft' })
+    // Payload's own button asks first whether the piece has been sold. Whoever only wants to hide it does that on the tab beside it.
+    const refused = await call('PATCH', `/api/pieces/${id}`, { _status: 'draft' })
+    if (refused.ok || !JSON.stringify(refused.body).includes('Has it been sold?')) fail('A free piece came off the site without a question whether it has been sold')
+    await page.goto(base + `/admin/collections/pieces/${id}/now`)
+    await page.getByRole('button', { name: 'Take it off the site' }).click()
+    await page.getByText('The piece is off the site. Nothing has been sold.').waitFor({ timeout: 20000 }).catch(() => fail('Nobody is told that the piece is off the site'))
     const gone = await until(async () => (await fetch(base + '/shop/journey-piece')).status === 404 && !(await text('/shop')).includes('Journey piece'), 20000, 700)
     if (!gone) fail('An unpublished piece is still on the site after 20 seconds')
 

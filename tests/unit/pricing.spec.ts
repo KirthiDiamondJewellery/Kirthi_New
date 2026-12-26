@@ -120,7 +120,12 @@ describe('what stands beneath the figures of a piece in the admin', () => {
     expect(says(ring, null)).toEqual([null])
     expect(says(ring, {})[1]).toMatch(/^No gold rate has been read yet/)
     expect(says(ring, { ...rate, rateDate: '2026-12-20T00:00:00.000Z' })[1]).toMatch(/^The last gold rate is too old/)
-    expect(says({ ...ring, availability: 'sold' })).toContain('The piece is sold, so its page shows no price.')
+  })
+  it('says what the orders know: that it is sold, or that somebody is paying at a price of his own', () => {
+    // Of a sold piece nobody has to hear what keeps it from being bought.
+    expect(says({ ...ring, huid: null, sold: true })).toEqual([124785, 'The piece is sold, so its page shows no price.', 'Gold rate for 26 December.'])
+    expect(says({ ...ring, waits: ['Order A is waiting.'] })).toEqual([124785, 'Order A is waiting. It keeps its own copy of the piece, and its price.', 'Gold rate for 26 December.'])
+    expect(says({ ...ring, waits: ['Order A is waiting.', 'Order B is waiting.'] })[1]).toBe('Order A is waiting. Order B is waiting. They keep their own copies of the piece, and their prices.')
   })
   it('names what keeps the piece from being bought online, once, and not of a piece that is sold by enquiry only', () => {
     const lacks = { ...ring, huid: null, liesAt: null }, but = 'This piece can be seen, but not bought online: '

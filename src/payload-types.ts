@@ -295,7 +295,10 @@ export interface Piece {
    * Stands behind “including GST”.
    */
   priceNote?: string | null;
-  availability?: ('available' | 'made-to-order' | 'sold') | null;
+  /**
+   * That a piece is sold is not chosen here. It is said on the tab “Sold or held”, or by an order.
+   */
+  availability?: ('available' | 'made-to-order') | null;
   /**
    * Needed for “Made to order”. Empty for a ready piece: the usual number of days.
    */

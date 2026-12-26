@@ -1,4 +1,5 @@
 import type { CollectionSlug, Field, Payload, SanitizedCollectionConfig } from 'payload'
+import { everOrdered } from './orders/rules'
 import { forgetSettled } from './plans'
 import { kindOf, madeFrom } from './slug'
 
@@ -51,7 +52,9 @@ export async function clearAway(payload: Payload, now = new Date()) {
     const collection = c.slug as 'pages'
     if (c.trash) {
       const old = await payload.find({ collection, where: { deletedAt: { less_than: ago(TRASH_DAYS * 24) } }, trash: true, pagination: false, depth: 0, select: { title: true }, overrideAccess: true })
-      for (const d of old.docs) await drop(c.slug, d.id, 'An entry that had been in the trash for a month')
+      // A piece with an order is never deleted for good (see staysWithOrders), so nobody need be told of it every night.
+      const stays = c.slug === 'pieces' ? await everOrdered(payload, old.docs.map((d) => d.id)) : []
+      for (const d of old.docs) if (!stays.includes(d.id)) await drop(c.slug, d.id, 'An entry that had been in the trash for a month')
     }
     if (typeof c.versions === 'object' && c.versions.drafts) {
       const drafts = await payload.find({ collection, where: { and: [{ _status: { equals: 'draft' } }, { createdAt: { less_than: ago(24) } }] }, draft: true, pagination: false, depth: 0, overrideAccess: true })

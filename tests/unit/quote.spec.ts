@@ -112,6 +112,10 @@ describe('what a lock means', () => {
     for (const state of ['paid', 'making', 'sent', 'delivered', 'returned', 'cancelled', 'sold'] as const) expect([state, ...says({ state, until: over })]).toEqual([state, 'sold', null])
     expect(lockSays(null, NOW)).toEqual({ why: null, until: null })
   })
+  it('a page that is now made to order offers it to everybody, whoever has the one that stood there before', () => {
+    const made = aPiece({ availability: 'made-to-order', promiseDays: 40 })
+    expect([lock(), lock({ state: 'sold' })].map((l) => quote({ piece: made, lock: l }).why)).toEqual([null, null])
+  })
   it('the buyer’s own order does not stand in his way, nor his hold until its time is over', () => {
     const own = (state: Order['state'], id = 100) => ({ id, state }) as Order, held = lock({ state: 'held' })
     expect([inTheWay(lock(), own('awaiting'), NOW), inTheWay(held, own('held'), NOW), inTheWay(null, own('held'), NOW)]).toEqual([null, null, null])

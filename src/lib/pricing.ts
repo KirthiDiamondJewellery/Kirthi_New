@@ -87,14 +87,15 @@ export function inWords(amount: number): string {
 /**
  * What the admin says beneath the figures of a piece while they are typed: the price its page shows today, how it is made
  * up, why there is none, and what keeps the piece from being bought online. `rate` is empty until the browser has it.
+ * `sold` and `waits` (one sentence for each order that waits for its money) are what the orders know of the piece.
  */
-export function priceToday(piece: Offered, rate: StoredRate | null, facts: { gstPercent?: number | null; idThreshold?: number | null }, now = new Date()) {
+export function priceToday({ sold, waits = [], ...piece }: Offered & { sold?: boolean; waits?: string[] }, rate: StoredRate | null, facts: { gstPercent?: number | null; idThreshold?: number | null }, now = new Date()) {
   const rates = rate ? ratesToday(rate, now) : null, worked = priceOf(piece, rates, facts.gstPercent ?? 3)
   const fixed = piece.price || null, shown = fixed ?? worked?.total ?? null
   const weighed = (piece.goldWeight ?? 0) > 0, noGold = piece.goldPurity === NO_GOLD, purity = purityInWords(piece.goldPurity)
   const limit = facts.idThreshold ?? 200000, byRate = !fixed && weighed && isRated(piece.goldPurity)
   // Why there is no price is said more exactly above.
-  const gaps = piece.sellingMode === 'enquire' ? [] : gapsOf(piece, rates).filter((gap) => shown || (gap !== NO_WEIGHT && gap !== NO_PRICE))
+  const gaps = sold || piece.sellingMode === 'enquire' ? [] : gapsOf(piece, rates).filter((gap) => shown || (gap !== NO_WEIGHT && gap !== NO_PRICE))
   const says = [
     ...(shown ? [] : [
       weighed && noGold && 'A gold weight is entered, and the purity says that there is no gold in this piece. Correct one of the two.',
@@ -104,7 +105,8 @@ export function priceToday(piece: Offered, rate: StoredRate | null, facts: { gst
     ]),
     byRate && rate && !rates && (rate.rate22 ? 'The last gold rate is too old to make a price, so the site shows “Price on request”. Type today’s rate under The Boutique, Gold rate.' : 'No gold rate has been read yet, so the site shows “Price on request”. Enter one under The Boutique, Gold rate.'),
     fixed && `A fixed price is set, so the site shows ${inr(fixed)}${worked ? ' and the figures above are for your reference' : ''}.`,
-    shown && piece.availability === 'sold' && 'The piece is sold, so its page shows no price.',
+    shown && sold && 'The piece is sold, so its page shows no price.',
+    waits.length && `${waits.join(' ')} ${waits.length > 1 ? 'They keep their own copies of the piece, and their prices.' : 'It keeps its own copy of the piece, and its price.'}`,
     shown && shown > limit && `Above ${inr(limit)}: the buyer’s PAN or another ID is taken at purchase.`,
     byRate && worked && rate?.rateDate && `Gold rate for ${dayName(rate.rateDate, now)}.`,
     gaps.length && `This piece can be seen, but not bought online: ${gaps.join(' ').replace(/^./, (c) => c.toLowerCase())}`,

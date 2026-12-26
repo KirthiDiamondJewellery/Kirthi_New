@@ -7,8 +7,9 @@ import { BOUTIQUES_IN_ORDER } from './contact'
 import type { Collection, Config, Piece } from '@/payload-types'
 import { followLinks, leadsTo, type Ways } from './links'
 import type { Lock, Order } from './orders/contract'
+import { takenNow } from './orders/quote'
 import { lockOf } from './orders/rules'
-import { pagesOf, shopOf, siteNow } from './selling'
+import { modeNow, pagesOf, shopOf, siteNow } from './selling'
 import { shown } from './shown'
 import { siteOrigin } from './site'
 import { type FRAMES } from './slug'
@@ -46,6 +47,8 @@ export const lockedPieces = cache(async (mode: Order['mode']): Promise<Map<numbe
   const held = (await (await cms()).find({ collection: 'orders', where: { and: [{ holdsPiece: { exists: true } }, ...(mode === 'live' ? [{ mode: { equals: mode } }] : [])] }, pagination: false, depth: 0, showHiddenFields: true, select: { mode: true, holdsPiece: true, state: true, holdUntil: true, byTransfer: true, attempt: true } })).docs as Order[]
   return new Map(['test', 'live'].flatMap((of) => held.filter((o) => o.mode === of).map((o): [number, Lock] => [Number(o.holdsPiece!.replace('test-', '')), lockOf(o)])))
 })
+/** Whether a piece is sold is not written on it: the orders say so. */
+export const isSold = async (piece: Pick<Piece, 'id' | 'availability'>) => takenNow(piece, (await lockedPieces(modeNow())).get(piece.id) ?? null, new Date()).why === 'sold'
 
 const published = { _status: { equals: 'published' } } as const
 export { PER_PAGE }

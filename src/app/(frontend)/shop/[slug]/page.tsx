@@ -5,7 +5,7 @@ import { Blocks, Compare, GalleryMeta, PieceTile } from '@/components/Blocks'
 import { JsonLd } from '@/components/JsonLd'
 import { asMedia, Media, piecePicture, stillOf } from '@/components/Media'
 import { hasText, Rich } from '@/components/Rich'
-import { boutiques, bySlug, facts, goldRate, settings, shopTitle, siteInfo } from '@/lib/cms'
+import { boutiques, bySlug, facts, goldRate, isSold, settings, shopTitle, siteInfo } from '@/lib/cms'
 import { askAbout, atTheBoutiques, chats } from '@/lib/contact'
 import { dayInWords } from '@/lib/india'
 import { ratesToday } from '@/lib/goldRate'
@@ -41,7 +41,7 @@ export default async function PiecePage({ params }: Props) {
   const { slug } = await params
   const [piece, site, rate, f, s, shops, shop] = await Promise.all([bySlug('pieces', slug), siteInfo(), goldRate(), facts(), settings(), boutiques(), shopTitle()])
   if (!piece) notFound()
-  const path = `/shop/${slug}`
+  const path = `/shop/${slug}`, sold = await isSold(piece)
   const images = (piece.images ?? []).filter((i) => asMedia(i.image))
   const sketch = images.find((i) => i.role === 'sketch')
   const hero = images.find((i) => i.role === 'hero') ?? images.find((i) => i.role !== 'sketch')
@@ -53,16 +53,16 @@ export default async function PiecePage({ params }: Props) {
   const purity = (piece.goldWeight ?? 0) > 0 ? purityInWords(piece.goldPurity) : null
   const hallmark = piece.huid ? 'Hallmarked, with HUID' : piece.hallmarkExempt ? EXEMPT[piece.hallmarkExempt] : null
   const weight = [piece.grossWeight ? `${piece.grossWeight} g gross` : null, piece.netWeight ? `${piece.netWeight} g net` : null].filter(Boolean).join(', ')
-  const availability = piece.availability === 'made-to-order' ? 'Made to order' : piece.availability === 'sold' ? 'Sold' : 'Available'
+  const availability = piece.availability === 'made-to-order' ? 'Made to order' : sold ? 'Sold' : 'Available'
   // That a piece is sold stands beside its reference, also where nothing else is known of it and "The details" are missing.
-  const about = [piece.category, piece.reference ? `ref. ${piece.reference}` : null, piece.availability === 'sold' ? 'sold' : null].filter(Boolean).join(', ')
+  const about = [piece.category, piece.reference ? `ref. ${piece.reference}` : null, sold ? 'sold' : null].filter(Boolean).join(', ')
   // The price: a fixed one if the house set it, otherwise worked out from the gold rate and what the piece holds.
   // A rate that has not been renewed for days makes no price: the piece then says that its price is given on request.
   const worked = priceOf(piece, ratesToday(rate), f.gstPercent ?? 3)
   const fixed = piece.price != null && piece.price > 0 ? piece.price : null
   const total = fixed ?? worked?.total ?? null
-  const showPrice = total !== null && piece.availability !== 'sold'
-  const onRequest = !showPrice && piece.availability !== 'sold' && (piece.goldWeight ?? 0) > 0
+  const showPrice = total !== null && !sold
+  const onRequest = !showPrice && !sold && (piece.goldWeight ?? 0) > 0
   // Nothing can be paid for on the site yet, so the page speaks only of asking, and its data says that a piece is sold in the boutiques.
   const priced = showPrice && piece.sellingMode !== 'enquire'
   const rateDay = rate.rateDate ? dayInWords(rate.rateDate) : null
@@ -110,7 +110,7 @@ export default async function PiecePage({ params }: Props) {
             </div>
           ) : onRequest ? <p className="price" style={{ marginTop: 18 }}>Price on request</p> : null}
           <p className="actions" style={{ marginTop: 18 }}>
-            <a className="btn primary" href={`/contact?piece=${piece.id}`} rel="nofollow" data-open="enquire" data-context="piece">{piece.availability === 'sold' ? 'Ask for one like it' : 'Enquire about this piece'}</a>
+            <a className="btn primary" href={`/contact?piece=${piece.id}`} rel="nofollow" data-open="enquire" data-context="piece">{sold ? 'Ask for one like it' : 'Enquire about this piece'}</a>
             {chats(shops, s.whatsapp, ask).map((c) => <a key={c.key} className="btn" href={c.href}>{c.label}</a>)}
           </p>
           <Rich data={piece.description} style={{ marginTop: 22 }} />
