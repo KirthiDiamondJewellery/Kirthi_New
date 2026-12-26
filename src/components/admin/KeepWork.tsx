@@ -1,6 +1,6 @@
 'use client'
 
-import { ConfirmationModal, useConfig, useDocumentInfo, useField, useForm, useFormBackgroundProcessing, useFormModified, useFormProcessing, useFormSubmitted, useModal, useRouteTransition } from '@payloadcms/ui'
+import { ConfirmationModal, useConfig, useDocumentInfo, useField, useForm, useFormBackgroundProcessing, useFormModified, useFormProcessing, useFormSubmitted, useModal, useRouteTransition, useTranslation } from '@payloadcms/ui'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 
@@ -16,9 +16,9 @@ const leavingBy = (e: MouseEvent) => {
 /**
  * When “Save” or “Publish” is refused, Payload takes what was typed for saved all the same (3.94.2): “Save” goes grey, nothing
  * is saved by itself any more, and whoever leaves is not asked. But the words are nowhere except on this screen, so the form is
- * told that they are still to be saved. Stands on every page of the admin; on those with drafts as a part of KeepWork.
+ * told that they are still to be saved.
  */
-export function StillUnsaved() {
+function useStillUnsaved() {
   const { setModified } = useForm()
   const modified = useFormModified(), refused = useFormSubmitted(), sending = useFormProcessing(), typed = useRef(false)
   useEffect(() => {
@@ -26,7 +26,46 @@ export function StillUnsaved() {
     if (typed.current && refused && !modified) setModified(true)
     typed.current = false
   }, [modified, refused, sending, setModified])
-  return null
+}
+
+/** The browser's own word that it is about to go somewhere. TypeScript does not know of it yet, nor does an older browser. */
+type Going = Event & { navigationType: string; destination: { key: string } }
+type Ways = EventTarget & { traverseTo: (key: string) => unknown }
+
+/**
+ * Whoever goes back in the browser, the usual way to leave on a phone, is not asked by Payload (3.94.2), and what was typed was
+ * gone. Here the browser is held, and `ask` is given the way to go on. A browser lets itself be held only once: whoever goes
+ * back a second time in a row gets away.
+ */
+function useAskBeforeBack(unsaved: boolean, ask: (go: () => void) => void) {
+  const asks = useRef(ask)
+  useEffect(() => { asks.current = ask })
+  useEffect(() => {
+    const ways = (window as { navigation?: Ways }).navigation
+    if (!unsaved || !ways) return
+    const onGoing = (e: Event) => {
+      const { navigationType, destination } = e as Going
+      if (navigationType !== 'traverse' || !e.cancelable) return
+      e.preventDefault()
+      asks.current(() => { stop(); ways.traverseTo(destination.key) })
+    }
+    const stop = () => ways.removeEventListener('navigate', onGoing)
+    ways.addEventListener('navigate', onGoing)
+    return stop
+  }, [unsaved])
+}
+
+/** For the pages without drafts, where nothing is saved until somebody presses “Save”. Payload asks there itself when a link is pressed. */
+export function StillUnsaved() {
+  useStillUnsaved()
+  const { t } = useTranslation(), { openModal } = useModal(), asking = `kd-back-${useId()}`, leaving = useRef(() => {})
+  useAskBeforeBack(useFormModified(), (go) => { leaving.current = go; openModal(asking) })
+  return (
+    <ConfirmationModal
+      modalSlug={asking} heading={t('general:leaveWithoutSaving')} body={t('general:changesNotSaved')}
+      cancelLabel={t('general:stayOnThisPage')} confirmLabel={t('general:leaveAnyway')} onConfirm={() => leaving.current()}
+    />
+  )
 }
 
 /**
@@ -60,7 +99,7 @@ export function KeepWork() {
   const { id, collectionSlug, hasPublishedDoc, mostRecentVersionIsAutosaved, setMostRecentVersionIsAutosaved, setUnpublishedVersionCount, unpublishedVersionCount } = useDocumentInfo()
   const { config } = useConfig()
   const { setBackgroundProcessing, submit } = useForm()
-  const modified = useFormModified(), saving = useFormBackgroundProcessing()
+  const modified = useFormModified(), saving = useFormBackgroundProcessing(), sending = useFormProcessing()
   const { openModal } = useModal()
   const { startRouteTransition } = useRouteTransition()
   const router = useRouter()
@@ -105,8 +144,11 @@ export function KeepWork() {
     }
   }
   // What the listeners below need to know at the moment something happens, not at the moment they were set up.
-  const now = useRef({ modified, saving, save, asking, refused }), leaving = useRef(''), givenUp = useRef(false)
-  useEffect(() => { now.current = { modified, saving, save, asking, refused } })
+  // “Publish” that is still on its way counts as saving: whoever presses a link right after it need not be asked.
+  const busy = saving || sending
+  const now = useRef({ modified, saving: busy, save, asking, refused }), leaving = useRef(() => {}), givenUp = useRef(false)
+  useEffect(() => { now.current = { modified, saving: busy, save, asking, refused } })
+  useStillUnsaved()
   usePressedTooSoon(saving)
   // “Publish” was pressed right after the last letter, and refused. The admin's own saving found the form busy and does not come
   // back, so the letters go into the draft from here, once. Where another screen is newer, that would be refused as well.
@@ -117,18 +159,26 @@ export function KeepWork() {
     return () => clearTimeout(soon)
   }, [failed, modified])
 
-  const go = useCallback((href: string) => { givenUp.current = true; startRouteTransition(() => router.push(href)) }, [router, startRouteTransition])
+  const here = useRef(true)
+  useEffect(() => { here.current = true; return () => { here.current = false } }, [])
+  const leave = useCallback(async (go: () => void) => {
+    leaving.current = () => { givenUp.current = true; go() }
+    const saved = await now.current.save()
+    // Whoever did not wait for that is somewhere else by now, and is not fetched back.
+    if (!here.current) return
+    if (saved) leaving.current()
+    else openModal(now.current.asking)
+  }, [openModal])
+  useAskBeforeBack(modified || busy, leave)
 
   useEffect(() => {
     const open = () => !givenUp.current && (now.current.modified || now.current.saving)
-    const onClick = async (e: MouseEvent) => {
+    const onClick = (e: MouseEvent) => {
       const href = open() ? leavingBy(e) : null
       if (!href) return
       e.preventDefault()
       e.stopPropagation()
-      if (await now.current.save()) return go(href)
-      leaving.current = href
-      openModal(now.current.asking)
+      void leave(() => startRouteTransition(() => router.push(href)))
     }
     const onUnload = (e: BeforeUnloadEvent) => { if (open()) e.preventDefault() }
     const saveNow = () => { if (now.current.modified && !now.current.saving && !givenUp.current) void now.current.save() }
@@ -142,20 +192,19 @@ export function KeepWork() {
       document.removeEventListener('visibilitychange', onHidden)
       window.removeEventListener('beforeunload', onUnload)
       window.removeEventListener('online', saveNow)
-      // The page goes in a way that was not a link: back, or a panel that is closed.
+      // The page goes in a way that was neither a link nor the way back: a panel is closed.
       saveNow()
     }
-  }, [go, openModal])
+  }, [leave, router, startRouteTransition])
 
   const late = useLate(modified && !saving, `/${collectionSlug}/${id}?draft=true&depth=0&select[updatedAt]=true`)
   return (
     <>
-      <StillUnsaved />
       {refused ? <p className="kd-unsaved" role="alert">{refused}</p>
         : late ? <p className="kd-unsaved" role="status">{LATE[late]}</p> : null}
       <ConfirmationModal
         modalSlug={asking} heading="Leave without saving?" body="What you typed last could not be saved. Stay on this page to try again, or to copy it."
-        cancelLabel="Stay on this page" confirmLabel="Leave without it" onConfirm={() => go(leaving.current)}
+        cancelLabel="Stay on this page" confirmLabel="Leave without it" onConfirm={() => leaving.current()}
       />
     </>
   )
