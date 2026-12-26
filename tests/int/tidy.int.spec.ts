@@ -2,6 +2,7 @@ import { sql } from '@payloadcms/db-postgres/drizzle'
 import { getPayload, type Payload } from 'payload'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Kept, MailContext, MailKind, NewEvent, Order } from '@/lib/orders/contract'
+import { ring } from '@/lib/orders/events'
 import { store } from '@/lib/orders/messages'
 import { together } from '@/lib/orders/rules'
 import { settle } from '@/lib/orders/settle'
@@ -43,6 +44,11 @@ describe('one run', () => {
     expect(await run()).toEqual({ done: { 'Daily comparison': 1 }, left: [] })
     expect(await kept()).toEqual({ startedAt: w.at(0), finishedAt: w.at(0), left: [], wholeAt: w.at(0), pagesAt: w.at(0), booksOn: '2026-12-26' })
   })
+  it('notes its beginning before it asks anybody: a run that the host cuts off has come all the same', async () => {
+    const seen: (Kept['tidy'] | null)[] = [], was = w.at(-10 * MINUTE)
+    await booksDone({ booksOn: '2026-12-25' }); await run(undefined, { ...w.deps, fetcher: (async (url, init) => { seen.push(await kept()); return w.rzp.fetch(url, init) }) as typeof fetch })
+    expect(seen[0]).toMatchObject({ startedAt: w.at(0), finishedAt: was, wholeAt: was })
+  }, LONG)
   it('sends the mails that wait, also those that it has written itself', async () => {
     const o = await bought({ promisedFirst: '2026-12-20T06:30:00.000Z' })
     await together(payload, (t) => t.write({ order: o.id, kind: 'mail', what: 'hello', to: 'buyer', at: w.at(0), dueAt: w.at(0) }))
@@ -173,6 +179,13 @@ describe('money that is on its way back, or may go back', () => {
     expect(await w.trail(o.id, 'alarm')).toEqual(['alarm two-payments, ended'])
     expect(await w.row(o.id)).toMatchObject({ state: 'paid', refundSeen: 0 })
   }, LONG)
+  it('is asked about once in a run, also when an order owes some and has a second payment on top', async () => {
+    const o = await linked(); w.rzp.pay(o.linkId!, 'twice'); w.clock.pass(15 * MINUTE); await run()
+    await w.write(o.id, { state: 'cancelled', closedAt: w.at(0), refundDue: FULL, refundBy: w.at(2 * DAY), moneyLookedAt: w.at(-DAY) })
+    await booksDone(); asked(); await run()
+    const all = asked()
+    expect([await w.trail(o.id, 'alarm'), all.length > 1, all.filter((r, i) => all.indexOf(r) !== i)]).toEqual([['alarm two-payments'], true, []])
+  }, LONG)
   it('of an order that is not delivered yet is looked at once a day, before the last look is too old to send a piece', async () => {
     const o = await bought()
     await booksDone(); asked()
@@ -225,11 +238,14 @@ describe('pages', () => {
   it('the whole site after a sale, or when it would be more than fifty', async () => {
     const o = await linked()
     await booksDone()
-    await together(payload, (t) => t.write(step(o.id, 'sold'))); w.refreshed.length = 0; await run()
+    // Each run looks one minute further back than the last one came.
+    await together(payload, (t) => t.write(step(o.id, 'sold'))); w.clock.pass(2 * MINUTE); w.refreshed.length = 0; await run()
     expect(w.refreshed).toEqual(['site'])
-    w.clock.pass(10 * MINUTE)
-    for (let i = 0; i < 51; i++) { const { id } = await w.order(await w.piece(), { state: 'cancelled', holdsPiece: null }); await together(payload, (t) => t.write(step(id, 'end'))) }
+    const end = async () => { const { id } = await w.order(await w.piece(), { state: 'cancelled', holdsPiece: null }); await together(payload, (t) => t.write(step(id, 'end'))) }
+    w.clock.pass(10 * MINUTE); for (let i = 0; i < 50; i++) await end()
     w.refreshed.length = 0; await run()
+    expect([w.refreshed.length, w.refreshed.includes('site')]).toEqual([50, false])
+    await end(); w.refreshed.length = 0; await run()
     expect(w.refreshed).toEqual(['site'])
   }, LONG)
   it('at the address that the piece has now', async () => {
@@ -275,6 +291,12 @@ describe('Razorpay is silent', () => {
     expect((await w.houseAlarms()).map((e) => e.what)).toEqual(['no-answer'])
     w.rzp.mood = 'well'; w.clock.pass(10 * MINUTE); await run()
     expect([await w.houseAlarms(), (await w.row(o.id)).state]).toEqual([[], 'expired'])
+  }, LONG)
+  it('and answers again: that is over with any answer, also when nobody waits any more; without a question nobody knows', async () => {
+    await ring(w.deps, 'no-answer', { fact: '2026-12-26' }); await booksDone(); await run()
+    expect((await w.houseAlarms()).map((e) => e.what)).toEqual(['no-answer'])
+    await booksDone({ booksOn: '2026-12-25' }); await run()
+    expect(await w.houseAlarms()).toEqual([])
   }, LONG)
   it('for longer than an hour: the service that looks at /health hears of it, once people can buy for real', async () => {
     // It brings the configuration along, and that must not be read before the mail server is named above.

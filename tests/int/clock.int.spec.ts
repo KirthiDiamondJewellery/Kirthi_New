@@ -246,5 +246,6 @@ describe('the shop', () => {
     expect(been).toEqual([1, 2, 4])
     // Only those count for which there was something to do.
     expect([await each(w.deps, rows, one([]), 20), been.length]).toEqual([20, 3 + 39])
+    expect(await each(w.deps, rows, async () => true)).toBe(50)
   })
 })

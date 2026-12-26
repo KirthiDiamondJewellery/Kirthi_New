@@ -152,6 +152,8 @@ describe('an order that was paid', () => {
     const [settled, open] = [await bought({ state: 'delivered', deliveredAt: w.at(DAY), proofAt: w.at(DAY) }), await bought({ state: 'delivered', deliveredAt: w.at(DAY), proofAt: w.at(DAY) })]
     const [a, b] = [await complaint({ order: settled.id, state: 'settled', settledAt: '2030-01-01T06:30:00.000Z' }), await complaint({ order: open.id })]
     await write({ complaint: a, kind: 'mail', what: 'complaint', doneAt: w.at(0) })
+    // Its three years are over, those of the order are not.
+    await run('2033-06-01T12:00:00+05:30'); expect([await there('orders', settled.id), await there('complaints', a)]).toEqual([true, true])
     await run('2034-04-02T00:00:00+05:30')
     expect([await there('orders', settled.id), await there('complaints', a), await there('orders', open.id), await there('complaints', b)]).toEqual([false, false, true, true])
     expect((await payload.count({ collection: 'order-events', where: { what: { equals: 'complaint' } } })).totalDocs).toBe(0)

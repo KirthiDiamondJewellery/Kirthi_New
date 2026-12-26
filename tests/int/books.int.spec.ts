@@ -131,6 +131,16 @@ describe('nobody answers', () => {
     expect(await books({ ...w.deps, keys: null }, 7)).toEqual({ seen: 0, odd: ['Razorpay’s keys are not set, so nothing was compared.'] })
     expect((await w.row(o.id)).state).toBe('awaiting')
   }, LONG)
+  it('once the lists are there: a payment about whose order nothing more is heard is no unknown money', async () => {
+    const o = await linked(), p = w.rzp.pay(o.linkId!, 'captured'), real = w.deps.fetcher
+    const deps = { ...w.deps, fetcher: (async (url, init) => { const got = await real(url, init); if (String(url).includes('/disputes?')) w.rzp.mood = 'silent'; return got }) as typeof fetch }
+    expect((await tidy(deps)).left).toEqual(['Daily comparison: 1 left, because Razorpay does not answer.'])
+    expect([(await payload.kv.get<Kept['tidy']>(KV.tidy))?.booksOn, (await w.row(o.id)).state, await alarms()]).toEqual([undefined, 'awaiting', []])
+    w.rzp.mood = 'well'
+    expect((await books(deps, 7)).odd).toEqual([`${SUM} (${p.id}) was not known here. It belongs to order ${o.reference}, but Razorpay has not told more about it yet.`])
+    w.rzp.mood = 'well'; await tidy(w.deps); await w.quiet()
+    expect([(await w.row(o.id)).paymentId, await alarms()]).toEqual([p.id, []])
+  }, LONG)
   it('in the middle of it: the timer comes back to it', async () => {
     const o = await linked(), p = w.rzp.pay(o.linkId!, 'captured'), kept = async () => (await payload.kv.get<Kept['tidy']>(KV.tidy))?.booksOn
     // The list still comes, and after it nothing.
