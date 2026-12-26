@@ -10,7 +10,7 @@ import { Dashboard } from '@/components/admin/Dashboard'
 import { onRequestError } from '@/instrumentation'
 import { forTheLog } from '@/lib/failed'
 import { forget, health } from '@/lib/health'
-import { flushProblems, forgetProblems } from '@/lib/problems'
+import { failedHere, flushProblems, forgetProblems, noteProblem } from '@/lib/problems'
 import config from '@/payload.config'
 
 vi.mock('next/server', async (original) => ({ ...(await original<typeof import('next/server')>()), after: (work: () => unknown) => { void work() } }))
@@ -72,6 +72,29 @@ describe('a fault of the site', () => {
     await admin(new TypeError('x is undefined'))
     await admin(new SyntaxError('y is not valid JSON'), 'render')
     expect((await noted()).map((p) => [p.page, p.message])).toEqual([['/admin/[[...segments]]', 'x is undefined'], ['/admin/[[...segments]]', 'y is not valid JSON']])
+  })
+  it('is written down without anybody asking when it was only counted, or the database was away', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const told = async () => (await noted()).map((p) => [p.message, p.times])
+    const aMinuteLater = (what: unknown[]) => { vi.advanceTimersByTime(60_000); return vi.waitFor(async () => expect(await told()).toEqual(what)) }
+    await fails(new Error('x')); await fails(new Error('x'))
+    expect(await told()).toEqual([['x', 1]])
+    await aMinuteLater([['x', 2]])
+    vi.spyOn(console, 'error').mockImplementation(() => undefined); vi.spyOn(payload, 'find').mockRejectedValueOnce(new Error('down'))
+    await fails(new Error('y'))
+    expect(await told()).toEqual([['x', 2]])
+    await aMinuteLater([['x', 2], ['y', 1]])
+  })
+  it('is known in every part of the built site, which has this file several times', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined); vi.spyOn(payload, 'find').mockRejectedValueOnce(new Error('down'))
+    const another = (await import('../../src/lib/problems' + '.ts?another')) as { noteProblem: typeof noteProblem }
+    expect(another.noteProblem).not.toBe(noteProblem)
+    await another.noteProblem(new Error('x'), { page: '/api/users/login', path: '/api/users/login' })
+    expect(failedHere('/api/users/login', Date.now() - HOUR)).toBe(true)
+  })
+  it('holds no key to an account, because the owner shows the list to others', async () => {
+    await fails(new Error('x'), '/admin/reset/0123456789abcdef0123456789abcdef01234567')
+    expect((await noted()).map((p) => p.example)).toEqual(['/admin/reset/…'])
   })
   it('is for the owner alone, who may take it away', async () => {
     await fails(new Error('x'))
