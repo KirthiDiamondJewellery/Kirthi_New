@@ -38,6 +38,8 @@ export const fileDoor = (library: Library): Endpoint => ({ path: DOOR, method: '
     }
   }
   answer ??= await give(req)
+  // The plugin's words for “storage has the file, but does not give it out”. That reads as if all were well, to browsers and to the nightly check.
+  if (answer.status === 204) answer = new Response(null, { status: 502 })
   // Storage writes a year of its own into the answer.
   answer.headers.delete('Cache-Control')
   return answer

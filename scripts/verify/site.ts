@@ -394,7 +394,7 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
     for (const [name, { path, page }] of shown) {
       const r = await fetch(base + path, { headers: { range: 'bytes=0-1' } }), reader = r.body?.getReader(), got = (await reader?.read())?.value?.length
       await reader?.cancel()
-      if (!r.ok) fail(`${page} shows ${name}, which does not open (${r.status})`)
+      if (!r.ok || !got) fail(`${page} shows ${name}, which does not open (${r.status}${r.ok ? ', empty' : ''})`)
       else if (r.headers.get('content-type')?.startsWith('video/') && (r.status !== 206 || got !== 2)) fail(`${page}: the film ${name} is not handed out in the pieces that are asked for, so no iPhone plays it`)
     }
     // A visitor waits for the first photograph of a page. A phone has two to three points for each of the page's, so most of them ask for the copy of 1200.

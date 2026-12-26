@@ -25,7 +25,7 @@ const mailStuck = async (payload: Payload) =>
   (await payload.count({ collection: 'enquiries', where: { and: [{ status: { equals: 'new' } }, { mail: { not_in: ['sent', 'off', 'doubtful', 'many'] } }, { createdAt: { less_than: ago(HOUR) } }, { createdAt: { greater_than: ago(72 * HOUR) } }] } })).totalDocs > 0
 
 let seen: { until: number; ok: boolean } | null = null
-/** The newest photograph that visitors may see is asked for as a visitor would, at its own address and to the last byte: every five minutes, or until it is there again. A store that gives out nothing is answered with 204, which sounds like success. */
+/** The newest photograph that visitors may see is asked for as a visitor would, at its own address and to the last byte: every five minutes, or until it is there again. */
 async function photographsShown(payload: Payload): Promise<boolean> {
   if (seen && Date.now() < seen.until) return seen.ok
   const open = fileOrStaff({ req: {} as PayloadRequest, isReadingStaticFile: true }) as Where

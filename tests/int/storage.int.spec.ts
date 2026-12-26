@@ -150,8 +150,9 @@ describe('the address of a file in storage', () => {
     const etag = (await call(`/api/media/file/${doc.filename}`)).headers.get('etag')!
     expect(await asked(doc.filename, { 'if-none-match': etag })).toBe(`304 ${all}`)
     expect([await asked(hidden.filename), await asked(hidden.filename, editor)]).toEqual([`403 ${nobody}`, `200 ${nobody}`])
+    // A store that knows the file and does not give it out. “All right, nothing here” would tell nobody that something is wrong.
     store.busy.get = /kept/
-    expect(await asked(doc.filename)).toMatch(/^(204|5\d\d) private, no-store$/)
+    expect([await asked(doc.filename), await asked(doc.filename, { range: 'bytes=0-9' })]).toEqual([`502 ${nobody}`, `502 ${nobody}`])
     store.files.clear()
     delete store.busy.get
     expect(await asked(doc.filename)).toBe(`404 ${nobody}`)
