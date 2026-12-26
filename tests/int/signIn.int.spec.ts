@@ -107,6 +107,16 @@ describe('somebody who may not come in', () => {
     payload.db.findOne = (async (args: never) => { await new Promise((r) => setTimeout(r, 600)); return ask.call(payload.db, args) }) as typeof ask
     try { for (const email of [NOBODY, OWNER]) expect((await tell(email)).took % 1000).toBeLessThan(150) } finally { payload.db.findOne = ask }
   })
+  it('makes the site do the same work each time, or a busy hour would tell them apart', async () => {
+    const work = async (email: string) => {
+      const all: number[] = []
+      for (let i = 0; i < 3; i++) { const before = process.cpuUsage(); await browser().guess(email, 1); const { user, system } = process.cpuUsage(before); all.push(user + system) }
+      return Math.min(...all)
+    }
+    const wrong = await work(COLLEAGUE)
+    await browser().guess(OWNER, 5)
+    for (const email of [NOBODY, OWNER]) expect(await work(email), email).toBeGreaterThan(wrong / 2)
+  })
   it('is told what to do in plain words', async () => {
     expect(await (await browser().signIn(NOBODY)).text()).toMatch(/quarter of an hour/)
   })
