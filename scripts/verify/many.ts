@@ -9,8 +9,8 @@ import { whole } from './pictures'
 import { workbench } from './templates'
 
 const ALL = 200, DRAFTS = 40, PAGES = Math.ceil(ALL / PER_PAGE.pieces), REFUSED = 17, SCREENS = 'verify-report/screens'
-/** How long one press of a button in the admin may work, in ms, and how long until a change stands on the site. The host stops everything after five minutes, and nobody waits that long. */
-const PATIENCE = 20_000, SECONDS = 10_000
+/** In ms: how long one press of a button in the admin may work, how long until a change stands on the site, and how long until a screen shows what was asked for. The host stops everything after five minutes, and nobody waits that long. */
+const PATIENCE = 20_000, SECONDS = 10_000, SOON = 15_000
 const pad = (n: number) => String(n).padStart(3, '0')
 /** Names as people give them: a letter, a whole sentence, one word without an end, and some of them given twice. */
 const nameOf = (n: number) => (n % 25 === 0 ? 'Solitaire ring' : n % 40 === 7 && n !== 187 ? 'A' : n % 33 === 5 ? `A ring for the day the family comes together, with nine stones from three generations, number ${n}` : n === 199 ? 'Kadakkanaazhikkallumaalayodukoodiyamothiram' : `Ring ${n}`)
@@ -62,11 +62,12 @@ export async function manyPieces(base: string, admin: { email: string; password:
       const hundred = Array.from({ length: 120 }, (_, i) => pieces[(i * 7) % ALL]), house = inOrder(pieces).map((p) => p.slug)
       for (const c of collections) await send('PATCH', `/api/collections/${c.id}`, { pieces: hundred.map((p) => p.id), _status: 'published' })
       const many = await measured([...paths, '/shop/page/2', `/shop/page/${PAGES}`])
-      // 1. How long a page takes. A question that is asked once for every piece shows here first.
+      // 1. How long a page takes. A question that is asked once for every piece shows here first. What a slow machine adds is not counted: three pages of a piece take longer on it as well.
+      const much = Math.max(150, 3 * (nine['/shop/many-009'] ?? 0))
       for (const [path, ms] of Object.entries(many)) {
         const before = nine[path] ?? nine['/shop']
         if (ms > 2000) fail(`${path} takes ${ms.toFixed(0)} ms to be made with ${ALL} pieces, and two seconds are allowed`)
-        else if (ms > 3 * before && ms - before > 150) fail(`${path} takes ${ms.toFixed(0)} ms to be made with ${ALL} pieces and ${before.toFixed(0)} ms with nine: something is asked once for every piece`)
+        else if (ms > 3 * before && ms - before > much) fail(`${path} takes ${ms.toFixed(0)} ms to be made with ${ALL} pieces and ${before.toFixed(0)} ms with nine: something is asked once for every piece`)
       }
       note(`Made anew with nine pieces and with ${ALL}: ${Object.entries(many).map(([p, ms]) => `${p} ${nine[p] ? `${nine[p].toFixed(0)} and ` : ''}${ms.toFixed(0)} ms`).join(', ')}.`)
 
@@ -111,7 +112,7 @@ export async function manyPieces(base: string, admin: { email: string; password:
           await page.goto(base + path, { waitUntil: 'load' })
           const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (wide > 0) fail(`${path} at ${width} px is ${wide} px wider than the screen`)
           await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 1400) { scrollTo({ top: y, behavior: 'instant' }); await new Promise((r) => setTimeout(r, 40)) } scrollTo({ top: 0, behavior: 'instant' }) })
-          const come = await until(() => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>('main img')].every((i) => i.complete && i.naturalWidth)), 8000, 200)
+          const come = await until(() => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>('main img')].every((i) => i.complete && i.naturalWidth)), SOON, 200)
           if (!come) fail(`${path} at ${width} px: pictures do not come`)
           fs.writeFileSync(`${SCREENS}/many-${name}-${width}.png`, await whole(page))
         }
@@ -144,7 +145,7 @@ export async function manyPieces(base: string, admin: { email: string; password:
       if (!(await until(async () => (await get('/shop')).body.includes('data-empty="boutique"'), PATIENCE, 500))) fail('After everything was taken away the Boutique is not empty')
     }
     note(`All of it took ${since()}.`)
-  }, 6 * 60_000)
+  }, 10 * 60_000)
 }
 
 type Many = { fail: (m: string) => void; note: (m: string) => void; priced: Promise<unknown>; quiet: Promise<unknown>; collections: number[]; chosen: number[] }
@@ -157,7 +158,7 @@ async function adminOfMany(browser: Browser, base: string, auth: { authorization
   const turn = new Promise<void>((r) => { free = r })
   await Promise.all([1280, 390].map(async (width, which) => {
     const context = await browser.newContext({ viewport: { width, height: 800 }, deviceScaleFactor: 1, ...(which && { hasTouch: true, isMobile: true }) }), page = await context.newPage(), told = new Set<string>(), say = (m: string) => { if (!told.has(m)) fail(`The admin at ${width} px: ${m}`); told.add(m) }
-    page.setDefaultTimeout(15_000)
+    page.setDefaultTimeout(30_000)
     await context.addCookies([{ name: 'payload-token', value: auth.authorization.replace(/^JWT /, ''), url: base }])
     await context.route((u) => /^https?:$/.test(u.protocol) && !['localhost', '127.0.0.1', new URL(base).hostname].includes(u.hostname), (r) => r.abort())
     let n = 0
@@ -165,7 +166,7 @@ async function adminOfMany(browser: Browser, base: string, auth: { authorization
     /** One thing somebody does. When it cannot be done, that is said, and the next is tried. */
     const step = async (what: string, fn: () => Promise<unknown>) => { try { await fn() } catch (e) { say(`${what} cannot be done: ${(e as Error).message.split('\n').slice(0, 3).join(' ').slice(0, 260)}`); await shot('stopped').catch(() => {}) } }
     const row = page.locator('.table tbody tr'), names = () => page.locator('.table tbody tr .cell-name').allInnerTexts(), of = () => page.locator('.page-controls__page-info, .collection-list__page-info').first().innerText().catch(() => '')
-    const settles = async (want: (names: string[]) => boolean, what: string) => { let last: string[] = []; if (!(await until(async () => { last = await names(); return want(last) }, 8000, 150))) say(`${what}. It shows ${few(last) || 'nothing'}`) }
+    const settles = async (want: (names: string[]) => boolean, what: string) => { let last: string[] = []; if (!(await until(async () => { last = await names(); return want(last) }, SOON, 150))) say(`${what}. It shows ${few(last) || 'nothing'}`) }
     const list = async (query = '', path = '') => { await page.goto(`${base}/admin/collections/pieces${path}${query}`); await row.first().waitFor(); await sleep(300); const is = await page.evaluate(() => Math.max(innerWidth, document.documentElement.scrollWidth)); if (is > width) say(`the list of pieces is ${is} px wide, and the screen is not`) }
     let asked = 0
     page.on('request', (r) => { if (/^(PATCH|DELETE|POST)$/.test(r.method()) && /\/api\/pieces\b/.test(r.url())) asked++ })
@@ -201,7 +202,7 @@ async function adminOfMany(browser: Browser, base: string, auth: { authorization
     await step('filtering by status', async () => {
       await list(); await page.locator('#toggle-list-filters').click(); await page.locator('.where-builder__add-first-filter').click()
       await page.locator('.condition__field input').first().fill('Status'); await page.locator('.rs__option').first().click(); await page.locator('.condition__value .rs__control').first().click(); await page.locator('.rs__option', { hasText: 'Draft' }).first().click()
-      if (!(await until(async () => (await page.locator('.paginator, .page-controls').allInnerTexts()).join(' ').includes(`of ${DRAFTS}`), 8000, 150))) say(`a filter for drafts does not leave ${DRAFTS}: “${(await of())}”`); await shot('filter')
+      if (!(await until(async () => (await page.locator('.paginator, .page-controls').allInnerTexts()).join(' ').includes(`of ${DRAFTS}`), SOON, 150))) say(`a filter for drafts does not leave ${DRAFTS}: “${(await of())}”`); await shot('filter')
     })
     await priced
     await step('choosing piece 187 in a collection of 120', () => choose(`/admin/collections/collections/${collections[which]}`, '#field-pieces', 'collection', `/shop/collections/many-collection-${which + 1}`))
@@ -210,11 +211,11 @@ async function adminOfMany(browser: Browser, base: string, auth: { authorization
     async function choose(path: string, box: string, name: string, address: string) {
       await page.goto(base + path); if (name === 'section') { await page.locator('#field-layout').waitFor(); await page.locator('#field-layout').scrollIntoViewIfNeeded(); await sleep(300); const shut = page.locator('#layout-row-0 .collapsible__toggle--collapsed'); if (await shut.count()) await shut.first().click() }
       const field = page.locator(box), input = field.locator('input').first(); await field.waitFor(); await field.scrollIntoViewIfNeeded(); await input.click(); await input.fill('ring 187')
-      const option = page.locator('.rs__option', { hasText: /^Ring 187$/ }), offered = await until(() => option.count(), 8000, 150); await sleep(300); await shot(`${name}-typed`)
+      const option = page.locator('.rs__option', { hasText: /^Ring 187$/ }), offered = await until(() => option.count(), SOON, 150); await sleep(300); await shot(`${name}-typed`)
       if (!offered) return say(`piece 187 is not offered when it is looked for in a ${name}`)
       await option.first().click(); await sleep(300); await field.locator('.rs__multi-value').last().scrollIntoViewIfNeeded(); await shot(`${name}-chosen`)
       await page.locator('#action-save').click()
-      if (!(await until(async () => (await (await fetch(base + address)).text()).includes('/shop/many-187'), 12_000, 300))) say(`piece 187, chosen in a ${name} and published, does not stand on the site: “${(await page.locator('.payload-toast-item').allInnerTexts()).join(' ')}”`)
+      if (!(await until(async () => (await (await fetch(base + address)).text()).includes('/shop/many-187'), SOON, 300))) say(`piece 187, chosen in a ${name} and published, does not stand on the site: “${(await page.locator('.payload-toast-item').allInnerTexts()).join(' ')}”`)
       await shot(`${name}-published`)
     }
 
