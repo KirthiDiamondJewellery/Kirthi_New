@@ -370,6 +370,8 @@ hr.rule { border: 0; border-top: 1px solid var(--rule); margin: 0 var(--pad); }
 .previewbar a { text-decoration: underline; display: inline-flex; align-items: center; min-height: 44px; }
 @media (min-width: 900px) {
   .foot-places { grid-template-columns: 1fr 1fr; }
+  /* Name, address and number of two boutiques stand on the same lines. */
+  .foot-places address { grid-row: span 3; grid-template-rows: subgrid; }
   .split { grid-template-columns: 1fr 1fr; align-items: center; }
   .split, .sequence { gap: 48px; }
   .split.flip > :first-child { order: 2; }

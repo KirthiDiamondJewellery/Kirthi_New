@@ -302,11 +302,11 @@ export async function seenWhole(page: Page, url: string, fail: Say) {
   }
 }
 
-/** Address, hours, number and buttons of the boutiques beside each other stand on the same lines, however long one address is. */
+/** Address, hours, number and buttons of the boutiques beside each other stand on the same lines, however long one address is. So do those in the foot. */
 export async function onOneLevel(page: Page, url: string, fail: Say) {
   for (const width of [900, 1366]) {
     await visit(page, url, width)
-    const rows = await page.evaluate(() => [...document.querySelectorAll('main .place + .place')].map((b) => [b.previousElementSibling!, b].map((p) => [...p.children].map((c) => Math.round(c.getBoundingClientRect().top)))))
+    const rows = await page.evaluate(() => [...document.querySelectorAll('main .place + .place, .foot-places address + address')].map((b) => [b.previousElementSibling!, b].map((p) => [...p.children].map((c) => Math.round(c.getBoundingClientRect().top)))))
     if (!rows.length) fail('there are no two boutiques here')
     for (const [a, b] of rows) if (Math.abs(a[0] - b[0]) < 2 && a.some((top, i) => i in b && Math.abs(top - b[i]) > 1)) fail(`at ${width} px the lines of two boutiques stand at ${a.join(', ')} and at ${b.join(', ')}`)
   }
