@@ -304,7 +304,7 @@ input:focus, select:focus, textarea:focus { border-color: currentColor; outline:
   .tile h3 { font-size: 20px; }
   /* As many as have room side by side, the rest in rows beneath. One alone does not fill the page. */
   .strip { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); overflow: visible; margin: 14px 0 0; padding: 0; gap: 40px 24px; }
-  .strip > :only-child { max-width: 50%; }
+  .strip:not(.commissions) > :only-child { max-width: 50%; }
   .journal-list { display: grid; grid-template-columns: 1fr 1fr; column-gap: 48px; }
   .card.lead { grid-column: span 2; grid-template-columns: 1.2fr 1fr; gap: 40px; align-items: center; padding-bottom: 40px; }
   .card.lead h3 { font-size: 44px; }

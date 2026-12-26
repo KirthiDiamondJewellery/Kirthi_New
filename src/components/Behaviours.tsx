@@ -25,12 +25,13 @@ export function Behaviours() {
       if (!d?.open) return
       if (reduce) return d.close()
       d.dataset.closing = ''
-      const inner = $('.panel', d)
+      const panel = $('.panel', d) ?? d
       // Hand the panel back to the stylesheet, so the closing movement starts from where the finger left it.
-      if (inner) inner.style.transform = ''
-      const done = () => { delete d.dataset.closing; d.close() }
-      ;($('.panel', d) ?? d).addEventListener('transitionend', done, { once: true })
-      setTimeout(() => d.dataset.closing !== undefined && done(), 400)
+      panel.style.transform = ''
+      // At the end of the movement, or after a while when there was none. Whichever is left over must not shut the window that is opened next.
+      const done = () => { clearTimeout(late); panel.removeEventListener('transitionend', done); delete d.dataset.closing; d.close() }
+      const late = setTimeout(done, 400)
+      panel.addEventListener('transitionend', done)
     }
 
     // The signed time a form carries. Asked for when the sheet opens, and once more on sending if it never came.

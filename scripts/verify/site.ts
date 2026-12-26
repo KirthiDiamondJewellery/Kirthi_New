@@ -5,7 +5,7 @@ import { chromium, webkit, type Browser, type BrowserType } from '@playwright/te
 import sharp from 'sharp'
 import { AI_AGENTS } from '../../src/lib/aiAgents'
 import { DEFAULT_BANNED, findBanned } from '../../src/lib/bannedVocabulary'
-import { backCloses, menuByKeys, noJump } from './keys'
+import { backCloses, menuByKeys, noJump, staysOpen } from './keys'
 import { check, openChromium, sleep, until } from './lib'
 import { barriers, beneathHead, bigLetters, keptTogether, oneForm, oneWayHome, onPaper, sheetCloses, standsOut, stopsInSight } from './look'
 import { reading, tooSmall } from './reading'
@@ -438,6 +438,7 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       if ((await page.evaluate(() => document.activeElement?.className)) !== 'skip') fail('The first Tab does not reach “Skip to content”')
       await menuByKeys(page, base + '/', fail)
       await backCloses(page, base, fail)
+      await staysOpen(page, base + '/shop', fail)
       await noJump(base, fail)
       // How the pages look when nobody compares a picture: with the keyboard, with large letters, on paper. The rules are the same in both engines, so they are measured in one.
       if (name === 'Chromium') {
