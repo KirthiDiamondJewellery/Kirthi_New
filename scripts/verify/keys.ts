@@ -105,6 +105,20 @@ export async function goesOn(page: Page, base: string, fail: Say) {
   await page.waitForTimeout(700)
   await page.mouse.click(spot[0], spot[1])
   if ((await pressed()) !== '1') fail('a moment later a tap at the same place still does nothing')
+  // “Menu” and “Close” lie at one place, so the second tap would undo the first.
+  await page.goto(base + '/shop', { waitUntil: 'load' })
+  await page.waitForTimeout(600)
+  for (const [button, want] of [['header [data-open="menu"]', 'menu'], ['#menu [data-close]', '']]) {
+    const b = (await page.locator(button).first().boundingBox())!
+    await page.evaluate(async ([x, y, open]) => {
+      for (let i = 0; i < 2; i++) {
+        for (let n = 0; i && n < 200 && document.querySelector<HTMLDialogElement>('#menu')!.open !== Boolean(open); n++) await new Promise((r) => setTimeout(r, 5))
+        document.elementFromPoint(Number(x), Number(y))!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: i + 1, clientX: Number(x), clientY: Number(y) }))
+      }
+    }, [b.x + b.width / 2, b.y + b.height / 2, want] as [number, number, string])
+    await page.waitForTimeout(700)
+    if ((await open(page)) !== want) fail(`two quick taps on “${want ? 'Menu' : 'Close'}” leave the menu ${want ? 'shut' : 'open'}`)
+  }
   // The reading line at the top. Written on the page as a whole, it would make the browser look through the styles of everything in it, in every frame.
   await page.goto(base + '/contact', { waitUntil: 'load' })
   await page.waitForTimeout(400)
