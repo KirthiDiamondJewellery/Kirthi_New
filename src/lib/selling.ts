@@ -44,6 +44,12 @@ const keysProblem = (env: Env) =>
   : kind(env) === 'live' ? 'These are the real keys. They work on the real site only.'
   : 'The key ID is not one of Razorpay’s: that begins with rzp_live_. It is entered at the host, not here.'
 
+// ---- Who answers ----
+/** Who answers complaints, once all four are entered. Before that the person counts as not named. */
+export const officerOf = (house: Pick<SiteSetting, 'complaints'>) => { const c = house.complaints; return c && [c.name, c.title, c.phone, c.email].every(is) ? c : null }
+/** The pages that the settings make by themselves, also while nothing can be bought. Each is there as soon as everything is entered that it has to name. */
+export const madePages = (house: Pick<SiteSetting, 'complaints'>, s: Pick<Selling, 'legalName'>): ('/complaints' | '/who-you-buy-from')[] => (officerOf(house) ? ['/complaints', ...(is(s.legalName) ? ['/who-you-buy-from' as const] : [])] : [])
+
 // ---- What has to be there first ----
 /** Tells one mail server from another without saying which it is. A test mail proves the server it came from, and no other. */
 export const mailServer = (env: Env = process.env) => createHash('sha256').update([env.SMTP_HOST, env.SMTP_USER, env.SMTP_FROM].map((x) => x?.trim() ?? '').join('|')).digest('hex').slice(0, 16)
@@ -73,7 +79,7 @@ export function missing({ s, house, facts, env, pages, boutiques, now }: Asked):
       ...unless(!['llp', 'company'].includes(s.businessForm ?? '') || is(s.companyNumber), 'The company number is missing.'),
       ...unless(is(s.headOffice), 'The address of the head office is missing.'), ...unless(is(s.gstin), 'The GSTIN is missing.'), ...unless(is(s.mobile), 'The mobile number for customers is missing.'),
       ...unless(is(s.customerEmail) || is(house.email), 'The e-mail for customers is missing.'),
-      ...unless([person?.name, person?.title, person?.phone, person?.email].every(is), 'Nobody is named for complaints: name, designation, phone and e-mail. They are entered in the site settings.'),
+      ...unless(officerOf(house), 'Nobody is named for complaints: name, designation, phone and e-mail. They are entered in the site settings.'),
       ...unless(s.businessForm !== 'company' || is(person?.nodalOfficer), 'The nodal officer is missing. The name is entered in the site settings, beside who answers complaints.'),
       ...SELLER_PAGES.flatMap(({ field, name }) => unless(field === 'accessPage' || pages[field], `This page is not published yet: ${name}.`)),
       ...unless(boutiques.some((b) => is(b.streetAddress) && is(b.phone) && b.hours?.some((h) => h.days?.length)), 'There is no boutique with an address, a phone number and opening hours.'),

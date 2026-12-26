@@ -14,7 +14,7 @@ export function slugify(input: string, max = 80): string {
 export const TYPED_MAX = 200
 
 /** Addresses the site itself answers. A page, policy or boutique cannot take one. */
-const RESERVED = ['gold-rate', 'housekeeping', 'site-index', 'page-not-found', 'page-removed', 'health', 'shop', 'journal', 'admin', 'api', 'media', 'contact', 'preview', 'enquire', '_next', 'sitemap.xml', 'robots.txt', 'llms.txt', 'share.png', 'indexnow.txt', 'favicon.ico', 'icon.png', 'apple-icon.png', 'manifest.webmanifest']
+const RESERVED = ['gold-rate', 'housekeeping', 'site-index', 'page-not-found', 'page-removed', 'health', 'shop', 'journal', 'admin', 'api', 'media', 'contact', 'preview', 'enquire', 'buy', 'order', 'orders', 'complaints', 'who-you-buy-from', '_next', 'sitemap.xml', 'robots.txt', 'llms.txt', 'share.png', 'indexnow.txt', 'favicon.ico', 'icon.png', 'apple-icon.png', 'manifest.webmanifest']
 
 /** Pages the site makes itself whose words can be written in the admin: an entry in Pages with exactly this address holds them. */
 export const FRAMES = ['shop', 'journal', 'contact'] as const

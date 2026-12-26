@@ -40,6 +40,8 @@ const nextConfig: NextConfig = {
       // The API is closed to search, except the photographs and film it serves, which image search must be able to keep.
       // How long a file may be kept is not said here: a refusal has the same address (see fileDoor in src/lib/storage.ts).
       { source: '/api/((?!media/file/).*)', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
+      // What belongs to one buyer alone. robots.txt does not name these: a line there would only tell people where to look.
+      ...['/buy/:path*', '/order/:path*', '/complaints/:number'].map((source) => ({ source, headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] })),
     ]
   },
   webpack: (config) => {

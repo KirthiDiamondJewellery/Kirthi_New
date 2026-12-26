@@ -12160,7 +12160,7 @@ export interface SiteSetting {
    */
   email?: string | null;
   /**
-   * The person who answers complaints and questions about personal data. Stands at the foot of every mail the site sends, below the name of the house, the boutiques and the email address. Left empty, the line is left out. Online buying cannot open without the name, the designation, a telephone number and an email address.
+   * The person who answers complaints and questions about personal data. Stands at the foot of every mail the site sends, below the name of the house, the boutiques and the email address. Left empty, the line is left out. Once the name, the designation, a telephone number and an email address are entered, the site has a page for complaints. Online buying cannot open without these four.
    */
   complaints?: {
     name?: string | null;

@@ -1,5 +1,6 @@
 import { getPayload, handleEndpoints, type Payload } from 'payload'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { addressesNow } from '@/lib/addresses'
 import { newReference, newToken } from '@/lib/orders/rules'
 import { KV, mailServer, pauseShop, resumeShop, SELLER_PAGES, shopNow, siteNow } from '@/lib/selling'
 import config from '@/payload.config'
@@ -7,7 +8,7 @@ import config from '@/payload.config'
 const refreshed = vi.hoisted(() => [] as unknown[][])
 vi.mock('next/cache', () => ({ revalidatePath: (...what: unknown[]) => { refreshed.push(what) } }))
 vi.mock('next/headers', () => ({ draftMode: async () => ({ isEnabled: false }), headers: async () => new Headers() }))
-const { lockedPieces, sellerPages, shop } = await import('@/lib/cms')
+const { lockedPieces, sellerPages, shop } = await import('@/lib/cms'), { default: sitemap } = await import('@/app/sitemap')
 
 /** Who may open online buying, and what closes it again: saved the way the owner saves it, and read the way every page reads it. */
 let payload: Payload, token = ''
@@ -40,6 +41,18 @@ beforeAll(async () => {
 }, 120_000)
 afterEach(() => { vi.unstubAllEnvs(); refreshed.length = 0 })
 afterAll(async () => { await payload.db.destroy?.() })
+
+it('the pages “Complaints” and “Who you buy from” are there once everything is entered that they name, also while nothing can be bought', async () => {
+  const both = ['/complaints', '/who-you-buy-from'], person = { name: 'Somebody', title: 'Officer', phone: '+91 98000 00002', email: 'help@test.invalid' }
+  const there = async (complaints: object, legalName: string | null) => {
+    await payload.updateGlobal({ slug: 'site-settings', data: { complaints } }); await payload.updateGlobal({ slug: 'selling', data: { legalName } })
+    const [live, map] = [await addressesNow(payload), (await sitemap()).map((m) => new URL(m.url).pathname)]
+    expect(both.filter((p) => map.includes(p))).toEqual(both.filter((p) => live.has(p)))
+    return both.filter((p) => live.has(p))
+  }
+  const nobody = { name: null, title: null, phone: null, email: null }
+  expect([await there(nobody, 'Test House'), await there({ ...person, title: ' ' }, 'Test House'), await there(person, null), await there(person, 'Test House'), await there(nobody, null)]).toEqual([[], [], ['/complaints'], both, []])
+})
 
 describe('the tick “Online buying is open”', () => {
   it('is off, and cannot be saved without keys', async () => {

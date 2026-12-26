@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next'
 import { PREFIX } from '@/lib/addresses'
-import { cms, home, PER_PAGE, SITE_URL } from '@/lib/cms'
+import { cms, home, PER_PAGE, selling, settings, SITE_URL } from '@/lib/cms'
+import { madePages } from '@/lib/selling'
 import { isFrame } from '@/lib/slug'
 
 export const revalidate = 300
@@ -28,6 +29,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   itself('shop', found.pieces, PER_PAGE.pieces)
   itself('journal', found.journal, PER_PAGE.journal)
   itself('contact', found.boutiques)
+  const house = await settings(), s = await selling()
+  for (const path of madePages(house, s)) add(path, newest(house.updatedAt ?? undefined, s.updatedAt ?? undefined))
   for (const collection of names) for (const d of found[collection]) if (!d.seo?.noindex && !(collection === 'pages' && isFrame(d.slug))) add(PREFIX[collection] + d.slug, d.updatedAt)
   return out
 }
