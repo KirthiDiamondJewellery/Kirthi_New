@@ -380,20 +380,23 @@ export async function writingJourneys(base: string, admin: { email: string; pass
         await press(page.locator('#field-consent__confirmed')); await opens(page.locator('#field-consent__document .upload__createNewToggler')); await choose(inside('Choose from this device'), [await file('consent.jpg', await photograph(2))])
         await write(top().locator('#field-title'), 'Consent of a test'); await pick(top().locator('#field-kind'), 'Consent'); await closes(top().locator('#action-save')); await hush()
       })
-      // Nobody waits until the admin has saved the first box. On a slow line that takes a while, and meanwhile the next ones are filled
-      // in. Whoever turns to another app in between, to look up the day, sets off a second save beside the first.
-      await step('fill in three more boxes on a slow line, while the first is still being saved', async () => {
-        let go = () => {}, saves = 0
-        const held = new Promise<void>((r) => { go = r }), slow = async (r: Route) => { saves++; await held; await r.continue().catch(() => {}) }
-        await page.route(/autosave=true/, slow); await write(page.locator('#field-brideName'), 'Test Bride')
+      // Nobody waits until the admin has saved what was typed first. On a slow line its answer takes a while, and meanwhile the next
+      // words are typed. Whoever turns to another app in between, to look up the day, sets off a second save beside the first.
+      const meanwhile = async (first: () => Promise<unknown>, next: () => Promise<unknown>, want: string) => {
+        let go = () => {}, saves = 0, moved = Date.now()
+        const held = new Promise<void>((r) => { go = r }), moves = () => { moved = Date.now() }
+        const slow = async (r: Route) => { saves++; const answer = await r.fetch().catch(() => null); await held; await (answer ? r.fulfill({ response: answer }) : r.abort()).catch(() => {}) }
+        page.on('request', moves).on('requestfinished', moves); await until(async () => Date.now() - moved > 1000, 15000, 50); page.off('request', moves).off('requestfinished', moves)
+        await page.route(/autosave=true/, slow); await first()
         await page.evaluate(() => { for (const value of ['hidden', 'visible']) { Object.defineProperty(document, 'visibilityState', { value, configurable: true }); document.dispatchEvent(new Event('visibilitychange')) } })
         if (!(await until(async () => saves > 0, 15000, 50))) throw new Error('The admin does not save by itself.')
-        await until(async () => saves > 1, 2000, 50)
-        await day(page.locator('#field-weddingDate input'), '12/01/2026'); await write(page.locator('#field-location'), 'Aluva'); await write(page.locator('#field-venue'), 'Test hall'); go()
-        const kept = async () => { const { brideName, weddingDate, location, venue } = await stored(); return [brideName, String(weddingDate).slice(0, 10), location, venue].join(', ') }
-        if (!(await until(async () => (await kept()) === 'Test Bride, 2026-01-12, Aluva, Test hall', 15000, 200))) fail(`The story: a name, a day, a place and a hall were typed one after the other while the admin was saving by itself. Of these it has kept: ${await kept()}. On the screen stand: ${await page.evaluate(() => ['brideName', 'weddingDate input', 'location', 'venue'].map((box) => document.querySelector<HTMLInputElement>('#field-' + box)?.value).join(', '))}`)
+        await until(async () => saves > 1, 3000, 50); await next(); go()
+        const kept = async () => { const { brideName, weddingDate, location, venue } = await stored(); return [brideName, String(weddingDate).slice(0, 10), location, venue].filter(Boolean).join(', ') }
+        if (!(await until(async () => (await kept()) === want, 15000, 200))) fail(`The story: “${want}” was typed one after the other while the admin was saving by itself. Of this it has kept: ${await kept()}. On the screen stand: ${await page.evaluate(() => ['brideName', 'weddingDate input', 'location', 'venue'].map((box) => document.querySelector<HTMLInputElement>('#field-' + box)?.value).join(', '))}`)
         await page.unroute(/autosave=true/, slow)
-      })
+      }
+      await step('fill in two more boxes on a slow line, while the first is still being saved', () => meanwhile(() => write(page.locator('#field-brideName'), 'Test Bride'), async () => { await day(page.locator('#field-weddingDate input'), '12/01/2026'); await write(page.locator('#field-location'), 'Aluva') }, 'Test Bride, 2026-01-12, Aluva'))
+      await step('type a name on a slow line, and its second word while the first is still being saved', () => meanwhile(() => write(page.locator('#field-venue'), 'Test'), () => type(' hall'), 'Test Bride, 2026-01-12, Aluva, Test hall'))
       await step('choose the hero, and write words with a picture in them', async () => {
         await take(page.locator('#field-hero .upload__listToggler'), 'library-02')
         const text = (await section('Text')).locator('.ContentEditable__root')
