@@ -25,6 +25,8 @@ export async function silenceCheck(base: string, admin: { email: string; passwor
     const reader = new pg.Client({ connectionString: env.DATABASE_URL })
     await reader.connect()
     try {
+      // Five seconds after the last change every page is made new a second time. Only what is asked for after that stays.
+      await sleep(6000)
       await get('/')
       await reader.query('BEGIN')
       await reader.query('LOCK TABLE navigation, site_settings, boutiques, pages, users, enquiries, payload_kv IN ACCESS EXCLUSIVE MODE')

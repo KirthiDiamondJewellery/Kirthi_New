@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { followLinks, isAddress, leadsTo, linksIn, tidyLink } from '@/lib/links'
+import { followLinks, isAddress, leadsTo, linkProblem, linksIn, NO_ADDRESS, tidyLink } from '@/lib/links'
 
 const SITE = 'https://house.invalid'
 
@@ -12,6 +12,8 @@ describe('one form for every link', () => {
       ['maps.app.goo.gl/AbC', 'https://maps.app.goo.gl/AbC'], ['sitemap.xml', '/sitemap.xml'], ['/api/media/file/Ring-A.webp', '/api/media/file/Ring-A.webp'],
       ['info@house.invalid', 'mailto:info@house.invalid'], ['MAILTO:Info@house.invalid', 'mailto:Info@house.invalid'], ['mailto:a@b.co?subject=Ring', 'mailto:a@b.co?subject=Ring'],
       ['tel:+91 98765 43210', 'tel:+919876543210'], ['+91 (484) 123-4567', 'tel:+914841234567'],
+      // A number is read as everywhere else on the site, so that a call goes through from abroad too.
+      ['98470 86990', 'tel:+919847086990'], ['0484 234 5678', 'tel:+914842345678'], ['98470\u201186990', 'tel:+919847086990'], ['+971 (0)50 123 4567', 'tel:+971501234567'], ['1800 123 4567', 'tel:18001234567'], ['tel:1915', 'tel:1915'],
     ]
     for (const [typed, kept] of pairs) expect([typed, tidyLink(typed, SITE)]).toEqual([typed, kept])
     // Saved once more, nothing changes any further.
@@ -19,6 +21,9 @@ describe('one form for every link', () => {
   })
   it('leaves what can be no link as it is, and says so', () => {
     for (const bad of ['javascript:alert(1)', 'JavaScript:alert(1)', 'data:text/html,x', '//elsewhere.invalid/x', 'vbscript:x', '/two words', 'https://', 'https:// gia.edu', 'https://nodot', '#two words']) expect([bad, isAddress(tidyLink(bad, SITE))]).toEqual([bad, false])
+    for (const typed of ['98470 86990 98470 86002', '+98470 86990', '1234567', '2025-12-26', 'tel:', 'tel:Kochi']) expect([typed, linkProblem(tidyLink(typed, SITE))]).toEqual([typed, 'Write one number with its country code, for example +91 98765 43210.'])
+    for (const typed of ['/two words', 'javascript:alert(1)', '#two words']) expect([typed, linkProblem(tidyLink(typed, SITE))]).toEqual([typed, NO_ADDRESS])
+    expect(linkProblem('/faq')).toBe(true)
     for (const good of ['/', '/faq', '#prices', 'https://www.gia.edu', 'mailto:a@b.co', 'tel:+914841234567']) expect([good, isAddress(good)]).toEqual([good, true])
   })
 })
