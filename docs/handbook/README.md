@@ -171,7 +171,10 @@ The owner or an editor is needed only when one of these happens. The first scree
    - the **Summary**, for the list of articles and for search results;
    - the **Direct answer**: the question of the title, answered plainly in 40 to 60 words. It stands at the top of the article, and AI assistants quote it;
    - the **Author**, in the tab **Details**. Each author is entered once, under **Authors**, with what qualifies them.
-3. Write the article in sections: **Text**, **Image**, **Comparison table** and others, in any order. The text box itself makes no tables; that is what the section **Comparison table** is for.
+3. Write the article in sections: **Text**, **Image**, **Gallery**, **Film**, **Comparison table** and others, in any order.
+   - In the text box a **/** at the beginning of a line opens a list of what can stand there: a heading, a list, or a photograph or film of the library.
+   - Choose words with the mouse, or with a long press on a phone, and a small bar offers bold letters and a link. A link leads to a page of this site, which you choose by its name, or to any web address.
+   - The text box itself makes no tables; that is what the section **Comparison table** is for.
 4. Add **Sources and citations**, each with its web address, and the **Key takeaways**.
 5. Use the **eye** button to see it, then choose **Publish changes**.
 
