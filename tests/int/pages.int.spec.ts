@@ -126,6 +126,17 @@ describe('questions', () => {
   })
 })
 
+describe('a title', () => {
+  it('lets a long range break on a narrow phone, while the text beneath it holds the same one together', async () => {
+    const words = 'With 3 to 12 diamonds', author = await make('authors', { name: 'Another writer', credentials: 'Test' }), slug = 'with-3-to-12-diamonds'
+    await make('pieces', { name: words, slug, shortDescription: words }); await make('collections', { name: words, slug })
+    await make('journal', { title: words, slug, summary: 's', directAnswer: words, author: author.id }); await make('pages', { title: words, slug, introduction: words })
+    const pages = [await draw(PiecePage(at(slug))), await draw(CollectionPage(at(slug))), await draw(ArticlePage(at(slug))), await draw(AnyPage(page(slug)))]
+    for (const html of pages) expect(html).toContain('<h1>With 3 to 12\u00a0diamonds</h1>')
+    for (const html of [pages[0], pages[2], pages[3]]) expect(html).toMatch(/<p[^>]*>With 3\u00a0to\u00a012\u00a0diamonds<\/p>/)
+  })
+})
+
 describe('words that come from several boxes', () => {
   it('a title that ends with a question mark has no full stop behind it', async () => {
     const author = await make('authors', { name: 'Another writer', credentials: 'Test' })

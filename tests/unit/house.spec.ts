@@ -48,6 +48,11 @@ describe('what holds for every field in the admin', async () => {
     const adds = Object.fromEntries(all.flatMap(({ field }) => (field.type === 'array' ? [[field.name, field.labels?.singular]] : [])))
     expect(adds).toMatchObject({ menu: 'entry', children: 'link', footer: 'link', social: 'link', hours: 'line', exceptions: 'special day', piecesDescribed: 'piece', making: 'stage', leadTimes: 'lead time', gallery: 'image or film' })
   })
+  it('every page looks after what was typed and not saved: into the draft where there is one, and elsewhere by leaving “Save” to be pressed again', () => {
+    const drafts = (c: (typeof own)[number]) => Boolean(c.versions?.drafts)
+    expect(own.filter((c) => !c.admin.components?.edit?.beforeDocumentControls?.includes(`@/components/admin/KeepWork#${drafts(c) ? 'KeepWork' : 'StillUnsaved'}`)).map((c) => c.slug)).toEqual([])
+    expect(globals.filter((g) => !g.admin.components?.elements?.beforeDocumentControls?.includes('@/components/admin/KeepWork#StillUnsaved')).map((g) => g.slug)).toEqual([])
+  })
   it('fields are called by words: no capitals in the middle, no computer words', () => {
     const labels = all.flatMap(({ where, field }) => ('label' in field && typeof field.label === 'string' ? [[where, field.label] as const] : []))
     expect(labels.length).toBeGreaterThan(200)

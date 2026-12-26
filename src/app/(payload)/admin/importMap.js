@@ -28,6 +28,7 @@ import { PriceToday as PriceToday_001407a888c730822cfd50e45c9bae07 } from '@/com
 import { SeoPreview as SeoPreview_4c7afb572ddc29943378234c0fe6a0ae } from '@/components/admin/SeoPreview'
 import { KeepWork as KeepWork_2f14c839f3c17fda09a4bb1944d79321 } from '@/components/admin/KeepWork'
 import { PieceNowTab as PieceNowTab_29f1e5cba9c7271ea81f79757dd6e848 } from '@/components/admin/PieceNow'
+import { StillUnsaved as StillUnsaved_2f14c839f3c17fda09a4bb1944d79321 } from '@/components/admin/KeepWork'
 import { Consent as Consent_ee9975c864956d38473dec623bd9a2e5 } from '@/components/admin/Consent'
 import { WhyNot as WhyNot_ead102fb4b7f16feaabe907a5e853669 } from '@/components/admin/WhyNot'
 import { CaptionsFile as CaptionsFile_7394843ac277fa32e2f8e0bb89d7a10a } from '@/components/admin/CaptionsFile'
@@ -79,6 +80,7 @@ export const importMap = {
   "@/components/admin/SeoPreview#SeoPreview": SeoPreview_4c7afb572ddc29943378234c0fe6a0ae,
   "@/components/admin/KeepWork#KeepWork": KeepWork_2f14c839f3c17fda09a4bb1944d79321,
   "@/components/admin/PieceNow#PieceNowTab": PieceNowTab_29f1e5cba9c7271ea81f79757dd6e848,
+  "@/components/admin/KeepWork#StillUnsaved": StillUnsaved_2f14c839f3c17fda09a4bb1944d79321,
   "@/components/admin/Consent#Consent": Consent_ee9975c864956d38473dec623bd9a2e5,
   "@/components/admin/WhyNot#WhyNot": WhyNot_ead102fb4b7f16feaabe907a5e853669,
   "@/components/admin/CaptionsFile#CaptionsFile": CaptionsFile_7394843ac277fa32e2f8e0bb89d7a10a,

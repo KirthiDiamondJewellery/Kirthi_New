@@ -250,6 +250,23 @@ export async function wholeWords(page: Page, url: string, fail: Say) {
   }
 }
 
+/**
+ * Every title has room for a word as long as "Thirumangalyam", on the narrowest phone and on a small laptop, where a list has the least.
+ * The word is put in its place for the moment of measuring. The names of people, two in a row on a phone, are asked on the laptop only.
+ */
+export async function roomForWords(page: Page, url: string, fail: Say) {
+  for (const width of [320, 900]) {
+    await visit(page, url, width)
+    const narrow = await page.evaluate(() => [...document.querySelectorAll('main :is(h1, h2, h3):not(.vh)')].filter((h) => innerWidth >= 900 || !h.closest('.people')).flatMap((h) => {
+      const was = h.textContent!.trim(), r = document.createRange()
+      h.textContent = 'Thirumangalyam'
+      r.selectNodeContents(h)
+      return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1 ? [`“${was.slice(0, 40)}” (${Math.round(h.getBoundingClientRect().width)} px)`] : []
+    }))
+    if (narrow.length) fail(`at ${width} px a long word would be broken in two in the place of ${narrow.slice(0, 5).join(', ')}`)
+  }
+}
+
 /** The page for an address that is not there offers one way home, not two beneath each other. */
 export async function oneWayHome(page: Page, url: string, fail: Say) {
   await visit(page, url, 390)
@@ -267,7 +284,7 @@ export async function oneFace(page: Page, url: string, fail: Say) {
   if (fonts.length !== 1) fail(`the price is set in ${fonts.length} typefaces: ${fonts.map((f) => f.familyName).join(', ')}`)
 }
 
-/** A number and what belongs to it stand on one line: "2 weeks", "4.2 g", "10:00 to 19:00", a telephone number, a town and its code. The narrow cells of a table may break. */
+/** A number and what belongs to it stand on one line: "2 weeks", "4.2 g", "10:00 to 19:00", a telephone number, a town and its code. The narrow cells of a table may break, and so may a year told in words, "2006 to 2010", whose letters are large. */
 export async function keptTogether(page: Page, url: string, fail: Say) {
   for (const width of [320, 390, 820, 1366]) {
     await visit(page, url, width)
@@ -275,7 +292,7 @@ export async function keptTogether(page: Page, url: string, fail: Say) {
       const found: string[] = [], texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), r = document.createRange()
       while (texts.nextNode()) {
         const node = texts.currentNode, text = node.textContent ?? ''
-        if (node.parentElement?.closest('table')) continue
+        if (node.parentElement?.closest('table, .years .words')) continue
         for (const m of text.matchAll(/\d(?=(\s(?:to\s)?(?:\d|%|(?:g|ct|mm|cm|karat|weeks?|days?|months?|years?|pieces?)\b)))|[a-z](?=(\s\d{6}\b))/gi)) {
           const end = m.index + 1 + (m[1] ?? m[2]).length
           r.setStart(node, m.index); r.setEnd(node, end)

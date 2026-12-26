@@ -37,8 +37,20 @@ describe('a number in a text', () => {
     expect(held('A stone of 12.5 x 14.2 x 8.6 mm')).toBe('A stone of 12.5 x 14.2 x 8.6~mm')
     expect(held('Open 10:00 am to 7:00 pm')).toBe('Open 10:00~am to 7:00~pm')
     expect(held('Sizes 6 7 8 9 10 11 12 13 14')).toBe('Sizes 6 7 8 9 10 11 12 13 14')
-    expect(held('Thiruvananthapuram 695036 and Trivandrum 695036')).toBe('Thiruvananthapuram 695036 and Trivandrum~695036')
+    expect(held('Thiruvananthapuram 695036 and Kozhikode 673001')).toBe('Thiruvananthapuram 695036 and Kozhikode~673001')
     for (const s of ['From ₹ 2,45,000 to 3,10,000', 'Sizes 6 7 8 9 10 11 12 13 14', 'Open 10:00 am to 7:00 pm']) expect(tie(tie(s))).toBe(tie(s))
+  })
+  // The largest letters leave room for fourteen of them on the narrowest phone, a word as long as "Thirumangalyam".
+  it('holds less together in a title', () => {
+    const title = (s: string) => tie(s, 'title').replaceAll('\u00a0', '~')
+    expect(title('Open 10:00 to 19:00, a ring in 2 to 4 weeks')).toBe('Open 10:00~to~19:00, a ring in 2~to~4~weeks')
+    expect(title('With 3 to 12 diamonds')).toBe('With 3 to 12~diamonds')
+    expect(title('Bangles of 22 and 24 karat')).toBe('Bangles of 22 and 24~karat')
+    expect(title('Call +91 98470 00001')).toBe('Call +91 98470 00001')
+    expect(title('After 108 commissions')).toBe('After 108 commissions')
+    expect([held('With 3 to 12 diamonds'), held('From 12 to 16 November')]).toEqual(['With 3~to~12~diamonds', 'From 12 to 16~November'])
+    const words = '3 to 12 diamonds', short = '3 to 12\u00a0diamonds', long = '3\u00a0to\u00a012\u00a0diamonds'
+    expect(tie({ heading: words, text: words, items: [{ title: words, name: words, value: words }], cta: { headline: words, label: words } })).toEqual({ heading: short, text: long, items: [{ title: short, name: short, value: long }], cta: { headline: short, label: long } })
   })
   it('leaves every other line to break where it will', () => {
     for (const s of ['In 1975 the family entered the trade.', 'The report GIA 2141234567 names it.', 'Four weeks from the drawing.', 'At 10:00 the door opens.', 'https://example.com/a 2 b', '/files/ring 12 mm.jpg', 'tel:+91 98470 00001', 'mailto:name@test.invalid?subject=2 weeks', '']) expect(held(s)).toBe(s)

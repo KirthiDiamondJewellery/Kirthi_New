@@ -198,14 +198,14 @@ export async function comesUp(page: Page, url: string, fail: Say) {
     await page.goto(url, { waitUntil: 'load' })
     await page.waitForTimeout(400)
     const seen = await page.evaluate(async (wide) => {
-      const sheet = document.querySelector<HTMLDialogElement>('#enquire')!, panel = sheet.querySelector('.panel')!, at = () => { const r = panel.getBoundingClientRect(); return wide ? r.left : r.top }
+      const sheet = document.querySelector<HTMLDialogElement>('#enquire')!, panel = sheet.querySelector('.panel')!, edge = wide ? 'left' : 'top'
       window.scrollTo(0, 40)
       ;[...document.querySelectorAll<HTMLElement>('[data-open="enquire"]')].find((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden')!.click()
-      const first = at(), from = performance.now()
+      const first = panel.getBoundingClientRect()[edge], from = performance.now()
       let pushed = 0
       while (performance.now() - from < 900) { await new Promise(requestAnimationFrame); pushed = Math.max(pushed, sheet.scrollTop, sheet.scrollLeft) }
       const r = panel.getBoundingClientRect(), grip = sheet.querySelector('.sheet-grip')!, g = grip.getBoundingClientRect()
-      return { first, last: at(), pushed, below: innerHeight - r.bottom, seen: grip.contains(document.elementFromPoint(g.left + g.width / 2, g.top + g.height / 2)), y: scrollY }
+      return { first, last: r[edge], pushed, below: innerHeight - r.bottom, seen: grip.contains(document.elementFromPoint(g.left + g.width / 2, g.top + g.height / 2)), y: scrollY }
     }, width >= 900)
     if (seen.pushed > 1) say(`the browser scrolls the window of the enquiry sheet by ${Math.round(seen.pushed)} px to show the button in it`)
     if (seen.first - seen.last < 200) say(`the enquiry sheet does not come up, it stands there at once (from ${Math.round(seen.first)} to ${Math.round(seen.last)})`)
@@ -215,6 +215,8 @@ export async function comesUp(page: Page, url: string, fail: Say) {
     await page.evaluate(() => { window.scrollTo(0, 300) })
     await page.keyboard.press('Escape')
     if (!(await until(page, ''))) say('Escape does not close the enquiry sheet')
+    // Chrome tells the page only with its next picture that a window has closed.
+    await page.waitForTimeout(100)
     const y = await page.evaluate(() => scrollY)
     if (Math.abs(y - seen.y) > 1) say(`after the enquiry sheet the page stands at ${y} instead of ${seen.y}`)
   }
@@ -332,6 +334,11 @@ export async function viewerByFingers(page: Page, url: string, fail: Say) {
     if (now.near > 1 !== near) fail(`two taps on a picture ${near ? 'do not come nearer' : 'do not show the whole of it again'} (${now.near}×)`)
     await page.waitForTimeout(500)
   }
+  // An iPhone tells the page the first of two quick taps alone, and then that there were two.
+  await touch('touchStart', [200, 420, 0]); await touch('touchEnd')
+  await page.locator('.viewer-stage').dispatchEvent('dblclick', { clientX: 200, clientY: 420 })
+  const told = await atRest()
+  if (told.near > 1) fail(`two taps, told as an iPhone tells them, do nothing to a picture (${told.near}×)`)
   await page.keyboard.press('Escape')
   await until(page, '')
 }

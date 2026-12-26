@@ -61,7 +61,7 @@ export default async function ArticlePage({ params }: Props) {
     <article data-ground="stone" data-kind="article">
       <section className="page-head"><div className="wrap">
         <Link className="back mono" href="/journal"><span aria-hidden="true">&larr;</span> {journal}</Link>
-        <h1>{tie(a.title)}</h1>
+        <h1>{tie(a.title, 'title')}</h1>
         {a.subtitle ? <p className="sub" style={{ marginTop: 10, fontSize: 19 }}>{tie(a.subtitle)}</p> : null}
         <p className="byline mono">
           {a.category ? <span>{a.category}</span> : null}{' '}
