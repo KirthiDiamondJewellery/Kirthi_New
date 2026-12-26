@@ -86,6 +86,7 @@ export default buildConfig({
       beforeDashboard: ['@/components/admin/Dashboard#Dashboard'],
       providers: ['@/components/admin/Uploads#Uploads', '@/components/admin/InTurn#InTurn'],
       graphics: { Logo: '@/components/admin/Logo#Logo', Icon: '@/components/admin/Logo#Icon' },
+      header: ['@/components/admin/WayBack#WayBack'],
     },
     // See a draft on the real page, at phone, tablet and desktop widths, beside the editor.
     livePreview: {

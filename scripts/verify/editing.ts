@@ -71,17 +71,21 @@ export async function editingJourneys(base: string, admin: Account, env: Record<
     if (!(await comes(async () => (await phone.page.locator('#field-shortDescription').inputValue()) === 'Morning. An evening of work.'))) fail('Opened again, the older screen does not show the newer words')
 
     // 2. A link pressed right after the last word, and the way back.
+    const back = () => desk.page.goBack({ timeout: 5000 }).catch(() => {}) // held while something is not saved yet
     const last = await make('pieces', { name: 'Last word' })
     await open(desk.page, `/admin/collections/pieces/${last}`, '#field-name')
     await desk.page.fill('#field-reference', 'typed last')
     await desk.page.locator('.step-nav a').last().click()
     await desk.page.waitForURL((u) => !u.pathname.endsWith(`/${last}`), { timeout: 15000 }).catch(() => fail('A link pressed right after typing does not open'))
     if (!(await comes(async () => (await kept('pieces', last)).reference === 'typed last'))) fail('The last word is lost when a link is pressed at once')
+    // The list is loaded afresh, as on a phone that had thrown the page away meanwhile. It has to come back all the same.
+    await open(desk.page, '/admin/collections/pieces', '.collection-list')
     await desk.page.locator(`a[href$="/pieces/${last}"]`).first().click()
     await desk.page.locator('#field-reference').waitFor({ timeout: 40000 })
     await sleep(1200)
     await desk.page.fill('#field-reference', 'typed before going back')
-    await desk.page.goBack()
+    await back()
+    await desk.page.locator('.collection-list').waitFor({ timeout: 20000 }).catch(() => fail('Whoever goes back from an entry to its list still has the entry on the screen'))
     if (!(await comes(async () => (await kept('pieces', last)).reference === 'typed before going back'))) fail('The last word is lost when somebody goes back at once')
 
     // While the admin saves the last word by itself its buttons are grey. “Publish”, pressed just then, is carried out all the same.
@@ -117,7 +121,10 @@ export async function editingJourneys(base: string, admin: Account, env: Record<
       await desk.page.locator(button).click()
       if (!(await comes(async () => /concierge/.test((await desk.page.locator('.payload-toast-item').allInnerTexts()).join(' '))))) fail(`A word that the house does not use is not refused in ${box}`)
     }
-    await open(desk.page, '/admin/globals/facts', '#field-pricingBasis')
+    await open(desk.page, '/admin', '.kd')
+    await desk.page.locator('.collections a[href$="/globals/facts"]').click()
+    await desk.page.locator('#field-pricingBasis').waitFor({ timeout: 40000 })
+    await sleep(1200)
     await refused('#field-pricingBasis', button)
     if (!(await comes(() => desk.page.locator(button).isEnabled()))) fail('“Save” cannot be pressed again after it was refused')
     // Meanwhile a colleague looks at the first screen. There a lock stands on the card of that page, without Payload's own words for it: they are broken, and run out of the window.
@@ -131,9 +138,12 @@ export async function editingJourneys(base: string, admin: Account, env: Record<
     const words = (await lock.innerText().catch(() => '')).trim()
     if (words) fail(`Beside the lock on a card of the first screen stands “${words}”`)
     await theirs.close()
+    const leave = desk.page.getByRole('button', { name: 'Leave anyway' }), asked = () => leave.waitFor({ timeout: 15000 }).then(() => true, () => false)
+    await back()
+    if (await asked()) await desk.page.getByRole('button', { name: 'Stay on this page' }).click()
+    else fail('Whoever goes back in the browser from settings that are not saved is not asked first')
     await desk.page.locator('.step-nav a').last().click({ noWaitAfter: true })
-    const leave = desk.page.getByRole('button', { name: 'Leave anyway' })
-    if (await leave.waitFor({ timeout: 15000 }).then(() => true, () => false)) await leave.click()
+    if (await asked()) await leave.click()
     else fail('Whoever leaves the settings after a refused “Save” is not asked first')
     await desk.page.waitForURL((u) => !u.pathname.endsWith('/facts'), { timeout: 15000 }).catch(() => fail('Whoever leaves all the same does not get away'))
     const word = await make('pieces', { name: 'Refused' })
