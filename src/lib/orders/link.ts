@@ -72,7 +72,7 @@ export async function moreTime(deps: Deps, order: Order, lines: NewEvent[] = [])
   if (!order.linkId) { const linked = await ensureLink(deps, order); return linked.linkId ? linked : null }
   const payBy = Date.parse(order.payBy!) + LIMITS.moreTime, longer = await heard(deps, rzp.extendLink(order.linkId, new Date(payBy)))
   if (!longer.ok || longer.value.expireBy < payBy - 1000) return null
-  const row = await moveOrder(payload, { id: order.id, state: 'awaiting', and: [{ moreTime: { equals: n } }] }, { payBy: new Date(payBy).toISOString(), holdUntil: new Date(payBy + LIMITS.extraHold).toISOString(), moreTime: n + 1 }, lines)
+  const row = await moveOrder(payload, { id: order.id, state: 'awaiting', and: [{ moreTime: { equals: n } }, { byTransfer: { not_equals: true } }] }, { payBy: new Date(payBy).toISOString(), holdUntil: new Date(payBy + LIMITS.extraHold).toISOString(), moreTime: n + 1 }, lines)
   if (row) return row
   // Pressed twice at once: it was given once. If somebody else has given even more meanwhile, the link has to have that too.
   const since = (await orderNow(payload, { id: order.id }))?.order

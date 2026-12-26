@@ -91,25 +91,25 @@ const held = (x: X) => follow(x, () => x.deps.refresh({ piece: x.o.pieceCopy!.sl
 
 /** Agreed on a transfer by halves: the link may still be open. `nextAskAt`, which an order by transfer has at no other time, says until when somebody is at it. */
 const byHalves = (o: Order) => Boolean(o.byTransfer && o.nextAskAt), asIs = (o: Order): Where[] => [{ byTransfer: { equals: true } }, { nextAskAt: { equals: o.nextAskAt } }]
-/** The second half: the link is closed, and nobody has paid on it. Only then the buyer gets the account. What was cut off before that, the timer finishes. Null: not now, somebody may be paying. */
+/** The second half: the link is closed, and nobody has paid on it. Only then the buyer gets the account, and his time begins. What was cut off before that, the timer finishes. Null: not now, somebody may be paying. */
 export async function agreed(deps: Deps, o: Order, by: Actor = { kind: 'site' }): Promise<Order | null> {
-  const at = deps.now()
-  const row = (await nobodyPays(deps, o)) === 'closed' ? await moveOrder(deps.payload, { id: o.id, state: 'awaiting', and: asIs(o) }, { attempt: null, nextAskAt: null }, [{ kind: 'step', what: 'by-transfer', at: at.toISOString(), ...sign(by) }, { ...mailLine('transfer', 'buyer', at), ...sign(by) }]) : null
+  if ((await nobodyPays(deps, o)) !== 'closed') return null
+  const { boutiques, now: at } = await siteNow(deps.payload, deps.now()), until = endOfNextWorkingDay(at, boutiques).toISOString()
+  const row = await moveOrder(deps.payload, { id: o.id, state: 'awaiting', and: asIs(o) }, { payBy: until, holdUntil: until, attempt: null, nextAskAt: null }, [{ kind: 'step', what: 'by-transfer', at: at.toISOString(), ...sign(by) }, { ...mailLine('transfer', 'buyer', at), ...sign(by) }])
   if (row) mailsOut(deps)
   return row
 }
-/** He pays by bank transfer instead. First the order says so, or the news that its link is closed would end it; then the link is closed. If somebody is paying just now, it all goes back. */
+/** He pays by bank transfer instead. First the order says so, or the news that its link is closed would end it; then the link is closed. If somebody is paying just now, it goes back. */
 async function byTransfer(x: X): Promise<Said> {
-  const { deps, o, at, site } = x, { payload } = deps, { order, heard } = await settling(deps, o.id, 'staff')
+  const { deps, o, at } = x, { payload } = deps, { order, heard } = await settling(deps, o.id, 'staff')
   if (order.state !== 'awaiting' || order.attempt === 'wrong') return no('changed-meanwhile')
   if (!heard || (order.attempt && order.attempt !== 'failed')) return no('under-way')
-  const until = endOfNextWorkingDay(at, site.boutiques).toISOString()
-  const row = await moveOrder(payload, { id: o.id, state: 'awaiting', and: [{ byTransfer: { not_equals: true } }, { paymentId: { exists: false } }] }, { byTransfer: true, payBy: until, holdUntil: until, nextAskAt: new Date(at.getTime() + 2 * MINUTE).toISOString() })
+  const row = await moveOrder(payload, { id: o.id, state: 'awaiting', and: [{ byTransfer: { not_equals: true } }, { paymentId: { exists: false } }] }, { byTransfer: true, nextAskAt: new Date(at.getTime() + 2 * MINUTE).toISOString() })
   if (!row) return no('changed-meanwhile')
   try {
     const done = await agreed(deps, row, x.by)
     if (done) { await held(x); return yes(x, done) }
-    await moveOrder(payload, { id: o.id, state: 'awaiting', and: asIs(row) }, { byTransfer: false, payBy: order.payBy, holdUntil: order.holdUntil, nextAskAt: null })
+    await moveOrder(payload, { id: o.id, state: 'awaiting', and: asIs(row) }, { byTransfer: false, nextAskAt: null })
   } catch (e) { throw new Unsure('It was cut off in the middle.', { cause: e }) }
   return no((await settling(deps, o.id, 'staff')).order.state === 'awaiting' ? 'under-way' : 'changed-meanwhile')
 }

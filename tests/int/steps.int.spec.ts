@@ -564,11 +564,17 @@ describe('before payment', () => {
       const cutOff = async (how: 'answer' | 'read') => {
         const o = await w.linked(await w.piece()), broken = w.breaks(how)
         try { expect(await step(w.deps, o.id, 'by-transfer', {}, MEERA)).toEqual({ ok: false, code: 'changed-meanwhile' }) } finally { broken.mockRestore() }
-        expect([await w.row(o.id), await w.trail(o.id)]).toMatchObject([{ state: 'awaiting', byTransfer: true, payBy: MONDAY }, []])
+        // Until it is done everything is as it was, the time as well.
+        expect([await w.row(o.id), await w.trail(o.id)]).toMatchObject([{ state: 'awaiting', byTransfer: true, payBy: o.payBy, holdUntil: o.holdUntil }, []])
         return o
       }
       const timer = async (o: Order) => { w.clock.pass(3 * MINUTE); await tidy(w.deps); await w.quiet(); return [await w.row(o.id), (await w.trail(o.id)).sort(), await linkSays(o.linkId!)] }
       const DONE = [{ state: 'awaiting', byTransfer: true, payBy: MONDAY, holdUntil: MONDAY, nextAskAt: null }, ['mail transfer', 'step by-transfer'], 'cancelled']
+      it('and his time begins when it is done, also days later', async () => {
+        const o = await cutOff('answer')
+        w.rzp.mood = 'silent'; w.clock.pass(3 * DAY); await tidy(w.deps); w.rzp.mood = 'well'
+        expect(await timer(o)).toMatchObject([{ byTransfer: true, payBy: '2026-12-30T18:29:59.999Z', holdUntil: '2026-12-30T18:29:59.999Z' }, ['mail transfer', 'step by-transfer'], 'expired'])
+      })
       it('once, and also when the link was closed already', async () => {
         for (const how of ['answer', 'read'] as const) { const o = await cutOff(how); for (let i = 0; i < 2; i++) expect(await timer(o)).toMatchObject(DONE) }
       })
