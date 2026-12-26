@@ -171,6 +171,7 @@ export async function buyingPages(base: string, admin: { email: string; password
     await goTo(keys, 'state'); await keys.keyboard.type('Tamil')
     await goTo(keys, 'Continue'); await keys.keyboard.press('Enter')
     if (!(await answered(keys))) fail('After a form that is not complete the box with the errors does not get the focus')
+    else if (await keys.evaluate(() => document.getElementById('now')!.getBoundingClientRect().top < document.querySelector('header')!.getBoundingClientRect().bottom)) fail('After a form that is not complete the bar lies over the list of what is wrong')
     const [title, box, state, courier] = [await keys.title(), await keys.locator('#now').innerText().catch(() => ''), await keys.inputValue('[name=state]'), await keys.locator('[name=delivery][value=courier]').isChecked()]
     if (!/^Error: /.test(title)) fail(`After a form that is not complete the title is “${title}”`)
     if (!/Please look at these \d+ fields again/.test(box)) fail(`After a form that is not complete the box says “${box.slice(0, 200)}”`)
@@ -232,7 +233,9 @@ export async function buyingPages(base: string, admin: { email: string; password
         await page.evaluate(() => {
           const texts = document.createTreeWalker(document.querySelector('main')!, NodeFilter.SHOW_TEXT)
           while (texts.nextNode()) texts.currentNode.textContent = texts.currentNode.textContent!.replace(/\b\d\d:\d\d\b/g, '12:00').replace(/\b\d{1,2}([\s ])(January|February|March|April|May|June|July|August|September|October|November|December)(?:([\s ])\d{4})?/g, (_, a, _m, b) => `15${a}October${b ? `${b}2026` : ''}`).replace(/\b(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day\b/g, 'Thursday').replace(/\b\d+([\s ])minutes?\b/g, '27$1minutes')
-          ;(document.activeElement as HTMLElement).blur()
+            // Late in the evening a time to pay lies on the next day, and the boutiques are closed.
+            .replace(/12:00(?:\stoday|\son\s15\sOctober(?!\s2026))/g, '12:00').replace(/ We answer again .*$/, '').replace(/(until you paid:)\s[A-Z0-9]{10}/, '$1 ABCDEFGHJK')
+          ;(document.activeElement as HTMLElement).blur(); scrollTo(0, 0)
         })
         compare(`buying-${name}-${width}`, await whole(page), fail, note)
       }

@@ -210,6 +210,15 @@ describe('the order page after payment and other endings (13.7)', () => {
     const p = await page(await order(paid, [['alarm', 'two-payments', { ids: { payment: 'pay_2', amount: SUM } }], ['step', 'second', { ids: { payment: 'pay_3', amount: SUM } }], ['alarm', 'two-payments', { ids: { payment: 'pay_4', amount: 100000 }, doneAt: NOW.toISOString() }]]))
     expect(p.says).toContain('We received ₹2,46,100 a second time on 26 December 2026. It goes back to the account or card it came from. A second payment of ₹2,46,100 was started on 26 December 2026. We did not collect it, and Razorpay returns it by itself. We received ₹1,000 a second time on 26 December 2026. It goes back to the account or card it came from. Razorpay has sent ₹1,000 on 26 December 2026.')
   })
+  it('does not call it our refund when a bank has taken the money back, nor announces one while the bank decides', async () => {
+    const lost = (amount: number): [string, string, Partial<OrderEvent>] => ['step', 'dispute-lost', { ids: { dispute: 'disp_1', payment: 'pay_1', amount } }], back = { dispute: 'lost', refundStartedAt: later(-10), refundSeen: SUM, refunded: SUM } as Row
+    const settled = (sum: string) => `The dispute about your payment is settled, and ${sum} goes back to the account or card you paid from. Your bank may need some days to show it.`, says = async (x: Row, ...events: [string, string, Partial<OrderEvent>?][]) => (await page(await order(x, events))).says
+    expect(await says({ ...here, ...back }, lost(SUM))).toBe(`${MIND} ${FAULT} ${settled('₹2,46,100')}`)
+    // What had gone back before the dispute did come from Razorpay.
+    expect(await says({ ...here, ...back, refundedAt: later(-10) }, lost(SUM - 100000))).toBe(`${MIND} ${FAULT} ${settled('₹2,45,100')} Razorpay has sent ₹1,000 on 26 December 2026. Your bank may need some days to show it.`)
+    // Where money is owed, the sentence about the refund says it all.
+    for (const x of [await says(bought({ ...back, refundedAt: later(-10) }), ['step', 'cancel'], lost(SUM)), await says(bought({ dispute: 'open' }), ['step', 'cancel'])]) expect(x).not.toMatch(/Razorpay|We started the refund|We have not started the refund|settled, and ₹/)
+  })
   it('says what has become of the piece meanwhile, and offers it only while it can be bought', async () => {
     const o = await order({ state: 'expired', closedAt: days(-1) }), buyer = await order({ state: 'awaiting', payBy: later(10), holdUntil: later(25) }, [], o.piece)
     expect(await page(o)).toMatchObject({ says: `Nothing has reached us. Someone else is buying it at the moment. It may become free again at 12:25.${LINK} ${RUN_OUT}`, does: [] })
