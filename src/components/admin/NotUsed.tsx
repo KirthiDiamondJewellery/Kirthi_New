@@ -1,6 +1,6 @@
 'use client'
 
-import { DateTimeField, useField } from '@payloadcms/ui'
+import { DateTimeField, useField, useFormFields } from '@payloadcms/ui'
 import type { DateFieldClientComponent } from 'payload'
 import type { ReactNode } from 'react'
 import { fullNumber, readable, tel, whatsapp } from '@/lib/contact'
@@ -49,6 +49,10 @@ export function NotUsed({ saved, children }: { saved: Pick<Partial<Enquiry>, 'do
 /**
  * The day on which it goes, beneath the tick and there as soon as that is set. A condition would be asked of the server, and
  * Payload forgets to ask when a tick comes just before the answer to an earlier question. Then there is no box for the day.
+ * Where several requests are changed at once, the tick stands there only if it was chosen as well.
  */
-export const Day: DateFieldClientComponent = (props) => (useNow('doNotUse', false) ? <DateTimeField {...props} /> : null)
+export const Day: DateFieldClientComponent = (props) => {
+  const tick = useFormFields(([boxes]) => boxes.doNotUse)
+  return !tick || tick.value ? <DateTimeField {...props} /> : null
+}
 export default NotUsed

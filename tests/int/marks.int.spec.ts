@@ -1,10 +1,12 @@
 import { inspect } from 'node:util'
 import { NextRequest } from 'next/server'
 import { getPayload, handleEndpoints, type Payload } from 'payload'
+import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Answer } from '@/components/admin/Answer'
 import { Dashboard } from '@/components/admin/Dashboard'
+import { Day } from '@/components/admin/NotUsed'
 import { signTime } from '@/lib/enquiry'
 import { forget, health } from '@/lib/health'
 import { keepHouse } from '@/lib/housekeeping'
@@ -17,7 +19,11 @@ const later: (() => unknown)[] = []
 /** What stands in the form of the admin at this moment. While nothing does, what was saved counts. */
 const form: Record<string, unknown> = {}
 // The library the admin is made of brings stylesheets, which only a browser reads.
-vi.mock('@payloadcms/ui', () => ({ useField: ({ path }: { path: string }) => ({ value: form[path], setValue: () => undefined }) }))
+vi.mock('@payloadcms/ui', () => ({
+  useField: ({ path }: { path: string }) => ({ value: form[path], setValue: () => undefined }),
+  useFormFields: (pick: (state: [Record<string, { value: unknown }>]) => unknown) => pick([Object.fromEntries(Object.entries(form).map(([box, value]) => [box, { value }]))]),
+  DateTimeField: () => 'a box for the day',
+}))
 vi.mock('next/cache', () => ({ revalidatePath: () => undefined }))
 vi.mock('next/server', async (original) => ({ ...(await original<typeof import('next/server')>()), after: (work: () => unknown) => { later.push(work) } }))
 const { POST } = await import('@/app/(frontend)/enquire/route')
@@ -28,7 +34,7 @@ const token: Record<string, string> = {}
 const mail = vi.fn(async (m: { to: string; subject: string; text: string }) => void m)
 const ask = async (method: string, path: string, who?: string, data?: unknown) => {
   const r = await handleEndpoints({ config, request: new Request(`http://localhost/api${path}`, { method, headers: { 'content-type': 'application/json', ...(who ? { authorization: `JWT ${token[who]}` } : {}) }, body: data ? JSON.stringify(data) : undefined }) })
-  const json = (await r.json()) as { token: string; doc?: Enquiry; docs?: Enquiry[]; sentTo?: string; errors?: { message: string; data?: { errors?: { message: string; path: string }[] } }[] }
+  const json = (await r.json()) as { token: string; message?: string; doc?: Enquiry; docs?: Enquiry[]; sentTo?: string; errors?: { message: string; data?: { errors?: { message: string; path: string }[] } }[] }
   return { status: r.status, json, says: (json.errors ?? []).flatMap((e) => e.data?.errors ?? [e]).map((e) => e.message).join(' ') }
 }
 const make = async (data: Partial<Enquiry> = {}) => (await payload.create({ collection: 'enquiries', data: { name: 'Anita Test', phone: '+919000000001', message: 'A ring for my sister.', status: 'new', mail: 'sent', mailedTo: 'kochi@house.test', ...data } as never })) as Enquiry
@@ -223,12 +229,35 @@ describe('the day on which it goes', () => {
     const { id } = await make()
     expect(await edit(id, { doNotUse: true, goesOn: day(-1) })).toMatchObject({ status: 400, says: 'This day has passed. Choose a later one.' })
     expect((await now(id))!.doNotUse).toBeFalsy()
-    expect((await edit(id, { goesOn: day(3) })).json.doc!.goesOn ?? null).toBeNull()
+    expect(await edit(id, { goesOn: day(3) })).toMatchObject({ status: 400, says: 'A day counts only together with the tick “Do not use this any more”. Choose both boxes.' })
+    expect((await now(id))!.goesOn ?? null).toBeNull()
     // Without the tick its box is not there, so a day that was typed before stands in nobody's way.
     expect((await edit(id, { doNotUse: false, goesOn: day(-1) })).status).toBe(200)
     const { json } = await edit(id, { doNotUse: true, goesOn: day(3) })
     expect(json.doc).toMatchObject({ goesOn: day(3), markedOn: expect.stringMatching(new RegExp(`^${new Date().toISOString().slice(0, 10)}`)) })
     expect((await edit(id, { doNotUse: false })).json.doc).toMatchObject({ goesOn: null, markedOn: null })
+  })
+  it('has its box while the tick is set, and where the day alone is changed for several at once', () => {
+    const box = () => renderToStaticMarkup(createElement(Day, {} as never))
+    form.goesOn = null; expect(box()).toBe('a box for the day')
+    form.doNotUse = false; expect(box()).toBe('')
+    form.doNotUse = true; expect(box()).toBe('a box for the day')
+  })
+  it('can be given to several at once, and is refused by name where the tick is missing', async () => {
+    const marked = [await make({ doNotUse: true }), await make({ doNotUse: true })], used = await make({ name: 'Used Test' })
+    const several = (requests: Enquiry[], data: Record<string, unknown>) => ask('PATCH', `/enquiries?${requests.map(({ id }, i) => `where[id][in][${i}]=${id}`).join('&')}`, 'editor', data)
+    const days = () => Promise.all([...marked, used].map(async ({ id }) => (await now(id))!.goesOn ?? null))
+    expect((await several(marked, { goesOn: day(3) })).status).toBe(200)
+    expect(await days()).toEqual([day(3), day(3), null])
+    const kept = await several([...marked, used], { goesOn: day(4) })
+    expect(kept.status).toBe(400)
+    expect(kept.json.message).toBe('Unable to update 1 out of 3 Enquiries.\n“Used Test”: A day counts only together with the tick “Do not use this any more”. Choose both boxes.')
+    expect(await days()).toEqual([day(4), day(4), null])
+    expect((await several([...marked, used], { doNotUse: true, goesOn: day(5) })).status).toBe(200)
+    expect(await days()).toEqual([day(5), day(5), day(5)])
+    expect((await several(marked, { goesOn: null })).status).toBe(200)
+    expect((await several([...marked, used], { doNotUse: false, goesOn: day(6) })).status).toBe(200)
+    expect(await days()).toEqual([null, null, null])
   })
   it('staff do not say themselves since when, and a day that has come does not stand in the way of a note', async () => {
     const { id } = await make({ doNotUse: true })

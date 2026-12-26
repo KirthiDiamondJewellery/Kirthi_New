@@ -1,5 +1,5 @@
 import { sql } from '@payloadcms/db-postgres'
-import type { CollectionAfterDeleteHook, CollectionBeforeChangeHook, CollectionBeforeOperationHook, DateFieldValidation, Field, Payload, Where } from 'payload'
+import { APIError, type CollectionAfterDeleteHook, type CollectionBeforeChangeHook, type CollectionBeforeOperationHook, type DateFieldValidation, type Field, type Payload, type Where } from 'payload'
 import { date } from 'payload/shared'
 import { isEditorOrOwner } from '@/access'
 import { notOverTheLog } from '@/hooks/olderScreen'
@@ -55,6 +55,8 @@ export const tidyMarks: CollectionBeforeChangeHook<Enquiry> = async ({ data, ori
   // What a page does not know that was opened before, it would take back without a word. Here the same person's own page counts as well: a tick that is lost is a person who is called although they asked for the opposite.
   if (originalDoc && MARKED.some((box) => originalDoc[box] && originalDoc[box] !== data[box])) await notOverTheLog(req, 'enquiries', originalDoc.id, data, false)
   const number = fullNumber(data.rightPhone), marked = data.doNotUse === true
+  // Where several are changed at once the day can be chosen alone. Without the tick it would be dropped, and the admin would say that all went well.
+  if (data.goesOn && !marked && req.data?.doNotUse === undefined) throw new APIError('A day counts only together with the tick “Do not use this any more”. Choose both boxes.', 400, undefined, true)
   return {
     ...data, rightName: data.rightName?.replace(/\s+/g, ' ').trim() || null, rightPhone: number ? `+${number}` : data.rightPhone || null,
     goesOn: marked ? data.goesOn : null, markedOn: marked ? ((originalDoc?.doNotUse && originalDoc.markedOn) || new Date().toISOString()) : null,
