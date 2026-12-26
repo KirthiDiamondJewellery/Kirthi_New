@@ -27,6 +27,20 @@ async function itsTurn(req: PayloadRequest, list: string, id?: number | string) 
   await save?.execute(sql`SELECT 1 FROM ${sql.identifier(list.replaceAll('-', '_'))} WHERE id = ${id} FOR NO KEY UPDATE`)
 }
 
+/**
+ * Nobody waits long for that. After four seconds, a second before the site gives up any question to its database, the person
+ * is told. And a save that was cut off in the middle, with a connection that nobody closed, lets go after five minutes, when
+ * the host has ended the request for certain.
+ */
+async function itsTurnSoon(req: PayloadRequest, list: string, id?: number | string) {
+  const save = req.payload.db.sessions?.[String(await req.transactionID)]?.db as { execute: (question: unknown) => Promise<unknown> } | undefined
+  await save?.execute(sql`SELECT set_config('lock_timeout', '4s', true), set_config('idle_in_transaction_session_timeout', '5min', true)`)
+  try { await itsTurn(req, list, id) } catch (e) {
+    if (!['55P03', '40P01'].includes(String((e as { cause?: { code?: string } }).cause?.code))) throw e
+    throw new APIError('This is still being saved from somewhere else, so nothing was saved from this screen. Try once more in a moment.', 409, undefined, true)
+  }
+}
+
 /** How long an answer may be on its way before the same person counts as sitting at another screen, where no name of a screen tells. */
 const onItsWay = (since: string) => Date.now() - Date.parse(since) < 30_000
 /** The name that KeepWork.tsx gives to a window. After “Unpublish” a time stands in its place (see below). */
@@ -44,7 +58,7 @@ export const notOverNewer: CollectionBeforeOperationHook = async ({ args, collec
   const { id, autosave, data: sent } = args as { id?: number | string; autosave?: boolean; data?: Record<string, unknown> }
   const window = typeof sent?.savedFrom === 'string' && sent.savedFrom ? sent.savedFrom : null
   context.savedFrom = window
-  if (operation === 'update') await itsTurn(req, collection.slug, id)
+  if (operation === 'update') await itsTurnSoon(req, collection.slug, id)
   const newest = operation === 'update' && id && req.user ? await newestOf(req, collection.slug, id) : null
   if (!newest) return args
 
@@ -96,11 +110,11 @@ async function notOverTheLog(req: PayloadRequest, area: string, document: number
 }
 export const listNotOverNewer: CollectionBeforeOperationHook = async ({ args, collection, operation, req }) => {
   const { id, data } = args as { id?: number | string; data?: Record<string, unknown> }
-  if (operation === 'update' && id) { await itsTurn(req, collection.slug, id); await notOverTheLog(req, collection.slug, id, data) }
+  if (operation === 'update' && id) { await itsTurnSoon(req, collection.slug, id); await notOverTheLog(req, collection.slug, id, data) }
   return args
 }
 export const settingsNotOverNewer: NonNullable<NonNullable<GlobalConfig['hooks']>['beforeOperation']>[number] = async ({ args, global, operation, req }) => {
-  if (operation === 'update') { await itsTurn(req, global.slug); await notOverTheLog(req, global.slug, global.slug, args.data) }
+  if (operation === 'update') { await itsTurnSoon(req, global.slug); await notOverTheLog(req, global.slug, global.slug, args.data) }
   return args
 }
 
@@ -110,6 +124,6 @@ export const settingsNotOverNewer: NonNullable<NonNullable<GlobalConfig['hooks']
  */
 export const noteSaver: CollectionBeforeChangeHook = async ({ data, collection, context, originalDoc, req }) => {
   // Which entries are among several that are changed at once, or which one an earlier version belongs to, is not known before this.
-  if (originalDoc?.id) await itsTurn(req, collection.slug, originalDoc.id)
+  if (originalDoc?.id) await itsTurnSoon(req, collection.slug, originalDoc.id)
   return { ...data, savedBy: req.payloadAPI === 'local' || context.takenBack ? null : (req.user?.id ?? null), savedFrom: context.savedFrom ?? null }
 }

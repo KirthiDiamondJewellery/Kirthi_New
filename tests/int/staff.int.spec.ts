@@ -57,6 +57,8 @@ const overlap = async (step: 'createVersion' | 'updateOne' | 'updateGlobal', fir
   await begun
   return Promise.all([one, second()]).finally(() => vi.mocked(payload.db[step]).mockRestore())
 }
+/** The database itself, for another program that writes there. */
+const db = () => payload.db as unknown as { beginTransaction: () => Promise<string>; sessions: Record<string, { db: { execute: (question: string) => Promise<unknown> } }> } & Record<'commitTransaction' | 'rollbackTransaction', (step: string) => Promise<void>>
 
 const CONTENT = ['pieces', 'collections', 'journal', 'pages', 'bridal-stories', 'case-studies', 'faqs', 'policies', 'boutiques'] as const
 beforeAll(async () => {
@@ -282,6 +284,13 @@ describe('a page that stands open in two places', () => {
     }
     expect([(await read()).consent?.takenBackOn, (await read())._status]).toEqual([expect.stringMatching(/T12:00/), 'draft'])
   })
+  it('nor by somebody who publishes a change to that story in the same moment', async () => {
+    const story = (await ask('POST', '/bridal-stories?depth=0', 'editor', { title: 'Another wedding', consent: { confirmed: true, document: (await paper()).id }, _status: 'published' })).json.doc
+    const [takenBack, published] = await overlap('createVersion', () => ask('POST', `/bridal-stories/${story.id}/consent-taken-back`, 'owner'), () => ask('PATCH', `/bridal-stories/${story.id}?depth=0`, 'editor', { ...story, savedFrom: 'desk', location: 'Kochi', _status: 'published' }))
+    expect([takenBack.status, published.status, published.says]).toEqual([200, 409, expect.stringMatching(/^This was changed on /)])
+    const now = await payload.findByID({ collection: 'bridal-stories', id: story.id, depth: 0 })
+    expect([now._status, now.consent?.takenBackOn]).toEqual(['draft', expect.stringMatching(/T12:00/)])
+  })
   it('asks nothing of the buttons that change only the state', async () => {
     const ring = await piece({ name: 'Only the state' })
     expect((await ask('PATCH', `/pieces/${ring.id}`, 'editor', { _status: 'draft' })).status).toBe(200)
@@ -322,13 +331,32 @@ describe('settings, photographs and the short lists, which are on the site as so
   })
   it('a program that holds an entry while it writes, and a person who saves it just then, do not stop one another', async () => {
     const { id } = await payload.create({ collection: 'authors', data: { name: 'Held for a moment', credentials: 'Writes' } as never })
-    const db = payload.db as unknown as { beginTransaction: () => Promise<string>; commitTransaction: (step: string) => Promise<void>; sessions: Record<string, { db: { execute: (question: string) => Promise<unknown> } }> }, step = await db.beginTransaction()
-    await db.sessions[step].db.execute(`SELECT 1 FROM authors WHERE id = ${id} FOR UPDATE`)
+    const step = await db().beginTransaction()
+    await db().sessions[step].db.execute(`SELECT 1 FROM authors WHERE id = ${id} FOR UPDATE`)
     const saved = ask('PATCH', `/authors/${id}`, 'editor', { credentials: 'By a person' })
     await new Promise((r) => setTimeout(r, 1000))
     await payload.update({ collection: 'authors', id, data: { credentials: 'By a program' }, req: { transactionID: step } as never })
-    await db.commitTransaction(step)
+    await db().commitTransaction(step)
     expect([(await saved).status, (await payload.findByID({ collection: 'authors', id })).credentials]).toEqual([200, 'By a person'])
+  })
+  it.each([['an entry', '/authors', 'SELECT 1 FROM authors FOR UPDATE'], ['a page of settings', '/globals/facts', "SELECT pg_advisory_xact_lock(hashtext('facts'))"]])('whoever finds %s held by a save that is stuck is told so after a moment, and can save as soon as it lets go', async (_what, list, hold) => {
+    const { id } = await payload.create({ collection: 'authors', data: { name: 'Held by a stuck save', credentials: 'Writes' } as never })
+    const [method, path, data] = list === '/authors' ? ['PATCH', `/authors/${id}`, { credentials: 'By a person' }] : ['POST', list, { history: 'By a person' }]
+    const step = await db().beginTransaction()
+    await db().sessions[step].db.execute(hold)
+    const first = await Promise.race([ask(method, path, 'editor', data), new Promise<null>((r) => setTimeout(() => r(null), 9000))])
+    await db().rollbackTransaction(step)
+    expect([first?.status, first?.says]).toEqual([409, 'This is still being saved from somewhere else, so nothing was saved from this screen. Try once more in a moment.'])
+    expect((await ask(method, path, 'editor', data)).status).toBe(200)
+  })
+  it('a save that was cut off in the middle, and whose connection nobody closed, is given up by the database after five minutes', async () => {
+    const { id } = await payload.create({ collection: 'authors', data: { name: 'Cut off', credentials: 'Writes' } as never }), write = payload.db.updateOne, limit = vi.fn()
+    vi.spyOn(payload.db, 'updateOne').mockImplementationOnce(async (args) => {
+      limit(((await db().sessions[String(await args.req!.transactionID)].db.execute('SHOW idle_in_transaction_session_timeout')) as { rows: object[] }).rows)
+      return write.call(payload.db, args)
+    })
+    expect((await ask('PATCH', `/authors/${id}`, 'editor', { credentials: 'By a person' })).status).toBe(200)
+    expect(limit).toHaveBeenCalledWith([{ idle_in_transaction_session_timeout: '5min' }])
   })
   it('one’s own saves overtake one another, but not from a second screen; and what the site notes down puts nobody off', async () => {
     await ask('POST', '/globals/facts', 'editor', {})
