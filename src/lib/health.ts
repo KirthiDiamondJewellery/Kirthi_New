@@ -1,6 +1,7 @@
 import config from '@payload-config'
 import { getPayload, handleEndpoints, type Payload, type PayloadRequest, type Where } from 'payload'
 import { fileOrStaff } from '@/access'
+import { IN_USE } from './marks'
 import { afterwards, catchUp, failedHere } from './problems'
 import { ago, timedCallsLate } from './timedCall'
 
@@ -22,7 +23,7 @@ async function failed(payload: Payload, page: string) {
 
 /** New requests whose mail is an hour late: the mail server does not take it, and the house may not know that somebody has written. */
 const mailStuck = async (payload: Payload) =>
-  (await payload.count({ collection: 'enquiries', where: { and: [{ status: { equals: 'new' } }, { mail: { not_in: ['sent', 'off', 'doubtful', 'many'] } }, { createdAt: { less_than: ago(HOUR) } }, { createdAt: { greater_than: ago(72 * HOUR) } }] } })).totalDocs > 0
+  (await payload.count({ collection: 'enquiries', where: { and: [{ status: { equals: 'new' } }, IN_USE, { mail: { not_in: ['sent', 'off', 'doubtful', 'many', 'marked'] } }, { createdAt: { less_than: ago(HOUR) } }, { createdAt: { greater_than: ago(72 * HOUR) } }] } })).totalDocs > 0
 
 let seen: { until: number; ok: boolean } | null = null
 /** The newest photograph that visitors may see is asked for as a visitor would, at its own address and to the last byte: every five minutes, or until it is there again. A store that gives out nothing is answered with 204, which sounds like success. */

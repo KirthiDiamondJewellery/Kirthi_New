@@ -5,6 +5,7 @@ import { cms } from '@/lib/cms'
 import { BOUTIQUES_IN_ORDER } from '@/lib/contact'
 import { AMONG_ROBOTS, doubtAbout, signTime, validateEnquiry, type EnquiryInput } from '@/lib/enquiry'
 import { noteLostRequest } from '@/lib/failed'
+import { IN_USE } from '@/lib/marks'
 import { senderOf, tooMany } from '@/lib/visitor'
 
 export const dynamic = 'force-dynamic'
@@ -74,7 +75,7 @@ export async function POST(request: NextRequest) {
     // The very same request a moment ago: a second tap, or a retry after the reply was lost on the way. With anything
     // changed it is a correction, and a request of its own. The number counts as it is dialled, not as it was typed.
     const { phoneTyped: _, ...said } = data
-    const same = await payload.count({ collection: 'enquiries', where: { and: [{ createdAt: ago(HOUR / 6) }, ...Object.entries({ ...said, boutiqueChoice, piece }).map(([field, v]): Where => ({ [field]: v ? { equals: v } : { exists: false } }))] } })
+    const same = await payload.count({ collection: 'enquiries', where: { and: [{ createdAt: ago(HOUR / 6) }, IN_USE, ...Object.entries({ ...said, boutiqueChoice, piece }).map(([field, v]): Where => ({ [field]: v ? { equals: v } : { exists: false } }))] } })
     if (same.totalDocs) return thanks()
 
     const sender = senderOf(request.headers, secret()), crowd = await tooMany(payload, sender)

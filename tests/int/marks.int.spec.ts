@@ -1,0 +1,250 @@
+import { inspect } from 'node:util'
+import { NextRequest } from 'next/server'
+import { getPayload, handleEndpoints, type Payload } from 'payload'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Answer } from '@/components/admin/Answer'
+import { Dashboard } from '@/components/admin/Dashboard'
+import { signTime } from '@/lib/enquiry'
+import { forget, health } from '@/lib/health'
+import { keepHouse } from '@/lib/housekeeping'
+import { dayInWords, indiaDate } from '@/lib/india'
+import config from '@/payload.config'
+import type { Enquiry } from '@/payload-types'
+
+/** What staff may write beside a request: the right name and number, and that it is not used any more. Everybody named here is made up. */
+const later: (() => unknown)[] = []
+// The library the admin is made of brings stylesheets, which only a browser reads. Without a form around them the boxes say nothing, and what was saved counts.
+vi.mock('@payloadcms/ui', () => ({ useField: () => ({ setValue: () => undefined }) }))
+vi.mock('next/cache', () => ({ revalidatePath: () => undefined }))
+vi.mock('next/server', async (original) => ({ ...(await original<typeof import('next/server')>()), after: (work: () => unknown) => { later.push(work) } }))
+const { POST } = await import('@/app/(frontend)/enquire/route')
+
+const DAY = 86_400_000, HOUR = 3600_000
+let payload: Payload, line = 0
+const token: Record<string, string> = {}
+const mail = vi.fn(async (m: { to: string; subject: string; text: string }) => void m)
+const ask = async (method: string, path: string, who?: string, data?: unknown) => {
+  const r = await handleEndpoints({ config, request: new Request(`http://localhost/api${path}`, { method, headers: { 'content-type': 'application/json', ...(who ? { authorization: `JWT ${token[who]}` } : {}) }, body: data ? JSON.stringify(data) : undefined }) })
+  const json = (await r.json()) as { token: string; doc?: Enquiry; docs?: Enquiry[]; sentTo?: string; errors?: { message: string; data?: { errors?: { message: string; path: string }[] } }[] }
+  return { status: r.status, json, says: (json.errors ?? []).flatMap((e) => e.data?.errors ?? [e]).map((e) => e.message).join(' ') }
+}
+const make = async (data: Partial<Enquiry> = {}) => (await payload.create({ collection: 'enquiries', data: { name: 'Anita Test', phone: '+919000000001', message: 'A ring for my sister.', status: 'new', mail: 'sent', mailedTo: 'kochi@house.test', ...data } as never })) as Enquiry
+const now = (id: number) => payload.findByID({ collection: 'enquiries', id, depth: 0, disableErrors: true }) as Promise<Enquiry | null>
+/** What an editor changes on the page of a request. */
+const edit = (id: number, data: Record<string, unknown>, who = 'editor') => ask('PATCH', `/enquiries/${id}`, who, data)
+/** The day as the calendar of the admin sends it. */
+const day = (days: number) => `${indiaDate(new Date(Date.now() + days * DAY))}T12:00:00.000Z`
+const firstScreen = async (role = 'editor') => renderToStaticMarkup(await Dashboard({ payload, user: { role } as never })).replace(/<!-- -->/g, '')
+const page = (data: Partial<Enquiry>) => renderToStaticMarkup(Answer({ data })).replace(/<!-- -->/g, '')
+const inWords = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+const send = async (fields: Record<string, unknown> = {}) => (await POST(new NextRequest('http://localhost/enquire', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json', 'x-forwarded-for': `10.0.0.${++line}` },
+  body: JSON.stringify({ name: 'Anita Test', phone: '90000 00001', message: 'A ring for my sister.', t: signTime(process.env.PAYLOAD_SECRET!, Date.now() - 60_000), ...fields }) }))).status
+const settle = async () => { while (later.length) await Promise.all(later.splice(0).map((work) => work())) }
+type Job = { id: number; waitUntil?: string | null; input?: { enquiry?: number } }
+const jobs = async () => (await payload.find({ collection: 'payload-jobs' as never, sort: 'createdAt', limit: 100, depth: 0 })).docs as unknown as Job[]
+const timedCall = async () => {
+  for (const j of await jobs()) if (j.waitUntil) await payload.update({ collection: 'payload-jobs' as never, id: j.id, data: { waitUntil: new Date(Date.now() - 1000).toISOString() } as never })
+  await payload.jobs.run({ silent: true })
+}
+const recorded = async (id: number) => (await payload.find({ collection: 'audit-log', where: { and: [{ area: { equals: 'enquiries' } }, { document: { equals: String(id) } }] }, sort: 'id', pagination: false })).docs.map((l) => `${l.userEmail}: ${l.action}`)
+
+beforeAll(async () => {
+  payload = await getPayload({ config: await config })
+  for (const role of ['owner', 'editor', 'contributor'] as const) {
+    const account = { email: `${role}@test.invalid`, password: 'a long enough pass phrase' }
+    await payload.create({ collection: 'users', data: { ...account, role } })
+    token[role] = (await ask('POST', '/users/login', undefined, account)).json.token
+  }
+  await payload.updateGlobal({ slug: 'site-settings', data: { email: 'house@house.test' } as never })
+}, 120_000)
+beforeEach(async () => {
+  vi.stubEnv('SMTP_HOST', 'mail.test'); vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://house.test')
+  mail.mockReset().mockResolvedValue(undefined)
+  vi.spyOn(payload, 'sendEmail').mockImplementation((m) => mail(m as never))
+  vi.spyOn(payload.logger, 'error').mockImplementation(() => undefined as never)
+  later.length = 0; forget()
+  for (const collection of ['enquiries', 'payload-jobs'] as const) await payload.delete({ collection: collection as 'enquiries', where: { id: { exists: true } } })
+})
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllEnvs() })
+afterAll(async () => { await payload.db.destroy?.() })
+
+describe('the right name and the right number', () => {
+  it('stand beside what was sent, which stays as it was', async () => {
+    const { id } = await make()
+    const { json } = await edit(id, { name: 'Changed', phone: '1', rightName: '  Anitha   Test ', rightPhone: '098470-55670' })
+    expect(json.doc).toMatchObject({ name: 'Anita Test', phone: '+919000000001', rightName: 'Anitha Test', rightPhone: '+919847055670' })
+    // Whoever answers reaches the right one, and staff see the right name first.
+    expect([...page((await now(id))!).matchAll(/href="([^"]*)"/g)].map((m) => m[1])).toEqual(['tel:+919847055670', 'https://wa.me/919847055670'])
+    expect(page((await now(id))!)).toContain('Call +91 98470 55670')
+    expect(await firstScreen()).toContain('Anitha Test')
+    expect(await firstScreen()).not.toContain('Anita Test')
+  })
+  it('a number that cannot be dialled is not taken, and an empty box takes the right one away again', async () => {
+    const { id } = await make({ rightPhone: '+919847055670' })
+    for (const wrong of ['98470 5567', '98470 55670, 98470 55671', 'ask her sister']) expect(await edit(id, { rightPhone: wrong }), wrong).toMatchObject({ status: 400, says: expect.stringContaining('Write one number with its country code') })
+    expect((await now(id))!.rightPhone).toBe('+919847055670')
+    expect((await edit(id, { rightPhone: '', rightName: '' })).status).toBe(200)
+    expect(page((await now(id))!)).toContain('tel:+919000000001')
+  })
+  it('a mail that goes out later says both', async () => {
+    const { id } = await make({ mail: 'given-up', mailedTo: null, rightName: 'Anitha Test', rightPhone: '+919847055670', context: 'Consultation request' })
+    expect((await ask('POST', `/enquiries/${id}/mail`, 'editor')).status).toBe(200)
+    expect(mail.mock.calls[0][0].subject).toBe('Consultation request: Anitha Test')
+    expect(mail.mock.calls[0][0].text).toMatch(/^Name: Anitha Test \(sent as: Anita Test\)\nPhone: \+91 98470 55670 \(sent as: \+91 90000 00001\)\n/)
+  })
+  it('are for the owner and editors alone', async () => {
+    const { id } = await make()
+    for (const who of [undefined, 'contributor']) expect((await ask('PATCH', `/enquiries/${id}`, who, { rightName: 'Else', doNotUse: true })).status, String(who)).toBe(403)
+    expect(await now(id)).toMatchObject({ rightName: null, doNotUse: null })
+    expect((await edit(id, { rightName: 'Anitha Test' }, 'owner')).status).toBe(200)
+  })
+})
+
+describe('a request that is not used any more', () => {
+  const HOURS_AGO = new Date(Date.now() - 5 * HOUR).toISOString()
+  it.each(['waiting', 'failed', 'given-up', 'many', 'off', 'doubtful', 'sent', null] as const)('asks nobody for a reply, whatever became of its mail (%s), and does again when the tick is gone', async (state) => {
+    const { id } = await make({ mail: state, mailedTo: null, createdAt: HOURS_AGO })
+    const asked = async () => ({ screen: inWords((await firstScreen()).split('<section').find((c) => c.includes('New enquiries'))!), stuck: (forget(), await health()).mail })
+    const before = await asked()
+    // Each of them is counted somewhere as long as it is in use.
+    expect(before.screen).toMatch(/New enquiries 1|1 more may not be from a person|1 did not go out by mail/)
+    expect((await edit(id, { doNotUse: true })).status).toBe(200)
+    expect(await asked()).toEqual({ screen: expect.stringMatching(/^class="kd-card"> New enquiries 0 Nothing waiting for a reply\. All enquiries/), stuck: 'ok' })
+    expect((await edit(id, { doNotUse: false })).status).toBe(200)
+    // A mail that was stopped by the tick is not tried again by itself, so nobody outside the admin is told that one is late.
+    expect(await asked()).toEqual({ screen: before.screen, stuck: ['waiting', 'failed'].includes(state ?? '') ? 'ok' : before.stuck })
+  })
+  it('its mail is not sent, neither by the queue nor by hand, and the page says so', async () => {
+    mail.mockRejectedValue(Object.assign(new Error('refused'), { code: 'EAUTH' }))
+    await send(); await settle()
+    const [{ id }] = (await payload.find({ collection: 'enquiries', depth: 0 })).docs
+    expect((await now(id))!.mail).toBe('failed')
+    expect((await edit(id, { doNotUse: true })).json.doc!.mail).toBe('marked')
+    mail.mockReset().mockResolvedValue(undefined)
+    await timedCall()
+    expect(await ask('POST', `/enquiries/${id}/mail`, 'editor')).toMatchObject({ status: 409, says: expect.stringContaining('not used any more') })
+    expect(mail).not.toHaveBeenCalled()
+    expect(await jobs()).toEqual([])
+    expect((await now(id))!.mail).toBe('marked')
+    // The tick was a mistake: the house can send the mail itself.
+    await edit(id, { doNotUse: false })
+    expect(await firstScreen()).toMatch(/1 did not go out by mail/)
+    expect(page((await now(id))!)).toContain('Send the mail now')
+    expect((await ask('POST', `/enquiries/${id}/mail`, 'editor')).json.sentTo).toBe('house@house.test')
+  })
+  it('a mail that is just being refused does not come back as one that is still tried', async () => {
+    const { id } = await make({ mail: 'waiting', mailedTo: null })
+    await payload.jobs.queue({ task: 'mail-enquiry', input: { enquiry: id } })
+    mail.mockImplementation(async () => { await edit(id, { doNotUse: true }); throw new Error('refused') })
+    await payload.jobs.run({ silent: true })
+    expect((await now(id))!.mail).toBe('marked')
+  })
+  it('is not among those that wait when very many come at once', async () => {
+    for (const n of [1, 2]) await make({ name: `Held ${n}`, mail: 'many', mailedTo: null })
+    await make({ name: 'Marked', mail: 'many', mailedTo: null, doNotUse: true })
+    await payload.jobs.queue({ task: 'mail-held-back', input: {} }); await payload.jobs.run({ silent: true })
+    expect(mail.mock.calls[0][0].text).toContain('2 of them wait for an answer')
+  })
+  it('does not swallow the same request when it is sent once more', async () => {
+    await send(); await settle()
+    const [{ id }] = (await payload.find({ collection: 'enquiries', depth: 0 })).docs
+    await send(); await settle()
+    expect((await payload.count({ collection: 'enquiries' })).totalDocs).toBe(1)
+    await edit(id, { doNotUse: true })
+    expect(await send()).toBe(200)
+    expect((await payload.count({ collection: 'enquiries' })).totalDocs).toBe(2)
+  })
+  it('says on its page that it is not used, when it goes, and what the site cannot take back', async () => {
+    const said = async (data: Partial<Enquiry>) => { const { id } = await make({ doNotUse: true, ...data }); return page((await now(id))!) }
+    const sent = await said({ goesOn: day(9) })
+    expect(sent).not.toMatch(/tel:|wa\.me|mailto:|<button/)
+    expect(inWords(sent)).toContain(`Since ${dayInWords(new Date().toISOString())} nobody is asked to reply to it, and no mail goes out about it. It is deleted for good in the early hours of ${dayInWords(day(9))}.`)
+    expect(inWords(sent)).toMatch(/A mail about it went to kochi@house\.test\. The site cannot take that back\. Delete it in that mailbox by hand, also under Sent and in the bin\./)
+    // The night of today is over.
+    expect(inWords(await said({ goesOn: day(0) }))).toContain('It is deleted for good in the coming night.')
+    const quiet = inWords(await said({ mail: 'failed', mailedTo: null }))
+    expect(quiet).toContain('No day is set, so it stays.')
+    expect(quiet).not.toMatch(/mailbox/)
+  })
+})
+
+describe('the day on which it goes', () => {
+  const night = async (days = 0) => { await keepHouse(payload, new Date(Date.parse(`${indiaDate(new Date())}T00:10:00+05:30`) + days * DAY)) }
+  it('is today or later, and stands only beside the tick', async () => {
+    const { id } = await make()
+    expect(await edit(id, { doNotUse: true, goesOn: day(-1) })).toMatchObject({ status: 400, says: 'This day has passed. Choose a later one.' })
+    expect((await now(id))!.doNotUse).toBeFalsy()
+    expect((await edit(id, { goesOn: day(3) })).json.doc!.goesOn ?? null).toBeNull()
+    const { json } = await edit(id, { doNotUse: true, goesOn: day(3) })
+    expect(json.doc).toMatchObject({ goesOn: day(3), markedOn: expect.stringMatching(new RegExp(`^${new Date().toISOString().slice(0, 10)}`)) })
+    expect((await edit(id, { doNotUse: false })).json.doc).toMatchObject({ goesOn: null, markedOn: null })
+  })
+  it('staff do not say themselves since when, and a day that has come does not stand in the way of a note', async () => {
+    const { id } = await make({ doNotUse: true })
+    await payload.db.updateOne({ collection: 'enquiries', id, data: { markedOn: '2026-01-02T10:00:00.000Z', goesOn: day(-2) } as never })
+    const { json } = await edit(id, { notes: 'Called on Monday.', markedOn: '2020-01-01T00:00:00.000Z' })
+    expect(json.doc).toMatchObject({ notes: 'Called on Monday.', markedOn: '2026-01-02T10:00:00.000Z', goesOn: day(-2) })
+  })
+  it('when it comes the night deletes the request for good, with what hangs on it, and no other', async () => {
+    const goes = await make({ doNotUse: true, goesOn: day(2) }), stays = await make({ doNotUse: true }), used = await make()
+    // A day that stands there without the tick, however it came, deletes nothing.
+    await payload.db.updateOne({ collection: 'enquiries', id: used.id, data: { goesOn: day(1) } as never })
+    for (const { id } of [goes, stays]) await payload.create({ collection: 'payload-jobs' as never, data: { taskSlug: 'mail-enquiry', input: { enquiry: id }, hasError: true, waitUntil: null } as never })
+    await payload.db.create({ collection: 'payload-preferences', data: { key: `collection-enquiries-${goes.id}`, user: { relationTo: 'users', value: 1 }, value: { fields: {} } } })
+    await payload.db.create({ collection: 'payload-locked-documents', data: { document: { relationTo: 'enquiries', value: goes.id }, user: { relationTo: 'users', value: 1 } } })
+    await night(1)
+    expect(await now(goes.id)).not.toBeNull()
+    await night(2)
+    expect([await now(goes.id), (await now(stays.id))?.id, (await now(used.id))?.id]).toEqual([null, stays.id, used.id])
+    expect((await jobs()).map((j) => j.input?.enquiry)).toEqual([stays.id])
+    const { rows } = await payload.db.pool.query(`SELECT (SELECT count(*) FROM payload_preferences WHERE key LIKE 'collection-enquiries-%') + (SELECT count(*) FROM payload_locked_documents) AS left`)
+    expect(Number(rows[0].left)).toBe(0)
+    expect((await recorded(goes.id)).at(-1)).toBe('system: deleted')
+    expect(inspect(vi.mocked(payload.logger.error).mock.calls)).toBe('[]')
+  })
+  it('a night that did not come is made up, and one request that cannot go holds up none of the others', async () => {
+    const late = await make({ doNotUse: true, goesOn: day(1) }), stuck = await make({ doNotUse: true, goesOn: day(1) }), more = await make({ doNotUse: true, goesOn: day(2) })
+    const real = payload.delete.bind(payload), warn = vi.spyOn(payload.logger, 'warn').mockImplementation(() => undefined as never)
+    vi.spyOn(payload, 'delete').mockImplementation(((a: { id?: number; collection: string }) => { if (a.collection === 'enquiries' && a.id === stuck.id) throw new Error('No. Anita Test cannot go.'); return real(a as never) }) as never)
+    await night(6)
+    expect([await now(late.id), (await now(stuck.id))?.id, await now(more.id)]).toEqual([null, stuck.id, null])
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(inspect(warn.mock.calls, { depth: 9 })).not.toMatch(/Anita/)
+    vi.mocked(payload.delete).mockRestore()
+    await night(7)
+    expect(await now(stuck.id)).toBeNull()
+  })
+  it('the owner who deletes a request by hand leaves nothing of it in the queue either', async () => {
+    const { id } = await make()
+    const queued = (data: object) => payload.create({ collection: 'payload-jobs' as never, data: { taskSlug: 'mail-enquiry', input: { enquiry: id }, ...data } as never }) as unknown as Promise<Job>
+    await queued({ hasError: true })
+    // The one that is being sent at this moment writes down how it went, and needs its place for that.
+    const { id: running } = await queued({ processing: true })
+    expect((await ask('DELETE', `/enquiries/${id}`, 'editor')).status).toBe(403)
+    expect((await ask('DELETE', `/enquiries/${id}`, 'owner')).status).toBe(200)
+    expect((await jobs()).map((j) => j.id)).toEqual([running])
+  })
+  it('without one, the first screen reminds the house after a month, in one line that leads to exactly those', async () => {
+    const marked = async (days: number, more: Partial<Enquiry> = {}) => {
+      const { id } = await make({ doNotUse: true, ...more })
+      await payload.db.updateOne({ collection: 'enquiries', id, data: { markedOn: new Date(Date.now() - days * DAY).toISOString() } as never })
+      return id
+    }
+    await marked(29); await marked(40, { goesOn: day(5) })
+    expect(await firstScreen()).not.toMatch(/no day on which/)
+    const first = await marked(31)
+    expect(inWords(await firstScreen())).toContain('One request that is not used any more has no day on which it is deleted.')
+    const second = await marked(90)
+    const html = await firstScreen(), link = html.match(/<a href="([^"]*)">2 requests that are not used any more<\/a> have no day on which they are deleted\./)![1].replaceAll('&amp;', '&')
+    expect((await ask('GET', `/enquiries?depth=0&${link.split('?')[1]}`, 'editor')).json.docs!.map((d) => d.id).sort()).toEqual([first, second].sort())
+    expect(await firstScreen('contributor')).not.toMatch(/no day on which|request that/)
+  })
+  it('the record of changes says who set the tick, the day and that it was taken away, and names nobody', async () => {
+    const { id } = await make()
+    await edit(id, { doNotUse: true }); await edit(id, { goesOn: day(9) }); await edit(id, { notes: 'x' }); await edit(id, { doNotUse: false })
+    expect(await recorded(id)).toEqual(['system: created', 'editor@test.invalid: not to be used any more, no day set', `editor@test.invalid: not to be used any more, deleted on ${dayInWords(day(9))}`, 'editor@test.invalid: updated', 'editor@test.invalid: to be used again'])
+    const { docs } = await payload.find({ collection: 'audit-log', where: { area: { equals: 'enquiries' } }, pagination: false })
+    expect(JSON.stringify(docs)).not.toMatch(/Anit|90000/)
+  })
+})

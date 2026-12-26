@@ -2,6 +2,7 @@ import type { Payload, PayloadRequest, TaskConfig, Where } from 'payload'
 import { isEditorOrOwner } from '@/access'
 import { BOUTIQUES_IN_ORDER, readable } from '@/lib/contact'
 import { sendMail } from '@/lib/mailFoot'
+import { IN_USE } from '@/lib/marks'
 import type { Enquiry } from '@/payload-types'
 
 /** What went wrong, for the log: the kind of fault, never the visitor's words. A database error repeats the whole request in its message. */
@@ -32,10 +33,10 @@ async function requestAndAddress(payload: Payload, id: number | string) {
 async function write(payload: Payload, e: Enquiry, to: string) {
   const boutique = boutiqueOf(e)?.name ?? e.boutiqueChoice
   await sendMail(payload, {
-    to, subject: `${e.context || 'Consultation request'}: ${e.name}`,
+    to, subject: `${e.context || 'Consultation request'}: ${e.rightName || e.name}`,
     // The form asks for no address. Where a visitor left one all the same, an answer to this mail goes to them.
     ...(e.email ? { replyTo: { name: '', address: e.email } } : {}),
-    text: [`Name: ${e.name}`, `Phone: ${readable(e.phone)}${e.phoneTyped ? ` (typed: ${e.phoneTyped})` : ''}`, e.email ? `Email: ${e.email}` : null, boutique ? `Boutique: ${boutique}` : null,
+    text: [`Name: ${e.rightName ? `${e.rightName} (sent as: ${e.name})` : e.name}`, `Phone: ${e.rightPhone ? `${readable(e.rightPhone)} (sent as: ${readable(e.phone)})` : readable(e.phone)}${e.phoneTyped ? ` (typed: ${e.phoneTyped})` : ''}`, e.email ? `Email: ${e.email}` : null, boutique ? `Boutique: ${boutique}` : null,
       e.page ? `Sent from: ${e.page}` : null, e.doubt ? `Note: ${e.doubt}` : null, '', e.message ?? '', '', `Open in the admin: ${inAdmin()}/${e.id}`].filter((l) => l !== null).join('\n'),
   })
 }
@@ -50,7 +51,7 @@ export const mailEnquiry: TaskConfig<'mail-enquiry'> = {
   inputSchema: [{ name: 'enquiry', type: 'number', required: true }],
   handler: async ({ input, job, req: { payload } }) => {
     const { e, to } = (await requestAndAddress(payload, input.enquiry)) ?? {}
-    if (!e || e.mail === 'sent') return { output: {} }
+    if (!e || e.mail === 'sent' || e.doNotUse) return { output: {} }
     const note = (mail: Enquiry['mail']) => payload.update({ collection: 'enquiries', id: e.id, data: { mail, mailedTo: mail === 'sent' ? to : null }, context: { ownNote: true } })
     if (!to || !process.env.SMTP_HOST) { await note('off'); return { output: {} } }
     try {
@@ -75,6 +76,7 @@ export async function mailNow(req: PayloadRequest): Promise<Response> {
   if (!isEditorOrOwner({ req })) return says('An editor or the owner does this.', 403)
   const { e, to } = (await requestAndAddress(payload, String(req.routeParams?.id))) ?? {}
   if (!e) return says('This request is not there any more.', 404)
+  if (e.doNotUse) return says('This request is not used any more, so no mail goes out about it. If the tick is a mistake, take it away and save first.', 409)
   if (e.mail === 'sent') return says(`This mail has gone out already, to ${e.mailedTo}.`, 409)
   if (!process.env.SMTP_HOST) return says('No mail server is set, so the site cannot send mails yet. Whoever looks after the site sets one.', 400)
   if (!to) return says('There is no address to send it to. Enter one in the boutique under “Send enquiries for this boutique to”, or in Site settings under “Email”.', 400)
@@ -109,7 +111,7 @@ export const mailHeldBack: TaskConfig<'mail-held-back'> = {
     // Requests that came in at the same moment may each have asked for this mail. The first one sends it.
     if ((await toCome(payload)).some((o) => o.id < job.id || (o.id !== job.id && isLater(o.waitUntil)))) return { output: {} }
     const now = new Date().toISOString()
-    const count = async (where: Where) => (await payload.count({ collection: 'enquiries', where: { and: [{ mail: { equals: 'many' } }, where] } })).totalDocs
+    const count = async (where: Where) => (await payload.count({ collection: 'enquiries', where: { and: [{ mail: { equals: 'many' } }, IN_USE, where] } })).totalDocs
     const waiting = await count({ status: { equals: 'new' } })
     if (!waiting || (input.since && !(await count({ createdAt: { greater_than: input.since } })))) return { output: {} }
     const shops = (await payload.find({ collection: 'boutiques', where: { _status: { equals: 'published' } }, sort: BOUTIQUES_IN_ORDER, limit: 10, depth: 0 })).docs

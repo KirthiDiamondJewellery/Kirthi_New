@@ -13,6 +13,7 @@ import { mailNow } from '@/jobs/mailEnquiry'
 import { addressesNow } from '@/lib/addresses'
 import { takeBackConsent } from '@/lib/consent'
 import { numberProblem, phoneProblem } from '@/lib/contact'
+import { MARKS, RIGHT, tidyMarks, withItsMails } from '@/lib/marks'
 import { plansCarriedOut } from '@/lib/plans'
 import { comesDown, knownState, restoredAsDraft } from '@/lib/draftSave'
 import { doubledDay, isTime, WEEK, type Opening } from '@/lib/hours'
@@ -346,25 +347,29 @@ export const Redirects: CollectionConfig = {
 export const Enquiries: CollectionConfig = {
   slug: 'enquiries',
   labels: { singular: 'Enquiry', plural: 'Enquiries' },
-  admin: { useAsTitle: 'name', group: 'Enquiries', defaultColumns: ['name', 'phone', 'boutique', 'status', 'mail', 'doubt', 'createdAt'], description: 'Consultation requests and piece enquiries sent from the site.', hidden: ({ user }) => (user as { role?: string } | null)?.role === 'contributor' },
+  admin: { useAsTitle: 'name', listSearchableFields: ['name', 'rightName'], group: 'Enquiries', defaultColumns: ['name', 'phone', 'boutique', 'status', 'mail', 'doubt', 'createdAt'], description: 'Consultation requests and piece enquiries sent from the site.', hidden: ({ user }) => (user as { role?: string } | null)?.role === 'contributor' },
   // Customers' names and numbers are for those who answer them. What the customer sent is a record: staff write beside it, not over it.
   access: { read: isEditorOrOwner, create: nobody, update: isEditorOrOwner, delete: isOwner },
   endpoints: [{ path: '/:id/mail', method: 'post', handler: mailNow }],
+  hooks: { beforeChange: [tidyMarks], afterDelete: [withItsMails] },
   fields: [
     { name: 'answer', type: 'ui', admin: { disableListColumn: true, components: { Field: '@/components/admin/Answer#Answer' } } },
-    row(sent({ name: 'name', type: 'text', required: true }), sent({ name: 'phone', type: 'text', required: true }), sent({ name: 'email', type: 'email' })),
+    row(sent({ name: 'name', type: 'text', required: true, admin: { components: { Cell: '@/components/admin/RequestCells#Name' } } }), sent({ name: 'phone', type: 'text', required: true, admin: { components: { Cell: '@/components/admin/RequestCells#Phone' } } }), sent({ name: 'email', type: 'email' })),
     sent({ name: 'phoneTyped', label: 'Phone number as it was typed', type: 'text', admin: { condition: (d) => Boolean(d?.phoneTyped), description: 'The number above was made from this, so that it can be dialled from anywhere. If nobody answers there, look here.' } }),
+    row(...RIGHT),
     { name: 'doubt', label: 'May not be from a person', type: 'text', index: true, access: { update: () => false }, admin: { readOnly: true, condition: (d) => Boolean(d?.doubt), components: { Cell: '@/components/admin/Remark#Remark' }, description: 'The site found something unusual in how this was sent. Nothing is thrown away because of it: please look yourself.' } },
     row({ name: 'boutique', type: 'relationship', relationTo: 'boutiques' }, sent({ name: 'boutiqueChoice', label: 'Boutique asked for', type: 'text' })),
     sent({ name: 'message', type: 'textarea' }),
     row(sent({ name: 'context', label: 'What it is about', type: 'text' }), sent({ name: 'piece', type: 'relationship', relationTo: 'pieces' }), sent({ name: 'page', label: 'Sent from', type: 'text' })),
-    { name: 'status', type: 'select', defaultValue: 'new', admin: { position: 'sidebar' }, options: [{ label: 'New', value: 'new' }, { label: 'In hand', value: 'in-hand' }, { label: 'Done', value: 'done' }] },
+    { name: 'status', type: 'select', defaultValue: 'new', admin: { position: 'sidebar', components: { Cell: '@/components/admin/RequestCells#Status' } }, options: [{ label: 'New', value: 'new' }, { label: 'In hand', value: 'in-hand' }, { label: 'Done', value: 'done' }] },
     { name: 'assignedTo', type: 'relationship', relationTo: 'users', admin: { position: 'sidebar' } },
     sent({ name: 'mail', label: 'Mail to the boutique', type: 'select', index: true, admin: { position: 'sidebar' }, options: [
       { label: 'On its way', value: 'waiting' }, { label: 'Sent', value: 'sent' }, { label: 'Could not be sent yet', value: 'failed' }, { label: 'Not sent: very many came at once', value: 'many' },
       { label: 'Not sent: it may not be from a person', value: 'doubtful' }, { label: 'Not sent: no mail server or address is set', value: 'off' }, { label: 'Not sent: the mail server did not take it for two days', value: 'given-up' },
+      { label: 'Not sent: this is not used any more', value: 'marked' },
     ] }),
     sent({ name: 'mailedTo', label: 'Sent to', type: 'text', admin: { position: 'sidebar', condition: (d) => Boolean(d?.mailedTo) } }),
+    ...MARKS,
     { name: 'notes', label: 'Notes for staff', type: 'textarea' },
     { name: 'sender', type: 'text', index: true, admin: UNSEEN },
   ],

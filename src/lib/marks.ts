@@ -1,0 +1,62 @@
+import type { CollectionAfterDeleteHook, CollectionBeforeChangeHook, DateFieldValidation, Field, Payload, Where } from 'payload'
+import { date } from 'payload/shared'
+import type { Enquiry } from '@/payload-types'
+import { fullNumber, numberProblem } from './contact'
+import { dayBegins, dayInWords } from './india'
+
+/**
+ * What staff may write beside a request: the right name and number where the visitor's were wrong, and that it is not used
+ * any more, because the person has asked for that. What was sent stays as it was. Such a request asks nobody for a reply,
+ * and when its day comes the night deletes it.
+ */
+export const IN_USE: Where = { doNotUse: { not_equals: true } }
+const MONTH = 30 * 86_400_000
+/** Not used for a month, and nobody has said when it goes. The first screen asks, so that it is not forgotten. Written the way the lists of the admin take a filter. */
+export const undated = (now = Date.now()): Where => ({ or: [{ and: [{ doNotUse: { equals: true } }, { goesOn: { exists: false } }, { markedOn: { less_than: new Date(now - MONTH).toISOString() } }] }] })
+
+/** A day that has passed is refused when it is entered. One that was entered in time stands in the way of nothing when it has come: the open form does not know which it is, so this is asked only of what is sent. */
+const notPast: DateFieldValidation = (v, options) =>
+  v && options.event === 'submit' && String(v) !== String(options.previousValue ?? '') && new Date(v) < new Date(dayBegins(new Date())) ? 'This day has passed. Choose a later one.' : date(v, options)
+
+export const RIGHT: Field[] = [
+  { name: 'rightName', label: 'Right name', type: 'text', maxLength: 120, admin: { width: '50%', disableBulkEdit: true, description: 'Only where the name above is wrong. What was sent stays as it was.' } },
+  { name: 'rightPhone', label: 'Right number', type: 'text', validate: numberProblem, admin: { width: '50%', disableBulkEdit: true, description: 'Only where the number above is wrong. The buttons at the top then use this one.' } },
+]
+export const MARKS: Field[] = [
+  { name: 'doNotUse', label: 'Do not use this any more', type: 'checkbox', index: true, admin: { position: 'sidebar', description: 'For somebody who has asked for that. Nobody is asked to reply any more, and no mail goes out about it.' } },
+  { name: 'goesOn', label: 'Deleted on', type: 'date', validate: notPast, admin: { position: 'sidebar', condition: (d) => Boolean(d?.doNotUse), description: 'In the early hours of this day the site deletes the request for good. Empty means that it stays, and that the first screen asks about it after a month.' } },
+  // Written below, whatever is sent. The sentence at the top of the page says it, and the list can show it and be narrowed by it.
+  { name: 'markedOn', label: 'Not used since', type: 'date', admin: { position: 'sidebar', disableBulkEdit: true, components: { Field: '@/components/admin/Nothing#Nothing' } } },
+]
+
+/** Tidies what was typed, and keeps what belongs to the tick together with it. A mail that has not gone out by then does not go out. */
+export const tidyMarks: CollectionBeforeChangeHook<Enquiry> = ({ data, originalDoc }) => {
+  const number = fullNumber(data.rightPhone), marked = data.doNotUse === true
+  return {
+    ...data, rightName: data.rightName?.replace(/\s+/g, ' ').trim() || null, rightPhone: number ? `+${number}` : data.rightPhone || null,
+    goesOn: marked ? data.goesOn : null, markedOn: marked ? ((originalDoc?.doNotUse && originalDoc.markedOn) || new Date().toISOString()) : null,
+    mail: marked && ['waiting', 'failed'].includes(data.mail ?? '') ? 'marked' : data.mail,
+  }
+}
+
+/** What became of the tick, for the record of changes, or nothing. It brings about a deletion, so “updated” would say too little. */
+export function markInWords(now: Partial<Enquiry>, before?: Partial<Enquiry> | null): string | null {
+  if (Boolean(now.doNotUse) === Boolean(before?.doNotUse) && (now.goesOn ?? null) === (before?.goesOn ?? null)) return null
+  return now.doNotUse ? `not to be used any more, ${now.goesOn ? `deleted on ${dayInWords(now.goesOn)}` : 'no day set'}` : 'to be used again'
+}
+
+/** A mail about a request that is gone waits for nobody. One that is being sent at this moment ends by itself. */
+export const withItsMails: CollectionAfterDeleteHook = async ({ id, req }) => {
+  await req.payload.delete({ collection: 'payload-jobs', where: { and: [{ 'input.enquiry': { equals: id } }, { processing: { not_equals: true } }] }, req, overrideAccess: true })
+}
+
+/** Every night: the requests whose day has come, and those of a night that was missed. Each goes on its own, so that one that cannot go holds up none of the others. */
+export async function deleteMarked(payload: Payload, now = new Date()) {
+  const due = await payload.find({ collection: 'enquiries', where: { and: [{ doNotUse: { equals: true } }, { goesOn: { less_than: dayBegins(now, 1) } }] }, pagination: false, depth: 0, overrideAccess: true })
+  for (const { id } of due.docs)
+    try {
+      await payload.delete({ collection: 'enquiries', id, overrideAccess: true })
+    } catch (e) {
+      payload.logger.warn({ enquiry: id, status: (e as { status?: number }).status ?? (e as Error).name }, 'A request whose day has come could not be deleted. It is tried again every night.')
+    }
+}
