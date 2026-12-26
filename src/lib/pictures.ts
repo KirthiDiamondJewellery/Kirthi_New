@@ -21,7 +21,8 @@ async function emptyOwn() {
 /**
  * Whoever makes the smaller sizes of a photograph keeps them, the host for up to a month, and hands them to anybody with
  * the address, also when the page no longer shows it. This takes those copies away, once the change is stored: a moment
- * earlier a visitor could still have the photograph fetched anew.
+ * earlier a visitor could still have the photograph fetched anew. A copy that was just being made arrives after that, so
+ * they are taken away once more a little later.
  */
 export async function forgetCopies(payload: Payload, pictures: Picture[]) {
   const gone = pictures.filter((p) => p.url && !p.mimeType?.startsWith('video/')), purge = host()
@@ -39,7 +40,7 @@ export async function forgetCopies(payload: Payload, pictures: Picture[]) {
   }
   const { after } = await import('next/server')
   // Outside a request, in a script or a test, there is no "after": the work is done at once.
-  try { after(work) } catch { await work() }
+  try { after(async () => { await work(); await new Promise((done) => setTimeout(done, 5000)); await work() }) } catch { await work() }
 }
 
 export const forgetHidden: CollectionAfterChangeHook = async ({ doc, previousDoc, operation, req }) => {
