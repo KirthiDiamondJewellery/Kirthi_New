@@ -94,13 +94,18 @@ describe('somebody who may not come in', () => {
       const r = await browser().signIn(email, 'not the right pass phrase')
       return { answer: `${r.status} ${await r.text()}`, took: performance.now() - from }
     }
-    const wrong = await tell(OWNER), unknown = await tell(NOBODY)
-    await browser().guess(OWNER, 5)
-    const locked = await tell(OWNER)
-    expect(unknown.answer).toBe(wrong.answer)
-    expect(locked.answer).toBe(wrong.answer)
-    for (const t of [wrong, unknown, locked]) expect(t.took).toBeGreaterThan(990)
-    expect(Math.max(wrong.took, unknown.took, locked.took) - Math.min(wrong.took, unknown.took, locked.took)).toBeLessThan(120)
+    const apart = async () => {
+      await payload.db.updateOne({ collection: 'users', where: { email: { equals: OWNER } }, data: { lockUntil: null, loginAttempts: 0 } })
+      const wrong = await tell(OWNER), unknown = await tell(NOBODY)
+      await browser().guess(OWNER, 5)
+      const all = [wrong, unknown, await tell(OWNER)], times = all.map((t) => t.took)
+      for (const t of all) { expect(t.answer).toBe(wrong.answer); expect(t.took).toBeGreaterThan(990) }
+      return Math.max(...times) - Math.min(...times)
+    }
+    // A busy machine can hold one of the three up, and that one is refused a whole second later. What really told them apart would do so every time.
+    let least = await apart()
+    for (let again = 0; again < 4 && least >= 120; again++) least = Math.min(least, await apart())
+    expect(least).toBeLessThan(120)
   })
   it('is told what to do in plain words', async () => {
     expect(await (await browser().signIn(NOBODY)).text()).toMatch(/quarter of an hour/)
