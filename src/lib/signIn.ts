@@ -1,6 +1,6 @@
 import { pbkdf2 } from 'node:crypto'
 import { promisify } from 'node:util'
-import { type AuthStrategy, type CollectionAfterErrorHook, type CollectionAfterLoginHook, type CollectionAfterOperationHook, type CollectionBeforeOperationHook, commitTransaction, initTransaction, JWTAuthentication, LockedAuth, type Payload } from 'payload'
+import { type AuthStrategy, type CollectionAfterErrorHook, type CollectionAfterLoginHook, type CollectionAfterOperationHook, type CollectionBeforeOperationHook, commitTransaction, initTransaction, JWTAuthentication, LockedAuth, type Payload, type PayloadRequest } from 'payload'
 import { generateCookie, parseCookies } from 'payload/shared'
 import { write } from '@/hooks/audit'
 import { signTime, verifyTime } from './enquiry'
@@ -29,7 +29,7 @@ export const signedIn: AuthStrategy = {
 }
 
 type Account = { id: number; email: string; name?: string | null; lockUntil?: string | null; strangersLockedUntil?: string | null }
-const account = (payload: Payload, email?: string) => (email ? payload.db.findOne<Account>({ collection: 'users', where: { email: { equals: email.trim().toLowerCase() } } }) : null)
+const account = (payload: Payload, email?: string, req?: PayloadRequest) => (email ? payload.db.findOne<Account>({ collection: 'users', where: { email: { equals: email.trim().toLowerCase() } }, req }) : null)
 const closed = (until?: string | null) => Boolean(until) && new Date(until!) > new Date()
 const mark = (id: number) => `payload-device-${id}`
 const markKey = (payload: Payload, id: number) => `${payload.secret}:device:${id}`
@@ -80,7 +80,7 @@ export const beforeUnlock: CollectionBeforeOperationHook = async ({ args, operat
 /** A lock that somebody lifts is lifted for everybody, and it stands in the record of changes. */
 export const noteUnlock: CollectionAfterOperationHook = async ({ args, operation, req, result }) => {
   if (operation !== 'unlock') return result
-  const user = await account(req.payload, (args as { data: { email?: string } }).data.email)
+  const user = await account(req.payload, (args as { data: { email?: string } }).data.email, req)
   if (user) {
     await req.payload.db.updateOne({ collection: 'users', id: user.id, data: { strangersLockedUntil: null }, req, returning: false })
     await write(req, { action: 'lock lifted', area: 'users', document: String(user.id), title: user.name || user.email })

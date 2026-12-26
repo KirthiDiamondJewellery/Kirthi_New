@@ -56,6 +56,15 @@ describe('the lock on an account', () => {
     expect([line.userEmail, line.area, line.title]).toEqual([OWNER, 'users', COLLEAGUE])
   })
 
+  it('is lifted over one connection, when the site has no more or others are using them', async () => {
+    const owner = browser(), { pool } = payload.db
+    await owner.signIn(OWNER)
+    await browser().guess(COLLEAGUE, 5)
+    const taken = await Promise.all(Array.from({ length: pool.options.max - 1 }, () => pool.connect()))
+    try { expect((await owner.ask('/api/users/unlock', { email: COLLEAGUE })).status).toBe(200) } finally { taken.forEach((c) => c.release()) }
+    expect((await user(COLLEAGUE)).lockUntil).toBeNull()
+  })
+
   it('stays when that cannot be written down, as the owner is told then', async () => {
     const owner = browser(), create = payload.create.bind(payload)
     await owner.signIn(OWNER)
