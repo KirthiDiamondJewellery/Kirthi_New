@@ -34,4 +34,11 @@ describe('a story told while scrolling', () => {
     expect([...html.matchAll(/<span class="n">(\d)<\/span><div><h3>([^<]+)<\/h3>/g)].map((m) => `${m[1]} ${m[2]}`)).toEqual(['1 Step 1', '2 Step 2', '3 Step 3'])
     expect(html.match(/class="shot"/g)).toHaveLength(2)
   })
+  it('leaves the numbers out where the steps have no order', () => {
+    const steps = [photo(1600, 1600), photo(1600, 1600, 2)].map((media, i) => ({ title: `Part ${i + 1}`, text: 'What it is.', media }))
+    const html = renderToStaticMarkup(<Telling room="column" steps={steps} numbered={false} />)
+    expect(held(html)).toBe(true)
+    expect(html).toContain('<ul class="steps"')
+    expect(html).not.toContain('class="n"')
+  })
 })

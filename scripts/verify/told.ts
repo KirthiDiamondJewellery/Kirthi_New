@@ -17,7 +17,7 @@ export async function toldWhileScrolling(page: Page, url: string, fail: Say) {
   const open = async (width: number, height: number) => { await page.setViewportSize({ width, height }); await page.goto(url, { waitUntil: 'load' }); await page.waitForTimeout(350) }
   /** The steps that do not follow each other in peace: one runs into the next, or its picture and its words lie on each other. */
   const mixed = (which: string) => page.evaluate((which) => [...document.querySelectorAll(which)].flatMap((list) => [...list.children].flatMap((li, i) => {
-    const at = li.getBoundingClientRect(), last = li.previousElementSibling?.getBoundingClientRect(), shot = li.querySelector('.shot .media')?.getBoundingClientRect(), words = li.querySelector('.told > div')!.getBoundingClientRect()
+    const at = li.getBoundingClientRect(), last = li.previousElementSibling?.getBoundingClientRect(), shot = li.querySelector('.shot .media')?.getBoundingClientRect(), words = li.querySelector('.said > div')!.getBoundingClientRect()
     return (last && last.bottom > at.top + 1) || (shot && (innerWidth < 900 ? shot.bottom > words.top + 1 : shot.right > words.left + 1)) ? [`step ${i + 1} of “${list.closest('section')?.querySelector('h2')?.textContent ?? ''}”`] : []
   })), which)
 
@@ -36,7 +36,7 @@ export async function toldWhileScrolling(page: Page, url: string, fail: Say) {
         const out = new Set<string>(), steps = [...list.children], shown = steps.filter((li) => li.querySelector('.media')), stage = list.querySelector('.stage')!, picture = stage.querySelector('.media')!
         const top = parseFloat(getComputedStyle(stage).top), high = stage.getBoundingClientRect().height, shape = parseFloat(getComputedStyle(list).getPropertyValue('--ratio'))
         const from = Math.ceil(list.getBoundingClientRect().top + scrollY - top), to = Math.floor(list.querySelector('.shot')!.getBoundingClientRect().bottom + scrollY - top - high)
-        if (to - from < 200) return ['its picture does not keep its place']
+        if (!(to - from >= 200)) return ['its picture does not keep its place']
         for (let y = from; y <= to; y += 31) {
           scrollTo(0, y); await new Promise((r) => requestAnimationFrame(r))
           const box = picture.getBoundingClientRect()
@@ -51,7 +51,7 @@ export async function toldWhileScrolling(page: Page, url: string, fail: Say) {
         if (steps.some((li, i) => i && getComputedStyle(li, '::before').content === 'none')) out.add('no line stands between two steps')
         for (const li of shown) {
           li.scrollIntoView(); await new Promise((r) => requestAnimationFrame(r))
-          const box = picture.getBoundingClientRect(), words = li.querySelector('.told > div')!.getBoundingClientRect()
+          const box = picture.getBoundingClientRect(), words = li.querySelector('.said > div')!.getBoundingClientRect()
           if (Math.abs(li.getBoundingClientRect().top - box.top) > 2) out.add(`one is not taken to the place where the picture of step ${steps.indexOf(li) + 1} is whole`)
           if (innerWidth < 900 ? words.top < box.bottom + 10 || words.top > box.bottom + 60 : words.height < box.height && Math.abs(words.top + words.bottom - box.top - box.bottom) > 60) out.add(`the words of step ${steps.indexOf(li) + 1} do not stand by its picture when that is whole`)
         }
@@ -61,8 +61,11 @@ export async function toldWhileScrolling(page: Page, url: string, fail: Say) {
       })
       if (wrong.length) { say(`${name}: ${wrong.slice(0, 4).join('; ')}`); continue }
       const second = () => story.evaluate((l) => { const to = l.querySelectorAll('[data-zoom]')[1], b = to.getBoundingClientRect(); return [b.top + 5, b.bottom - 5].every((y) => to.contains(document.elementFromPoint(b.left + b.width / 2, y))) })
-      await story.locator('[data-zoom]').first().focus(); await page.keyboard.press('Tab')
-      if (!(await story.evaluate((l) => document.activeElement === l.querySelectorAll('[data-zoom]')[1])) || !(await second())) say(`the second picture of ${name}, reached with the Tab key, is not to be seen whole`)
+      const lines = () => story.evaluate((l) => [...l.children].map((li) => Math.round(li.getBoundingClientRect().top)).join(', '))
+      // Safari brings what has the focus into sight a moment after the page has been told of it.
+      await story.locator('[data-zoom]').first().focus(); await page.waitForTimeout(200); await page.keyboard.press('Tab'); await page.waitForTimeout(200)
+      if (!(await story.evaluate((l) => document.activeElement === l.querySelectorAll('[data-zoom]')[1]))) say(`the Tab key does not lead from the first picture of ${name} to the second`)
+      else if (!(await second())) say(`the second picture of ${name}, reached with the Tab key, is not to be seen whole: the steps begin at ${await lines()}`)
       if (n) continue
       await story.evaluate((l) => l.firstElementChild!.scrollIntoView()); await story.locator('[data-zoom]').first().click()
       if (!(await until(() => page.locator('#viewer').evaluate((v) => (v as HTMLDialogElement).open), 3000, 100))) { say(`the first picture of ${name} does not open in the large view`); continue }
@@ -72,7 +75,7 @@ export async function toldWhileScrolling(page: Page, url: string, fail: Say) {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     const still = await mixed('.steps')
     if (still.length) say(`with less motion these are not simply beneath each other: ${still.join(', ')}`)
-    await page.emulateMedia({ reducedMotion: null })
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
   }
   await open(844, 390)
   const low = await mixed('.steps')
@@ -88,7 +91,7 @@ export async function toldChecks(base: string, admin: { email: string; password:
       const steps = (...media: (number | null)[]) => media.map((media, i) => ({ title: `Step ${i + 1}`, text: 'What is done at this step, in two or three sentences. They are long enough to take a few lines on a phone, as those of the house do.', media }))
       const page = await post('/api/pages', { title: 'Told while scrolling', slug: 'verify-told', _status: 'published', layout: [
         { blockType: 'richText', body: rich('Words that stand before it. '.repeat(30)) }, { blockType: 'scrollSequence', heading: 'One ring in five stages', steps: steps(first, second, null, third, first) },
-        { blockType: 'scrollSequence', heading: 'Across the page', steps: steps(lying, wide, null), width: 'wide', tone: 'deep', alignment: 'center' }, { blockType: 'scrollSequence', heading: 'Two shapes', steps: steps(first, lying, null) },
+        { blockType: 'scrollSequence', heading: 'Across the page', text: 'A line beneath the heading, and steps without numbers.', numbered: false, steps: steps(lying, wide, null), width: 'wide', tone: 'deep', alignment: 'center' }, { blockType: 'scrollSequence', heading: 'Two shapes', steps: steps(first, lying, null) },
         { blockType: 'scrollSequence', heading: 'Without a picture', steps: steps(null, null) }, { blockType: 'richText', body: rich('Words that stand after it. '.repeat(60)) }] })
       if (!page.doc) return fail('Could not create the page: ' + JSON.stringify(page).slice(0, 300))
       made.push(['pages', page.doc.id])

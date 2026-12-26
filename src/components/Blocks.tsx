@@ -124,16 +124,16 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
     case 'pullQuote': return b.quote ? <Section b={b}><blockquote><p className="quote">{b.quote}</p>{b.attribution ? <p className="mono">{b.attribution}</p> : null}</blockquote></Section> : null
     case 'scrollSequence':
     case 'processSteps': {
-      const steps = (b.steps ?? []) as any[], columns = Math.min(steps.length, roomOf(b) === 'column' ? 3 : 4)
+      const steps = (b.steps ?? []) as any[], columns = Math.min(steps.length, roomOf(b) === 'column' ? 3 : 4), numbered = b.numbered !== false, List = numbered ? 'ol' : 'ul', words = b.text ? <p className="sub">{b.text}</p> : null
       if (!steps.length) return null
       // Without a single picture there is nothing to hold, and the steps are a list like any other.
-      if (b.blockType === 'scrollSequence' && steps.some((s) => asMedia(s.media)?.url)) return <Section b={b} label={b.heading}><Telling steps={steps} room={listRoom(b)} priority={priority} /></Section>
+      if (b.blockType === 'scrollSequence' && steps.some((s) => asMedia(s.media)?.url)) return <Section b={b} label={b.heading}>{words}<Telling steps={steps} room={listRoom(b)} priority={priority} numbered={numbered} /></Section>
       return (
         <Section b={b} label={b.heading}>
-          {b.text ? <p className="sub">{b.text}</p> : null}
-          <ol className="rows" style={{ marginTop: 12 }}>
-            {steps.map((s, i) => <li key={s.id ?? i}><span className="n">{i + 1}</span><div><h3>{s.title}</h3>{s.text ? <p>{s.text}</p> : null}{asMedia(s.media) ? <div style={{ marginTop: 12 }}><Media media={s.media} zoom sizes={beside(listRoom(b), columns, 80)} priority={priority && s === steps.find((x) => asMedia(x.media))} /></div> : null}</div></li>)}
-          </ol>
+          {words}
+          <List className="rows" style={{ marginTop: 12 }}>
+            {steps.map((s, i) => <li key={s.id ?? i}>{numbered ? <span className="n">{i + 1}</span> : null}<div><h3>{s.title}</h3>{s.text ? <p>{s.text}</p> : null}{asMedia(s.media) ? <div style={{ marginTop: 12 }}><Media media={s.media} zoom sizes={beside(listRoom(b), columns, 80)} priority={priority && s === steps.find((x) => asMedia(x.media))} /></div> : null}</div></li>)}
+          </List>
         </Section>
       )
     }

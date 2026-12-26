@@ -255,7 +255,7 @@ export interface Piece {
   colouredStoneValue?: number | null;
   labour?: number | null;
   /**
-   * Once online buying is open, every piece can be bought unless you choose otherwise here.
+   * Not used yet. Once online buying is open, every piece can be bought unless you choose otherwise here.
    */
   sellingMode?: ('buy' | 'enquire') | null;
   /**
@@ -472,6 +472,14 @@ export interface Piece {
           }
         | {
             heading?: string | null;
+            text?: string | null;
+            /**
+             * Take the tick away when the steps have no order, such as the parts of one piece.
+             */
+            numbered?: boolean | null;
+            /**
+             * For photographs that belong together: the same thing taken again and again from the same place, best with one tripod. When all of them have the same shape, the picture keeps its place while a visitor scrolls, and each step uncovers the next one. A step without a photograph keeps the one before it. With different shapes, or with a film, every step has its picture beside its words.
+             */
             steps?:
               | {
                   title: string;
@@ -1234,6 +1242,14 @@ export interface Collection {
           }
         | {
             heading?: string | null;
+            text?: string | null;
+            /**
+             * Take the tick away when the steps have no order, such as the parts of one piece.
+             */
+            numbered?: boolean | null;
+            /**
+             * For photographs that belong together: the same thing taken again and again from the same place, best with one tripod. When all of them have the same shape, the picture keeps its place while a visitor scrolls, and each step uncovers the next one. A step without a photograph keeps the one before it. With different shapes, or with a film, every step has its picture beside its words.
+             */
             steps?:
               | {
                   title: string;
@@ -2098,6 +2114,14 @@ export interface Journal {
           }
         | {
             heading?: string | null;
+            text?: string | null;
+            /**
+             * Take the tick away when the steps have no order, such as the parts of one piece.
+             */
+            numbered?: boolean | null;
+            /**
+             * For photographs that belong together: the same thing taken again and again from the same place, best with one tripod. When all of them have the same shape, the picture keeps its place while a visitor scrolls, and each step uncovers the next one. A step without a photograph keeps the one before it. With different shapes, or with a film, every step has its picture beside its words.
+             */
             steps?:
               | {
                   title: string;
@@ -2886,6 +2910,14 @@ export interface BridalStory {
           }
         | {
             heading?: string | null;
+            text?: string | null;
+            /**
+             * Take the tick away when the steps have no order, such as the parts of one piece.
+             */
+            numbered?: boolean | null;
+            /**
+             * For photographs that belong together: the same thing taken again and again from the same place, best with one tripod. When all of them have the same shape, the picture keeps its place while a visitor scrolls, and each step uncovers the next one. A step without a photograph keeps the one before it. With different shapes, or with a film, every step has its picture beside its words.
+             */
             steps?:
               | {
                   title: string;
@@ -3775,6 +3807,14 @@ export interface CaseStudy {
           }
         | {
             heading?: string | null;
+            text?: string | null;
+            /**
+             * Take the tick away when the steps have no order, such as the parts of one piece.
+             */
+            numbered?: boolean | null;
+            /**
+             * For photographs that belong together: the same thing taken again and again from the same place, best with one tripod. When all of them have the same shape, the picture keeps its place while a visitor scrolls, and each step uncovers the next one. A step without a photograph keeps the one before it. With different shapes, or with a film, every step has its picture beside its words.
+             */
             steps?:
               | {
                   title: string;
@@ -4743,6 +4783,14 @@ export interface Boutique {
           }
         | {
             heading?: string | null;
+            text?: string | null;
+            /**
+             * Take the tick away when the steps have no order, such as the parts of one piece.
+             */
+            numbered?: boolean | null;
+            /**
+             * For photographs that belong together: the same thing taken again and again from the same place, best with one tripod. When all of them have the same shape, the picture keeps its place while a visitor scrolls, and each step uncovers the next one. A step without a photograph keeps the one before it. With different shapes, or with a film, every step has its picture beside its words.
+             */
             steps?:
               | {
                   title: string;
@@ -5492,6 +5540,14 @@ export interface Page {
           }
         | {
             heading?: string | null;
+            text?: string | null;
+            /**
+             * Take the tick away when the steps have no order, such as the parts of one piece.
+             */
+            numbered?: boolean | null;
+            /**
+             * For photographs that belong together: the same thing taken again and again from the same place, best with one tripod. When all of them have the same shape, the picture keeps its place while a visitor scrolls, and each step uncovers the next one. A step without a photograph keeps the one before it. With different shapes, or with a film, every step has its picture beside its words.
+             */
             steps?:
               | {
                   title: string;
@@ -6636,6 +6692,8 @@ export interface PiecesSelect<T extends boolean = true> {
           | T
           | {
               heading?: T;
+              text?: T;
+              numbered?: T;
               steps?:
                 | T
                 | {
@@ -7181,6 +7239,8 @@ export interface CollectionsSelect<T extends boolean = true> {
           | T
           | {
               heading?: T;
+              text?: T;
+              numbered?: T;
               steps?:
                 | T
                 | {
@@ -7725,6 +7785,8 @@ export interface JournalSelect<T extends boolean = true> {
           | T
           | {
               heading?: T;
+              text?: T;
+              numbered?: T;
               steps?:
                 | T
                 | {
@@ -8329,6 +8391,8 @@ export interface BridalStoriesSelect<T extends boolean = true> {
           | T
           | {
               heading?: T;
+              text?: T;
+              numbered?: T;
               steps?:
                 | T
                 | {
@@ -8951,6 +9015,8 @@ export interface CaseStudiesSelect<T extends boolean = true> {
           | T
           | {
               heading?: T;
+              text?: T;
+              numbered?: T;
               steps?:
                 | T
                 | {
@@ -9512,6 +9578,8 @@ export interface PagesSelect<T extends boolean = true> {
           | T
           | {
               heading?: T;
+              text?: T;
+              numbered?: T;
               steps?:
                 | T
                 | {
@@ -10133,6 +10201,8 @@ export interface BoutiquesSelect<T extends boolean = true> {
           | T
           | {
               heading?: T;
+              text?: T;
+              numbered?: T;
               steps?:
                 | T
                 | {
@@ -11074,6 +11144,14 @@ export interface Home {
           }
         | {
             heading?: string | null;
+            text?: string | null;
+            /**
+             * Take the tick away when the steps have no order, such as the parts of one piece.
+             */
+            numbered?: boolean | null;
+            /**
+             * For photographs that belong together: the same thing taken again and again from the same place, best with one tripod. When all of them have the same shape, the picture keeps its place while a visitor scrolls, and each step uncovers the next one. A step without a photograph keeps the one before it. With different shapes, or with a film, every step has its picture beside its words.
+             */
             steps?:
               | {
                   title: string;
@@ -12059,6 +12137,8 @@ export interface HomeSelect<T extends boolean = true> {
           | T
           | {
               heading?: T;
+              text?: T;
+              numbered?: T;
               steps?:
                 | T
                 | {
