@@ -358,6 +358,22 @@ describe('what is found', () => {
     expect(lists).toMatchObject([{ list: 'enquiries', name: 'Enquiries', href: '/admin/collections/enquiries', count: 60, closed: 0 }]); expect(lists[0].entries).toHaveLength(50)
     await sql(`DELETE FROM enquiries WHERE name = 'Manyperson Test'`)
   })
+  it('all but what somebody deletes while the site looks', async () => {
+    const gone = await make('enquiries', { name: 'Kunjulakshmi Gonename', phone: PHONE }), stays = await make('enquiries', { name: 'Kunjulakshmi Gonename', phone: PHONE })
+    const find = payload.find.bind(payload)
+    vi.spyOn(payload, 'find').mockImplementation((async (a: Parameters<typeof find>[0]) => { if (a.collection === 'enquiries') await payload.db.deleteMany({ collection: 'enquiries', where: { id: { equals: gone.id } } }); return find(a) }) as never)
+    expect(all(await look('Kunjulakshmi Gonename')).map((e) => e.id)).toEqual([stays.id])
+  })
+  it('somebody of the house who stands in seventy thousand lines of the record', async () => {
+    // One question to the database takes 65,535 values at most.
+    await sql(`INSERT INTO audit_log (at, user_email, action, title, created_at, updated_at) SELECT now(), 'keerthana@test.invalid', 'changed', 'Page ' || n, now(), now() FROM generate_series(1, 70000) AS n`)
+    try {
+      for (const [who, closed, shown] of [['owner', 0, 50], ['editor', 70000, 0]] as const) {
+        const { lists } = await look('keerthana@test.invalid', who)
+        expect(lists.map((l) => [l.list, l.count, l.closed, l.entries.length])).toEqual([['audit-log', 70000, closed, shown]])
+      }
+    } finally { await sql(`DELETE FROM audit_log WHERE user_email = 'keerthana@test.invalid'`) }
+  })
   it('an editor hears that there is more in what only the owner can open, and no word of it', async () => {
     const colleague = await make('users', { name: 'Bhanu Colleague', email: 'bhanu@test.invalid', password: 'a long enough pass phrase', role: 'contributor' })
     const mine = (await look('Bhanu Colleague', 'editor')).lists, owners = (await look('Bhanu Colleague', 'owner')).lists

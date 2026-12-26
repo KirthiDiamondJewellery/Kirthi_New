@@ -119,8 +119,10 @@ export async function lookFor(req: PayloadRequest, sought: Sought, most = { entr
     const read = async (ids: Id[], more: object = {}) => new Map(((await payload.find({ ...asked, where: { id: { in: ids } }, ...more })).docs as unknown as Doc[]).map((d) => [d.id, d]))
     const sure = (id: Id) => Number(f.sure(hits.get(id)!.now | hits.get(id)!.then))
     // Those that are surely this person come first, then the newest.
-    const ids = [...hits.keys()].sort((a, b) => sure(b) - sure(a) || Number(b) - Number(a)), may = await read(ids, { select: { createdAt: true } })
-    const here = ids.filter((id) => may.has(id)).slice(0, most.entries), stored = await read(here), newest = drafts ? await read(here, { draft: true }) : new Map<Id, Doc>()
+    const ids = [...hits.keys()].sort((a, b) => sure(b) - sure(a) || Number(b) - Number(a))
+    // The rule is asked before the entries: a colleague can stand in more lines of the record than one question to the database takes.
+    const rule = await config.access.read({ req }), some = typeof rule === 'object' ? await read(ids, { select: { createdAt: true } }) : null, may = rule === true ? ids : ids.filter((id) => some?.has(id))
+    const first = may.slice(0, most.entries), stored = await read(first), here = first.filter((id) => stored.has(id)), newest = drafts ? await read(here, { draft: true }) : new Map<Id, Doc>()
     const states = new Map(here.map((id): [Id, State[]] => {
       const doc = stored.get(id)!, trash = doc.deletedAt ? `In the trash since ${dayInWords(String(doc.deletedAt))}. ${STAFF}` : undefined, own = `${href}/${trash ? 'trash/' : ''}${id}`
       const published = !drafts || doc._status === 'published', draft = newest.get(id), waits = published ? 'It stands in a change that is not published yet.' : 'It is a draft.'
@@ -131,7 +133,7 @@ export async function lookFor(req: PayloadRequest, sought: Sought, most = { entr
       states.get(v.parent)!.push({ doc: v.version, old: true, href: `${states.get(v.parent)![0].href}/versions/${v.id}`, note: once(v.updatedAt) })
     const entries: Entry[] = []
     for (const id of here) entries.push(await told(list, config, id, states.get(id)!, hits.get(id)!, f, most.places, shown))
-    lists.push({ list, name: String(config.labels.plural), href, count: ids.length, closed: ids.length - may.size, entries })
+    lists.push({ list, name: String(config.labels.plural), href, count: ids.length, closed: ids.length - may.length, entries })
   }
   const { complaints } = await payload.findGlobal({ slug: 'site-settings', depth: 0, overrideAccess: true, req })
   return { lists, contact: [complaints?.name, complaints?.contact].filter(Boolean).join(', ') || null }
