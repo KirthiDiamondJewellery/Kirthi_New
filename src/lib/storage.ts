@@ -97,7 +97,6 @@ async function afterOthers({ id, overrideAccess, where }: { id?: number | string
 
 /** Says plainly when a file is too large, and notes where a file lies that the browser has sent to storage ahead of the form. */
 export const uploadRules = (library: Library): CollectionBeforeOperationHook => async ({ args, collection, operation, req }) => {
-  if (operation === 'update' || operation === 'delete') await afterOthers(args, collection.slug as Shelf, req)
   if (req.file && ['create', 'update', 'updateByID'].includes(operation)) {
     const sent = (req.file as { clientUploadContext?: { prefix?: string; _objectKey?: string } }).clientUploadContext
     const kind = kindOf(library, req.file.mimetype)
@@ -109,6 +108,8 @@ export const uploadRules = (library: Library): CollectionBeforeOperationHook => 
     if (req.file.size > LIMITS[kind] * MB) throw new APIError(`This ${kind} has ${Math.ceil(req.file.size / MB)} MB. The largest that can be uploaded has ${LIMITS[kind]} MB.`, 400, undefined, true)
     if (kind === 'photograph') req.file.name = await freeName(req, req.file.name)
   }
+  // Last, because whoever has waited too long is refused, and it must be known by then where the file lies. A new picture made from a photograph holds its name first and then that photograph, so everybody does.
+  if (operation === 'update' || operation === 'delete') await afterOthers(args, collection.slug as Shelf, req)
   return args
 }
 
