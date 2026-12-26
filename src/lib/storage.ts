@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { generateClientTokenFromReadWriteToken, getPayloadFromClientToken } from '@vercel/blob/client'
 import type { CollectionAfterErrorHook, CollectionAfterOperationHook, CollectionBeforeOperationHook, Config, Endpoint, PayloadRequest, Where } from 'payload'
 import { APIError, Forbidden, isolateObjectProperty } from 'payload'
-import { kindOf, type Library, LIMITS, MB, MEDIA_TYPES, PAPER_TYPES } from './fileKinds'
+import { kindOf, type Library, LIMITS, MB, MEDIA_TYPES, PAPER_TYPES, TAKES } from './fileKinds'
 import { remember, sentIn, type Shelf, takeOut } from './leftovers'
 import type { MediaLike } from './mediaRules'
 import { oneAtATime } from './oneAtATime'
@@ -106,7 +106,7 @@ export const uploadRules = (library: Library): CollectionBeforeOperationHook => 
     // Only a file under a new key of its own: one that takes the place of another is still in use.
     if (sent?._objectKey) req.context[FRESH] = { path: [sent.prefix, sent._objectKey, req.file.name].filter(Boolean).join('/'), name: req.file.name } satisfies Fresh
     // Not 413, though that is what it means: the form for several files counts such an answer as a file that was saved.
-    if (req.file.size > LIMITS[kind] * MB) throw new APIError(`This ${kind} has ${Math.ceil(req.file.size / MB)} MB. The largest that can be uploaded has ${LIMITS[kind]} MB.`, 400, undefined, true)
+    if (req.file.size > LIMITS[kind] * MB) throw new APIError(`The ${kind} “${req.file.name}” has ${Math.ceil(req.file.size / MB)} MB. The largest that can be uploaded has ${LIMITS[kind]} MB.`, 400, undefined, true)
     if (kind === 'photograph') req.file.name = await freeName(req, req.file.name)
   }
   return args
@@ -117,15 +117,16 @@ const freshIn = (req: PayloadRequest) => req.context[FRESH] as Fresh | undefined
 export const sayPlainly = (library: Library): CollectionAfterErrorHook => ({ error, req }) => {
   const wrong = (error as { data?: { errors?: { path?: string }[] } }).data?.errors?.map((e) => e.path) ?? []
   const says = (message: string, status = 400) => ({ response: { errors: [{ message }] }, status })
-  const kinds = library === 'papers' ? 'Papers can be PDF, JPEG or PNG files.' : 'Photographs can be JPEG, PNG, WebP, AVIF or TIFF files, and film MP4, MOV or WebM.'
+  // Of several files each refusal is a message of its own, and without a name nobody knows which it means.
+  const file = `“${req.file?.name}”`
   // A film or a paper is given its name before it travels, which can take minutes. The other of that name arrived first.
   if (wrong.includes('filename')) return says('Nothing was saved, because another file of this name was saved a moment ago. Please save again. This one then gets a name of its own.')
-  if (wrong.includes('file')) return says(`Nothing was saved, because this file is damaged, or of a kind that is not used here. ${kinds} If yours is one of these, open it in its own programme and save it anew.`)
+  if (wrong.includes('file')) return says(`${file} was not saved, because it is damaged, or of a kind that is not used here. ${TAKES[library]} If yours is one of these, open it in its own programme and save it anew.`)
   // It broke off on its way to whoever uploads it, or it has more pixels than can be opened here.
-  if (error.name === 'FileUploadError') return says('This picture cannot be read, so nothing was saved. Open it in a photo programme, save it anew as a JPEG of at most 10,000 pixels a side, then upload that one.')
+  if (error.name === 'FileUploadError') return says(`${file} cannot be read, so it was not saved. Open it in a photo programme, save it anew as a JPEG of at most 10,000 pixels a side, then upload that one.`)
   if (!/client upload reference|response from the upload handler/i.test(error.message)) return
   if (!req.user) return says('Nothing was saved, because you are no longer signed in. Please sign in, then upload the file again.', 401)
-  return says(`Nothing was saved, because the file did not arrive. ${kinds} If yours is one of these, please try again in a few minutes.`)
+  return says(`Nothing was saved, because the file did not arrive. ${TAKES[library]} If yours is one of these, please try again in a few minutes.`)
 }
 /** The form was refused, so nothing in the library points to its files. They must not lie in storage for ever, least of all a paper. */
 export const forgetUpload: CollectionAfterErrorHook = async ({ collection, req }) => {
