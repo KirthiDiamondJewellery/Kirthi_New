@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs'
+import { inspect } from 'node:util'
 import { NextRequest } from 'next/server'
 import { getPayload, handleEndpoints, type Payload } from 'payload'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -82,7 +83,10 @@ describe('while the mail server takes nothing', () => {
     // No longer "Could not be sent yet": nothing will try it by itself any more.
     expect((await stored())[0].mail).toBe('given-up')
     expect(await firstScreen()).toMatch(/1 did not go out by mail/)
-    expect(JSON.stringify(await jobs())).not.toMatch(/Anita|90000/)
+    // Neither the queue nor the log holds a word of the request, though the mail server repeats one. The log says why.
+    const log = inspect(vi.mocked(payload.logger.error).mock.calls, { depth: 9 })
+    expect(log).toMatch(/EAUTH/)
+    for (const kept of [JSON.stringify(await jobs()), log]) expect(kept).not.toMatch(/Anita|90000/)
   })
 })
 
@@ -170,6 +174,9 @@ describe('a mail that did not go out is sent with one press', () => {
     expect(mail).toHaveBeenCalledTimes(1)
     expect(mail.mock.calls[0][0]).toMatchObject({ to: 'house@house.test', subject: 'Consultation request: Anita Test', text: expect.stringContaining('A ring.') })
     expect(await read(id)).toEqual(['sent', 'house@house.test'])
+    // It stands in the audit log as the act of a person, and without the name of the customer.
+    const [act] = (await payload.find({ collection: 'audit-log', sort: '-id', limit: 1, depth: 0 })).docs
+    expect(act).toMatchObject({ action: 'updated', userEmail: state === 'many' ? 'owner@test.invalid' : 'editor@test.invalid', title: `Enquiry ${id}` })
   })
   it('by nobody else', async () => {
     const id = await make('given-up')
@@ -225,9 +232,11 @@ describe('a mail that did not go out is sent with one press', () => {
 describe('the links on the first screen', () => {
   it('lead to the requests they count, and to no others', async () => {
     const ago = (minutes: number) => new Date(Date.now() - minutes * MINUTE).toISOString()
-    for (const [name, mail, extra] of [['Told', 'sent'], ['Failed', 'failed'], ['Given up', 'given-up'], ['Held back', 'many'], ['No server', 'off'], ['Just now', 'waiting'], ['Stuck', 'waiting', { createdAt: ago(45) }], ['Robot', 'doubtful'], ['Dealt with', 'failed', { status: 'done' }]] as const)
+    for (const [name, mail, extra] of [['Told', 'sent'], ['With a remark', 'sent', { doubt: 'The form came without its time stamp.' }], ['Failed', 'failed'], ['Given up', 'given-up'], ['Held back', 'many'], ['No server', 'off'], ['Just now', 'waiting'], ['Stuck', 'waiting', { createdAt: ago(45) }], ['Robot', 'doubtful'], ['Dealt with', 'failed', { status: 'done' }]] as const)
       await payload.create({ collection: 'enquiries', data: { name, phone: '+919000000001', status: 'new', mail, ...extra } as never })
     const html = (await firstScreen()).replaceAll('&amp;', '&')
+    // A remark alone sets nobody apart: only what no mail was sent about for that reason is counted for itself.
+    expect(html).toContain('New enquiries <b>7</b>')
     const names = async (href: string) => {
       const r = await handleEndpoints({ config, request: new Request(`http://localhost/api${href.replace('/admin/collections', '')}&limit=50`, { headers: { authorization: `JWT ${token.editor}` } }) })
       return ((await r.json()) as { docs: { name: string }[] }).docs.map((d) => d.name).sort()
