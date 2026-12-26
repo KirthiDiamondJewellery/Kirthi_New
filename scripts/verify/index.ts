@@ -31,6 +31,7 @@ import { outageCheck } from './outage'
 import { writeReport } from './report'
 import { silenceCheck } from './silence'
 import { siteChecks } from './site'
+import { slowLine } from './slowly'
 import { STORE_MARK } from '../../src/lib/liveStore'
 import { storageStandIn } from '../../tests/storageStandIn'
 import { storyChecks, templateChecks } from './templates'
@@ -209,6 +210,7 @@ async function main() {
     if (!remote) await storyChecks(base, admin)
     if (!remote) await filmChecks(base, admin)
     if (!remote) await toldChecks(base, admin)
+    if (!remote) await slowLine(base, admin)
     await addressChecks(base, remote ? undefined : admin, env)
     await answerChecks(base, remote ? undefined : admin)
     if (!remote) await requestForm(base, admin)
