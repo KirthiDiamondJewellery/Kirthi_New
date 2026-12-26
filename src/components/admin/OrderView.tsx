@@ -31,7 +31,8 @@ const when = (iso?: string | null) => (iso ? moment(new Date(iso)) : null)
 /** The money has to go back by hand, and only once the piece is in the house. How that is done stands here in full, because it happens seldom. */
 function MoneyBack({ o }: { o: Order }) {
   const left = (o.refundDue ?? 0) - (o.refundSeen ?? 0), whole = o.refundSeen ? `the rest, ${money(left)},` : money(left), by = o.refundBy ? `, by ${shortDay(new Date(o.refundBy))}` : ''
-  if (left <= 0 || !pieceIsBack(o) || o.dispute === 'open' || o.dispute === 'lost') return null
+  // What a bank may still take, or has taken without saying how much, is not refunded as well.
+  if (left <= 0 || !pieceIsBack(o) || o.dispute === 'open' || (o.dispute === 'lost' && !o.refundSeen)) return null
   const paper = o.billNumber ? ` Then make a credit note that names the bill ${o.billNumber}.` : o.number ? ` Then make a refund voucher that names the receipt voucher ${o.number}.` : ''
   return (
     <section className="ko-money">
