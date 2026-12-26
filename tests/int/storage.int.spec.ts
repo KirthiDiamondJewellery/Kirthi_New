@@ -333,6 +333,17 @@ describe('a second file with the same name', () => {
     await remove('media', first)
     expect(kept()).toEqual([])
   })
+  it('that takes the place of a photograph does not keep its small pictures, which are gone, and is exchanged for one again', async () => {
+    const small = (d: Answer['doc']) => ({ ...d!, picture: (d as { thumbnailURL?: string | null }).thumbnailURL ?? null, names: Object.values(d!.sizes ?? {}).map((s) => s.filename ?? null) })
+    for (const way of ['ahead', 'inside its form'] as const) {
+      const photo = (await upload('media', 'bench.jpg', 'image/jpeg', await photograph(), ready, editor)).body.doc!, onto = async (name: string, type: string, data: Buffer) => small((way === 'ahead' ? await upload('media', name, type, data, {}, editor, photo.id) : await send('media', new Blob([new Uint8Array(data)], { type }), {}, editor, photo.id, name)).body.doc)
+      expect(small(photo).names, way).toEqual([expect.stringMatching(/^bench-320x\d+\.webp$/), expect.stringMatching(/^bench-24x\d+\.webp$/)])
+      expect([await onto('bench.mp4', 'video/mp4', film), kept()], way).toEqual([expect.objectContaining({ id: photo.id, picture: null, names: [null, null], width: null, height: null }), ['<key>/bench.mp4']])
+      expect([(await onto('bench.jpg', 'image/jpeg', await photograph())).names.filter(Boolean).length, kept().length], way).toEqual([2, 3])
+      await remove('media', photo)
+      expect(kept(), way).toEqual([])
+    }
+  })
   it('can be a photograph of its own, or take the place of another', async () => {
     const add = async (tone: number) => (await upload('media', 'IMG 0001.jpg', 'image/jpeg', await photograph(300, 400, tone), ready, editor)).body
     const one = await add(10), two = await add(240), three = await add(120)
