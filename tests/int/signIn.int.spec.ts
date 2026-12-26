@@ -56,6 +56,19 @@ describe('the lock on an account', () => {
     expect([line.userEmail, line.area, line.title]).toEqual([OWNER, 'users', COLLEAGUE])
   })
 
+  it('stays when that cannot be written down, as the owner is told then', async () => {
+    const owner = browser(), create = payload.create.bind(payload)
+    await owner.signIn(OWNER)
+    await browser().guess(COLLEAGUE, 5)
+    const full = vi.spyOn(payload, 'create').mockImplementation(((asked: { collection: string }) => (asked.collection === 'audit-log' ? Promise.reject(new Error('No room.')) : create(asked as never))) as never)
+    const said = await owner.ask('/api/users/unlock', { email: COLLEAGUE })
+    full.mockRestore()
+    expect([said.status, (await said.json()).errors[0].message]).toEqual([500, 'Nothing was saved, because this change could not be written into the log. Please try again.'])
+    expect((await user(COLLEAGUE)).lockUntil).toBeTruthy()
+    expect((await owner.ask('/api/users/unlock', { email: COLLEAGUE })).status).toBe(200)
+    expect((await browser().signIn(COLLEAGUE)).status).toBe(200)
+  })
+
   it('that strangers bring about does not shut out somebody who has signed in on this device before', async () => {
     const own = browser()
     expect((await own.signIn(COLLEAGUE)).status).toBe(200)
