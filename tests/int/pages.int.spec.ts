@@ -61,6 +61,13 @@ describe('a piece', () => {
     const page = words(await draw(PiecePage(at('sold-and-no-more'))))
     expect([page.includes('Ask for one like it'), page.includes('Enquire about this piece')]).toEqual([true, false])
   })
+  it('is told in the words of the house, whichever way it was typed', async () => {
+    await make('pieces', { name: 'Typed at the counter', metal: '22k gold', goldPurity: '22kt', certificateLab: 'Other', certificateNumber: 'SGL 204417', availability: 'made-to-order', customisable: 'Also in white gold.',
+      stones: [{ type: 'DIAMOND', shape: 'Round brilliant', count: 22, carat: 0.5, origin: 'natural' }, { type: 'South Sea Pearl' }] })
+    const page = await draw(PiecePage(at('typed-at-the-counter'))), said = words(page).replaceAll('\u00a0', ' ')
+    expect([...page.matchAll(/<dt class="mono">([^<]*)<\/dt><dd>([^<]*)</g)].map((m) => `${m[1]}: ${m[2].replaceAll('\u00a0', ' ')}`)).toEqual(['Metal: Gold, 22 carat (916)', 'Availability: Made to order', 'On request: Also in white gold.'])
+    for (const part of [' 22 × round brilliant diamond 0.50 ct Natural ', ' South Sea pearl ', ' Certificate Report SGL 204417 ']) expect(said).toContain(part)
+  })
   it('is marked as sold in every list, and not while it is only held, nor because of a trial', async () => {
     const names = ['Gone', 'Held for somebody', 'Tried', 'Made again'], [gone, held, tried, again] = [await make('pieces', { name: names[0], reference: 'KD-0302' }), await make('pieces', { name: names[1] }), await make('pieces', { name: names[2] }), await make('pieces', { name: names[3], availability: 'made-to-order' })]
     await has(gone, 'paid'); await has(held, 'held'); await has(tried, 'sold', 'test')

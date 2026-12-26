@@ -12,6 +12,7 @@ import { ratesToday } from '@/lib/goldRate'
 import { inr, priceOf, purityInWords } from '@/lib/pricing'
 import { pageMeta } from '@/lib/meta'
 import { ORIGIN } from '@/lib/orders/quote'
+import { caratsInWords, metalInWords, reportInWords, stoneInWords } from '@/lib/pieceWords'
 import { entries } from '@/lib/shown'
 import { breadcrumbList, product } from '@/lib/structuredData'
 import { absoluteUrl, sentences, tie } from '@/lib/text'
@@ -67,9 +68,9 @@ export default async function PiecePage({ params }: Props) {
   const priced = showPrice && piece.sellingMode !== 'enquire'
   const rateDay = rate.rateDate ? dayInWords(rate.rateDate) : null
   const cells: [string, string | null | undefined, boolean?][] = [
-    ['Metal', [piece.metal, purity].filter(Boolean).join(', ')], ['Hallmark', hallmark], ['Weight', weight],
+    ['Metal', metalInWords(piece)], ['Hallmark', hallmark], ['Weight', weight],
     ['Size', sentences(piece.dimensions, piece.sizes, piece.isRing && piece.ringInside ? `Inner diameter ${piece.ringInside} mm` : null)],
-    ['Availability', availability], ['Lead time', piece.leadTime], ['Made to order', piece.customisable, true], ['Care', piece.care, true],
+    ['Availability', availability], ['Lead time', piece.leadTime], ['On request', piece.customisable, true], ['Care', piece.care, true],
   ]
   const bench = cells.filter(([, v]) => v)
   // What a chat about this piece begins with, here and in the enquiry sheet.
@@ -127,8 +128,8 @@ export default async function PiecePage({ params }: Props) {
               {stones.map((s, i) => {
                 const known = [s.origin && ORIGIN[s.origin], s.treatment, s.colour && `Colour ${s.colour}`, s.clarity && `Clarity ${s.clarity}`, s.cut && `Cut ${s.cut}`, s.setting && `${s.setting} setting`].filter(Boolean).join(', ')
                 return <li key={s.id ?? i}>
-                  <h3>{tie([s.count && s.count > 1 ? `${s.count} ×` : null, s.shape, s.type].filter(Boolean).join(' '))}</h3>
-                  {s.carat ? <span className="mono">{tie(`${s.carat} ct`)}</span> : <span />}
+                  <h3>{tie(stoneInWords(s))}</h3>
+                  {s.carat ? <span className="mono">{tie(caratsInWords(s.carat))}</span> : <span />}
                   {known ? <p>{known}</p> : null}
                 </li>
               })}
@@ -140,7 +141,7 @@ export default async function PiecePage({ params }: Props) {
       {piece.certificateLab || piece.certificateNumber ? (
         <section className="wrap" style={{ paddingTop: 0 }}>
           <h2 className="sec">Certificate</h2>
-          <h3>{[piece.certificateLab ? `${piece.certificateLab} report` : 'Report', piece.certificateNumber].filter(Boolean).join(' ')}</h3>
+          <h3>{reportInWords(piece)}</h3>
           {f.certification ? <p className="sub" style={{ fontSize: 15, marginTop: 4 }}>{tie(f.certification)}</p> : null}
         </section>
       ) : null}
