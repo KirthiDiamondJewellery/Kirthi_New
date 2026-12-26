@@ -91,6 +91,67 @@ export async function byHand(page: Page, url: string, id: string, opener: string
   await page.setViewportSize(size)
 }
 
+/**
+ * With its keyboard up an iPhone shows a strip of the page beneath the lower edge of the window, and cuts everything there that is fixed
+ * to the screen. So the page itself has to go on there in the colour of the sheet, also after the phone has pushed it up beneath the sheet.
+ */
+export async function goesOnBeneath(page: Page, url: string, fail: Say) {
+  const size = page.viewportSize()!
+  for (const [width, height] of [[390, 700], [1180, 820]]) {
+    await page.setViewportSize({ width, height })
+    await page.goto(url, { waitUntil: 'load' })
+    await page.locator(':is(.dock, header, main) [data-open="enquire"]:visible').first().click()
+    if (!(await until(page, 'enquire'))) return fail('the enquiry sheet did not open')
+    await page.waitForTimeout(600)
+    for (const by of [0, 300]) {
+      const wrong = await page.evaluate(async (by) => {
+        scrollBy({ top: by, behavior: 'instant' })
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+        const sheet = document.querySelector('#enquire .panel')!, s = sheet.getBoundingClientRect(), colour = (e: Element) => getComputedStyle(e).backgroundColor
+        // What the page itself holds there: neither inside a window nor fixed to the screen, because both are cut.
+        const strips = [...document.body.children].filter((e) => !(e instanceof HTMLDialogElement) && getComputedStyle(e).position === 'absolute' && colour(e) === colour(sheet))
+        return strips.some((e) => { const r = e.getBoundingClientRect(); return r.left <= s.left + 1 && r.right >= s.right - 1 && Math.abs(r.top - innerHeight) < 2 && r.height > 200 }) ? '' : strips.map((e) => { const r = e.getBoundingClientRect(); return `${Math.round(r.top)} to ${Math.round(r.bottom)}` }).join(', ') || 'nothing in its colour'
+      }, by)
+      if (wrong) fail(`at ${width}×${height}${by ? ', pushed up by a phone' : ''}, the page shows through beneath the enquiry sheet, where an iPhone has its keyboard (${wrong})`)
+    }
+    await page.keyboard.press('Escape')
+    await until(page, '')
+  }
+  await page.setViewportSize(size)
+}
+
+/**
+ * A jump to a place in the same page (past the menu, to a group of questions) and then to another page. For such a jump the browser
+ * makes an entry that Next.js does not know: on the way back the address changed, and the page stayed. The same for a tap on “Menu”
+ * before the script was there, which only changes the address.
+ */
+export async function placesWithin(page: Page, base: string, fail: Say) {
+  const head = () => page.evaluate(() => document.querySelector('main h1')?.textContent?.trim() ?? '')
+  const thereAndBack = async (what: string, address: string) => {
+    const was = await head()
+    await page.locator('footer a[href="/journal"], dialog.menu a[href="/journal"]').first().evaluate((a: HTMLAnchorElement) => a.click())
+    await page.waitForURL('**/journal')
+    await page.waitForFunction((was) => document.querySelector('main h1')?.textContent?.trim() !== was, was, { timeout: 5000 }).catch(() => {})
+    await page.evaluate(() => history.back())
+    await page.waitForURL(`**${address}`)
+    const from = Date.now()
+    while ((await head()) !== was) {
+      if (Date.now() - from > 4000) return fail(`${what}, the way back changes the address to ${address} and leaves “${await head()}” on the screen`)
+      await page.waitForTimeout(100)
+    }
+  }
+  await page.goto(base + '/shop', { waitUntil: 'load' })
+  await page.waitForTimeout(400)
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
+  await page.waitForURL('**/shop#content')
+  await thereAndBack('after “Skip to content”', '/shop#content')
+  await page.goto(base + '/contact', { waitUntil: 'load' })
+  await page.goto(base + '/shop#site-menu', { waitUntil: 'load' })
+  if (!(await until(page, 'menu'))) return fail('a tap on “Menu” before the script was there is not answered afterwards')
+  await thereAndBack('after a tap on “Menu” before the script was there', '/shop')
+}
+
 /** What lies open when the visitor goes back does not stay on top of the page before. */
 export async function backCloses(page: Page, base: string, fail: Say) {
   await page.goto(base + '/shop', { waitUntil: 'load' })
