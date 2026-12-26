@@ -68,17 +68,21 @@ export async function editingJourneys(base: string, admin: Account, env: Record<
     if (!(await comes(async () => (await phone.page.locator('#field-shortDescription').inputValue()) === 'Morning. An evening of work.'))) fail('Opened again, the older screen does not show the newer words')
 
     // 2. A link pressed right after the last word, and the way back.
+    const back = () => desk.page.goBack({ timeout: 5000 }).catch(() => {}) // held while something is not saved yet
     const last = await make('pieces', { name: 'Last word' })
     await open(desk.page, `/admin/collections/pieces/${last}`, '#field-name')
     await desk.page.fill('#field-reference', 'typed last')
     await desk.page.locator('.step-nav a').last().click()
     await desk.page.waitForURL((u) => !u.pathname.endsWith(`/${last}`), { timeout: 15000 }).catch(() => fail('A link pressed right after typing does not open'))
     if (!(await comes(async () => (await kept('pieces', last)).reference === 'typed last'))) fail('The last word is lost when a link is pressed at once')
+    // The list is loaded afresh, as on a phone that had thrown the page away meanwhile. It has to come back all the same.
+    await open(desk.page, '/admin/collections/pieces', '.collection-list')
     await desk.page.locator(`a[href$="/pieces/${last}"]`).first().click()
     await desk.page.locator('#field-reference').waitFor({ timeout: 40000 })
     await sleep(1200)
     await desk.page.fill('#field-reference', 'typed before going back')
-    await desk.page.goBack()
+    await back()
+    await desk.page.locator('.collection-list').waitFor({ timeout: 20000 }).catch(() => fail('Whoever goes back from an entry to its list still has the entry on the screen'))
     if (!(await comes(async () => (await kept('pieces', last)).reference === 'typed before going back'))) fail('The last word is lost when somebody goes back at once')
 
     // While the admin saves the last word by itself its buttons are grey. “Publish”, pressed just then, is carried out all the same.
