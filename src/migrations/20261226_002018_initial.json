@@ -18747,6 +18747,30 @@
           "primaryKey": true,
           "notNull": true
         },
+        "held_rate22": {
+          "name": "held_rate22",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "held_date": {
+          "name": "held_date",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "held_reason": {
+          "name": "held_reason",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "apply_held": {
+          "name": "apply_held",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
         "rate22": {
           "name": "rate22",
           "type": "numeric",
@@ -18767,6 +18791,12 @@
         },
         "sure": {
           "name": "sure",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sure18": {
+          "name": "sure18",
           "type": "boolean",
           "primaryKey": false,
           "notNull": false
@@ -18812,30 +18842,6 @@
         "warn_to": {
           "name": "warn_to",
           "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "held_rate22": {
-          "name": "held_rate22",
-          "type": "numeric",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "held_date": {
-          "name": "held_date",
-          "type": "timestamp(3) with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "held_reason": {
-          "name": "held_reason",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "apply_held": {
-          "name": "apply_held",
-          "type": "boolean",
           "primaryKey": false,
           "notNull": false
         },
@@ -20610,6 +20616,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "e8c3e9a7-8360-4c72-8bf8-d32dfd2093d8",
+  "id": "5b572734-5323-4ac9-bb02-d22f5895eb96",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }
