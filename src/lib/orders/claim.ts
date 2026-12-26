@@ -6,7 +6,7 @@ import type { Actor, Deps, Order, Piece, Said, SaidCode, Site } from './contract
 import { mailLine, mailsOut } from './events'
 import { mailIn } from './form'
 import { pieceCopyOf } from './quote'
-import { canClaim, clashOf, holderOf, lockKey, newReference, newToken, orderNow, STEPS, together } from './rules'
+import { canClaim, clashOf, holderOf, lockKey, newReference, newToken, orderNow, STEPS, together, Unsure } from './rules'
 import { settle } from './settle'
 import { follow, no, one, plain, sign, word, words, wrong } from './steps'
 
@@ -45,8 +45,8 @@ async function press(deps: Deps, id: number, name: string, typed: X['typed'], by
   if (!act || by.kind !== 'staff') return no('not-now')
   const site = await siteNow(payload, deps.now()), at = site.now, iso = at.toISOString(), mode = modeNow(), begins = name === 'sold' || name === 'hold', yes = (order: Order): Said => ({ ok: true, order, code: name as SaidCode })
   /** The row on which the same person has pressed the same for this piece a moment ago. */
-  const before = async () => {
-    const { docs: [e] } = await payload.find({ collection: 'order-events', where: { and: [{ kind: { equals: 'step' } }, { what: { equals: name } }, { by: { equals: by.id } }, { 'order.piece': { equals: id } }, { at: { greater_than: new Date(at.getTime() - 10 * SECOND).toISOString() } }] }, sort: '-id', limit: 1, depth: 0, overrideAccess: true })
+  const before = async (within = 10 * SECOND) => {
+    const { docs: [e] } = await payload.find({ collection: 'order-events', where: { and: [{ kind: { equals: 'step' } }, { what: { equals: name } }, { by: { equals: by.id } }, { 'order.piece': { equals: id } }, { at: { greater_than: new Date(at.getTime() - within).toISOString() } }] }, sort: '-id', limit: 1, depth: 0, overrideAccess: true })
     return e ? ((await orderNow(payload, { id: plain(e.order) as number }))?.order ?? null) : null
   }
   for (let round = 0; round < 3; round++) {
@@ -77,7 +77,9 @@ async function press(deps: Deps, id: number, name: string, typed: X['typed'], by
       const clash = clashOf(e)
       // One payment pays one piece.
       if (clash === 'paymentId') return no('missing', ['payment'])
-      if (clash !== 'holdsPiece' && clash !== 'reference') throw e
+      // The last answer of the database was lost. If the line of this very press stands there, it is done.
+      if (e instanceof Unsure) row = await before(1).catch(() => null)
+      if (!row && clash !== 'holdsPiece' && clash !== 'reference') throw e
     }
     // Somebody was faster: who has it now?
     if (!row) continue
@@ -92,6 +94,6 @@ export async function claim(deps: Deps, pieceId: number, name: string, input: Re
   try { return await press(deps, pieceId, name, input, by) } catch (e) {
     // The message of such a fault can repeat what was typed. Its kind is enough.
     deps.payload.logger.error({ piece: pieceId, step: STEPS.find((r) => r.step === name)?.step, ...fault(e) }, 'A step on a piece could not be made.')
-    return no('fault')
+    return no(e instanceof Unsure ? 'changed-meanwhile' : 'fault')
   }
 }

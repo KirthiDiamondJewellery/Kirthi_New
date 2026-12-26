@@ -383,6 +383,16 @@ describe('something goes wrong', () => {
     expect(JSON.stringify(log, (_, v) => (v instanceof Error ? { ...v, message: v.message, stack: v.stack } : v))).not.toMatch(/anitha|98470|marine|682031/i)
     expect([await all(), (await placed(p, {}, own)).state]).toEqual([[], 'awaiting'])
   })
+  it('when the order is stored and only the answer of the database was lost, he is led to it, and everything goes on', async () => {
+    const p = await piece(), lost = w.answerLost(), o = await placed(p).finally(() => lost.mockRestore())
+    await w.quiet()
+    expect([o.said, (await w.row(o.id)).linkId, await w.trail(o.id)]).toEqual(['place', expect.stringMatching(/^plink_/), ['step place', 'mail waiting']])
+  })
+  it('when nobody can say whether it is stored, nobody says that nothing was ordered. Pressed once more it leads to the one order', async () => {
+    const p = await piece(), own = sealed(p), lost = w.answerLost(true)
+    try { expect(await refused(p, {}, own)).toMatchObject({ form: 'Something went wrong on our side, and we cannot say yet whether your order has reached us. Please press Continue again in a few minutes, or call us. Nothing is ordered twice.', values: { name: 'Anitha Menon' }, seal: own }) } finally { lost.mockRestore() }
+    expect([(await placed(p, {}, own)).state, (await all()).length]).toEqual(['awaiting', 1])
+  })
   it('after the order was made: it leads to the order all the same', async () => {
     const p = await piece(), deps = { ...w.deps, refresh: () => { throw new Error('made up') } }, form = new FormData()
     for (const [box, value] of Object.entries({ ...GOOD, seal: sealed(p) })) form.set(box, value)

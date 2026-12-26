@@ -7,7 +7,7 @@ import { mailLine, mailsOut, once } from './events'
 import { checkForm, readForm, type Secret, sureOf } from './form'
 import { ensureLink } from './link'
 import { inTheWay, lockSays, pieceCopyOf, quoteOf, waysOf } from './quote'
-import { can, clashOf, holderOf, LIMITS, lockKey, lockOf, moveOrder, newReference, newToken, orderNow, rootOf, together } from './rules'
+import { can, clashOf, holderOf, LIMITS, lockKey, lockOf, moveOrder, newReference, newToken, orderNow, rootOf, together, Unsure } from './rules'
 import { open, seal } from './seal'
 import { settle } from './settle'
 import { termsFor, text } from './texts'
@@ -25,6 +25,7 @@ const SAYS = {
   many: 'Too many orders have come from this connection in the last hour. Please call us.',
   twice: 'The time has run out twice for this piece. Please call us, and we will see whether we can hold it for you.',
   fault: 'Something went wrong on our side, and nothing has been ordered. Please try again in a few minutes, or call us.',
+  unsure: 'Something went wrong on our side, and we cannot say yet whether your order has reached us. Please press Continue again in a few minutes, or call us. Nothing is ordered twice.',
 }
 /** The second tick for a piece that is made for the buyer. It is agreed to like the terms, so it is kept with them. */
 const FOR_ME = 'This piece is made for me. I can cancel it until you write to me that work has begun. After that I cannot cancel or return it because I change my mind. If it is faulty, not what we agreed, or later than the promised date, I can.'
@@ -98,7 +99,7 @@ export async function placeOrder(deps: Deps, { slug, form, sender }: { slug: str
     return (await orderNow(payload, { token })) ? to(token) : back(SAYS.held)
   } catch (e) {
     payload.logger.error(fault(e), 'An order could not be made.')
-    return back(SAYS.fault)
+    return back(e instanceof Unsure ? SAYS.unsure : SAYS.fault)
   }
 }
 
@@ -121,8 +122,10 @@ async function make({ deps, site: { s, facts, boutiques }, piece, quote, hold, d
     })
   } catch (e) {
     // The database names one rule, also where two are broken: the one of the reference, of the piece, or of the address when this form came twice.
-    if (!['reference', 'holdsPiece', 'token'].includes(clashOf(e) ?? '')) throw e
-    return null
+    if (['reference', 'holdsPiece', 'token'].includes(clashOf(e) ?? '')) return null
+    const stands = e instanceof Unsure ? await orderNow(deps.payload, { token }).catch(() => null) : null
+    if (stands) return stands.order
+    throw e
   }
 }
 /** The order is made, and from here on nothing may say that it is not. What Razorpay has not answered in ten seconds goes on after the buyer has seen his page. */

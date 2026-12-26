@@ -11,7 +11,7 @@ import { ensureLink, moreTime } from './link'
 import { atRazorpay, lookAtMoney } from './money'
 import { sealedPan } from './place'
 import { waysOf } from './quote'
-import { can, clashOf, DONE_BY_HAND, goesTo, LIMITS, moveOrder, newToken, openAlarms, orderNow, returnUntil, STEPS, together } from './rules'
+import { can, clashOf, DONE_BY_HAND, goesTo, LIMITS, moveOrder, newToken, openAlarms, orderNow, returnUntil, STEPS, together, Unsure } from './rules'
 import { letWaiting, markPaid, moneyIsHere, NO_PAN, nobodyPays, pieceOf, readRefunds, settling } from './settle'
 
 /**
@@ -313,7 +313,13 @@ async function write({ deps, now: { order: o, events }, name, rule, by, at }: X,
       if (boxes.refundDue && o.cameFrom) await t.also({ id: plain(o.cameFrom) as number, state: 'released', and: [{ closedAt: { exists: false } }] }, { closedAt: at.toISOString() })
       return row
     })
-  } catch (e) { if (clashOf(e) !== 'key') throw e; return 'again' }
+  } catch (e) {
+    if (clashOf(e) === 'key') return 'again'
+    // The last answer of the database was lost. If the line of this very press stands there, it is done.
+    const since = e instanceof Unsure ? await orderNow(deps.payload, { id: o.id }).catch(() => null) : null
+    if (since?.events.some((e) => e.what === name && e.at === at.toISOString())) return since.order
+    throw e
+  }
 }
 
 async function press(deps: Deps, id: number, name: string, typed: Typed, by: Actor): Promise<Said> {
@@ -358,6 +364,6 @@ export async function step(deps: Deps, orderId: number, name: string, input: Rec
   try { return await press(deps, orderId, name, input, by) } catch (e) {
     // The message of such a fault can repeat what was typed. Its kind is enough.
     deps.payload.logger.error({ order: orderId, step: STEPS.find((r) => r.step === name)?.step, ...fault(e) }, 'A step of an order could not be made.')
-    return no('fault')
+    return no(e instanceof Unsure ? 'changed-meanwhile' : 'fault')
   }
 }

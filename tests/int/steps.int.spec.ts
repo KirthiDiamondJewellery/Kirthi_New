@@ -641,6 +641,19 @@ describe('nothing is changed', () => {
     expect([await w.row(o.id), await w.trail(o.id), log.length]).toEqual([before, [], 3])
     expect(JSON.stringify(log, (_, v) => (v instanceof Error ? { ...v, message: v.message, stack: v.stack } : v))).not.toMatch(/anitha|menon|9876|new@|1980|marine/i)
   })
+  it('when it is written and only the answer of the database is lost: it says that it is done, because it is', async () => {
+    const o = await order({ state: 'paid' }), lost = w.answerLost()
+    try { expect(await press(o, 'take', { boutique: `${w.boutiques[0].id}` })).toMatchObject({ code: 'ok take', row: { handler: { id: MEERA.id } }, lines: ['mail hello', 'step take'] }) } finally { lost.mockRestore() }
+  })
+  it('and when nobody can say whether it is written, nobody says that nothing was changed: he is asked to look again', async () => {
+    // The first is written by the step itself, the second by the part that has asked Razorpay.
+    for (const [was, name, typed, by] of [[{ state: 'paid' }, 'take', { boutique: `${w.boutiques[0].id}` }, MEERA], [{}, 'cancel', {}, BUYER]] as const) {
+      const o = await order(was as Partial<Order>), lost = w.answerLost(true)
+      try { expect(await step(w.deps, o.id, name, typed as Typed, by)).toEqual({ ok: false, code: 'changed-meanwhile' }) } finally { lost.mockRestore() }
+      await w.quiet()
+      expect(await w.trail(o.id)).toContain(`step ${name}`)
+    }
+  })
   it('but when only what follows fails, the step stands and says so', async () => {
     const o = await order({ state: 'cancelled', number: 'TEST2627-9002', paymentId: 'pay_x', paidAmount: FULL, refundDue: FULL, refundBy: TUESDAY, closedAt: NOON, pieceHereAt: NOON }), spy = vi.spyOn(payload.logger, 'error').mockImplementation((() => {}) as never)
     try { expect((await press(o, 'back-on-sale', {}, MEERA, { ...w.deps, refresh: () => { throw new Error('made up') } })).code).toBe('ok back-on-sale') } finally { spy.mockRestore() }
