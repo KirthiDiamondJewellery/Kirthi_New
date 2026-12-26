@@ -47,8 +47,6 @@ export const slug = (from = 'title', opts: { root?: boolean } = {}): Field[] => 
           const tidy = opts.root ? rootSlug : slugify
           const fromTitle = (doc: Record<string, unknown> | undefined) => tidy(String(doc?.[from] ?? ''))
           const before = String(originalDoc?.slug ?? '')
-          // Whatever goes into the trash keeps its address there, so that it can be brought back as it was.
-          if (data?.deletedAt && before) return before
           const title = fromTitle({ ...originalDoc, ...data }), titleBefore = fromTitle(originalDoc)
           const typed = tidy(String(value ?? ''), TYPED_MAX)
           const published = Boolean(originalDoc?.publishedSlug)
@@ -71,10 +69,14 @@ export const slug = (from = 'title', opts: { root?: boolean } = {}): Field[] => 
             }
             return null
           }
+          // The address in a draft may be another entry’s by now. The one that stands in the list is this entry’s own, and visitors know it.
+          const inTheList = async () => String((await req.payload.findByID({ collection: collection.slug as 'pieces', id: originalDoc!.id, depth: 0, trash: true, overrideAccess: true, req })).slug || before)
+          // Whatever goes into the trash keeps its address there, so that it can be brought back as it was.
+          if (data?.deletedAt && before) return (await taken(before)) ? inTheList() : before
           const problem = refusal(base) ?? (await taken(base))
           if (!problem) return base
           // An earlier version is brought back for its words. If its address belongs to another entry by now, this one keeps the address it has.
-          if (context.isRestoringVersion && before) return before
+          if (context.isRestoringVersion && before) return (await taken(before)) ? inTheList() : before
           // Someone wrote an address that cannot be used: say so, at the latest when it is published. One made from a title is numbered quietly.
           if (byHand && (typed !== before || data?._status === 'published')) throw new APIError(problem, 400, undefined, true)
           if (byHand && savesDraft(req, data?._status)) return base

@@ -76,5 +76,11 @@ describe('an earlier version, brought back as a draft', () => {
       expect(await payload.findByID({ collection: 'pieces', id: ring.id, draft: true })).toMatchObject({ slug: 'lotus-ring-of-1998', shortDescription: 'As it was.' })
     }
     expect([(await bySlug('pieces', 'lotus-ring-of-1998'))?.id, (await bySlug('pieces', 'lotus-ring'))?.id]).toEqual([ring.id, other.id])
+    // The address that waits in a draft may be another’s by now as well. Then it is the one the site has.
+    await payload.update({ collection: 'pieces', id: ring.id, draft: true, data: { slug: 'lotus-ring-of-2001', _status: 'draft' } })
+    await payload.create({ collection: 'pieces', data: { name: 'Lotus ring', slug: 'lotus-ring-of-2001', _status: 'published' } })
+    const back = await ask('POST', `/pieces/versions/${old}`, 'owner')
+    expect([back.status, back.status === 200 ? '' : back.text]).toEqual([200, ''])
+    expect((await bySlug('pieces', 'lotus-ring-of-1998'))?.id).toBe(ring.id)
   })
 })

@@ -1,4 +1,4 @@
-import type { CollectionBeforeOperationHook, CollectionBeforeValidateHook, CollectionSlug, PayloadRequest } from 'payload'
+import type { CollectionBeforeOperationHook, CollectionBeforeValidateHook, CollectionSlug, PayloadRequest, Where } from 'payload'
 
 /**
  * Whether a save only puts a draft aside and leaves the site as it is. Payload turns the flag of the request from text
@@ -14,15 +14,16 @@ export const savesDraft = (req: PayloadRequest, status: unknown) => status === '
  * was on the site is kept in the list with the second flag, because Payload writes only over what saved itself.
  */
 export const comesDown: CollectionBeforeOperationHook = async ({ args, collection, operation, req }) => {
-  const a = args as { id?: number | string; data?: { _status?: unknown; deletedAt?: unknown }; draft?: boolean; trash?: boolean }
+  const a = args as { id?: number | string; data?: { _status?: unknown; deletedAt?: unknown }; draft?: boolean; trash?: boolean; where?: Where }
   if (operation !== 'update' || !a.data) return args
   // The trash holds an entry, never a draft of it. With the mark of a draft it would be gone from the lists and still stand on the site.
   // Every form sends an empty deletedAt along: only a day, or a request that looks into the trash, is about throwing away and bringing back.
   if (a.data.deletedAt || (a.trash && 'deletedAt' in a.data)) { req.query = { ...req.query, draft: 'false' }; return { ...args, draft: false, autosave: false } }
   if (a.draft || !('_status' in a.data) || a.data._status === 'published' || 'deletedAt' in a.data) return args
-  // From the list only pages without a waiting draft are taken down (see publishRules).
-  const waiting = a.id ? (await newestOf(req, collection.slug, a.id))?._status === 'draft' : false
-  return { ...args, unpublishAllLocales: true, autosave: !waiting }
+  // From the list only pages without a waiting draft are taken down (see publishRules). What is not on the site is left out here, as
+  // the button above the list does it: several come as they stand in the list, and that older state would go over the newest draft.
+  if (!a.id) return { ...args, ...(a.where && { where: { and: [a.where, { _status: { equals: 'published' } }] } }), unpublishAllLocales: true, autosave: true }
+  return { ...args, unpublishAllLocales: true, autosave: (await newestOf(req, collection.slug, a.id))?._status !== 'draft' }
 }
 
 export type Version = Record<string, unknown> & { _status?: string | null; updatedAt: string; savedItself: boolean }
