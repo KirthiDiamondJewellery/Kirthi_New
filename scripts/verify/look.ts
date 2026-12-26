@@ -158,6 +158,26 @@ export async function staysPut(page: Page, url: string, fail: Say) {
   }
 }
 
+/** A window with little height, as on a phone on its side or on a page enlarged to four times its size, belongs to the page: no bar stays at its edges. On its side a phone has the buttons at the top, and a piece stands whole beside its words. */
+export async function lowWindow(page: Page, url: string, fail: Say) {
+  for (const [width, height] of [[844, 340], [667, 320], [320, 256]]) {
+    await visit(page, url, width, height)
+    const is = await page.evaluate(() => ({
+      across: document.documentElement.scrollWidth, buttons: [...document.querySelectorAll('.bar-actions .btn')].some((e) => e.getClientRects().length), form: Boolean(document.querySelector('main form')),
+      picture: document.querySelector('.piece-top .gallery-track > *')?.getBoundingClientRect().height ?? 0, beside: document.querySelector('.piece-info')?.getBoundingClientRect().left ?? null,
+    }))
+    if (is.across > width) fail(`at ${width}×${height} the page is ${is.across} px wide`)
+    if (width >= 600) {
+      if (!is.buttons && !is.form) fail(`at ${width}×${height} the bar at the top has no button that leads to the house`)
+      if (is.picture > height) fail(`at ${width}×${height} the photograph of the piece is ${Math.round(is.picture)} px high`)
+      if (is.picture && is.beside !== null && is.beside < 100) fail(`at ${width}×${height} the words about the piece stand beneath its photograph`)
+    }
+    await page.evaluate(() => scrollTo({ top: 300, behavior: 'instant' }))
+    const kept = await page.evaluate(() => [...document.querySelectorAll('.bar.top, .dock')].map((e) => e.getBoundingClientRect()).filter((r) => r.height && r.bottom > 0 && r.top < innerHeight).reduce((sum, r) => sum + r.height, 0))
+    if (kept) fail(`at ${width}×${height} the bars at the edges keep ${Math.round(kept)} px of it`)
+  }
+}
+
 /** The headline of a dark head begins at the margin of the page. What comes first beneath it has the room every section has, and no line above it: a list, a form, or the words that say a list is empty. */
 export async function beneathHead(page: Page, url: string, fail: Say) {
   for (const [width, room] of [[390, 44], [1366, 72]]) {
@@ -203,11 +223,11 @@ export async function besidePictures(page: Page, url: string, fail: Say) {
   }
 }
 
-/** However many collections there are, their names stay whole words. */
+/** The words of a headline stay whole, also on the narrowest phone, and so do the names of collections, however many there are. */
 export async function wholeWords(page: Page, url: string, fail: Say) {
-  for (const width of [320, 900, 1280, 1440]) {
+  for (const width of [280, 320, 900, 1280, 1440]) {
     await visit(page, url, width)
-    const broken = await page.evaluate(() => [...document.querySelectorAll('main h3')].flatMap((h) => {
+    const broken = await page.evaluate(() => [...document.querySelectorAll('main :is(h1, h2, h3)')].flatMap((h) => {
       const node = h.firstChild, r = document.createRange()
       return node?.nodeType !== 3 ? [] : [...node.textContent!.matchAll(/\S+/g)].filter((w) => { r.setStart(node, w.index); r.setEnd(node, w.index + w[0].length); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1 }).map((w) => w[0])
     }))

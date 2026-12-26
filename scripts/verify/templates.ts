@@ -6,7 +6,7 @@ import { indiaDate } from '../../src/lib/india'
 import { check, openChromium, until } from './lib'
 import { filled } from './filled'
 import { viewerByFingers, viewerByKeys, viewerWhole } from './keys'
-import { barriers, beneathBar, beneathHead, besidePictures, bigLetters, bothEnds, keptTogether, linesToPress, oneFace, oneMainButton, onOneLevel, onPaper, seenWhole, standsOut, staysPut, stopsInSight, toldClosely, wholeWords, widthSettings, yearsWhole } from './look'
+import { barriers, beneathBar, beneathHead, besidePictures, bigLetters, bothEnds, keptTogether, linesToPress, lowWindow, oneFace, oneMainButton, onOneLevel, onPaper, seenWhole, standsOut, staysPut, stopsInSight, toldClosely, wholeWords, widthSettings, yearsWhole } from './look'
 import { difference, whole } from './pictures'
 import { namedButGone, reading, tooSmall } from './reading'
 import { lighthouseBudgets, WIDTHS } from './site'
@@ -296,7 +296,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
     }
     await viewerWhole(browser, base + '/shop/template-full', fail)
     const eye = await browser.newPage()
-    for (const look of [besidePictures, bigLetters, oneFace, onPaper, standsOut, staysPut]) await look(eye, base + '/shop/template-full', (m) => fail(`The full piece: ${m}`))
+    for (const look of [besidePictures, bigLetters, lowWindow, oneFace, onPaper, standsOut, staysPut]) await look(eye, base + '/shop/template-full', (m) => fail(`The full piece: ${m}`))
     // Without JavaScript the whole piece is still there to read.
     const plain = await (await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 800 } })).newPage()
     await plain.goto(base + '/shop/template-full')
