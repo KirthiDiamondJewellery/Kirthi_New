@@ -459,6 +459,14 @@ h1, h2, h3, .mono, dd, .lede, .sub, .quote, .note, .rows p { overflow-wrap: anyw
    - No counters (01 / 07), no gradient text, no gradient buttons, no frosted panels, no boxed cards.
    - Photographs are rectangles. Only buttons are rounded.
    - One accent, used as a thin line. */
+/* Until the two families have come, a face that the phone has stands in for them, drawn as wide and as high as they are. So no line breaks
+   anew when they come, and the page does not jump. iPhones and computers have Arial and Times, Android has Roboto and Noto Serif.
+   The numbers are worked out in tests/unit/typefaces.spec.ts. */
+@font-face { font-family: StandInSans; src: local("Arial"), local("ArialMT"), local("Liberation Sans"), local("Roboto"), local("Roboto Regular"), local("Roboto-Regular"); size-adjust: 101.2%; ascent-override: 95.8%; descent-override: 24.7%; line-gap-override: 0%; }
+@font-face { font-family: StandInSerif; src: local("Times New Roman"), local("TimesNewRomanPSMT"), local("Liberation Serif"); size-adjust: 103.9%; ascent-override: 70.7%; descent-override: 25.5%; line-gap-override: 0%; }
+@font-face { font-family: StandInSerif; font-style: italic; src: local("Times New Roman Italic"), local("TimesNewRomanPS-ItalicMT"), local("Liberation Serif Italic"); size-adjust: 97%; ascent-override: 75.8%; descent-override: 27.3%; line-gap-override: 0%; }
+@font-face { font-family: StandInSerifAndroid; src: local("Noto Serif"), local("Noto Serif Regular"), local("NotoSerif"), local("NotoSerif-Regular"); size-adjust: 87.8%; ascent-override: 83.7%; descent-override: 30.2%; line-gap-override: 0%; }
+@font-face { font-family: StandInSerifAndroid; font-style: italic; src: local("Noto Serif Italic"), local("NotoSerif-Italic"); size-adjust: 84.5%; ascent-override: 87%; descent-override: 31.4%; line-gap-override: 0%; }
 :root {
   --serif: var(--font-serif), Georgia, "Times New Roman", serif;
   --sans: var(--font-sans), system-ui, sans-serif;
