@@ -18,6 +18,8 @@ export async function editingJourneys(base: string, admin: Account, env: Record<
     if (shotsDir) fs.mkdirSync(shotsDir, { recursive: true })
     const person = async (screen: BrowserContextOptions, who = admin) => {
       const ctx = await browser.newContext(screen), page = await ctx.newPage()
+      // Every state that the menu was in is looked at, also one between two frames, which only a slow computer shows.
+      await page.addInitScript(() => { new MutationObserver((seen) => { if (seen.some((s) => /nav-open.*nav-hydrated/.test(s.oldValue ?? ''))) Object.assign(window, { opened: true }) }).observe(document, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true }) })
       // On a slow phone the admin still asks for somebody's settings then, and nobody catches the failure of that (Payload 3.94.2). It is no fault of a script.
       page.on('pageerror', (e) => { if (!cut || !/Failed to fetch/.test(String(e))) errors.push(String(e)) })
       await page.goto(base + '/admin/login')
@@ -39,7 +41,10 @@ export async function editingJourneys(base: string, admin: Account, env: Record<
 
     // 1. One person has the same piece open on two screens. What the older one shows is no longer the newest.
     const two = await make('pieces', { name: 'Two screens', shortDescription: 'Morning.' })
-    for (const { page } of [desk, phone]) await open(page, `/admin/collections/pieces/${two}`, '#field-name')
+    for (const { page } of [desk, phone]) {
+      await open(page, `/admin/collections/pieces/${two}`, '#field-name')
+      if (await page.evaluate(() => 'opened' in window)) fail('The menu opens by itself for a moment while a page comes up, and takes the press of whoever was quick')
+    }
     await desk.page.fill('#field-shortDescription', 'Morning. An evening of work.')
     if (!(await comes(async () => (await kept('pieces', two)).shortDescription === 'Morning. An evening of work.'))) fail('What is typed on a screen is not saved by itself')
     await phone.page.fill('#field-reference', 'x')
@@ -96,7 +101,7 @@ export async function editingJourneys(base: string, admin: Account, env: Record<
     if (await comes(() => grey.isDisabled())) { const at = (await grey.boundingBox())!; await desk.page.mouse.click(at.x + at.width / 2, at.y + at.height / 2) }
     else fail('The buttons are not grey while the admin saves by itself, so a press on one could not be tried')
     if (!(await comes(async () => { const now = await call('GET', `/api/pieces/${soon}?depth=0`); return now._status === 'published' && now.shortDescription === 'Typed last, and published.' }))) fail('“Publish”, pressed while the admin saves by itself, does nothing and says nothing')
-    await desk.page.unroute(/autosave=true/)
+    await desk.page.unrouteAll({ behavior: 'ignoreErrors' }) // one may still be held back
 
     // 3. No connection: it is said, leaving is asked about, and what was typed is saved as soon as there is one again.
     const far = await make('pieces', { name: 'No connection' })
@@ -153,7 +158,7 @@ export async function editingJourneys(base: string, admin: Account, env: Record<
     await desk.page.route(/\/api\/pieces\/\d+\?depth=0/, async (r) => { await sleep(1500); await r.continue() })
     await refused('#field-shortDescription', button)
     if (!(await comes(async () => (await kept('pieces', word)).shortDescription === 'Ask our concierge.'))) fail('What was typed right before a refused “Publish” is not in the draft')
-    await desk.page.unroute(/\/api\/pieces\/\d+\?depth=0/)
+    await desk.page.unrouteAll({ behavior: 'ignoreErrors' })
 
     // 5. Where a link leads is said beneath it, while it is typed.
     await open(desk.page, '/admin/globals/navigation', '.render-fields')
