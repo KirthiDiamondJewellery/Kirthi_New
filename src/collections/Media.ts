@@ -105,8 +105,8 @@ export const Media: CollectionConfig = {
         const merged = { ...(originalDoc ?? {}), ...data }
         const missing = detailProblems(merged)
         const from = merged.provenance === 'ai-extended' && idOf(merged.sourceOriginal)
-        // Its original can be taken off the site at this very moment. Then this waits until that is done, or that until this is.
-        await oneAtATime(req, ...[originalDoc?.id, from].filter(Boolean).map((one) => `media ${one}`))
+        // Somebody else may have its original in hand at this very moment, and take it off the site. Then this waits until that is done, or that until this is.
+        if (from) await oneAtATime(req, `media ${from}`)
         Object.assign(data, standing(merged, from ? await req.payload.findByID({ collection: 'media', id: from, depth: 0, disableErrors: true, req, overrideAccess: true }) : null))
         // What nobody can see may keep a word that was banned since: it has to leave the site at once.
         const words = merged.withheld ? [] : await wordProblems(req, collection.fields, { alt: merged.alt, title: merged.title, caption: merged.caption, credit: merged.credit })
