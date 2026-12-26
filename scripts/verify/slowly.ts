@@ -375,14 +375,22 @@ const TRIALS: [name: string, what: string, run: (t: Trial) => Promise<void>][] =
     if (!(await until(async () => (await has(page.locator('main .media img').nth(0))) && (await has(page.locator('main .media img').nth(1))), 15000, 250))) say('nobody asks for them again'); await shot()
   }],
   ['lost-script', 'A script that never comes', async ({ page, door, say, shot, ink }) => {
-    const html = await (await fetch(door.base + '/contact')).text(), last = html.match(/<script src="([^"]+)" async/g)?.at(-1)?.match(/src="([^"]+)"/)?.[1]
+    const last = (await (await fetch(door.base + '/contact')).text()).match(/<script src="([^"]+)" async/g)?.at(-1)?.match(/src="([^"]+)"/)?.[1], late = later(), menu = page.locator('#menu'), name = page.locator('header [data-open="menu"]'), shut = menu.locator('.menu-close')
     if (!last) return say('the page names no script')
+    // First it comes late. "Menu" is pressed before it is there, and the menu stays when it comes.
+    door.fate = (asked) => (asked === last ? late.comes : undefined)
+    await page.goto(door.base + '/shop', { waitUntil: 'commit' }); await name.waitFor(); await sleep(600); await name.tap(); await sleep(400); await shot()
+    if (!(await menu.isVisible())) say('“Menu” does nothing before the script has come')
+    late.letGo(); await listens(page); await sleep(300); await shot()
+    if (!(await menu.evaluate((d: HTMLDialogElement) => d.open))) say('the menu is gone as soon as the script has come')
+    await shut.tap(); await sleep(700); if (await menu.isVisible()) say('the menu, opened before the script had come, cannot be shut afterwards')
+    // Then it never comes.
     door.fate = (asked) => (asked === last ? 'never' : undefined)
     const contact = async () => { await page.goto(door.base + '/contact', { waitUntil: 'commit' }); await page.locator('#enquire-form [name="name"]').waitFor(); await sleep(600) }
     await contact(); await shot(); if ((await ink(page.locator('main h1'))).light < 60) say('the page cannot be read')
-    await page.locator('header [data-open="menu"]').tap(); await sleep(600); await shot()
-    const list = page.locator('#site-menu a[href="/shop"]').first(), at = await list.boundingBox(); if (!at || at.y < 0 || at.y > SCREEN.height) say('“Menu” leads nowhere')
-    await list.tap(); await page.waitForURL('**/shop', { waitUntil: 'commit', timeout: 8000 }).catch(() => say('a link does not lead on')); await sleep(600); await shot()
+    await name.tap(); await sleep(400); await shot()
+    if (await menu.isVisible()) { await shut.tap(); await sleep(400); if (await menu.isVisible()) say('the menu cannot be shut'); await name.tap(); await sleep(400); await menu.locator('a[href="/shop"]').first().tap() } else { say('“Menu” leads nowhere'); await page.goto(door.base + '/shop', { waitUntil: 'commit' }) }
+    await page.waitForURL('**/shop', { waitUntil: 'commit', timeout: 8000 }).catch(() => say('a link does not lead on')); await sleep(600); await shot()
     await contact(); await page.locator('#enquire-form [name="name"]').fill('Slow Line'); await page.locator('#enquire-form [name="phone"]').fill('9847000001')
     await page.locator('#enquire-form [type="submit"]').tap(); await page.waitForURL(/[?&]sent=/, { waitUntil: 'commit', timeout: 10000 }).catch(() => say(`the form cannot be sent, and leads to ${page.url()}`)); await sleep(800); await shot()
     const thanks = page.locator('#enquire-form .sent'), b = await thanks.boundingBox(); if (!b || b.y < 0 || b.y > SCREEN.height) say('whoever sends the form is not told that it has arrived')
@@ -427,6 +435,8 @@ export async function slowLine(base: string, admin: { email: string; password: s
       // The smaller copies of the pictures are made when they are first asked for. That is this machine's time and not the line's.
       await Promise.all(KINDS.map(async ([, path]) => { const html = await (await fetch(base + path)).text(); for (const url of new Set([...html.matchAll(/\/_next\/image\?url=[^"\s]+/g)].map((m) => m[0].replaceAll('&amp;', '&')))) await (await fetch(base + url, { headers: { accept: 'image/avif,image/webp,*/*' } })).arrayBuffer() }))
       const browser = await openChromium(), wrong = await door(base, FAULTS), times: [string, Awaited<ReturnType<typeof comes>>][] = [], heard: string[] = [], ready = Date.now()
+      // Words that wait for their typeface wait long enough to be seen waiting.
+      wrong.fate = (asked) => (/\.woff2/.test(asked) ? sleep(6000) : undefined)
       const jobs = [
         ...KINDS.map(([name, path]) => async () => { times.push([path, await comes(browser, base, path, fail, name)]) }),
         ...TRIALS.map(([name, what, run]) => async () => { const t = await trial(browser, base, (m) => fail(`${what}: ${m}.`)); await run(t).catch(async (e: Error) => { t.say(`it stopped, ${e.message.split('\n').slice(0, 4).join(' ').slice(0, 300)}`); await t.shot().catch(() => {}) }); await t.done(name) }),

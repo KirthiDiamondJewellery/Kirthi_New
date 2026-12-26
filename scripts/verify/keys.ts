@@ -147,7 +147,7 @@ export async function placesWithin(page: Page, base: string, fail: Say) {
   await page.waitForURL('**/shop#content')
   await thereAndBack('after “Skip to content”', '/shop#content')
   await page.goto(base + '/contact', { waitUntil: 'load' })
-  await page.goto(base + '/shop#site-menu', { waitUntil: 'load' })
+  await page.goto(base + '/shop#menu', { waitUntil: 'load' })
   if (!(await until(page, 'menu'))) return fail('a tap on “Menu” before the script was there is not answered afterwards')
   await thereAndBack('after a tap on “Menu” before the script was there', '/shop')
 }
