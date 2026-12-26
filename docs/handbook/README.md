@@ -125,6 +125,7 @@ Visitors see the total, its parts, and the day of the gold rate. From then on th
 |---|---|
 | No price on the page | Leave the whole tab empty |
 | A price that does not follow the gold rate | Enter it under **Fixed price instead**, with the GST in it. The parts are then not shown |
+| Other words beside the price than "including GST" | Write them under **Price note**, and say there too that the GST is in the price |
 | To say that a piece is sold | Set **Availability** to "Sold". The page says so beneath the name, the price goes, and the button says "Ask for one like it" |
 
 If a page says **Price on request** although you entered everything, the gold rate is too old. The next part says what to do.

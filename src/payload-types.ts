@@ -262,6 +262,9 @@ export interface Piece {
    * Leave empty to use the worked-out price. Fill only for a piece whose price should not follow the gold rate.
    */
   price?: number | null;
+  /**
+   * Stands beside the price in the place of “including GST”, so say here too what the price includes.
+   */
   priceNote?: string | null;
   availability?: ('available' | 'made-to-order' | 'sold') | null;
   leadTime?: string | null;
