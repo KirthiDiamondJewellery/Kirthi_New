@@ -198,15 +198,32 @@ export async function besidePictures(page: Page, url: string, fail: Say) {
   }
 }
 
-/** However many collections there are, their names stay whole words. */
+/** The words of a headline stay whole, also on the narrowest phone, and so do the names of collections, however many there are. */
 export async function wholeWords(page: Page, url: string, fail: Say) {
-  for (const width of [320, 900, 1280, 1440]) {
+  for (const width of [280, 320, 900, 1280, 1440]) {
     await visit(page, url, width)
-    const broken = await page.evaluate(() => [...document.querySelectorAll('main h3')].flatMap((h) => {
+    const broken = await page.evaluate(() => [...document.querySelectorAll('main :is(h1, h2, h3)')].flatMap((h) => {
       const node = h.firstChild, r = document.createRange()
       return node?.nodeType !== 3 ? [] : [...node.textContent!.matchAll(/\S+/g)].filter((w) => { r.setStart(node, w.index); r.setEnd(node, w.index + w[0].length); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1 }).map((w) => w[0])
     }))
     if (broken.length) fail(`at ${width} px these words are broken in two: ${broken.slice(0, 5).join(', ')}`)
+  }
+}
+
+/**
+ * Every title has room for a word as long as "Thirumangalyam", on the narrowest phone and on a small laptop, where a list has the least.
+ * The word is put in its place for the moment of measuring. The names of people, two in a row on a phone, are asked on the laptop only.
+ */
+export async function roomForWords(page: Page, url: string, fail: Say) {
+  for (const width of [320, 900]) {
+    await visit(page, url, width)
+    const narrow = await page.evaluate(() => [...document.querySelectorAll('main :is(h1, h2, h3):not(.vh)')].filter((h) => innerWidth >= 900 || !h.closest('.people')).flatMap((h) => {
+      const was = h.textContent!.trim(), r = document.createRange()
+      h.textContent = 'Thirumangalyam'
+      r.selectNodeContents(h)
+      return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1 ? [`“${was.slice(0, 40)}” (${Math.round(h.getBoundingClientRect().width)} px)`] : []
+    }))
+    if (narrow.length) fail(`at ${width} px a long word would be broken in two in the place of ${narrow.slice(0, 5).join(', ')}`)
   }
 }
 
