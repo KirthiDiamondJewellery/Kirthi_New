@@ -387,8 +387,8 @@ figure.fig figcaption { margin-top: 8px; font-size: 14px; color: var(--mute); di
 :is(.align-center, .align-end) :is(figcaption, .ends, .form) { text-align: start; }
 :is(.align-center, .align-end) > :is(.compare, .ends, .gallery, .form, .richtext:has(> figure)) { justify-self: var(--at); width: 100%; }
 /* A sentence or a photograph narrower than its cell moves as a whole. A question to press leaves its sign at the end of the line, and in the middle an unseen one stands opposite. */
-:is(.align-center, .align-end) :is(.sub, .alone, .questions :is(p, .richtext), .richtext > :not(figure)) { margin-left: auto; }
-.align-center :is(.sub, .alone, .questions :is(p, .richtext), .richtext > :not(figure)) { margin-right: auto; }
+:is(.align-center, .align-end) :is(.sub, .alone, .questions :is(p, .richtext), div > .richtext, .richtext > :not(figure)) { margin-left: auto; }
+.align-center :is(.sub, .alone, .questions :is(p, .richtext), div > .richtext, .richtext > :not(figure)) { margin-right: auto; }
 :is(.align-center, .align-end) .questions h3 { flex: 1; }
 .align-center .questions summary::before { content: "+"; visibility: hidden; font: 400 22px/1 var(--sans); }
 .space-s { height: 24px; } .space-m { height: 56px; } .space-l { height: 104px; }
