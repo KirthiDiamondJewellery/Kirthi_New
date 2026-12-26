@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import fs from 'node:fs'
+import { createRequire } from 'node:module'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -58,6 +59,16 @@ it('the way back closes the uppermost window, and leaves the page only when none
   // Another page is opened from the window, or the browser does not let itself be held.
   expect(goes('<dialog open></dialog>', 'push')).toEqual([true, undefined, 1])
   expect(goes('<dialog open></dialog>', 'traverse', false)).toEqual([true, undefined, 1])
+})
+it('on an iPhone the page stands where it stood when a window closes', async () => {
+  vi.stubGlobal('navigator', { platform: 'iPhone' })
+  // What holds the page still belongs to the windows of the admin, and only they know where it is.
+  const holds = ['@payloadcms/ui', '@faceless-ui/modal', 'body-scroll-lock'].reduce((from, name) => createRequire(from).resolve(name), import.meta.url)
+  const { disableBodyScroll: hold, enableBodyScroll: letGo } = await import(/* @vite-ignore */ holds), goes = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  const stands = (y: number) => { vi.stubGlobal('scrollY', y); window.dispatchEvent(new Event('scroll')) }, one = document.createElement('dialog')
+  stands(640); hold(one); await new Promise(requestAnimationFrame); stands(0); await new Promise(requestAnimationFrame)
+  expect(document.body.style.top).toBe('-640px'); letGo(one)
+  expect(goes.mock.lastCall?.[1]).toBe(640); expect(document.body.style.position).toBe('')
 })
 it('whoever loads the page anew while files wait to be saved is asked', () => {
   const asked = (page: string) => { document.querySelector('main')!.innerHTML = page; return !window.dispatchEvent(new Event('beforeunload', { cancelable: true })) }
