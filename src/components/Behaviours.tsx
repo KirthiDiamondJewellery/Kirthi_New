@@ -54,6 +54,8 @@ export function Behaviours() {
       }
       const late = setTimeout(done, 400)
       panel.addEventListener('transitionend', done)
+      // At a second Escape the browser itself shuts it, at once.
+      d.addEventListener('close', () => { delete d.dataset.closing }, { once: true })
     }
 
     /** Gives up after a while. Made by hand, because on phones that do not know AbortSignal.timeout the button would be dead. */
@@ -78,6 +80,8 @@ export function Behaviours() {
     /** The thanks take the place of the form, or the form comes back. */
     const thank = (ask: HTMLElement, sent: boolean) => { $('form', ask)!.hidden = sent; $('.sent', ask)!.hidden = !sent }
 
+    /** The gallery whose "Previous" or "Next" was pressed last, the picture that led to, and when. */
+    let turned: { track?: HTMLElement; to: number; at: number } = { to: 0, at: 0 }
     const onClick = (e: MouseEvent) => {
       const t = e.target as HTMLElement
       const opener = t.closest<HTMLElement>('[data-open]')
@@ -120,7 +124,10 @@ export function Behaviours() {
       const turn = t.closest<HTMLElement>('.gallery [data-turn]')
       if (turn) {
         const track = $('.gallery-track', turn.closest('.gallery')!)!, n = track.childElementCount
-        return track.scrollTo({ left: ((Math.round(track.scrollLeft / track.clientWidth) + Number(turn.dataset.turn) + n) % n) * track.clientWidth, behavior: reduce ? 'instant' : 'smooth' })
+        // Pressed again while the pictures are still moving, it goes on from where they are going, not from where they are.
+        const from = turned.track === track && e.timeStamp - turned.at < 1000 ? turned.to : Math.round(track.scrollLeft / track.clientWidth)
+        turned = { track, to: (from + Number(turn.dataset.turn) + n) % n, at: e.timeStamp }
+        return track.scrollTo({ left: turned.to * track.clientWidth, behavior: reduce ? 'instant' : 'smooth' })
       }
       const zoom = t.closest<HTMLElement>('[data-zoom]')
       if (zoom) openViewer(zoom)
