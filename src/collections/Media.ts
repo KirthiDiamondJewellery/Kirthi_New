@@ -1,7 +1,7 @@
 import type { CollectionAfterChangeHook, CollectionBeforeChangeHook, CollectionConfig, UploadFieldSingleValidation } from 'payload'
 import { APIError } from 'payload'
+import { orSay } from '@/fields/kinds'
 import { editorField, fileOrStaff, isEditorOrOwner, isStaff, nobody, ownerField, papersFor, roleOf, staffField } from '@/access'
-import { orSay, STILL } from '@/fields/kinds'
 import { wordProblems } from '@/hooks/publishRules'
 import { captions, captionsDoor } from '@/lib/captions'
 import { copyHere, edges, LONGEST } from '@/lib/edits'
@@ -153,7 +153,7 @@ export const Media: CollectionConfig = {
     { name: 'whyNot', type: 'ui', admin: { position: 'sidebar', components: { Field: '@/components/admin/WhyNot#WhyNot' } } },
     { name: 'withheld', label: 'Take it off the site', type: 'checkbox', access: { create: editorField, update: editorField }, admin: { position: 'sidebar', description: 'At once and everywhere, whatever pages use it, and with it every picture that was made from it. For example when somebody no longer wants to be shown.' } },
     { name: 'originalExpires', type: 'date', admin: { hidden: true } },
-    { name: 'poster', label: 'Poster frame (film only)', type: 'upload', relationTo: 'media', ...STILL, admin: { description: 'A real frame from the film, with its own alt text and provenance.', condition: (d) => String(d?.mimeType ?? '').startsWith('video/') } },
+    { name: 'poster', label: 'Poster frame (film only)', type: 'upload', relationTo: 'media', filterOptions: { mimeType: { contains: 'image/' } }, admin: { description: 'A real frame from the film, with its own alt text and provenance.', condition: (d) => String(d?.mimeType ?? '').startsWith('video/') } },
     {
       name: 'captions', label: 'Captions (film only)', type: 'textarea',
       hooks: { beforeValidate: [({ value }) => (value && captions(value).words) || value] },
