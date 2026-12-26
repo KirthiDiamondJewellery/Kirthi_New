@@ -198,6 +198,10 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
     await page.locator('#field-name').waitFor({ timeout: 20000 })
     if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) fail('The piece edit screen scrolls sideways on a phone')
     if (shotsDir) { await page.screenshot({ path: `${shotsDir}/admin-edit-phone.png` }); await page.goto(base + '/admin'); await page.locator('.kd').waitFor(); await page.screenshot({ path: `${shotsDir}/admin-dashboard-phone.png` }) }
+    // Payload itself shows what is wrong with a box only on a wide screen.
+    await page.goto(base + `/admin/collections/pieces/${id}`); await page.locator('form[data-form-ready="true"]').first().waitFor()
+    await page.fill('#field-name', ''); await page.locator('#action-save').click()
+    if (!(await page.locator('.field-error').first().waitFor({ timeout: 15000 }).then(() => true, () => false))) fail('On a phone the edit screen does not say what is wrong with a box')
     await page.setViewportSize({ width: 1280, height: 900 })
 
     // 6. The image is in use: it cannot be deleted, and the library says where it is used.

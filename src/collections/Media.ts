@@ -1,6 +1,6 @@
 import type { CollectionAfterChangeHook, CollectionBeforeChangeHook, CollectionConfig, UploadFieldSingleValidation } from 'payload'
 import { APIError } from 'payload'
-import { upload } from 'payload/shared'
+import { orSay } from '@/fields/kinds'
 import { editorField, fileOrStaff, isEditorOrOwner, isStaff, nobody, ownerField, papersFor, roleOf, staffField } from '@/access'
 import { UNSEEN } from '@/fields'
 import { wordProblems } from '@/hooks/publishRules'
@@ -19,8 +19,12 @@ const isOriginal = (_: unknown, s: { provenance?: string }) => s?.provenance ===
 const idOf = (v: unknown) => (v && typeof v === 'object' ? String((v as { id?: unknown }).id ?? '') : String(v ?? ''))
 const titles = (used: Usage[]) => used.slice(0, 5).map((u) => u.title).join(', ') + (used.length > 5 ? ` and ${used.length - 5} more` : '')
 
-/** A picture can be taken off the site whatever has become of the entries it names. A paper that was filed under another kind must not hold it there. */
-const unlessOff: UploadFieldSingleValidation = (value, options) => upload(value, (options.data as { withheld?: boolean | null }).withheld ? { ...options, filterOptions: undefined } : options)
+/**
+ * Only a new choice is looked at. A paper that was filed under another kind since keeps nobody from correcting a picture or
+ * from taking it off the site. The site looks itself, because a contributor may copy a picture whose paper they may not see.
+ */
+const newly = (words: string): UploadFieldSingleValidation => (value, options) =>
+  idOf(value) === idOf(options.previousValue) || orSay(words)(value, { ...options, overrideAccess: true })
 
 /**
  * The owner approves one picture, made in one way from one original. When any of that changes, the approval was for
@@ -139,7 +143,7 @@ export const Media: CollectionConfig = {
       { name: 'source', label: 'Photographer or source', type: 'text' },
       { name: 'takenOn', label: 'Date made', type: 'date' },
     ] },
-    { name: 'sourceOriginal', label: 'The original it was made from', type: 'upload', relationTo: 'media', admin: { condition: isAi }, filterOptions: { provenance: { equals: 'original' } }, validate: unlessOff },
+    { name: 'sourceOriginal', label: 'The original it was made from', type: 'upload', relationTo: 'media', admin: { condition: isAi }, filterOptions: { provenance: { equals: 'original' } }, validate: newly('This is not marked as an original. Set its provenance first, or choose another.') },
     { type: 'row', admin: { condition: isAi }, fields: [{ name: 'aiTool', label: 'Tool used', type: 'text' }, { name: 'aiNote', label: 'What was done', type: 'textarea', access: { read: staffField } }] },
     { type: 'row', admin: { condition: isAi }, fields: [
       { name: 'approved', label: 'Approved by the owner', type: 'checkbox', access: { create: ownerField, update: ownerField }, admin: { description: 'Tick this only after comparing it with the original: the piece and the people in it are unchanged, and everyone shown has agreed in writing to work of this kind. The approval falls when the file, the original, the tool or the note is changed.' } },
@@ -163,7 +167,7 @@ export const Media: CollectionConfig = {
     { type: 'collapsible', label: 'Details', admin: { initCollapsed: true, description: 'The caption and the credit stand below the picture where a page shows them. The title of a film is told to search engines. Everything else here is for your own records.' }, fields: [
       { name: 'title', type: 'text' }, { name: 'caption', type: 'text' }, { name: 'credit', type: 'text' },
       { type: 'row', fields: [{ name: 'location', type: 'text' }, { name: 'peopleShown', type: 'text', access: { read: staffField } }] },
-      { name: 'consentPaper', label: 'The paper in which they agree', type: 'upload', relationTo: 'documents', access: { read: editorField }, filterOptions: { kind: { equals: 'Consent' } }, validate: unlessOff, admin: { description: 'For your own records, when people can be recognised. The paper is kept as long as the photograph is there.' } },
+      { name: 'consentPaper', label: 'The paper in which they agree', type: 'upload', relationTo: 'documents', access: { read: editorField }, filterOptions: { kind: { equals: 'Consent' } }, validate: newly('This paper is not filed as a consent. Change its kind first, or choose another.'), admin: { description: 'For your own records, when people can be recognised. The paper is kept as long as the photograph is there.' } },
       { name: 'piecesShown', type: 'relationship', relationTo: 'pieces', hasMany: true },
       { name: 'album', type: 'text', index: true, admin: { description: 'A folder name, to keep a large library tidy.' } },
       { name: 'tags', type: 'text', hasMany: true },
