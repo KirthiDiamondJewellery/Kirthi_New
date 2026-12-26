@@ -252,13 +252,15 @@ const TRIALS: [name: string, what: string, run: (t: Trial) => Promise<void>][] =
     door.fate = (asked) => (/_next\/image.*slow-(hand|drawing)/.test(asked) ? late.comes : undefined)
     await open(page, door.base + PIECE); await shot()
     await push(-270)
-    if (!(await until(async () => (await count.textContent()) === '2', 3000, 100))) say('a push of the finger does not bring it into sight')
-    const before = JSON.stringify(await second.boundingBox()), { light } = await ink(second); await shot()
+    let was = NaN; const rests = async () => { const last = was; was = Math.round((await second.boundingBox())!.x); return was === last && was >= 0 && was < 60 }
+    if (!(await until(rests, 4000, 150))) say('a push of the finger does not bring it into sight')
+    if (!(await until(async () => (await count.textContent()) === '2', 2000, 100))) say(`it is in sight, and the words beneath it say that number ${await count.textContent()} is`)
+    const state = async () => JSON.stringify([await second.boundingBox(), await count.textContent()]), before = await state(), { light } = await ink(second); await shot()
     if (light < 25) say(`its place is empty (${light})`)
     late.letGo()
     if (!(await until(() => has(second.locator('img')), 8000, 100))) say('it does not come any more')
     await sleep(300); await shot()
-    if (JSON.stringify(await second.boundingBox()) !== before || (await count.textContent()) !== '2') say('when it comes, it does not stay where it is')
+    if ((await state()) !== before) say('when it comes, it does not stay where it is')
   }],
   ['viewer', 'The viewer, opened and turned on before the fine pictures have come', async ({ page, door, say, shot, ink }) => {
     const fine: Record<string, ReturnType<typeof later>> = { ring: later(), hand: later(), drawing: later() }
@@ -393,7 +395,7 @@ const TRIALS: [name: string, what: string, run: (t: Trial) => Promise<void>][] =
     await page.goto(door.base + '/shop', { waitUntil: 'commit' }); await name.waitFor(); await sleep(600); await name.tap(); await sleep(400); await shot()
     if (!(await menu.isVisible())) say('“Menu” does nothing before the script has come')
     late.letGo(); await listens(page); await sleep(300); await shot()
-    if (!(await menu.evaluate((d: HTMLDialogElement) => d.open))) say('the menu is gone as soon as the script has come')
+    if (!(await menu.evaluate((d: HTMLDialogElement) => d.open))) return say('the menu is gone as soon as the script has come')
     await shut.tap(); await sleep(700); if (await menu.isVisible()) say('the menu, opened before the script had come, cannot be shut afterwards')
   }],
   ['lost-typefaces', 'The typefaces never come', async ({ page, door, say, shot, ink }) => {

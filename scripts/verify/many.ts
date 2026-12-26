@@ -121,8 +121,13 @@ export async function manyPieces(base: string, admin: { email: string; password:
         const took: string[] = []
         for (const rate22 of [11615, 11700]) {
           await send('POST', '/api/globals/gold-rate', { rate22, rateDate: `${indiaDate(new Date())}T00:00:00.000Z`, keepDays: 3, automatic: false })
-          const saved = Date.now(), follow = pieces.filter((p) => p.goldWeight && p.availability !== 'sold')
-          const wrong = (await several(follow, async (p) => { const want = inr(priceOf(p, ratesFrom22(rate22), 3)!.total); let says = ''; return (await until(async () => { says = (await get('/shop/' + p.slug)).body.match(/<p class="price"[^>]*>([^<]*)/)?.[1].trim() ?? 'nothing'; return says === want }, SECONDS, 300)) ? '' : `${p.slug} says ${says} and should say ${want}` }, 6)).filter(Boolean)
+          const saved = Date.now(), follow = pieces.filter((p) => p.goldWeight && p.availability !== 'sold'), wrong: string[] = []
+          // When a dozen are wrong, nobody waits any longer for the others.
+          await several(follow, async (p) => {
+            const want = inr(priceOf(p, ratesFrom22(rate22), 3)!.total); let says = ''
+            const right = await until(async () => { says = (await get('/shop/' + p.slug)).body.match(/<p class="price"[^>]*>([^<]*)/)?.[1].trim() ?? 'nothing'; return says === want }, wrong.length < 12 ? SECONDS : 0, 300)
+            if (!right) wrong.push(`${p.slug} says ${says} and should say ${want}`)
+          }, 6)
           if (wrong.length) fail(`${SECONDS / 1000} s after a new gold rate ${wrong.length} of ${follow.length} prices are not right: ${few(wrong)}`)
           took.push(`${follow.length} prices, all of them read ${((Date.now() - saved) / 1000).toFixed(1)} s after a rate of ${rate22}`)
         }
@@ -151,6 +156,7 @@ async function adminOfMany(browser: Browser, base: string, auth: { authorization
   const turn = new Promise<void>((r) => { free = r })
   await Promise.all([1280, 390].map(async (width, which) => {
     const context = await browser.newContext({ viewport: { width, height: 800 }, deviceScaleFactor: 1, ...(which && { hasTouch: true, isMobile: true }) }), page = await context.newPage(), say = (m: string) => fail(`The admin at ${width} px: ${m}`)
+    page.setDefaultTimeout(15_000)
     await context.addCookies([{ name: 'payload-token', value: auth.authorization.replace(/^JWT /, ''), url: base }])
     await context.route((u) => /^https?:$/.test(u.protocol) && !['localhost', '127.0.0.1', new URL(base).hostname].includes(u.hostname), (r) => r.abort())
     let n = 0
@@ -159,7 +165,7 @@ async function adminOfMany(browser: Browser, base: string, auth: { authorization
     const step = async (what: string, fn: () => Promise<unknown>) => { try { await fn() } catch (e) { say(`${what} cannot be done: ${(e as Error).message.split('\n').slice(0, 3).join(' ').slice(0, 260)}`); await shot('stopped').catch(() => {}) } }
     const row = page.locator('.table tbody tr'), names = () => page.locator('.table tbody tr .cell-name').allInnerTexts(), of = () => page.locator('.page-controls__page-info, .collection-list__page-info').first().innerText().catch(() => '')
     const settles = async (want: (names: string[]) => boolean, what: string) => { let last: string[] = []; if (!(await until(async () => { last = await names(); return want(last) }, 8000, 150))) say(`${what}. It shows ${few(last) || 'nothing'}`) }
-    const list = async (query = '', path = '') => { await page.goto(`${base}/admin/collections/pieces${path}${query}`); await row.first().waitFor(); await sleep(300); const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (wide > 1) say(`the list of pieces is ${wide} px wider than the screen`) }
+    const list = async (query = '', path = '') => { await page.goto(`${base}/admin/collections/pieces${path}${query}`); await row.first().waitFor(); await sleep(300); const is = await page.evaluate(() => Math.max(innerWidth, document.documentElement.scrollWidth)); if (is > width) say(`the list of pieces is ${is} px wide, and the screen is not`) }
     let asked = 0
     page.on('request', (r) => { if (/^(PATCH|DELETE|POST)$/.test(r.method()) && /\/api\/pieces\b/.test(r.url())) asked++ })
     /** Pressed, asked, confirmed twice by an impatient hand. While it works, the button says so, and it goes out once; at the end a notice says what has become of it. */
@@ -171,7 +177,10 @@ async function adminOfMany(browser: Browser, base: string, auth: { authorization
       asked = 0
       const t = Date.now(); await confirm.dblclick(); await sleep(120); await shot(`${name}-works`)
       const notices = page.locator('.payload-toast-item'), all = () => notices.allInnerTexts().then((x) => x.join(' ').replace(/\s+/g, ' '))
-      if (!(await until(async () => { const said = await all(); return says.every((s) => s.test(said)) }, PATIENCE, 150))) say(`after “${name}” for ${DRAFTS} pieces at once the notice says “${await all()}”, and not ${says.join(' and ')}`)
+      // A notice goes away by itself: what it said is kept.
+      let said = ''
+      await until(async () => { const now = await all(); if (said && !now) return true; said = now; return says.every((s) => s.test(said)) }, PATIENCE, 150)
+      if (!says.every((s) => s.test(said))) say(`after “${name}” for ${DRAFTS} pieces at once the notice says “${said || 'nothing'}”, and not ${says.join(' and ')}`)
       const took = Date.now() - t, seen = await page.evaluate(() => (window as unknown as { while: string[] }).while ?? [])
       if (!seen.some((words) => words !== label)) say(`while “${name}” works, its button does not say so`)
       if (asked !== 1) say(`“${name}”, confirmed with two quick presses, goes out ${asked} times`)
