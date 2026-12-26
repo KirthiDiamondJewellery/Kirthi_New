@@ -42,6 +42,9 @@ export interface Config {
     'audit-log': AuditLog;
     problems: Problem;
     leftovers: Leftover;
+    orders: Order;
+    'order-events': OrderEvent;
+    complaints: Complaint;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
     'payload-locked-documents': PayloadLockedDocument;
@@ -72,6 +75,9 @@ export interface Config {
     'audit-log': AuditLogSelect<false> | AuditLogSelect<true>;
     problems: ProblemsSelect<false> | ProblemsSelect<true>;
     leftovers: LeftoversSelect<false> | LeftoversSelect<true>;
+    orders: OrdersSelect<false> | OrdersSelect<true>;
+    'order-events': OrderEventsSelect<false> | OrderEventsSelect<true>;
+    complaints: ComplaintsSelect<false> | ComplaintsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -91,6 +97,7 @@ export interface Config {
     announcements: Announcement;
     'banned-vocabulary': BannedVocabulary;
     verification: Verification;
+    selling: Selling;
   };
   globalsSelect: {
     home: HomeSelect<false> | HomeSelect<true>;
@@ -101,6 +108,7 @@ export interface Config {
     announcements: AnnouncementsSelect<false> | AnnouncementsSelect<true>;
     'banned-vocabulary': BannedVocabularySelect<false> | BannedVocabularySelect<true>;
     verification: VerificationSelect<false> | VerificationSelect<true>;
+    selling: SellingSelect<false> | SellingSelect<true>;
   };
   locale: null;
   widgets: {
@@ -218,11 +226,20 @@ export interface Piece {
       }[]
     | null;
   metal?: string | null;
-  purity?: string | null;
+  dimensions?: string | null;
   grossWeight?: number | null;
   netWeight?: number | null;
-  dimensions?: string | null;
+  /**
+   * Six letters or digits. For a pair, or a piece with parts that come off, one for each, with commas between them.
+   */
+  huid?: string | null;
+  hallmarkExempt?: ('under-2-grams' | 'kundan-polki-jadau') | null;
+  /**
+   * A ready ring needs its size and its inner diameter before it can be bought online.
+   */
+  isRing?: boolean | null;
   sizes?: string | null;
+  ringInside?: number | null;
   /**
    * One row for each kind of stone.
    */
@@ -235,6 +252,11 @@ export interface Piece {
         colour?: string | null;
         clarity?: string | null;
         cut?: string | null;
+        /**
+         * Has to be said of a diamond.
+         */
+        origin?: ('natural' | 'laboratory-grown') | null;
+        treatment?: string | null;
         setting?: string | null;
         id?: string | null;
       }[]
@@ -245,15 +267,18 @@ export interface Piece {
    * Not shown on the site yet.
    */
   certificateFile?: (number | null) | Document;
-  hallmark?: string | null;
   /**
    * Usually the net weight.
    */
   goldWeight?: number | null;
-  goldPurity?: ('18kt' | '22kt' | '24kt') | null;
+  /**
+   * Gold of 18, 22 and 24 carat follows the rate of the day. The others need a fixed price.
+   */
+  goldPurity?: ('9kt' | '14kt' | '18kt' | '20kt' | '22kt' | '23kt' | '24kt' | 'none') | null;
   diamondValue?: number | null;
   colouredStoneValue?: number | null;
   labour?: number | null;
+  hallmarkCharge?: number | null;
   /**
    * Once online buying is open, every piece can be bought unless you choose otherwise here.
    */
@@ -263,11 +288,29 @@ export interface Piece {
    */
   price?: number | null;
   /**
-   * Stands beside the price in the place of “including GST”, so say here too what the price includes.
+   * Asked for when the fixed price is new, or differs by more than a fifth from the one on the site.
+   */
+  priceAgain?: number | null;
+  /**
+   * Stands behind “including GST”.
    */
   priceNote?: string | null;
-  availability?: ('available' | 'made-to-order' | 'sold') | null;
+  /**
+   * That a piece is sold is not chosen here. It is said on the tab “Sold or held”, or by an order.
+   */
+  availability?: ('available' | 'made-to-order') | null;
+  /**
+   * Needed for “Made to order”. Empty for a ready piece: the usual number of days.
+   */
+  promiseDays?: number | null;
+  /**
+   * In words. Shown only while the piece cannot be bought online.
+   */
   leadTime?: string | null;
+  /**
+   * Needed before a ready piece can be bought online. It is never said on the site.
+   */
+  liesAt?: (number | null) | Boutique;
   customisable?: string | null;
   care?: string | null;
   relatedPieces?: (number | Piece)[] | null;
@@ -6192,6 +6235,233 @@ export interface Leftover {
   createdAt: string;
 }
 /**
+ * Every order on the site, and every piece that is held for a client or was sold in a boutique. Open one to see what to do next.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "orders".
+ */
+export interface Order {
+  id: number;
+  title?: string | null;
+  mode: 'test' | 'live';
+  state:
+    | 'awaiting'
+    | 'expired'
+    | 'cancelled'
+    | 'paid'
+    | 'making'
+    | 'sent'
+    | 'delivered'
+    | 'returned'
+    | 'held'
+    | 'sold'
+    | 'released';
+  reference: string;
+  number?: string | null;
+  token: string;
+  sender?: string | null;
+  cameFrom?: (number | null) | Order;
+  piece?: (number | null) | Piece;
+  madeToOrder?: boolean | null;
+  holdsPiece?: string | null;
+  holdUntil?: string | null;
+  payBy?: string | null;
+  moreTime?: number | null;
+  pieceCopy?: import('./lib/orders/contract').PieceCopy | null;
+  priceCopy?: import('./lib/orders/contract').PriceCopy | null;
+  amount?: number | null;
+  needsPan?: boolean | null;
+  huid?: string | null;
+  buyerName?: string | null;
+  buyerEmail?: string | null;
+  buyerPhone?: string | null;
+  phoneClean?: string | null;
+  reach?: string | null;
+  delivery?: ('courier' | 'collect') | null;
+  collectAt?: (number | null) | Boutique;
+  otherCollects?: string | null;
+  addressLine?: string | null;
+  locality?: string | null;
+  landmark?: string | null;
+  pin?: string | null;
+  town?: string | null;
+  stateCode?:
+    | (
+        | '01'
+        | '02'
+        | '03'
+        | '04'
+        | '05'
+        | '06'
+        | '07'
+        | '08'
+        | '09'
+        | '10'
+        | '11'
+        | '12'
+        | '13'
+        | '14'
+        | '15'
+        | '16'
+        | '17'
+        | '18'
+        | '19'
+        | '20'
+        | '21'
+        | '22'
+        | '23'
+        | '24'
+        | '26'
+        | '27'
+        | '29'
+        | '30'
+        | '31'
+        | '32'
+        | '33'
+        | '34'
+        | '35'
+        | '36'
+        | '37'
+        | '38'
+      )
+    | null;
+  ownAddress?: string | null;
+  recipientName?: string | null;
+  recipientPhone?: string | null;
+  wishes?: string | null;
+  terms?: import('./lib/orders/contract').Terms | null;
+  panSealed?: string | null;
+  dobSealed?: string | null;
+  panTail?: string | null;
+  panName?: string | null;
+  panProof?: ('pan' | 'form97' | 'abroad') | null;
+  panProofAt?: string | null;
+  panWanted?: boolean | null;
+  linkId?: string | null;
+  linkUrl?: string | null;
+  rzpOrderId?: string | null;
+  byTransfer?: boolean | null;
+  paymentId?: string | null;
+  paymentMethod?: string | null;
+  paidAmount?: number | null;
+  attempt?: ('failed' | 'pending' | 'taken' | 'wrong' | 'unknown') | null;
+  paidLate?: boolean | null;
+  askedAt?: string | null;
+  nextAskAt?: string | null;
+  settledBy?: ('message' | 'return' | 'look' | 'timer' | 'staff') | null;
+  handler?: (number | null) | User;
+  handlerAt?: (number | null) | Boutique;
+  promisedFirst?: string | null;
+  promisedBy?: string | null;
+  agreed?: string | null;
+  workToldAt?: string | null;
+  packingAt?: string | null;
+  pieceHereAt?: string | null;
+  billNumber?: string | null;
+  billDate?: string | null;
+  courier?: string | null;
+  tracking?: string | null;
+  proofAt?: string | null;
+  repairSince?: string | null;
+  returnAskedAt?: string | null;
+  returnWhy?: ('mind' | 'fault' | 'different' | 'late' | 'lost') | null;
+  returnWish?: ('repair' | 'replace' | 'money') | null;
+  refundDue?: number | null;
+  refundBy?: string | null;
+  refundSeen?: number | null;
+  refunded?: number | null;
+  refundOk?: number | null;
+  refundStartedAt?: string | null;
+  refundedAt?: string | null;
+  refundPaper?: string | null;
+  moneyLookedAt?: string | null;
+  dispute?: ('open' | 'lost' | 'over') | null;
+  disputeBy?: string | null;
+  placedAt?: string | null;
+  paidAt?: string | null;
+  knownAt?: string | null;
+  workBegunAt?: string | null;
+  sentAt?: string | null;
+  deliveredAt?: string | null;
+  closedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * What happened to each order, and when. The site writes it. It cannot be changed, and it goes when its order goes.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "order-events".
+ */
+export interface OrderEvent {
+  id: number;
+  order?: (number | null) | Order;
+  complaint?: (number | null) | Complaint;
+  at: string;
+  kind: 'step' | 'message' | 'mail' | 'alarm' | 'shown' | 'note';
+  what: string;
+  /**
+   * No names, no numbers of cards or papers.
+   */
+  text?: string | null;
+  by?: (number | null) | User;
+  byWhom?: string | null;
+  ids?: import('./lib/orders/contract').Ids | null;
+  key?: string | null;
+  to?: ('buyer' | 'house') | null;
+  tries?: number | null;
+  dueAt?: string | null;
+  doneAt?: string | null;
+  problem?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Every complaint is confirmed within 48 hours and settled within one month. Type in here what somebody tells you by telephone or in a boutique: it gets a number too.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "complaints".
+ */
+export interface Complaint {
+  id: number;
+  /**
+   * Given by the site when this is saved.
+   */
+  number?: string | null;
+  /**
+   * Empty: now.
+   */
+  receivedAt?: string | null;
+  /**
+   * One month later.
+   */
+  settleBy?: string | null;
+  name: string;
+  phone?: string | null;
+  email?: string | null;
+  orderNumber?: string | null;
+  /**
+   * Look it up, and choose it here.
+   */
+  order?: (number | null) | Order;
+  via?: ('site' | 'phone' | 'boutique' | 'email') | null;
+  text: string;
+  /**
+   * The person gets a copy of what stands above within 48 hours. Filled in here when it has left by e-mail. Otherwise send it by WhatsApp or by post, and say so here.
+   */
+  copySentAt?: string | null;
+  copySentBy?: ('email' | 'whatsapp' | 'post' | 'hand') | null;
+  /**
+   * It goes to the person by e-mail when you choose “Settled” and save. If there is no e-mail address, please call.
+   */
+  answer?: string | null;
+  state: 'new' | 'in-hand' | 'settled';
+  settledAt?: string | null;
+  sender?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
@@ -6394,6 +6664,18 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'leftovers';
         value: number | Leftover;
+      } | null)
+    | ({
+        relationTo: 'orders';
+        value: number | Order;
+      } | null)
+    | ({
+        relationTo: 'order-events';
+        value: number | OrderEvent;
+      } | null)
+    | ({
+        relationTo: 'complaints';
+        value: number | Complaint;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -6468,11 +6750,14 @@ export interface PiecesSelect<T extends boolean = true> {
         id?: T;
       };
   metal?: T;
-  purity?: T;
+  dimensions?: T;
   grossWeight?: T;
   netWeight?: T;
-  dimensions?: T;
+  huid?: T;
+  hallmarkExempt?: T;
+  isRing?: T;
   sizes?: T;
+  ringInside?: T;
   stones?:
     | T
     | {
@@ -6483,23 +6768,28 @@ export interface PiecesSelect<T extends boolean = true> {
         colour?: T;
         clarity?: T;
         cut?: T;
+        origin?: T;
+        treatment?: T;
         setting?: T;
         id?: T;
       };
   certificateLab?: T;
   certificateNumber?: T;
   certificateFile?: T;
-  hallmark?: T;
   goldWeight?: T;
   goldPurity?: T;
   diamondValue?: T;
   colouredStoneValue?: T;
   labour?: T;
+  hallmarkCharge?: T;
   sellingMode?: T;
   price?: T;
+  priceAgain?: T;
   priceNote?: T;
   availability?: T;
+  promiseDays?: T;
   leadTime?: T;
+  liesAt?: T;
   customisable?: T;
   care?: T;
   relatedPieces?: T;
@@ -10774,6 +11064,153 @@ export interface LeftoversSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "orders_select".
+ */
+export interface OrdersSelect<T extends boolean = true> {
+  title?: T;
+  mode?: T;
+  state?: T;
+  reference?: T;
+  number?: T;
+  token?: T;
+  sender?: T;
+  cameFrom?: T;
+  piece?: T;
+  madeToOrder?: T;
+  holdsPiece?: T;
+  holdUntil?: T;
+  payBy?: T;
+  moreTime?: T;
+  pieceCopy?: T;
+  priceCopy?: T;
+  amount?: T;
+  needsPan?: T;
+  huid?: T;
+  buyerName?: T;
+  buyerEmail?: T;
+  buyerPhone?: T;
+  phoneClean?: T;
+  reach?: T;
+  delivery?: T;
+  collectAt?: T;
+  otherCollects?: T;
+  addressLine?: T;
+  locality?: T;
+  landmark?: T;
+  pin?: T;
+  town?: T;
+  stateCode?: T;
+  ownAddress?: T;
+  recipientName?: T;
+  recipientPhone?: T;
+  wishes?: T;
+  terms?: T;
+  panSealed?: T;
+  dobSealed?: T;
+  panTail?: T;
+  panName?: T;
+  panProof?: T;
+  panProofAt?: T;
+  panWanted?: T;
+  linkId?: T;
+  linkUrl?: T;
+  rzpOrderId?: T;
+  byTransfer?: T;
+  paymentId?: T;
+  paymentMethod?: T;
+  paidAmount?: T;
+  attempt?: T;
+  paidLate?: T;
+  askedAt?: T;
+  nextAskAt?: T;
+  settledBy?: T;
+  handler?: T;
+  handlerAt?: T;
+  promisedFirst?: T;
+  promisedBy?: T;
+  agreed?: T;
+  workToldAt?: T;
+  packingAt?: T;
+  pieceHereAt?: T;
+  billNumber?: T;
+  billDate?: T;
+  courier?: T;
+  tracking?: T;
+  proofAt?: T;
+  repairSince?: T;
+  returnAskedAt?: T;
+  returnWhy?: T;
+  returnWish?: T;
+  refundDue?: T;
+  refundBy?: T;
+  refundSeen?: T;
+  refunded?: T;
+  refundOk?: T;
+  refundStartedAt?: T;
+  refundedAt?: T;
+  refundPaper?: T;
+  moneyLookedAt?: T;
+  dispute?: T;
+  disputeBy?: T;
+  placedAt?: T;
+  paidAt?: T;
+  knownAt?: T;
+  workBegunAt?: T;
+  sentAt?: T;
+  deliveredAt?: T;
+  closedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "order-events_select".
+ */
+export interface OrderEventsSelect<T extends boolean = true> {
+  order?: T;
+  complaint?: T;
+  at?: T;
+  kind?: T;
+  what?: T;
+  text?: T;
+  by?: T;
+  byWhom?: T;
+  ids?: T;
+  key?: T;
+  to?: T;
+  tries?: T;
+  dueAt?: T;
+  doneAt?: T;
+  problem?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "complaints_select".
+ */
+export interface ComplaintsSelect<T extends boolean = true> {
+  number?: T;
+  receivedAt?: T;
+  settleBy?: T;
+  name?: T;
+  phone?: T;
+  email?: T;
+  orderNumber?: T;
+  order?: T;
+  via?: T;
+  text?: T;
+  copySentAt?: T;
+  copySentBy?: T;
+  answer?: T;
+  state?: T;
+  settledAt?: T;
+  sender?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv_select".
  */
 export interface PayloadKvSelect<T extends boolean = true> {
@@ -11723,14 +12160,18 @@ export interface SiteSetting {
    */
   email?: string | null;
   /**
-   * Stands at the foot of every mail the site sends, below the name of the house, the boutiques and the email address, and nowhere else. Left empty, the line is left out.
+   * The person who answers complaints and questions about personal data. Stands at the foot of every mail the site sends, below the name of the house, the boutiques and the email address. Left empty, the line is left out. Once the name, the designation, a telephone number and an email address are entered, the site has a page for complaints. Online buying cannot open without these four.
    */
   complaints?: {
     name?: string | null;
+    title?: string | null;
+    phone?: string | null;
+    landline?: string | null;
+    email?: string | null;
     /**
-     * A telephone number or an email address.
+     * Only a private limited company has to name one before it sells online.
      */
-    contact?: string | null;
+    nodalOfficer?: string | null;
   };
   /**
    * Not on a page: told to search engines and AI assistants.
@@ -11817,9 +12258,13 @@ export interface Fact {
    */
   answerTime?: string | null;
   /**
-   * Not shown yet: it will stand beside the price once pieces can be bought online. Confirm the wording with your accountant.
+   * Stands beside the price of a ready piece while it can be bought online. Confirm the wording with your accountant.
    */
   orderTerms?: string | null;
+  /**
+   * Stands there instead when the piece is made to order. Confirm the wording with your accountant.
+   */
+  madeToOrderTerms?: string | null;
   /**
    * Shown below the certificate of a piece, and told to AI assistants.
    */
@@ -11902,6 +12347,96 @@ export interface Verification {
   mailTo?: string | null;
   everyNight?: boolean | null;
   told?: string | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * Whether pieces can be bought on the site, and how. While it is closed, visitors can ask about a piece as before.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "selling".
+ */
+export interface Selling {
+  id: number;
+  on?: boolean | null;
+  /**
+   * One address for each person who has to know. The boutique that has the piece gets the mail about a new order as well, at its address for enquiries. Empty: the address in the site settings.
+   */
+  alertsTo?: string[] | null;
+  legalName?: string | null;
+  businessForm?: ('proprietorship' | 'partnership' | 'llp' | 'company') | null;
+  companyNumber?: string | null;
+  headOffice?: string | null;
+  gstin?: string | null;
+  /**
+   * Shown if it is filled in.
+   */
+  bisNumber?: string | null;
+  /**
+   * Empty: the address in the site settings.
+   */
+  customerEmail?: string | null;
+  mobile?: string | null;
+  landline?: string | null;
+  helplineSince?: string | null;
+  returnsPage?: (number | null) | Policy;
+  deliveryPage?: (number | null) | Policy;
+  paymentPage?: (number | null) | Policy;
+  privacyPage?: (number | null) | Policy;
+  termsPage?: (number | null) | Policy;
+  accessPage?: (number | null) | Policy;
+  /**
+   * Razorpay ends no link sooner than 15 minutes after it is made.
+   */
+  payMinutes: number;
+  /**
+   * After that the first screen asks whether it is still there.
+   */
+  clientHours: number;
+  /**
+   * Raise it only when Razorpay has raised yours.
+   */
+  maxOnline: number;
+  upiLimit: number;
+  paymentNote?: string | null;
+  /**
+   * As the buyer reads it, on the page of an order alone. Empty: a bank transfer is not offered.
+   */
+  bankDetails?: string | null;
+  refundDays: number;
+  /**
+   * A piece can have its own.
+   */
+  deliveryDays: number;
+  courierName?: string | null;
+  courierContract?: string | null;
+  /**
+   * A dearer piece is always collected.
+   */
+  courierLimit?: number | null;
+  courierInsurer?: string | null;
+  courierMissing: number;
+  courierClaim: number;
+  checkFrom?: string | null;
+  checkTo?: string | null;
+  /**
+   * Not the person who designed the pages.
+   */
+  checkedBy?: string | null;
+  checkFixed?: string | null;
+  signedOn?: string | null;
+  signedBy?: string | null;
+  keepUnpaidDays: number;
+  /**
+   * At the latest 90 days after sending.
+   */
+  keepPanDays: number;
+  enquiryMonths: number;
+  /**
+   * Written by the site. The test mail is sent on the tab “Check”.
+   */
+  mailProvenAt?: string | null;
+  mailProvenFor?: string | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -12548,7 +13083,11 @@ export interface SiteSettingsSelect<T extends boolean = true> {
     | T
     | {
         name?: T;
-        contact?: T;
+        title?: T;
+        phone?: T;
+        landline?: T;
+        email?: T;
+        nodalOfficer?: T;
       };
   social?:
     | T
@@ -12591,6 +13130,7 @@ export interface FactsSelect<T extends boolean = true> {
   history?: T;
   answerTime?: T;
   orderTerms?: T;
+  madeToOrderTerms?: T;
   certification?: T;
   hallmark?: T;
   exchangePolicyName?: T;
@@ -12649,6 +13189,58 @@ export interface VerificationSelect<T extends boolean = true> {
   mailTo?: T;
   everyNight?: T;
   told?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "selling_select".
+ */
+export interface SellingSelect<T extends boolean = true> {
+  on?: T;
+  alertsTo?: T;
+  legalName?: T;
+  businessForm?: T;
+  companyNumber?: T;
+  headOffice?: T;
+  gstin?: T;
+  bisNumber?: T;
+  customerEmail?: T;
+  mobile?: T;
+  landline?: T;
+  helplineSince?: T;
+  returnsPage?: T;
+  deliveryPage?: T;
+  paymentPage?: T;
+  privacyPage?: T;
+  termsPage?: T;
+  accessPage?: T;
+  payMinutes?: T;
+  clientHours?: T;
+  maxOnline?: T;
+  upiLimit?: T;
+  paymentNote?: T;
+  bankDetails?: T;
+  refundDays?: T;
+  deliveryDays?: T;
+  courierName?: T;
+  courierContract?: T;
+  courierLimit?: T;
+  courierInsurer?: T;
+  courierMissing?: T;
+  courierClaim?: T;
+  checkFrom?: T;
+  checkTo?: T;
+  checkedBy?: T;
+  checkFixed?: T;
+  signedOn?: T;
+  signedBy?: T;
+  keepUnpaidDays?: T;
+  keepPanDays?: T;
+  enquiryMonths?: T;
+  mailProvenAt?: T;
+  mailProvenFor?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

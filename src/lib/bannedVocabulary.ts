@@ -1,6 +1,8 @@
 /** Words the house never uses, and what it says instead. The live list is edited in the admin (Banned vocabulary). */
 export const DEFAULT_WORDS = ['concierge', 'private viewing', 'private appointment', 'private consultation'].map((term) => ({ term, useInstead: 'consultation, or bespoke consultation' }))
 export const DEFAULT_BANNED = DEFAULT_WORDS.map((w) => w.term)
+/** What the rules on fair trade do not allow a shop to say about refunds and delivery. The house cannot change this list, so it stands apart from its own. */
+export const UNLAWFUL = ['no refund', 'not refundable', 'non-refundable', 'will not be taken back', 'at no extra charge', 'free delivery', 'free shipping']
 
 /** What an entry holds that nobody wrote, or that no visitor reads. */
 export const NOT_TEXT = new Set(['id', '_status', 'createdAt', 'updatedAt', 'deletedAt', 'publishedSlug', 'savedBy', 'savedFrom', 'prepared', 'consent', 'blockType', 'blockName', 'url', 'filename', 'mimeType', 'email', 'hash', 'salt'])
@@ -25,7 +27,7 @@ export function findBanned(text: string, list: string[]): string[] {
   for (const raw of list) {
     const term = raw.trim().toLowerCase()
     if (!term) continue
-    const pattern = term.split(/\s+/).map(escape).join('\\s+')
+    const pattern = plain(term).trim().split(/\s+/).map(escape).join('\\s+')
     // A simple plural is the same word.
     if (new RegExp(`(?<![\\p{L}\\p{N}])${pattern}(?:e?s)?(?![\\p{L}\\p{N}])`, 'iu').test(text)) hits.push(term)
   }

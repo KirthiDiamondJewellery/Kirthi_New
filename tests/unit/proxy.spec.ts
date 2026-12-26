@@ -1,8 +1,9 @@
 import { readdirSync, readFileSync } from 'fs'
-import { unstable_doesMiddlewareMatch as runsFor } from 'next/experimental/testing/server'
+import { unstable_doesMiddlewareMatch as runsFor, unstable_getResponseFromNextConfig as answers } from 'next/experimental/testing/server'
 import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { signTime } from '@/lib/enquiry'
+import nextConfig from '../../next.config'
 
 const visit = async (path: string, headers: Record<string, string> = {}) => {
   const { proxy } = await import('@/proxy')
@@ -111,13 +112,27 @@ describe('the list of addresses', () => {
 })
 
 describe('what the site answers without a page', () => {
+  const order = '0a1b2c3d4e'.repeat(4)
   /** Every address in the code that is answered by a route, read from the folders themselves. */
-  const routes = readdirSync('src/app/(frontend)', { recursive: true, encoding: 'utf8' }).filter((f) => /(^|\/)route\.tsx?$/.test(f)).map((f) => '/' + f.replace(/\/route\.tsx?$/, ''))
+  const routes = readdirSync('src/app/(frontend)', { recursive: true, encoding: 'utf8' }).filter((f) => /(^|\/)route\.tsx?$/.test(f)).map((f) => '/' + f.replace(/\/route\.tsx?$/, '').replace('[token]', order))
   it('is let through, the calls of the host by the clock above all: at the door each of them would get the page “not found”, and nobody would notice', async () => {
     const timed = (JSON.parse(readFileSync('vercel.json', 'utf8')) as { crons: { path: string }[] }).crons.map((c) => c.path).filter((p) => !p.startsWith('/api/'))
-    expect(timed).toEqual(expect.arrayContaining(['/gold-rate/refresh', '/housekeeping']))
+    expect(timed).toEqual(expect.arrayContaining(['/gold-rate/refresh', '/housekeeping', '/orders/tidy']))
     expect(routes.length).toBeGreaterThan(9)
     for (const path of new Set([...timed, ...routes])) expect((await visit(path)).opens, path).toBe(true)
+  })
+  it('so is the form of a piece, an order and a complaint, which are on no list, and nothing that only looks like one', async () => {
+    const there = [`/buy/lotus-ring?from=${order}`, `/order/${order}`, `/order/${order}/step`, '/order/return?razorpay_payment_id=pay_1', '/order/unknown', '/complaints/7KQ2M9XRTW']
+    for (const path of there) expect((await visit(path)).opens, path).toBe(true)
+    for (const path of ['/buy', '/buy/lotus/ring', '/order', '/order/known', `/order/${order.slice(1)}`, `/order/${order}0`, `/order/${order}/more`, '/orders', '/complaints', '/complaints/a/b', '/who-you-buy-from']) expect((await visit(path)).status, path).toBe(404)
+    // The two pages are found once they exist, as every page is.
+    paths.push('/complaints', '/who-you-buy-from')
+    vi.resetModules()
+    for (const path of ['/complaints', '/who-you-buy-from']) expect((await visit(path)).opens, path).toBe(true)
+    // What belongs to one buyer stays out of search, and the two pages do not.
+    const robots = async (path: string) => (await answers({ url: `http://house.test${path}`, nextConfig })).headers.get('x-robots-tag')
+    for (const path of there) expect(await robots(path), path).toBe('noindex, nofollow')
+    for (const path of ['/shop/lotus-ring', '/complaints', '/who-you-buy-from', '/order-of-merit']) expect(await robots(path), path).toBeNull()
   })
 })
 

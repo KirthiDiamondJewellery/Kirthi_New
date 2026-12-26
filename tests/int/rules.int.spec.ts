@@ -81,6 +81,17 @@ describe('publishing rules', () => {
     await payload.updateGlobal({ slug: 'banned-vocabulary', data: { terms } })
     await payload.delete({ collection: 'pieces', where: { name: { equals: 'With concierge' } } })
   })
+  it('refuses at a piece, in a policy and in the settings what the rules on fair trade do not allow, and not in an article about it', async () => {
+    const said = (made: Promise<unknown>) => made.then(() => 'kept', (e: Error) => e.message), body = 'Made-to-order pieces are not refundable.'
+    const why = /“not refundable” stands in: (.+)\. The rules on fair trade do not allow this sentence\. Write what does apply\./
+    expect((await said(payload.create({ collection: 'pieces', data: { name: 'Ring', customisable: body, _status: 'published' } as never, ...as('editor') }))).match(why)?.[1]).toBe('Made-to-order and customisable options')
+    expect((await said(payload.create({ collection: 'policies', data: { title: 'Returns', summary: body, _status: 'published' } as never, ...as('editor') }))).match(why)?.[1]).toBe('Summary')
+    expect((await said(payload.updateGlobal({ slug: 'facts', data: { orderTerms: body }, ...as('editor') }))).match(why)?.[1]).toBe('Terms for ready pieces')
+    expect(await said(payload.create({ collection: 'policies', data: { title: 'Returns, not finished', summary: body, _status: 'draft' } as never, draft: true, ...as('editor') }))).toBe('kept')
+    expect(await said(payload.create({ collection: 'pages', data: { title: 'What a shop may not write', introduction: body, _status: 'published' } as never, ...as('editor') }))).toBe('kept')
+    // The words the house begins with are allowed themselves.
+    expect(await said(payload.updateGlobal({ slug: 'facts', data: { gstPercent: 3 }, ...as('editor') }))).toBe('kept')
+  })
   it('the words the list began with still count when somebody empties it', async () => {
     const { terms } = await payload.findGlobal({ slug: 'banned-vocabulary' })
     expect((await payload.updateGlobal({ slug: 'banned-vocabulary', data: { terms: [] }, ...as('owner') })).terms).toEqual([])

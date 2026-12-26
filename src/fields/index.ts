@@ -1,4 +1,4 @@
-import type { Field, RelationshipFieldSingleValidation, Tab, UploadFieldSingleValidation } from 'payload'
+import type { Field, NumberFieldSingleValidation, RelationshipFieldSingleValidation, Tab, UploadFieldSingleValidation } from 'payload'
 import { APIError } from 'payload'
 import { relationship, upload } from 'payload/shared'
 import { editorField, staffField } from '@/access'
@@ -21,6 +21,9 @@ export const media = (name: string, label: string, description?: string, extra: 
 export const NEEDED = 'Needed: this cannot be published without it.'
 export const neededMedia = (name: string, label: string): Field => media(name, label, NEEDED, { validate: ((v, options) => upload(v, { ...options, required: true })) as UploadFieldSingleValidation } as Partial<Field>)
 export const neededEntry: RelationshipFieldSingleValidation = (v, options) => relationship(v, { ...options, required: true })
+/** A box for a count, such as days. Half of one is a slip, and the database would take it. */
+export const whole = (min: number, max = Infinity): NumberFieldSingleValidation => (v) =>
+  v === null || v === undefined || (Number.isInteger(v) && Number(v) >= min && Number(v) <= max) || `Write a whole number${max < Infinity ? ` from ${min} to ${max}` : `, at least ${min}`}.`
 
 export const gallery = (name: string, label: string, description?: string): Field => ({
   name, label, type: 'array', labels: { singular: 'Image or film', plural: 'Images and films' }, admin: { description, initCollapsed: true },

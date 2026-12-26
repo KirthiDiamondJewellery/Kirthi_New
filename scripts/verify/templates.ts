@@ -143,13 +143,13 @@ export async function templateChecks(base: string, admin: { email: string; passw
     const media = (await (await fetch(base + `/api/media/${hero}`, { headers: auth })).json()) as { url?: string }
     if (!media.url || !(await fetch(new URL(media.url, base))).ok) fail('A complete photograph does not load for a visitor')
     if ((await fetch(base + `/api/media/${hero}`)).ok) fail('A visitor can read the record of a photograph')
-    const long = await post('/api/pieces', { name: 'A piece with an exceptionally long descriptive name that a real catalogue would never use but an import might produce', slug: 'template-long', reference: 'REFERENCE-NUMBER-OF-UNUSUAL-LENGTH-000000000001', shortDescription: 'Supercalifragilisticexpialidocious'.repeat(6), images: [{ image: hero, role: 'hero' }], dimensions: 'From 1,250.5 to 1,420.5 mm', sizes: '6 7 8 9 10 11 12 13 14 15 16 17 18', stones: [{ type: 'Diamond', shape: 'Round brilliant with an unusually long shape description', carat: 12.345, count: 144 }], _status: 'published' })
+    const long = await post('/api/pieces', { name: 'A piece with an exceptionally long descriptive name that a real catalogue would never use but an import might produce', slug: 'template-long', reference: 'REFERENCE-NUMBER-OF-UNUSUAL-LENGTH-000000000001', shortDescription: 'Supercalifragilisticexpialidocious'.repeat(6), images: [{ image: hero, role: 'hero' }], dimensions: 'From 1,250.5 to 1,420.5 mm', sizes: '6 7 8 9 10 11 12 13 14 15 16 17 18', stones: [{ type: 'Diamond', origin: 'natural', shape: 'Round brilliant with an unusually long shape description', carat: 12.345, count: 144 }], _status: 'published' })
     const full = await post('/api/pieces', {
       name: 'Full piece', slug: 'template-full', reference: 'KD-0001', category: 'Ring', shortDescription: 'A solitaire ring made for one stone.', description: rich('The ring was drawn for the stone it holds.'), designStory: rich('Four claws, cut by hand, hold the stone above a tapered band.'),
       images: [{ image: hero, role: 'hero' }, { image: worn, role: 'on-body' }, { image: sketch, role: 'sketch' }],
-      metal: 'Gold', purity: '18kt', grossWeight: 4.2, netWeight: 3.9, dimensions: '6.5 mm head', sizes: 'Made to size', hallmark: 'BIS hallmarked',
-      stones: [{ type: 'Diamond', shape: 'Round brilliant', carat: 1.01, colour: 'F', clarity: 'VS1', cut: 'Excellent', count: 1, setting: 'Four-claw' }, { type: 'Diamond', shape: 'Round', carat: 0.12, count: 12, setting: 'Pavé' }],
-      certificateLab: 'GIA', certificateNumber: '0000000000', availability: 'made-to-order', leadTime: '2 weeks', care: 'Clean with a soft brush.', sellingMode: 'enquire', price: 350000, priceNote: 'Including GST',
+      metal: 'Gold', goldWeight: 3.9, goldPurity: '18kt', grossWeight: 4.2, netWeight: 3.9, dimensions: '6.5 mm head', sizes: 'Made to size', isRing: true, ringInside: 16.5, huid: 'AB12CD',
+      stones: [{ type: 'Diamond', origin: 'natural', shape: 'Round brilliant', carat: 1.01, colour: 'F', clarity: 'VS1', cut: 'Excellent', count: 1, setting: 'Four-claw' }, { type: 'Diamond', origin: 'laboratory-grown', treatment: 'heated', shape: 'Round', carat: 0.12, count: 12, setting: 'Pavé' }],
+      certificateLab: 'GIA', certificateNumber: '0000000000', availability: 'made-to-order', leadTime: '2 weeks', care: 'Clean with a soft brush.', sellingMode: 'enquire', price: 350000, priceAgain: 350000, priceNote: 'engraving included',
       relatedPieces: minimal.doc ? [minimal.doc.id] : [], _status: 'published',
     })
     // A piece priced from the gold rate: gold at the day's rate, plus stones and labour, plus GST.
@@ -168,7 +168,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
       const first = await until(async () => { const x = await page1(); return x.includes('₹3,17,180') ? x : null }, 15000, 500)
       if (!first) fail('A piece of 4.2 g of 18kt gold at Rs 9,510, Rs 2,50,000 of diamonds and Rs 18,000 labour should cost ₹3,17,180 with 3% GST; the page does not show that')
       else {
-        for (const want of ['Gold, 4.2 g of 18kt', '₹39,942', 'Diamonds', '₹2,50,000', 'Labour', '₹18,000', 'GST at 3%', '₹9,238', `Price for ${new Date(day()).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}`, 'PAN or another ID', 'Enquire about this piece']) if (!first.includes(want)) fail(`The priced piece does not show “${want}”`)
+        for (const want of ['Gold, 4.2 g of 18 carat (750)', '₹39,942', 'Diamonds', '₹2,50,000', 'Labour', '₹18,000', 'GST at 3%', '₹9,238', `Price for ${new Date(day()).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}`, 'PAN or another ID', 'Enquire about this piece']) if (!first.includes(want)) fail(`The priced piece does not show “${want}”`)
         if (first.includes('Coloured stones')) fail('The priced piece shows a coloured stones line though it has none')
         const html = await (await fetch(base + '/shop/template-priced')).text()
         if (!/"offers":\{"@type":"Offer","price":317180,"priceCurrency":"INR","availability":"https:\/\/schema.org\/InStoreOnly"/.test(html)) fail('The priced piece does not offer its worked-out price, as sold in the boutiques, in its Product data')
@@ -226,7 +226,8 @@ export async function templateChecks(base: string, admin: { email: string; passw
         if (f.first.srcset < 3) fail(`@${width}: the hero image is offered at only ${f.first.srcset} width(s)`)
       }
       if (!f.lazy) fail(`@${width}: images below the first are not lazy`)
-      for (const want of ['Full piece', 'KD-0001', '₹3,50,000', 'The details', '18kt', 'BIS hallmarked', 'Round brilliant', '1.01 ct', 'Clarity VS1', 'GIA', 'From sketch to piece', 'Related pieces', 'Minimal piece', 'Four claws']) if (!f.text.toLowerCase().includes(want.toLowerCase())) fail(`@${width}: the full piece does not show “${want}”`)
+      for (const want of ['Full piece', 'KD-0001', '₹3,50,000', 'including GST, engraving included', 'The details', '18 carat (750)', 'Hallmarked, with HUID', 'Inner diameter 16.5 mm', 'Round brilliant', '1.01 ct', 'Natural', 'Laboratory-grown, heated', 'Clarity VS1', 'GIA', 'From sketch to piece', 'Related pieces', 'Minimal piece', 'Four claws']) if (!f.text.toLowerCase().includes(want.toLowerCase())) fail(`@${width}: the full piece does not show “${want}”`)
+      if (f.text.includes('AB12CD')) fail(`@${width}: the page shows the number of the hallmark, which anybody could copy`)
       if (!/"@type":"Product"/.test(f.ld) || !/"image":\[/.test(f.ld)) fail(`@${width}: Product data is missing or has no image`)
       if (/https?:\/\/[^"]*https?:\/\//.test(f.ld)) fail(`@${width}: structured data carries a doubled address`)
       if (width === 390) {

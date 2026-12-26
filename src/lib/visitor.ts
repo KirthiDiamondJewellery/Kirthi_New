@@ -32,7 +32,7 @@ function linesOf(headers: Headers): [range: string, line: string] {
 
 const HALF = 16
 /** What is stored beside a request instead of the address, which cannot be read from it: one half for the range, one for the line. */
-export const senderOf = (headers: Headers, secret: string) => linesOf(headers).map((l) => createHash('sha256').update(`${secret}:${l}`).digest('hex').slice(0, HALF)).join('')
+export const senderOf = (headers: Headers) => linesOf(headers).map((l) => createHash('sha256').update(`${process.env.PAYLOAD_SECRET || 'dev'}:${l}`).digest('hex').slice(0, HALF)).join('')
 
 /** From one range in an hour. A mobile network puts many of its customers into one, so this is far more than from one line. */
 const PER_RANGE = 150

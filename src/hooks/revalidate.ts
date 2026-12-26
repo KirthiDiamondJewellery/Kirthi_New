@@ -30,8 +30,8 @@ export const revalidateOnDelete: CollectionAfterDeleteHook = async ({ doc }) => 
   await refresh()
   return doc
 }
-/** What a visitor can see of the gold rate. It is read eleven times a day, and most readings change none of it. */
-const SEEN = ['rate22', 'rate18', 'rate24', 'rateDate', 'keepDays']
+/** What a visitor can see of the gold rate: the prices, and whether a piece can be bought, which waits while a reading is held. The rate is read eleven times a day, and most readings change none of it. */
+const SEEN = ['rate22', 'rate18', 'rate24', 'rateDate', 'keepDays', 'heldRate22']
 export const revalidateGlobal: GlobalAfterChangeHook = async ({ doc, previousDoc, global }) => {
   if (global.slug === 'verification') return doc
   if (global.slug !== 'gold-rate') await refresh()

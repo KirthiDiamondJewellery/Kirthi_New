@@ -96,6 +96,11 @@ describe('a fault of the site', () => {
     await fails(new Error('x'), '/admin/reset/0123456789abcdef0123456789abcdef01234567')
     expect((await noted()).map((p) => p.example)).toEqual(['/admin/reset/…'])
   })
+  it('does not write down the address of an order, which opens it, nor of a complaint', async () => {
+    const order = `/order/${'0123456789abcdef'.repeat(3).slice(0, 40)}`
+    for (const [i, path] of [order, `${order}/step?x=1`, '/complaints/KD-C-0007'].entries()) await fails(new Error(`fault ${'abc'[i]}`), path)
+    expect((await noted()).map((p) => p.example)).toEqual(['/order/…', '/order/…', '/complaints/…'])
+  })
   it('is for the owner alone, who may take it away', async () => {
     await fails(new Error('x'))
     const [p] = await noted()

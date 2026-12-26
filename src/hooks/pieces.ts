@@ -1,0 +1,75 @@
+import { APIError, type CollectionBeforeChangeHook, type CollectionBeforeDeleteHook, type PayloadRequest, type TextFieldSingleValidation, type Where } from 'payload'
+import { savesDraft } from '@/lib/draftSave'
+import { wasLive } from '@/lib/live'
+import { everOrdered, holderOf, isFree } from '@/lib/orders/rules'
+import { moment } from '@/lib/orders/words'
+import { modeNow } from '@/lib/selling'
+import { andList } from '@/lib/text'
+import type { Order, Piece } from '@/payload-types'
+
+/** As it is engraved: in capitals. Between two of them stand a comma and a space. */
+export const tidyHuid = ({ value }: { value?: unknown }) => String(value ?? '').toUpperCase().split(/[\s,;]+/).filter(Boolean).join(', ') || null
+/** The number of a certificate without the blanks that come along when it is copied from somewhere: with one of them it would seem to be another number. */
+export const tidyNumber = ({ value }: { value?: unknown }) => String(value ?? '').trim().replace(/\s+/g, ' ') || null
+export const isHuid: TextFieldSingleValidation = (v) => !v || /^[A-Z0-9]{6}(, ?[A-Z0-9]{6})*$/.test(v) || 'A HUID has six letters or digits, for example AB12CD. Between two of them stands a comma.'
+
+/** One page, one thing: the number of a hallmark or of a certificate that stands on another piece of the site means that one piece has two pages, and could be sold twice. */
+async function elsewhere(req: PayloadRequest, piece: Partial<Piece>) {
+  const { id, huid, certificateNumber: number, certificateLab: lab } = piece
+  const other = async (where: Where) => (await req.payload.find({ collection: 'pieces', where: { and: [{ _status: { equals: 'published' } }, ...(id ? [{ id: { not_equals: id } }] : []), where] }, limit: 1, depth: 0, select: { name: true, slug: true }, overrideAccess: true, req })).docs[0]
+  const says = (what: string, on?: Pick<Piece, 'name' | 'slug'>) => (on ? [`This ${what} already stands on “${on.name}” (/shop/${on.slug}). One piece can have only one page.`] : [])
+  return [
+    ...(huid ? says('HUID', await other({ or: huid.split(', ').map((one) => ({ huid: { contains: one } })) })) : []),
+    // Two laboratories may give the same number to two stones.
+    ...(number ? says('certificate number', await other({ and: [{ certificateNumber: { equals: number } }, ...(lab ? [{ or: [{ certificateLab: { equals: lab } }, { certificateLab: { exists: false } }] }] : [])] })) : []),
+  ]
+}
+
+/** What a piece needs before it goes on the site, besides the rules for every page. */
+export async function pieceProblems(req: PayloadRequest, data: Record<string, unknown>): Promise<string[]> {
+  const piece = data as Partial<Piece>, before = piece.id ? (wasLive(req, 'pieces', piece.id)?.price as number | null) : null
+  const unsaid = (piece.stones ?? []).flatMap((s, i) => (/diamond/i.test(s.type ?? '') && !s.origin ? [`row ${i + 1}`] : []))
+  // A slip of a finger is a person's. What the site saves by itself was typed by nobody.
+  const again = req.user && piece.price && piece.priceAgain !== piece.price && (!before || Math.abs(piece.price - before) > before / 5)
+  return [
+    ...(await elsewhere(req, piece)),
+    ...(unsaid.length ? [`Say of each diamond whether it is natural or laboratory-grown: Stones, ${andList(unsaid)}.`] : []),
+    ...(again ? ['Please type the fixed price a second time. It is new, or differs by more than a fifth from the last one.'] : []),
+  ]
+}
+
+/** The second price has done its work once the piece is on the site. Left standing, it would say yes to a later slip. */
+export const priceSaidTwice: CollectionBeforeChangeHook = ({ data }) => (data._status === 'published' ? { ...data, priceAgain: null } : data)
+
+const no = (says: string) => new APIError(says, 400, undefined, true)
+/** " until 14:35 on 26 December", or nothing once that is over. */
+const until = (iso: string | null | undefined, now: Date) => (iso && new Date(iso) > now ? ` until ${moment(new Date(iso))}` : '')
+/** "Order 7KQ2M9XRTW is waiting for payment until 14:35 on 26 December." `at` is the address of its screen, for whoever has to end it. */
+export const orderWaits = (o: Pick<Order, 'reference' | 'payBy'>, now: Date, at = '') => `Order ${o.reference}${at && ` (${at})`} is waiting for payment${until(o.payBy, now)}.`
+
+/**
+ * A piece that somebody can still pay for, or that is held for a client, stays where it is until that has ended, whoever
+ * takes it down: a person, the trash or a plan. A free one is taken down on a tab of its own, because mostly it has been
+ * sold, and then that has to be said. Of a piece made to order nobody asks this, and of a sold one it is known.
+ */
+export const staysWhileTaken: CollectionBeforeChangeHook = async ({ context, data, originalDoc, req }) => {
+  const id = originalDoc?.id as number | undefined, trashed = Boolean(data.deletedAt && !originalDoc?.deletedAt), live = id ? wasLive(req, 'pieces', id) : null
+  if (!id || !(trashed || (live && data._status === 'draft' && !savesDraft(req, data._status)))) return data
+  const now = new Date(), holder = await holderOf(req.payload, id, modeNow(), req)
+  if (isFree(holder, now)) {
+    if (!trashed && req.payloadAPI !== 'local' && !context.takenOff && live!.availability !== 'made-to-order')
+      throw no('Has it been sold? Then press “Sold in the boutique” on the tab “Sold or held”. If it is only to be hidden, press “Take it off the site” there.')
+  } else if (holder!.state === 'awaiting') throw no(`${orderWaits(holder!, now, `/admin/collections/orders/${holder!.id}`)} End it first.`)
+  else if (holder!.state === 'held') throw no(`It is held for a client${until(holder!.holdUntil, now)}. End the hold first (/admin/collections/pieces/${id}/now).`)
+  return data
+}
+/** “Take it off the site” on that tab. Nothing is sold by it. */
+export const takeOffTheSite = (req: PayloadRequest, id: number) =>
+  req.payload.update({ collection: 'pieces', id, data: { _status: 'draft' }, depth: 0, req, user: req.user, overrideAccess: false, context: { takenOff: true } })
+
+/** The papers of a sale name their piece for years, so it is never deleted for good while there is an order. */
+export const staysWithOrders: CollectionBeforeDeleteHook = async ({ id, req }) => {
+  if (!(await everOrdered(req.payload, [id], req)).length) return
+  const { deletedAt } = await req.payload.findByID({ collection: 'pieces', id, depth: 0, trash: true, select: { deletedAt: true }, overrideAccess: true, req })
+  throw no(deletedAt ? 'This piece has an order, so it stays in the trash.' : 'This piece has an order. Take it off the site instead.')
+}

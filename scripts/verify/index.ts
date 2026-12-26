@@ -46,9 +46,10 @@ const dbName = `kirthi_verify_${Date.now()}`
 const dbUrl = adminDb.replace(/\/[^/]*$/, '/' + dbName), copyName = dbName + '_copy'
 const local = `http://localhost:${PORT}`
 const env = { DATABASE_URL: dbUrl, TEST_DATABASE_URL: dbUrl, PAYLOAD_SECRET: 'verify-' + dbName, NEXT_PUBLIC_SITE_URL: local, INTERNAL_ORIGIN: local, NODE_ENV: 'production',
-  // Whatever this machine has: a check never writes to the real storage, sends a real mail or tells Bing of a test page.
+  // Whatever this machine has: a check never writes to the real storage, sends a real mail, tells Bing of a test page or asks Razorpay.
   // The site that is looked at in the browser gets a stand-in for the storage, see "store".
   BLOB_READ_WRITE_TOKEN: '', SMTP_HOST: '', SMTP_PASS: '', INDEXNOW_KEY: '', CRON_SECRET: MARKERS.CRON_SECRET,
+  RAZORPAY_KEY_ID: '', RAZORPAY_KEY_SECRET: '', RAZORPAY_WEBHOOK_SECRET: '', RAZORPAY_API: '', NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: '',
   // The pictures made for the run lie in a folder of their own, and go with it.
   FILES_DIR: path.join(os.tmpdir(), dbName) }
 /** The build gets a value for every secret, as on the host, so that one that reaches a browser can be found. The server runs without mail. */

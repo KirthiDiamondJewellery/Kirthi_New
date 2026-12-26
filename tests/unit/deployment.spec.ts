@@ -45,6 +45,13 @@ describe('a deployment', () => {
     expect(worthKnowing({ VERCEL_ENV: 'preview' })).toEqual([])
     expect(worthKnowing({ VERCEL_ENV: 'preview', SMTP_HOST: 'm' })).toEqual([expect.stringMatching(/^SMTP_HOST is set for this trial/)])
   })
+  it('says when online buying has only some of its settings, in a trial as well, and nothing when it has none or all', () => {
+    const quiet = { ...live, SMTP_HOST: 'm', INDEXNOW_KEY: 'k' }, all = { RAZORPAY_KEY_ID: 'a', RAZORPAY_KEY_SECRET: 'b', RAZORPAY_WEBHOOK_SECRET: 'c', NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: 'd' }
+    for (const at of [quiet, { VERCEL_ENV: 'preview' }]) {
+      expect([worthKnowing(at), worthKnowing({ ...at, ...all })]).toEqual([[], []])
+      expect(worthKnowing({ ...at, ...all, RAZORPAY_KEY_SECRET: '', NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: undefined })).toEqual([expect.stringMatching(/^Online buying has only some of its four settings\. Not set: RAZORPAY_KEY_SECRET, NEXT_SERVER_ACTIONS_ENCRYPTION_KEY\./)])
+    }
+  })
 })
 
 describe('what the host is told', () => {
@@ -103,8 +110,9 @@ describe('.env.example', () => {
   it('lists every setting the code reads, and no other', () => {
     const files = ['src', 'scripts'].flatMap((d) => (readdirSync(d, { recursive: true }) as string[]).filter((f) => /\.(ts|tsx|mts)$/.test(f)).map((f) => path.join(d, f))).concat('next.config.ts', 'vitest.setup.ts')
     // Set by the machine, the host or the tools themselves; nobody types them.
+    // RAZORPAY_API is the address of a stand-in for Razorpay, which only the checks set.
     // The key for previews is given as well, and named all the same: it is a secret, and the checks look for every secret that is named there.
-    const given = /^(CI|NODE_ENV|NEXT_RUNTIME|NEXT_PHASE|GITHUB_STEP_SUMMARY|HOUSE_NUMBERS|POSTGRES_URL|VERCEL(?!_AUTOMATION_BYPASS_SECRET$)(_\w+)?)$/
+    const given = /^(CI|NODE_ENV|NEXT_RUNTIME|NEXT_PHASE|GITHUB_STEP_SUMMARY|HOUSE_NUMBERS|POSTGRES_URL|RAZORPAY_API|VERCEL(?!_AUTOMATION_BYPASS_SECRET$)(_\w+)?)$/
     const read = new Set(files.flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/(?:process\.env|settings|env)\.([A-Z][A-Z_0-9]+)\b/g)].map((m) => m[1])).filter((n) => !given.test(n)))
     expect([...listed].sort()).toEqual([...read].sort())
   })

@@ -147,6 +147,15 @@ describe('what a reading sets off', () => {
     expect((await refreshGoldRate(payload, serve(pageWith('11,615')))).outcome).toBe('unchanged')
     expect(refreshed).not.toHaveBeenCalled()
   })
+  it('refreshes them as well when a reading is held, and when it has ended: while one is held no piece with gold can be bought', async () => {
+    await start()
+    expect((await refreshGoldRate(payload, serve(pageWith('12,400')))).outcome).toBe('held')
+    expect(refreshed.mock.calls).toEqual([[PRICED, 'page']])
+    refreshed.mockClear()
+    expect((await refreshGoldRate(payload, serve(pageWith('11,600')))).outcome).toBe('unchanged')
+    expect((await rate()).heldRate22 ?? null).toBeNull()
+    expect(refreshed.mock.calls).toEqual([[PRICED, 'page']])
+  })
   it('writes both figures into the log, and nothing when nothing changed', async () => {
     await start()
     const before = await count()

@@ -7,8 +7,9 @@ import { guardRate } from '@/hooks/goldRate'
 import { indexNowHome } from '@/hooks/indexNow'
 import { globalPublishRules, globalRestoreRules } from '@/hooks/publishRules'
 import { DEFAULT_WORDS } from '@/lib/bannedVocabulary'
-import { numberProblem } from '@/lib/contact'
+import { numberProblem, phoneProblem } from '@/lib/contact'
 import { far, KEEP_DAYS, ratesFrom22 } from '@/lib/goldRate'
+import { TERMS } from '@/lib/orders/texts'
 
 const row = (...fields: Field[]): Field => ({ type: 'row', fields })
 const link = (extra: Field[] = []): Field[] => [row({ name: 'label', type: 'text', required: true }, linkTo('link', { required: true })), ...extra]
@@ -72,7 +73,10 @@ export const SiteSettings: GlobalConfig = {
       row({ name: 'name', type: 'text', required: true, defaultValue: 'Kirthi Diamond Jewellery' }, { name: 'shortName', type: 'text', defaultValue: 'Kirthi', admin: { description: NOT_YET } }),
       media('logo', 'Logo', 'Not used yet: the site shows the logo it was built with.'),
       row({ name: 'whatsapp', label: 'WhatsApp number', type: 'text', validate: numberProblem, admin: { description: 'Used only if no boutique has a WhatsApp number of its own.' } }, { name: 'email', type: 'email', defaultValue: 'info@kirthidiamonds.com', admin: { description: 'Receives a request when no boutique was chosen, or when the boutique has no address of its own.' } }),
-      { name: 'complaints', label: 'Who answers complaints', type: 'group', admin: { description: 'Stands at the foot of every mail the site sends, below the name of the house, the boutiques and the email address, and nowhere else. Left empty, the line is left out.' }, fields: [row({ name: 'name', type: 'text' }, { name: 'contact', label: 'How to reach them', type: 'text', admin: { description: 'A telephone number or an email address.' } })] },
+      { name: 'complaints', label: 'Who answers complaints', type: 'group', admin: { description: 'The person who answers complaints and questions about personal data. Stands at the foot of every mail the site sends, below the name of the house, the boutiques and the email address. Left empty, the line is left out. Once the name, the designation, a telephone number and an email address are entered, the site has a page for complaints. Online buying cannot open without these four.' }, fields: [
+        row({ name: 'name', type: 'text' }, { name: 'title', label: 'Designation', type: 'text' }), row({ name: 'phone', label: 'Telephone', type: 'text', validate: phoneProblem }, { name: 'landline', type: 'text', validate: phoneProblem }, { name: 'email', type: 'email' }),
+        { name: 'nodalOfficer', type: 'text', admin: { description: 'Only a private limited company has to name one before it sells online.' } },
+      ] },
       { name: 'social', label: 'Social links', type: 'array', admin: { description: TOLD }, fields: [row({ name: 'network', type: 'text', required: true }, webLink('url', { required: true }))] },
     ] },
     { label: 'Search defaults', fields: [
@@ -94,10 +98,11 @@ export const Facts: GlobalConfig = {
     { name: 'leadTimes', type: 'array', admin: { description: IN_SECTION }, defaultValue: [{ item: 'Solitaires', duration: '2 weeks' }, { item: 'Engagement rings', duration: '2 weeks' }, { item: 'Bridal sets', duration: '2 to 4 weeks', condition: 'once the design is finalised' }],
       fields: [row({ name: 'item', label: 'What it applies to', type: 'text', required: true }, { name: 'duration', type: 'text', required: true }, { name: 'condition', type: 'text' })] },
     { name: 'pricingBasis', label: 'How a piece is priced', type: 'textarea', defaultValue: 'The certified diamonds and the weight of gold, plus making charges.', admin: { description: IN_SECTION } },
-    row({ name: 'gstPercent', label: 'GST on jewellery (%)', type: 'number', defaultValue: 3, min: 0, max: 28, admin: { description: 'Added to every price. Left empty, 3% is added. Confirm the rate with your accountant.' } }, { name: 'idThreshold', label: 'PAN or ID needed above (Rs)', type: 'number', defaultValue: 200000, admin: { description: 'The page of a piece that costs more says so.' } }),
+    row({ name: 'gstPercent', label: 'GST on jewellery (%)', type: 'number', defaultValue: 3, min: 0, max: 28, admin: { description: 'Added to every price. Left empty, 3% is added. Confirm the rate with your accountant.' } }, { name: 'idThreshold', label: 'PAN needed when an order is more than (Rs)', type: 'number', defaultValue: 200000, admin: { description: 'The page of a piece that costs more says so.' } }),
     { name: 'history', label: 'The house, in a sentence', type: 'textarea', defaultValue: 'Dealing in diamonds since 1975, first as diamond cutters, and in jewellery since 2006.', admin: { description: TOLD_TO_AI } },
     { name: 'answerTime', label: 'When a request is answered', type: 'text', admin: { description: 'One sentence for somebody who has just sent a request, for example: The boutique answers by the next working day. Left empty, they read that the request has arrived and that they can call.' } },
-    { name: 'orderTerms', label: 'Terms for online orders', type: 'textarea', defaultValue: 'Prices include GST. Delivery is by insured courier, signed for, at no extra charge. Made-to-order pieces are not refundable. Ready pieces may be returned within 7 days, unworn and with their certificate.', admin: { description: 'Not shown yet: it will stand beside the price once pieces can be bought online. Confirm the wording with your accountant.' } },
+    { name: 'orderTerms', label: 'Terms for ready pieces', type: 'textarea', defaultValue: TERMS.ready, admin: { rows: 8, description: 'Stands beside the price of a ready piece while it can be bought online. Confirm the wording with your accountant.' } },
+    { name: 'madeToOrderTerms', label: 'Terms for pieces made to order', type: 'textarea', defaultValue: TERMS.made, admin: { rows: 8, description: 'Stands there instead when the piece is made to order. Confirm the wording with your accountant.' } },
     row({ name: 'certification', label: 'Certification statement', type: 'textarea', admin: { description: 'Shown below the certificate of a piece, and told to AI assistants.' } }, { name: 'hallmark', label: 'Hallmark statement', type: 'textarea', admin: { description: TOLD_TO_AI } }),
     { name: 'exchangePolicyName', type: 'text', admin: { description: NOT_YET } },
   ],

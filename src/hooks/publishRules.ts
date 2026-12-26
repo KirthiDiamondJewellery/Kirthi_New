@@ -2,7 +2,7 @@ import type { CollectionBeforeChangeHook, CollectionBeforeOperationHook, Field, 
 import { APIError } from 'payload'
 import { roleOf } from '@/access'
 import { addressesNow, entryAt, filesAmong, redirectsNow } from '@/lib/addresses'
-import { DEFAULT_WORDS, scanDocument } from '@/lib/bannedVocabulary'
+import { DEFAULT_WORDS, scanDocument, UNLAWFUL } from '@/lib/bannedVocabulary'
 import { collectUploads } from '@/lib/collectUploads'
 import { newestOf, savesDraft } from '@/lib/draftSave'
 import { idOf } from '@/lib/eachBox'
@@ -27,14 +27,18 @@ async function wordsNotUsed(req: PayloadRequest): Promise<Word[]> {
   }
 }
 
+/** Each of these words that was found, with every place it stands in. */
+function placesOf(fields: Field[], data: Record<string, unknown>, words: string[]): { term: string; at: string }[] {
+  const places = new Map<string, Set<string>>()
+  for (const hit of scanDocument(data, words)) places.set(hit.term, (places.get(hit.term) ?? new Set()).add(placeOf(fields, data, hit.path)))
+  return [...places].map(([term, at]) => ({ term, at: [...at].join('; ') }))
+}
 /** One sentence for each word found: the word, every place it stands in, and what to write instead. Nothing is changed by itself. */
 export async function wordProblems(req: PayloadRequest, fields: Field[], data: Record<string, unknown>): Promise<string[]> {
   const words = await wordsNotUsed(req)
-  const places = new Map<string, Set<string>>()
-  for (const hit of scanDocument(data, words.map((w) => w.term))) places.set(hit.term, (places.get(hit.term) ?? new Set()).add(placeOf(fields, data, hit.path)))
-  return [...places].map(([term, at]) => {
+  return placesOf(fields, data, words.map((w) => w.term)).map(({ term, at }) => {
     const instead = words.find((w) => w.term.trim().toLowerCase() === term)?.useInstead?.trim()
-    return `The house does not use “${term}”. It stands in: ${[...at].join('; ')}.${instead ? ` Write instead: ${instead}.` : ''}`
+    return `The house does not use “${term}”. It stands in: ${at}.${instead ? ` Write instead: ${instead}.` : ''}`
   })
 }
 
@@ -64,12 +68,17 @@ async function linkProblems(req: PayloadRequest, fields: Field[], data: Record<s
   ]
 }
 
+/** `fair`: where the house says what holds for a purchase. An article may write about what the rules do not allow. `more`: what else this kind of entry needs. */
+type Asked = { consent?: boolean; restored?: boolean; fair?: boolean; more?: (req: PayloadRequest, data: Record<string, unknown>) => Promise<string[]> }
 /** Runs every rule that guards publishing. Throws one message that lists everything to fix, in plain words. */
-export async function checkPublishable(req: PayloadRequest, fields: Field[], data: Record<string, unknown>, opts: { consent?: boolean; restored?: boolean } = {}) {
+export async function checkPublishable(req: PayloadRequest, fields: Field[], data: Record<string, unknown>, opts: Asked = {}) {
   const problems: string[] = []
   if (roleOf(req) === 'contributor') problems.push('Contributors can save drafts. Ask an editor or the owner to publish.')
 
   problems.push(...(await wordProblems(req, fields, data)))
+  const unfair = opts.fair ? placesOf(fields, data, UNLAWFUL) : []
+  if (unfair.length) problems.push(`${unfair.map(({ term, at }) => `“${term}” stands in: ${at}.`).join(' ')} The rules on fair trade do not allow this sentence. Write what does apply.`)
+  if (opts.more) problems.push(...(await opts.more(req, data)))
 
   const gaps = [...new Set(gapsIn(data).map((g) => `${g.gap} (${placeOf(fields, data, g.path)})`))]
   if (gaps.length) problems.push(`There is still a gap in square brackets: ${gaps.join('; ')}. Fill it in, or take the brackets away.`)
@@ -120,7 +129,7 @@ export const noteSeveral: CollectionBeforeOperationHook = ({ args, collection, c
 }
 
 export const publishRules =
-  (opts: { consent?: boolean; always?: boolean } = {}): CollectionBeforeChangeHook =>
+  (opts: Asked & { always?: boolean } = {}): CollectionBeforeChangeHook =>
   async ({ data, req, collection, originalDoc, context }) => {
     if (originalDoc?.deletedAt && roleOf(req) === 'contributor') throw new APIError('This is in the trash. An editor or the owner can bring it back.', 403, undefined, true)
     const live = originalDoc?.id && collection.versions?.drafts ? await readLive(req, collection.slug, originalDoc.id) : null
@@ -145,7 +154,7 @@ export const publishRules =
 
 /** Settings pages go live the moment they are saved, so every save is checked. */
 export const globalPublishRules: GlobalBeforeChangeHook = async ({ data, req, global, originalDoc }) => {
-  await checkPublishable(req, global.fields, { ...(originalDoc ?? {}), ...data })
+  await checkPublishable(req, global.fields, { ...(originalDoc ?? {}), ...data }, { fair: true })
   return data
 }
 
@@ -153,7 +162,7 @@ export const globalPublishRules: GlobalBeforeChangeHook = async ({ data, req, gl
 export const globalRestoreRules: NonNullable<NonNullable<GlobalConfig['hooks']>['beforeOperation']>[number] = async ({ args, global, operation, req }) => {
   if (operation === 'restoreVersion') {
     const { version } = await req.payload.findGlobalVersionByID({ slug: global.slug as 'home', id: args.id, depth: 0, req, overrideAccess: true })
-    await checkPublishable(req, global.fields, version as unknown as Record<string, unknown>, { restored: true })
+    await checkPublishable(req, global.fields, version as unknown as Record<string, unknown>, { restored: true, fair: true })
   }
   return args
 }

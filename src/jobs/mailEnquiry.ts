@@ -1,14 +1,10 @@
 import type { Payload, PayloadRequest, TaskConfig, Where } from 'payload'
 import { isEditorOrOwner } from '@/access'
 import { BOUTIQUES_IN_ORDER, readable } from '@/lib/contact'
+import { fault } from '@/lib/fault'
 import { sendMail } from '@/lib/mailFoot'
 import type { Enquiry } from '@/payload-types'
 
-/** What went wrong, for the log: the kind of fault, never the visitor's words. A database error repeats the whole request in its message. */
-export const fault = (e: unknown) => {
-  const x = (e ?? {}) as { name?: string; code?: string; cause?: { code?: string; constraint?: string; table?: string } }
-  return { kind: x.name, code: x.code ?? x.cause?.code, constraint: x.cause?.constraint, table: x.cause?.table }
-}
 const why = (e: unknown) => fault(e).code ?? fault(e).kind
 
 /** A mail the mail server did not take is tried again after 5, 10, 20, 40 and 80 minutes and then every two hours, for two days in all. So a server that is back is asked soon, however long it was gone. */
