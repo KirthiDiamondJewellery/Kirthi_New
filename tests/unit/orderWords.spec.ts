@@ -7,7 +7,7 @@ import { isSaid, said } from '@/lib/orders/said'
 import { text } from '@/lib/orders/texts'
 import { clock, day, hour, masked, moment, money, near, shortDay, weekday } from '@/lib/orders/words'
 import { DEFAULT_BANNED, findBanned, UNLAWFUL } from '@/lib/bannedVocabulary'
-import { alarm, anOrder, aSite, asNow, CALICUT, COLLECT, days, KOCHI, NOW, paidThenEnded } from '../shop'
+import { alarm, anOrder, aSite, asNow, CALICUT, COLLECT, days, KOCHI, later, NOW, paidThenEnded } from '../shop'
 
 const at = (iso: string) => new Date(iso)
 const zone = process.env.TZ
@@ -112,6 +112,7 @@ describe('every code has a sentence', () => {
       ['moved', 'buyer', { ...o, buyerEmail: 'anitha@example.com' }, {}, 'Your details are changed. The link in the first e-mail no longer works; the new one is on its way to an…@example.com.'],
       ['cancel-wish', 'buyer', o, { call: 'on Monday' }, 'We see where the piece is and call you on Monday.'], ['look', 'buyer', o, {}, 'We looked again. Nothing has reached us yet.'], ['look', 'buyer', anOrder({ state: 'paid' }), {}, 'Paid.'],
       ['deliver', 'staff', anOrder({ state: 'delivered', deliveredAt: '2027-01-08T06:00:00.000Z' }), {}, 'Done. The buyer can return the piece until 15 January.'],
+      ['came-back', 'staff', anOrder({ state: 'paid' }), {}, 'Noted. Correct the address if it was wrong, then send it again.'], ['came-back', 'staff', anOrder({ state: 'paid', returnAskedAt: later(-60), returnWhy: 'mind' }), {}, 'Noted. He did not want the piece any more, so call him first.'],
       // Repaired, and with him again. The seven days are not counted anew.
       ['deliver', 'staff', anOrder({ state: 'delivered', deliveredAt: '2027-01-08T06:00:00.000Z', sentAt: '2027-02-01T06:00:00.000Z' }), {}, 'Done.'], ['deliver', 'staff', anOrder({ state: 'delivered', madeToOrder: true }), {}, 'Done.'],
       ['here', 'staff', ended, {}, 'Now refund ₹2,46,100 in Razorpay.'], ['take-back', 'staff', { ...ended, byTransfer: true }, {}, 'Now pay ₹2,46,100 to the account the money came from.'],
@@ -194,6 +195,9 @@ describe('the sentences that stand in several places', () => {
     expect(asked({ returnWhy: 'mind' })).toBe(`You told us on 15 January 2027 that you want to return the piece. That is in time.${ends}`)
     expect(asked({ returnWhy: 'mind', returnAskedAt: '2027-01-16T06:00:00.000Z' })).toBe(`You told us on 16 January 2027 that you want to return the piece.${ends}`)
     expect([asked({ returnWhy: 'fault', returnWish: 'repair' }), asked({ returnWhy: 'different', returnWish: 'replace' }), asked({ returnWhy: 'late', returnWish: 'money' })]).toEqual(['is faulty, and that you would like a repair', 'is not as described, and that you would like another one', 'came after the promised date, and that you would like your money back'].map((s) => `You told us on 15 January 2027 that the piece ${s}.${ends}`))
+    // He can refuse what is still on its way, as the page of his order and the mail about a late piece tell him too.
+    const under = { state: 'sent', deliveredAt: null } as const, refuse = ' It is still on its way, and we try to stop it. If it comes all the same, please refuse the parcel. You get the full amount back.'
+    expect([asked({ ...under, returnWhy: 'late', returnWish: 'money' }), asked({ ...under, returnWhy: 'mind' })]).toEqual(['the piece is late, and that you would like your money back', 'you no longer want the piece'].map((s) => `You told us on 15 January 2027 that ${s}.${refuse}`))
     expect(asked({ returnWhy: 'fault' }, collect)).toBe('You told us on 15 January 2027 that the piece is faulty. Please bring it to a boutique, or call us and we collect it at our cost. Please send no jewellery by ordinary post: it is not insured.')
   })
   it('what happens next, and what was agreed', () => {

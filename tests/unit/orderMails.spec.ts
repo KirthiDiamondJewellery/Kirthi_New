@@ -137,6 +137,7 @@ const MAILS: Record<MailKind, Case[]> = {
     ['a change of mind', order({ state: 'delivered', returnAskedAt: NOW.toISOString(), returnWhy: 'mind' })],
     ['it is faulty', order({ state: 'delivered', returnAskedAt: NOW.toISOString(), returnWhy: 'fault', returnWish: 'repair' })],
     ['while there is no courier', order({ state: 'delivered', ...AT_KOCHI, returnAskedAt: NOW.toISOString(), returnWhy: 'different', returnWish: 'money' }), {}, { s: site({ s: COLLECT }).s }],
+    ['before the parcel has reached him', order({ state: 'sent', returnAskedAt: NOW.toISOString(), returnWhy: 'late', returnWish: 'money' })],
   ],
   'repair-in': [
     ['to be repaired', order({ state: 'delivered', repairSince: NOW.toISOString(), returnWish: 'repair', ...ANU })],

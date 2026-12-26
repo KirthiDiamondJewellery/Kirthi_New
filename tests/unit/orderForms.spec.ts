@@ -31,7 +31,7 @@ const FORMS: [string, Partial<Order>, string[]][] = [
   ['deliver', { state: 'sent', delivery: 'collect', paidAt: later(-60), knownAt: later(-60) }, ['tookIt, (name), (called), card, shown, signed']],
   ['proof', { state: 'delivered' }, ['(day), proof']], ['new-date', { state: 'paid' }, ['date, reason']],
   ['correct', { state: 'paid' }, [`${DETAILS}, (wishes), how, (called)`]], ['correct', { state: 'paid', madeToOrder: true }, [`${DETAILS}, wishes, how, (called)`]],
-  ['return-wanted', { state: 'delivered' }, ['why, wish, (text), day, how']], ['repair-in', { state: 'delivered' }, ['']],
+  ['return-wanted', { state: 'delivered' }, ['why, wish, (text), day, how']], ['return-wanted', { state: 'sent', deliveredAt: null }, ['why, (text), day, how']], ['repair-in', { state: 'delivered' }, ['']],
   ['take-back', { state: 'delivered' }, ['why, (note), (here)']], ['take-back', { state: 'delivered', deliveredAt: days(-9) }, ['why, (agree), (note), (here)']],
   ['take-back', { state: 'sent' }, ['why, (note), (here)', '(note)']], ['take-back', { state: 'sent', delivery: 'collect', collectAt: 1 }, ['why, (note), (here)']],
   ['end-paid', { state: 'paid' }, ['reason, how']], ['here', { state: 'cancelled' }, ['']], ['stands-again', { state: 'cancelled' }, ['how']], ['part-ok', { state: 'paid', refundSeen: 100 }, ['']],
@@ -99,6 +99,11 @@ describe('the forms of staff', () => {
     const why = (x: Partial<Order>) => { const b = asks('take-back', x)[0].boxes.find((b) => b.name === 'why')!; return 'options' in b ? b.options.map(([v]) => v) : [] }
     // What somebody has collected has arrived, and a parcel that got lost has a button of its own.
     expect([why({ state: 'delivered' }), why({ state: 'delivered', delivery: 'collect', collectAt: 1 }), why({ state: 'sent' }), why({ state: 'delivered', madeToOrder: true })]).toEqual([['mind', 'fault', 'different', 'late', 'lost'], ['mind', 'fault', 'different', 'late'], ['mind', 'fault', 'different', 'late'], ['fault', 'different', 'late', 'lost']])
+  })
+  it('offer to a buyer who has not seen the piece yet only what he can say of it', () => {
+    const [ask] = asks('return-wanted', { state: 'sent' }), why = ask.boxes.find((b) => b.name === 'why')!, made = asks('return-wanted', { state: 'sent', madeToOrder: true })[0].boxes.find((b) => b.name === 'why')!
+    expect([why, made].map((b) => 'options' in b && b.options)).toEqual([[['mind', 'He has changed his mind'], ['late', 'It is late']], [['late', 'It is late']]])
+    expect([ask.send, ask.says]).toEqual([{ wish: 'money' }, ['For a buyer who has called or written. The parcel is still on its way, so the e-mail asks him to refuse it.']])
   })
   it('bring along what the buyer has said, until the piece has gone out to him again', () => {
     const wish = { sentAt: days(-22), deliveredAt: days(-20), returnAskedAt: days(-15), returnWhy: 'fault', returnWish: 'repair' } as const, stands = (step: string, x: Partial<Order>) => asks(step, x)[0].boxes.flatMap((b) => ('value' in b && b.value ? [`${b.name} ${b.value}`] : []))

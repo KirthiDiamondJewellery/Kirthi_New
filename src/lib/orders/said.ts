@@ -1,5 +1,5 @@
 import type { Order, SaidCode } from './contract'
-import { allGone, LABEL, LIMITS, pieceIsBack, returnUntil, stillOwed } from './rules'
+import { allGone, comesBack, LABEL, LIMITS, pieceIsBack, returnUntil, stillOwed } from './rules'
 import { clock, hour, masked, moment, money, shortDay, weekday } from './words'
 
 /** What a page or a screen says after somebody has pressed a button: one finished sentence for every code, for whoever reads it. */
@@ -48,7 +48,7 @@ const SAID: Record<SaidCode, { buyer?: Line; staff?: Line }> = {
   told: { staff: NOTED },
   pack: { staff: 'Noted. From now on the buyer can only ask to cancel.' },
   send: { staff: MAIL }, ready: { staff: MAIL },
-  'came-back': { staff: 'Noted. Correct the address if it was wrong, then send it again.' },
+  'came-back': { staff: of((o) => `Noted. ${comesBack(o) ? 'He did not want the piece any more, so call him first.' : 'Correct the address if it was wrong, then send it again.'}`) },
   // The seven days are those of the first time, also when a repaired piece has gone out to him again.
   deliver: { staff: of((o) => { const until = returnUntil(o); return `Done.${until && !(o.sentAt && o.sentAt > o.deliveredAt!) ? ` The buyer can return the piece until ${shortDay(until)}.` : ''}` }) },
   proof: { staff: NOTED },

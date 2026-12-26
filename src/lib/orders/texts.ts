@@ -95,8 +95,9 @@ const TEXTS: Record<TextName, (c: Said) => string> = {
   returning: (c) => {
     const { site, o } = c, asked = o?.returnAskedAt
     if (!asked) return ''
-    const until = returnUntil(o), why = o.returnWhy ?? 'mind', wish = o.returnWish ? `, and that you would like ${{ repair: 'a repair', replace: 'another one', money: 'your money back' }[o.returnWish]}` : ''
-    const said = why === 'mind' ? `you want to return the piece.${until && Date.parse(asked) <= until.getTime() ? ' That is in time.' : ''}` : `the piece ${{ fault: 'is faulty', different: 'is not as described', late: 'came after the promised date', lost: 'did not arrive' }[why]}${wish}.`
+    const until = returnUntil(o), why = o.returnWhy ?? 'mind', under = o.state === 'sent', unseen = under && !o.deliveredAt, wish = o.returnWish ? `, and that you would like ${{ repair: 'a repair', replace: 'another one', money: 'your money back' }[o.returnWish]}` : ''
+    const said = why === 'mind' ? `you ${unseen ? 'no longer want' : 'want to return'} the piece.${until && Date.parse(asked) <= until.getTime() ? ' That is in time.' : ''}` : `the piece ${{ fault: 'is faulty', different: 'is not as described', late: unseen ? 'is late' : 'came after the promised date', lost: 'did not arrive' }[why]}${wish}.`
+    if (under) return `You told us on ${day(new Date(asked))} that ${said} It is still on its way, and we try to stop it. If it comes all the same, please refuse the parcel. You get the full amount back.`
     return `You told us on ${day(new Date(asked))} that ${said} ${courier(c) ? `We send an insured courier to collect it and call you ${callDay(site.now, site.boutiques)} to agree the day. It costs you nothing.` : 'Please bring it to a boutique, or call us and we collect it at our cost.'} Please send no jewellery by ordinary post: it is not insured.`
   },
   repair: ({ site, o }) => { const [who] = toCall(site, o); return o?.repairSince ? `Your piece came to us on ${day(new Date(o.repairSince))} to be ${o.returnWish === 'replace' ? 'replaced' : 'repaired'}. It costs you nothing.${who?.name ? ` ${who.name} looks after it: ${who.phone}.` : ''} We will write to you when it leaves us again.` : '' },

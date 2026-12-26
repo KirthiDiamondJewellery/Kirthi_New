@@ -56,7 +56,14 @@ const ALARMS: Record<AlarmCode, (a: Alarm) => string> = {
   'paid-back': (a) => `Paid back by bank transfer on ${shortDay(at(a.o?.refundedAt) ?? new Date(a.e.at))}. Do not refund ${paidWith(a)} in Razorpay any more.`,
   'paid-back-twice': () => 'This payment was paid back by bank transfer, and now Razorpay reports a refund as well. Call Razorpay’s support today.',
   'cancel-wish': ({ e, site }) => `The buyer asked at ${near(new Date(e.at), site.now)} to cancel. Where is the piece? Stop it if you can, and call the buyer today.`,
-  return: ({ o, site }) => `The buyer returns the piece: ${WHY[o?.returnWhy ?? 'mind']}. ${o?.returnWish ? `Wanted: ${WANTED[o.returnWish]}. ` : ''}${waysOf(o?.amount ?? 0, site.s).includes('courier') ? 'Send the courier for it, and agree the day.' : 'Agree with the buyer how it comes back.'}`,
+  return: ({ o, e, ids, site }) => {
+    // What has not reached him yet he can only refuse. A line that is over keeps what he said then.
+    const had = Boolean(o?.deliveredAt && o.deliveredAt <= e.at), said = e.doneAt && ids.why ? ids : { why: o?.returnWhy, wish: o?.returnWish }, why = (said.why ?? 'mind') as keyof typeof WHY
+    const says = `The buyer ${had ? 'returns' : 'does not want'} the piece: ${!had && why === 'late' ? 'it is late' : WHY[why]}.${had && said.wish ? ` Wanted: ${WANTED[said.wish as keyof typeof WANTED]}.` : ''}`
+    if (e.doneAt) return says
+    if (o && !isAway(o)) return `${says} It is in the house. Call him. If it stays so, press “${ending(o).button}”, otherwise “Done”.`
+    return `${says} ${o?.state === 'sent' ? `C${STOP} Then call the buyer.` : waysOf(o?.amount ?? 0, site.s).includes('courier') ? 'Send the courier for it, and agree the day.' : 'Agree with the buyer how it comes back.'}`
+  },
   wish: ({ o }) => (o?.wishes?.trim() ? `Answer the buyer before sending: “${gist(o.wishes, 300)}”` : 'Answer the buyer before sending.'),
   // A line that is over stays as it was on the day it rang: the piece may have been sent once more since.
   'parcel-missing': ({ o, e, site }) => { const rang = new Date(e.at), sent = (e.doneAt ? null : at(o?.sentAt)) ?? plus(rang, -site.s.courierMissing); return `Sent ${days(daysFrom(sent, e.doneAt ? rang : site.now))} ago and not reported as delivered. Call the courier now. The last day for a claim is ${shortDay(plus(sent, site.s.courierClaim))}. An insurer wants to hear of a loss within 24 hours, and wants the claim form and a police report within 7 days.` },
@@ -91,7 +98,7 @@ export function alarmsOf(events: OrderEvent[], o?: Order) {
 }
 
 /** The button that answers an alarm. Those without one are closed by “Done”, or by themselves. */
-const ANSWER: Partial<Record<AlarmCode, string>> = { 'wrong-amount': 'end', 'not-taken': 'take', 'cancel-wish': 'end-paid', return: 'take-back', 'parcel-missing': 'deliver', 'bank-waiting': 'look' }
+const ANSWER: Partial<Record<AlarmCode, string>> = { 'wrong-amount': 'end', 'not-taken': 'take', 'cancel-wish': 'end-paid', 'parcel-missing': 'deliver', 'bank-waiting': 'look' }
 
 const LEVELS: Need['level'][] = ['urgent', 'today', 'info']
 const urgent = (text: string, step?: string): Need => ({ text, level: 'urgent', ...(step ? { step } : {}) })
@@ -100,6 +107,8 @@ const info = (text: string, step?: string): Need => ({ ...urgent(text, step), le
 /** What the last look at Razorpay has shown while nothing is decided. A wrong amount is an alarm. */
 const UNDER_WAY: Partial<Record<NonNullable<Order['attempt']>, string>> = { pending: 'The bank has not answered yet, and the piece stays held.', taken: 'Razorpay has the payment and has not confirmed it yet.', unknown: 'Razorpay does not answer at the moment.' }
 const inDays = (n: number) => (n > 1 ? `in ${n} days` : n ? 'that is tomorrow' : 'that is today')
+/** What staff do with a parcel. Whatever follows after it has come back shows that the buyer was asked. */
+const MOVES = ['came-back', 'correct', 'pack', 'send', 'ready', 'stands-again']
 /** Shortly after the state has changed nobody has to call yet. */
 const QUIET = 3
 
@@ -120,23 +129,25 @@ export function needs({ order: o, events }: OrderNow, site: Site): Need[] {
   // Once nothing of the money is left, no line asks for what would take the order further.
   const alive = !allGone(o), sold = state === 'paid' && alive, making = state === 'making' && alive
   // While its money is gone, or the buyer wants to cancel, nobody is told to send it.
-  const whole = !disputed && seen <= (o.refundOk ?? 0), mayGo = panProven && whole && !open('cancel-wish')
+  const whole = !disputed && seen <= (o.refundOk ?? 0), mayGo = panProven && whole && !open('cancel-wish') && !open('return')
   // One that has its bill was finished and has gone out before.
   const bill = oneLine(o.billNumber), begun = Boolean(o.packingAt || bill)
   const goes = mayGo && (state === 'paid' ? !made && Boolean(handler || begun) : state === 'making' && Boolean(o.workToldAt) && (soon || late || begun))
   // No parcel leaves on the day of payment.
   const go = !courier ? 'put it aside' : indiaDate(now) <= indiaDate(new Date(paid || 0)) ? 'send it tomorrow, not on the day of payment' : 'send it'
-  const send = bill ? `${go[0].toUpperCase()}${go.slice(1)}. Its bill is ${bill}.` : `Write the bill and ${go}.`, out = courier ? (o.packingAt ? 'send' : 'pack') : 'ready'
+  // He may have refused it, as the page of his order tells him to when he no longer wants it.
+  const refused = events.find((e) => e.kind === 'step' && MOVES.includes(e.what))?.what === 'came-back' && `The parcel has come back. Call the buyer. Then send it again, or press “${ending(o).button}”.`
+  const send = bill ? `${refused || `${go[0].toUpperCase()}${go.slice(1)}.`} Its bill is ${bill}.` : `Write the bill and ${go}.`, out = courier ? (o.packingAt ? 'send' : 'pack') : 'ready'
   const asked = events.find((e) => e.kind === 'step' && e.what === 'pan-ask')?.at ?? o.knownAt
   // The mail about the beginning of the work has not left although it was tried, or an hour has passed.
   const stuck = events.some((e) => e.kind === 'mail' && e.what === 'work-begun' && !e.doneAt && (e.tries || e.problem)) || over(o.workBegunAt && new Date(Date.parse(o.workBegunAt) + DAY / 24).toISOString())
 
   const lines: (Need | false)[] = [
     // The alarms, in their order. A dispute that is lost tells it here for as long as the piece is still in the house.
-    ...alarms.map(({ code, e }) => urgent(alarmSays(code, e, o, site), code !== 'money-back' ? ANSWER[code] : isAway(o) ? 'part-ok' : ending(o).step)),
+    ...alarms.map(({ code, e }) => urgent(alarmSays(code, e, o, site), !['money-back', 'return'].includes(code) ? ANSWER[code] : !isAway(o) ? ending(o).step : code === 'return' ? 'take-back' : 'part-ok')),
     o.dispute === 'lost' && !open('dispute') && !open('money-back') && !ended && !isAway(o) && urgent(`${lost(seen)} ${keep(o)}.`, ending(o).step),
     Boolean(o.disputeBy) && o.dispute === 'open' && !open('dispute') && urgent(`The papers for the bank must be with Razorpay by ${shortDay(new Date(o.disputeBy!))}.`),
-    late && alive && urgent(`Late since ${shortDay(new Date(o.promisedFirst!))}. Call the buyer.`, 'new-date'),
+    late && alive && !open('return') && urgent(`Late since ${shortDay(new Date(o.promisedFirst!))}. Call the buyer.`, 'new-date'),
     sold && !made && !handler && !begun && !open('not-taken') && urgent('Take it out of the showcase now.', 'take'),
     // Money that goes back, and money that waits
     // It was being packed when the order ended, so the courier may have it at any moment.
@@ -147,8 +158,8 @@ export function needs({ order: o, events }: OrderNow, site: Site): Need[] {
     state === 'held' && over(o.holdUntil) && today(`The time of the hold is over. Is ${pieceName(o)} still in the showcase?`),
     // Papers and wishes of the buyer
     (sold || making) && !panProven && (o.panWanted ? { ...today(`Waiting for the buyer’s PAN since ${shortDay(new Date(asked ?? now))}. Call the buyer.`), level: since(asked) >= 2 ? 'urgent' : 'today' } : today('Check the PAN.', o.panSealed ? 'show-pan' : 'pan-ok')),
-    state === 'delivered' && Boolean(o.repairSince) && today(`In for repair since ${shortDay(new Date(o.repairSince!))}.`, !whole ? undefined : courier ? 'send' : 'ready'),
-    (state === 'delivered' || state === 'sent') && comesBack(o) && !o.repairSince && !open('return') && { ...info('The buyer returns the piece. When it is here, press “Take the piece back” or “It is here for repair or replacement”.', 'take-back'), level: since(o.returnAskedAt) > site.s.courierMissing ? 'today' : 'info' },
+    state === 'delivered' && Boolean(o.repairSince) && !open('return') && today(refused ? send : `In for repair since ${shortDay(new Date(o.repairSince!))}.`, !whole ? undefined : courier ? 'send' : 'ready'),
+    (state === 'delivered' || state === 'sent') && comesBack(o) && !o.repairSince && !open('return') && { ...info(state === 'sent' ? 'The buyer does not want the piece. When the parcel is back, press “Take the piece back”.' : 'The buyer returns the piece. When it is here, press “Take the piece back” or “It is here for repair or replacement”.', 'take-back'), level: since(o.returnAskedAt) > site.s.courierMissing ? 'today' : 'info' },
     // A piece that is made to order
     state === 'paid' && Boolean(made) && whole && (panProven && now >= begins ? today('Work can begin.', handler ? 'begin' : 'take') : today(`Call about the size${o.wishes?.trim() ? `: “${gist(o.wishes, 200)}”` : ''}.${now < begins ? ` Work can begin from ${near(begins, now)}.` : ''}`, handler ? undefined : 'take')),
     making && !o.workToldAt && stuck && today('Tell the buyer that work has begun: the e-mail does not go out.', 'told'),
