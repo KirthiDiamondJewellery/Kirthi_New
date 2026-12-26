@@ -233,10 +233,10 @@ describe('held for a client', () => {
 })
 
 it('when it is written and only the answer of the database is lost, it is sold, and says so', async () => {
-  const piece = await w.piece(), lost = w.answerLost()
+  const piece = await w.piece(), lost = w.breaks('answer')
   try { expect(await press(piece, 'sold', { note: 'Paid in cash.' })).toMatchObject({ code: 'ok sold', state: 'sold' }) } finally { lost.mockRestore() }
   // And when nobody can say whether it is written, nobody says that nothing was changed.
-  const other = await w.piece(), gone = w.answerLost(true)
+  const other = await w.piece(), gone = w.breaks('gone')
   try { expect(await claim(w.deps, other.id, 'sold', {}, MEERA)).toEqual({ ok: false, code: 'changed-meanwhile' }) } finally { gone.mockRestore() }
   expect([await rows(), (await claim(w.deps, other.id, 'sold', {}, MEERA)).code, await rows()]).toEqual([2, 'sold', 2])
 })

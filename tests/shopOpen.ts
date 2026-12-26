@@ -62,12 +62,16 @@ export async function shopOpen(payload: Payload, settings: Partial<Selling> = {}
     houseAlarms: async () => (await payload.find({ collection: 'order-events', where: { and: [{ kind: { equals: 'alarm' } }, { order: { exists: false } }, { doneAt: { exists: false } }] }, sort: 'id', pagination: false, depth: 0 })).docs as OrderEvent[],
     /** Who has the lock of this piece, as the state of the row. */
     holder: async (piece: Piece) => ((await payload.find({ collection: 'orders', where: { holdsPiece: { equals: lockKey('test', piece.id) } }, depth: 0, showHiddenFields: true })).docs as Order[]).map((o) => o.id),
-    /** The next thing that is written is written, and then the connection breaks: whoever wrote it hears nothing but a fault. `gone`: and from then on nothing can be read. */
-    answerLost: (gone = false) => {
+    /**
+     * The next thing that is written is written, and then the connection breaks. `answer`: whoever wrote it hears nothing but a
+     * fault. `gone`: and from then on nothing can be read either. `read`: he hears that it is written, and what he reads next fails.
+     */
+    breaks: (how: 'answer' | 'gone' | 'read') => {
       const db = (payload.db as unknown as { drizzle: { transaction: (...x: unknown[]) => Promise<unknown> } }).drizzle, real = db.transaction.bind(db), find = payload.find.bind(payload)
       let broken = false
-      const all = [vi.spyOn(payload.logger, 'error').mockImplementation((() => {}) as never), vi.spyOn(payload, 'find').mockImplementation((async (x: object) => { if (broken && gone) throw new Error('made up'); return find(x as never) }) as never),
-        vi.spyOn(db, 'transaction').mockImplementationOnce(async (...x) => { await real(...x); broken = true; throw Object.assign(new Error('Failed query: commit params: Anitha Menon'), { cause: { code: '08006' } }) })]
+      const fails = () => Object.assign(new Error('Failed query: … params: Anitha Menon'), { cause: { code: '08006' } })
+      const all = [vi.spyOn(payload.logger, 'error').mockImplementation((() => {}) as never), vi.spyOn(payload, 'find').mockImplementation((async (x: object) => { if (broken && how !== 'answer') { broken = how === 'gone'; throw fails() } return find(x as never) }) as never),
+        vi.spyOn(db, 'transaction').mockImplementationOnce(async (...x) => { const row = await real(...x); broken = true; if (how !== 'read') throw fails(); return row })]
       return { mockRestore: () => { for (const x of all) x.mockRestore() } }
     },
     /** What was written to nobody: every order, line and alarm goes, the house stays. */
