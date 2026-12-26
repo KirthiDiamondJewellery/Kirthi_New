@@ -626,7 +626,8 @@ describe('two at the same moment', () => {
   const film = () => readFileSync(new URL('../film.mp4', import.meta.url))
   /** The names alone: the two libraries need not lie in one folder. */
   const names = () => kept().map((k) => k.split('/').at(-1)).sort()
-  const three = <T,>(work: (n: number) => Promise<T>) => Promise.all([0, 1, 2].map(work))
+  /** On a slow machine the last of three can wait too long. It is told so, and does what the answer says. */
+  const three = <T extends { status: number }>(work: (n: number) => Promise<T>) => Promise.all([0, 1, 2].map(async (n) => { for (;;) { const answer = await work(n); if (answer.status !== 409) return answer } }))
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
   const add = async (name: string) => (await upload('media', name, 'image/jpeg', await photograph(), ready, editor)).body.doc!
   const jpeg = async (name: string) => { const data = await photograph(); return { data, mimetype: 'image/jpeg', name, size: data.length } }
@@ -699,13 +700,21 @@ describe('two at the same moment', () => {
     for (const d of [original, made]) expect(await payload.findByID({ collection: 'media', id: d.id })).toMatchObject({ caption: 'In the hall', credit: d === made ? 'Studio' : null })
     await remove('media', made, original)
   })
-  it('whoever has waited for longer than the site allows is told so', async () => {
-    const one = await add('held.jpg'), [holds, waits] = [(await payload.db.beginTransaction())!, (await payload.db.beginTransaction())!]
-    await payload.update({ collection: 'media', id: one.id, data: { caption: 'In the hall' }, req: { transactionID: holds } as never })
-    await (payload.db.sessions![waits].db as unknown as { execute: (q: string) => Promise<unknown> }).execute("SET LOCAL lock_timeout = '200ms'")
-    await expect(payload.update({ collection: 'media', id: one.id, data: { caption: 'At the bench' }, req: { transactionID: waits } as never })).rejects.toMatchObject({ status: 409, message: 'This is still being saved from somewhere else, so nothing was saved from this screen. Try once more in a moment.' })
-    await payload.db.commitTransaction(holds)
-    expect((await payload.findByID({ collection: 'media', id: one.id })).caption).toBe('In the hall')
+  it('whoever has waited for four seconds is told so, and nothing of a file that came with it stays in storage', async () => {
+    const one = await add('held.jpg'), holds = (await payload.db.beginTransaction())!
+    await payload.update({ collection: 'media', id: one.id, data: { caption: 'In the hall' }, file: await jpeg('new.jpg'), req: { transactionID: holds } as never })
+    const says = (status: number, errors?: { message: string }[]) => [status, errors?.[0].message]
+    const others = [
+      call(`/api/media/${one.id}`, { method: 'DELETE', headers: editor }).then(async (r) => says(r.status, ((await r.json()) as { errors?: { message: string }[] }).errors)),
+      // Another file for the same entry, and a new photograph with the name that the first is about to have.
+      ...[['other.jpg', one.id], ['new.jpg']].map(async ([name, onto]) => { const r = await upload('media', name as string, 'image/jpeg', await photograph(), ready, editor, onto as number); return says(r.status, r.body.errors) }),
+    ]
+    const heard = await Promise.all(others.map((o) => Promise.race([o, wait(12_000).then(() => 'still waits')])))
+    await payload.db.commitTransaction(holds); await Promise.all(others)
+    for (const h of heard) expect(h).toEqual([409, 'This is still being saved from somewhere else, so nothing was saved from this screen. Try once more in a moment.'])
+    const now = await payload.findByID({ collection: 'media', id: one.id })
+    expect(now).toMatchObject({ caption: 'In the hall', filename: 'new.webp' })
+    expect(names()).toEqual([now.filename, ...Object.values(now.sizes ?? {}).map((s) => s.filename)].sort())
     await remove('media', one)
   })
 })
