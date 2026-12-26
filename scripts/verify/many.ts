@@ -70,15 +70,18 @@ export async function manyPieces(base: string, admin: { email: string; password:
       note(`Made anew with nine pieces and with ${ALL}: ${Object.entries(many).map(([p, ms]) => `${p} ${nine[p] ? `${nine[p].toFixed(0)} and ` : ''}${ms.toFixed(0)} ms`).join(', ')}.`)
 
       // 2. The pages of the Boutique, one after another.
-      const onPages: string[] = []
+      const onPages: string[] = [], named: string[] = [], told: string[] = []
       for (let n = 1; n <= PAGES; n++) {
         const { status, body } = await get(n === 1 ? '/shop' : `/shop/page/${n}`), here = shown(body)
         onPages.push(...here)
         if (status !== 200) fail(`Page ${n} of the Boutique is answered ${status}`)
-        if (!body.includes(`Page ${n} of ${PAGES}`)) fail(`Page ${n} of the Boutique does not say “Page ${n} of ${PAGES}”, but “${body.match(/Page \d+ of \d+/)?.[0] ?? 'nothing'}”`)
+        const says = body.match(/Page \d+ of \d+/)?.[0]
+        if (says !== `Page ${n} of ${PAGES}`) named.push(`page ${n} says “${says ?? 'nothing'}”`)
         const listed = [...(body.match(/"@type":"ItemList".*?<\/script>/)?.[0] ?? '').matchAll(/\/shop\/((?:many|waiting)-\d+)"/g)].map((m) => m[1])
-        if (listed.join() !== here.join()) fail(`Page ${n} of the Boutique shows ${here.length} pieces and tells search engines of ${listed.length}${listed.length === here.length ? ' others, or in another order' : ''}`)
+        if (listed.join() !== here.join()) told.push(`page ${n} shows ${here.length} and tells of ${listed.length}${listed.length === here.length ? ' others, or in another order' : ''}`)
       }
+      if (named.length) fail(`The pages of the Boutique do not say which of the ${PAGES} they are: ${few(named)}`)
+      if (told.length) fail(`The pages of the Boutique do not tell search engines of the pieces they show: ${few(told)}`)
       const twice = onPages.filter((s, i) => onPages.indexOf(s) !== i), nowhere = house.filter((s) => !onPages.includes(s)), first = onPages.findIndex((s, i) => s !== house[i])
       if (twice.length) fail(`${twice.length} pieces stand on two pages of the Boutique: ${few(twice)}`)
       if (nowhere.length) fail(`${nowhere.length} pieces stand on no page of the Boutique: ${few(nowhere)}`)
@@ -95,40 +98,40 @@ export async function manyPieces(base: string, admin: { email: string; password:
         const { body } = await get(path), missing = house.filter((s) => !body.includes(form(s)))
         if (missing.length) fail(`${what} forgets ${missing.length} of ${ALL} pieces: ${few(missing)}`)
         if (/waiting-\d/i.test(body)) fail(`${what} names a piece that is not published: ${body.match(/waiting-\d+/i)![0]}`)
-        if (path === '/sitemap.xml') for (let n = 2; n <= PAGES + 1; n++) if (body.includes(`/shop/page/${n}</loc>`) !== n <= PAGES) fail(`The sitemap ${n > PAGES ? 'names a page of the Boutique that is not there' : 'forgets a page of the Boutique'}: /shop/page/${n}`)
+        const further = [...body.matchAll(/\/shop\/page\/(\d+)<\/loc>/g)].map((m) => Number(m[1])).sort((a, b) => a - b), there = Array.from({ length: PAGES - 1 }, (_, i) => i + 2)
+        if (path === '/sitemap.xml' && further.join() !== there.join()) fail(`The sitemap names the further pages ${further.join(', ') || 'of nothing'} of the Boutique, and there are ${there.join(', ')}`)
       }
 
       const browser = await openChromium()
-      const quiet = Promise.all([
-        // 4. What a visitor sees.
-        ...[390, 1440].map(async (width) => {
-          const context = await browser.newContext({ viewport: { width, height: 800 }, deviceScaleFactor: 1 }), page = await context.newPage()
-          for (const [name, path] of [['first', '/shop'], ['last', `/shop/page/${PAGES}`], ['after', `/shop/page/${PAGES + 1}`], ['latest', '/many-latest'], ['collection', '/shop/collections/many-collection-1']]) {
-            await page.goto(base + path, { waitUntil: 'load' })
-            const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (wide > 0) fail(`${path} at ${width} px is ${wide} px wider than the screen`)
-            await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 1400) { scrollTo({ top: y, behavior: 'instant' }); await new Promise((r) => setTimeout(r, 40)) } scrollTo({ top: 0, behavior: 'instant' }) })
-            const late = await until(() => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>('main img')].every((i) => i.complete && i.naturalWidth)), 8000, 200)
-            if (!late) fail(`${path} at ${width} px: pictures do not come`)
-            fs.writeFileSync(`${SCREENS}/many-${name}-${width}.png`, await whole(page))
-          }
-          await context.close()
-        }),
-        // 5. A new gold rate, and every price that follows it.
-        (async () => {
-          const took: string[] = []
-          for (const rate22 of [11615, 11700]) {
-            await send('POST', '/api/globals/gold-rate', { rate22, rateDate: `${indiaDate(new Date())}T00:00:00.000Z`, keepDays: 3, automatic: false })
-            const saved = Date.now(), follow = pieces.filter((p) => p.goldWeight && p.availability !== 'sold')
-            const wrong = (await several(follow, async (p) => { const want = inr(priceOf(p, ratesFrom22(rate22), 3)!.total); let says = ''; return (await until(async () => { says = (await get('/shop/' + p.slug)).body.match(/<p class="price"[^>]*>([^<]*)/)?.[1].trim() ?? 'nothing'; return says === want }, SECONDS, 300)) ? '' : `${p.slug} says ${says} and should say ${want}` }, 6)).filter(Boolean)
-            if (wrong.length) fail(`${SECONDS / 1000} s after a new gold rate ${wrong.length} of ${follow.length} prices are not right: ${few(wrong)}`)
-            took.push(`${follow.length} prices, all of them read ${((Date.now() - saved) / 1000).toFixed(1)} s after a rate of ${rate22}`)
-          }
-          for (const p of pieces.filter((x) => x.price).slice(0, 5)) { const { body } = await get('/shop/' + p.slug); if (p.availability !== 'sold' && !body.includes(inr(p.price!))) fail(`/shop/${p.slug} no longer shows its own price, ${inr(p.price!)}, after a new gold rate`) }
-          note(`Right were ${took.join(', ')}.`)
-        })(),
-      ])
-      // 6. The admin, on a wide screen and on a phone. It changes the Boutique only when the visitor and the prices are done.
-      await Promise.all([quiet, adminOfMany(browser, base, auth, { fail, note, quiet, collections: collections.map((c) => c.id), chosen: chosen.map((c) => c.id) })])
+      // 4. What a visitor sees.
+      const seen = Promise.all([390, 1440].map(async (width) => {
+        const context = await browser.newContext({ viewport: { width, height: 800 }, deviceScaleFactor: 1 }), page = await context.newPage()
+        for (const [name, path] of [['first', '/shop'], ['last', `/shop/page/${PAGES}`], ['after', `/shop/page/${PAGES + 1}`], ['latest', '/many-latest'], ['collection', '/shop/collections/many-collection-1']]) {
+          await page.goto(base + path, { waitUntil: 'load' })
+          const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (wide > 0) fail(`${path} at ${width} px is ${wide} px wider than the screen`)
+          await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 1400) { scrollTo({ top: y, behavior: 'instant' }); await new Promise((r) => setTimeout(r, 40)) } scrollTo({ top: 0, behavior: 'instant' }) })
+          const come = await until(() => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>('main img')].every((i) => i.complete && i.naturalWidth)), 8000, 200)
+          if (!come) fail(`${path} at ${width} px: pictures do not come`)
+          fs.writeFileSync(`${SCREENS}/many-${name}-${width}.png`, await whole(page))
+        }
+        await context.close()
+      }))
+      // 5. A new gold rate, and every price that follows it. Nothing else is published meanwhile: that would make every page new, and hide a price that stays behind.
+      const priced = (async () => {
+        const took: string[] = []
+        for (const rate22 of [11615, 11700]) {
+          await send('POST', '/api/globals/gold-rate', { rate22, rateDate: `${indiaDate(new Date())}T00:00:00.000Z`, keepDays: 3, automatic: false })
+          const saved = Date.now(), follow = pieces.filter((p) => p.goldWeight && p.availability !== 'sold')
+          const wrong = (await several(follow, async (p) => { const want = inr(priceOf(p, ratesFrom22(rate22), 3)!.total); let says = ''; return (await until(async () => { says = (await get('/shop/' + p.slug)).body.match(/<p class="price"[^>]*>([^<]*)/)?.[1].trim() ?? 'nothing'; return says === want }, SECONDS, 300)) ? '' : `${p.slug} says ${says} and should say ${want}` }, 6)).filter(Boolean)
+          if (wrong.length) fail(`${SECONDS / 1000} s after a new gold rate ${wrong.length} of ${follow.length} prices are not right: ${few(wrong)}`)
+          took.push(`${follow.length} prices, all of them read ${((Date.now() - saved) / 1000).toFixed(1)} s after a rate of ${rate22}`)
+        }
+        for (const p of pieces.filter((x) => x.price).slice(0, 5)) { const { body } = await get('/shop/' + p.slug); if (p.availability !== 'sold' && !body.includes(inr(p.price!))) fail(`/shop/${p.slug} no longer shows its own price, ${inr(p.price!)}, after a new gold rate`) }
+        note(`Right were ${took.join(', ')}.`)
+      })()
+      // 6. The admin, on a wide screen and on a phone. It publishes only when the prices are done, and changes the Boutique only when the visitor is done too.
+      const quiet = Promise.all([seen, priced])
+      await Promise.all([quiet, adminOfMany(browser, base, auth, { fail, note, priced, quiet, collections: collections.map((c) => c.id), chosen: chosen.map((c) => c.id) })])
     } finally {
       for (const kind of ['pages', 'collections', 'pieces', 'media']) await several(made.filter(([c]) => c === kind), async ([c, id]) => { const r = await fetch(`${base}/api/${c}/${id}?trash=true`, { method: 'DELETE', headers: auth }); if (!r.ok) fail(`An entry of ${c} could not be taken away again: ${r.status} ${(await r.text()).slice(0, 200)}`) })
       await fetch(base + '/api/globals/gold-rate', { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ rate22: rate.rate22 ?? null, rateDate: rate.rateDate ?? null, keepDays: rate.keepDays, automatic: rate.automatic ?? false, sure: true }) })
@@ -138,9 +141,9 @@ export async function manyPieces(base: string, admin: { email: string; password:
   }, 6 * 60_000)
 }
 
-type Many = { fail: (m: string) => void; note: (m: string) => void; quiet: Promise<unknown>; collections: number[]; chosen: number[] }
+type Many = { fail: (m: string) => void; note: (m: string) => void; priced: Promise<unknown>; quiet: Promise<unknown>; collections: number[]; chosen: number[] }
 /** What somebody of the house does with two hundred pieces and forty drafts, on a wide screen and on a phone. */
-async function adminOfMany(browser: Browser, base: string, auth: { authorization: string }, { fail, note, quiet, collections, chosen }: Many) {
+async function adminOfMany(browser: Browser, base: string, auth: { authorization: string }, { fail, note, priced, quiet, collections, chosen }: Many) {
   const published = async () => ((await (await fetch(`${base}/api/pieces?where[and][0][slug][like]=waiting&where[and][1][_status][equals]=published&limit=100&depth=0`, { headers: auth })).json()) as { docs: { slug: string }[] }).docs.map((d) => d.slug)
   const onSite = async (n: number) => until(async () => (await (await fetch(base + '/shop')).text()).replaceAll('<!-- -->', '').match(new RegExp(`\\b${n}\\spieces\\.`)) !== null, SECONDS, 300)
   // Whoever changes forty at once has the list for himself: the phone waits for the wide screen.
@@ -190,6 +193,7 @@ async function adminOfMany(browser: Browser, base: string, auth: { authorization
       await page.locator('.condition__field input').first().fill('Status'); await page.locator('.rs__option').first().click(); await page.locator('.condition__value .rs__control').first().click(); await page.locator('.rs__option', { hasText: 'Draft' }).first().click()
       if (!(await until(async () => (await page.locator('.paginator, .page-controls').allInnerTexts()).join(' ').includes(`of ${DRAFTS}`), 8000, 150))) say(`a filter for drafts does not leave ${DRAFTS}: “${(await of())}”`); await shot('filter')
     })
+    await priced
     await step('choosing piece 187 in a collection of 120', () => choose(`/admin/collections/collections/${collections[which]}`, '#field-pieces', 'collection', `/shop/collections/many-collection-${which + 1}`))
     await step('choosing piece 187 in a section', () => choose(`/admin/collections/pages/${chosen[which]}`, '#field-layout__0__pieces', 'section', `/many-chosen-${which + 1}`))
     /** Types into the box of a relation, takes the one that is offered, publishes, and looks whether that one stands on the site. */

@@ -152,7 +152,8 @@ async function comes(browser: Browser, base: string, path: string, say: (m: stri
   // Words may have their place and still not be drawn, while their typeface is coming. So the pictures of the screen are asked too.
   for (const { as, from, to } of lines) {
     const picture = to - from >= 400 && shown(to), px = picture && (await pixels(picture))
-    if (px) for (const [x, y, width, height, what] of JSON.parse(as) as [number, number, number, number, string][]) if (inkAt(px, { x, y, width, height }).light < 30) say(`${path}, ${(from / 1000).toFixed(1)} s after the tap: words are there and not drawn: ${what}`)
+    const blank = px ? (JSON.parse(as) as [number, number, number, number, string][]).filter(([x, y, width, height]) => inkAt(px, { x, y, width, height }).light < 30).map(([, , , , what]) => what) : []
+    if (blank.length) say(`${path}, ${(from / 1000).toFixed(1)} s after the tap: words are there and not drawn: ${blank.slice(0, 3).join(', ')}${blank.length > 3 ? ` and ${blank.length - 3} more` : ''}`)
   }
   if (name) await board(name, [1000, 3000, 4000, 5000, 6000, 60_000].flatMap((ms) => shown(ms) ?? []))
   return { words, took, shift }
@@ -264,7 +265,7 @@ const TRIALS: [name: string, what: string, run: (t: Trial) => Promise<void>][] =
     door.fate = (asked) => (/w=1920/.test(asked) ? fine[asked.match(/slow-(\w+)/)?.[1] ?? '']?.comes : undefined)
     await open(page, door.base + PIECE)
     if (!(await until(() => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>('.gallery img')].every((i) => i.complete && i.naturalWidth)), 8000, 100))) say('the pictures of the gallery do not come')
-    const wants = async (when: string, name: string, count: string, words: string, isFine: boolean) => { const v = await inView(page); if (!v.open || !v.file.includes(`slow-${name}`) || v.count !== count || v.words !== words || v.file.includes('w=1920') !== isFine) say(`${when} it shows ${JSON.stringify(v)}, and not “${words}”, ${count}`); await shot() }
+    const wants = async (when: string, name: string, count: string, words: string, isFine: boolean) => { const v = await inView(page); if (!v.open || !v.file.includes(`slow-${name}`) || v.count !== count || v.words !== words || v.file.includes('w=1920') !== isFine) say(`${when} it ${v.open ? `shows ${v.file.includes('w=1920') ? 'the fine' : 'the first'} picture ${v.file.match(/slow-\w+/)?.[0] ?? 'of nothing'} with “${v.words}” and “${v.count}”` : 'is shut'}, and not ${isFine ? 'the fine' : 'the first'} picture slow-${name} with “${words}” and “${count}”`); await shot() }
     const come = async (name: string) => { fine[name].letGo(); await until(async () => door.through.some((t) => t.includes('w=1920') && t.includes(`slow-${name}`)), 8000, 50); await sleep(400) }
     await page.locator('.gallery [data-zoom]').first().tap(); await sleep(400)
     await wants('Opened before the fine picture has come,', 'ring', '1 of 3', 'The ring', false)
