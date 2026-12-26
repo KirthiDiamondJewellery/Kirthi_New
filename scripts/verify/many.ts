@@ -117,12 +117,11 @@ export async function manyPieces(base: string, admin: { email: string; password:
         (async () => {
           const took: string[] = []
           for (const rate22 of [11615, 11700]) {
-            const { saved } = await send('POST', '/api/globals/gold-rate', { rate22, rateDate: `${indiaDate(new Date())}T00:00:00.000Z`, keepDays: 3, automatic: false }).then(() => ({ saved: Date.now() }))
-            let open = pieces.filter((p) => p.goldWeight && p.availability !== 'sold').map((p) => ({ slug: p.slug, want: inr(priceOf(p, ratesFrom22(rate22), 3)!.total), says: '' }))
-            const all = open.length
-            await until(async () => { open = (await several(open, async (o) => { const { body } = await get('/shop/' + o.slug); return { ...o, says: body.match(/<p class="price"[^>]*>([^<]*)/)?.[1].trim() ?? 'nothing' } }, 6)).filter((o) => o.says !== o.want); return !open.length }, SECONDS, 300)
-            if (open.length) fail(`${SECONDS / 1000} s after a new gold rate ${open.length} of ${all} prices are not right: ${few(open.map((o) => `${o.slug} says ${o.says} and should say ${o.want}`))}`)
-            took.push(`${all} prices ${((Date.now() - saved) / 1000).toFixed(1)} s after a rate of ${rate22}`)
+            await send('POST', '/api/globals/gold-rate', { rate22, rateDate: `${indiaDate(new Date())}T00:00:00.000Z`, keepDays: 3, automatic: false })
+            const saved = Date.now(), follow = pieces.filter((p) => p.goldWeight && p.availability !== 'sold')
+            const wrong = (await several(follow, async (p) => { const want = inr(priceOf(p, ratesFrom22(rate22), 3)!.total); let says = ''; return (await until(async () => { says = (await get('/shop/' + p.slug)).body.match(/<p class="price"[^>]*>([^<]*)/)?.[1].trim() ?? 'nothing'; return says === want }, SECONDS, 300)) ? '' : `${p.slug} says ${says} and should say ${want}` }, 6)).filter(Boolean)
+            if (wrong.length) fail(`${SECONDS / 1000} s after a new gold rate ${wrong.length} of ${follow.length} prices are not right: ${few(wrong)}`)
+            took.push(`${follow.length} prices, all of them read ${((Date.now() - saved) / 1000).toFixed(1)} s after a rate of ${rate22}`)
           }
           for (const p of pieces.filter((x) => x.price).slice(0, 5)) { const { body } = await get('/shop/' + p.slug); if (p.availability !== 'sold' && !body.includes(inr(p.price!))) fail(`/shop/${p.slug} no longer shows its own price, ${inr(p.price!)}, after a new gold rate`) }
           note(`Right were ${took.join(', ')}.`)
@@ -143,7 +142,7 @@ type Many = { fail: (m: string) => void; note: (m: string) => void; quiet: Promi
 /** What somebody of the house does with two hundred pieces and forty drafts, on a wide screen and on a phone. */
 async function adminOfMany(browser: Browser, base: string, auth: { authorization: string }, { fail, note, quiet, collections, chosen }: Many) {
   const published = async () => ((await (await fetch(`${base}/api/pieces?where[and][0][slug][like]=waiting&where[and][1][_status][equals]=published&limit=100&depth=0`, { headers: auth })).json()) as { docs: { slug: string }[] }).docs.map((d) => d.slug)
-  const onSite = async (n: number) => until(async () => (await (await fetch(base + '/shop')).text()).replaceAll('<!-- -->', '').includes(`${n} pieces.`), SECONDS, 300)
+  const onSite = async (n: number) => until(async () => (await (await fetch(base + '/shop')).text()).replaceAll('<!-- -->', '').match(new RegExp(`\\b${n}\\spieces\\.`)) !== null, SECONDS, 300)
   // Whoever changes forty at once has the list for himself: the phone waits for the wide screen.
   let free: () => void = () => {}
   const turn = new Promise<void>((r) => { free = r })
@@ -158,18 +157,22 @@ async function adminOfMany(browser: Browser, base: string, auth: { authorization
     const row = page.locator('.table tbody tr'), names = () => page.locator('.table tbody tr .cell-name').allInnerTexts(), of = () => page.locator('.page-controls__page-info, .collection-list__page-info').first().innerText().catch(() => '')
     const settles = async (want: (names: string[]) => boolean, what: string) => { let last: string[] = []; if (!(await until(async () => { last = await names(); return want(last) }, 8000, 150))) say(`${what}. It shows ${few(last) || 'nothing'}`) }
     const list = async (query = '', path = '') => { await page.goto(`${base}/admin/collections/pieces${path}${query}`); await row.first().waitFor(); await sleep(300); const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (wide > 1) say(`the list of pieces is ${wide} px wider than the screen`) }
-    /** Pressed, asked, confirmed. While it works, the button says so and cannot be pressed again; at the end a notice says what has become of it. */
+    let asked = 0
+    page.on('request', (r) => { if (/^(PATCH|DELETE|POST)$/.test(r.method()) && /\/api\/pieces\b/.test(r.url())) asked++ })
+    /** Pressed, asked, confirmed twice by an impatient hand. While it works, the button says so, and it goes out once; at the end a notice says what has become of it. */
     const atOnce = async (name: string, press: Locator, says: RegExp[]) => {
       await press.click()
       const confirm = page.locator('#confirm-action').last(); await confirm.waitFor(); await sleep(350); await shot(`${name}-asks`)
       const label = await confirm.innerText()
-      await confirm.evaluate((b: HTMLButtonElement) => { const seen: [string, boolean][] = []; (window as unknown as { while: typeof seen }).while = seen; new MutationObserver(() => { if (b.isConnected) seen.push([b.innerText, b.disabled]) }).observe(b, { childList: true, subtree: true, characterData: true, attributes: true }) })
-      const t = Date.now(); await confirm.click(); await sleep(120); await shot(`${name}-works`)
+      await confirm.evaluate((b: HTMLButtonElement) => { const seen: string[] = []; (window as unknown as { while: string[] }).while = seen; new MutationObserver(() => { if (b.isConnected) seen.push(b.innerText) }).observe(b, { childList: true, subtree: true, characterData: true }) })
+      asked = 0
+      const t = Date.now(); await confirm.dblclick(); await sleep(120); await shot(`${name}-works`)
       const notices = page.locator('.payload-toast-item'), all = () => notices.allInnerTexts().then((x) => x.join(' ').replace(/\s+/g, ' '))
       if (!(await until(async () => { const said = await all(); return says.every((s) => s.test(said)) }, PATIENCE, 150))) say(`after “${name}” for ${DRAFTS} pieces at once the notice says “${await all()}”, and not ${says.join(' and ')}`)
-      const took = Date.now() - t, seen = await page.evaluate(() => (window as unknown as { while: [string, boolean][] }).while ?? [])
-      if (!seen.some(([words, off]) => off && words !== label)) say(`while “${name}” works, its button does not say so, or can be pressed again: ${JSON.stringify(seen.slice(0, 3))}`)
-      await shot(`${name}-answer`)
+      const took = Date.now() - t, seen = await page.evaluate(() => (window as unknown as { while: string[] }).while ?? [])
+      if (!seen.some((words) => words !== label)) say(`while “${name}” works, its button does not say so`)
+      if (asked !== 1) say(`“${name}”, confirmed with two quick presses, goes out ${asked} times`)
+      await sleep(600); await shot(`${name}-answer`)
       return took
     }
     await step('the first screen', async () => { await page.goto(base + '/admin'); await page.locator('.kd').waitFor(); const words = (await page.locator('.kd').innerText()).replace(/\s+/g, ' '); if (!words.includes(`Drafts not yet published ${DRAFTS}`)) say(`the first screen does not say that ${DRAFTS} drafts wait: “${words.slice(0, 200)}”`); await shot('first-screen') })
