@@ -1,6 +1,8 @@
 import fs from 'node:fs'
 import { devices, type BrowserContextOptions, type Page } from '@playwright/test'
 import pg from 'pg'
+import { decideRate } from '../../src/lib/goldRate'
+import { indiaDate } from '../../src/lib/india'
 import { check, openChromium, sleep, until } from './lib'
 
 type Account = { email: string; password: string }
@@ -8,11 +10,11 @@ type Entry = Record<string, unknown> & { id?: number }
 
 /**
  * What goes wrong while somebody writes in the admin, tried the way it happens: the same piece open on two screens, a link
- * pressed right after the last word, a phone without a connection, a save that is refused, a link that leads nowhere, and a
- * plan for tomorrow.
+ * pressed right after the last word, a phone without a connection, a save that is refused, a link that leads nowhere, a
+ * plan for tomorrow, and a gold rate that waits for somebody's yes.
  */
 export async function editingJourneys(base: string, admin: Account, env: Record<string, string>, shotsDir?: string) {
-  await check('admin-editing', 'Editing in the admin: two screens, the last word, no connection, links, and a plan that is carried out', async ({ fail, note }) => {
+  await check('admin-editing', 'Editing in the admin: two screens, the last word, no connection, links, a plan that is carried out, and a gold rate that waits for a yes', async ({ fail, note }) => {
     const browser = await openChromium(), errors: string[] = []
     if (shotsDir) fs.mkdirSync(shotsDir, { recursive: true })
     const person = async (screen: BrowserContextOptions, who = admin) => {
@@ -34,6 +36,7 @@ export async function editingJourneys(base: string, admin: Account, env: Record<
     const kept = (list: string, id: number) => call('GET', `/api/${list}/${id}?draft=true&depth=0`)
     const open = async (page: Page, path: string, ready: string) => { await page.goto(base + path); await page.locator(ready).first().waitFor({ timeout: 40000 }); await page.waitForLoadState('networkidle').catch(() => {}); await sleep(500) }
     const comes = (fn: () => Promise<boolean>) => until(fn, 12000, 300)
+    const sql = async (question: string, values: unknown[] = []) => { const db = new pg.Client({ connectionString: env.DATABASE_URL }); await db.connect(); try { return await db.query(question, values) } finally { await db.end() } }
 
     // 1. One person has the same piece open on two screens. What the older one shows is no longer the newest.
     const two = await make('pieces', { name: 'Two screens', shortDescription: 'Morning.' })
@@ -169,16 +172,51 @@ export async function editingJourneys(base: string, admin: Account, env: Record<
     if (!/Planned for tomorrow/.test(await desk.page.locator('.kd').innerText())) fail('A plan does not stand on the first screen')
     await shot(desk.page, 'admin-planned')
     if ((await fetch(base + '/shop/planned-for-tomorrow')).status !== 404) fail('A piece that is only planned is on the site already')
-    const db = new pg.Client({ connectionString: env.DATABASE_URL })
-    await db.connect()
-    try { if (!(await db.query(`UPDATE payload_jobs SET wait_until = now() - interval '1 minute' WHERE task_slug = 'schedulePublish' AND completed_at IS NULL`)).rowCount) fail('The plan is not in the list of work to be done') } finally { await db.end() }
+    if (!(await sql(`UPDATE payload_jobs SET wait_until = now() - interval '1 minute' WHERE task_slug = 'schedulePublish' AND completed_at IS NULL`)).rowCount) fail('The plan is not in the list of work to be done')
     const run = await fetch(base + '/api/payload-jobs/run', { headers: { authorization: `Bearer ${env.CRON_SECRET}` } })
     if (!run.ok) fail(`The call of the host that carries out plans is answered with ${run.status}`)
     if (!(await until(async () => (await fetch(base + '/shop/planned-for-tomorrow')).status === 200 && (await (await fetch(base + '/shop')).text()).includes('Planned for tomorrow'), 15000, 500))) fail('A plan whose hour has come does not reach the site')
+
+    // 7. A rate more than 3% above the last one has been read. Prices hold, the first screen says why, and somebody says yes on the phone.
+    const day = `${indiaDate(new Date())}T00:00:00.000Z`, before = (await sql('SELECT * FROM gold_rate')).rows[0] as Record<string, unknown> | undefined
+    const set = await call('POST', '/api/globals/gold-rate', { rate22: 10000, rateDate: day, sure: true, own18: false })
+    if ((set.result as Entry | undefined)?.rate22 !== 10000) throw new Error(`The gold rate could not be entered: ${JSON.stringify(set).slice(0, 300)}`)
+    const ring = await make('pieces', { name: 'Priced by the rate' })
+    await call('PATCH', `/api/pieces/${ring}`, { slug: 'priced-by-the-rate', goldWeight: 5, goldPurity: '22kt', labour: 1000, _status: 'published' })
+    // Five grams, the labour, and GST at 3%.
+    const price = async (want: string) => until(async () => (await (await fetch(base + '/shop/priced-by-the-rate')).text()).includes(want), 15000, 500)
+    if (!(await price('₹52,530'))) fail('A piece priced by the gold rate does not show ₹52,530 at a rate of Rs 10,000')
+    // As refreshGoldRate leaves it. Nothing here asks the source itself.
+    await sql('UPDATE gold_rate SET held_rate22 = 10400, held_date = $1, held_reason = $2', [day, decideRate(10000, 10400).reason])
+    await phone.page.setViewportSize({ width: 390, height: 780 })
+    await open(phone.page, '/admin', '.kd')
+    const card = phone.page.locator('.kd-card', { hasText: 'Gold rate' }).first()
+    if (!/A reading is waiting for you\.[\s\S]*Rs 10,400[\s\S]*4\.0% above/.test(await card.innerText())) fail(`The first screen does not say that a rate waits: ${(await card.innerText()).replace(/\s+/g, ' ').slice(0, 300)}`)
+    await shot(phone.page, 'admin-rate-waits-first')
+    await card.getByRole('link', { name: 'Open the gold rate' }).tap()
+    const yes = phone.page.locator('#field-applyHeld')
+    await yes.waitFor({ state: 'attached', timeout: 40000 })
+    await phone.page.waitForLoadState('networkidle').catch(() => {})
+    await sleep(700)
+    await shot(phone.page, 'admin-rate-waits')
+    const place = await phone.page.evaluate(() => { const box = document.querySelector('#field-applyHeld')!.closest('.field-type')!.getBoundingClientRect(); return { bottom: Math.round(box.bottom), high: innerHeight, wide: document.documentElement.scrollWidth - innerWidth } })
+    if (place.bottom > place.high) fail(`On a phone “Use this rate” stands ${place.bottom - place.high} px below what can be seen when the page opens`)
+    if (place.wide > 1) fail(`The page of the gold rate is ${place.wide} px wider than the phone`)
+    await yes.tap()
+    await phone.page.locator(button).tap()
+    if (!(await comes(async () => { const now = await call('GET', '/api/globals/gold-rate'); return now.rate22 === 10400 && !now.heldRate22 }))) fail(`“Use this rate” and “Save” on the phone do not take the rate over: ${(await phone.page.locator('.payload-toast-item').allInnerTexts()).join(' | ').slice(0, 300)}`)
+    else {
+      if (!(await comes(async () => (await yes.count()) === 0))) fail('The rate has been taken over, and the page still shows it as waiting')
+      await shot(phone.page, 'admin-rate-taken')
+      if (!(await price('₹54,590'))) fail('The rate has been taken over, and the site does not show the new price, ₹54,590')
+    }
+    // What stood there before, exactly.
+    if (before) { const names = Object.keys(before).filter((k) => k !== 'id'); await sql(`UPDATE gold_rate SET ${names.map((k, i) => `"${k}" = $${i + 1}`).join(', ')}`, names.map((k) => before[k])) } else await sql('DELETE FROM gold_rate')
 
     for (const [list, id] of made) await call('DELETE', `/api/${list}/${id}`)
     if (errors.length) fail('Script errors in the admin: ' + [...new Set(errors)].slice(0, 3).join(' | '))
     note('Tried on two screens, one of them a phone: an older screen writes nothing and says why; the last word is kept when a link or “back” follows at once, and published when “Publish” does; without a connection, or when a save is refused, nothing is lost.')
     note('A plan was set in its window, its hour was moved to a minute ago, and the call that the host makes every ten minutes put the piece on the site.')
+    note('A gold rate 4% above the last one was held back: the price stayed, the first screen said so, and after “Use this rate” and “Save” on a phone the site showed the new price.')
   })
 }

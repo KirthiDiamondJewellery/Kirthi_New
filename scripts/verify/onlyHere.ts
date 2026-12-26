@@ -28,7 +28,7 @@ export const ONLY_HERE: [id: string, title: string][] = [
   ['taking-down', 'Taking down a story and a commission: gone within seconds from everywhere'],
   ['request-form', 'The request form: a slip is said at the field, a line that hangs is noticed, and nothing typed is lost'],
   ['admin-journeys', 'Admin journeys: sign in, enquiry, upload, blocked publish, publish, edit, preview, restore, unpublish, consent'],
-  ['admin-editing', 'Editing in the admin: two screens, the last word, no connection, links, and a plan that is carried out'],
+  ['admin-editing', 'Editing in the admin: two screens, the last word, no connection, links, a plan that is carried out, and a gold rate that waits for a yes'],
   ['outage', 'The database is gone for a moment: what was built stays, the rest says so, and the site recovers by itself'],
   ['silence', 'The database falls silent, or takes nothing new: nobody waits long, everybody is told, and all of it works again at once'],
   ['films', 'Films: whole, named and with their words, and a silent one can be stopped. A list loads its own pictures only'],
