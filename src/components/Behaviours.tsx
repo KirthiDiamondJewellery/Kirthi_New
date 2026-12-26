@@ -263,7 +263,8 @@ export function Behaviours() {
         inView = el
         if (by) el.scrollIntoView({ block: 'nearest', inline: 'center' })
         ratio = small?.naturalWidth ? small.naturalWidth / small.naturalHeight : 0.8
-        img.style.backgroundImage = `url("${small?.currentSrc || el.dataset.zoom}")`
+        // Beneath it lies its blurred stand-in, so the viewer is not empty when it is opened before the picture has come.
+        img.style.backgroundImage = `url("${small?.currentSrc || el.dataset.zoom}"), ${getComputedStyle(el).backgroundImage}`
         // The large version takes its place when it has come, unless another picture is shown by then.
         full.onload = () => { if (inView === el) { ratio = full.naturalWidth / full.naturalHeight; img.style.backgroundImage = `url("${full.src}")` } }
         full.src = el.dataset.zoom!
