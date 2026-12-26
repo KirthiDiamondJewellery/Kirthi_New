@@ -2,7 +2,7 @@ import { addDataAndFileToRequest, APIError, type CollectionConfig, type PayloadR
 import { isOwner, ownerField, roleOf } from '@/access'
 import { mailLink, TEN_MINUTES } from '@/lib/ownerLink'
 import { afterwards } from '@/lib/problems'
-import { beforeSignIn, knowDevice, noteUnlock, refuseAlike, signedIn } from '@/lib/signIn'
+import { beforeSignIn, beforeUnlock, knowDevice, noteUnlock, refuseAlike, signedIn } from '@/lib/signIn'
 import { siteOrigin } from '@/lib/site'
 
 const refuse = (message: string, status = 400) => { throw new APIError(message, status, undefined, true) }
@@ -51,7 +51,7 @@ export const Users: CollectionConfig = {
         if (typeof password === 'string' && /kirthi/i.test(password)) refuse('A password must not hold the name of the house: it is the first thing a stranger tries.')
         return args
       },
-      beforeSignIn,
+      beforeSignIn, beforeUnlock,
     ],
     afterLogin: [knowDevice],
     afterOperation: [noteUnlock],
