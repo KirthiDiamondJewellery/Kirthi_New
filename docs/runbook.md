@@ -285,6 +285,8 @@ This takes out the requests, the accounts, the record of changes, and every pape
 
 Then, for Preview alone: its pooled address as `DATABASE_URL`, a `PAYLOAD_SECRET` of its own, a store of its own or none, and no mail server, so that a trial writes to nobody. `pnpm owner:link` makes the first account there. It takes the same three lines in `.env` as for the live site, but those of the trial version.
 
+The host makes its timed calls to the live site alone. So nothing is published at a set time on a trial version, and after a day `/health` says `timed: late` there. That is no fault.
+
 **Rehearsed** on 25 December 2026 on a computer, with a small database that held parts of its own like one at Supabase: backup, bringing it back, the same content in every table, the trial version refused until the copy was cleaned. The files the same way, against a stand-in for the store. Before the launch, do all of it once at the two hosts with a third database, and delete that one afterwards.
 
 ## Safe connections (HSTS)
