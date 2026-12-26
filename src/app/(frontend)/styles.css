@@ -797,6 +797,8 @@ html:has(.buying) :is(.dock, .bar-actions) { display: none; }
 /* What an answer says, directly below the heading. */
 #now { margin-top: 16px; }
 #now:empty { display: none; }
+/* It gets the focus with every answer. The ring shows that to somebody who uses the keys, and only puzzles somebody who tapped. */
+@media (pointer: coarse) { #now { outline: none; } }
 #now h2 { font: 600 17px/1.35 var(--sans); }
 #now li a { display: block; padding-block: 8px; }
 #now:not(.errors) h2 { margin-bottom: 8px; font: 400 26px/1.2 var(--serif); }

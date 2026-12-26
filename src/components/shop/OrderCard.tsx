@@ -9,6 +9,7 @@ import { boutique, text, toCall } from '@/lib/orders/texts'
 import { day, hour, money, near, shortDay } from '@/lib/orders/words'
 import { madePages } from '@/lib/selling'
 import { tie } from '@/lib/text'
+import { Callable } from './AskUs'
 import { fields } from './fields'
 import { PriceParts } from './PriceParts'
 import { caseOf } from './says'
@@ -143,7 +144,7 @@ export function OrderCard({ x, site }: { x: OrderNow; site: Site }) {
   const next = o.state === 'paid' && !(o.promisedBy && new Date(o.promisedBy) < now), cares = who?.name && !['cancelled', 'returned'].includes(o.state)
   const agreed = (
     <>
-      {cares ? <p>{tie(`${who.name} looks after your order: ${who.phone}`)}</p> : null}
+      {cares ? <p><Callable line={`${who.name} looks after your order: ${who.phone}`} site={site} /></p> : null}
       {notes.map((e) => <p key={e.id}>This now belongs to your order: &ldquo;{tie(e.text!.trim())}&rdquo;</p>)}
     </>
   )
@@ -168,7 +169,7 @@ export function OrderCard({ x, site }: { x: OrderNow; site: Site }) {
         {goes ? <p>{tie(o.delivery === 'collect' ? `You collect it${at ? ` at ${at.locality}` : ''}.` : `Goes to ${[o.recipientName?.trim() || o.buyerName, o.town, o.pin].filter(Boolean).join(', ')}.${o.state === 'sent' ? '' : ' For another address, please call us.'}`)}</p> : null}
         {next ? null : agreed}
       </section>
-      {next ? <section className="wrap"><h2 className="sec">What happens next</h2><p>{tie(text('next', site, o))}</p>{agreed}</section> : null}
+      {next ? <section className="wrap"><h2 className="sec">What happens next</h2><p><Callable line={text('next', site, o)} site={site} /></p>{agreed}</section> : null}
       <section className="wrap questions">
         {late || wish ? null : <Cancel o={o} site={site} may={may} />}
         {caseOf(x, now) === 'delivered' ? <Return o={o} now={now} /> : null}

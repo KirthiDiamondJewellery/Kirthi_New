@@ -10,7 +10,7 @@ import { type Action, ForMachines, SendIt, useSending } from './sending'
 
 /** What the page has to say beside the fields. It is made on the server, together with the price, and comes anew with every answer. */
 type Said = {
-  pan: string; terms: string; press: string | null
+  pan: ReactNode; terms: string; press: string | null
   notice: { seller: string; panDays: number; officer: string | null; privacy: string | null }
   /** The end of the PAN that an order already has. */
   stored: string | null
@@ -116,7 +116,7 @@ export function BuyForm({ action, first, made, asksPan, boutiques, said, head, p
           {asksPan ? (
             <fieldset>
               <legend>PAN</legend>
-              <p>{tie(said.pan)}</p>
+              <p>{said.pan}</p>
               {said.stored ? <p>PAN ending {said.stored} is stored. Leave these fields empty to keep it.</p> : null}
               {pan()}
             </fieldset>
