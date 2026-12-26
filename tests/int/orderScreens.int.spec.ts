@@ -103,10 +103,10 @@ describe('a button on an order', () => {
   it('says no beside itself when nothing has changed, so that what was typed can stay', async () => {
     theirs.step.mockResolvedValue({ ok: false, code: 'missing', with: { fields: 'billNumber,huid' } } satisfies Said)
     const typed = { do: 'send', courier: 'Test Courier' }
-    expect((await press('editor', at(), typed, { json: true })).answer()).toEqual({ says: 'Please fill in: Number of the bill; HUID, as it is engraved.' })
+    expect((await press('editor', at(), typed, { json: true })).answer()).toEqual({ says: 'Please fill in: “Number of the bill”, “HUID, as it is engraved”.' })
     const { to } = await press('editor', at(), typed)
     expect(to).toBe(`/admin/collections/orders/${paid.id}?said=missing&step=send&fields=billNumber%2Chuid`)
-    expect(lines(await view(paid.id, 'editor', { said: 'missing', step: 'send', fields: 'billNumber,huid' }))[0]).toBe('Please fill in: Number of the bill; HUID, as it is engraved.')
+    expect(lines(await view(paid.id, 'editor', { said: 'missing', step: 'send', fields: 'billNumber,huid' }))[0]).toBe('Please fill in: “Number of the bill”, “HUID, as it is engraved”.')
     // What has changed in the meantime has to be looked at anew, so the whole screen comes again.
     theirs.step.mockResolvedValue({ ok: false, code: 'changed-meanwhile' } satisfies Said)
     expect((await press('editor', at(), typed, { json: true })).answer()).toEqual({ to: `/admin/collections/orders/${paid.id}?said=changed-meanwhile` })

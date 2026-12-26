@@ -38,6 +38,11 @@ const SITUATIONS: [string, Order, string[], OrderEvent[]?][] = [
   ['to be collected where it lies', order({ state: 'paid', ...AT_KOCHI, ...ANU }), ['today: Write the bill and put it aside. [ready]']],
   ['to be collected in the other boutique', order({ state: 'paid', ...AT_CALICUT, ...ANU }), ['today: Bring it from Kochi to Calicut, with a delivery challan.', 'today: Write the bill and put it aside. [ready]']],
   ['it has reached the other boutique', order({ state: 'paid', ...AT_CALICUT, ...ANU, handlerAt: 2 }), ['today: Write the bill and put it aside. [ready]']],
+  // A piece that has its bill was finished and has gone out once. Nobody writes a second bill, and nobody waits for it to be made.
+  ['the parcel has come back', order({ state: 'paid', ...ANU, billNumber: 'K 17' }), ['today: Send it. Its bill is K 17. [pack]']],
+  ['it has come back, and nobody had taken the order', order({ state: 'paid', billNumber: 'K 17' }), ['today: Send it. Its bill is K 17. [pack]']],
+  ['he will collect it now instead', order({ state: 'paid', ...AT_KOCHI, ...ANU, billNumber: 'K 17' }), ['today: Put it aside. Its bill is K 17. [ready]']],
+  ['it was made to order, sent early, and has come back', order({ state: 'making', ...MADE, ...ANU, workBegunAt: days(-1), workToldAt: days(-1), billNumber: 'K 17' }), ['today: Send it. Its bill is K 17. [pack]']],
   ['the promised day is near', order({ state: 'paid', ...ANU, promisedFirst: days(3), promisedBy: days(3) }), ['today: Write the bill and send it. [pack]', 'info: Promised by 29 December, in 3 days.']],
   ['the promised day is tomorrow', order({ state: 'paid', ...ANU, promisedFirst: days(1), promisedBy: days(1) }), ['today: Write the bill and send it. [pack]', 'info: Promised by 27 December, that is tomorrow.']],
   ['the promised day has passed', order({ state: 'paid', ...ANU, promisedFirst: days(-1), promisedBy: days(5) }), ['urgent: Late since 25 December. Call the buyer. [new-date]', 'today: Write the bill and send it. [pack]']],

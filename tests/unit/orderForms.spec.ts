@@ -88,8 +88,8 @@ describe('the forms of staff', () => {
     for (const step of ['take', 'pan-ask', 'begin', 'ready', 'new-date', 'correct', 'return-wanted', 'repair-in', 'take-back', 'end-paid', 'stands-again', 'refunded-otherwise', 'resend', 'paid-by-transfer']) expect(says(step, { state: 'paid', delivery: 'collect', collectAt: 1 }), step).toMatch(/e-mail|receipt/)
   })
   it('call a box in a refusal what stands above it', () => {
-    expect(saidOf('missing', now({ state: 'paid', needsPan: true }), site, { step: 'send', fields: 'billNumber,huid,film,nobody' })).toBe('Please fill in: Number of the bill; HUID, as it is engraved; The film of the packing is stored.')
-    expect(labelled(asks('return-wanted', { state: 'delivered' }), 'text')).toBe('What the buyer says')
+    expect(saidOf('missing', now({ state: 'paid', needsPan: true }), site, { step: 'send', fields: 'billNumber,huid,film,nobody' })).toBe('Please fill in: “Number of the bill”, “HUID, as it is engraved”, “The film of the packing is stored”.')
+    expect(labelled(asks('return-wanted', { state: 'delivered' }), 'why,text')).toBe('“Why?”, “What the buyer says”')
     expect(saidOf('missing', now({ state: 'paid' }), site, { step: 'nothing', fields: 'x' })).toBe('Something is missing. Please look at the fields again.')
     // Whoever takes over an order is not introduced to the buyer again, and does not read that he is.
     const take = { kind: 'step', what: 'take' } as OrderEvent
