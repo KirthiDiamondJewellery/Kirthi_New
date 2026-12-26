@@ -10,7 +10,7 @@ const at = (day: Date, timeZone?: string) => day.toLocaleTimeString('en-GB', { h
  */
 export function OrderWatch({ payBy, mark, more }: { payBy: string | null; mark: string; more: boolean | null }) {
   useEffect(() => {
-    const box = document.getElementById('now')!, end = Date.parse(payBy ?? ''), left = end - Date.now()
+    const box = document.getElementById('now')!, stood = box.textContent!.replace(/\s/g, ' '), end = Date.parse(payBy ?? ''), left = end - Date.now()
     let every = 0, over = false
     const say = (words: string, link?: string) => {
       const p = document.createElement('p')
@@ -21,9 +21,11 @@ export function OrderWatch({ payBy, mark, more }: { payBy: string | null; mark: 
     const look = async () => {
       const now = await fetch(`${location.pathname}/step`, { method: 'POST', body: new URLSearchParams({ do: 'look' }), headers: { accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null), () => null)
       if (over || !now?.mark || now.mark === mark) return
+      // Whoever is about to press something is not taken away from it, and does not read twice what stands there already.
+      const busy = ![null, document.body, box].includes(document.activeElement as HTMLElement)
+      if (busy && stood.includes(now.says)) return
       stop()
-      // Whoever is about to press something is not taken away from it.
-      if (![null, document.body, box].includes(document.activeElement as HTMLElement)) return say(now.says, 'Show the order')
+      if (busy) return say(now.says, 'Show the order')
       history.replaceState(history.state, '', location.pathname)
       location.reload()
     }

@@ -6,7 +6,7 @@ import { cache, type ReactNode } from 'react'
 import { AskUs, Callable } from '@/components/shop/AskUs'
 import { Closed, moneyLines, OrderCard, Seller, Step, Terms, ThePrice } from '@/components/shop/OrderCard'
 import { OrderWatch } from '@/components/shop/OrderWatch'
-import { answer, type Case, caseOf, isOver, markOf, says } from '@/components/shop/says'
+import { answer, type Case, caseOf, isOver, markOf, PAYS, says } from '@/components/shop/says'
 import { allOf, ThePiece, Trial } from '@/components/shop/ThePiece'
 import { cms, seller, shop } from '@/lib/cms'
 import { offerFor } from '@/lib/offer'
@@ -22,8 +22,8 @@ import { street, tie } from '@/lib/text'
 export const dynamic = 'force-dynamic'
 type Props = { params: Promise<{ token: string }>; searchParams: Promise<{ said?: string | string[] }> }
 
-/** In these cases the buyer is asked to pay, now or in a moment. In the others he has perhaps paid already, so nothing is said of the time that is left. */
-const ASKED: Case[] = ['waiting', 'failed', 'no-link']
+/** In these cases the buyer is asked to pay, now or in a moment. In the others he has perhaps paid already. */
+const ASKED: Case[] = [...PAYS, 'no-link']
 const read = cache(async (token: string) => orderNow(await cms(), { token }))
 /**
  * The title stands in the history of the browser, so it says how far the order is, and neither a name nor a piece. An iPhone
@@ -66,7 +66,7 @@ const address = (o: Order) => [o.addressLine, o.locality, o.landmark, [o.town, o
 /** An order that waits for its money (13.6). */
 async function Waiting({ x, site, kind }: { x: OrderNow; site: Site; kind: Case }) {
   const { order: o } = x, { s, now } = site, copy = o.pieceCopy!, price = o.priceCopy, may = (step: string) => can(x, step, { kind: 'buyer' }, site) === true
-  const form = `/buy/${copy.slug}?from=${o.token}`, sum = money(o.amount ?? 0), byLink = ['waiting', 'failed'].includes(kind), at = boutique(site, o.collectAt), note = s.paymentNote?.trim()
+  const form = `/buy/${copy.slug}?from=${o.token}`, sum = money(o.amount ?? 0), byLink = PAYS.includes(kind), at = boutique(site, o.collectAt), note = s.paymentNote?.trim()
   // The browsers inside these two apps cannot open the page of a bank.
   const inApp = /Instagram|FBAN|FBAV|FB_IAB/.test((await headers()).get('user-agent') ?? '')
   const button = byLink ? <a className="btn primary" href={o.linkUrl!}>Pay {sum}</a> : kind === 'unknown' ? <Step order={o} name="look" main>Look again</Step> : kind === 'no-link' ? <Step order={o} name="link" main>Try again</Step> : kind === 'over' && may('again') ? <Step order={o} name="again" main>End this order and begin again</Step> : null
@@ -165,7 +165,7 @@ export default async function TheOrder({ params, searchParams }: Props) {
       </div>
       {over ? <section className="wrap"><p>Order {o.number}, {day(new Date(o.knownAt ?? o.paidAt ?? o.createdAt))}</p><p>For a copy of the papers, please ask us.</p></section>
         : waits ? <Waiting x={x} site={site} kind={kind} /> : o.number ? <OrderCard x={x} site={site} /> : <Other x={x} site={site} kind={kind} offer={offer} />}
-      {waits && !o.byTransfer && kind !== 'wrong' ? <OrderWatch payBy={o.payBy ?? null} mark={markOf(x, now)} more={ASKED.includes(kind) ? can(x, 'more-time', { kind: 'buyer' }, site) === true : null} /> : null}
+      {waits && !o.byTransfer && kind !== 'wrong' ? <OrderWatch payBy={o.payBy ?? null} mark={markOf(x, now)} more={PAYS.includes(kind) ? can(x, 'more-time', { kind: 'buyer' }, site) === true : null} /> : null}
       <AskUs />
     </article>
   )
