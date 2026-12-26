@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation'
 import { Blocks, hasPicture, PieceTile, StoryCard } from '@/components/Blocks'
 import { Invitation } from '@/components/Invitation'
 import { JsonLd } from '@/components/JsonLd'
-import { asMedia, Figure, firstStill } from '@/components/Media'
+import { asMedia, drawn, Figure, firstStill } from '@/components/Media'
 import { Photographs } from '@/components/Photographs'
 import { NO_ENTRY } from '@/lib/ahead'
 import { bySlug, navigation, publishedStories, siteInfo, wayBack } from '@/lib/cms'
@@ -65,7 +65,7 @@ export default async function StoryPage({ params }: Props) {
           <h2 className="sec">The pieces</h2>
           <div className="tiles">
             {pieces.map((p) => <PieceTile key={(p as { id: number }).id} piece={p} />)}
-            {described.map((p, i) => <div key={p.id ?? i}><Figure media={p.image} zoom plain sizes="(min-width: 900px) 22vw, 50vw" /><h3>{tie(p.name)}</h3>{p.description ? <p className="note">{tie(p.description)}</p> : null}</div>)}
+            {described.map((p, i) => <div key={p.id ?? i}><Figure media={p.image} zoom plain sizes={drawn('column', { share: 1 / 3, phone: 45 })} /><h3>{tie(p.name)}</h3>{p.description ? <p className="note">{tie(p.description)}</p> : null}</div>)}
           </div>
         </section>
       ) : null}

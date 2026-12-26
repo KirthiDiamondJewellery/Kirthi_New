@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Blocks, PieceTile } from '@/components/Blocks'
 import { JsonLd } from '@/components/JsonLd'
-import { asMedia, Figure, isFilm, Media, stillOf } from '@/components/Media'
+import { alone, asMedia, Figure, isFilm, Media, stillOf } from '@/components/Media'
 import { Rich } from '@/components/Rich'
 import { NO_ENTRY } from '@/lib/ahead'
 import { bySlug, piecesOf, settings, shopTitle, siteInfo } from '@/lib/cms'
@@ -38,7 +38,7 @@ export default async function CollectionPage({ params }: Props) {
         {c.season ? <p className="meta">Collection, {c.season}</p> : null}
         <Rich data={c.concept} className="lede" style={{ marginTop: 14 }} />
       </section>
-      {asMedia(c.hero) ? <section className="wrap" style={{ paddingTop: 0 }}><Media media={c.hero} priority natural={!isFilm(asMedia(c.hero))} ratio={isFilm(asMedia(c.hero)) ? '16 / 9' : undefined} sizes="100vw" zoom={!isFilm(asMedia(c.hero))} /></section> : null}
+      {asMedia(c.hero) ? <section className="wrap" style={{ paddingTop: 0 }}><Media media={c.hero} priority natural={!isFilm(asMedia(c.hero))} ratio={isFilm(asMedia(c.hero)) ? '16 / 9' : undefined} sizes={alone(c.hero)} zoom={!isFilm(asMedia(c.hero))} /></section> : null}
       {films.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Film</h2><div className={films.length > 1 ? 'pair' : undefined} style={{ marginTop: 12 }}>{films.map((f, i) => <Figure key={f.id ?? i} media={f.item} caption={f.caption} credit={f.credit} ratio="16 / 9" />)}</div></section> : null}
       {pieces.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Pieces <span className="count">{pieces.length}</span></h2><div className="tiles">{pieces.map((p) => <PieceTile key={p.id} piece={p} />)}</div></section> : (
         <section className="wrap" style={{ paddingTop: 0 }}><div className="empty" data-empty="collection"><h2>No piece of this collection is listed today.</h2><p className="actions"><a className="btn primary" href="/contact" data-open="enquire" data-context={`Enquiry: ${c.name}`}>Ask about this collection</a></p></div></section>

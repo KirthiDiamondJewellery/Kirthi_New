@@ -1,9 +1,8 @@
 import { type JSXConvertersFunction, RichText } from '@payloadcms/richtext-lexical/react'
 import Link from 'next/link'
 import type { ComponentProps, ReactNode } from 'react'
-import { Figure, shapeOf } from '@/components/Media'
+import { alone, Figure } from '@/components/Media'
 import { pathOf } from '@/lib/addresses'
-import { ratioOf } from '@/lib/photoLayout'
 import { tie } from '@/lib/text'
 
 type Target = { linkType?: string | null; url?: string | null; newTab?: boolean | null; doc?: { relationTo: string; value: unknown } | null }
@@ -23,8 +22,6 @@ function TextLink({ to, children }: { to: Target; children: ReactNode }) {
 }
 
 type Sizes = (media: unknown) => string
-/** As wide as the column of a text, and no taller than the window (styles.css). */
-const inColumn: Sizes = (m) => `(min-width: 900px) min(70vw, ${Math.round(86 * ratioOf(shapeOf(m)))}vh), 100vw`
 
 /**
  * How running text is drawn. Pictures come at the size the screen needs, with their caption. A link to an entry leads
@@ -46,7 +43,7 @@ const says = (n: Node): boolean => (n.type === 'upload' ? Boolean(n.value && typ
 export const hasText = (v: unknown) => Boolean((v as { root?: Node } | null)?.root?.children?.some(says))
 
 /** "sizes" is for a section that gives the photographs in its text more room than the column. */
-export function Rich({ data, className = '', style, sizes = inColumn }: { data: unknown; className?: string; style?: ComponentProps<'div'>['style']; sizes?: Sizes }) {
+export function Rich({ data, className = '', style, sizes = alone }: { data: unknown; className?: string; style?: ComponentProps<'div'>['style']; sizes?: Sizes }) {
   if (!hasText(data)) return null
   return <div className={`richtext${className ? ' ' + className : ''}`} style={style}><RichText data={tie(data) as Data} converters={converters(sizes)} disableContainer /></div>
 }

@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation'
 import { Blocks, CommissionCard, commissionPicture, Compare } from '@/components/Blocks'
 import { Invitation } from '@/components/Invitation'
 import { JsonLd } from '@/components/JsonLd'
-import { asMedia, Caption, isFilm, Media, shapeOf } from '@/components/Media'
+import { asMedia, Caption, drawn, isFilm, Media, shapeOf } from '@/components/Media'
 import { Photographs, Row } from '@/components/Photographs'
 import { hasText, Rich } from '@/components/Rich'
 import { NO_ENTRY } from '@/lib/ahead'
@@ -61,7 +61,7 @@ export default async function CommissionPage({ params }: Props) {
           <h2 className="sec">{both ? 'From sketch to piece' : 'Sketches'}</h2>
           {both && slider ? (
             <figure className="fig alone" style={{ ['--across' as string]: frame.toFixed(3) }}>
-              <Compare before={both.sketch.item} after={both.piece.item} ratio={frame.toFixed(3)} names={['Sketch', 'Finished piece']} priority />
+              <Compare before={both.sketch.item} after={both.piece.item} ratio={frame.toFixed(3)} names={['Sketch', 'Finished piece']} sizes={`min(${Math.round(frame * 700)}px, 100vw)`} priority />
               <Caption media={both.sketch.item} caption={both.sketch.caption} credit={both.sketch.credit} />
             </figure>
           ) : null}
@@ -79,7 +79,7 @@ export default async function CommissionPage({ params }: Props) {
               <li key={m.id ?? i}>
                 <span className="n">{i + 1}</span>
                 <div><h3>{tie(m.title)}</h3>{m.text ? <p>{tie(m.text)}</p> : null}</div>
-                {asMedia(m.media) ? <Media media={m.media} zoom plain sizes="(min-width: 900px) 32vw, 100vw" priority={m === lead?.[0]} /> : null}
+                {asMedia(m.media) ? <Media media={m.media} zoom plain sizes={drawn('column', { share: 0.5 })} priority={m === lead?.[0]} /> : null}
               </li>
             ))}
           </ol>

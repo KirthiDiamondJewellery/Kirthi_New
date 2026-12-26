@@ -421,13 +421,13 @@ export async function seenWhole(page: Page, url: string, fail: Say) {
 }
 
 /**
- * A photograph is fetched as large as it is shown. Smaller, and it is soft: a phone needs two points for each pixel, a wide screen
- * those it has, also of a photograph whose sides are cut off by its frame. Two sizes larger, and somebody on a slow line waits for
- * points that nobody sees.
+ * A photograph is fetched as large as it is shown. Smaller, and it is soft: a phone, a tablet and a sharp laptop need two points for
+ * each pixel, another screen those it has, also of a photograph whose sides are cut off by its frame. Two sizes larger, and somebody
+ * on a slow line waits for points that nobody sees.
  */
 export async function asLargeAsShown(page: Page, url: string, fail: Say) {
   let seen = 0
-  for (const [width, height, points] of [[390, 844, 3], [820, 1180, 2], [1366, 768, 1], [1920, 1080, 1]] as const) {
+  for (const [width, height, points] of [[390, 844, 3], [820, 1180, 2], [1366, 768, 1], [1440, 900, 2], [1920, 1080, 1]] as const) {
     const ctx = await page.context().browser()!.newContext({ viewport: { width, height }, deviceScaleFactor: points }), eye = await ctx.newPage()
     await eye.goto(url, { waitUntil: 'load' })
     // Which copy is fetched is settled as soon as a picture comes near. It need not have arrived.

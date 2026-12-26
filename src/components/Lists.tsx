@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { ArticleCard, Blocks, PieceTile } from '@/components/Blocks'
 import { JsonLd } from '@/components/JsonLd'
-import { Media, stillOf } from '@/components/Media'
+import { drawn, Media, stillOf } from '@/components/Media'
 import { MainFilm, mainFilmData, PageHead } from '@/components/PageHead'
 import { articlesPage, boutiques, frame, journalTitle, navigation, piecesPage, publishedCollections, shopTitle, siteInfo } from '@/lib/cms'
 import { atTheBoutiques } from '@/lib/contact'
@@ -62,7 +62,7 @@ export async function BoutiqueList({ page }: { page: number }) {
           <div className="strip">
             {collections.map((c, i) => (
               <Link key={c.id} href={`/shop/collections/${c.slug}`}>
-                {stillOf(c.hero) ? <Media media={stillOf(c.hero)} ratio="5 / 4" sizes="(min-width: 900px) 33vw, 72vw" priority={i === firstPictured} /> : null}
+                {stillOf(c.hero) ? <Media media={stillOf(c.hero)} ratio="5 / 4" sizes={drawn('column', { share: 1 / Math.min(4, Math.max(2, collections.length)), phone: 72 })} priority={i === firstPictured} /> : null}
                 <h3 lang={langOf(c.name)}>{tie(c.name, 'title')}</h3>
                 <p className="meta">{tie([c.season, c.count ? `${c.count} ${c.count === 1 ? 'piece' : 'pieces'}` : null].filter(Boolean).join(', '))}</p>
               </Link>

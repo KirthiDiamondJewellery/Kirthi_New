@@ -15,7 +15,7 @@ describe('running text', () => {
     expect(html).toContain('/_next/image?url=%2Fapi%2Fmedia%2Ffile%2Fring.webp')
     expect(html).toMatch(/alt="A ring".*On the bench/)
     // On a wide screen as wide as its column, and no taller than the window (styles.css).
-    expect(html).toContain('sizes="(min-width: 900px) min(70vw, 69vh), 100vw"')
+    expect(html).toContain('sizes="(min-width: 900px) min(64vw, 972px, 69vh), 100vw"')
     // A section that gives it more room than the column says so.
     expect(renderToStaticMarkup(<Rich data={doc(node('upload', [], { relationTo: 'media', value: picture }))} sizes={() => '88vw'} />)).toContain('sizes="88vw"')
     expect(draw(node('upload', [], { relationTo: 'media', value: null }), node('paragraph', [text('After it.')]))).toBe('<div class="richtext"><p>After it.</p></div>')

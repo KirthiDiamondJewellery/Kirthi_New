@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Blocks, Compare, GalleryMeta, PieceTile } from '@/components/Blocks'
 import { JsonLd } from '@/components/JsonLd'
-import { asMedia, Media, piecePicture, stillOf } from '@/components/Media'
+import { asMedia, drawn, Media, piecePicture, stillOf } from '@/components/Media'
 import { hasText, Rich } from '@/components/Rich'
 import { NO_ENTRY } from '@/lib/ahead'
 import { boutiques, bySlug, facts, goldRate, settings, shopTitle, siteInfo } from '@/lib/cms'
@@ -76,7 +76,7 @@ export default async function PiecePage({ params }: Props) {
         {images.length || film ? (
           <div className="gallery wrap">
             <div className="gallery-track">
-              {images.map((i, n) => <Media key={i.id ?? n} media={i.image} zoom priority={n === 0} ratio="4 / 5" sizes="(min-width: 900px) 50vw, 100vw" />)}
+              {images.map((i, n) => <Media key={i.id ?? n} media={i.image} zoom priority={n === 0} ratio="4 / 5" sizes={drawn('page', { share: 0.5 })} />)}
               {film ? <Media media={film} ratio="4 / 5" /> : null}
             </div>
             <GalleryMeta count={images.length + (film ? 1 : 0)} />

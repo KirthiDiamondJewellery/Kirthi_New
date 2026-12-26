@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { JsonLd } from '@/components/JsonLd'
-import { asMedia, Figure, Film, firstStill, Media, piecePicture, shapeOf, stillOf } from '@/components/Media'
+import { alone, asMedia, drawn, Figure, Film, firstStill, isFilm, Media, piecePicture, shapeOf, stillOf, type Room } from '@/components/Media'
 import { Photographs } from '@/components/Photographs'
 import { Places } from '@/components/Places'
 import { hasText, Rich } from '@/components/Rich'
@@ -56,11 +56,12 @@ function byHand<T extends { id: number }>(chosen: unknown, all: T[]): T[] {
 }
 const listed = <T extends { id: number }>(b: Block, key: string, all: T[]) => (b.mode === 'manual' ? byHand(b[key], all) : all)
 
-/** How wide a photograph by itself is drawn: as wide as was asked for, else its column, and then no taller than the window (styles.css). */
-const alone = (b: Block, m: unknown) => (b.width === 'full' ? '100vw' : `(min-width: 900px) ${b.width === 'wide' ? '88vw' : `min(70vw, ${Math.round(86 * ratioOf(shapeOf(m)))}vh)`}, 100vw`)
-
-/** How wide each of several beside each other is drawn: its share of the width that was asked for. "phone" is its share there, in hundredths of the window. */
-const beside = (b: Block, columns: number, phone = 100) => `(min-width: 900px) ${Math.round((b.width === 'full' ? 100 : b.width === 'wide' ? 88 : 66) / columns)}vw, ${phone}vw`
+/** The room a section was given. */
+const roomOf = (b: Block): Room => (b.width === 'full' ? 'window' : b.width === 'wide' ? 'page' : 'column')
+/** How wide a photograph by itself is drawn: as wide as was asked for, else its column, and then no taller than the window. */
+const single = (b: Block, m: unknown) => (roomOf(b) === 'column' ? alone(m) : drawn(roomOf(b)))
+/** How wide each of several beside each other is drawn. "phone" is its share there, in hundredths of the window. */
+const beside = (b: Block, columns: number, phone?: number) => drawn(roomOf(b), { share: 1 / columns, phone })
 /** Two in a row on a phone. */
 const HALF = 45
 
@@ -81,12 +82,12 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
           {b.kicker ? <p className="meta">{b.kicker}</p> : null}
           <h2 style={{ fontSize: 'clamp(36px, 6vw, 72px)' }}>{b.heading}</h2>
           {b.text ? <p className="lede" style={{ marginTop: 14 }}>{b.text}</p> : null}
-          {asMedia(b.media) ? <div style={{ marginTop: 20 }}><Media media={b.media} natural sizes={alone(b, b.media)} loop priority={priority} /></div> : null}
+          {asMedia(b.media) ? <div style={{ marginTop: 20 }}><Media media={b.media} natural sizes={single(b, b.media)} loop priority={priority} /></div> : null}
           {b.actionLabel && b.actionLink ? <p className="actions" style={{ marginTop: 18 }}><Link className="btn primary" href={b.actionLink}>{b.actionLabel}</Link></p> : null}
         </Section>
       )
-    case 'richText': return hasText(b.body) ? <Section b={b}><Rich data={b.body} sizes={(m) => alone(b, m)} /></Section> : null
-    case 'image': return asMedia(b.media) ? <Section b={b}><Figure media={b.media} natural zoom sizes={alone(b, b.media)} priority={priority} /></Section> : null
+    case 'richText': return hasText(b.body) ? <Section b={b}><Rich data={b.body} sizes={(m) => single(b, m)} /></Section> : null
+    case 'image': return asMedia(b.media) ? <Section b={b}><Figure media={b.media} natural zoom sizes={single(b, b.media)} priority={priority} /></Section> : null
     case 'imagePair': {
       const two = asMedia(b.first) && asMedia(b.second), sizes = two ? beside(b, 2, HALF) : beside(b, 1)
       return asMedia(b.first) || asMedia(b.second) ? <Section b={b}><div className={two ? 'pair' : undefined}><Figure media={b.first} zoom sizes={sizes} priority={priority} /><Figure media={b.second} zoom sizes={sizes} priority={priority && !asMedia(b.first)} /></div></Section> : null
@@ -94,17 +95,20 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
     case 'gallery': {
       const items = ((b.items ?? []) as any[]).filter((i) => asMedia(i.item))
       if (!items.length) return null
-      if (b.style === 'swipe')
+      if (b.style === 'swipe') {
+        // All frames are as tall as the tallest, a film's is 4 by 5, and a lying photograph among them loses its sides.
+        const tall = Math.min(...items.map((i) => (isFilm(asMedia(i.item)) ? 0.8 : ratioOf(shapeOf(i.item)))))
         return (
           <Section b={b}>
             <div className="gallery">
-              <div className="gallery-track">{items.map((i, n) => <Media key={i.id ?? n} media={i.item} zoom sizes="100vw" priority={priority && n === 0} />)}</div>
+              <div className="gallery-track">{items.map((i, n) => <Media key={i.id ?? n} media={i.item} zoom ratio={tall.toFixed(3)} sizes={drawn(roomOf(b), { high: roomOf(b) === 'column' ? 67 : undefined })} priority={priority && n === 0} />)}</div>
               <GalleryMeta count={items.length} />
             </div>
           </Section>
         )
-      const single = b.style === 'sequence' || items.length === 1, row = beside(b, items.length === 2 && (b.width === 'wide' || b.width === 'full') ? 2 : 3, HALF)
-      return <Section b={b}><div className={b.style === 'sequence' ? 'sequence' : items.length > 1 ? 'grid-gallery' : undefined}>{items.map((i, n) => <Figure key={i.id ?? n} media={i.item} caption={i.caption} credit={i.credit} zoom natural={single} sizes={single ? alone(b, i.item) : row} priority={priority && n === 0} />)}</div></Section>
+      }
+      const whole = b.style === 'sequence' || items.length === 1, row = beside(b, items.length === 2 && roomOf(b) !== 'column' ? 2 : 3, HALF)
+      return <Section b={b}><div className={b.style === 'sequence' ? 'sequence' : items.length > 1 ? 'grid-gallery' : undefined}>{items.map((i, n) => <Figure key={i.id ?? n} media={i.item} caption={i.caption} credit={i.credit} zoom natural={whole} sizes={whole ? single(b, i.item) : row} priority={priority && n === 0} />)}</div></Section>
     }
     case 'film': {
       const film = asMedia(b.film) ?? (b.streamUrl ? { url: b.streamUrl as string, alt: null } : null)
@@ -118,13 +122,13 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
     case 'pullQuote': return b.quote ? <Section b={b}><blockquote><p className="quote">{b.quote}</p>{b.attribution ? <p className="mono">{b.attribution}</p> : null}</blockquote></Section> : null
     case 'scrollSequence':
     case 'processSteps': {
-      const steps = (b.steps ?? []) as any[]
+      const steps = (b.steps ?? []) as any[], columns = Math.min(steps.length, roomOf(b) === 'column' ? 3 : 4)
       if (!steps.length) return null
       return (
         <Section b={b} label={b.heading}>
           {b.text ? <p className="sub">{b.text}</p> : null}
           <ol className="rows" style={{ marginTop: 12 }}>
-            {steps.map((s, i) => <li key={s.id ?? i}><span className="n">{i + 1}</span><div><h3>{s.title}</h3>{s.text ? <p>{s.text}</p> : null}{asMedia(s.media) ? <div style={{ marginTop: 12 }}><Media media={s.media} zoom priority={priority && s === steps.find((x) => asMedia(x.media))} /></div> : null}</div></li>)}
+            {steps.map((s, i) => <li key={s.id ?? i}><span className="n">{i + 1}</span><div><h3>{s.title}</h3>{s.text ? <p>{s.text}</p> : null}{asMedia(s.media) ? <div style={{ marginTop: 12 }}><Media media={s.media} zoom sizes={beside(b, columns, 80)} priority={priority && s === steps.find((x) => asMedia(x.media))} /></div> : null}</div></li>)}
           </ol>
         </Section>
       )
@@ -132,10 +136,10 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
     case 'beforeAfter': {
       const before = asMedia(b.before), after = asMedia(b.after)
       if (!before && !after) return null
-      if (!before || !after) return <Section b={b} label={b.heading}><Figure media={before ?? after} natural zoom sizes={alone(b, before ?? after)} priority={priority} /></Section>
+      if (!before || !after) return <Section b={b} label={b.heading}><Figure media={before ?? after} natural zoom sizes={single(b, before ?? after)} priority={priority} /></Section>
       return (
         <Section b={b} label={b.heading}>
-          <Compare before={before} after={after} names={[b.beforeLabel || 'Before', b.afterLabel || 'After']} sizes={beside(b, 1)} priority={priority} />
+          <Compare before={before} after={after} names={[b.beforeLabel || 'Before', b.afterLabel || 'After']} sizes={drawn(roomOf(b), { high: roomOf(b) === 'column' ? 84 : undefined })} priority={priority} />
         </Section>
       )
     }
@@ -153,7 +157,7 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
     }
     case 'pieceSelection': {
       const items = await pick(b, 'pieces', publishedPieces, '/shop', here)
-      return items.length ? <Section b={b} label={b.heading} name="Pieces"><div className="tiles">{items.map((p) => <PieceTile key={p.id} piece={p} />)}</div></Section> : null
+      return items.length ? <Section b={b} label={b.heading} name="Pieces"><div className="tiles">{items.map((p) => <PieceTile key={p.id} piece={p} sizes={beside(b, 3, HALF)} />)}</div></Section> : null
     }
     case 'journalSelection': {
       const items = await pick({ ...b, articles: byHand(b.articles, await publishedArticles()) }, 'articles', publishedArticles, '/journal', here, 'publishedOn')
@@ -161,7 +165,7 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
     }
     case 'bridalSelection': {
       const items = await pick({ ...b, stories: byHand(b.stories, await publishedStories()) }, 'stories', publishedStories, '/brides', here, 'weddingDate')
-      return items.length ? <Section b={b} label={b.heading} name="Bridal stories"><div className="stories">{items.map((s) => <StoryCard key={s.id} story={s} />)}</div></Section> : null
+      return items.length ? <Section b={b} label={b.heading} name="Bridal stories"><div className="stories">{items.map((s, i) => <StoryCard key={s.id} story={s} sizes={drawn(roomOf(b), { share: i ? 0.49 : 0.55, tablet: i ? 46 : 52 })} />)}</div></Section> : null
     }
     case 'commissionSelection': {
       const items = await pick({ ...b, commissions: byHand(b.commissions, await publishedCommissions()) }, 'commissions', publishedCommissions, '/bespoke', here)
@@ -169,7 +173,7 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
       return (
         <Section b={b} label={b.heading} name="Commissions">
           <div className="strip commissions">
-            {items.map((c) => <Link key={c.id} href={`/bespoke/${c.slug}`}><Media media={commissionPicture(c)} sizes="(min-width: 900px) 22vw, 72vw" /><div><h3 lang={langOf(c.title)}>{tie(c.title, 'title')}</h3>{c.timeTaken ? <p className="meta">{tie(c.timeTaken)}</p> : null}</div></Link>)}
+            {items.map((c) => <Link key={c.id} href={`/bespoke/${c.slug}`}><Media media={commissionPicture(c)} sizes={beside(b, 3, 72)} /><div><h3 lang={langOf(c.title)}>{tie(c.title, 'title')}</h3>{c.timeTaken ? <p className="meta">{tie(c.timeTaken)}</p> : null}</div></Link>)}
           </div>
         </Section>
       )
@@ -183,7 +187,7 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
           <div className="people" style={{ marginTop: 12 }}>
             {all.map((p) => (
               <div key={p.id}>
-                <Media media={stillOf(p.portrait)} ratio="4 / 5" sizes={`(min-width: 900px) 25vw, ${all.some((x) => x.biography) ? 100 : HALF}vw`} />
+                <Media media={stillOf(p.portrait)} ratio="4 / 5" sizes={all.some((x) => x.biography) ? beside(b, 3) : beside(b, 4, HALF)} />
                 <h3 style={{ marginTop: 8 }}>{p.name}</h3>
                 <p className="note">{sentences(p.role, p.credentials)}</p>
                 {p.biography ? <p className="sub">{p.biography}</p> : null}
@@ -197,7 +201,7 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
     case 'timeline': {
       // The year is set in letters so large that "2006 to 2010" has to break.
       const all = listed(b, 'entries', await timeline()).map((e) => ({ ...tie(e), year: e.year }))
-      return all.length ? <Section b={b} label={b.heading} name="Timeline"><ol className="years">{all.map((e) => <li key={e.id}><b className={e.year.length > 5 ? 'words' : undefined}>{e.year}</b><h3>{e.title}</h3>{e.text ? <p className="sub">{e.text}</p> : null}<Media media={e.media} zoom sizes="(min-width: 900px) 25vw, 100vw" /></li>)}</ol><Films parts={all.map((e) => ({ title: e.title, media: e.media }))} /></Section> : null
+      return all.length ? <Section b={b} label={b.heading} name="Timeline"><ol className="years">{all.map((e) => <li key={e.id}><b className={e.year.length > 5 ? 'words' : undefined}>{e.year}</b><h3>{e.title}</h3>{e.text ? <p className="sub">{e.text}</p> : null}<Media media={e.media} zoom sizes={beside(b, all.length === 2 || all.length === 4 ? 2 : 3)} /></li>)}</ol><Films parts={all.map((e) => ({ title: e.title, media: e.media }))} /></Section> : null
     }
     case 'techniques': {
       const all = tie(listed(b, 'techniques', await techniques()))
@@ -205,7 +209,7 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
       return (
         <Section b={b} label={b.heading} name="Craft techniques">
           <div className="techniques">
-            {all.map((t) => <div key={t.id}><h3>{t.name}</h3><p className="sub">{t.explanation}</p><div className="photos"><Photographs items={[...(t.photographs ?? []), { item: t.film }]} /></div></div>)}
+            {all.map((t) => <div key={t.id}><h3>{t.name}</h3><p className="sub">{t.explanation}</p><div className="photos"><Photographs items={[...(t.photographs ?? []), { item: t.film }]} room={roomOf(b)} /></div></div>)}
           </div>
           <Films parts={all.map((t) => ({ title: t.name, media: [t.photographs, t.film] }))} />
         </Section>
@@ -318,19 +322,19 @@ export function Compare({ before, after, names: [left, right], ratio = '1', size
 /** The picture a commission is known by: the finished piece, or what there is of it. */
 export const commissionPicture = (c: any) => firstStill([...(c.finished ?? []), ...(c.cad ?? []), ...(c.sketches ?? [])])
 
-/** One entry among others of its kind, large: its picture, its title and a quiet line. */
-const Entry = ({ href, picture, title, line }: { href: string; picture: unknown; title: string; line?: string | null }) => (
-  <Link className="story" href={href}><Media media={picture} /><div><h3 lang={langOf(title)}>{tie(title, 'title')}</h3>{line ? <p className="meta">{tie(line)}</p> : null}</div></Link>
+/** One entry among others of its kind, large: its picture, its title and a quiet line. Where it leads on to the next one, the picture is small (".next" in styles.css). */
+const Entry = ({ href, picture, title, line, sizes }: { href: string; picture: unknown; title: string; line?: string | null; sizes?: string }) => (
+  <Link className="story" href={href}><Media media={picture} sizes={sizes ?? `(min-width: 600px) ${Math.round(420 * Math.min(1, ratioOf(shapeOf(picture))))}px, 100vw`} /><div><h3 lang={langOf(title)}>{tie(title, 'title')}</h3>{line ? <p className="meta">{tie(line)}</p> : null}</div></Link>
 )
-export const StoryCard = ({ story: s }: { story: any }) =>
-  <Entry href={`/brides/${s.slug}`} picture={stillOf(s.hero)} title={s.title} line={[s.location, s.weddingDate ? new Date(s.weddingDate).getUTCFullYear() : null].filter(Boolean).join(', ')} />
+export const StoryCard = ({ story: s, sizes }: { story: any; sizes?: string }) =>
+  <Entry sizes={sizes} href={`/brides/${s.slug}`} picture={stillOf(s.hero)} title={s.title} line={[s.location, s.weddingDate ? new Date(s.weddingDate).getUTCFullYear() : null].filter(Boolean).join(', ')} />
 export const CommissionCard = ({ commission: c }: { commission: any }) => <Entry href={`/bespoke/${c.slug}`} picture={commissionPicture(c)} title={c.title} line={c.timeTaken} />
 
-export function PieceTile({ piece, priority }: { piece: any; priority?: boolean }) {
+export function PieceTile({ piece, sizes = drawn('column', { share: 1 / 3, phone: HALF }), priority }: { piece: any; sizes?: string; priority?: boolean }) {
   const first = piecePicture(piece)
   return (
     <Link className="tile" href={`/shop/${piece.slug}`}>
-      {first ? <Media media={first} sizes="(min-width: 900px) 33vw, 50vw" priority={priority} /> : null}
+      {first ? <Media media={first} sizes={sizes} priority={priority} /> : null}
       <h3 lang={langOf(piece.name)}>{tie(piece.name, 'title')}</h3>
       <p className="meta">{[piece.reference ? `Ref. ${piece.reference}` : null, piece.availability === 'made-to-order' ? 'made to order' : piece.availability === 'sold' ? 'sold' : 'available'].filter(Boolean).join(', ').replace(/^./, (c: string) => c.toUpperCase())}</p>
     </Link>
@@ -341,7 +345,7 @@ export function ArticleCard({ article, lead, priority }: { article: any; lead?: 
   const cover = stillOf(article.cover)
   return (
     <Link className={`card${lead ? ' lead' : ''}`} href={`/journal/${article.slug}`} style={cover ? undefined : { gridTemplateColumns: '1fr' }}>
-      {cover ? <Media media={cover} ratio={lead ? '4 / 3' : '1'} sizes={lead ? '(min-width: 900px) 50vw, 100vw' : '160px'} priority={priority} /> : null}
+      {cover ? <Media media={cover} ratio={lead ? '4 / 3' : '1'} sizes={lead ? drawn('column', { share: 0.53 }) : '160px'} priority={priority} /> : null}
       <div><h3 lang={langOf(article.title)}>{tie(article.title, 'title')}</h3>{article.category ? <p className="meta">{article.category}</p> : null}{lead ? <p className="sub" style={{ marginTop: 8 }}>{tie(article.summary)}</p> : null}</div>
     </Link>
   )

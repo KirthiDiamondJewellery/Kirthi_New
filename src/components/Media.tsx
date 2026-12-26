@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import { Loop } from '@/components/Loop'
+import { ratioOf } from '@/lib/photoLayout'
 import { sized } from '@/lib/pictures'
 import { langOf, tie } from '@/lib/text'
 import type { Media as MediaDoc } from '@/payload-types'
@@ -35,14 +36,31 @@ export function Film({ film, poster, name, ratio = '16 / 9', loop, className = '
   return <span {...box}><video aria-label={says} controls playsInline preload="none" {...own}>{words}</video></span>
 }
 
+/** Room on a wide screen, in hundredths of the window and at most in pixels: the window, the page between its margins, the column beside the headings ("--margin" and "section.wrap" in styles.css). */
+const ROOM = { window: [100, 0], page: [88, 1360], column: [64, 972] } as const
+export type Room = keyof typeof ROOM
+
+/**
+ * How wide a photograph is drawn, so that a copy of that width is fetched (the attribute "sizes"). On a wide screen: its share of
+ * the room it stands in, and no taller than "high" hundredths of the window. On a phone and on a tablet: so many hundredths of the
+ * window. "asLargeAsShown" in scripts/verify/look.ts measures whether it is true.
+ */
+export function drawn(room: Room, { share = 1, high, tablet, phone = 100 }: { share?: number; high?: number; tablet?: number; phone?: number } = {}) {
+  const [vw, px] = ROOM[room], most = [`${Math.round(vw * share)}vw`, px && `${Math.round(px * share)}px`, high && `${Math.round(high)}vh`].filter(Boolean)
+  return [`(min-width: 900px) ${most.length > 1 ? `min(${most.join(', ')})` : most[0]}`, tablet && `(min-width: 600px) ${tablet}vw`, `${phone}vw`].filter(Boolean).join(', ')
+}
+/** A photograph by itself is seen whole: as wide as its column, and no taller than the window. */
+export const alone = (m: unknown) => drawn('column', { high: 86 * ratioOf(shapeOf(m)) })
+
 /**
  * In a frame narrower than the photograph its sides are cut off, and they are fetched all the same: the copy has to be wider than
  * the frame, or what is seen of it is soft. On a phone only by a fifth. Its points are small, and the first picture has to come soon.
  */
 function cut(sizes: string, m: Size, ratio?: string) {
-  const [w, h = 1] = (ratio ?? '').split('/').map(Number), more = w && m.width && m.height ? (m.width * h) / (m.height * w) : 1
+  const [w, h = 1] = (ratio ?? '').split('/').map(Number), more = w ? (ratioOf(m) * h) / w : 1
   if (more <= 1) return sizes
-  return sizes.split(', ').map((s) => s.replace(/(\d+)(vw|px)$/, (_, n, unit) => `${Math.round(n * (s.startsWith('(') ? more : Math.min(more, 1.2)))}${unit}`)).join(', ')
+  // One place after the other: "(min-width: 900px) min(64vw, 972px)", "100vw". What is asked of the window stays as it is.
+  return sizes.split(/, (?![^(]*\))/).map((s) => s.replace(/(\d+)(vw|vh|px)(?!\) )/g, (_, n, unit) => `${Math.round(n * (s.startsWith('(') ? more : Math.min(more, 1.2)))}${unit}`)).join(', ')
 }
 
 /**
@@ -51,7 +69,7 @@ function cut(sizes: string, m: Size, ratio?: string) {
  * If there is no media, nothing is rendered at all.
  * "plain" leaves the placeholder out: browsers fetch every one of them at once, which a page of sixty photographs cannot afford.
  */
-export function Media({ media, sizes = '(min-width: 900px) 50vw, 100vw', priority, ratio, natural, loop, className = '', zoom, caption, credit, plain }: {
+export function Media({ media, sizes = drawn('column'), priority, ratio, natural, loop, className = '', zoom, caption, credit, plain }: {
   media: unknown; sizes?: string; priority?: boolean; ratio?: string; natural?: boolean; loop?: boolean; className?: string; zoom?: boolean; caption?: string | null; credit?: string | null; plain?: boolean
 }) {
   const m = asMedia(media)
