@@ -50,6 +50,45 @@ We never call to ask for a card number, a one-time code or a second payment.
 Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
 Complaints: https://test.invalid/complaints
 
+=== by the house, while the refund is under way
+Subject: Order W2627-0001 is cancelled
+
+Dear Test Buyer,
+
+We have to cancel your order for Lotus ring, and we are sorry. A stone has a crack we had not seen. The full amount is on its way back to the account or card you paid from. If you would like another of our pieces instead, call Anu: +91 98000 00001. We will write to you when Razorpay has sent it.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== by the house, after all of it has gone back
+Subject: Order W2627-0001 is cancelled
+
+Dear Test Buyer,
+
+We have to cancel your order for Lotus ring, and we are sorry. A stone has a crack we had not seen. The full amount is on its way back to the account or card you paid from. If you would like another of our pieces instead, call Anu: +91 98000 00001.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== by the house, because Razorpay itself asked for the refund
+Subject: Order W2627-0001 is cancelled
+
+Dear Test Buyer,
+
+We have to cancel your order for Lotus ring, and we are sorry. Razorpay has asked us to refund this payment. The full amount is on its way back to the account or card you paid from. If you would like another of our pieces instead, call Anu: +91 98000 00001.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
 === by the house, after his bank has taken the money
 Subject: Order W2627-0001 is cancelled
 

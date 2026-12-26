@@ -203,6 +203,7 @@ The site never moves money. It says what is due, sees when it has gone, and tell
 
 - **The balance at Razorpay is too low.** Two working days after a sale its money is usually in the account of the house already. In Razorpay open "Account & Settings", "Balances", "Add Funds", and pay by UPI or bank transfer from the account of the house that is registered there. It can take two to three hours.
 - **A part goes back,** for example because a piece became lighter. In Razorpay enter the smaller amount and press "Issue Partial Refund". Then press **It was only a part** here.
+- **All of it went back before anybody pressed here.** The order says so at the top, and the piece must not leave the house any more. Press **Cancel this order**, or **Take the piece back** if the buyer had it. He then gets his e-mail, and nothing is refunded twice.
 - **Paid twice.** The order names the payment that is to go back. Leave the other one alone.
 - **Razorpay reports another amount than the order.** Do not send the piece. Press **End it and refund**, refund the payment in Razorpay, and call the person who looks after the site.
 - **A refund did not go through.** Do not start it again. Write to Razorpay's support.

@@ -64,12 +64,14 @@ const TEXTS: Record<TextName, (c: Said) => string> = {
     const { site, o, x } = c, at = x.at ?? boutique(site, o?.collectAt)?.locality ?? either([...new Set(site.boutiques.map((b) => b.locality))])
     return `${collects(c) ? `ready for you${at ? ` at ${at}` : ''}` : `with ${x.to || o?.recipientName?.trim() || 'you'}`} by ${day(promised(site, o, x.date))} at the latest`
   },
-  refund: ({ site, o }) => {
+  refund: ({ site, o, x }) => {
+    const what = o?.refundDue != null && o.refundDue !== o.paidAmount ? money(o.refundDue) : 'The full amount', to = o?.byTransfer ? 'account your transfer came from' : 'account or card you paid from'
+    if (x.left) return `${what} is on its way back to the ${to}.`
     // What the bank decides on goes back through the bank, or not before it has decided. So no day can be named.
     if (o?.dispute === 'open') return 'Your bank is looking into this payment. When it has decided, the money comes back to you: through your bank, or from us.'
     if (o?.dispute === 'lost') return 'The dispute about your payment is settled, and the money goes back to the account or card you paid from.'
-    const part = o?.refundDue != null && o.refundDue !== o.paidAmount, by = o?.refundBy ? new Date(o.refundBy) : addWorkingDays(site.now, LIMITS.refundWorkingDays, site.boutiques)
-    return `${part ? money(o.refundDue!) : 'The full amount'} goes back to the ${o?.byTransfer ? 'account your transfer came from' : 'account or card you paid from'}. We start the refund by ${shortDay(by)}. Your bank then needs up to ${site.s.refundDays} working days to show it.`
+    const by = o?.refundBy ? new Date(o.refundBy) : addWorkingDays(site.now, LIMITS.refundWorkingDays, site.boutiques)
+    return `${what} goes back to the ${to}. We start the refund by ${shortDay(by)}. Your bank then needs up to ${site.s.refundDays} working days to show it.`
   },
   bank: () => 'With UPI and cards the bank returns the money within 5 days, and after that owes you ₹100 for each day. With net banking it can take longer; please ask your bank.',
   parcel: (c) => (!collects(c) ? 'Please have a photo identity card ready. Only the courier at your door asks for the code of the parcel. Refuse the parcel if the seal is broken, and film the opening. It helps us both if something is wrong; your rights do not depend on it.' : ''),
@@ -113,6 +115,7 @@ const TEXTS: Record<TextName, (c: Said) => string> = {
  *
  * What the order does not say itself comes in `x`: `paise` while there is no order (ways, by); `date` (ISO), `at` ("Kochi")
  * and `to` ("Deepa") for `by`; `until` (ISO), the end of the other hold, for `waits`; `why`, that is sold, off or let-go, for
- * `too late`; `reason`, as staff typed it, for `ended` and `cancelled`.
+ * `too late`; `reason`, as staff typed it, for `ended` and `cancelled`; `left` for `refund` and `cancelled` when all of the
+ * money has gone back before the order was ended.
  */
 export const text = (name: TextName, site: Site, order: Order | null, x: Record<string, string> = {}): string => TEXTS[name]({ site, o: order, x })

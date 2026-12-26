@@ -4,7 +4,7 @@ import { cache } from 'react'
 import { readable } from '@/lib/contact'
 import type { AlarmCode, Order, OrderNow, Site } from '@/lib/orders/contract'
 import { described, goesTo, ownAddress, paidBy, partsOf, placeOfSupply, taxOf } from '@/lib/orders/mails'
-import { alarmsOf, isAway, needs } from '@/lib/orders/needs'
+import { alarmsOf, needs } from '@/lib/orders/needs'
 import { can, canClaim, LABEL, LIMITS, openOrders, orderNow, pieceIsBack, returnUntil } from '@/lib/orders/rules'
 import { isSaid } from '@/lib/orders/said'
 import { type Ask, askDone, askOrder, askPiece, ORDER_STEPS, PIECE_STEPS, saidOf, staffOf } from '@/lib/orders/staffSteps'
@@ -31,7 +31,8 @@ const when = (iso?: string | null) => (iso ? moment(new Date(iso)) : null)
 /** The money has to go back by hand, and only once the piece is in the house. How that is done stands here in full, because it happens seldom. */
 function MoneyBack({ o }: { o: Order }) {
   const left = (o.refundDue ?? 0) - (o.refundSeen ?? 0), whole = o.refundSeen ? `the rest, ${money(left)},` : money(left), by = o.refundBy ? `, by ${shortDay(new Date(o.refundBy))}` : ''
-  if (left <= 0 || !pieceIsBack(o) || o.dispute === 'open' || o.dispute === 'lost') return null
+  // What a bank may still take, or has taken without saying how much, is not refunded as well.
+  if (left <= 0 || !pieceIsBack(o) || o.dispute === 'open' || (o.dispute === 'lost' && !o.refundSeen)) return null
   const paper = o.billNumber ? ` Then make a credit note that names the bill ${o.billNumber}.` : o.number ? ` Then make a refund voucher that names the receipt voucher ${o.number}.` : ''
   return (
     <section className="ko-money">
@@ -84,23 +85,22 @@ export async function OrderView({ doc, payload, searchParams, user }: DocumentVi
 
   // What to do now: each line with its buttons. The open alarms come first, in the order of `alarmsOf`.
   const alarms = alarmsOf(x.events), shown = new Set<string>(), fresh = (asks: Ask[]) => asks.filter((a) => !shown.has(keyOf(a)) && shown.add(keyOf(a)))
-  // After a dispute that was lost the order cannot go on. While the piece is in the house, all that is left is to cancel it.
-  const may = (step: string) => (step === 'part-ok' && o.dispute === 'lost' && !isAway(o) ? 'not-now' : can(x, step, who, site))
+  const may = (step: string) => can(x, step, who, site)
   const asked = (step: string) => (may(step) === true ? askOrder(step, x, site) : [])
   const now = needs(x, site).map((need, i) => {
     const alarm = alarms[i], step = need.step ?? '', answer = step && may(step)
     const beside = [step, ...(BESIDE[step] ?? []), ...((alarm && AT_ALARM[alarm.code]) ?? [])].filter((s, n, all) => s && all.indexOf(s) === n)
     // A PAN that can be shown is checked at the department. The two other proofs are for those who have none, and stand further down.
     const asks = beside.flatMap((s) => asked(s).filter((a) => !(s === 'pan-ok' && step === 'show-pan' && a.send?.proof !== 'pan') && !(s === 'take-back' && alarm?.code === 'parcel-missing' && a.send?.why !== 'lost')))
-    // Where several answers are possible none of them is the next thing to do. Nor is another date, as long as the piece can still go.
-    return { need, plain: step !== 'new-date' && !(alarm && AT_ALARM[alarm.code]), asks: fresh([...asks, ...(alarm ? askDone(x, site, alarm.e.id) : [])]), why: answer && answer !== true && !['not-now', 'too-early'].includes(answer) ? saidOf(answer, x, site) : null }
+    return { need, several: Boolean(alarm && AT_ALARM[alarm.code]), asks: fresh([...asks, ...(alarm ? askDone(x, site, alarm.e.id) : [])]), why: answer && answer !== true && !['not-now', 'too-early'].includes(answer) ? saidOf(answer, x, site) : null }
   })
   // Whoever writes the bill has to know of the other orders. The PAN is asked for before the piece goes.
   const together = also.filter((a) => a.number && !GONE.includes(a.state)), sum = [o, ...together].reduce((n, a) => n + (a.amount ?? 0), 0), counted = together.length > 0 && !GONE.includes(o.state) && sum > (site.facts.idThreshold ?? 200000) * 100
   const askPan = counted && !o.needsPan && !['open', 'lost'].includes(o.dispute ?? '') ? fresh(asked('pan-ask')) : [], goesOut = now.findIndex((n) => OUT.includes(n.need.step ?? ''))
-  if (askPan.length) now.splice(goesOut < 0 ? now.length : goesOut, 0, { need: { level: 'today', text: `This buyer has more orders from the same ${LIMITS.togetherDays} days, together ${money(sum)}. The law then asks for the PAN, as for one order. They stand below, under The buyer.` }, plain: true, asks: askPan, why: null })
+  if (askPan.length) now.splice(goesOut < 0 ? now.length : goesOut, 0, { need: { level: 'today', text: `This buyer has more orders from the same ${LIMITS.togetherDays} days, together ${money(sum)}. The law then asks for the PAN, as for one order. They stand below, under The buyer.` }, several: false, asks: askPan, why: null })
   const stop = o.packingAt && can(x, 'send', who, site) === 'stop-parcel' ? saidOf('stop-parcel', x, site) : null
-  const first = now.find((n) => n.plain && n.asks.length)?.asks[0]
+  // Another date is not the next thing to do as long as the piece can still go. Where several answers are possible none of them is, nor anything beneath them.
+  const next = now.find((n) => n.asks.length && n.need.step !== 'new-date'), first = next?.several ? undefined : next?.asks[0]
   // Everything else that can be done, and what cannot be done yet, with the reason.
   const rest = ORDER_STEPS.filter((s) => s !== 'done' && s !== 'look').map((step) => ({ step, answer: may(step) }))
   const others = rest.filter((r) => !(o.state === 'sold' && r.step === 'back-on-sale')).flatMap(({ step, answer }) => (answer === true ? fresh(askOrder(step, x, site)) : [])), notYet = rest.flatMap(({ step, answer }) => (answer === true || ['not-now', 'stop-parcel'].includes(answer) ? [] : [{ button: askOrder(step, x, site)[0].button, why: saidOf(answer, x, site) }]))

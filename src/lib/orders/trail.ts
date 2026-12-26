@@ -8,7 +8,7 @@ const STEPS: Record<string, string> = {
   end: 'Ended by the house', 'by-transfer': 'To be paid by bank transfer', 'paid-by-transfer': 'Paid by bank transfer', pay: 'Paid', expire: 'The time to pay has run out',
   take: 'Taken over', 'pan-ok': 'PAN checked', 'pan-ask': 'PAN asked for again', pan: 'The buyer has given the PAN', correct: 'Details corrected', begin: 'Work has begun', told: 'The buyer was told that work has begun',
   pack: 'Being packed', send: 'Handed to the courier', ready: 'Ready to collect', 'came-back': 'The parcel has come back', deliver: 'Delivered', proof: 'The courier’s proof is stored', arrived: 'The buyer says that it has arrived',
-  'new-date': 'A later date', 'cancel-wish': 'The buyer wants to cancel', 'end-paid': 'Cancelled by the house', here: 'The piece is in the house', 'stands-again': 'The order stands again', 'part-ok': 'Only a part has gone back',
+  'new-date': 'A later date', 'cancel-wish': 'The buyer wants to cancel', 'end-paid': 'Cancelled by the house', here: 'The piece is in the house', 'stands-again': 'The order stands again', 'part-ok': 'What has gone back is settled with the buyer',
   'return-wanted': 'The buyer wants to return it', 'repair-in': 'Here for repair or replacement', 'take-back': 'Taken back', 'refunded-otherwise': 'Paid back by bank transfer', paper: 'Voucher or credit note noted',
   'back-on-sale': 'Back on sale', resend: 'The link was sent again', done: 'Dealt with',
   // These the site writes by itself.
@@ -51,6 +51,6 @@ export function told(e: OrderEvent, { order }: OrderNow, site: Site): Told {
     case 'message': return { ...line, who: 'Razorpay', what: `Message from Razorpay: ${e.what}` }
     case 'shown': return { ...line, what: 'The PAN was opened' }
     case 'note': return { ...line, what: e.to === 'buyer' || ids.toBuyer ? 'Note, also for the buyer' : 'Note' }
-    default: return { ...line, what: (e.what === 'deliver' && order.delivery === 'collect' ? 'Collected' : e.what === 'pan-ok' && order.panProof === 'form97' ? 'Form 97 signed' : e.what === 'pan-ok' && order.panProof === 'abroad' ? 'Lives outside India, passport seen' : e.what === 'part-ok' && order.dispute === 'lost' ? 'Settled after the dispute' : STEPS[e.what]) ?? e.what }
+    default: return { ...line, what: (e.what === 'deliver' && order.delivery === 'collect' ? 'Collected' : e.what === 'pan-ok' && order.panProof === 'form97' ? 'Form 97 signed' : e.what === 'pan-ok' && order.panProof === 'abroad' ? 'Lives outside India, passport seen' : STEPS[e.what]) ?? e.what }
   }
 }

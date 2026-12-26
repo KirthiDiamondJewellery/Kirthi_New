@@ -1,5 +1,5 @@
 import type { Order, SaidCode } from './contract'
-import { LABEL, LIMITS, pieceIsBack, returnUntil } from './rules'
+import { allGone, LABEL, LIMITS, pieceIsBack, returnUntil } from './rules'
 import { clock, hour, masked, moment, money, shortDay, weekday } from './words'
 
 /** What a page or a screen says after somebody has pressed a button: one finished sentence for every code, for whoever reads it. */
@@ -12,8 +12,8 @@ const payBy = (o: Order) => { const by = at(o.payBy) ?? at(o.holdUntil); return 
 /** What a bank has taken, or may still take, is never refunded as well, and what has gone back already goes back once. */
 const refundNow = (o: Order) => {
   const left = (o.refundDue ?? 0) - (o.refundSeen ?? 0)
-  if (o.dispute === 'open') return 'Refund nothing before the bank has decided, unless Razorpay itself asks for it.'
-  return left <= 0 || (o.dispute === 'lost' && !o.refundSeen) ? 'Nothing more has to be refunded.' : `Now ${o.byTransfer ? `pay ${money(left)} to the account the money came from` : `refund ${money(left)} in Razorpay`}.`
+  if (left <= 0 || (o.dispute === 'lost' && !o.refundSeen)) return 'Nothing more has to be refunded.'
+  return o.dispute === 'open' ? 'Refund nothing before the bank has decided, unless Razorpay itself asks for it.' : `Now ${o.byTransfer ? `pay ${money(left)} to the account the money came from` : `refund ${money(left)} in Razorpay`}.`
 }
 const gone = (o: Order) => (o.dispute === 'open' ? 'The buyer’s bank questions this payment.' : o.dispute === 'lost' ? 'The payment was lost in a dispute.' : `${money((o.refundSeen ?? 0) - (o.refundOk ?? 0))} has gone back to this buyer.`)
 
@@ -55,7 +55,7 @@ const SAID: Record<SaidCode, { buyer?: Line; staff?: Line }> = {
   'end-paid': { staff: of((o) => `The buyer gets an e-mail. ${pieceIsBack(o) ? refundNow(o) : 'Now see where the piece is.'}`) },
   here: { staff: of(refundNow) }, 'take-back': { staff: of(refundNow) },
   'stands-again': { staff: 'The order stands again. The buyer gets an e-mail.' },
-  'part-ok': { staff: of((o) => (o.dispute === 'lost' ? NOTED : 'Noted. The order goes on.')) },
+  'part-ok': { staff: of((o) => (allGone(o) ? NOTED : 'Noted. The order goes on.')) },
   'repair-in': { staff: NOTED_MAIL }, 'refunded-otherwise': { staff: NOTED_MAIL }, paper: { staff: NOTED },
   'back-on-sale': { staff: 'The piece can be bought again.' },
   resend: { staff: 'The e-mail goes out again.' }, note: { staff: NOTED }, done: { staff: 'The line is gone.' },

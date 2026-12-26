@@ -72,10 +72,17 @@ describe('the forms of staff', () => {
     expect(says('end-paid', { state: 'paid', dispute: 'lost' })).toMatch(/ The money has gone back to him through the dispute already\.$/)
     expect(says('take-back', { state: 'delivered', dispute: 'open' })).toBe('The buyer then gets an e-mail. His bank questions this payment, so refund nothing before it has decided.')
     expect(says('take-back', { state: 'delivered', ...lost })).toBe(`The buyer then gets an e-mail. ${through}`)
+    // Somebody may have refunded first, in part or all of it.
+    const some = { refundSeen: 10000000 }, whole = { refundSeen: 24610000 }
+    expect([says('take-back', { state: 'delivered', ...some }), says('take-back', { state: 'delivered', ...whole })]).toEqual(['The buyer then gets the rest, ₹1,46,100, back, and an e-mail about it.', 'The buyer then gets an e-mail. ₹2,46,100 has gone back to him already.'])
+    expect([says('end-paid', { state: 'paid', ...some }), says('end-paid', { state: 'paid', ...whole }), says('end-paid', { state: 'paid', ...whole, dispute: 'open' })]).toEqual(['Do not cancel because gold has become dearer. Call the buyer first. Then he gets an e-mail, and the rest, ₹1,46,100, back.', ...Array(2).fill('Call the buyer first. Then he gets an e-mail. ₹2,46,100 has gone back to him already.')])
     // What was only a part, and what a dispute has taken, are two different things.
     expect(asks('part-ok', { state: 'delivered', refundSeen: 100000 }).map((a) => a.button)).toEqual(['It was only a part'])
-    expect(asks('part-ok', { state: 'delivered', ...lost }).map((a) => a.button)).toEqual(['This is settled'])
-    expect(says('here', { state: 'cancelled', refundDue: 24610000 })).toMatch(/a refund cannot be taken back/)
+    expect([lost, whole].map((x) => asks('part-ok', { state: 'delivered', ...x })[0].button)).toEqual(['This is settled', 'This is settled'])
+    // The bank has taken a part of it: when the order ends, the house owes the rest.
+    expect(says('end-paid', { state: 'paid', dispute: 'lost', ...some })).toMatch(/ and the rest, ₹1,46,100, back\.$/)
+    const here = (x: Partial<Order> = {}) => says('here', { state: 'cancelled', refundDue: 24610000, ...x }), only = 'Press this only when you hold the piece in your hand.'
+    expect([here(), here(some), here(whole), here(lost), here({ dispute: 'open' })]).toEqual([...Array(2).fill(`${only} After that its money is refunded, and a refund cannot be taken back.`), ...Array(3).fill(only)])
     expect(says('take-back', { state: 'delivered' })).toBe('The buyer then gets ₹2,46,100 back, and an e-mail about it.')
     // Whoever gets an e-mail by a step is named beside its button.
     for (const step of ['take', 'pan-ask', 'begin', 'ready', 'new-date', 'correct', 'return-wanted', 'repair-in', 'take-back', 'end-paid', 'stands-again', 'refunded-otherwise', 'resend', 'paid-by-transfer']) expect(says(step, { state: 'paid', delivery: 'collect', collectAt: 1 }), step).toMatch(/e-mail|receipt/)
@@ -133,6 +140,12 @@ describe('what happened to an order', () => {
     expect(says('step', 'pay', { ids: { payment: 'pay_1', amount: 24610000 } })).toMatchObject({ what: 'Paid', who: 'The site', more: ['₹2,46,100', 'Payment pay_1'] })
     expect(says('step', 'deliver', { ids: { tookIt: 'other', card: 'Passport' } }, { delivery: 'collect' })).toMatchObject({ what: 'Collected', more: ['Somebody else took it', 'Card seen: Passport'] })
     expect([says('step', 'pan-ok', {}, { panProof: 'form97' }).what, says('shown', 'show-pan').what, says('note', 'note', { to: 'buyer', text: ' Two rings. ' }), says('message', 'payment.captured').what]).toMatchObject(['Form 97 signed', 'The PAN was opened', { what: 'Note, also for the buyer', text: 'Two rings.' }, 'Message from Razorpay: payment.captured'])
+  })
+  it('stays true when more has happened since', () => {
+    // A part was agreed, and the rest has gone back later.
+    const all = { refundSeen: 24610000 }, first = { ids: { amount: 100000 } }
+    expect([says('step', 'part-ok', {}, all).what, says('step', 'part-ok', {}, { refundSeen: 100000 }).what]).toEqual(Array(2).fill('What has gone back is settled with the buyer'))
+    expect([says('alarm', 'money-back', { ...first, doneAt: later(-9) }, { ...all, refundOk: 100000 }), says('alarm', 'money-back', { ids: { amount: 24510000 } }, { ...all, refundOk: 100000 })].map((t) => t.what.split(' has gone')[0])).toEqual(['₹1,000', 'The full amount, ₹2,46,100,'])
   })
   it('shows what has not gone out, and what nobody has dealt with', () => {
     const mail = (x: Partial<OrderEvent>) => { const t = says('mail', 'sent', { to: 'buyer', ...x }); return [t.what, t.text, t.open] }
