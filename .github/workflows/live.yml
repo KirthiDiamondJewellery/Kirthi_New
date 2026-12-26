@@ -54,12 +54,12 @@ jobs:
             echo "::error title=live site::This repository is public, so everybody could read what is wrong with the site. Make it private first."; exit 1
           fi
       # Its own tests, not those of the newest commit.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.COMMIT }}
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with: { version: 10 }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -73,7 +73,7 @@ jobs:
       - name: Write the result into the run's summary
         if: always()
         run: node scripts/verify/summary.mjs verify-report/report.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: verify-report, path: verify-report, if-no-files-found: ignore }
       - name: Tell the site
