@@ -255,6 +255,9 @@ describe('the order page after payment and other endings (13.7)', () => {
     expect([await said(o, 'more-time'), await said(o, 'look'), await said(o, 'moved'), await said(o, 'fault')]).toEqual(['You have 30 minutes more: until 12:40.', 'We looked again. Nothing has reached us yet.', 'Your details are changed. The link in the first e-mail no longer works; the new one is on its way to an…@test.invalid.', 'Something went wrong on our side, and nothing was changed. Please try again, or call us.'])
     const p = await order(paid), plain = (await page(p)).says
     for (const code of ['more-time', 'paid', 'told', '<b>x</b>', 'cancel-wish', 'return-wanted']) expect((await page(p, code)).says, code).toBe(plain)
+    // The wish to return stays on the order. Once the piece is here, or has gone out again after a repair, nothing more is noted.
+    const wants: Row = { ...here, ...taken(), returnAskedAt: days(-1), returnWhy: 'fault', returnWish: 'repair' }, back = async (x: Row) => (await page(await order({ ...wants, ...x }), 'return-wanted')).says.startsWith('Thank you. We have noted it, and you get an e-mail.')
+    expect([await back({}), await back({ repairSince: later(-60) }), await back({ sentAt: later(-30) }), await back({ state: 'returned', closedAt: later(-30), refundDue: SUM })]).toEqual([true, false, false, false])
   })
   it('does not know an order that is not there, and says what to do', async () => {
     const it_ = await import('@/app/(frontend)/order/[token]/page'), props = { params: Promise.resolve({ token: 'f'.repeat(40) }), searchParams: Promise.resolve({}) }
