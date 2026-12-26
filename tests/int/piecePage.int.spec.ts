@@ -42,8 +42,10 @@ describe('a piece that can be bought', () => {
       'Delivered within 14 days of payment, by insured courier and against signature, or collected at a boutique.',
       'Size 12, inner diameter 16.5 mm. It comes in this size. If it does not fit, you can return it within 7 days. Ask us before you order whether its size can be changed.',
       'The law asks for your PAN when an order comes to more than ₹2,00,000. This also holds for orders that belong together.',
+      'Would you like time to think? Ask us whether we can hold it for you. Until we have answered, anybody can buy it.',
     ])
-    for (const said of ['Price for 26 December 2026, at that day’s gold rate. It changes as the rate changes.', 'You pay by net banking or with a card of a bank in India. A card issued abroad', 'You buy from Test House LLP, with boutiques in Kochi and Calicut.', 'Kochi: +91 98000 00001', 'Calicut: +91 98000 00002', 'Would you like time to think? Ask us whether we can hold it for you.', 'You can cancel without charge until we pack the piece.']) expect(p.info).toContain(said)
+    for (const said of ['Price for 26 December 2026, at that day’s gold rate. It changes as the rate changes.', 'You pay by net banking or with a card of a bank in India. A card issued abroad', 'You buy from Test House LLP, with boutiques in Kochi and Calicut.', 'Kochi: +91 98000 00001', 'Calicut: +91 98000 00002']) expect(p.info).toContain(said)
+    expect(words(p.html)).toContain('You can cancel without charge until we pack the piece.')
     expect(p.html).toContain('rel="nofollow" href="/buy/')
   })
   it('names UPI, and no PAN, below the limits of both', async () => {
@@ -57,8 +59,8 @@ describe('a piece that can be bought', () => {
   it('made to order: its own days and terms, hallmarked before delivery, and no word for its data', async () => {
     const p = await page({ availability: 'made-to-order', promiseDays: 28, liesAt: null, huid: null, leadTime: 'Six weeks' })
     expect(p.applies[0]).toBe('Made to order. Delivered within 28 days of payment, by insured courier and against signature, or collected at a boutique. It will be hallmarked before delivery.')
-    expect([p.buttons, p.offer, p.applies.length, p.bench.Hallmark, p.bench.Availability, p.bench['Lead time']]).toEqual([BUY, '246099 nothing said', 2, 'Will be hallmarked before delivery', 'Made to order', undefined])
-    expect(p.info).toContain('This piece is made for you. You can cancel it without charge until we write to you that work has begun')
+    expect([p.buttons, p.offer, p.applies.length, p.bench.Hallmark, p.bench.Availability, p.bench['Lead time']]).toEqual([BUY, '246099 nothing said', 3, 'Will be hallmarked before delivery', 'Made to order', undefined])
+    expect(words(p.html)).toContain('This piece is made for you. You can cancel it without charge until we write to you that work has begun')
     // A piece without gold gets no hallmark, and nobody promises one.
     const plain = await page({ availability: 'made-to-order', promiseDays: 28, liesAt: null, huid: null, goldPurity: 'none', goldWeight: null })
     expect([/hallmarked/i.test(plain.html), plain.buttons]).toEqual([false, BUY])
