@@ -134,6 +134,9 @@ export const publishRules =
     if (many && live && !aside && (several.more || !publishes) && (await newestOf(req, collection.slug, live.id))?._status === 'draft')
       throw new APIError(`This has a change that is not published yet. ${publishes ? 'Publish that change on its own page first.' : 'Take it down on its own page: the change is kept there.'}`, 400, undefined, true)
     if (many && !live && publishes && several.more && collection.versions?.drafts) throw new APIError('This is not on the site yet. Choose “Save Draft” to change it here, and publish it afterwards.', 400, undefined, true)
+    // “Revert to published” gives up a draft and leaves the site as it is. What stands there may break a rule by now, such as a word
+    // that is no longer used, but nobody could see or mend that in the draft that is before them.
+    if (context.reverts) return data
     if (opts.always || publishes) await checkPublishable(req, collection.fields, { ...(originalDoc ?? {}), ...data }, opts)
     return data
   }

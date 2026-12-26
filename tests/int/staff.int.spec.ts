@@ -158,6 +158,24 @@ describe('a page that stands open in two places', () => {
     expect((await desk('Half a thought more', older)).says).toMatch(/^You changed this .*on another screen/)
     expect((await open(ring.id)).shortDescription).toBe('On the site.')
   })
+  it('“Revert to published” leaves the site as it is, so it is not asked what is asked of a change', async () => {
+    const gone = await piece({ name: 'Gone by now' }), link = { type: 'link', version: 3, format: '', indent: 0, direction: null, fields: { linkType: 'internal', newTab: false, url: null, doc: { relationTo: 'pieces', value: gone.id } }, children: [words('it')] }
+    const ring = await piece({ name: 'Made long ago', shortDescription: 'Made with love.', designStory: text(words('See '), link) }), live = async () => (await ask('GET', `/pieces/${ring.id}?fallback-locale=null&depth=0`, 'editor')).json as Entry
+    // Since it was published the word is no longer used, and what the text leads to is gone.
+    const { terms } = await payload.findGlobal({ slug: 'banned-vocabulary' })
+    await payload.updateGlobal({ slug: 'banned-vocabulary', data: { terms: [{ term: 'with love' }] } })
+    expect((await ask('PATCH', `/pieces/${gone.id}`, 'editor', { deletedAt: new Date().toISOString() })).status).toBe(200)
+    await ask('PATCH', `/pieces/${ring.id}${TYPING}`, 'anna', { ...(await open(ring.id)), shortDescription: 'Half a thought', _status: 'draft' })
+    expect((await ask('PATCH', `/pieces/${ring.id}?depth=0`, 'contributor', await live())).status).toBe(403)
+    const back = await ask('PATCH', `/pieces/${ring.id}?depth=0`, 'editor', await live())
+    expect([back.status, back.says]).toEqual([200, ''])
+    expect([await open(ring.id), await onSite(ring.id)]).toMatchObject([{ shortDescription: 'Made with love.', _status: 'published' }, { shortDescription: 'Made with love.', _status: 'published' }])
+    expect(await log('pieces', ring.id)).toEqual(['draft given up', 'created'])
+    // A change is asked all of it, however small.
+    const change = await ask('PATCH', `/pieces/${ring.id}?depth=0`, 'editor', { ...(await live()), metal: 'Gold' })
+    expect([change.status, change.says]).toEqual([400, expect.stringMatching(/“with love”.*has been deleted/)])
+    await payload.updateGlobal({ slug: 'banned-vocabulary', data: { terms } })
+  })
   it('what somebody has just done elsewhere stays, such as restoring a version or changing one box in the list', async () => {
     const ring = await piece({ name: 'Two tabs', shortDescription: 'First.' }), first = (await versions(ring.id))[0].id
     expect((await ask('PATCH', `/pieces/${ring.id}`, 'editor', { shortDescription: 'Second.', _status: 'published' })).status).toBe(200)

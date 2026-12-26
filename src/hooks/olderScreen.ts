@@ -45,7 +45,7 @@ export const notOverNewer: CollectionBeforeOperationHook = async ({ args, collec
   // “Revert to published” sends the entry back exactly as it is on the site, with the time of that. It is meant to go over
   // what was saved since, also over what the same person has typed. The window that published it does not count as this one.
   const live = plain(await req.payload.findByID({ collection: collection.slug as CollectionSlug, id: id!, depth: 0, overrideAccess: false, user: req.user, req, disableErrors: true }))
-  if (live?._status === 'published' && isDeepStrictEqual(plain(sent), live)) { req.context.savedFrom = null; return args }
+  if (live?._status === 'published' && isDeepStrictEqual(plain(sent), live)) { req.context.savedFrom = null; req.context.reverts = true; return args }
   // The answer to this window's own last save may still be on its way, or be lost with the connection. What the same person did
   // anywhere else, also in the list or by restoring a version, does not count as that.
   if (own && (window ? [window, sent.updatedAt].includes(newest.savedFrom as string) : onItsWay(newest.updatedAt))) return args
