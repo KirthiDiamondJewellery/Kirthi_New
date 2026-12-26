@@ -35,7 +35,7 @@ const typedAs = (s: string) => s.replace(/&quot;/g, '"').replace(/&#x27;/g, "'")
 const eachOnce = (all: string[], wants: RegExp[]) => all.length === wants.length && wants.every((w) => all.filter((s) => w.test(s)).length === 1)
 /** What is missing on the receipt of an order that goes to a buyer in this State, and whether its parts add up. */
 function receiptFaults(text: string, { number, amount }: Order, state: string, taxes: string[]): string[] {
-  const part = (name: string) => Math.round(Number(text.match(new RegExp(`^${name}\\b[^:\\n]*: ₹([\\d,.]*\\d)`, 'm'))?.[1].replace(/,/g, '')) * 100), sum = ['Value before GST', ...taxes].reduce((n, name) => n + part(name), 0)
+  const part = (name: string) => Math.round(Number(text.match(new RegExp(`(?:^|and )${name}\\b[^:\\n]*: ₹([\\d,.]*\\d)`, 'm'))?.[1].replace(/,/g, '')) * 100), sum = ['Value before GST', ...taxes].reduce((n, name) => n + part(name), 0)
   const missing = [/^RECEIPT VOUCHER$/m, new RegExp(`^Number: ${number} `, 'm'), /^Date: \d/m, /^From: Test House LLP, .*GSTIN 32ABCDE1234F1Z5$/m, /^To: Asha Verify, 12 Walk Road/m, new RegExp(`^Place of supply: ${state}`, 'm'), /^Reverse charge: no$/m, /^THE TERMS YOU AGREED TO$/m].filter((x) => !x.test(text)).map((x) => `${x} is missing`)
   return part('Received') === Number(amount) && sum === part('Received') ? missing : [...missing, `its parts are ${sum} paise, what was received ${part('Received')}, and the price ${amount}`]
 }
@@ -192,7 +192,7 @@ async function walk(w: World, { signIn, staffWalk }: Staff, browser: Browser, en
   // The receipt is whole, and its parts add up.
   const receipt = w.letters.find((m) => m.to === me.email && /received your payment/.test(m.subject))?.text ?? '', wrong = (text: string) => receiptFaults(text, paid, 'Kerala', ['CGST', 'SGST'])
   if (wrong(receipt).length) say(`The receipt: ${wrong(receipt).join('; ')}`)
-  else if (!wrong(receipt.replace(/^(SGST[^:\n]*: ₹)/m, '$11')).length || !wrong(receipt.replace(/^Reverse charge.*$/m, '')).length) say('This check does not notice a receipt that lacks a line, or does not add up')
+  else if (!wrong(receipt.replace(/(SGST[^:\n]*: ₹)/, '$11')).length || !wrong(receipt.replace(/^Reverse charge.*$/m, '')).length) say('This check does not notice a receipt that lacks a line, or does not add up')
   if (/ABCPE1234F/.test(w.letters.map((m) => m.subject + m.text).join())) say('A PAN stands in a mail')
 
   // Staff, the next day: nothing leaves the house on the day of the payment.

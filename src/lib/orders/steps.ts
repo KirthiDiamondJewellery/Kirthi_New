@@ -18,8 +18,7 @@ import { letWaiting, markPaid, moneyIsHere, NO_PAN, nobodyPays, pieceOf, readRef
  * Every step of an order (7.2): what it asks for, what it writes, and who hears of it. `can` has said before that it is
  * possible, and the frame at the end writes the row, its line in the trail, the mails and the alarms in one piece.
  */
-export const SECOND = 1000
-const MINUTE = 60 * SECOND, DAY = 24 * 60 * MINUTE
+const SECOND = 1000, MINUTE = 60 * SECOND, DAY = 24 * 60 * MINUTE
 type Typed = Record<string, string>
 type X = { deps: Deps; now: OrderNow; o: Order; name: string; rule: StepRule; typed: Typed; by: Actor; site: Site; at: Date; iso: string; today: string }
 /** What a step writes. Mails are made from their own line, so `text` and `ids` stand on them too. `note` stays in the trail. */

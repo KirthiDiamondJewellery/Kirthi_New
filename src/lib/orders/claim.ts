@@ -8,13 +8,13 @@ import { mailIn } from './form'
 import { pieceCopyOf } from './quote'
 import { canClaim, clashOf, holderOf, lockKey, newReference, newToken, orderNow, STEPS, together } from './rules'
 import { settle } from './settle'
-import { follow, no, one, plain, SECOND, sign, word, words, wrong } from './steps'
+import { follow, no, one, plain, sign, word, words, wrong } from './steps'
 
 /**
  * The steps on a piece that lies in a boutique (7.3): sold, held for a client, longer, given back. The house and the site
  * want the same lock, so whoever is first has it. What a person has promised to a client, no clock takes back.
  */
-const HOUR = 3600 * SECOND, DAY = 24 * HOUR
+const SECOND = 1000, HOUR = 3600 * SECOND, DAY = 24 * HOUR
 type Staff = Extract<Actor, { kind: 'staff' }>
 type X = { typed: Record<string, string>; by: Staff; site: Site; at: Date; iso: string; holder: Order | null }
 type Change = { data: Partial<Order>; note?: string | null }
@@ -57,6 +57,8 @@ async function press(deps: Deps, id: number, name: string, typed: X['typed'], by
     // Pressed twice it is done once, and the second press gets the answer of the first. "Longer" would go on for ever.
     if (last && 'data' in made && (may !== true || (name === 'longer' && last.id === holder?.id)) && SAME.every((box) => !(box in made.data) || plain(last[box]) === (made.data[box] ?? null))) return yes(last)
     if (may !== true) return no(may)
+    // A colleague has given the same at the same moment. The time that this person saw is another one by now.
+    if (round && name === 'longer') return no('changed-meanwhile')
     if (!('data' in made)) return no('missing', made)
     const { data, note } = made, { paymentId } = data, reference = newReference()
     const alarm = paymentId && (await payload.find({ collection: 'order-events', where: { and: [{ key: { equals: `alarm:unknown-money:${paymentId}` } }, { doneAt: { exists: false } }] }, limit: 1, depth: 0, overrideAccess: true })).docs[0]

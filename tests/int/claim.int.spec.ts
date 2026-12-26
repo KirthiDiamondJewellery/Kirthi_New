@@ -14,13 +14,13 @@ import { DAY, HOUR, MINUTE, shopOpen, type World } from '../shopOpen'
 vi.mock('next/cache', () => ({ revalidatePath: () => {} }))
 
 /** The same piece in a showcase and on the site: who sells it first has it, and what the house has promised to a client no clock takes back (test 20). */
-let payload: Payload, w: World, MEERA: Extract<Actor, { kind: 'staff' }>, HELP: typeof MEERA
+let payload: Payload, w: World, ASHA: Extract<Actor, { kind: 'staff' }>, MEERA: typeof ASHA, HELP: typeof ASHA
 const BUYER: Actor = { kind: 'buyer' }
 beforeAll(async () => {
   payload = await getPayload({ config: await config }); w = await shopOpen(payload)
   const account = async (role: 'owner' | 'editor' | 'contributor', name: string) => { const u = await payload.create({ collection: 'users', data: { email: `${role}@claim.invalid`, password: 'a-long-phrase-of-tests-1', name, role } as never }); return { kind: 'staff' as const, id: u.id as number, name, role: u.role! } }
   // The very first account is always the owner's.
-  await account('owner', 'Asha'); MEERA = await account('editor', 'Meera'); HELP = await account('contributor', 'Nila')
+  ASHA = await account('owner', 'Asha'); MEERA = await account('editor', 'Meera'); HELP = await account('contributor', 'Nila')
 }, 120_000)
 afterAll(async () => { await payload.db.destroy?.() })
 beforeEach(() => w.forget())
@@ -193,8 +193,21 @@ describe('held for a client', () => {
     const { piece, hold } = await held(), end = Date.parse(hold.holdUntil!)
     expect((await press(piece, 'longer')).code).toBe('not-now')
     expect(await press(piece, 'longer', {}, MEERA)).toMatchObject({ code: 'ok longer', holder: { state: 'held', holdUntil: new Date(end + DAY).toISOString() }, fresh: [piece.slug] })
+    // Pressed twice in a row it is given once.
+    expect((await press(piece, 'longer', {}, MEERA))).toMatchObject({ code: 'ok longer', holder: { holdUntil: new Date(end + DAY).toISOString() } })
     w.clock.pass(10 * DAY)
     expect((await press(piece, 'longer', {}, MEERA)).holder?.holdUntil).toBe(w.at(DAY))
+  })
+  it('24 hours more, given by a colleague in the same moment, is not given a second time', async () => {
+    const { piece, hold } = await held(), write = payload.db.updateOne.bind(payload.db)
+    const spy = vi.spyOn(payload.db, 'updateOne').mockImplementationOnce((async (x: never) => { await claim(w.deps, piece.id, 'longer', {}, ASHA); return write(x) }) as never)
+    try { expect((await press(piece, 'longer', {}, MEERA)).code).toBe('changed-meanwhile') } finally { spy.mockRestore() }
+    expect([(await w.row(hold.id)).holdUntil, await w.trail(hold.id, 'step')]).toEqual([new Date(Date.parse(hold.holdUntil!) + DAY).toISOString(), ['step hold', 'step longer']])
+  })
+  it('for one client only: whoever types a second one a moment later hears that the piece is taken', async () => {
+    const { piece } = await held(), code = async (x: Typed) => (await press(piece, 'hold', { ...CLIENT, ...x }, MEERA)).code
+    w.clock.pass(3000)
+    expect([await code({ name: 'Another Client' }), await code({ phone: '+91 98000 00010' }), await code({ email: 'another@test.invalid' }), await code({}), await rows()]).toEqual(['not-now', 'not-now', 'not-now', 'ok hold', 1])
   })
   it('ended by the house, or sold to him at the boutique', async () => {
     const a = await held(), b = await held({ phone: '+91 98000 00007', email: 'x@test.invalid' })

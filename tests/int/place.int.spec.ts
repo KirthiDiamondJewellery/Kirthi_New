@@ -1,4 +1,4 @@
-import { getPayload, type Payload } from 'payload'
+import { getPayload, type Payload, type Where } from 'payload'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { indiaDate } from '@/lib/india'
 import type { FormState, Order, Piece } from '@/lib/orders/contract'
@@ -279,12 +279,20 @@ describe('the same form', () => {
       w.rzp.pay(o.linkId!, how)
       const row = await settle(w.deps, o.id, 'message')
       expect(await placed(p, { town: 'Aluva' }, own)).toMatchObject({ id: o.id, town: 'Kochi', state: row.state, said: undefined })
+      // Nor does anybody hear what is wrong with a form that no longer counts.
+      expect(await placed(p, { name: '' }, own)).toMatchObject({ id: o.id, said: undefined })
       await w.forget()
     }
     const p = await piece(), own = sealed(p), o = await placed(p, {}, own)
     w.clock.pass(31 * MINUTE)
     expect(await placed(p, { town: 'Aluva' }, own)).toMatchObject({ id: o.id, town: 'Kochi', said: undefined })
     expect((await all()).length).toBe(1)
+  })
+  it.each<[string, Partial<Order>]>([['his bank begins to pay', { attempt: 'pending' }], ['another amount than his comes in', { attempt: 'wrong' }]])('is not changed either when %s just before it is written', async (_, meanwhile) => {
+    const p = await piece(), own = sealed(p), o = await placed(p, {}, own), write = payload.db.updateOne.bind(payload.db)
+    const spy = vi.spyOn(payload.db, 'updateOne').mockImplementationOnce((async (x: never) => { await write({ collection: 'orders', id: o.id, data: meanwhile } as never); return write(x) }) as never)
+    try { expect(await placed(p, { town: 'Aluva' }, own)).toMatchObject({ id: o.id, town: 'Kochi', said: undefined, ...meanwhile }) } finally { spy.mockRestore() }
+    expect(await w.trail(o.id, 'step')).toEqual(['step place'])
   })
 })
 
@@ -361,13 +369,16 @@ describe('a client for whom the house holds the piece', () => {
 })
 
 describe('something goes wrong', () => {
-  it('on our side: he hears that nothing has been ordered, what he typed is kept, and no word of him is in the log', async () => {
-    const p = await piece(), own = sealed(p), log: unknown[] = [], real = payload.create.bind(payload), spy = vi.spyOn(payload.logger, 'error').mockImplementation(((...x: unknown[]) => { log.push(x) }) as never)
-    const create = vi.spyOn(payload, 'create').mockImplementation((async (x: { collection: string; data: object }) => (x.collection === 'orders' ? real({ ...x, data: { ...x.data, reach: 'not for a table\u0000' } } as never) : real(x as never))) as never)
+  it.each<[string, (nul: string) => { mockRestore: () => void }]>([
+    ['the table refuses the order', (nul) => { const create = payload.create.bind(payload); return vi.spyOn(payload, 'create').mockImplementation(((x: { collection: string; data: object }) => create((x.collection === 'orders' ? { ...x, data: { ...x.data, reach: nul } } : x) as never)) as never) }],
+    // What the database says about a question that fails repeats the question, with his number and his address.
+    ['his other orders cannot be read', (nul) => { const find = payload.find.bind(payload); return vi.spyOn(payload, 'find').mockImplementation(((x: { where?: Where }) => find((JSON.stringify(x.where ?? null).includes('buyerEmail') ? { ...x, where: { or: [x.where!, { buyerName: { equals: nul } }] } } : x) as never)) as never) }],
+  ])('on our side, because %s: he hears that nothing has been ordered, what he typed is kept, and no word of him is in the log', async (_, breaks) => {
+    const p = await piece(), own = sealed(p), log: unknown[] = [], spy = vi.spyOn(payload.logger, 'error').mockImplementation(((...x: unknown[]) => { log.push(x) }) as never), broken = breaks('\u0000')
     try {
       const s = await refused(p, {}, own)
       expect(s).toMatchObject({ form: 'Something went wrong on our side, and nothing has been ordered. Please try again in a few minutes, or call us.', values: { name: 'Anitha Menon' }, seal: own })
-    } finally { create.mockRestore(); spy.mockRestore() }
+    } finally { broken.mockRestore(); spy.mockRestore() }
     expect(log.length).toBe(1)
     expect(JSON.stringify(log, (_, v) => (v instanceof Error ? { ...v, message: v.message, stack: v.stack } : v))).not.toMatch(/anitha|98470|marine|682031/i)
     expect([await all(), (await placed(p, {}, own)).state]).toEqual([[], 'awaiting'])
