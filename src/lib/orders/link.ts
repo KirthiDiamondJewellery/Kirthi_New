@@ -1,7 +1,7 @@
 import { indiaDate } from '../india'
 import { razorpay } from '../razorpay'
 import { KV, pauseShop, siteNow } from '../selling'
-import type { Answer, Deps, Kept, Link, Order, Razorpay } from './contract'
+import type { Answer, Deps, Kept, Link, NewEvent, Order, Razorpay } from './contract'
 import { raise } from './events'
 import { LIMITS, moveOrder, orderNow, together } from './rules'
 
@@ -63,14 +63,14 @@ export async function ensureLink(deps: Deps, order: Order): Promise<Order> {
   return since
 }
 
-/** The order with its new times, or null when Razorpay has not said yes. Razorpay comes first: a time that stands only with us would let a buyer run into a closed page. */
-export async function moreTime(deps: Deps, order: Order): Promise<Order | null> {
+/** The order with its new times, or null when Razorpay has not said yes. Razorpay comes first: a time that stands only with us would let a buyer run into a closed page. `lines` are written with it. */
+export async function moreTime(deps: Deps, order: Order, lines: NewEvent[] = []): Promise<Order | null> {
   const { payload } = deps, rzp = rzpFor(deps, order), n = order.moreTime ?? 0
   if (!rzp) return null
   if (!order.linkId) { const linked = await ensureLink(deps, order); return linked.linkId ? linked : null }
   const payBy = Date.parse(order.payBy!) + LIMITS.moreTime, longer = await heard(deps, rzp.extendLink(order.linkId, new Date(payBy)))
   if (!longer.ok || longer.value.expireBy < payBy - 1000) return null
-  const row = await moveOrder(payload, { id: order.id, state: 'awaiting', and: [{ moreTime: { equals: n } }] }, { payBy: new Date(payBy).toISOString(), holdUntil: new Date(payBy + LIMITS.extraHold).toISOString(), moreTime: n + 1 })
+  const row = await moveOrder(payload, { id: order.id, state: 'awaiting', and: [{ moreTime: { equals: n } }] }, { payBy: new Date(payBy).toISOString(), holdUntil: new Date(payBy + LIMITS.extraHold).toISOString(), moreTime: n + 1 }, lines)
   if (row) return row
   // Pressed twice at once: it was given once. If somebody else has given even more meanwhile, the link has to have that too.
   const since = (await orderNow(payload, { id: order.id }))?.order

@@ -1,8 +1,10 @@
 import { getPayload, type Payload } from 'payload'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { MailContext, MailKind, OrderEvent } from '@/lib/orders/contract'
+import type { Actor, MailContext, MailKind, OrderEvent } from '@/lib/orders/contract'
 import { raise, sendDue } from '@/lib/orders/events'
-import { moveOrder, together } from '@/lib/orders/rules'
+import { moveOrder, orderNow, together } from '@/lib/orders/rules'
+import { settle } from '@/lib/orders/settle'
+import { step } from '@/lib/orders/steps'
 import { mailSink } from '../mail/sink'
 import { DAY, HOUR, MINUTE, shopOpen, type World } from '../shopOpen'
 
@@ -15,7 +17,7 @@ vi.mock('@/lib/orders/mails', () => ({
 }))
 
 /** The queue of mails and the alarms (test 24): a mail server that is there, that is gone, that comes back, and none at all. */
-let payload: Payload, w: World, sink: Awaited<ReturnType<typeof mailSink>>
+let payload: Payload, w: World, sink: Awaited<ReturnType<typeof mailSink>>, MEERA: Actor
 const logged: unknown[] = []
 beforeAll(async () => {
   sink = await mailSink()
@@ -25,6 +27,8 @@ beforeAll(async () => {
   vi.spyOn(payload.logger, 'error').mockImplementation(((...what: unknown[]) => { logged.push(what) }) as never)
   await payload.updateGlobal({ slug: 'site-settings', data: { email: 'house@house.invalid' } as never })
   w = await shopOpen(payload, { customerEmail: 'orders@house.invalid' } as never)
+  const { id } = await payload.create({ collection: 'users', data: { email: 'meera@house.invalid', password: 'a-long-phrase-of-tests-1', name: 'Meera' } as never })
+  MEERA = { kind: 'staff', id: id as number, name: 'Meera', role: 'editor' }
 }, 120_000)
 afterAll(async () => { await payload.db.destroy?.(); await sink.close() })
 beforeEach(async () => { await w.forget(); sink.mails.length = 0; logged.length = 0; untrue.clear() })
@@ -142,6 +146,22 @@ describe('what a mail says has begun only when it has left', () => {
     await sendDue(w.deps)
     expect((await w.row(o.id)).workToldAt).toBe(w.at(0))
   })
+  it('work on a piece, pressed by a colleague: a mail that cannot leave does not end the right to cancel, and one that has left does', async () => {
+    const begun = async () => {
+      const o = await w.linked(await w.piece({ availability: 'made-to-order' }), { madeToOrder: true })
+      w.rzp.pay(o.linkId!, 'captured'); await settle(w.deps, o.id, 'timer'); w.clock.pass(DAY + MINUTE)
+      expect(await step(w.deps, o.id, 'begin', { agreed: 'Size 14', how: 'phone' }, MEERA)).toMatchObject({ ok: true })
+      await w.quiet(); return o
+    }
+    const press = async (id: number) => { const said = await step(w.deps, id, 'cancel', {}, { kind: 'buyer' }); await w.quiet(); return [said.ok, (await w.row(id)).state] }
+    let kept = 0
+    await downWhile(async () => { kept = (await begun()).id; expect(await press(kept)).toEqual([true, 'cancelled']) })
+    const told = await begun()
+    expect([(await w.row(told.id)).workToldAt, await press(told.id)]).toEqual([w.at(0), [false, 'making']])
+    // Later the mail about the work would no longer be true, and what belongs to it is not written either.
+    w.clock.pass(10 * MINUTE); await sendDue(w.deps)
+    expect(await w.row(kept)).toMatchObject({ state: 'cancelled', workToldAt: null })
+  })
   it('the copy of a complaint', async () => {
     const c = await payload.create({ collection: 'complaints', data: { name: 'Anitha', email: 'anitha@test.invalid', text: 'It is late.', state: 'new' } as never })
     // What the parallel part writes by itself is not what this is about.
@@ -149,6 +169,30 @@ describe('what a mail says has begun only when it has left', () => {
     await together(payload, (t) => t.write({ complaint: c.id, ...mail('complaint') }))
     await sendDue(w.deps)
     expect([sink.mails.map((m) => [m.to, m.subject]), (await payload.findByID({ collection: 'complaints', id: c.id })).copySentAt]).toEqual([[['anitha@test.invalid', `complaint ${c.number}`]], w.at(0)])
+  })
+})
+
+describe('when a colleague changes the e-mail address of an order', () => {
+  const HOME = { addressLine: '12, Marine Drive', locality: 'Ernakulam', pin: '682031', town: 'Kochi', stateCode: '32' as const }
+  const moved = async () => {
+    const o = await w.order(await w.piece(), { state: 'paid', ...HOME }), { stateCode: state, ...home } = HOME
+    const said = await step(w.deps, o.id, 'correct', { name: o.buyerName!, phone: o.buyerPhone!, delivery: 'courier', ...home, state, email: 'new@test.invalid', called: 'on', how: 'phone' }, MEERA)
+    return { o, said, row: await w.row(o.id) }
+  }
+  const sent = () => sink.mails.map((m) => [m.to, m.subject.split(' ')[0]])
+  it('the old address hears of it before the answer is there, and the receipt goes to the new one', async () => {
+    const { o, said, row } = await moved()
+    expect([said, sent()[0]]).toMatchObject([{ ok: true, code: 'correct' }, [o.buyerEmail, 'details-changed']])
+    expect([row.buyerEmail, await orderNow(payload, { token: o.token })]).toEqual(['new@test.invalid', null])
+    await w.quiet(); await sendDue(w.deps)
+    expect(sent()).toEqual([[o.buyerEmail, 'details-changed'], ['new@test.invalid', 'paid']])
+  })
+  it('and when that mail cannot leave, whoever pressed hears that he has to call; it is not tried again at an address that is no longer his', async () => {
+    let was!: Awaited<ReturnType<typeof moved>>
+    await downWhile(async () => { was = await moved(); await w.quiet() })
+    expect([was.said, was.row.buyerEmail]).toMatchObject([{ ok: true, code: 'old-address' }, 'new@test.invalid'])
+    w.clock.pass(DAY); await sendDue(w.deps)
+    expect(sent()).toEqual([['new@test.invalid', 'paid']])
   })
 })
 

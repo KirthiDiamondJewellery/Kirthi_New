@@ -11,14 +11,16 @@ export const readForm = (form: FormData): Typed => Object.fromEntries([...form].
 
 const long = (s: string, max: number) => [...s].length > max
 /** Several lines, as an address has them, without what the database does not take. */
-const lines = (s?: string) => (s ?? '').split(/\r\n?|[\n\u2028\u2029]/).map(oneLine).join('\n').replace(/\n{3,}/g, '\n\n').trim()
+export const lines = (s?: string) => (s ?? '').split(/\r\n?|[\n\u2028\u2029]/).map(oneLine).join('\n').replace(/\n{3,}/g, '\n\n').trim()
 /** There has to be something to see, and not only a letter without shape or width. */
-const empty = (s: string) => !s.replace(/\p{DI}/gu, '').trim()
+export const empty = (s: string) => !s.replace(/\p{DI}/gu, '').trim()
 /** Without blanks, dashes and the marks that nobody sees. */
-const bare = (s?: string) => (s ?? '').normalize('NFKC').replace(/[\s\p{Cf}\p{Pd}]/gu, '')
+export const bare = (s?: string) => (s ?? '').normalize('NFKC').replace(/[\s\p{Cf}\p{Pd}]/gu, '')
 const mailOf = (typed: Typed) => oneLine(typed.email?.replace(/\p{Cf}/gu, ''))
 
 const MAIL = /^[^\s@,;:<>()[\]"\\]+@(?:[^\s@.,;:<>()[\]"\\]+\.)+[^\s@.,;:<>()[\]"\\]{2,}$/
+/** The address that somebody has typed, if it is a whole one. */
+export const mailIn = (typed: Typed) => { const email = mailOf(typed); return MAIL.test(email) && !long(email, 160) ? email : null }
 /** Slips that are often made in an address: letters of a well known name changed or left out, or an ending that no address has. */
 const SLIP = /@(?:gmail\.(?!com$)|(?:gmial|gamil|gmali|gmai|gmal|gmil|gnail|gmaill|ggmail|hmail|yaho|yahooo|yhoo|yaoo|hotmial|hotmal|hotmai|hotnail|outlok|outook|redifmail|rediffmial|iclod|icoud)\.)|\.(?:con|cmo|ocm|comm|vom|xom|cpm)$/i
 /** What is asked once: an address that looks like a slip, a State that does not fit the PIN code. What comes a second time is taken, because our lists can be wrong and nobody may be stuck here. */
@@ -62,7 +64,7 @@ export function checkForm(typed: Typed, { madeToOrder, needsPan, ways, boutiques
 
   const buyerName = person('name', 'Please tell us your name.'), email = mailOf(typed), phone = oneLine(typed.phone), phoneClean = fullNumber(phone)
   if (!email) errors.email = 'Please give us your e-mail address.'
-  else if (!MAIL.test(email) || long(email, 160)) errors.email = 'This e-mail address does not look complete. Please check it.'
+  else if (!mailIn(typed)) errors.email = 'This e-mail address does not look complete. Please check it.'
   else if (SLIP.test(email) && sure[0] !== again[0]) errors.email = `Is ${email} right? If it is, press Continue again.`
   if (!bare(phone)) errors.phone = 'Please give us your phone number.'
   else if (!phoneClean) errors.phone = moreThanOne(phone) ? 'Please give one phone number only, without an extension.' : 'This phone number does not look complete. Please check it.'

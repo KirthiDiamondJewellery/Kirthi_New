@@ -26,8 +26,8 @@ const ended = (o: Order) => o.state === 'expired' || o.state === 'cancelled'
 /** What goes from an order that ends without a sale. That a number was checked goes with it, a signed Form 97 stays good. */
 export const NO_PAN = (o: Order): Partial<Order> => ({ panSealed: null, dobSealed: null, panTail: null, panName: null, ...(o.panProof === 'pan' ? { panProof: null, panProofAt: null } : {}) })
 
-/** `lines` is what somebody who ends an order wants written: his line, his reason, his mail. Without them it was the clock, or Razorpay. */
-type Extra = { end?: 'expired' | 'cancelled'; payment?: string; rzpOrder?: string /* both from a signed message */; lines?: NewEvent[] }
+/** `lines` is what somebody who ends an order wants written: his line, his reason, his mail. Without them it was the clock, or Razorpay. `now`: asked also when somebody has asked a moment ago. */
+type Extra = { end?: 'expired' | 'cancelled'; payment?: string; rzpOrder?: string /* both from a signed message */; lines?: NewEvent[]; now?: boolean }
 export const settle = async (deps: Deps, orderId: number, by: By, x?: Extra): Promise<Order> => (await settling(deps, orderId, by, x)).order
 
 // ---- Asking (11.1) ----
@@ -244,7 +244,7 @@ async function look(deps: Deps, now: OrderNow, asked: Asked, by: By, x: Extra, s
   }
 }
 /** Whether an order can be put aside: its link is closed, and nobody has paid on it. */
-async function nobodyPays(deps: Deps, o: Order): Promise<'closed' | 'paid' | 'unknown'> {
+export async function nobodyPays(deps: Deps, o: Order): Promise<'closed' | 'paid' | 'unknown'> {
   const closed = await closeLink(deps, o), seen = closed === 'closed' ? await ask(deps, o, {}) : null
   return !seen ? (closed === 'paid' ? 'paid' : 'unknown') : seen.payments.every((p) => p.status === 'failed') ? 'closed' : seen.payments.some((p) => p.status === 'captured') ? 'paid' : 'unknown'
 }
@@ -261,8 +261,8 @@ export async function settling(deps: Deps, id: number, by: By, x: Extra = {}): P
   const { payload } = deps, first = (await orderNow(payload, { id }))?.order
   if (!first) throw new Error('There is no such order.')
   if (['held', 'sold', 'released'].includes(first.state) || (deps.keys && !rzpFor(deps, first))) return { order: first, heard: null }
-  // Whoever presses "Look again" over and over asks once in five seconds.
-  const now = deps.now(), and: Where[] = by === 'look' ? [{ or: [{ askedAt: { exists: false } }, { askedAt: { less_than_equal: after(now, -5000) } }] }] : []
+  // Whoever presses "Look again" over and over asks once in five seconds. A page does it by itself as well, and that must not stop the button beside it.
+  const now = deps.now(), and: Where[] = by === 'look' && !x.end && !x.now ? [{ or: [{ askedAt: { exists: false } }, { askedAt: { less_than_equal: after(now, -5000) } }] }] : []
   if (!(await payload.db.updateOne({ collection: 'orders', data: { askedAt: now.toISOString() }, where: { and: [{ id: { equals: id } }, ...and] }, options: { atomic: true } } as never))) return { order: first, heard: null }
 
   let seen = await ask(deps, first, x), shut = false
