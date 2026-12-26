@@ -48,7 +48,15 @@ describe('the timed call for what is planned', () => {
   })
   it('begins it once, although two calls come at the same moment', async () => {
     const plan = await planned({ processing: true, updatedAt: minutesAgo(16) })
-    const { update } = payload, done = vi.spyOn(payload, 'update').mockImplementation(((args: never) => update.call(payload, args)) as never)
+    const { update } = payload, { updateOne } = payload.db
+    let found = () => {}, begun = () => {}, turn = 0
+    const bothFound = new Promise<void>((yes) => { found = yes }), isBegun = new Promise<void>((yes) => { begun = yes })
+    const done = vi.spyOn(payload, 'update').mockImplementation(((args: never) => { begun(); return update.call(payload, args) }) as never)
+    // Both have found the job before either takes it, and the slower one takes it when the other is at work on it already.
+    vi.spyOn(payload.db, 'updateOne').mockImplementation(async (args) => {
+      if (args.collection === 'payload-jobs') { if (turn++) { found(); await isBegun } else await bothFound }
+      return updateOne.call(payload.db, args)
+    })
     expect(await Promise.all([call(), call()])).toEqual([200, 200])
     expect(await plan.status()).toBe('published')
     expect(done.mock.calls.filter(([a]) => (a as { collection?: string }).collection === 'pieces')).toHaveLength(1)

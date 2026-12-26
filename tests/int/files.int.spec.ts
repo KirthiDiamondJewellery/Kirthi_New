@@ -48,16 +48,20 @@ describe('the store of the live site', () => {
       expect([...own.files.keys()]).toEqual([])
     } finally { Object.assign(process.env, live.env); await own.close() }
   })
-  it('is refused to a program on somebody’s own machine, where no deployment has looked first, and stays open to the commands for the live site', async () => {
-    const { thisIsForTheLiveSite } = await import('@/lib/liveDatabase'), start = async (key: string) => { const p = await getPayload({ config: await config, key }); await p.db.destroy?.(); return 'starts' }
-    vi.spyOn(payload.logger, 'error').mockImplementation(() => undefined as never)
+  it('is refused to the site on somebody’s own machine, where no deployment has looked first, but not to a build or a script, which touch no file', async () => {
+    const start = async (what: string, settings: Record<string, string>) => {
+      vi.resetModules()
+      for (const [name, value] of Object.entries(settings)) vi.stubEnv(name, value)
+      try { const p = await getPayload({ config: await (await import('@/payload.config')).default, key: what }); await p.db.destroy?.(); return 'starts' } finally { vi.unstubAllEnvs() }
+    }
+    const site = { NEXT_RUNTIME: 'nodejs' }
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
     live.files.delete(STORE_MARK)
-    expect(await start('a store of its own')).toBe('starts')
+    expect(await start('a store of its own', site)).toBe('starts')
     await lookAtStore('production', KEY)
-    await expect(start('pnpm dev')).rejects.toThrow(/^This is the file store of the live site.* take BLOB_READ_WRITE_TOKEN out of the file \.env/)
-    thisIsForTheLiveSite()
-    expect(await start('pnpm owner:link')).toBe('starts')
+    await expect(start('pnpm dev', site)).rejects.toThrow(/^This is the file store of the live site.* take BLOB_READ_WRITE_TOKEN out of the file \.env/)
+    expect(await start('pnpm build', { ...site, NEXT_PHASE: 'phase-production-build' })).toBe('starts')
+    expect(await start('pnpm owner:link', {})).toBe('starts')
   }, 120_000)
   it('stops the deployment of the live site when it cannot take its files, and not when it only does not answer', async () => {
     let answer: [number, object] = [400, { code: 'bad_request', message: 'Cannot use public access on a private store.' }]
@@ -71,16 +75,16 @@ describe('the store of the live site', () => {
       answer = [503, { code: 'service_unavailable' }]
       expect(await lookAtStore('production', KEY)).toEqual({ note: expect.stringMatching(/does not answer at the moment/) })
       // Whoever cannot say that it is not the live one is not let in.
-      expect((await lookAtStore('preview', KEY)).refused).toMatch(/does not say whether it belongs to the live site/)
+      expect((await lookAtStore('preview', KEY)).refused).toMatch(/does not say whether it belongs to the live site.*Give Preview a store of its own/)
     } finally { process.env.VERCEL_BLOB_API_URL = live.base; server.closeAllConnections(); server.close() }
   }, 20_000)
-  it('keeps nobody waiting when it takes a question and says nothing', async () => {
+  it('is not waited for when it takes a question and says nothing', async () => {
     const silent = createServer(() => undefined)
     await new Promise<void>((ready) => silent.listen(0, '127.0.0.1', ready))
     process.env.VERCEL_BLOB_API_URL = `http://127.0.0.1:${(silent.address() as AddressInfo).port}`
     try {
       const from = performance.now()
-      expect((await lookAtStore(undefined, KEY, 300)).refused).toMatch(/does not say whether it belongs to the live site: it has not answered for 0\.3 seconds\./)
+      expect((await lookAtStore(undefined, KEY, 300)).refused).toMatch(/does not say whether it belongs to the live site: it has not answered for 0\.3 seconds\. Take BLOB_READ_WRITE_TOKEN out of the file \.env, or try again/)
       expect(await lookAtStore('production', KEY, 300)).toEqual({ note: expect.stringMatching(/^The file store does not answer at the moment: it has not answered for 0\.3 seconds\./) })
       expect(performance.now() - from).toBeLessThan(3000)
     } finally { process.env.VERCEL_BLOB_API_URL = live.base; silent.closeAllConnections(); silent.close() }

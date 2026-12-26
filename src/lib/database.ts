@@ -6,12 +6,14 @@ import { onlyIfOurs } from './liveDatabase'
 type Options = Parameters<typeof postgresAdapter>[0]['pool']
 type Client = Parameters<NonNullable<Options['onConnect']>>[0] & { release?: (close?: boolean) => void; connectionParameters?: { query_timeout?: number }; usedAt?: number }
 
+/** Whether this is the site at work. A build, a script or a change of the tables is not. */
+export const AT_WORK = Boolean(process.env.NEXT_RUNTIME) && process.env.NEXT_PHASE !== 'phase-production-build'
 /**
  * How long a question may take in all, with the time it stands in the queue for a connection. When the database has fallen
- * silent the visitor is told so after that, and not only when the host gives up after minutes. A build, a script or a
- * change of the tables takes the time it needs.
+ * silent the visitor is told so after that, and not only when the host gives up after minutes. Everything else takes the
+ * time it needs.
  */
-const PATIENCE = process.env.NEXT_RUNTIME && process.env.NEXT_PHASE !== 'phase-production-build' ? 5_000 : 0
+const PATIENCE = AT_WORK ? 5_000 : 0
 /** Once nothing has come for so long, whoever comes in the next quarter of a minute does not wait as long to find it out anew. */
 const LESS = 2_000, KNOWN_FOR = 15_000
 let answeredAt = 0, silentUntil = 0
