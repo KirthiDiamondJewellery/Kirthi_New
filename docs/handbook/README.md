@@ -203,6 +203,7 @@ A page has a title, a line above it (**Kicker**), an introduction and as many se
 Under **Layout** each section has settings of its own:
 
 - **Width** is for pictures, films and tables. On a large screen "Wide" gives them the whole width of the page. "Full bleed" takes pictures and films to the edges of every screen. Leave long text at "Text width". An upright photograph at "Text width" is no taller than a large screen, so that it is seen whole.
+- **Alignment** sets the words of a section at the start of the line, in the middle or at the end. Their buttons and phone numbers go with them. Pictures and lists keep their whole width, and on a large screen a heading at the left keeps its place.
 - **Background** lays the section on a dark or a pale ground. "Deep" is the dark one, "Stone" the pale one.
 - **Hide this section** takes it off the page and keeps it here.
 
