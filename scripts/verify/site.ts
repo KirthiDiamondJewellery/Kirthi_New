@@ -1,7 +1,6 @@
 import fs from 'node:fs'
 import http from 'node:http'
 import { gzipSync } from 'node:zlib'
-import AxeBuilder from '@axe-core/playwright'
 import { chromium, webkit, type Browser, type BrowserType } from '@playwright/test'
 import sharp from 'sharp'
 import { AI_AGENTS } from '../../src/lib/aiAgents'
@@ -9,7 +8,7 @@ import { DEFAULT_BANNED, findBanned } from '../../src/lib/bannedVocabulary'
 import { backCloses, menuByKeys, noJump } from './keys'
 import { provenanceProblems, type MediaLike } from '../../src/lib/mediaRules'
 import { check, closeWithCheck, key, openChromium, plan, sleep, until, withKey, type Say } from './lib'
-import { beneathHead, bigLetters, keptTogether, oneForm, oneWayHome, onPaper, sheetCloses, standsOut, stopsInSight } from './look'
+import { barriers, beneathHead, bigLetters, keptTogether, oneForm, oneWayHome, onPaper, sheetCloses, standsOut, stopsInSight } from './look'
 import { reading, tooSmall } from './reading'
 
 export const WIDTHS = [360, 390, 414, 768, 1024, 1440]
@@ -596,9 +595,8 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       const page = await ctx.newPage()
       for (const path of [...publicPaths, '/no-such-page-here']) {
         await page.goto(base + path, { waitUntil: 'networkidle' })
-        const res = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze()
+        for (const m of await barriers(page)) fail(`${path} @${width}: ${m}`)
         n++
-        for (const v of res.violations) fail(`${path} @${width}: ${v.id} (${v.impact}): ${v.help}. ${v.nodes.slice(0, 2).map((x) => x.target.join(' ')).join('; ')}`)
       }
       await ctx.close()
     }
