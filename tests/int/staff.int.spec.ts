@@ -49,6 +49,15 @@ const versions = async (id: number) => (await payload.findVersions({ collection:
 const paper = () => payload.create({ collection: 'documents', data: { title: 'Signed', kind: 'Consent' } as never, file: { data: png, mimetype: 'image/png', name: `staff-consent-${++n}.png`, size: png.length } })
 const plans = async (id: number) => (await payload.find({ collection: 'payload-jobs', where: { 'input.doc.value': { equals: String(id) } }, sort: 'waitUntil', pagination: false })).docs.map((j) => (j.input as { type: string }).type)
 
+/** Two saves in the same moment: the first is just about to be written, in this step of the database, when the second arrives. */
+const overlap = async (step: 'createVersion' | 'updateOne' | 'updateGlobal', first: () => ReturnType<typeof ask>, second: () => ReturnType<typeof ask>) => {
+  const write = payload.db[step] as unknown as (args: never) => Promise<never>
+  const begun = new Promise<void>((on) => { vi.spyOn(payload.db, step).mockImplementationOnce(async (args: unknown) => { on(); await new Promise((r) => setTimeout(r, 1500)); return write.call(payload.db, args as never) }) })
+  const one = first()
+  await begun
+  return Promise.all([one, second()]).finally(() => vi.mocked(payload.db[step]).mockRestore())
+}
+
 const CONTENT = ['pieces', 'collections', 'journal', 'pages', 'bridal-stories', 'case-studies', 'faqs', 'policies', 'boutiques'] as const
 beforeAll(async () => {
   payload = await getPayload({ config: await config })
@@ -216,6 +225,32 @@ describe('a page that stands open in two places', () => {
     expect([late.says.includes(':'), late.json.message]).toEqual([false, undefined])
     expect(late.says).toMatch(/ at \d{1,2}\.\d\d [ap]m, after it was opened here/)
   })
+  describe('two saves of one entry that overlap', () => {
+    const inList = async (id: number) => (await payload.find({ collection: 'pieces', where: { id: { equals: id } }, draft: true, depth: 0 })).docs.map((d) => `${d._status} ${d.shortDescription}`)
+    it('“Publish” pressed while the last letters are on their way: the entry stands in its list once, as it was published', async () => {
+      const ring = await piece({ name: 'Typed and published' }), form = { ...(await open(ring.id)), savedFrom: 'desk' }
+      const [typing, publishing] = await overlap('createVersion', () => ask('PATCH', `/pieces/${ring.id}${TYPING}`, 'editor', { ...form, shortDescription: 'Typed and mo', _status: 'draft' }), () => ask('PATCH', `/pieces/${ring.id}?depth=0`, 'editor', { ...form, shortDescription: 'Typed and more.', _status: 'published' }))
+      expect([typing.status, publishing.status]).toEqual([200, 200])
+      expect(await inList(ring.id)).toEqual(['published Typed and more.'])
+    })
+    it('two people save in the same moment: the second is told of the first', async () => {
+      const ring = await piece({ name: 'Two in one moment' }), form = await open(ring.id)
+      const [anna, editor] = await overlap('createVersion', ...(['anna', 'editor'] as const).map((who) => () => ask('PATCH', `/pieces/${ring.id}?draft=true&depth=0`, who, { ...form, savedFrom: who, shortDescription: `Written by ${who}.`, _status: 'draft' })) as [() => ReturnType<typeof ask>, () => ReturnType<typeof ask>])
+      expect([anna.status, editor.status, editor.says]).toEqual([200, 409, expect.stringMatching(/^Anna changed this/)])
+      expect(await inList(ring.id)).toEqual(['draft Written by anna.'])
+    })
+    it('a box changed in the list while somebody types there', async () => {
+      const ring = await piece({ name: 'Typed and ticked', _status: 'draft' }), form = { ...(await open(ring.id)), savedFrom: 'desk' }
+      const [typing, ticked] = await overlap('createVersion', () => ask('PATCH', `/pieces/${ring.id}${TYPING}`, 'anna', { ...form, shortDescription: 'Typed.', _status: 'draft' }), () => ask('PATCH', `/pieces${several([ring.id], '&draft=true')}`, 'editor', { reference: 'S 2033', _status: 'draft' }))
+      expect([typing.status, ticked.status, (await inList(ring.id)).length]).toEqual([200, 200, 1])
+    })
+    it('two people change one box each of the same entries, from lists in opposite orders: both boxes stand there', async () => {
+      const ids = [(await piece({ name: 'First of both', _status: 'draft' })).id, (await piece({ name: 'Second of both', _status: 'draft' })).id]
+      const both = await overlap('createVersion', () => ask('PATCH', `/pieces${several(ids, '&draft=true&sort=id')}`, 'anna', { metal: 'Gold', _status: 'draft' }), () => ask('PATCH', `/pieces${several(ids, '&draft=true&sort=-id')}`, 'editor', { reference: 'S 2034', _status: 'draft' }))
+      expect(both.map((r) => r.status)).toEqual([200, 200])
+      for (const id of ids) expect(await open(id)).toMatchObject({ metal: 'Gold', reference: 'S 2034' })
+    })
+  })
   it('somebody who goes on in another person’s draft leaves that one’s words in the list of versions, and a line in the log', async () => {
     const ring = (await ask('POST', '/pieces?draft=true&depth=0', 'anna', { name: 'Anna’s ring', _status: 'draft' })).json.doc as Entry
     const types = async (who: string, savedFrom: string, shortDescription: string) => expect((await ask('PATCH', `/pieces/${ring.id}${TYPING}`, who, { ...(await open(ring.id)), savedFrom, shortDescription, _status: 'draft' })).status).toBe(200)
@@ -273,6 +308,16 @@ describe('settings, photographs and the short lists, which are on the site as so
       expect((await ask(method, path, 'editor', { ...now, ...mine })).says, path).toBe('')
     }
     await ask('POST', '/globals/navigation', 'editor', { menu: [] })
+  })
+  it('two people save in the same moment: the second is told of the first', async () => {
+    const author = await payload.create({ collection: 'authors', data: { name: 'One of two', credentials: 'Writes' } as never })
+    await payload.updateGlobal({ slug: 'facts', data: {} })
+    for (const [step, path, method, hers] of [['updateGlobal', '/globals/facts', 'POST', { history: 'By Anna.' }], ['updateOne', `/authors/${author.id}`, 'PATCH', { credentials: 'By Anna' }]] as const) {
+      const form = await opened(path)
+      const [first, second] = await overlap(step, () => ask(method, path, 'anna', { ...form, ...hers }), () => ask(method, path, 'editor', form))
+      expect([path, first.status, second.status, second.says]).toEqual([path, 200, 409, expect.stringMatching(/^Anna changed this on/)])
+      expect((await ask('GET', `${path}?depth=0`, 'editor')).json, path).toMatchObject(hers)
+    }
   })
   it('one’s own saves overtake one another, but not from a second screen; and what the site notes down puts nobody off', async () => {
     await ask('POST', '/globals/facts', 'editor', {})
