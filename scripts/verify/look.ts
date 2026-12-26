@@ -152,7 +152,7 @@ export async function beneathHead(page: Page, url: string, fail: Say) {
   }
 }
 
-/** "Wide" goes from one margin of the page to the other, and "Full bleed" to both edges of the window. Words keep their place, and the page is never wider than the window. */
+/** "Wide" goes from one margin of the page to the other, and "Full bleed" to both edges of the window. On a reading page words keep their column at both. The page is never wider than the window. */
 export async function widthSettings(page: Page, url: string, fail: Say) {
   for (const width of [320, 390, 900, 1366, 1920]) {
     await visit(page, url, width)
