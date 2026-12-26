@@ -19,16 +19,16 @@ export async function templatesInWebKit(base: string, paths: string[], piece: st
   try {
     for (const width of WIDTHS) {
       const ctx = await browser.newContext({ viewport: { width, height: 800 }, hasTouch: width < 1024 })
-      const page = await ctx.newPage()
-      const errors: string[] = []
-      page.on('console', (m) => { if (m.type() === 'error' || /hydrat/i.test(m.text())) errors.push(m.text()) })
-      page.on('pageerror', (e) => errors.push(String(e)))
       for (const path of paths) {
-        errors.length = 0
+        // Each address in a page of its own. Safari's engine calls it an error when a page is left while it still fetches the next ones in advance, and says so when the next page is there already.
+        const page = await ctx.newPage(), errors: string[] = []
+        page.on('console', (m) => { if (m.type() === 'error' || /hydrat/i.test(m.text())) errors.push(m.text()) })
+        page.on('pageerror', (e) => errors.push(String(e)))
         await page.goto(base + path, { waitUntil: 'load' })
         await page.waitForTimeout(300)
         await look(page, path, width, say)
         if (errors.length) say(`${path} @${width}: ${errors.slice(0, 2).join(' | ')}`)
+        await page.close()
       }
       await ctx.close()
     }
