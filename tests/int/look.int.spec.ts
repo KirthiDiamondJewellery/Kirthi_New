@@ -500,7 +500,9 @@ it('answers in a moment with 5,000 requests and 300 stories, one question after 
   const section = `jsonb_build_object('blockType', 'richText', 'body', jsonb_build_object('root', jsonb_build_object('type', 'root', 'children', (SELECT jsonb_agg(jsonb_build_object('type', 'paragraph', 'children', jsonb_build_array(jsonb_build_object('type', 'text', 'mode', 'normal', 'text', repeat(md5((s.id * 100 + p)::text) || ' ', 12))))) FROM generate_series(1, 20) AS p))))`
   await sql(`INSERT INTO bridal_stories (title, slug, bride_name, layout, _status, created_at, updated_at) SELECT 'Filled ' || s.id, 'filled-' || s.id, md5(s.id::text), jsonb_build_array(${section}), 'published', now(), now() FROM generate_series(1, 300) AS s(id)`)
   await sql(`INSERT INTO _bridal_stories_v (parent_id, version_title, version_slug, version_bride_name, version_layout, version__status, latest, created_at, updated_at) SELECT b.id, b.title, b.slug, b.bride_name, b.layout, 'published', v = 10, now(), now() FROM bridal_stories b, generate_series(1, 10) AS v WHERE b.slug LIKE 'filled-%'`)
-  await story({ brideName: 'Ponnamma Lastname' })
+  // Where a photograph is shown is the longest way: everything that is published is read for it.
+  const shown = await picture({ peopleShown: 'Ponnamma Lastname' })
+  await story({ brideName: 'Ponnamma Lastname', hero: shown.id })
   // Far beyond the first versions: one question reads a thousand of them.
   const renamed = await story({ brideName: 'Quresha Beyondname' })
   await change('bridal-stories', renamed.id, { brideName: 'Q.' })
@@ -512,7 +514,7 @@ it('answers in a moment with 5,000 requests and 300 stories, one question after 
   const took = Date.now() - at
   console.info(`One look over 5,000 requests, 300 stories and 3,000 versions took ${took} ms, its longest question ${longest} ms.`)
   // Each version is counted once, whichever question has read it.
-  expect(found.map((e) => [e.list, e.notes])).toEqual([['enquiries', []], ['bridal-stories', []]])
+  expect(found.map((e) => [e.list, e.open.length, e.notes])).toEqual([['enquiries', 0, []], ['bridal-stories', 1, []], ['media', 1, []]])
   expect(all(await look('Quresha Beyondname')).map((e) => e.id)).toEqual([renamed.id])
   expect(most).toBe(1)
   // On a machine that has nothing else to do it is well below one second. This one is shared.
