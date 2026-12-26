@@ -141,7 +141,7 @@ export function BuyForm({ action, first, made, asksPan, boutiques, said, head, p
             {made ? tick('agreeMade', 'This piece is made for me. I can cancel it until you write to me that work has begun. After that I cannot cancel or return it because I change my mind. If it is faulty, not what we agreed, or later than the promised date, I can.') : null}
           </fieldset>
 
-          <p className="note"><span>{uses}</span>{notice.privacy ? <> <a href={notice.privacy}>Privacy</a></> : null}</p>
+          <p className="note"><span>{tie(uses)}</span>{notice.privacy ? <> <a href={notice.privacy}>Privacy</a></> : null}</p>
           {said.press ? <p>{tie(said.press)}</p> : null}
           <SendIt busy={busy}>Continue</SendIt>
           <p className="note">Nothing is charged yet. You see everything once more before you pay.</p>

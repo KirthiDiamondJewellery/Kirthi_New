@@ -27,7 +27,7 @@ const ASKED: Case[] = ['waiting', 'failed', 'no-link']
 const read = cache(async (token: string) => orderNow(await cms(), { token }))
 /**
  * The title stands in the history of the browser, so it says how far the order is, and neither a name nor a piece. An iPhone
- * turns whatever looks like a telephone number into one, also that of a bank account: here only our own links are any.
+ * offers to call whatever looks like a telephone number, also the number of a bank account. Here it leaves that to our own links.
  */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const [{ token }, site] = await Promise.all([params, seller()]), x = await read(token)
