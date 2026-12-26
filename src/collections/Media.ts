@@ -47,13 +47,13 @@ const approval: CollectionBeforeChangeHook = async ({ data, originalDoc: before,
   return { ...data, approved: stands, approvedBy: stands ? before?.approvedBy : null, approvedOn: stands ? before?.approvedOn : null }
 }
 
-/** What was made from an original leaves the site with it, and comes back with it. Nothing else about it changes, so it is not saved as if somebody had done so. */
+/** What was made from an original leaves the site with it, and comes back with it. Nothing else about it changes, so it is not saved as if somebody had done so, and it keeps the time of its last save (`null` leaves it): whoever is saving it just then is not put off. */
 const passOn: CollectionAfterChangeHook = async ({ data, doc, operation, previousDoc, req }) => {
   if (operation !== 'update') return doc
   const made = (await req.payload.find({ collection: 'media', where: { sourceOriginal: { equals: doc.id } }, limit: 0, pagination: false, depth: 0, req, overrideAccess: true })).docs
   // Whoever saves may want only a few boxes in the answer. The original is judged by all of them.
   const changed = made.map((m) => ({ m, now: standing(m, { ...previousDoc, ...data }) })).filter(({ m, now }) => m.readyToPublish !== now.readyToPublish || (m.originalExpires ?? null) !== now.originalExpires)
-  for (const { m, now } of changed) await req.payload.db.updateOne({ collection: 'media', id: m.id, data: now, req })
+  for (const { m, now } of changed) await req.payload.db.updateOne({ collection: 'media', id: m.id, data: { ...now, updatedAt: null }, req })
   await forgetCopies(req.payload, changed.filter(({ m, now }) => mayBeShown(m) && !mayBeShown({ ...m, ...now })).map(({ m }) => m))
   return doc
 }
