@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mayBeShown, provenanceProblems } from '@/lib/mediaRules'
+import { cannotBeShown, mayBeShown, provenanceProblems } from '@/lib/mediaRules'
 
 const original = { alt: 'A ring on a bench', provenance: 'original', source: 'Studio name', takenOn: '2026-01-10' }
 
@@ -40,6 +40,9 @@ describe('provenanceProblems', () => {
     expect(provenanceProblems(until, at('2026-03-01T18:31:00Z'))).toEqual(['The right to use it ended on 1 March 2026.'])
     expect([mayBeShown(until, at('2026-03-01T18:29:00Z')), mayBeShown(until, at('2026-03-01T18:31:00Z'))]).toEqual([true, false])
     expect(provenanceProblems({ ...original, withheld: true })).toEqual(['It was taken off the site on purpose.'])
+    // Whoever publishes the page may not be the one who took it off, and reads what to do about it.
+    expect(cannotBeShown({ ...original, filename: 'ring.webp', withheld: true })).toEqual(['“ring.webp” cannot be shown yet: It was taken off the site on purpose. Take it out here, or untick “Take it off the site” in the media library once it may be shown.'])
+    expect(cannotBeShown({ ...original, filename: 'ring.webp', alt: ' ' })).toEqual(['“ring.webp” cannot be shown yet: Alt text is missing.'])
     expect([mayBeShown({ ...original, readyToPublish: true, withheld: true }), mayBeShown({ ...original, readyToPublish: false }), mayBeShown(original)]).toEqual([false, false, false])
   })
 })

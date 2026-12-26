@@ -155,7 +155,7 @@ describe('the first pieces, loaded from a spreadsheet', () => {
     // Somebody who presses “Publish” is told the same, in the words of the admin.
     const there = (says: string) => ({
       [after.lacks[0].publish[0]]: '“KD-1001-2.webp” cannot be shown yet: Alt text is missing. Provenance is not set.',
-      [after.lacks[2].publish[0]]: 'Say of each diamond whether it is natural or laboratory-grown: Stones, row 1.', [after.lacks[2].publish[1]]: '“portrait.webp” cannot be shown yet: It was taken off the site on purpose.',
+      [after.lacks[2].publish[0]]: 'Say of each diamond whether it is natural or laboratory-grown: Stones, row 1.', [after.lacks[2].publish[1]]: '“portrait.webp” cannot be shown yet: It was taken off the site on purpose. Take it out here, or untick “Take it off the site” in the media library once it may be shown.',
     })[says] ?? says
     for (const { what, publish } of after.lacks) {
       const { status: no, json } = await ask('PATCH', `/pieces/${(await piece(what.split(',')[0])).id}`, { _status: 'published' })

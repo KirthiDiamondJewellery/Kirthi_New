@@ -58,8 +58,8 @@ const closed = (m: MediaLike, now: Date) => [...(m.withheld ? ['It was taken off
  * There are two kinds of provenance and no third: nothing made from nothing is ever publishable.
  */
 export const provenanceProblems = (m: MediaLike, now = new Date()) => [...detailProblems(m), ...closed(m, now)]
-/** The same in one sentence, with the name of its file. */
-export const cannotBeShown = (m: MediaLike, now = new Date()) => { const why = provenanceProblems(m, now); return why.length ? [`“${m.filename ?? m.id}” cannot be shown yet: ${why.join(' ')}`] : [] }
+/** The same in one sentence, with the name of its file. Whoever publishes the page may not be the one who took it off, and is told what to do about it. */
+export const cannotBeShown = (m: MediaLike, now = new Date()) => { const why = [...provenanceProblems(m, now), ...(m.withheld ? ['Take it out here, or untick “Take it off the site” in the media library once it may be shown.'] : [])]; return why.length ? [`“${m.filename ?? m.id}” cannot be shown yet: ${why.join(' ')}`] : [] }
 /** Why nothing that was made from this original may be shown. Whoever no longer wants to be seen in the one is seen in the other too. */
 export const originalProblems = (m: MediaLike, now = new Date()) => [...(m.provenance === 'ai-extended' ? ['It was itself made from another picture.'] : originProblems(m)), ...closed(m, now)]
 
