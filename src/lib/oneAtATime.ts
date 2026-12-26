@@ -1,5 +1,5 @@
 import { sql } from '@payloadcms/db-postgres'
-import type { PayloadRequest } from 'payload'
+import { APIError, type PayloadRequest } from 'payload'
 
 /**
  * Two people can save the same thing at the same moment. Each would start from what was there before, and what the first
@@ -9,5 +9,9 @@ import type { PayloadRequest } from 'payload'
 export async function oneAtATime(req: PayloadRequest, ...things: string[]) {
   const step = req.payload.db.sessions?.[String(await req.transactionID)]?.db as { execute: (q: unknown) => Promise<unknown> } | undefined
   // Several are always taken in the same order, so that no two people wait for each other.
-  if (things.length) await step?.execute(sql`SELECT pg_advisory_xact_lock(hashtext(thing)) FROM unnest(${sql.param(things.sort())}::text[]) AS thing`)
+  try { if (things.length) await step?.execute(sql`SELECT pg_advisory_xact_lock(hashtext(thing)) FROM unnest(${sql.param(things.sort())}::text[]) AS thing`) } catch (e) {
+    // The database ends it when two wait for each other after all, or when somebody has waited for longer than the save allows.
+    if (!['40P01', '55P03'].includes(String((e as { cause?: { code?: string } }).cause?.code))) throw e
+    throw new APIError('This is still being saved from somewhere else, so nothing was saved from this screen. Try once more in a moment.', 409, undefined, true)
+  }
 }

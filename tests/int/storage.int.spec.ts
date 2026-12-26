@@ -678,4 +678,27 @@ describe('two at the same moment', () => {
     expect((await meanwhile(exchange('newer.jpg'), () => call(both, { method: 'DELETE', headers: editor }))).status).toBe(200)
     expect(kept()).toEqual([])
   })
+  it('one saves a picture made from an original, and another changes the two in the list: neither waits for ever for the other', async () => {
+    const original = await add('original.jpg'), made = (await upload('media', 'made.jpg', 'image/jpeg', await photograph(), { ...ready, provenance: 'ai-extended', sourceOriginal: original.id, aiTool: 'A tool', aiNote: 'A new ground' }, editor)).body.doc!
+    // The first is in the middle of its save, just before it reads the entry, when the second begins.
+    const read = payload.db.findOne.bind(payload.db)
+    let goOn = () => {}
+    const begun = new Promise<void>((yes) => { vi.spyOn(payload.db, 'findOne').mockImplementationOnce(async (asked) => { yes(); await new Promise<void>((r) => { goOn = r }); return read(asked) as never }) })
+    const one = payload.update({ collection: 'media', id: made.id, data: { credit: 'Studio' } }).then(() => 'saved', (e: Error) => e.message)
+    await begun
+    const both = call(`/api/media?where[id][in][0]=${original.id}&where[id][in][1]=${made.id}`, { method: 'PATCH', headers: { 'content-type': 'application/json', ...editor }, body: '{"caption":"In the hall"}' })
+    await wait(1000); goOn()
+    expect([await one, (await both).status]).toEqual(['saved', 200])
+    for (const d of [original, made]) expect(await payload.findByID({ collection: 'media', id: d.id })).toMatchObject({ caption: 'In the hall', credit: d === made ? 'Studio' : null })
+    await remove('media', made, original)
+  })
+  it('whoever has waited for longer than the site allows is told so', async () => {
+    const one = await add('held.jpg'), [holds, waits] = [(await payload.db.beginTransaction())!, (await payload.db.beginTransaction())!]
+    await payload.update({ collection: 'media', id: one.id, data: { caption: 'In the hall' }, req: { transactionID: holds } as never })
+    await (payload.db.sessions![waits].db as unknown as { execute: (q: string) => Promise<unknown> }).execute("SET LOCAL lock_timeout = '200ms'")
+    await expect(payload.update({ collection: 'media', id: one.id, data: { caption: 'At the bench' }, req: { transactionID: waits } as never })).rejects.toMatchObject({ status: 409, message: 'This is still being saved from somewhere else, so nothing was saved from this screen. Try once more in a moment.' })
+    await payload.db.commitTransaction(holds)
+    expect((await payload.findByID({ collection: 'media', id: one.id })).caption).toBe('In the hall')
+    await remove('media', one)
+  })
 })
