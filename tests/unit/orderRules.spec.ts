@@ -123,6 +123,8 @@ describe('from payment to delivery', () => {
     expect([send({ paidAt: today, knownAt: today }), send({ paidAt: night.toISOString(), knownAt: night.toISOString() }, [], morning), send({ paidAt: later(2, night), knownAt: later(2, night) }, [], morning)]).toEqual(['too-early', true, 'too-early'])
     expect([send({}, [alarm('wish')]), send({}, [alarm('cancel-wish')]), send({}, [alarm('wish', { doneAt: today })]), send({}, [alarm('no-answer')]), send({ needsPan: true }), send({ needsPan: true, panProof: 'pan' }), send(collected), send(made), allows('send', { state: 'delivered' }), allows('ready', { state: 'delivered', ...collected }), allows('ready', { state: 'paid', ...collected, paidAt: today, knownAt: today })])
       .toEqual(['answer-first', 'answer-first', true, true, 'not-now', true, 'not-now', 'not-now', 'not-now', 'not-now', true])
+    // It has come back because the buyer no longer wants it, or not as it was repaired. Nobody sends it to him again before he was asked.
+    for (const back of [{}, { state: 'delivered', deliveredAt: days(-9), repairSince: days(-3) }] as Partial<Order>[]) expect([send(back, [alarm('return')]), send(back, [alarm('return', { doneAt: today })])]).toEqual(['answer-first', true])
   })
   it('a parcel that left before the buyer cancelled is stopped, whatever else is asked', () => {
     const gone = { ...paidThenEnded(), packingAt: later(-60) }
