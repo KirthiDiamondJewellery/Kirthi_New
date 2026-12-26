@@ -25,8 +25,9 @@ const stored = async () => (await payload.find({ collection: 'enquiries', sort: 
 
 beforeAll(async () => {
   payload = await getPayload({ config: await config })
-  for (const [name, slug, phone] of [['Kochi', 'kochi', '+91 98470 86990'], ['Calicut', 'calicut', '+91 98470 86002']])
-    await payload.create({ collection: 'boutiques', data: { name, slug, phone, streetAddress: 'Test', locality: name, hours: [{ days: ['Monday'], opens: '10:00', closes: '19:00' }], _status: 'published' } as never })
+  // The third is not open yet, so no visitor hears of it: every sentence below that gives the numbers gives two.
+  for (const [name, slug, phone, _status] of [['Kochi', 'kochi', '+91 98470 86990', 'published'], ['Calicut', 'calicut', '+91 98470 86002', 'published'], ['Aluva', 'aluva', '+91 98470 86004', 'draft']])
+    await payload.create({ collection: 'boutiques', data: { name, slug, phone, streetAddress: 'Test', locality: name, hours: [{ days: ['Monday'], opens: '10:00', closes: '19:00' }], _status } as never })
 }, 120_000)
 beforeEach(async () => { await payload.delete({ collection: 'enquiries', where: { id: { exists: true } } }) })
 afterAll(async () => { await payload.db.destroy?.() })
@@ -70,6 +71,10 @@ it('a request goes to the boutique that was chosen, however long its address on 
   const [doc] = await stored()
   await payload.delete({ collection: 'boutiques', id: far.id })
   expect(doc).toMatchObject({ boutiqueChoice: slug, boutique: far.id })
+})
+it('and to none that is not open yet', async () => {
+  await send({ ...person, boutique: 'aluva', t: minutes(1) })
+  expect((await stored())[0]).toMatchObject({ boutiqueChoice: 'aluva', boutique: null })
 })
 
 describe('whatever a stranger sends instead of the form', () => {
@@ -168,7 +173,8 @@ describe('nobody is thanked for a request that is not stored', () => {
     expect(refused.status).toBe(429)
     expect(refused.body.errors!.form).not.toMatch(/connection/)
     expect(refused.body.errors!.form).toMatch(/^Very many automated requests came in today, .*It was not stored\. Please call Calicut \+91 98470 86002 or Kochi \+91 98470 86990\.$/)
-    expect((await payload.find({ collection: 'enquiries', where: { sender: { not_equals: 'one line' } }, sort: 'createdAt' })).docs.map((d) => d.name)).toEqual(['No Stamp', 'Extension', 'No Stamp either'])
+    // Nor do machines stop the mails about people. After five hundred marked people the first one came among very many, after five hundred machines the last one did not.
+    expect((await payload.find({ collection: 'enquiries', where: { sender: { not_equals: 'one line' } }, sort: 'createdAt' })).docs.map((d) => [d.name, /Very many requests/.test(d.doubt!)])).toEqual([['No Stamp', true], ['Extension', false], ['No Stamp either', false]])
   })
   it('a sender cannot pretend to be somebody new each time', async () => {
     // Anybody can write this line into a request. It counts only when the house says that Cloudflare stands in front.
