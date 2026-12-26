@@ -195,6 +195,9 @@ async function onAPhone(base: string, admin: Admin, { fail, note }: Told, shots:
   if (!(await at('.kd-spares h2'))) fail('New spare codes appear on the page of an account, and a screen reader says nothing')
   const sheets = (await page.pdf({ format: 'Letter' })).toString('latin1').match(/\/Type\s*\/Page\b(?!s)/g)?.length
   if (sheets !== 1) fail(`Printed from the page of an account the spare codes take ${sheets} sheets`)
+  await page.emulateMedia({ media: 'print' })
+  const paper = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)
+  if (paper !== 'rgb(255, 255, 255)') fail(`The spare codes are printed on ${paper}: whoever uses the dark theme and prints backgrounds too gets black on black`)
   await ask('nobody')
   await browser.close()
   note('Through the screens of a phone: the picture and the text for the app, a slip, the ten spare codes, the code at the next sign-in, and the page of the account.')

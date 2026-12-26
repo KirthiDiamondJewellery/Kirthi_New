@@ -126,6 +126,7 @@ html[data-theme='dark'] .kd-code + p { color: #ffb4a6; }
 .kd-spares ol { list-style: none; margin: 0 0 18px; padding: 0; display: grid; grid-template-columns: repeat(2, max-content); gap: 8px 32px; font-size: 20px; font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
 /* On paper stand the codes and what they are for, and nothing of the page around them, no empty sheet either. */
 @media print {
+  html:has(.kd-spares) { background: #fff; }
   body:has(.kd-spares) * { visibility: hidden; }
   body:has(.kd-spares) :not(:has(.kd-spares), .kd-spares, .kd-spares *) { display: none !important; }
   .kd-spares, .kd-spares :is(h2, p, ol, li) { visibility: visible !important; color: #000; }
