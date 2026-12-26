@@ -88,6 +88,8 @@ An original that other items were made from cannot be deleted, and nothing in us
 
 ### Films
 
+The box for the poster frame comes when the film has been saved once.
+
 A film is shown whole, in the proportions of its **poster frame**. That is the still picture people see before the film plays: a real frame of it, chosen in the record of the film. The **alt text** of a film is its name for someone who cannot see it.
 
 **Captions** are what is said in the film, for someone who cannot hear it. In the record of the film, above the box **Captions**, choose the file that a film programme or a transcriber saves (.vtt or .srt). Once you have saved, the words stand on the film wherever it is shown. If a line of the file is wrong, the admin says which. A film in which somebody speaks needs captions.

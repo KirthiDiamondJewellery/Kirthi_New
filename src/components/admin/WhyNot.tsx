@@ -9,7 +9,10 @@ const ASKED = ['alt', 'provenance', 'source', 'takenOn', 'sourceOriginal', 'aiTo
 
 /** Beside the box "Ready to appear on the site": what is still in the way, as the form is filled in. */
 export function WhyNot() {
-  const m = JSON.parse(useFormFields(([f]) => JSON.stringify(Object.fromEntries(ASKED.map((k) => [k, f[k]?.value ?? null]))))) as MediaLike
+  // What a file is, is noted down when it is saved. Until then the file that was just chosen says it: a film needs its poster frame.
+  const { chosen, ...m } = JSON.parse(useFormFields(([f]) => JSON.stringify({ ...Object.fromEntries(ASKED.map((k) => [k, f[k]?.value ?? null])), chosen: (f.file?.value as File | undefined)?.type || null }))) as MediaLike & { chosen: string | null }
+  const known = m.mimeType
+  m.mimeType = chosen ?? known
   const from = m.provenance === 'ai-extended' && m.sourceOriginal ? String(m.sourceOriginal) : null
   const [original, setOriginal] = useState<MediaLike | null>(null)
   useEffect(() => { if (from) fetch(`/api/media/${from}?depth=0`).then((r) => (r.ok ? r.json() : null)).then(setOriginal).catch(() => {}) }, [from])
@@ -20,6 +23,7 @@ export function WhyNot() {
       <p>Not ready, because:</p>
       <ul>{own.map((p) => <li key={p}>{p}</li>)}
         {its.length ? <li>The original it was made from, <Link href={`/admin/collections/media/${from}`}>{original!.filename}</Link>, may not be shown. {its.join(' ')}</li> : null}</ul>
+      {m.mimeType?.startsWith('video/') && !known ? <p>Save the film first. The box for its poster frame comes with that.</p> : null}
     </div>
   )
 }
