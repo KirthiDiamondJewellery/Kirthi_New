@@ -1,3 +1,4 @@
+import { readFileSync } from 'fs'
 import { getPayload, type Payload } from 'payload'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -16,7 +17,7 @@ import config from '@/payload.config'
 let payload: Payload
 const users: Record<string, { id: number | string; role: string; name?: string | null; collection: 'users' }> = {}
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64')
-const film = Buffer.concat([Buffer.from([0, 0, 0, 32]), Buffer.from('ftypisom'), Buffer.from([0, 0, 2, 0]), Buffer.from('isomiso2avc1mp41'), Buffer.alloc(400)])
+const film = readFileSync(new URL('../film.mp4', import.meta.url))
 let n = 0
 const file = (name = `shown-${++n}.png`) => ({ data: png, mimetype: 'image/png', name, size: png.length })
 const movie = () => ({ data: film, mimetype: 'video/mp4', name: `shown-${++n}.mp4`, size: film.length })
