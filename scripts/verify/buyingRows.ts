@@ -132,5 +132,12 @@ await order('bought-from-hold', 'Paid.', bought, { ...paid, cameFrom: was })
 const kept = await piece('kept'), still = await order('held-again', 'This piece is held for you.', kept, { ...taken, state: 'held', holdUntil: day(2) })
 await order('ended-held', ENDED, kept, { ...expired, state: 'cancelled', holdsPiece: null, cameFrom: still }, [byBuyer])
 
+// ---- A parcel that nobody took in, or that he did not want any more ----
+const refused = { returnAskedAt: at(-30), returnWhy: 'mind', returnWish: 'money' } as Partial<Order>, HERE = 'Your piece is back with us.', home: Line[] = [['step', 'send'], ['step', 'came-back']]
+await one('unwanted', 'Your piece is on its way.', { ...sent, ...other, ...refused }, [['alarm', 'return']])
+await one('back-here', HERE, { ...paid, ...taken }, home)
+await one('back-made', HERE, { ...making, workToldAt: at(-50) }, home, MADE)
+await one('back-unwanted', HERE, { ...paid, ...taken, ...refused }, [...home, ['alarm', 'return']])
+
 console.log('ROWS ' + JSON.stringify({ pieces, orders }))
 process.exit(0)
