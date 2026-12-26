@@ -40,6 +40,13 @@ html[data-theme='dark'] .nav__link.active, html[data-theme='dark'] .nav__link:ho
   .collection-list__list-selection .list-selection__actions:last-child { flex: 1 0 100%; }
   .collection-list__list-selection .btn { margin: 0; min-height: 44px; }
 }
+/* The button that takes the photographs that were ticked was white on white and looked like a word, and at a desk it stood above the list, out of sight of whoever had gone down to them. Beside it stood one that ticks the whole library. */
+.pill--style-white.pill--has-action { min-height: 44px; padding: 0 22px; border-radius: 999px; background: var(--kirthi-deep); color: #eef2f3; &:hover { background: #2c3b45; } }
+html[data-theme='dark'] .pill--style-white.pill--has-action { background: #f1efe7; color: #18222a; &:hover { background: #dfe6e8; } }
+.search-bar__actions .pill--style-white.pill--has-action { position: fixed; z-index: 10; bottom: 24px; left: 50%; transform: translateX(-50%); }
+.search-bar:has(.pill--style-white) { z-index: 1; }
+.drawer .list-selection__actions:has(#select-all-across-pages) { display: none; }
+@media (max-width: 768px) { .drawer .collection-list__list-selection { display: flex; align-items: center; justify-content: space-between; } }
 
 /* A long message, such as why several entries were refused, keeps its lines and is pushed up within itself. It would run out at the top of the screen. Its cross can be hit with a finger. */
 .payload-toast-container .toast-content { max-height: 50vh; overflow-y: auto; overscroll-behavior: contain; }
