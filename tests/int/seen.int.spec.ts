@@ -77,6 +77,14 @@ it('a preview is closed to every search engine', async () => {
   vi.unstubAllEnvs(); vi.resetModules()
   expect([rules, sitemap]).toEqual([[{ userAgent: '*', disallow: '/' }], undefined])
 })
+it('one line tells every company that the texts are not for training, and only once the owner has said so', async () => {
+  const { default: robots } = await import('@/app/robots'), said = async () => [(await robots()).rules].flat().filter((r) => r.userAgent === '__usage_ai-training')
+  expect(await said()).toEqual([])
+  await payload.updateGlobal({ slug: 'site-settings', data: { aiTraining: false } as never })
+  const off = await said()
+  await payload.updateGlobal({ slug: 'site-settings', data: { aiTraining: true } as never })
+  expect([off, await said()]).toEqual([[{ userAgent: '__usage_ai-training', disallow: '/' }], []])
+})
 it('what a visitor reads', async () => {
   const { Blocks } = await import('@/components/Blocks')
   say('the list of bridal stories', words(await draw(await Blocks({ blocks: [{ id: 'a', blockType: 'bridalSelection', heading: 'Our brides' }] }))) || 'nothing')

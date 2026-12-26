@@ -19,6 +19,8 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
         const allowed = use === 'engine' ? true : use === 'training' ? s.aiTraining !== false : s.aiCrawlers !== false
         return allowed ? { userAgent: agent, ...open } : { userAgent: agent, disallow: '/' }
       }),
+      // One line for every company that reads it: Anthropic does, Microsoft from February 2027, Google has announced it. Without the line training is allowed.
+      ...(s.aiTraining === false ? [{ userAgent: '__usage_ai-training', disallow: '/' }] : []),
     ],
     sitemap: `${SITE_URL}/sitemap.xml`,
   }

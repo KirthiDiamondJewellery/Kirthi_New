@@ -631,11 +631,12 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       if (!off) fail('Turning the AI settings off did not close the site to AI agents')
       else {
         for (const engine of ['Googlebot', 'Bingbot', 'Applebot', 'DuckDuckBot']) if (/^Disallow: \/$/m.test(group(off, engine))) fail(`Turning the AI settings off closed the site to ${engine}`)
-        if (!/^Disallow: \/$/m.test(group(off, 'GPTBot'))) fail('Turning training off left GPTBot admitted')
+        for (const reader of ['GPTBot', '__usage_ai-training']) if (!/^Disallow: \/$/m.test(group(off, reader))) fail(`Turning training off left ${reader} admitted`)
         if (/^Disallow: \/$/m.test(group(off, '\\*'))) fail('Turning the AI settings off closed the site to everyone')
       }
       await set({ aiCrawlers: true, aiTraining: true })
-      if (!(await until(async () => !/^Disallow: \/$/m.test(group(await (await fetch(base + '/robots.txt')).text(), 'OAI-SearchBot')), 15000, 500))) fail('Turning the AI settings back on did not reopen the site')
+      const open = async () => { const now = await (await fetch(base + '/robots.txt')).text(); return ['OAI-SearchBot', '__usage_ai-training'].every((reader) => !/^Disallow: \/$/m.test(group(now, reader))) }
+      if (!(await until(open, 15000, 500))) fail('Turning the AI settings back on did not reopen the site')
       note('With both AI settings off: AI agents closed, Google, Bing, Apple and DuckDuckGo still open. Settings restored.')
     })
 
