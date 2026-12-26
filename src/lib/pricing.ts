@@ -41,14 +41,16 @@ export function priceOf(piece: Priced, rates: Rates | null | undefined, gstPerce
   return { gold, subtotal, gst, total, lines }
 }
 
-type Offered = Priced & { price?: number | null; availability?: string | null; sellingMode?: string | null; huid?: string | null; hallmarkExempt?: string | null; liesAt?: unknown; isRing?: boolean | null; sizes?: string | null; ringInside?: number | null; promiseDays?: number | null }
+type Offered = Priced & { stones?: unknown[] | null; price?: number | null; availability?: string | null; sellingMode?: string | null; huid?: string | null; hallmarkExempt?: string | null; liesAt?: unknown; isRing?: boolean | null; sizes?: string | null; ringInside?: number | null; promiseDays?: number | null }
 const NO_WEIGHT = 'The gold weight is missing. Without it the price would be too low, so no price is shown.', NO_PRICE = 'There is no price.'
+const NO_PURITY = 'The purity of the gold is missing.', GOLD_OR_NOT = 'A gold weight is entered, and the purity says that there is no gold in this piece. Correct one of the two.'
 /** What a piece still lacks before it can be bought online, as sentences for the house. That there is no rate today is not among them: nobody can put that right on the piece. */
 export function gapsOf(p: Offered, rates: Rates | null | undefined): string[] {
   const made = p.availability === 'made-to-order', gold = p.goldPurity !== NO_GOLD, weighed = (p.goldWeight ?? 0) > 0, value = p.price ? goldValue(p, rates) : null
   return [
     !made && gold && !p.huid && !p.hallmarkExempt && 'The HUID is missing.',
-    !p.price && (gold && !weighed ? NO_WEIGHT : !(gold ? isRated(p.goldPurity) : priceOf(p, null, 0)) && NO_PRICE),
+    weighed && !gold ? GOLD_OR_NOT : weighed && !p.goldPurity ? NO_PURITY : !p.price && (gold && !weighed ? NO_WEIGHT : !(gold ? isRated(p.goldPurity) : priceOf(p, null, 0)) && NO_PRICE),
+    !p.price && Boolean(p.stones?.length) && !p.diamondValue && !p.colouredStoneValue && 'The value of the stones is missing. Without it the price is too low.',
     value && value > p.price! && `The fixed price is lower than the value of its gold today (${inr(value)}).`,
     !made && !p.liesAt && 'It is not said which boutique has it.',
     !made && p.isRing && !(p.sizes?.trim() && p.ringInside) && 'The ring size or the inner diameter is missing.',
@@ -95,10 +97,10 @@ export function priceToday({ sold, waits = [], ...piece }: Offered & { sold?: bo
   const weighed = (piece.goldWeight ?? 0) > 0, noGold = piece.goldPurity === NO_GOLD, purity = purityInWords(piece.goldPurity)
   const limit = facts.idThreshold ?? 200000, byRate = !fixed && weighed && isRated(piece.goldPurity)
   // Why there is no price is said more exactly above.
-  const gaps = sold || piece.sellingMode === 'enquire' ? [] : gapsOf(piece, rates).filter((gap) => shown || (gap !== NO_WEIGHT && gap !== NO_PRICE))
+  const gaps = sold || piece.sellingMode === 'enquire' ? [] : gapsOf(piece, rates).filter((gap) => shown || ![NO_WEIGHT, NO_PRICE, NO_PURITY, GOLD_OR_NOT].includes(gap))
   const says = [
     ...(shown ? [] : [
-      weighed && noGold && 'A gold weight is entered, and the purity says that there is no gold in this piece. Correct one of the two.',
+      weighed && noGold && GOLD_OR_NOT,
       weighed && !noGold && !purity && 'Choose the purity of the gold to see the price.',
       weighed && purity && !byRate && `There is no rate of the day for ${purity}. Enter a fixed price.`,
       !weighed && (noGold ? 'Enter a value for stones or labour to see the price.' : 'Enter the gold weight to see the price. Without it the price would be too low, so none is shown.'),

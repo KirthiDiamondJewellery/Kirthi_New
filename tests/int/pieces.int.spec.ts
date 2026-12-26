@@ -89,6 +89,9 @@ describe('a fixed price', () => {
     expect(await change({ price: null })).toBe(200)
     expect(await change({ price: 354385 })).toBe(400)
   })
+  it('is in whole rupees, because the page shows whole rupees, and what it shows is what is charged', async () => {
+    for (const price of [0, 0.001, 246100.4, -5]) expect([price, await publish({ price, priceAgain: price })]).toEqual([price, { status: 400, doc: undefined, says: expect.stringContaining('Price > Fixed price instead (Rs, including GST)') }])
+  })
   it('is compared with the one on the site, not with a draft', async () => {
     const { doc } = await publish({ price: 100000, priceAgain: 100000 })
     await ask('PATCH', `/pieces/${doc!.id}?draft=true`, { price: 1000000, _status: 'draft' })

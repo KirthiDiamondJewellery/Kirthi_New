@@ -13,7 +13,7 @@ const words = (f: { value?: unknown } | undefined) => String(f?.value ?? '')
 export function PricePreview({ sold, waits }: { sold: boolean; waits: string[] }) {
   const piece = useFormFields(([f]) => ({
     goldWeight: num(f.goldWeight), goldPurity: words(f.goldPurity), diamondValue: num(f.diamondValue), colouredStoneValue: num(f.colouredStoneValue), labour: num(f.labour), hallmarkCharge: num(f.hallmarkCharge), price: num(f.price),
-    availability: words(f.availability), sellingMode: words(f.sellingMode), promiseDays: num(f.promiseDays), liesAt: Boolean(f.liesAt?.value), huid: words(f.huid), hallmarkExempt: words(f.hallmarkExempt), isRing: Boolean(f.isRing?.value), sizes: words(f.sizes), ringInside: num(f.ringInside),
+    stones: f.stones?.rows, availability: words(f.availability), sellingMode: words(f.sellingMode), promiseDays: num(f.promiseDays), liesAt: Boolean(f.liesAt?.value), huid: words(f.huid), hallmarkExempt: words(f.hallmarkExempt), isRing: Boolean(f.isRing?.value), sizes: words(f.sizes), ringInside: num(f.ringInside),
   }))
   const [rate, setRate] = useState<StoredRate | null>(null)
   const [facts, setFacts] = useState<Partial<Fact>>({})

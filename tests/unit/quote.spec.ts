@@ -71,6 +71,16 @@ describe('why a piece cannot be bought', () => {
     expect([gaps({ sizes: ' ' }), gaps({ ringInside: null })]).toEqual(Array(2).fill(['incomplete', 'The ring size or the inner diameter is missing.']))
     expect([gaps({ huid: null, hallmarkExempt: 'under-2-grams' }), gaps({ goldPurity: 'none', goldWeight: null, huid: null }), gaps({ isRing: false, sizes: null, ringInside: null }), gaps({ goldPurity: '14kt', price: 90000 })]).toEqual(Array(4).fill([null]))
   })
+  it('no price, typed or worked out, for gold of which nobody has said how fine it is, or whose weight is entered beside “No gold”', () => {
+    const gaps = (x: Partial<Piece>) => { const q = quote({ piece: aPiece(x) }); return [q.why, ...q.gaps] }
+    const both = 'A gold weight is entered, and the purity says that there is no gold in this piece. Correct one of the two.'
+    for (const price of [null, 90000]) expect([price, gaps({ goldPurity: 'none', price }), gaps({ goldPurity: null, price })]).toEqual([price, ['incomplete', both], ['incomplete', 'The purity of the gold is missing.']])
+  })
+  it('stones without a value: the gold and the labour alone are not the price of the piece', () => {
+    const gaps = (x: Partial<Piece>) => { const q = quote({ piece: aPiece({ stones: [{ type: 'Ruby' }], diamondValue: null, ...x }) }); return [q.why, ...q.gaps] }
+    expect(gaps({})).toEqual(['incomplete', 'The value of the stones is missing. Without it the price is too low.'])
+    expect([gaps({ colouredStoneValue: 500 }), gaps({ diamondValue: 500 }), gaps({ price: 90000 }), gaps({ stones: [] })]).toEqual(Array(4).fill([null]))
+  })
   it('a piece made to order needs its days, and neither a hallmark nor a place yet', () => {
     const made = (x: Partial<Piece> = {}) => { const q = quote({ piece: aPiece({ availability: 'made-to-order', huid: null, liesAt: null, sizes: null, ...x }) }); return [q.why, ...q.gaps] }
     expect([made({ promiseDays: 45 }), made()]).toEqual([[null], ['incomplete', 'The number of days is missing: from payment to delivery.']])
