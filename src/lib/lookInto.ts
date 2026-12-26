@@ -2,7 +2,7 @@ import type { Field, Payload } from 'payload'
 import { blocks } from '@/blocks'
 import type { Id } from './eachBox'
 import { LOOKED_IN } from './lookedIn'
-import type { Finder } from './lookFor'
+import { BETWEEN, type Finder } from './lookFor'
 
 /** What the database knows of an entry that was found. `now` and `then` say what of it was found, in the entry as it is stored and in versions of it, `version` is the newest of these, `times` their number, and `last` whether the last version is one of them. */
 export type Hit = { now: number; then: number; version?: Id; times: number; last: boolean }
@@ -45,9 +45,9 @@ const STEP = 1000
 export async function lookInto(payload: Payload, f: Finder): Promise<Map<string, Map<Id, Hit>>> {
   const all = Object.values(payload.db.rawTables) as Table[], table = (name: string) => all.find((t) => t.name === name)
   // In the raw text of a section a line break is written as two letters, and the second would stand before the next word.
-  const raw = f.any.replace(/\(\?<!\[[^\]]*\]\)/g, (edge) => `(?:${edge}|\\\\[bfnrt])`).replace(/\{0,3\}/g, '{0,6}')
-  const path = `strict $.** ? (@.type() == "string" && @ like_regex ${JSON.stringify(f.any)} flag "s" && !(@ like_regex ${JSON.stringify(TECHNICAL.source)}))`
-  const inJson = f.patterns.length + 2, given = [f.any, ...f.patterns, raw, path]
+  const raw = f.first.replaceAll(BETWEEN, `(?:\\\\[bfnrt]|${BETWEEN})`).replace(/\(\?<!\[[^\]]*\]\)/g, (edge) => `(?:${edge}|\\\\[bfnrt])`).replace(/\{0,3\}/g, '{0,6}')
+  const path = `strict $.** ? (@.type() == "string" && @ like_regex ${JSON.stringify(f.first)} flag "s" && !(@ like_regex ${JSON.stringify(TECHNICAL.source)}))`
+  const inJson = f.patterns.length + 2, given = [f.first, ...f.patterns, raw, path]
   // The way through each value of a section is long, so it is taken only where the raw text holds something.
   const json = (column: string) => `CASE WHEN ${column}::text ~ $${inJson} THEN (SELECT string_agg(v #>> '{}', '${GAP}') FROM jsonb_path_query(${column}, $${inJson + 1}::jsonpath) v) END`
   const ask = async (question: string) => (await payload.db.pool.query(question, question.includes('::jsonpath') ? given : given.slice(0, -2))).rows

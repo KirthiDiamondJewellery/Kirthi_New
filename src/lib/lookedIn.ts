@@ -1,7 +1,15 @@
+import type { Row } from './eachBox'
+
 /** How the look for a person speaks of a list, and what of it visitors never see. Only `as` is needed. */
 export type Looked = {
-  /** What an entry is called in the answer to the person. {title} and {day}, on which it was made, are filled in. */
+  /** What an entry is called in the answer to the person. {title} and {day}, on which it was made, are filled in. Without one of these, one line speaks for all entries of the list. */
   as: string
+  /**
+   * What it is called when it is their own, and the boxes that show whose it is. Whoever stands only in the others is
+   * mentioned in what may well be the entry of somebody else.
+   */
+  yours?: string
+  own?: (entry: Row) => string[]
   /** Boxes that the answer names when something is in them, as “with your name and your phone number”. */
   holds?: Record<string, string>
   /** The same for what belongs to an entry and stands on no page, as “With it we keep the signed consent paper”. */
@@ -31,14 +39,15 @@ const FILE = ['url', 'thumbnailURL', 'mimeType', 'prefix', '_objectKey']
  * page in this order. A new list needs one line, and a test fails until it has one.
  */
 export const LOOKED_IN: Record<string, Looked> = {
-  enquiries: { as: 'your request of {day}', person: ['rightName', 'name'], kept: true, skip: ['doubt', 'sender'],
-    holds: { name: 'your name', phone: 'your phone number', email: 'your e-mail address', boutique: 'the boutique you asked for', boutiqueChoice: 'the boutique you asked for', message: 'your message', piece: 'what it is about', context: 'what it is about', page: 'the page you sent it from', sender: 'a code made from your internet address', doubt: 'a remark about how it was sent', notes: 'our notes about it' } },
+  // Where the right number stands beside it, the one that was sent is somebody else's.
+  enquiries: { as: 'a request of {day}', yours: 'your request of {day}', own: ({ rightPhone }) => ['name', 'rightName', 'email', ...(rightPhone ? ['rightPhone'] : ['phone', 'phoneTyped'])], person: ['rightName', 'name'], kept: true, skip: ['doubt', 'sender'],
+    holds: { name: 'your name', phone: 'your phone number', email: 'your e-mail address', boutique: 'the boutique it is for', boutiqueChoice: 'the boutique it is for', message: 'your message', piece: 'what it is about', context: 'what it is about', page: 'the page you sent it from', sender: 'a code made from your internet address', doubt: 'a remark about how it was sent', notes: 'our notes about it' } },
   'bridal-stories': { as: 'the bridal story “{title}”', theirs: true, holds: { hero: 'its pictures', gallery: 'its pictures', films: 'its pictures' }, beside: CONSENT, kept: ['consent'] },
   'case-studies': { as: 'the story of a commission, “{title}”', theirs: true, holds: { sketches: 'its pictures', cad: 'its pictures', finished: 'its pictures' }, beside: CONSENT, kept: ['consent'] },
   testimonials: { as: 'what “{title}” has said about our house' },
-  people: { as: 'your entry among the people of our house', person: ['name'], holds: { name: 'your name', role: 'your role', ...YOU } },
-  authors: { as: 'your entry among the authors of our articles', person: ['name'], holds: { name: 'your name', ...YOU } },
-  users: { as: 'your account for our website and what signing in needs', person: ['name'], holds: { name: 'your name', email: 'your e-mail address', role: 'your role' }, kept: true, skip: ['salt', 'hash', 'resetPasswordToken', 'sessions'] },
+  people: { as: 'an entry among the people of our house', yours: 'your entry among the people of our house', own: () => ['name'], person: ['name'], holds: { name: 'your name', role: 'your role', ...YOU } },
+  authors: { as: 'an entry among the authors of our articles', yours: 'your entry among the authors of our articles', own: () => ['name'], person: ['name'], holds: { name: 'your name', ...YOU } },
+  users: { as: 'an account for our website', yours: 'your account for our website and what signing in needs', own: () => ['name', 'email'], person: ['name'], holds: { name: 'your name', email: 'your e-mail address', role: 'your role' }, kept: true, skip: ['salt', 'hash', 'resetPasswordToken', 'sessions'] },
   media: { as: 'the photograph or film “{title}”', theirs: true, beside: { peopleShown: 'a note of who can be seen in it', location: 'a note of where it was taken', consentPaper: 'the signed consent paper' }, kept: ['peopleShown', 'source', 'aiTool', 'aiNote', 'approvedBy', 'location', 'album', 'tags', 'usageRights'], skip: [...FILE, 'sizes'] },
   documents: { as: 'the paper “{title}”', kept: true, skip: FILE, note: 'No page leads to it. As long as the store for papers is an open one, whoever has the exact address of the file can open it.' },
   boutiques: { as: 'the page of our boutique “{title}”', kept: ['enquiryEmail'] },

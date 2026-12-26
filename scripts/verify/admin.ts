@@ -100,7 +100,7 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
       await page.getByLabel('Name, telephone number or e-mail address').fill('090000-00000')
       await page.getByRole('button', { name: 'Look', exact: true }).click()
       const letter = await page.locator('.kd-letter').innerText({ timeout: 20000 }).catch(() => ''), wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
-      if (!/^Dear Verification Visitor,/.test(letter) || !/\n• Your request of \d+ \w+ \d{4}, with your name, your phone number/.test(letter)) fail('A look for a person by their number does not write the answer to them: ' + (letter || 'nothing was found').slice(0, 300))
+      if (!/^Dear Verification Visitor,/.test(letter) || !/\n• Your request of \d+ \w+ \d{4} at \d+:\d\d [ap]m, with your name, your phone number/.test(letter)) fail('A look for a person by their number does not write the answer to them: ' + (letter || 'nothing was found').slice(0, 300))
       if (!page.url().endsWith('/admin/collections/enquiries/look')) fail(`After a look for a person the address is ${page.url()}`)
       if (wide > 0) fail(`What a look for a person has found is ${wide} pixels wider than a phone`)
       if (shotsDir) await page.screenshot({ path: `${shotsDir}/admin-look-phone.png`, fullPage: true })

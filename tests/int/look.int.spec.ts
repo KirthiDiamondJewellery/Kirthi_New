@@ -7,6 +7,7 @@ import { Look as LookPage } from '@/components/admin/Look'
 import { type Look, lookFor } from '@/lib/look'
 import { LOOKED_IN, NOBODY_IN } from '@/lib/lookedIn'
 import { finder, type Sought, understood } from '@/lib/lookFor'
+import { dayInWords, indiaDate, momentInWords } from '@/lib/india'
 import { placeOf } from '@/lib/placeOf'
 import config from '@/payload.config'
 
@@ -152,9 +153,9 @@ describe('every list', () => {
       : 'name' in f && f.name ? [at + f.name, ...('fields' in f ? ways(f.fields, `${at}${f.name}.`) : [])] : 'fields' in f ? ways(f.fields, at) : [])
     let named = 0
     for (const { slug, fields } of [...lists(), ...settings()]) {
-      const { holds = {}, beside = {}, person = [], kept = [], skip = [] } = LOOKED_IN[slug], there = ways(fields)
+      const { holds = {}, beside = {}, person = [], own = () => [], kept = [], skip = [] } = LOOKED_IN[slug], there = ways(fields)
       // Where the files of a list lie is known only once there is a store for them.
-      const boxes = [...Object.keys(holds), ...Object.keys(beside), ...person, ...(kept === true ? [] : kept), ...skip.filter((b) => !['prefix', '_objectKey'].includes(b))]
+      const boxes = [...Object.keys(holds), ...Object.keys(beside), ...person, ...own({}), ...own({ rightPhone: '1' }), ...(kept === true ? [] : kept), ...skip.filter((b) => !['prefix', '_objectKey'].includes(b))]
       expect(boxes.filter((b) => !there.includes(b)), slug).toEqual([]); named += boxes.length
     }
     expect(named).toBeGreaterThan(50)
@@ -433,17 +434,62 @@ describe('what is found', () => {
     const noted = await make('enquiries', { name: 'Vasantha First', phone: '+919000000002', notes: 'Her brother has 098470-00001.' })
     const other = await make('enquiries', { name: 'Vasantha First', phone: '+919000000003' })
     const byNumber = all(await look('98470 00001'))
-    expect(byNumber.map((e) => [e.id, e.sure]).sort()).toEqual([[request.id, true], [noted.id, true]].sort())
+    expect(byNumber.map((e) => [e.id, e.sure]).sort()).toEqual([[request.id, true], [noted.id, false]].sort())
     expect(all(await look('ZUBEIDA@test.invalid')).filter((e) => e.list === 'enquiries').map((e) => e.id)).toEqual([request.id])
     // A name alone does not say that it is the same person.
     expect(all(await look('Vasantha First')).map((e) => [e.id, e.sure])).toEqual([[other.id, false], [noted.id, false], [request.id, false]])
-    expect(all(await look('Vasantha First, 98470 00001')).map((e) => [e.id, e.sure])).toEqual([[noted.id, true], [request.id, true], [other.id, false]])
+    expect(all(await look('Vasantha First, 98470 00001')).map((e) => [e.id, e.sure])).toEqual([[noted.id, false], [request.id, true], [other.id, false]])
     const e = byNumber.find((x) => x.id === request.id)!
     expect(e).toMatchObject({ list: 'enquiries', name: 'Vasantha First', href: `/admin/collections/enquiries/${request.id}`, open: [], places: [{ name: 'Phone', text: PHONE }] })
-    expect(e.says).toMatch(/^Your request of \d+ \w+ \d{4}, with your name, your phone number, your e-mail address and your message\.$/)
+    // Two people can have the same name, and two requests of one day the same boxes. The moment and the number tell them apart.
+    expect(e.about).toBe(`Sent on ${momentInWords(String(request.createdAt))} with the number +91 98470 00001.`)
+    expect(e.says).toBe(`Your request of ${momentInWords(String(request.createdAt))}, with your name, your phone number, your e-mail address and your message.`)
     // What the site has added by itself is told as well.
     await make('enquiries', { name: 'Urmila Oddname', phone: PHONE, doubt: 'It was sent within two seconds.', sender: 'a-code' })
     expect((await only('enquiries', 'Urmila Oddname')).says).toMatch(/, with your name, your phone number, a code made from your internet address and a remark about how it was sent\.$/)
+  })
+  it('somebody who only stands in the request of somebody else is not taken for them', async () => {
+    const sister = await make('enquiries', { name: 'Vasantha Sister', phone: '+919000000005', rightPhone: '+919000000006', message: 'My brother Bhaskaran will call.', notes: 'He has 98222 22222 and bhaskaran@test.invalid.' }), when = momentInWords(String(sister.createdAt))
+    const mentioned = { id: sister.id, sure: false, mentions: true, says: `A request of ${when} that mentions you, under “Notes for staff”.`, careful: 'What you typed stands only under “Notes for staff”, so this may be about somebody else. Do not delete it for this person alone.' }
+    for (const typed of ['98222 22222', 'bhaskaran@test.invalid', 'Bhaskaran, 98222 22222']) { const e = await only('enquiries', typed); expect(e, typed).toMatchObject({ ...mentioned, ...(typed.startsWith('B') ? { says: `A request of ${when} that mentions you, under “Notes for staff” and “Message”.`, careful: expect.stringContaining('only under “Notes for staff” and “Message”') } : {}) }); expect(e.name, typed).toBeUndefined() }
+    // The number that was sent was wrong, so it is somebody else's. The right one is hers.
+    expect(await only('enquiries', '90000 00005')).toMatchObject({ sure: false, mentions: true, about: `Sent on ${when} with the number +91 90000 00005. The right number is +91 90000 00006.`, says: `A request of ${when} that mentions you, under “Phone”.` })
+    expect(await only('enquiries', '90000 00006')).toMatchObject({ sure: true, mentions: false, careful: null, name: 'Vasantha Sister', says: expect.stringMatching(/^Your request of /) })
+    await make('authors', { name: 'Janaki Writer', credentials: 'Gemmologist', biography: 'She learnt from Gopalan Teacher.' })
+    expect(await only('authors', 'Gopalan Teacher')).toMatchObject({ mentions: true, sure: false, says: 'An entry among the authors of our articles that mentions you, under “Biography”. Only our staff can see it.' })
+    const elder = await make('people', { name: 'Janaki Elder', role: 'Setter', biography: 'She learnt from Gopalan Teacher.' }), { slug } = await page({ layout: [{ blockType: 'people', mode: 'manual', people: [elder.id] }] })
+    vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://house.test')
+    const mention = await only('people', 'Gopalan Teacher')
+    expect(mention).toMatchObject({ mentions: true, sure: false, seen: true, says: expect.stringMatching(/^An entry among the people of our house that mentions you, under “Biography”\. Everybody can see it at /) }); expect(mention.says).toContain(`https://house.test/${slug}`)
+    expect(await only('people', 'Janaki Elder')).toMatchObject({ mentions: false, name: 'Janaki Elder', says: expect.stringMatching(/^Your entry among the people of our house, with your name, your role and a text about you\. Everybody can see it at /) })
+  })
+  it('a family shares a number: with another name than the one that was typed nothing is ticked, and the answer greets nobody', async () => {
+    await make('enquiries', { name: 'Suresh Familyname', phone: '+919000000007' })
+    const e = await only('enquiries', 'Anitha Familyname, 90000 00007')
+    expect(e).toMatchObject({ sure: false, mentions: false, careful: 'The name is not the one you typed. A family can share a number or an address, so make sure before you tick this.' }); expect(e.name).toBeUndefined()
+    for (const typed of ['90000 00007', 'Suresh, 90000 00007']) expect(await only('enquiries', typed), typed).toMatchObject({ sure: true, name: 'Suresh Familyname', careful: null })
+  })
+  it('a part of a number may be anybody’s, and a number from another country with the same end is another one', async () => {
+    const [kuwait, qatar, kochi, calicut] = [await make('enquiries', { name: 'In Kuwait', phone: '+96555123499' }), await make('enquiries', { name: 'In Qatar', phone: '+97455123499' }), await make('enquiries', { name: 'In Kochi', phone: '+914842345699' }), await make('enquiries', { name: 'In Calicut', phone: '+914952345699' })]
+    const ids = async (typed: string) => all(await look(typed)).map((e) => [e.id, e.sure])
+    expect(await ids('+974 5512 3499')).toEqual([[qatar.id, true], [kuwait.id, false]])
+    expect(await ids('0484 234 5699')).toEqual([[kochi.id, true], [calicut.id, false]])
+    expect(await ids('2345699')).toEqual([[calicut.id, false], [kochi.id, false]])
+    expect(await ids('484234')).toEqual([[kochi.id, false]])
+  })
+  it('what the answer says of the boutique is true, whoever has chosen it', async () => {
+    const shop = await make('boutiques', { name: 'A boutique for a test', locality: 'Kochi', streetAddress: 'Somewhere 1', _status: 'draft' }, { draft: true })
+    await make('enquiries', { name: 'Remani Boutiquename', phone: '+919000000008', boutique: shop.id, boutiqueChoice: 'kochi' })
+    expect((await only('enquiries', 'Remani Boutiquename')).says).toMatch(/, with your name, your phone number and the boutique it is for\.$/)
+  })
+  it('a request whose day is today goes in the night that follows, and none is promised for a day that has passed', async () => {
+    const day = (days: number) => `${indiaDate(new Date(Date.now() + days * 86_400_000))}T12:00:00.000Z`
+    const marked = async (name: string, days: number) => { const { id } = await make('enquiries', { name, phone: '+919000000009', doNotUse: true }); await payload.db.updateOne({ collection: 'enquiries', id, data: { goesOn: day(days) } as never }) }
+    await marked('Padma Todayname', 0); await marked('Lekha Pastname', -40)
+    expect(await only('enquiries', 'Padma Todayname')).toMatchObject({ goes: true, notes: [`It is not used any more, and is deleted for good on ${dayInWords(day(1))}.`], says: expect.stringMatching(new RegExp(` We delete it on ${dayInWords(day(1))}\\.$`)) })
+    const past = await only('enquiries', 'Lekha Pastname')
+    expect(past).toMatchObject({ goes: false, notes: [`It is not used any more. It should have been deleted on ${dayInWords(day(-40))}, and that did not work. The site tries again every night.`] })
+    expect(past.says).not.toMatch(/delete/)
   })
   it('a request that is not used any more, with the day on which it goes, and one with the right name', async () => {
     await make('enquiries', { name: 'Wrong Name', rightName: 'Yamuna Rightname', phone: PHONE, notes: 'Called.', doNotUse: true, goesOn: '2027-01-05T12:00:00.000Z' })
@@ -469,7 +515,7 @@ describe('what is found', () => {
   it('no more than fifty of one list are opened, and how many there are is said', async () => {
     await sql(`INSERT INTO enquiries (name, phone, status, created_at, updated_at) SELECT 'Manyperson Test', '+919000000004', 'new', now() - n * interval '1 minute', now() FROM generate_series(1, 60) AS n`)
     const { lists } = await look('Manyperson')
-    expect(lists).toMatchObject([{ list: 'enquiries', name: 'Enquiries', href: '/admin/collections/enquiries', count: 60, closed: 0 }]); expect(lists[0].entries).toHaveLength(50)
+    expect(lists).toMatchObject([{ list: 'enquiries', name: 'Enquiries', href: '/admin/collections/enquiries', count: 60, closed: 0, rest: 10 }]); expect(lists[0].entries).toHaveLength(50)
     await sql(`DELETE FROM enquiries WHERE name = 'Manyperson Test'`)
   })
   it('all but what somebody deletes while the site looks', async () => {
@@ -484,7 +530,9 @@ describe('what is found', () => {
     try {
       for (const [who, closed, shown] of [['owner', 0, 50], ['editor', 70000, 0]] as const) {
         const { lists } = await look('keerthana@test.invalid', who)
-        expect(lists.map((l) => [l.list, l.count, l.closed, l.entries.length])).toEqual([['audit-log', 70000, closed, shown]])
+        // One line of the answer speaks for all of them, so it has no gap for those that are not shown.
+        expect(lists.map((l) => [l.list, l.count, l.closed, l.entries.length, l.rest])).toEqual([['audit-log', 70000, closed, shown, 0]])
+        expect(new Set(lists[0].entries.map((e) => `${e.once} ${e.says}`)).size).toBe(shown ? 1 : 0)
       }
     } finally { await sql(`DELETE FROM audit_log WHERE user_email = 'keerthana@test.invalid'`) }
   })
@@ -515,12 +563,19 @@ describe('what is found', () => {
     for (const word of words) expect(all(await look(word)).filter((e) => /^Every /.test(e.title)), word).toEqual([])
     // In the raw text of a section a line break is two letters more: before a name, and between the halves of a number.
     await page({ title: 'Loud', layout: [{ blockType: 'richText', body: text('Norma was here.\nAli too, at 90000 \n 77777.') }] })
+    await page({ title: 'Broken', layout: [{ blockType: 'richText', body: text('With Unni\nKrishnan.') }] })
+    expect(all(await look('Unnikrishnan')).map((e) => e.title)).toEqual(['Broken'])
     for (const typed of ['Norma', 'Ali', '90000 77777']) expect(all(await look(typed)).filter((e) => e.list === 'pages').map((e) => [e.title, e.places.map((p) => p.text)]), typed).toEqual([['Loud', ['Norma was here. Ali too, at 90000 77777.']]])
   }, 240_000)
   it('the database reads a pattern as this program does', async () => {
-    const typed = ['Anita Test', 'Anu', 'José', 'അനു', '98470 86990', '1112251', 'anita.t+x%y@example.com', 'House 12345', "o'neil@example.com", 'anita-m_test@ex-ample.com', 'Strauß', 'İpek', '(0484) 111-2251']
-    const boxes = ['ANITA test', 'anu-raj', 'January', 'Ánu', 'Jose\u0301', 'JOSÉ', 'അനു', 'അനുപമ', '+91 (0)98470-86990', '൯൮൪൭൦ ൮൬൯൯൦', '98470869901', '0484 111 2251', 'Anita.T+x%y@EXAMPLE.com.', 'anita.t+x%y@example.com.au', 'xanita.t+x%y@example.com', '9123456', '12345', 'a\nAnu\tb', "O'Neil@example.com", '“Anu”', 'ANITA-M_TEST@ex-ample.com', 'anita-m_test@ex-ample.com.', 'x-anita-m_test@ex-ample.com', 'anita-m_test@ex-ample.com-pany', 'STRAUSS', 'Strauß', 'strauss', 'ipek', 'İPEK', 'i\u0307pek', 'ſtrauß']
-    for (const t of typed) for (const p of finder(understood(t) as Sought).patterns) for (const b of boxes) expect((await sql('SELECT $1::text ~ $2::text AS yes', [b, p]))[0].yes, `${t} in ${b}`).toBe(new RegExp(p).test(b))
+    const typed = ['Anita Test', 'Anu', 'José', 'അനു', '98470 86990', '1112251', 'anita.t+x%y@example.com', 'House 12345', "o'neil@example.com", 'anita-m_test@ex-ample.com', 'Strauß', 'İpek', '(0484) 111-2251', 'Unnikrishnan', "D'Souza", 'Dsouza', '984708', '+974 5512 3456', 'Søren', 'കുമാർ', 'കുമാര്\u200d', 'സീത', 'ഗൗരി', 'തോമസ്', 'ആന്റണി', 'ഉണ്ണികൃഷ്ണൻ', 'x'.repeat(30), 'abcdefghijklmnopqrstuvwxyz']
+    const boxes = ['ANITA test', 'anu-raj', 'January', 'Ánu', 'Jose\u0301', 'JOSÉ', 'അനു', 'അനുപമ', '+91 (0)98470-86990', '൯൮൪൭൦ ൮൬൯൯൦', '98470869901', '0484 111 2251', 'Anita.T+x%y@EXAMPLE.com.', 'anita.t+x%y@example.com.au', 'xanita.t+x%y@example.com', 'anita.t@example.com', 'ANITA.T+a.b-c@example.com', 'x+anita.t@example.com', '9123456', '12345', 'a\nAnu\tb', "O'Neil@example.com", '“Anu”', 'ANITA-M_TEST@ex-ample.com', 'anita-m_test@ex-ample.com.', 'x-anita-m_test@ex-ample.com', 'anita-m_test@ex-ample.com-pany', 'STRAUSS', 'Strauß', 'strauss', 'ipek', 'İPEK', 'i\u0307pek', 'ſtrauß', 'Unni Krishnan', 'unni\nkrishnan', 'unni - . krishnan', 'Kumar and', 'D’Souza', "d'souza", '98470\u201386990', '98470\u201186990', '+97455123456', '5512 3456', 'Soren', 'SØREN', 'കുമാര്\u200d', 'കുമാർ', 'കുമാറിന്റെ', 'സീതയുടെ', 'പ്രസീത', 'ഗൌരി', 'ഗൗരി'.normalize('NFD'), 'തോമസ്'.normalize('NFD'), 'ആൻറണി', 'ആൻ്റണി', 'ഉണ്ണി കൃഷ്ണന്റെ', 'x '.repeat(30), 'a-b-c-d-e-f-g-h-i-j-k-l-m-n-o-p-q-r-s-t-u-v-w-x-y-z']
+    for (const t of typed) {
+      const { patterns, first } = finder(understood(t) as Sought), within = (p: string, b: string) => new RegExp(p).test(b)
+      for (const p of [...patterns, first]) for (const box of boxes) expect((await sql('SELECT $1::text ~ $2::text AS yes', [box, p]))[0].yes, `${t} in ${box}`).toBe(within(p, box))
+      // What the quick look passes over is never asked for again.
+      for (const box of boxes) if (patterns.some((p) => within(p, box))) expect(within(first, box), `the beginning of ${t} in ${box}`).toBe(true)
+    }
   })
 })
 

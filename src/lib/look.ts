@@ -2,9 +2,10 @@ import { type CollectionSlug, Forbidden, type GlobalSlug, type PayloadHandler, t
 import { isEditorOrOwner } from '@/access'
 import { write } from '@/hooks/audit'
 import { pathOf } from './addresses'
+import { readable } from './contact'
 import { eachBox, type Id, type Row } from './eachBox'
 import { headingOf } from './heading'
-import { dayInWords, momentInWords } from './india'
+import { dayInWords, momentInWords, nightOf } from './india'
 import type { Told } from './lookAnswer'
 import { LOOKED_IN } from './lookedIn'
 import { type Finder, finder, type Sought, understood } from './lookFor'
@@ -19,12 +20,14 @@ import { andList, oneLine } from './text'
 /** A box that holds some of what was typed: what it is called, the words, and whether visitors see them now. */
 export type Place = { name: string; text: string; seen: boolean }
 /**
- * What was found, as the page shows it: `sure` when it was found by a number or an address, `open` the addresses where
- * everybody can see the entry now, `seen` whether the person stands in what they see there, and `says` its line in the
- * answer to the person.
+ * What was found, as the page shows it: `about` tells it apart from others of the same name, `sure` is that it was found
+ * by the number or the address of whoever it is about, and `mentions` that they only stand in what may be the entry of
+ * somebody else. `careful` says what to look at before it is ticked, `open` are the addresses where everybody can see the
+ * entry now, `seen` whether the person stands in what they see there, and `says` its line in the answer to the person.
  */
-export type Entry = Told & { id: Id; title: string; href: string; sure: boolean; places: Place[]; more: number; seen: boolean; open: string[]; notes: string[] }
-export type Found = { list: string; name: string; href: string; count: number; closed: number; entries: Entry[] }
+export type Entry = Told & { id: Id; title: string; href: string; about: string | null; sure: boolean; mentions: boolean; careful: string | null; places: Place[]; more: number; seen: boolean; open: string[]; notes: string[] }
+/** `count` entries of a list, of which `closed` are for the owner alone, and `rest` are neither shown nor spoken for in the answer. */
+export type Found = { list: string; name: string; href: string; count: number; closed: number; rest: number; entries: Entry[] }
 export type Look = { lists: Found[]; contact: string | null }
 
 type Config = SanitizedCollectionConfig | SanitizedGlobalConfig
@@ -46,9 +49,9 @@ function passage(text: string, f: Finder, length = 160): string {
   return `${from ? '…' : ''}${all.slice(from, to)}${to < all.length ? '…' : ''}`
 }
 
-/** The boxes of an entry in which some of it stands, the most telling first, and what of it they hold together. `ours` are those that visitors never see and that the answer has no words of its own for. */
-function placesIn(list: string, { fields, admin }: Config, { doc, live = false }: State, f: Finder): { places: Place[]; bits: number; ours: string[] } {
-  const { skip = [], holds, beside } = LOOKED_IN[list], held: { place: Place; bits: number; ours: boolean }[] = []
+/** The boxes of an entry in which some of it stands, the most telling first, and what of it they hold together. `mine` is what those hold that show whose entry it is, and `ours` are those that visitors never see and that the answer has no words of its own for. */
+function placesIn(list: string, { fields, admin }: Config, { doc, live = false }: State, f: Finder): { places: Place[]; bits: number; mine: number; ours: string[] } {
+  const { skip = [], own, holds, beside } = LOOKED_IN[list], whose = own?.(doc), held: { place: Place; bits: number; mine: boolean; ours: boolean }[] = []
   eachBox(fields, doc, (box, holder, section, path, notes) => {
     const value = holder[box.name]
     if (!WORDS.includes(box.type) || NOBODYS.includes(box.name) || skip.includes(path.split('.')[0])) return
@@ -57,9 +60,10 @@ function placesIn(list: string, { fields, admin }: Config, { doc, live = false }
     const texts = typeof value === 'string' && !section ? [value] : wordsIn(value), bits = texts.map(f.bits)
     if (!bits.some(Boolean)) return
     const open = visitorsSee(list, box.name, holder, section, path, notes)
-    held.push({ bits: bits.reduce((a, b) => a | b), ours: !open && !(path in { ...holds, ...beside }), place: { name: placeOf(fields, doc, path), text: passage(texts[bits.indexOf(Math.max(...bits))], f), seen: live && open } })
+    held.push({ bits: bits.reduce((a, b) => a | b), mine: whose?.includes(path) ?? true, ours: !open && !(path in { ...holds, ...beside }), place: { name: placeOf(fields, doc, path), text: passage(texts[bits.indexOf(Math.max(...bits))], f), seen: live && open } })
   }, undefined, '', typeof admin?.description === 'string' ? admin.description : '')
-  return { places: held.sort((a, b) => b.bits - a.bits).map((h) => h.place), bits: held.reduce((all, h) => all | h.bits, 0), ours: held.flatMap((h) => (h.ours ? h.place.name : [])) }
+  const together = (some: typeof held) => some.reduce((all, h) => all | h.bits, 0)
+  return { places: held.sort((a, b) => b.bits - a.bits).map((h) => h.place), bits: together(held), mine: together(held.filter((h) => h.mine)), ours: held.flatMap((h) => (h.ours ? h.place.name : [])) }
 }
 
 /** Where everybody can see an entry that is on the site, or what is to be said instead. A setting and an old address are no page: they are seen there only when what was found is. */
@@ -77,14 +81,15 @@ async function reach(list: string, doc: Row, seen: boolean, shown: Shown): Promi
 /**
  * What is held of somebody in one entry. `first` is the entry as it is on the site, and else as it was saved last, `waits`
  * whether they stand in a change to it that is not published yet, `older` in how many earlier versions they stand
- * besides, and `ours` what only staff see of it.
+ * besides, `ours` what only staff see of it, `under` where they stand when it may not be theirs, and `goes` when it is deleted.
  */
-type Held = { state: State; first: State; title: string; seen: boolean; ours: string[]; open: string[]; waits: boolean; older: number; goes: boolean }
+type Held = { state: State; first: State; title: string; seen: boolean; ours: string[]; under: string | null; open: string[]; waits: boolean; older: number; goes: string | null }
 
 const CHANGE = 'that is not published yet'
 const filled = (v: unknown) => (Array.isArray(v) ? v.length > 0 : v !== null && v !== undefined && v !== '')
 const within = (doc: Row, path: string) => path.split('.').reduce<unknown>((v, box) => (v as Row | null | undefined)?.[box], doc)
 const sentence = (words: string) => `${words[0].toUpperCase()}${words.slice(1)}.`
+const quoted = (names: string[]) => andList(names.map((name) => `“${name}”`))
 /** In how many earlier versions they stand, the one in which they were found among them. */
 const versions = ({ state, older }: Held) => { const n = older + Number(Boolean(state.old)); return n ? [n === 1 ? 'an earlier version' : `${n} earlier versions`] : [] }
 
@@ -101,15 +106,18 @@ function mention(what: string, under: string, held: Held): string {
  * that belongs to it, wherever in it they stand. Of one that only mentions them it is told what does.
  */
 function line(list: string, held: Held): string {
-  const { state, first, title, seen, ours, open, waits, goes } = held, { as, holds, beside, theirs, kept } = LOOKED_IN[list], { doc } = theirs ? first : state
-  const what = as.replace('{title}', () => title).replace('{day}', () => dayInWords(String(doc.createdAt)))
-  const under = ours.length && kept !== true && state === first ? `under ${andList(ours.map((name) => `“${name}”`))}` : ''
+  const { state, first, title, seen, ours, open, waits, goes } = held, { as, yours = as, holds, beside, theirs, kept } = LOOKED_IN[list], { doc } = theirs ? first : state
+  // The moment, and not only the day: somebody can send two requests in one day.
+  const what = (held.under ? as : yours).replace('{title}', () => title).replace('{day}', () => momentInWords(String(doc.createdAt)))
+  const everybody = ` Everybody can see it at ${andList(open.map((path) => siteOrigin() + path))}.`, until = goes ? ` We delete it on ${dayInWords(goes)}.` : ''
+  if (held.under) return `${sentence(`${what} that mentions you, under ${held.under}`)}${open.length && seen ? everybody : kept === true ? '' : ' Only our staff can see it.'}${until}`
+  const under = ours.length && kept !== true && state === first ? `under ${quoted(ours)}` : ''
   if (kept !== true && !theirs && !seen && (first.live || state.old)) return mention(what, under, held)
   const named = (boxes: Record<string, string> = {}) => [...new Set(Object.entries(boxes).filter(([path]) => filled(within(doc, path))).map(([, said]) => said))]
   const of = named(holds), more = [...named(beside), ...(under ? [`what stands ${under}`] : []), ...(waits ? [`a change ${CHANGE}`] : []), ...versions(held).map((v) => `${v} of it`)]
   const all = open.length ? of : [...of, ...more], told = sentence(`${what}${all.length ? `, with ${andList(all)}` : ''}`)
-  const seenBy = open.length ? ` Everybody can see it at ${andList(open.map((path) => siteOrigin() + path))}.` : kept === true ? '' : list === 'media' ? ' No page shows it.' : ' Only our staff can see it.'
-  return `${told}${seenBy}${open.length && more.length ? ` With it we keep ${andList(more)}, which no page shows.` : ''}${goes ? ` We delete it on ${dayInWords(String(doc.goesOn))}.` : ''}`
+  const seenBy = open.length ? everybody : kept === true ? '' : list === 'media' ? ' No page shows it.' : ' Only our staff can see it.'
+  return `${told}${seenBy}${open.length && more.length ? ` With it we keep ${andList(more)}, which no page shows.` : ''}${until}`
 }
 
 /** What an entry is called: by its title, and where it has none that headingOf knows, such as an old address, by what its list takes for one. */
@@ -122,21 +130,24 @@ function called(list: string, config: Config, doc: Row): string {
 /** One entry, told by the first of its states that holds what was typed. */
 async function told(list: string, config: Config, id: Id, states: State[], hit: Hit, f: Finder, most: number, shown: Shown): Promise<Entry> {
   const read = states.map((state) => ({ state, ...placesIn(list, config, state, f) })), [first] = states
-  const { state, places, ours } = read.find((r) => f.enough(r.bits)) ?? { state: { ...first, note: 'It stands in a part of it that cannot be shown here.' }, places: [], ours: [] }
+  const { state, places, ours, mine } = read.find((r) => f.enough(r.bits)) ?? { state: { ...first, note: 'It stands in a part of it that cannot be shown here.' }, places: [], ours: [], mine: 0 }
   const { doc } = state, seen = places.some((p) => p.seen), { open, note } = first.live ? await reach(list, first.doc, seen, shown) : { open: [] as string[], note: undefined }
-  const goes = Boolean(doc.doNotUse && doc.goesOn), change = Boolean(first.live) && states.some((s) => !s.live && !s.old), waits = change && hit.last
+  const { own, person = [] } = LOOKED_IN[list], under = own && !f.enough(mine) ? quoted([...new Set(places.map((p) => p.name))]) || 'a box that cannot be shown here' : null, another = Boolean(own) && !under && !f.named(mine)
+  const day = doc.doNotUse && doc.goesOn ? String(doc.goesOn) : null, goes = day && nightOf(day), change = Boolean(first.live) && states.some((s) => !s.live && !s.old), waits = change && hit.last
   // The last version is the entry as it was saved last, and beneath a change that waits there is one for what is on the site.
   const same = Number(hit.last) + Number(Boolean(state.old) || (change && f.enough(hit.now))), older = first.doc.deletedAt && !state.old ? 0 : Math.max(0, hit.times - same)
   return {
-    id, title: called(list, config, doc), href: state.href, sure: f.sure(hit.now | hit.then), places: places.slice(0, most), more: Math.max(0, places.length - most), seen, open, goes,
+    id, title: called(list, config, doc), href: state.href, sure: own ? f.sure(mine) && !another : f.sure(hit.now | hit.then), mentions: Boolean(under), places: places.slice(0, most), more: Math.max(0, places.length - most), seen, open, goes: Boolean(goes), once: !LOOKED_IN[list].as.includes('{'),
+    about: list === 'enquiries' ? `Sent on ${momentInWords(String(doc.createdAt))} with the number ${readable(String(doc.phone))}.${doc.rightPhone ? ` The right number is ${readable(String(doc.rightPhone))}.` : ''}` : null,
+    careful: under ? `What you typed stands only under ${under}, so this may be about somebody else. Do not delete it for this person alone.` : another ? 'The name is not the one you typed. A family can share a number or an address, so make sure before you tick this.' : null,
     notes: [
       state.note && (open.length ? state.note : `${state.note} ${STAFF}`),
-      doc.doNotUse ? (goes ? `It is not used any more, and is deleted for good on ${dayInWords(String(doc.goesOn))}.` : 'It is not used any more. No day is set on which it is deleted.') : null,
+      doc.doNotUse ? (goes ? `It is not used any more, and is deleted for good on ${dayInWords(goes)}.` : `It is not used any more. ${day ? `It should have been deleted on ${dayInWords(day)}, and that did not work. The site tries again every night.` : 'No day is set on which it is deleted.'}`) : null,
       note,
       waits && state.live ? 'It also stands in a change that is not published yet.' : null,
       older ? `It stands in ${older === 1 ? '1 earlier version' : `${older} earlier versions`} too.` : null,
     ].filter((n) => typeof n === 'string'),
-    says: line(list, { state, first, title: called(list, config, LOOKED_IN[list].theirs ? first.doc : doc), seen, ours, open, waits, older, goes }), name: LOOKED_IN[list].person?.map((box) => doc[box]).find(Boolean) as string | undefined,
+    says: line(list, { state, first, title: called(list, config, LOOKED_IN[list].theirs ? first.doc : doc), seen, ours, under, open, waits, older, goes }), name: under || another ? undefined : (person.map((box) => doc[box]).find(Boolean) as string | undefined),
   }
 }
 
@@ -153,7 +164,7 @@ export async function lookFor(req: PayloadRequest, sought: Sought, most = { entr
       const [hit] = hits.values(), href = `/admin/globals/${list}`, asked = { slug: list as GlobalSlug, depth: 0, overrideAccess: false, disableErrors: true, req }
       const doc = (await payload.findGlobal(asked)) as unknown as Row | null, states: State[] = doc ? [{ doc, live: true, href }] : []
       if (doc && hit.version && !f.enough(hit.now)) for (const v of (await payload.findGlobalVersions({ ...asked, where: { id: { equals: hit.version } } })).docs) states.push({ doc: v.version as unknown as Row, old: true, href: `${href}/versions/${v.id}`, note: once(v.updatedAt) })
-      lists.push({ list, name: String(setting.label), href, count: 1, closed: doc ? 0 : 1, entries: doc ? [await told(list, setting, list, states, hit, f, most.places, shown)] : [] })
+      lists.push({ list, name: String(setting.label), href, count: 1, closed: doc ? 0 : 1, rest: 0, entries: doc ? [await told(list, setting, list, states, hit, f, most.places, shown)] : [] })
       continue
     }
     const { config } = payload.collections[list as CollectionSlug], href = `/admin/collections/${list}`, drafts = Boolean(config.versions?.drafts)
@@ -178,7 +189,7 @@ export async function lookFor(req: PayloadRequest, sought: Sought, most = { entr
     }
     const entries: Entry[] = []
     for (const id of here) entries.push(await told(list, config, id, states.get(id)!, hits.get(id)!, f, most.places, shown))
-    lists.push({ list, name: String(config.labels.plural), href, count: ids.length, closed: ids.length - may.length, entries })
+    lists.push({ list, name: String(config.labels.plural), href, count: ids.length, closed: ids.length - may.length, rest: entries[0]?.once ? 0 : may.length - first.length, entries })
   }
   const { complaints } = await payload.findGlobal({ slug: 'site-settings', depth: 0, overrideAccess: true, req })
   return { lists, contact: [complaints?.name, complaints?.contact].filter(Boolean).join(', ') || null }
