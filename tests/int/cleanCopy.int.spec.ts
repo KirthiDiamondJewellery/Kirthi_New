@@ -43,7 +43,8 @@ beforeAll(async () => {
   const user = await make('users', { email: 'colleague@test.invalid', password: 'a long enough pass phrase', role: 'owner' })
   await payload.login({ collection: 'users', data: { email: 'colleague@test.invalid', password: 'a long enough pass phrase' } })
   await payload.forgotPassword({ collection: 'users', data: { email: 'colleague@test.invalid' }, disableEmail: true })
-  await payload.db.create({ collection: 'second-steps', data: { account: user.id, sealed: 'SECRET key', last: 1, spares: ['SECRET sum'], passes: { SECRET: 1 }, wrong: { of: 'SECRET' } } })
+  await payload.db.create({ collection: 'second-steps', data: { account: user.id, sealed: 'SECRET key', last: 1, spares: ['SECRET sum'], wrong: { of: 'SECRET' } } })
+  await payload.db.updateOne({ collection: 'users', id: user.id, data: { usedPasses: { SECRET: 1 } } })
   // What the house shows.
   const ring = await picture('ring', { title: 'SECRET', peopleShown: 'Anita', location: 'SECRET', album: 'SECRET', tags: ['SECRET'], usageRights: 'SECRET' })
   const inText = await picture('in-the-text'), bride = await picture('meera')
