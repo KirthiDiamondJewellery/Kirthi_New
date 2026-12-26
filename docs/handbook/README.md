@@ -165,7 +165,7 @@ Each story has its own address, `/brides/` followed by its name, and leads to th
 1. Open the story and choose **The client no longer agrees**, beneath the consent. An editor or the owner does this.
 2. Read what will happen, and choose **Take it off the site**.
 
-Within seconds the page is gone from its address, from every page that showed it, and from the lists search engines read. Every photograph and film in it goes too, unless another page shows it. The screen names those: open each one and decide. A search engine removes its own copy when it next visits.
+Within seconds the page is gone from its address, from every page that showed it, and from the lists search engines read. Every photograph and film in it goes too, unless another page shows it. The screen names those: open each one and decide. When you have removed one from the other page, come back to the story: it then offers to take it off the site as well. A search engine removes its own copy when it next visits.
 
 The story and the signed paper stay in the admin, so that the house can show what was agreed, and until when. If the story lies in the trash already, open it there and do the same: its page is gone, but its photographs are not. Restore it if the house is to keep what it says about the consent, because the trash is emptied after a month. To remove everything for good, delete the story first and tick **Skip trash and delete permanently**, then delete the photographs, then the paper.
 

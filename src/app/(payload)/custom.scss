@@ -106,6 +106,7 @@ html[data-theme='dark'] .kd-card h3 b { color: #e6b863; }
 
 .kd-consent { margin: 8px 0 32px; }
 .kd-consent .kd-answer { margin-bottom: 0; }
+.kd-consent .kd-consent { margin: 0; padding: 0; border: 0; }
 
 /* What was typed and is not saved yet. It has a line of its own above the buttons, and the bar grows with it. */
 .kd-unsaved { flex: 1 0 100%; margin: 0; font-size: 14px; line-height: 1.4; }
