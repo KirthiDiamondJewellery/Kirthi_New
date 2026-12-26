@@ -81,6 +81,17 @@ export async function editingJourneys(base: string, admin: Account, env: Record<
     await desk.page.goBack()
     if (!(await comes(async () => (await kept('pieces', last)).reference === 'typed before going back'))) fail('The last word is lost when somebody goes back at once')
 
+    // While the admin saves the last word by itself its buttons are grey. “Publish”, pressed just then, is carried out all the same.
+    const button = '#action-publish, #action-save', soon = await make('pieces', { name: 'Pressed at once' })
+    await open(desk.page, `/admin/collections/pieces/${soon}`, '#field-name')
+    await desk.page.route(/autosave=true/, async (r) => { await sleep(1500); await r.continue() })
+    await desk.page.fill('#field-shortDescription', 'Typed last, and published.')
+    const grey = desk.page.locator(button)
+    if (await comes(() => grey.isDisabled())) { const at = (await grey.boundingBox())!; await desk.page.mouse.click(at.x + at.width / 2, at.y + at.height / 2) }
+    else fail('The buttons are not grey while the admin saves by itself, so a press on one could not be tried')
+    if (!(await comes(async () => { const now = await call('GET', `/api/pieces/${soon}?depth=0`); return now._status === 'published' && now.shortDescription === 'Typed last, and published.' }))) fail('“Publish”, pressed while the admin saves by itself, does nothing and says nothing')
+    await desk.page.unroute(/autosave=true/)
+
     // 3. No connection: it is said, leaving is asked about, and what was typed is saved as soon as there is one again.
     const far = await make('pieces', { name: 'No connection' })
     await open(phone.page, `/admin/collections/pieces/${far}`, '#field-name')
@@ -103,7 +114,6 @@ export async function editingJourneys(base: string, admin: Account, env: Record<
       await desk.page.locator(button).click()
       if (!(await comes(async () => /concierge/.test((await desk.page.locator('.payload-toast-item').allInnerTexts()).join(' '))))) fail(`A word that the house does not use is not refused in ${box}`)
     }
-    const button = '#action-publish, #action-save'
     await open(desk.page, '/admin/globals/facts', '#field-pricingBasis')
     await refused('#field-pricingBasis', button)
     if (!(await comes(() => desk.page.locator(button).isEnabled()))) fail('“Save” cannot be pressed again after it was refused')
@@ -154,7 +164,7 @@ export async function editingJourneys(base: string, admin: Account, env: Record<
 
     for (const [list, id] of made) await call('DELETE', `/api/${list}/${id}`)
     if (errors.length) fail('Script errors in the admin: ' + [...new Set(errors)].slice(0, 3).join(' | '))
-    note('Tried on two screens, one of them a phone: an older screen writes nothing and says why; the last word is kept when a link or “back” follows at once; without a connection, or when a save is refused, nothing is lost.')
+    note('Tried on two screens, one of them a phone: an older screen writes nothing and says why; the last word is kept when a link or “back” follows at once, and published when “Publish” does; without a connection, or when a save is refused, nothing is lost.')
     note('A plan was set in its window, its hour was moved to a minute ago, and the call that the host makes every ten minutes put the piece on the site.')
   })
 }
