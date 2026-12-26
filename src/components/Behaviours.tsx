@@ -148,7 +148,8 @@ export function Behaviours() {
       way.asked = at
       if (link.closest('main')) way.by[location.pathname] = link.getAttribute('href')
     }
-    const onBack = () => { way.back = true }
+    // Whoever goes back has tapped nothing on the page that comes, and the next tap counts at once.
+    const onBack = () => { way.back = true; way.deaf = 0 }
     const onCancel = (e: Event) => { if (e.target instanceof HTMLDialogElement) { e.preventDefault(); close(e.target) } }
 
     // A request goes out without leaving the page. What was typed stays until it has arrived, and what is wrong is said where it is.
@@ -345,7 +346,6 @@ export function Behaviours() {
     if (!stays) windows.forEach((d) => d.close())
     // The keyboard and a screen reader go on at the heading of the new page, or at the place the link names, and on the way back at the link that led away.
     if (!stays && way.page && way.page !== location.pathname) {
-      // Whoever goes back has tapped nothing here, and the next tap counts at once.
       if (!way.back) way.deaf = performance.now() + 500
       const led = way.back && [...document.querySelectorAll<HTMLElement>('main a[href]')].find((a) => a.getAttribute('href') === way.by[location.pathname])
       const to = led || document.getElementById(location.hash.slice(1)) || document.querySelector<HTMLElement>('main h1')

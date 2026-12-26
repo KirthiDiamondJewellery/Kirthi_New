@@ -9,7 +9,8 @@ const COPIED = '\u202D+91\u00A098470\u201355670\u202C'
 /** From the button at the foot of the phone, or out of the menu where that one makes room for a button of the page itself. */
 const openSheet = async (page: Page, by = '.dock .primary[data-open="enquire"]') => {
   if (!(await page.locator(by).isVisible())) { await page.locator('header [data-open="menu"]').click(); by = 'dialog.menu [data-open="enquire"]' }
-  await page.locator(by).click(); await page.waitForFunction(() => (document.getElementById('enquire') as HTMLDialogElement).open); await page.waitForTimeout(400)
+  // Nobody has filled in a form after half a second. For as long the site takes a tap at the same place for the second of a hurried pair (Behaviours.tsx).
+  await page.locator(by).click(); await page.waitForFunction(() => (document.getElementById('enquire') as HTMLDialogElement).open); await page.waitForTimeout(700)
 }
 const shut = async (page: Page) => { await page.keyboard.press('Escape'); await page.waitForTimeout(600) }
 const visit = async (page: Page, url: string) => { await page.goto(url, { waitUntil: 'load' }); await page.waitForTimeout(400) }
