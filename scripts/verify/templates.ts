@@ -577,7 +577,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
 
   // Pages first, then the media they showed.
   for (const [collection, id] of [...made.filter(([c]) => c !== 'media'), ...made.filter(([c]) => c === 'media')]) await fetch(base + `/api/${collection}/${id}`, { method: 'DELETE', headers: auth }).catch(() => {})
-  await buyingPages(base, admin, env, { shared, compare })
+  await buyingPages(base, admin, env, { shared, settle, compare })
 }
 
 /**
