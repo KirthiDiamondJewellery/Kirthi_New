@@ -368,7 +368,7 @@ export const Enquiries: CollectionConfig = {
     sent({ name: 'mail', label: 'Mail to the boutique', type: 'select', index: true, admin: { position: 'sidebar' }, options: [
       { label: 'On its way', value: 'waiting' }, { label: 'Sent', value: 'sent' }, { label: 'Could not be sent yet', value: 'failed' }, { label: 'Not sent: very many came at once', value: 'many' },
       { label: 'Not sent: it may not be from a person', value: 'doubtful' }, { label: 'Not sent: no mail server or address is set', value: 'off' }, { label: 'Not sent: the mail server did not take it for two days', value: 'given-up' },
-      { label: 'Not sent: this is not used any more', value: 'marked' },
+      { label: 'Not sent: it was not to be used any more', value: 'marked' },
     ] }),
     sent({ name: 'mailedTo', label: 'Sent to', type: 'text', admin: { position: 'sidebar', condition: (d) => Boolean(d?.mailedTo) } }),
     ...MARKS,
