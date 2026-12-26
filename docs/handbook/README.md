@@ -40,7 +40,45 @@ On the live website the owner's account is made with a link that works once, for
 
 If you have lost your password, choose **Forgot password?** on the sign-in page. A link comes by mail. It works once, for a day. If none has come after ten minutes, ask the owner, who can give you a new password under Settings, Users.
 
+If a phone or a computer is lost on which you were signed in, choose a new password at once, on the page of your account or with **Forgot password?** It signs you out on every other device.
+
 Five wrong passwords close an account for a quarter of an hour. On a phone or computer where you have signed in before, the right one still lets you in. The owner can end the wait at once: Settings, Users, the person, **Force Unlock**.
+
+## A second step at sign-in
+
+After the password the website can ask for a code from your phone. A password that somebody has found out then opens nothing. This is switched off until the owner wants it: Settings, Site settings, **Signing in and the record**, **Ask for a second step**. Nobody is signed out when it is switched on or off. If you switch it on, leave that page open and sign in once on your phone. If something is in the way, you can still switch it off there.
+
+**Setting it up** takes about two minutes, at your next sign-in:
+
+1. Take an app that shows codes. Google Authenticator and Microsoft Authenticator cost nothing. On a newer iPhone the app Passwords does it too.
+2. Sign in with your password as always. On the page that follows, let the app read the picture. If you hold the phone itself, press **Open the app**.
+3. Type the six figures the app shows for "Kirthi admin".
+4. Ten spare codes appear, this once. Print them or write them down, and keep them where you keep papers, not in the phone. Each of them lets you in once without it.
+
+From then on the website asks for a code at every sign-in. If the app shows "Kirthi admin" twice, because you began anew, the newer entry counts. Delete the other one.
+
+**If you cannot get in**, nothing is lost: not your work, not your password, and the website goes on as before.
+
+| What has happened | What to do |
+|---|---|
+| The phone is not at hand | Type one of your spare codes in place of the code. |
+| The code is not taken | Wait for the next one. A code counts for half a minute, and only once. If none is taken, look at the clock of the phone: in its settings let it take the time from the network. |
+| You have a new phone, or the old one is lost and you have spare codes | Sign in, with a code from the old phone or a spare one. Open your account, the round picture at the top right, and press **I have a new phone**. It asks for one more code. Every other device is signed out then, the old phone too. At your next sign-in you set it up on the new phone. |
+| The phone is lost, and there is no spare code | Call an owner. They open Settings, Users, your name, and press **The phone is lost**, then **Take it off**. You are signed out everywhere, on the lost phone too. After that your password lets you in, and you set it up on another phone. |
+| You are the only owner, or the set-up does not work on any phone | Call whoever looks after the website. It takes them one command. |
+| There were too many wrong codes | The page says until when you wait. Five in a row close the account for a quarter of an hour, and every five more take twice as long as those before. **Force Unlock** ends that wait too. If it was not you who typed them, somebody knows your password: choose a new one with **Forgot password?** |
+
+If you are the owner who is called: speak with the person yourself before you take anything off. A mail or a message that asks for it can come from somebody who has found out their password.
+
+On the page of your account you see how many spare codes are left, and can have ten new ones made. The old ones then count no longer.
+
+## Who did what
+
+Under Settings, **Record of changes**, the owner sees who changed, published, took down or deleted something, and when. It also says who signed in and from which kind of device, for example "a phone with Android", that a wrong code was refused, and who opened a request from the website: one line for each person, request and day. Nobody can change it.
+
+A line keeps the list and the number of an entry, and not what it is called. The title you read there is looked up at that moment, so it is the one the entry has now. When an entry is gone for good, only its kind and number are left, for example "Enquiry 12". Lines from before that was so keep the title they were written with.
+
+The lines stay for good. If the owner types a number under Settings, Site settings, **Signing in and the record**, **Months the record of changes is kept**, older ones are deleted every night.
 
 ## Requests from the website
 
@@ -322,7 +360,5 @@ A page is shared with its **Sharing image**, or else with its own main photograp
 - Film made smaller for phones, and films from another website.
 - Announcements, links beneath a menu entry, and counting visitors.
 - 360-degree frames and the certificate file of a piece, the tags of an article, and the logo of a press mention.
-
-- A second step at sign-in for the owner.
 
 Where a box for one of these is already in the admin, it says that it is not used yet.
