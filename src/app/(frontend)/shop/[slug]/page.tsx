@@ -57,7 +57,6 @@ export default async function PiecePage({ params }: Props) {
   const total = fixed ?? worked?.total ?? null
   const showPrice = total !== null && piece.availability !== 'sold'
   const onRequest = !showPrice && piece.availability !== 'sold' && (piece.goldWeight ?? 0) > 0
-
   const rateDay = rate.rateDate ? dayInWords(rate.rateDate) : null
   const cells: [string, string | null | undefined, boolean?][] = [
     ['Metal', [piece.metal, piece.purity].filter(Boolean).join(', ')], ['Hallmark', piece.hallmark], ['Weight', weight], ['Size', sentences(piece.dimensions, piece.sizes)],
