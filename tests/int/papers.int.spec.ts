@@ -318,6 +318,16 @@ describe('a paper from the time before there was a locked store', () => {
     await remove(signed, report)
     expect([lies(), await said(await move(signed, who.owner))]).toEqual([NOTHING, [404, 'This paper is not there any more.']])
   })
+  it('stays in the locked store when somebody saves a page that was open since before it was moved', async () => {
+    const { data, signed, report } = await before(), old = await now.payload.findByID({ collection: 'documents', id: signed.id, depth: 0 }) as unknown as Doc
+    expect((await move(signed, who.owner)).status).toBe(200)
+    // The admin sends every box of the page with each save, also those that nobody sees.
+    const { id, ...page } = old
+    expect((await post(`/api/documents/${id}`, { ...page, title: 'Written before it was moved' }, who.editor, 'PATCH')).status).toBe(200)
+    expect((await bytes(await read(signed, who.owner))).equals(data)).toBe(true)
+    await remove(signed, report)
+    expect(lies()).toEqual(NOTHING)
+  })
   it('stays where it is when a store does not answer, or somebody changes it in the meantime', async () => {
     const { data, signed, report } = await before(), stays = async () => {
       expect(plain(store.files.keys())).toEqual(['<key>/report.png', '<key>/signed.png'])
