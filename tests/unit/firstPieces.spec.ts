@@ -4,7 +4,7 @@ import path from 'node:path'
 import type { FlattenedField, Validate } from 'payload'
 import sharp from 'sharp'
 import { afterAll, describe, expect, it } from 'vitest'
-import { BOUTIQUES, EXAMPLE, HINT, plainHeading, readPieces, SHEETS } from '@/lib/firstPieces'
+import { BOUTIQUES, CATEGORIES, EXAMPLE, HINT, plainHeading, readPieces, SHEETS, SOLD } from '@/lib/firstPieces'
 import { sheetsIn, unzip } from '@/lib/sheet'
 import config from '@/payload.config'
 import { book, escaped, filled, type Line, parts, type Value, zip } from '../workbook'
@@ -51,7 +51,7 @@ describe('the workbook in the handbook', async () => {
   })
 
   it('has a column only for a box that is there, of the kind that is written into it', () => {
-    const TYPE: Record<string, string[]> = { line: ['text'], exact: ['text'], lines: ['textarea'], paragraphs: ['richText'], grams: ['number'], carats: ['number'], millimetres: ['number'], rupees: ['number'], many: ['number'], days: ['number'], choice: ['select', 'radio'], yes: ['checkbox'], entry: ['relationship'], boutique: ['relationship'], day: ['date'], file: ['text'], piece: ['text'] }
+    const TYPE: Record<string, string[]> = { line: ['text'], category: ['text'], ready: ['select'], laboratory: ['select'], exact: ['text'], lines: ['textarea'], paragraphs: ['richText'], grams: ['number'], carats: ['number'], millimetres: ['number'], rupees: ['number'], labour: ['number'], many: ['number'], days: ['number'], choice: ['select', 'radio'], yes: ['checkbox'], entry: ['relationship'], boutique: ['relationship'], day: ['date'], file: ['text'], piece: ['text'] }
     for (const [name, columns] of Object.entries(SHEETS) as [Kind, (typeof SHEETS)[Kind]][]) for (const { heading, box, is } of columns)
       expect(TYPE[is], `${name}, ${heading}`).toContain((name !== 'Pieces' && box === 'reference' ? boxes('pieces') : IN[name]).find((f) => f.name === box)?.type)
   })
@@ -64,11 +64,18 @@ describe('the workbook in the handbook', async () => {
   })
 
   it('offers the words of the admin in its lists, all of them and in the same order', () => {
-    const choices = (Object.entries(SHEETS) as [Kind, (typeof SHEETS)[Kind]][]).flatMap(([name, columns]) => columns.filter((x) => x.is === 'choice').map((x) => [x.heading, labels(IN[name].find((f) => f.name === x.box))]))
+    // That a piece is sold is no word of the admin, and the last one here.
+    const choices = (Object.entries(SHEETS) as [Kind, (typeof SHEETS)[Kind]][]).flatMap(([name, columns]) => columns.filter((x) => ['choice', 'ready', 'laboratory'].includes(x.is)).map((x) => [x.heading, [...labels(IN[name].find((f) => f.name === x.box)), ...(x.is === 'ready' ? [SOLD.label] : [])]]))
     expect(choices.map(([heading]) => heading)).toHaveLength(7)
     for (const [heading, words] of choices) expect(column(heading as string), heading as string).toEqual(words)
+    expect(column('Category')).toEqual(CATEGORIES)
     expect(column('Which boutique has it?')).toEqual(BOUTIQUES)
     expect(column('Yes or No')).toEqual(['Yes', 'No'])
+  })
+  it('has no heading that begins with a word of its list, because a spreadsheet would complete that word to the heading', () => {
+    const lists = (Object.entries(SHEETS) as [Kind, (typeof SHEETS)[Kind]][]).flatMap(([, columns]) => columns).map(({ heading }) => [heading, column(heading)] as const)
+    expect(lists.filter(([, words]) => words.length).length).toBeGreaterThan(8)
+    expect(lists.filter(([heading, words]) => words.some((w) => heading.toLowerCase().startsWith(String(w).toLowerCase())))).toEqual([])
   })
 
   /** Where a sheet lets people choose, and what it takes in a cell, by its heading. The file is kept by hand, and LibreOffice writes one rule for neighbours, for the first thousand rows. */
@@ -78,7 +85,7 @@ describe('the workbook in the handbook', async () => {
     return { page, found: Object.fromEntries([...page.matchAll(/<dataValidation ([^>]*?)>(.*?)<\/dataValidation>/gs)].flatMap(([, is, inside]) => /sqref="([^"]+)"/.exec(is)![1].split(' ').flatMap((range) => {
       const [from, to] = range.split(':')
       expect([row(from), row(to) > 1000], range).toEqual([3, true])
-      return head.slice(at(from), at(to) + 1).map((heading) => [heading, { type: /type="(\w+)"/.exec(is)?.[1], operator: /operator="(\w+)"/.exec(is)?.[1], figures: [...inside.matchAll(/<formula\d>(.*?)<\/formula\d>/g)].map((m) => m[1]) }])
+      return head.slice(at(from), at(to) + 1).map((heading) => [heading, { type: /type="(\w+)"/.exec(is)?.[1], operator: /operator="(\w+)"/.exec(is)?.[1], style: /errorStyle="(\w+)"/.exec(is)?.[1], says: /showErrorMessage="(?:1|true)"/.test(is) ? / error="([^"]*)"/.exec(is)?.[1] : undefined, figures: [...inside.matchAll(/<formula\d>(.*?)<\/formula\d>/g)].map((m) => m[1]) }])
     }))) }
   }
   it('keeps its headings in sight, and lets people choose from the list of each column', () => {
@@ -92,16 +99,27 @@ describe('the workbook in the handbook', async () => {
       }
     }
   })
+  it('keeps a word of your own where the hint asks for one: without a box, LibreOffice takes it away again and says nothing', () => {
+    const { found } = checks('Pieces'), own = SHEETS.Pieces.filter((_, i) => /word of your own|name of another/.test(String(page('Pieces').rows[1].cells[i]))).map((x) => x.heading)
+    expect(own).toEqual(['Category', 'Report from'])
+    for (const [heading, { type, style, says }] of Object.entries(found)) if (type === 'list') expect([heading, style, says]).toEqual([heading, own.includes(heading) ? 'information' : undefined, expect.stringContaining(own.includes(heading) ? 'Press OK, and it stays as you have written it.' : 'Please choose one of the words in the list')])
+  })
   it('takes the figures that the admin takes', () => {
     const { found } = checks('Pieces')
-    for (const { heading, box, is } of SHEETS.Pieces) if (['grams', 'millimetres', 'rupees', 'days'].includes(is)) {
+    for (const { heading, box, is } of SHEETS.Pieces) if (['grams', 'millimetres', 'rupees', 'labour', 'days'].includes(is)) {
       const { min, max } = IN.Pieces.find((f) => f.name === box) as { min?: number; max?: number }, { figures, operator } = found[heading], [least, most] = figures.map(Number)
       if (max !== undefined) expect([least, most], heading).toEqual([min, max])
       else if (is === 'grams') expect([operator, least], heading).toEqual(['greaterThan', 0])
       else if (is === 'days') {
         const says = (v: number) => (IN.Pieces.find((f) => f.name === box) as { validate: Validate }).validate(v, {} as never)
         expect([says(least), says(most), typeof says(least - 1), typeof says(most + 1)], heading).toEqual([true, true, 'string', 'string'])
-      } else expect(least, heading).toBe(min)
+      } else if (box === 'price') expect(least, heading).toBe(min)
+      else {
+        // Nothing, or as much as the admin asks for. Of “14%” a spreadsheet makes 0.14.
+        const [, from] = /^AND\(ISNUMBER\((\w+3)\),OR\(\1=0,\1&gt;=(\d+)\)\)$/.exec(figures[0])?.slice(1) ?? [], says = (v: number) => (IN.Pieces.find((f) => f.name === box) as { validate: Validate }).validate(v, {} as never)
+        expect([says(0), says(Number(from)), typeof says(Number(from) - 0.01), found[heading].says], heading).toEqual([true, true, 'string', expect.stringContaining('The commas come by themselves.')])
+        expect(/per cent/.test(found[heading].says!), heading).toBe(box === 'labour')
+      }
     }
   })
 
@@ -146,13 +164,25 @@ describe('a figure', () => {
     ['Diamonds', '45k', '“45k” is not clear. Write 45000 if that is meant.'],
     ['Diamonds', '1,20,00', '“1,20,00” is not clear. Write the whole amount in rupees, for example 120000.'],
     ['Diamonds', '4,2', '“4,2” is not clear. Write the whole amount in rupees, for example 120000.'],
-    ['Diamonds', 'as per rate', '“as per rate” is not clear. Write the whole amount in rupees, for example 120000.'],
     ['Diamonds', '-500', '“-500” cannot be right. Leave the cell empty if it is not known.'],
+    ['Diamonds', 0.25, '“0.25” is less than one rupee. Write the whole amount in rupees, for example 120000.'], ['Hallmarking', 45, 45],
+    // Many shops reckon their labour in per cent. A cell for figures makes 0.14 of “14%”, and shows nothing of it.
+    ['Labour', 0.14, '“0.14” looks like 14 per cent. Write the labour of the whole piece in rupees, for example 11200.'],
+    ['Labour', 12.5, '“12.5” looks like 12.5 per cent. Write the labour of the whole piece in rupees, for example 11200.'],
+    ['Labour', '14 %', '“14 %” is a percentage, and not an amount. Write the labour of the whole piece in rupees, for example 11200.'],
+    ['Labour', '14 per cent', '“14 per cent” is a percentage, and not an amount. Write the labour of the whole piece in rupees, for example 11200.'],
+    ['Labour', 'Rs. 11,200/-', 11200], ['Labour', 0, 0], ['Labour', 100, 100],
+    // Somebody writes something, because an empty cell looks forgotten.
+    ['Net weight', '?', '“?” is not a number. Write the weight in grams, for example 4.2, or leave the cell empty until it is known.'],
+    ['Gross weight', 'not known', '“not known” is not a number. Write the weight in grams, for example 4.2, or leave the cell empty until it is known.'],
+    ['Diamonds', 'as per rate', '“as per rate” is not a number. Write the whole amount in rupees, for example 120000, or leave the cell empty until it is known.'],
+    ['Net weight', '2 pavan', '“2 pavan” is not clear. Write 16 if that is meant.'],
     ['Fixed price instead', '1,85,000', 185000],
     ['Fixed price instead', 185000.5, '“185000.5” cannot be entered. Write a whole number, at least 1.'],
     ['Days until delivery', '21 days', 21],
-    ['Days until delivery', '3 weeks', '“3 weeks” is not clear. Write 21 if that is meant.'],
-    ['Days until delivery', '2-3', '“2-3” is not clear. Write the number of days, for example 21.'],
+    ['Days until delivery', '3 weeks', 21],
+    ['Days until delivery', '15-20 days', '“15-20 days” names two figures. Write the longer one: 20.'],
+    ['Days until delivery', '2 to 3 weeks', '“2 to 3 weeks” names two figures. Write the longer one: 21.'],
     ['Days until delivery', 200, '“200” cannot be entered. Write a whole number from 1 to 120.'],
     ['Days until delivery', 21.5, '“21.5” cannot be entered. Write a whole number from 1 to 120.'],
   ])('beneath “%s”, written %j, is %j', async (heading, value, is) => { expect(await cell(heading, value)).toBe(is) })
@@ -165,7 +195,8 @@ describe('a figure', () => {
   it('of the stones is a whole number, and their weight in carats', async () => {
     const stones = async (more: Line) => { const { pieces, mistakes } = await readIn({ 'p.xlsx': filled({ Pieces: [RING], Stones: [{ 'Reference number': 'KD-1001', Stone: 'Diamond', ...more }] }) }); return mistakes.length ? mistakes.map((m) => m.replace(/^Stones, row 2, /, '')) : pieces[0].boxes.stones }
     expect(await stones({ 'How many': '12 nos', 'Weight in carats': '0.45 cts' })).toEqual([{ type: 'Diamond', origin: null, shape: null, count: 12, carat: 0.45, colour: null, clarity: null, cut: null, setting: null, treatment: null }])
-    expect(await stones({ 'How many': 2.5, 'Weight in carats': '45 cents' })).toEqual(['How many: “2.5” cannot be entered. Write a whole number, at least 1.', 'Weight in carats: “45 cents” is not clear. Write 0.45 if that is meant.'])
+    expect(await stones({ 'Weight in carats': '45 cents' })).toMatchObject([{ carat: 0.45 }])
+    expect(await stones({ 'How many': 2.5, 'Weight in carats': '45 points' })).toEqual(['How many: “2.5” cannot be entered. Write a whole number, at least 1.', 'Weight in carats: “45 points” is not clear. Write the weight in carats, for example 0.45.'])
     expect(await stones({ 'How many': 0, 'Weight in carats': '0,45' })).toEqual(['How many: “0” cannot be entered. Write a whole number, at least 1.', 'Weight in carats: “0,45” is not clear. Write 0.45.'])
   })
   it('that a formula gives is taken, and one without a result is named', async () => {
@@ -188,16 +219,18 @@ describe('words', () => {
     ['Report number', 1234567890123456, 'the spreadsheet has shortened this number. Format the cell as text, and type the whole number again.'],
     ['Report number', '6.47123E+15', 'the spreadsheet has shortened this number. Format the cell as text, and type the whole number again.'],
     ['Report number', 64.5, 'the spreadsheet has shortened this number. Format the cell as text, and type the whole number again.'],
-    ['HUID', 'ab12cd / EF34GH', '“ab12cd / EF34GH” cannot be entered. A HUID has six letters or digits, for example AB12CD. Between two of them stands a comma.'],
     ['HUID', 'ab12cd, ef34gh', 'AB12CD, EF34GH'], ['HUID', 123456, '123456'],
+    ...['ab12cd / EF34GH', 'AB12CD & ef34gh', 'AB12CD/EF34GH', 'ab12cd and ef34gh', 'AB12CD + EF34GH'].map((s): [string, Value, unknown] => ['HUID', s, 'AB12CD, EF34GH']),
     ['HUID', 'AB12C', '“AB12C” cannot be entered. A HUID has six letters or digits, for example AB12CD. Between two of them stands a comma.'],
     ['Reference number', 1001, '1001'],
     // The choices of the admin, by their words, however they are written.
-    ['How it is sold', 'by enquiry ONLY', 'enquire'], ['How it is sold', null, 'buy'], ['Ready, or made to order?', 'Made-to-order', 'made-to-order'], ['Ready, or made to order?', 'Ready', 'available'], ['Ready, or made to order?', null, 'available'],
-    ['Ready, or made to order?', 'Sold', '“Sold” is not in the list. Choose Available or Made to order.'],
-    ['Report from', 'gia', 'GIA'], ['Report from', 'HRD', '“HRD” is not in the list. Choose GIA, IGI or Other.'], ['Report from', null, null],
+    ['How it is sold', 'by enquiry ONLY', 'enquire'], ['How it is sold', null, 'buy'], ['Is it ready, or made to order?', 'Made-to-order', 'made-to-order'], ['Is it ready, or made to order?', 'Ready', 'available'], ['Is it ready, or made to order?', null, 'available'],
+    ['Is it ready, or made to order?', 'on order', '“on order” is not in the list. Choose Available, Made to order or Sold.'],
+    ['Report from', 'gia', 'GIA'], ['Report from', 'other', 'Other'], ['Report from', null, null],
     ['No hallmark, because', 'under 2 grams', 'under-2-grams'],
-    ['Which boutique has it?', 'Kozhikode', '“Kozhikode” is not in the list. Choose Kochi or Calicut.'],
+    ['Which boutique has it?', 'Kannur', '“Kannur” is not in the list. Choose Kochi or Calicut.'],
+    // One drawer has one name, whether the word was typed in capitals, in small letters or for a pair.
+    ['Category', 'RING', 'Ring'], ['Category', 'nose Pin', 'Nose pin'], ['Category', 'Bangles', 'Bangle'], ['Category', 'earring', 'Earrings'], ['Category', 'Brooches', 'Brooch'], ['Category', 'Toe ring', 'Toe ring'],
     ['Is it a ring?', 'yes', true], ['Is it a ring?', 'N', false], ['Is it a ring?', true, true], ['Is it a ring?', null, null], ['Is it a ring?', 'maybe', '“maybe” is not clear. Write Yes or No.'],
   ])('beneath “%s”, written %j, are %j', async (heading, value, is) => { expect(await cell(heading, value)).toEqual(is) })
 
@@ -211,6 +244,10 @@ describe('words', () => {
     expect([one.named, mistakes]).toEqual([{ collection: 'Invented Monsoon', liesAt: 'Kochi' }, []])
     expect(Object.keys(one.boxes)).not.toContain('collection')
   })
+  it('for a town are its old name and its new one', async () => {
+    const towns = ['Calicut', 'KOZHIKODE', 'Cochin', 'Ernakulam'], { pieces } = await readIn({ 'p.xlsx': filled({ Pieces: towns.map((town, i) => ({ 'Reference number': `KD-${i}`, Name: 'a', 'Which boutique has it?': town })) }) })
+    expect(pieces.map((p) => p.named.liesAt)).toEqual(['Calicut', 'Calicut', 'Kochi', 'Kochi'])
+  })
   it('that nobody has written leave the box empty, but where the admin has a first choice of its own', async () => {
     const { pieces: [{ boxes: all }] } = await readIn({ 'p.xlsx': filled({ Pieces: [RING] }) }), given = Object.fromEntries(Object.entries(all).filter(([, v]) => v !== null))
     expect(given).toEqual({ reference: 'KD-1001', name: 'Invented ring', sellingMode: 'buy', availability: 'available', stones: [] })
@@ -219,7 +256,7 @@ describe('words', () => {
 })
 
 describe('the gold', () => {
-  const read = async (...lines: Line[]) => { const { pieces, mistakes, remarks } = await readIn({ 'p.xlsx': filled({ Pieces: lines.map((l, i) => ({ 'Reference number': `KD-${i + 1}`, Name: 'Invented', ...l })) }) }); return { gold: pieces.map((p) => [p.boxes.goldPurity, p.boxes.goldWeight]), mistakes, remarks } }
+  const read = async (...lines: Line[]) => { const { pieces, mistakes, remarks } = await readIn({ 'p.xlsx': filled({ Pieces: lines.map((l, i) => ({ 'Reference number': `KD-${i + 1}`, Name: 'Invented', Labour: 9000, ...l })) }) }); return { gold: pieces.map((p) => [p.boxes.goldPurity, p.boxes.goldWeight]), mistakes, remarks } }
   it.each([['18 carat (750)', '18kt'], ['22K', '22kt'], ['22 kt', '22kt'], ['916', '22kt'], [18, '18kt'], ['14ct gold', '14kt'], ['no gold in this piece', 'none']])('has a purity, written %j', async (written, is) => { expect(await cell('Gold purity', written)).toBe(is) })
   it('has only a purity that the admin knows', async () => {
     expect(await cell('Gold purity', '21 carat')).toBe('“21 carat” is not in the list. Choose 9 carat (375), 14 carat (585), 18 carat (750), 20 carat (833), 22 carat (916), 23 carat (958), 24 carat (995) or No gold in this piece.')
@@ -256,8 +293,28 @@ describe('the gold', () => {
   })
   it('does not weigh more than the whole piece', async () => { expect((await read({ 'Gross weight': 4.2, 'Net weight': 4.32 }, { 'Gross weight': 4, 'Net weight': 4 })).mistakes).toEqual(['Pieces, row 2, Net weight: 4.32 is more than the gross weight, 4.2. The net weight is the piece without its stones. Correct one of the two.']) })
   it('of a ring has an inner diameter, and of nothing else', async () => {
-    expect((await read({ 'Inner diameter': 16.5 }, { 'Inner diameter': 16.5, 'Is it a ring?': 'No' }, { 'Inner diameter': 16.5, 'Is it a ring?': 'Yes' })).mistakes).toEqual([2, 3].map((row) => `Pieces, row ${row}, Inner diameter: only a ring has one. Write Yes under “Is it a ring?”, or empty this cell.`))
-    expect((await read({ Category: 'Ring' }, { Category: 'rings', 'Is it a ring?': 'Yes' }, { Category: 'Rings' }, { Category: 'Earrings' }, { Category: 'Ring', 'Is it a ring?': 'No' })).remarks).toEqual(['The category says ring for KD-1 and KD-3, and “Is it a ring?” is empty. Write Yes there, or the site does not ask for the size.'])
+    expect((await read({ 'Inner diameter': 16.5 }, { 'Inner diameter': 16.5, 'Is it a ring?': 'No' }, { 'Inner diameter': 16.5, 'Is it a ring?': 'Yes' }, { 'Inner diameter': 16.5, Category: 'Ring' })).mistakes).toEqual([2, 3].map((row) => `Pieces, row ${row}, Inner diameter: only a ring has one. Write Yes under “Is it a ring?”, or empty this cell.`))
+  })
+  it('is that of a ring when the category says so, and that is said', async () => {
+    const { pieces, remarks } = await readIn({ 'p.xlsx': filled({ Pieces: [{ Category: 'Ring' }, { Category: 'rings', 'Is it a ring?': 'Yes' }, { Category: 'Cocktail ring' }, { Category: 'Earrings' }, { Category: 'Nose ring' }, { Category: 'Ring', 'Is it a ring?': 'No' }, {}].map((l, i) => ({ 'Reference number': `KD-${i + 1}`, Name: 'a', ...l })) }) })
+    expect(pieces.map((p) => p.boxes.isRing)).toEqual([true, true, true, null, null, false, null])
+    expect(remarks).toEqual(['“Is it a ring?” is empty for KD-1 and KD-3, and the category says ring. Yes is entered there.'])
+  })
+})
+
+describe('the price that the site works out', () => {
+  const says = async (pieces: Line[], stones: [number, Line][] = []) => {
+    const gold = { Metal: 'Yellow gold', 'Gold purity': '22 carat (916)', 'Gold to charge': 8, Labour: 11200 }
+    return (await readIn({ 'p.xlsx': filled({ Pieces: pieces.map((l, i) => ({ 'Reference number': `KD-${i + 1}`, Name: 'Invented', ...gold, ...l })), ...(stones.length && { Stones: stones.map(([n, l]) => ({ 'Reference number': `KD-${n}`, ...l })) }) }) })).remarks
+  }
+  const without = (heading: string, whose: string) => `Nothing is written under ${heading} for ${whose}. The site works out a price without it, and that is too low. Write the amount there, or 0 if there is none.`
+  it('is said to be too low when nothing is written for the labour or for the stones', async () => {
+    expect(await says([{ Labour: null }, {}, { Labour: 0 }, { Labour: null, 'Fixed price instead': 90000 }, { Labour: null, 'Gold to charge': null }, { Labour: null }])).toEqual([without('Labour', 'KD-1 and KD-6')])
+    const diamond = { Stone: 'Polki' }, ruby = { Stone: 'Ruby' }
+    expect(await says([{}, { Diamonds: 50000 }, { 'Coloured stones': 900 }, { Diamonds: 0, 'Coloured stones': 0 }], [[1, diamond], [1, ruby], [2, diamond], [3, diamond], [3, ruby], [4, diamond], [4, ruby]])).toEqual([without('Diamonds', 'KD-1 and KD-3'), without('Coloured stones', 'KD-1')])
+  })
+  it('is looked at once more when the labour is so small that it may be meant for one gram', async () => {
+    expect(await says([{ 'Gold to charge': 64, Labour: 650 }, { 'Gold to charge': 64, Labour: 41600 }, { 'Gold to charge': 1.2, Labour: 300 }, { Labour: 0 }])).toEqual(['The labour of KD-1 is less than 100 rupees for each gram of gold. Look whether it is written for the whole piece, and not for one gram.'])
   })
 })
 
@@ -301,7 +358,7 @@ describe('the sheets', () => {
     ['no headings', { Pieces: [['KD-1001', 'Invented ring']] }, ['Pieces: the row with the headings is missing. Copy it from an empty copy of the workbook.']],
     ['no heading for the name', { Pieces: [['Reference number*', 'Net weight (g)'], ['KD-1001', 4.2]] }, ['Pieces: there is no heading “Name”. Copy the row with the headings from an empty copy of the workbook.']],
     ['the same heading twice', { Pieces: [['Reference number*', 'Name*', 'name'], ['KD-1001', 'a', 'b']] }, ['Pieces: the heading “Name” stands there twice. Take one of the two columns out.']],
-    ['no stone in its row', { Pieces: [['Reference number*', 'Name*'], ['KD-1001', 'a']], Stones: [['Reference number*', 'Stone*', 'Colour'], ['KD-1001', null, 'F'], [null, 'Ruby']] }, ['Stones, row 2, Stone: this cell is empty. Write which stone it is, for example diamond.', 'Stones, row 3, Reference number: this cell is empty. Write it in every row, also when it is the same as above.']],
+    ['no stone in its row', { Pieces: [['Reference number*', 'Name*'], ['KD-1001', 'a']], Stones: [['Reference number*', 'Stone*', 'Colour'], ['KD-1001', null, 'F'], [null, 'Ruby']] }, ['Stones, row 2, Stone: this cell is empty. Write which stone it is, for example diamond, or empty the whole row if there is no stone in it.', 'Stones, row 3, Reference number: this cell is empty. Write it in every row, also when it is the same as above.']],
     ['a hint that was left standing', { Pieces: [['Reference number*', 'Name*', 'Care', 'HUID'], ['KD-1001', 'a', `${HINT}How to look after it.`, `${HINT}Six letters or digits.`]] }, ['Pieces, row 2: the hint of the workbook still stands under Care and HUID. Empty these cells.']],
   ])('that have %s are named', async (_, sheets, says) => { expect((await readIn({ 'p.xlsx': book(sheets) })).mistakes).toEqual(says) })
 
@@ -315,9 +372,48 @@ describe('a piece', () => {
   it('has a number of its own and a name', async () => {
     expect(await wrongIn({ Pieces: [{ ...RING }, { Name: 'Without a number' }, { 'Reference number': 'KD-1003' }, { 'Reference number': ' kd-1001', Name: 'Another' }, { 'Reference number': EXAMPLE.toLowerCase(), Name: 'Lotus ring' }] })).toEqual([
       'Pieces, row 3, Reference number: this cell is empty. Each piece has a number of its own, which ties the other sheets to it.',
-      'Pieces, row 4, Name: this cell is empty. Write the name that visitors will read.',
+      'Pieces, row 4, Name: this cell is empty. Write the name that visitors will read, or empty the whole row if there is no piece in it.',
       'Pieces, row 5, Reference number: “kd-1001” stands in row 2 as well. Each piece has a number of its own.',
       `Pieces, row 6, Reference number: ${EXAMPLE} is the invented example on the first sheet. Write the number of your own piece.`,
+    ])
+  })
+  it('that is not there is named once for all the rows that were pulled down too far', async () => {
+    const pulled = { 'Which boutique has it?': 'Calicut', Care: 'Wipe it dry.' }, number = (n: number) => ({ 'Reference number': `KD-${n}` })
+    expect(await wrongIn({ Pieces: [{ ...RING, ...pulled }, { ...pulled, ...number(2) }, { ...pulled, ...number(3) }, { ...number(4), Name: 'a', 'Net weight': '4,2' }, { ...pulled, ...number(5) }, ...Array(3).fill(pulled)] })).toEqual([
+      'Pieces, rows 3, 4 and 6, Name: these cells are empty. Write the name that visitors will read, or empty the whole row if there is no piece in it.',
+      'Pieces, row 5, Net weight: “4,2” is not clear. Write 4.2.',
+      'Pieces, rows 7 to 9, Reference number and Name: these cells are empty. Each piece has a number of its own, which ties the other sheets to it. Write the name that visitors will read, or empty the whole row if there is no piece in it.',
+    ])
+  })
+  it('has the name of its laboratory in front of the number when the admin does not list that one', async () => {
+    const lab = (from: string, number: Value) => ({ 'Report from': from, 'Report number': number }), { pieces, mistakes, remarks } = await readIn({ 'p.xlsx': filled({ Pieces: [lab('sgl', 204417), lab('SGL', 'SGL-204418'), lab('Gem Institute of Calicut', '7 / A'), lab('HRD', null), lab('Other', 'IIDGR 9'), lab('GIA', null)].map((l, i) => ({ 'Reference number': `KD-${i + 1}`, Name: 'a', ...l })) }) })
+    expect([mistakes, pieces.map((p) => [p.boxes.certificateLab, p.boxes.certificateNumber])]).toEqual([[], [['Other', 'SGL 204417'], ['Other', 'SGL-204418'], ['Other', 'Gem Institute of Calicut 7 / A'], [null, null], ['Other', 'IIDGR 9'], ['GIA', null]]])
+    expect(remarks).toEqual(['“HRD” is named as the laboratory of KD-4, and there is no report number. The admin has no box for the name alone, so nothing is entered.'])
+  })
+  it('that is sold can be said to be sold, and is not taken for a new state of the admin', async () => {
+    const { pieces, mistakes } = await readIn({ 'p.xlsx': filled({ Pieces: [{ ...RING, 'Is it ready, or made to order?': 'SOLD' }, { 'Reference number': 'KD-2', Name: 'b' }] }) })
+    expect([mistakes, pieces.map((p) => [p.boxes.availability, p.sold])]).toEqual([[], [['available', true], ['available', undefined]]])
+  })
+  it('whose name was typed in capitals is named, because visitors read it so', async () => {
+    const { remarks } = await readIn({ 'p.xlsx': filled({ Pieces: ['HALO RING', 'Halo ring', 'OM', 'LOTUS', '22 K'].map((name, i) => ({ 'Reference number': `KD-${i + 1}`, Name: name })) }) })
+    expect(remarks).toEqual(['The name of KD-1 and KD-4 is written in capitals, and visitors will read it so. If that is not meant, write it in small letters.'])
+  })
+  it('has stones that are told apart from what was written by a slip', async () => {
+    const stones = (...lines: Line[]) => readIn({ 'p.xlsx': filled({ Pieces: [RING], Stones: lines.map((l) => ({ 'Reference number': 'KD-1001', ...l })) }) })
+    // Thirty cents, typed as “30”. A solitaire of two carats and a row of small ones are what they are.
+    expect((await stones({ Stone: 'Diamond', 'How many': 1, 'Weight in carats': 30 })).remarks).toEqual(['The diamonds of KD-1001 weigh a carat or more each. If cents are meant, write 0.30 for 30: a hundred of them are one carat.'])
+    expect((await stones({ Stone: 'Diamond', 'How many': 1, 'Weight in carats': 2.01 }, { Stone: 'Diamond', 'How many': 120, 'Weight in carats': 6 }, { Stone: 'Citrine', 'Weight in carats': 12 })).remarks).toEqual([])
+    // The spreadsheet completes “Round” from the row above.
+    const { pieces, remarks } = await stones({ Stone: 'Diamond', Shape: 'Round brilliant' }, { Stone: 'South Sea pearl', Shape: 'Round brilliant' }, { Stone: 'Black beads', Shape: 'Brilliant' })
+    expect([(pieces[0].boxes.stones as Line[]).map((s) => s.shape), remarks]).toEqual([['Round brilliant', 'Round', null], ['A brilliant is cut, and pearls, beads, coral and Polki are not. So “brilliant” is left out for stones of KD-1001.']])
+  })
+  it('that a number nearly fits is named beside it', async () => {
+    const stone = (reference: string) => ({ 'Reference number': reference, Stone: 'Ruby' }), pieces = [1005, 1006, 1017].map((n) => ({ 'Reference number': `KD-${n}`, Name: 'a' }))
+    expect(await wrongIn({ Pieces: pieces, Stones: [stone('KD-1O17'), stone('KD-1007'), stone('Ring')] })).toEqual([
+      'Stones, row 2, Reference number: “KD-1O17” is not on the sheet “Pieces”. Is KD-1017 meant? Write it as it stands there.',
+      // It could be either of two.
+      'Stones, row 3, Reference number: “KD-1007” is not on the sheet “Pieces”. Write it as it stands there.',
+      'Stones, row 4, Reference number: “Ring” is not on the sheet “Pieces”. Write it as it stands there.',
     ])
   })
   it('does not share a hallmark or a report with another', async () => {
@@ -326,12 +422,16 @@ describe('a piece', () => {
       { 'Reference number': 'KD-1002', Name: 'b', HUID: 'ef34gh', 'Report number': '64712345' },
       { 'Reference number': 'KD-1003', Name: 'c', 'Report number': '6471-2345', 'Report from': 'IGI' },
       { 'Reference number': 'KD-1004', Name: 'd', 'Report number': '64712345', 'Report from': 'GIA' },
+      // A ring with three stones has three reports in one cell.
+      { 'Reference number': 'KD-1005', Name: 'e', 'Report number': '2216549871, 2216549872 and 2216549873', 'Report from': 'GIA' },
+      { 'Reference number': 'KD-1006', Name: 'f', 'Report number': '2216549872', 'Report from': 'GIA' },
     ] })).toEqual([
       'Pieces, row 3, HUID: “EF34GH” stands in row 2 as well. Each piece has one of its own.',
       'Pieces, row 3, Report number: “64712345” stands in row 2 as well. Each piece has one of its own.',
       // Without its laboratory the second could be any of them.
       'Pieces, row 4, Report number: “6471-2345” stands in row 3 as well. Each piece has one of its own.',
       'Pieces, row 5, Report number: “64712345” stands in row 2 as well. Each piece has one of its own.',
+      'Pieces, row 7, Report number: “2216549872” stands in row 6 as well. Each piece has one of its own.',
     ])
   })
   it('has every mistake named at once, in the order of the sheets and of their rows', async () => {
@@ -400,23 +500,28 @@ describe('a photograph', async () => {
     const noted = (day: string, more: Record<string, Record<string, string>> = {}) => picture('gold', { IFD0: { DateTime: '2026:12:25 09:00:00' }, IFD2: { DateTimeOriginal: `${day} 23:30:00` }, ...more })
     const { boxes, read } = await shown({ 'KD-1001-1.jpg': await noted('2026:11:30'), 'KD-1001-2.jpg': await noted('2026:11:29'), 'KD-1001-3.jpg': await noted('0000:00:00'), 'KD-1001-4.jpg': await noted('2027:01:02'), 'KD-1001-5.jpg': await picture('red', { IFD0: { DateTime: '2026:12:25 09:00:00' } }), 'KD-1001-6.webp': await sharp(await noted('2026:10:01')).keepMetadata().webp().toBuffer() }, [{ 'File name': 'KD-1001-2.jpg', 'Reference number': 'KD-1001', 'Taken on': '1/11/2026' }])
     expect(boxes.map((b) => b.takenOn && String(b.takenOn).slice(0, 10))).toEqual(['2026-11-30', '2026-11-01', null, null, null, '2026-10-01'])
-    expect(read.remarks).toEqual(['No day is noted in KD-1001-3.jpg, KD-1001-4.jpg and KD-1001-5.jpg, and none is written on the sheet. “Date made” stays empty.'])
+    expect(read.remarks).toEqual(['No day is noted in KD-1001-3.jpg, KD-1001-4.jpg and KD-1001-5.jpg. WhatsApp, for example, takes it out. The site shows a photograph only with its day, so write it under “Taken on”.'])
   })
   it('of a person who can be recognised is loaded, but kept off the site until she has agreed', async () => {
-    const { boxes, mistakes, remarks } = await shown({ 'KD-1001-1.jpg': gold }, [{ 'File name': 'KD-1001-1.jpg', 'Reference number': 'KD-1001', 'Does it show a person who can be recognised?': 'Yes' }])
+    const yes = (file: string, reference: string) => ({ 'File name': file, 'Reference number': reference, 'Does it show a person who can be recognised?': 'Yes' })
+    const { boxes, mistakes, remarks } = await shown({ 'KD-1001-1.jpg': gold, 'KD-1002-1.jpg': red }, [yes('KD-1001-1.jpg', 'KD-1001')])
     expect([boxes[0].withheld, boxes[0].peopleShown, mistakes]).toEqual([true, 'Somebody who can be recognised', []])
-    expect(remarks).toEqual(['Somebody can be recognised in KD-1001-1.jpg. It is loaded with a tick at “Take it off the site”. Once that person has agreed in writing, add the paper to the photograph, under Details, and take the tick away.'])
+    const says = (files: string, pieces: string) => `Somebody can be recognised in ${files}. It is loaded with a tick at “Take it off the site”. Once that person has agreed in writing, add the paper to the photograph, under Details, and take the tick away. Until then ${pieces} can be published only without it: take it out there, under “Images and film”.`
+    expect(remarks).toEqual([says('KD-1001-1.jpg', 'KD-1001')])
+    expect((await shown({ 'KD-1001-1.jpg': gold, 'KD-1002-1.jpg': red }, [yes('KD-1002-1.jpg', 'KD-1002'), yes('KD-1001-1.jpg', 'KD-1001')])).remarks).toEqual([says('KD-1001-1.jpg and KD-1002-1.jpg', 'KD-1001 and KD-1002')])
   })
 
   it.each<[string, Record<string, Buffer | string>, Line[], string[]]>([
-    ['from an iPhone, also under another name', { 'KD-1001-1.heic': heic, 'KD-1001-2.jpg': heic }, [], ['The site does not take HEIC files, as an iPhone makes them: KD-1001-1.heic and KD-1001-2.jpg. Open each on a computer, save it as JPEG, and put that into the folder in its place.']],
+    ['from an iPhone, also under another name', { 'KD-1001-1.heic': heic, 'KD-1001-2.jpg': heic }, [], ['The site does not take HEIC files, as an iPhone makes them: KD-1001-1.heic and KD-1001-2.jpg. On a Mac, Preview saves them as JPEG (File, Export). Without a Mac, choose “Automatic” under “Transfer to Mac or PC” on the iPhone (Settings, Apps, Photos), and copy them to the computer with the cable once more: then they come as JPEG. Put those into the folder in their place.']],
     ['of a kind that the library does not take', { 'KD-1001-1.gif': await sharp(gold).gif().toBuffer(), 'KD-1001-2.CR2': 'raw' }, [], ['KD-1001-1.gif is no photograph that the site takes. Save it as JPEG, and put that into the folder in its place.', 'KD-1001-2.CR2 is no photograph that the site takes. Save it as JPEG, and put that into the folder in its place.']],
     ['that is a film', { 'turning.mp4': 'film' }, [{ 'File name': 'turning.mp4', 'Reference number': 'KD-1001' }], ['turning.mp4 is a film. Films are put in by hand, in the library of the admin. Take its row out.']],
     ['that was not copied whole', { 'KD-1001-1.jpg': gold.subarray(0, gold.length - 40), 'KD-1001-2.jpg': '', 'KD-1001-3.jpg': half }, [], [1, 2, 3].map((n) => `KD-1001-${n}.jpg is damaged, or was not copied whole. Copy it once more. If that does not help, open it on a computer and save it again as JPEG.`)],
     ['that is too large', { 'KD-1001-1.jpg': Buffer.concat([gold, Buffer.alloc(61 * 1024 * 1024)]) }, [], ['KD-1001-1.jpg has 62 MB. The largest photograph that the site takes has 60 MB. Save it as JPEG, a little smaller, and put that into the folder in its place.']],
     ['whose row names a file that is not there', {}, [{ 'File name': 'KD-1001-1.jpg', 'Reference number': 'KD-1001' }], ['Photographs, row 2, File name: there is no “KD-1001-1.jpg” in the folder. Write the name as the file is called, or put the file there.']],
+    ['whose place on another computer fits two of them', { 'a/one.jpg': gold, 'b/one.jpg': red }, [{ 'File name': 'C:\\Photos\\one.jpg', 'Reference number': 'KD-1001' }], ['Photographs, row 2, File name: “C:\\Photos\\one.jpg” is in the folder more than once: a/one.jpg and b/one.jpg. Write its folder in front of it.']],
+    ['whose name was not typed as it stands there', { 'IMG_20261205_113422.jpg': gold, 'IMG_20261209_182544.jpg': red }, [{ 'File name': 'IMG_20261205_113242', 'Reference number': 'KD-1001' }, { 'File name': 'IMG_20261209_182544.jpg', 'Reference number': 'KD-1001' }], ['Photographs, row 2, File name: there is no “IMG_20261205_113242” in the folder. Is IMG_20261205_113422.jpg meant? Write the name as the file is called, or put the file there.']],
     ['whose name is there twice', { 'a/x.jpg': gold, 'b/x.jpg': red }, [{ 'File name': 'x.jpg', 'Reference number': 'KD-1001' }], ['Photographs, row 2, File name: “x.jpg” is in the folder more than once: a/x.jpg and b/x.jpg. Write its folder in front of it.']],
-    ['whose row is not complete', { 'x.jpg': gold }, [{ 'File name': 'x.jpg' }, { 'Reference number': 'KD-1001' }, { 'File name': 'x.jpg', 'Reference number': 'KD-7' }], ['Photographs, row 2, Reference number: this cell is empty. Write the number of the piece that it shows.', 'Photographs, row 3, File name: this cell is empty. Write how the file is called.', 'Photographs, row 4, Reference number: “KD-7” is not on the sheet “Pieces”. Write it as it stands there.']],
+    ['whose row is not complete', { 'x.jpg': gold }, [{ 'File name': 'x.jpg' }, { 'Reference number': 'KD-1001' }, { 'File name': 'x.jpg', 'Reference number': 'KD-7' }], ['Photographs, row 2, Reference number: this cell is empty. Write the number of the piece that it shows.', 'Photographs, row 3, File name: this cell is empty. Write how the file is called, or empty the whole row if there is no photograph in it.', 'Photographs, row 4, Reference number: “KD-7” is not on the sheet “Pieces”. Write it as it stands there.']],
     ['with the number of another', { 'KD-1001-1.jpg': gold, 'more/KD-1001-1.jpg': red }, [], ['KD-1001-1.jpg and more/KD-1001-1.jpg both have the number 1 of KD-1001. Give one of them another number. Their order is their order on the page.']],
   ])('%s is a mistake', async (_, files, rows, says) => { expect((await shown(files, rows)).mistakes).toEqual(says) })
   it('called after two pieces at once is a mistake', async () => {
@@ -425,11 +530,24 @@ describe('a photograph', async () => {
   it('with its folder in front of it, in the way of either computer, is found', async () => {
     expect((await shown({ 'a/x.jpg': gold, 'b/x.jpg': red }, [{ 'File name': 'B\\X.jpg', 'Reference number': 'KD-1001' }])).of['KD-1001']).toEqual(['b/x.jpg'])
   })
+  it('with its whole place on another computer, as Windows copies the names of many files at once, is found', async () => {
+    const at = (name: string, reference?: string) => ({ 'File name': `"C:\\Users\\Shop\\First pieces\\${name}"`, 'Reference number': reference }), { of, mistakes } = await shown({ 'KD-1001-1.jpg': gold, 'IMG_1.jpg': red, 'worn/IMG_1.jpg': blue }, [at('KD-1001-1.jpg'), at('worn\\IMG_1.jpg', 'KD-1002')])
+    expect([of['KD-1001'], of['KD-1002'], mistakes]).toEqual([['KD-1001-1.jpg'], ['worn/IMG_1.jpg'], []])
+  })
   it('saved as JPEG beside the file of the iPhone is taken in its place', async () => { expect(await shown({ 'KD-1001-1.HEIC': heic, 'KD-1001-1.jpg': gold })).toMatchObject({ of: { 'KD-1001': ['KD-1001-1.jpg'] }, mistakes: [], remarks: [] }) })
+  it('whose name begins with the number of a piece belongs to it, after those that have a number, and a copy keeps the number of the first', async () => {
+    const colours = await Promise.all(['white', 'black', 'grey', 'pink', 'brown', 'navy'].map((x) => picture(x)))
+    const { of, mistakes, remarks } = await shown({ 'KD-1001 worn.jpg': gold, 'kd1001 from the front 2.jpg': red, 'KD-1001-3 - Copy.jpg': blue, 'KD-1001-2.jpg': green, 'Copy of KD-1002-2.jpg': colours[0], 'KD-1002-1 copy 2.jpg': colours[1], 'KD-1002-3 - Copy (2).jpg': colours[2], 'KD-10011.jpg': colours[3] })
+    expect([of, mistakes, remarks]).toEqual([{ 'KD-1001': ['KD-1001-2.jpg', 'KD-1001-3 - Copy.jpg', 'KD-1001 worn.jpg', 'kd1001 from the front 2.jpg'], 'KD-1002': ['KD-1002-1 copy 2.jpg', 'Copy of KD-1002-2.jpg', 'KD-1002-3 - Copy (2).jpg'] }, [], ['The names of these photographs begin with the number of a piece, so they stand behind its numbered ones: KD-1001 worn.jpg and kd1001 from the front 2.jpg.', 'These photographs belong to no piece, and are not loaded: KD-10011.jpg. Give each a row on the sheet “Photographs”, or a name such as KD-1001-1.jpg.']])
+    // A photograph of a bill has the name of a client on it. Such papers are never taken by themselves.
+    expect((await shown({ 'KD-1001 bill.jpg': gold, 'KD-1001_GIA_report.jpg': red, 'KD-1001 identical one.jpg': blue })).of['KD-1001']).toEqual(['KD-1001 identical one.jpg'])
+    // The longest number that fits is the one that is meant.
+    expect((await shown({ 'KD-1-2 front.jpg': gold, 'KD-1 front.jpg': red }, [], [{ 'Reference number': 'KD-1', Name: 'a' }, { 'Reference number': 'KD-1-2', Name: 'b' }])).of).toEqual({ 'KD-1': ['KD-1 front.jpg'], 'KD-1-2': ['KD-1-2 front.jpg'] })
+  })
   it('that belongs to no piece is named, and so is what is no photograph', async () => {
-    const { of, mistakes, remarks } = await shown({ 'IMG_1.jpg': gold, 'KD-1001-front.jpg': red, 'KD-9999-1.heic': heic, 'KD-1001-1.pdf': 'paper', 'film/KD-1001-1.mp4': 'film' })
+    const { of, mistakes, remarks } = await shown({ 'IMG_1.jpg': gold, 'KD-9999-1.heic': heic, 'KD-1001-1.pdf': 'paper', 'film/KD-1001-1.mp4': 'film' })
     expect([of['KD-1001'], mistakes, remarks]).toEqual([[], [], [
-      'These photographs belong to no piece, and are not loaded: IMG_1.jpg, KD-1001-front.jpg and KD-9999-1.heic. Give each a row on the sheet “Photographs”, or a name such as KD-1001-1.jpg.',
+      'These photographs belong to no piece, and are not loaded: IMG_1.jpg and KD-9999-1.heic. Give each a row on the sheet “Photographs”, or a name such as KD-1001-1.jpg.',
       'These are no photographs, and are not loaded: film/KD-1001-1.mp4 and KD-1001-1.pdf. Films and papers are put in by hand, in the library of the admin.',
     ]])
   })

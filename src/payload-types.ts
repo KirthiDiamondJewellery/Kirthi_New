@@ -253,7 +253,7 @@ export interface Piece {
         clarity?: string | null;
         cut?: string | null;
         /**
-         * Has to be said of a diamond.
+         * Has to be said of a diamond, Polki too.
          */
         origin?: ('natural' | 'laboratory-grown') | null;
         treatment?: string | null;
@@ -262,6 +262,9 @@ export interface Piece {
       }[]
     | null;
   certificateLab?: ('GIA' | 'IGI' | 'Other') | null;
+  /**
+   * Of another laboratory its name stands in front, for example SGL 204417. Several reports have a comma between them.
+   */
   certificateNumber?: string | null;
   /**
    * Not shown on the site yet.
@@ -277,6 +280,9 @@ export interface Piece {
   goldPurity?: ('9kt' | '14kt' | '18kt' | '20kt' | '22kt' | '23kt' | '24kt' | 'none') | null;
   diamondValue?: number | null;
   colouredStoneValue?: number | null;
+  /**
+   * For the whole piece, and not in per cent.
+   */
   labour?: number | null;
   hallmarkCharge?: number | null;
   /**

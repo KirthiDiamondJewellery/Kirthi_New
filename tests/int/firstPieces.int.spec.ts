@@ -80,10 +80,10 @@ describe('the first pieces, loaded from a spreadsheet', () => {
     RING,
     { 'Reference number': 'KD-1002', Name: 'Plain bangle', Metal: 'Yellow gold', 'Fixed price instead': 150000 },
     { 'Reference number': 'KD-1003', Name: 'Lily pendant', 'How it is sold': 'By enquiry only' },
-    { 'Reference number': 'KD-1004', Name: 'Fern chain', Metal: 'Yellow gold', 'Gold purity': '22 carat (916)', 'Net weight': 8, Labour: 9000, 'Ready, or made to order?': 'Made to order', 'Days until delivery': 21 },
+    { 'Reference number': 'KD-1004', Name: 'Fern chain', Metal: 'Yellow gold', 'Gold purity': '22 carat (916)', 'Net weight': 8, Labour: 9000, 'Is it ready, or made to order?': 'Made to order', 'Days until delivery': 21 },
   ]
   const STONES: Line[] = [
-    { 'Reference number': 'KD-1001', Stone: 'Diamond', 'Natural or laboratory-grown': 'Natural', Shape: 'Round brilliant', 'How many': 1, 'Weight in carats': 0.5, Colour: 'F', Clarity: 'VS1' },
+    { 'Reference number': 'KD-1001', Stone: 'Diamond', 'Is it natural or laboratory-grown?': 'Natural', Shape: 'Round brilliant', 'How many': 1, 'Weight in carats': 0.5, Colour: 'F', Clarity: 'VS1' },
     { 'Reference number': 'KD-1001', Stone: 'Ruby', 'How many': 2 },
     { 'Reference number': 'KD-1003', Stone: 'Diamond' },
   ]
@@ -170,9 +170,9 @@ describe('the first pieces, loaded from a spreadsheet', () => {
     const was = await written(), again = await load(folder)
     expect([did(again), again.photographs, await written()]).toEqual([[[], [], [], ALL, []], { made: [], renewed: [], same: FILES }, was])
     // A cell that was emptied empties its box, and a stone that was taken out goes.
-    await fill(folder, { Pieces: [{ ...RING, Size: null, 'Is it a ring?': null, 'Inner diameter': null, 'Which boutique has it?': null, Labour: 19000 }, ...PIECES.slice(1)], Stones: STONES.slice(1), Photographs: PHOTOS })
+    await fill(folder, { Pieces: [{ ...RING, Category: null, Size: null, 'Is it a ring?': null, 'Inner diameter': null, 'Which boutique has it?': null, Labour: 19000 }, ...PIECES.slice(1)], Stones: STONES.slice(1), Photographs: PHOTOS })
     expect(did(await load(folder))).toEqual([[], [], [ALL[0]], ALL.slice(1), []])
-    expect(await piece('KD-1001')).toMatchObject({ sizes: null, isRing: null, ringInside: null, liesAt: null, labour: 19000, stones: [{ type: 'Ruby' }], _status: 'draft', savedBy: null })
+    expect(await piece('KD-1001')).toMatchObject({ category: null, sizes: null, isRing: null, ringInside: null, liesAt: null, labour: 19000, stones: [{ type: 'Ruby' }], _status: 'draft', savedBy: null })
     expect(await photographs(await piece('KD-1001'))).toEqual(['KD-1001-1.webp', 'KD-1001-2.webp'])
     expect((await newest('pieces')).filter((d) => d.reference === 'KD-1001')).toHaveLength(1)
   }, 60_000)
@@ -405,7 +405,7 @@ describe('pnpm load:pieces', () => {
     expect(await run([])).toEqual({ ok: false, said: 'Say where the workbook lies: pnpm load:pieces <folder>. With “write” after it the pieces are written.\n' })
     const wrong = await folderWith({ Pieces: [{ 'Reference number': 'P1', Name: 'Invented', 'Net weight': '4,2' }, { 'Reference number': 'P1', Name: null }], Notes: [{ Anything: 'Ask in Calicut' }] })
     const { ok, said } = await run([wrong], { DATABASE_URL: '' })
-    expect([ok, said]).toEqual([false, `\nWorth knowing\n  The sheet “Notes” is not read.\nNothing was loaded. Put this right first, then run the same command again:\n  Pieces, row 2, Net weight: “4,2” is not clear. Write 4.2.\n  Pieces, row 3, Name: this cell is empty. Write the name that visitors will read.\n  Pieces, row 3, Reference number: “P1” stands in row 2 as well. Each piece has a number of its own.\n`])
+    expect([ok, said]).toEqual([false, `\nWorth knowing\n  The sheet “Notes” is not read.\nNothing was loaded. Put this right first, then run the same command again:\n  Pieces, row 2, Net weight: “4,2” is not clear. Write 4.2.\n  Pieces, row 3, Name: this cell is empty. Write the name that visitors will read, or empty the whole row if there is no piece in it.\n  Pieces, row 3, Reference number: “P1” stands in row 2 as well. Each piece has a number of its own.\n`])
     expect((await run([wrong, 'wirte'])).said).toMatch(/^Say where the workbook lies/)
   }, 60_000)
 

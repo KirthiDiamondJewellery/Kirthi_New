@@ -6,10 +6,11 @@ import sharp from 'sharp'
 import { whole } from '@/fields'
 import { huidsOf, sameReport, tidyHuid, tidyNumber } from '@/hooks/pieces'
 import type { Piece as Entry } from '@/payload-types'
-import { askAdmin, bare, choice, dayOf, exactly, FIGURES, inWords, isoDay, line, lines, optionsOf, paragraphs, puritiesIn, purity, Wrong, wrong, yes } from './cells'
+import { askAdmin, bare, choice, dayOf, exactly, FIGURES, inWords, isoDay, line, lines, optionsOf, paragraphs, purity, Wrong, wrong, yes } from './cells'
 import { LIMITS, MB, MEDIA_TYPES } from './fileKinds'
 import { indiaDate, noonOf } from './india'
-import { NO_GOLD } from './pricing'
+import { isDiamond, puritiesIn } from './pieceWords'
+import { NO_GOLD, priceOf } from './pricing'
 import { type Cell, NUMBERS, type Sheet, sheetsIn } from './sheet'
 import { andList, oneLine } from './text'
 
@@ -23,11 +24,23 @@ type Row = Record<string, unknown>
 type Kind = 'Pieces' | 'Stones' | 'Photographs'
 /** What the workbook, the folder and the calendar know. */
 type Known = { field?: FlattenedField; today: string; piece: (words: string) => Piece; file: (words: string) => string }
+/** The drawers of the Boutique. A category of the house's own is taken as it is written. */
+export const CATEGORIES = ['Ring', 'Earrings', 'Pendant', 'Necklace', 'Mangalsutra', 'Choker', 'Chain', 'Bracelet', 'Bangle', 'Nose pin', 'Brooch', 'Cufflinks', 'Set']
+const one = (s: string) => bare(s).replace(/(?<=ch|sh|x)es$|s$/, '')
+export const BOUTIQUES = ['Kochi', 'Calicut']
+/** Other names of the two towns. */
+const TOWNS: Record<string, string> = { kozhikode: 'Calicut', cochin: 'Kochi', ernakulam: 'Kochi' }
+/** That a piece is sold is no choice of the admin. It is pressed on a tab there, so somebody is told to do that. */
+export const SOLD = { label: 'Sold', value: 'sold' }
 /** How each kind of column is read. An empty cell gives nothing, and what is not clear is thrown as a sentence. */
 const READ = {
   line, lines, paragraphs, yes, entry: line, exact: exactly, ...FIGURES,
+  category: (cell: Cell) => { const s = line(cell); return s && (CATEGORIES.find((c) => one(c) === one(s)) ?? s) },
   choice: (cell: Cell, { field }: Known) => (field?.name === 'goldPurity' ? purity : choice)(cell, optionsOf(field)),
-  boutique: (cell: Cell) => choice(cell, BOUTIQUES.map((b) => ({ label: b, value: b }))),
+  ready: (cell: Cell, { field }: Known) => choice(cell, [...optionsOf(field), SOLD]),
+  /** One of the admin, or the name of another. */
+  laboratory: (cell: Cell, { field }: Known) => { const s = line(cell); return s && (optionsOf(field).find((o) => bare(o.label) === bare(s))?.value ?? s) },
+  boutique: (cell: Cell) => choice(cell, BOUTIQUES.map((b) => ({ label: b, value: b })), (s) => TOWNS[bare(s)]),
   day: (cell: Cell, { today }: Known) => { const day = dayOf(cell, today); return day && noonOf(day) },
   piece: (cell: Cell, { piece }: Known) => { const s = exactly(cell); return s && piece(s) },
   file: (cell: Cell, { file }: Known) => { const s = line(cell); return s && file(s) },
@@ -38,20 +51,20 @@ const columns = (...list: [string, string, Column['is'], string?][]): Column[] =
 /** The columns of the workbook, and the box of the admin that each is written into. A test compares this list with both. */
 export const SHEETS: Record<Kind, Column[]> = {
   Pieces: columns(
-    ['Reference number*', 'reference', 'exact', 'Each piece has a number of its own, which ties the other sheets to it.'], ['Name*', 'name', 'line', 'Write the name that visitors will read.'],
-    ['Category', 'category', 'line'], ['Collection', 'collection', 'entry'], ['Short description', 'shortDescription', 'lines'], ['Description', 'description', 'paragraphs'], ['The story of its design', 'designStory', 'paragraphs'],
+    ['Reference number*', 'reference', 'exact', 'Each piece has a number of its own, which ties the other sheets to it.'], ['Name*', 'name', 'line', 'Write the name that visitors will read, or empty the whole row if there is no piece in it.'],
+    ['Category', 'category', 'category'], ['Collection', 'collection', 'entry'], ['Short description', 'shortDescription', 'lines'], ['Description', 'description', 'paragraphs'], ['The story of its design', 'designStory', 'paragraphs'],
     ['Metal', 'metal', 'line'], ['Gold purity', 'goldPurity', 'choice'], ['Gross weight (g)', 'grossWeight', 'grams'], ['Net weight (g)', 'netWeight', 'grams'], ['Gold to charge (g), if not the net weight', 'goldWeight', 'grams'],
     ['Measurements', 'dimensions', 'line'], ['Size', 'sizes', 'line'], ['Is it a ring?', 'isRing', 'yes'], ['Inner diameter (mm)', 'ringInside', 'millimetres'],
-    ['Diamonds (Rs)', 'diamondValue', 'rupees'], ['Coloured stones (Rs)', 'colouredStoneValue', 'rupees'], ['Labour (Rs)', 'labour', 'rupees'], ['Hallmarking (Rs)', 'hallmarkCharge', 'rupees'], ['Fixed price instead (Rs, with GST)', 'price', 'rupees'],
-    ['How it is sold', 'sellingMode', 'choice'], ['Ready, or made to order?', 'availability', 'choice'], ['Days until delivery', 'promiseDays', 'days'], ['Can it be changed or made again?', 'customisable', 'lines'], ['Care', 'care', 'lines'],
-    ['Report from', 'certificateLab', 'choice'], ['Report number', 'certificateNumber', 'exact'], ['HUID', 'huid', 'exact'], ['No hallmark, because', 'hallmarkExempt', 'choice'], ['Which boutique has it?', 'liesAt', 'boutique'],
+    ['Diamonds (Rs)', 'diamondValue', 'rupees'], ['Coloured stones (Rs)', 'colouredStoneValue', 'rupees'], ['Labour (Rs)', 'labour', 'labour'], ['Hallmarking (Rs)', 'hallmarkCharge', 'rupees'], ['Fixed price instead (Rs, with GST)', 'price', 'rupees'],
+    ['How it is sold', 'sellingMode', 'choice'], ['Is it ready, or made to order?', 'availability', 'ready'], ['Days until delivery', 'promiseDays', 'days'], ['Can it be changed or made again?', 'customisable', 'lines'], ['Care', 'care', 'lines'],
+    ['Report from', 'certificateLab', 'laboratory'], ['Report number', 'certificateNumber', 'exact'], ['HUID', 'huid', 'exact'], ['No hallmark, because', 'hallmarkExempt', 'choice'], ['Which boutique has it?', 'liesAt', 'boutique'],
   ),
   Stones: columns(
-    ['Reference number*', 'reference', 'piece', 'Write it in every row, also when it is the same as above.'], ['Stone*', 'type', 'line', 'Write which stone it is, for example diamond.'], ['Natural or laboratory-grown', 'origin', 'choice'],
+    ['Reference number*', 'reference', 'piece', 'Write it in every row, also when it is the same as above.'], ['Stone*', 'type', 'line', 'Write which stone it is, for example diamond, or empty the whole row if there is no stone in it.'], ['Is it natural or laboratory-grown?', 'origin', 'choice'],
     ['Shape', 'shape', 'line'], ['How many', 'count', 'many'], ['Weight in carats', 'carat', 'carats'], ['Colour', 'colour', 'line'], ['Clarity', 'clarity', 'line'], ['Cut', 'cut', 'line'], ['Setting', 'setting', 'line'], ['Treatment', 'treatment', 'line'],
   ),
   Photographs: columns(
-    ['File name*', 'filename', 'file', 'Write how the file is called.'], ['Reference number*', 'reference', 'piece', 'Write the number of the piece that it shows.'], ['What it shows', 'alt', 'line'], ['Which picture is it?', 'role', 'choice'],
+    ['File name*', 'filename', 'file', 'Write how the file is called, or empty the whole row if there is no photograph in it.'], ['Reference number*', 'reference', 'piece', 'Write the number of the piece that it shows.'], ['What it shows', 'alt', 'line'], ['Which picture is it?', 'role', 'choice'],
     ['Photographer or source', 'source', 'line'], ['Taken on', 'takenOn', 'day'], ['Does it show a person who can be recognised?', 'withheld', 'yes'],
   ),
 }
@@ -61,13 +74,13 @@ const ASIDE = ['How to fill this in', 'Lists']
 export const HINT = '↑ '
 /** The piece on the first sheet of the workbook, which does not exist. */
 export const EXAMPLE = 'KD-0000'
-export const BOUTIQUES = ['Kochi', 'Calicut']
 /** A heading without its star and its unit, as a sentence names it. */
 export const plainHeading = (heading: string) => heading.replace(/\*$| \(.*$/, '')
 
 /** `row`: where the sheet says what it shows. */
 export type Photograph = { name: string; path: string; mark: string; type: string; boxes: Row; row?: number }
-export type Piece = { reference: string; name: string; row: number; boxes: Row; named: { collection?: string; liesAt?: string }; photographs: { photo: Photograph; role: string }[] }
+/** `stoneRows`: where on the sheet its stones stand. */
+export type Piece = { reference: string; name: string; row: number; boxes: Row; named: { collection?: string; liesAt?: string }; sold?: true; stoneRows: number[]; photographs: { photo: Photograph; role: string }[] }
 export type Read = { pieces: Piece[]; mistakes: string[]; remarks: string[] }
 
 const same = (a: string, b: string) => oneLine(a).toLowerCase() === oneLine(b).toLowerCase()
@@ -75,14 +88,30 @@ const same = (a: string, b: string) => oneLine(a).toLowerCase() === oneLine(b).t
 const some = (names: string[]) => andList(names.length > 12 ? [...names.slice(0, 10), `${names.length - 10} more`] : names)
 /** Mistakes in the order in which somebody goes through the workbook, sheet after sheet and row after row, and after them the files. */
 export function inOrder(mistakes: string[]) {
-  const kinds = Object.keys(SHEETS), at = (says: string) => { const [, kind, row = 0] = /^(\w+)(?:, row (\d+))?[,:] /.exec(says) ?? []; return (kinds.includes(kind) ? kinds.indexOf(kind) : kinds.length) * 2 ** 21 + Number(row) }
+  const kinds = Object.keys(SHEETS), at = (says: string) => { const [, kind, row = 0] = /^(\w+)(?:, rows? (\d+))?[,: ]/.exec(says) ?? []; return (kinds.includes(kind) ? kinds.indexOf(kind) : kinds.length) * 2 ** 21 + Number(row) }
   return mistakes.sort((a, b) => at(a) - at(b))
 }
+/** “row 4”, “rows 3, 5 and 6”, “rows 7 to 9”. */
+const rowsInWords = (rows: number[]) => {
+  const runs = rows.reduce<number[][]>((all, r) => (r - 1 === all.at(-1)?.at(-1) ? [...all.slice(0, -1), [...all.at(-1)!, r]] : [...all, [r]]), [])
+  return `row${rows.length > 1 ? 's' : ''} ${andList(runs.flatMap((run) => (run.length > 2 ? [`${run[0]} to ${run.at(-1)}`] : run.map(String))))}`
+}
+/** Whether one slip of a finger lies between them: a sign too many or too few, another one, or two that have changed places. */
+const near = (a: string, b: string) => {
+  const [s, l] = a.length < b.length ? [a, b] : [b, a]
+  let i = 0
+  while (i < s.length && s[i] === l[i]) i++
+  return s !== l && (s.slice(i + 1) === l.slice(i + 1) || s.slice(i) === l.slice(i + 1) || (s[i] === l[i + 1] && s[i + 1] === l[i] && s.slice(i + 2) === l.slice(i + 2)))
+}
+/** The only one of them that somebody can have meant. */
+const meant = (word: string, of: string[], by: (s: string) => string) => { const all = of.filter((o) => near(by(o), by(word))); return all.length === 1 ? ` Is ${all[0]} meant?` : '' }
 /** The letters over a column, counted from 0. */
 const letters = (i: number): string => (i < 26 ? '' : letters(Math.floor(i / 26) - 1)) + String.fromCharCode(65 + (i % 26))
 
 const PICTURE = /\.(jpe?g|jfif|png|webp|avif|tiff?|hei[cf]|gif|bmp|psd|dng|cr[23]|nef|arw|raf|orf|rw2)$/i, TAKEN = /\.(jpe?g|jfif|png|webp|avif|tiff?)$/i, IPHONE = /\.hei[cf]$/i
 const withoutEnding = (name: string) => name.replace(/\.[^./]+$/, '')
+/** A photograph of a paper is often called after its piece too. A bill has the name of a client on it. */
+const PAPER = /certificat|(?<!\p{L})(cert|reports?|bills?|invoices?|receipts?|estimates?|card|tag|gia|igi|huid|id|aadhaar|pan)(?!\p{L})/iu
 /** Every file in the folder, with the folders it lies in. */
 async function filesIn(folder: string) {
   const found: string[] = []
@@ -177,69 +206,111 @@ export async function readPieces(folder: string, config: SanitizedConfig, now = 
   // 2. What each cell means.
   /** The pieces that a number fits: as it is written, or else by its letters and figures alone. */
   const fitting = (...words: string[]) => { const exact = pieces.filter((p) => words.some((w) => same(p.reference, w))); return exact.length ? exact : pieces.filter((p) => bare(p.reference) === bare(words[0])) }
-  /** What the name of a photograph says: “KD-1001-2.jpg” and “KD 1001 (2).jpg” are the second one of KD-1001. */
-  const byName = (file: string): { found: Piece[]; n: number } => {
-    const name = withoutEnding(path.posix.basename(file)), [, stem = name, n] = /^(.*?)[\s\-_.([]*(\d+)[)\]]?$/.exec(name) ?? [], found = fitting(stem, name)
-    return { found, n: found.length === 1 && same(found[0].reference, name) ? 0 : Number(n ?? 0) }
+  /**
+   * What the name of a photograph says: “KD-1001-2.jpg” and “KD 1001 (2).jpg” are the second one of KD-1001, and so is
+   * a copy of them. One that only begins with the number, such as “KD-1001 worn.jpg”, stands behind them (`loose`).
+   */
+  const byName = (file: string): { found: Piece[]; n: number; loose?: true } => {
+    const name = withoutEnding(path.posix.basename(file)).replace(/^copy of\s+|[\s_-]+copy(\s*\(?\d+\)?)?$/gi, ''), [, stem = name, n] = /^(.*?)[\s\-_.([]*(\d+)[)\]]?$/.exec(name) ?? [], found = fitting(stem, name)
+    if (found.length || PAPER.test(name)) return { found, n: found.length === 1 && same(found[0].reference, name) ? 0 : Number(n ?? 0) }
+    const begins = pieces.filter(({ reference }) => { const signs = [...bare(reference)]; return signs.length && new RegExp(`^${signs.join('[^\\p{L}\\p{N}]*')}(?!${/\d/.test(signs.at(-1)!) ? '\\d' : '\\p{L}'})`, 'iu').test(name) })
+    return { found: begins.filter((p) => begins.every((o) => bare(o.reference).length <= bare(p.reference).length)), n: Infinity, loose: true }
   }
   const known: Known = {
     today,
-    piece: (words) => { const found = fitting(words); return found.length === 1 ? found[0] : wrong(found.length ? `“${words}” fits ${andList(found.map((p) => p.reference))}. Write it as it stands on the sheet “Pieces”.` : `“${words}” is not on the sheet “Pieces”. Write it as it stands there.`) },
-    file: (words) => {
-      const want = words.replaceAll('\\', '/').toLowerCase(), low = (n: string) => n.normalize('NFC').toLowerCase(), is = (n: string, w: string) => n === w || n.endsWith(`/${w}`)
-      const found = [names.filter((n) => low(n) === want), names.filter((n) => is(low(n), want)), names.filter((n) => PICTURE.test(n) && [want, withoutEnding(want)].some((w) => is(withoutEnding(low(n)), w)))].find((f) => f.length) ?? []
-      return found.length === 1 ? found[0] : wrong(found.length ? `“${words}” is in the folder more than once: ${andList(found)}. Write its folder in front of it.` : `there is no “${words}” in the folder. Write the name as the file is called, or put the file there.`)
+    piece: (words) => { const found = fitting(words); return found.length === 1 ? found[0] : wrong(found.length ? `“${words}” fits ${andList(found.map((p) => p.reference))}. Write it as it stands on the sheet “Pieces”.` : `“${words}” is not on the sheet “Pieces”.${meant(words, pieces.map((p) => p.reference), bare)} Write it as it stands there.`) },
+    file: (cell) => {
+      // Windows copies the names of many files at once, each with its whole place on that computer and between quotation marks.
+      const words = cell.replace(/^"(.*)"$/, '$1'), place = words.replaceAll('\\', '/').toLowerCase(), whole = /^([a-z]:)?\//.test(place), low = (n: string) => n.normalize('NFC').toLowerCase(), is = (n: string, w: string) => n === w || n.endsWith(`/${w}`)
+      const ends = names.filter((n) => whole && place.endsWith(`/${low(n)}`)).sort((a, b) => b.length - a.length).slice(0, 1), want = whole ? place.split('/').at(-1)! : place
+      const found = [ends, names.filter((n) => low(n) === want), names.filter((n) => is(low(n), want)), names.filter((n) => PICTURE.test(n) && [want, withoutEnding(want)].some((w) => is(withoutEnding(low(n)), w)))].find((f) => f.length) ?? []
+      return found.length === 1 ? found[0] : wrong(found.length ? `“${words}” is in the folder more than once: ${andList(found)}. Write its folder in front of it.` : `there is no “${words}” in the folder.${meant(want, names.filter((n) => PICTURE.test(n)), (n) => withoutEnding(path.posix.basename(low(n))))} Write the name as the file is called, or put the file there.`)
     },
   }
   /** The rows of a sheet with the value for each box, and with a way to say what is wrong in one of them. */
-  const rowsOf = (kind: Kind) => filled(kind).map(({ row, cells }) => {
-    const is: Row = {}, no = (box: string, says: string) => { mistakes.push(`${kind}, row ${row}, ${plainHeading(SHEETS[kind].find((c) => c.box === box)!.heading)}: ${says}`) }
-    for (const c of SHEETS[kind]) {
-      const cell = cells.get(c), field = FIELDS[kind].find((f) => f.name === c.box)
-      try {
-        let value: unknown = READ[c.is](cell, { ...known, field })
-        if (value !== null && c.box in TIDY) value = TIDY[c.box as keyof typeof TIDY]({ value })
-        if (value !== null && (c.is in FIGURES || c.is === 'exact')) askAdmin(value, c.is === 'many' ? { validate: whole(1) } : field!, cell, config)
-        if (value === null && c.is === 'piece' && is.filename) { const { found } = byName(is.filename as string); value = found.length === 1 ? found[0] : null }
-        is[c.box] = value
-        if (value === null && c.needs) wrong(`this cell is empty. ${c.needs}`)
-      } catch (e) { if (!(e instanceof Wrong)) throw e; no(c.box, e.message) }
-    }
-    return { row, is, no }
-  })
+  const rowsOf = (kind: Kind) => {
+    // Rows that were pulled down too far all lack the same cells, and one sentence says it of all of them.
+    const lacks = new Map<string, { empty: Column[]; at: number[] }>()
+    const rows = filled(kind).map(({ row, cells }) => {
+      const is: Row = {}, empty: Column[] = [], no = (box: string, says: string) => { mistakes.push(`${kind}, row ${row}, ${plainHeading(SHEETS[kind].find((c) => c.box === box)!.heading)}: ${says}`) }
+      for (const c of SHEETS[kind]) {
+        const cell = cells.get(c), field = FIELDS[kind].find((f) => f.name === c.box)
+        try {
+          let value: unknown = READ[c.is](cell, { ...known, field })
+          if (value !== null && c.box in TIDY) value = TIDY[c.box as keyof typeof TIDY]({ value })
+          if (value !== null && (c.is in FIGURES || c.is === 'exact')) askAdmin(value, c.is === 'many' ? { validate: whole(1) } : field!, cell, config)
+          if (value === null && c.is === 'piece' && is.filename) { const { found } = byName(is.filename as string); value = found.length === 1 ? found[0] : null }
+          is[c.box] = value
+          if (value === null && c.needs) empty.push(c)
+        } catch (e) { if (!(e instanceof Wrong)) throw e; no(c.box, e.message) }
+      }
+      const which = empty.map((c) => c.box).join()
+      if (which) lacks.set(which, { empty, at: [...(lacks.get(which)?.at ?? []), row] })
+      return { row, is, no }
+    })
+    for (const { empty, at } of lacks.values()) mistakes.push(`${kind}, ${rowsInWords(at)}, ${andList(empty.map((c) => plainHeading(c.heading)))}: ${empty.length * at.length > 1 ? 'these cells are' : 'this cell is'} empty. ${empty.map((c) => c.needs).join(' ')}`)
+    return rows
+  }
 
   const rows = rowsOf('Pieces'), notes = new Map<string, string[]>(), usual = first('Pieces', 'goldPurity'), called = (value: unknown) => optionsOf(FIELDS.Pieces.find((f) => f.name === 'goldPurity')).find((o) => o.value === value)!.label
+  /** What is said of several pieces at once, with their numbers in the place of {}, or some of them in that of {some}. */
+  const note = (reference: string, says: string) => { const of = notes.get(says) ?? []; if (!of.includes(reference)) notes.set(says, [...of, reference]) }
+  // The admin names two laboratories. Of any other the name stands in front of the number, and the page says both.
+  for (const { is } of rows) if (is.certificateLab && !optionsOf(FIELDS.Pieces.find((f) => f.name === 'certificateLab')).some((o) => o.value === is.certificateLab)) {
+    const { certificateLab: lab, certificateNumber: number, reference } = is as Record<string, string | null>, name = /^[a-z]{2,5}$/i.test(lab!) ? lab!.toUpperCase() : lab!
+    is.certificateLab = number ? 'Other' : null
+    if (number && !bare(number).startsWith(bare(name))) is.certificateNumber = `${name} ${number}`
+    if (!number && reference) note(reference, `“${lab}” is named as the laboratory of {}, and there is no report number. The admin has no box for the name alone, so nothing is entered.`)
+  }
   for (const [i, { row, is, no }] of rows.entries()) {
     const p = is as Partial<Entry>, { reference = null, metal, netWeight, grossWeight, goldPurity } = p
     /** An earlier row of which this is true, or nothing. */
     const above = (fits: (o: typeof p) => boolean) => rows.slice(0, i).find((r) => fits(r.is))?.row, there = (words: string, at: number, has: string) => `“${words}” stands in row ${at} as well. Each piece has ${has} of its own.`
-    const twin = reference && above((o) => Boolean(o.reference) && same(o.reference!, reference)), mark = huidsOf(p).find((h) => above((o) => huidsOf(o).includes(h))), report = above((o) => sameReport(o, p))
+    const twin = reference && above((o) => Boolean(o.reference) && same(o.reference!, reference)), mark = huidsOf(p).find((h) => above((o) => huidsOf(o).includes(h))), report = above((o) => Boolean(sameReport(o, p)))
     if (reference && bare(reference) === bare(EXAMPLE)) no('reference', `${EXAMPLE} is the invented example on the first sheet. Write the number of your own piece.`)
     if (twin) no('reference', there(reference, twin, 'a number'))
     if (mark) no('huid', there(mark, above((o) => huidsOf(o).includes(mark))!, 'one'))
-    if (report) no('certificateNumber', there(p.certificateNumber!, report, 'one'))
+    if (report) no('certificateNumber', there(sameReport(rows.find((r) => r.row === report)!.is, p)!, report, 'one'))
     if (netWeight && grossWeight && netWeight > grossWeight) no('netWeight', `${netWeight} is more than the gross weight, ${grossWeight}. The net weight is the piece without its stones. Correct one of the two.`)
-    if (p.ringInside && !p.isRing) no('ringInside', 'only a ring has one. Write Yes under “Is it a ring?”, or empty this cell.')
+    const ring = p.isRing ?? (/(^|\s)rings?$/i.test(p.category ?? '') && !/\b(ear|nose|toe)\s*rings?$/i.test(p.category!))
+    if (p.ringInside && !ring) no('ringInside', 'only a ring has one. Write Yes under “Is it a ring?”, or empty this cell.')
     const named = puritiesIn(metal ?? ''), gold = (/\bgold\b/i.test(metal ?? '') || named.length > 0) && !/plated|vermeil|filled|gilt/i.test(metal!)
     if (gold && goldPurity && (goldPurity === NO_GOLD || (named.length && !named.includes(goldPurity as never)))) no('goldPurity', `${called(goldPurity)} is chosen, and the metal is “${metal}”. Correct one of the two.`)
     if (!reference || twin) continue
 
-    const boxes: Row = { stones: [] }, note = (says: string) => notes.set(says, [...(notes.get(says) ?? []), reference])
+    const boxes: Row = { stones: [] }, sold = is.availability === SOLD.value
     for (const { box, is: kind } of SHEETS.Pieces) if (kind !== 'entry' && kind !== 'boutique') boxes[box] = is[box] ?? (box === 'goldPurity' ? null : first('Pieces', box))
+    if (sold) boxes.availability = first('Pieces', 'availability')
     if (gold && !goldPurity) {
       const fits = named.every((n) => n === usual)
       if (fits) boxes.goldPurity = usual
-      note(fits ? `No gold purity is written for {}, though the metal is gold. The first choice of the admin is entered: ${called(usual)}. Look whether that is right.` : `No gold purity is written for {}, and the metal names another than the first choice of the admin, ${called(usual)}. The box stays empty. Write the purity there.`)
+      note(reference, fits ? `No gold purity is written for {}, though the metal is gold. The first choice of the admin is entered: ${called(usual)}. Look whether that is right.` : `No gold purity is written for {}, and the metal names another than the first choice of the admin, ${called(usual)}. The box stays empty. Write the purity there.`)
     }
-    if (!p.goldWeight && netWeight && goldPurity !== NO_GOLD && (gold || !metal)) { boxes.goldWeight = netWeight; note('The gold to charge is not written for {some}. The net weight is entered there.') }
-    if (/(^|\s)rings?$/i.test(p.category ?? '') && !/\b(ear|nose|toe)\s*rings?$/i.test(p.category!) && is.isRing === null) note('The category says ring for {}, and “Is it a ring?” is empty. Write Yes there, or the site does not ask for the size.')
-    pieces.push({ reference, name: p.name ?? '', row, boxes, named: { ...(is.collection ? { collection: String(is.collection) } : {}), ...(is.liesAt ? { liesAt: String(is.liesAt) } : {}) }, photographs: [] })
+    if (!p.goldWeight && netWeight && goldPurity !== NO_GOLD && (gold || !metal)) { boxes.goldWeight = netWeight; note(reference, 'The gold to charge is not written for {some}. The net weight is entered there.') }
+    if (ring && is.isRing === null) { boxes.isRing = true; note(reference, '“Is it a ring?” is empty for {}, and the category says ring. Yes is entered there.') }
+    for (const box of ['name', 'category', 'metal'] as const) if (p[box] && p[box] === p[box].toUpperCase() && (p[box].match(/\p{Lu}/gu)?.length ?? 0) > 3) note(reference, `The ${box} of {} is written in capitals, and visitors will read it so. If that is not meant, write it in small letters.`)
+    pieces.push({ reference, name: p.name ?? '', row, boxes, named: { ...(is.collection ? { collection: String(is.collection) } : {}), ...(is.liesAt ? { liesAt: String(is.liesAt) } : {}) }, ...(sold && { sold }), stoneRows: [], photographs: [] })
   }
   if (!rows.length && !mistakes.length) mistakes.push('There is no piece on the sheet “Pieces” yet.')
-  for (const { is: { reference, ...stone } } of rowsOf('Stones')) if (reference) ((reference as Piece).boxes.stones as Row[]).push(stone)
+  for (const { row, is: { reference, ...stone } } of rowsOf('Stones')) if (reference) {
+    const p = reference as Piece, shape = stone.shape as string | null
+    // A spreadsheet completes “Round” from the row above it.
+    if (/brilliant/i.test(shape ?? '') && /pearl|coral|\b(beads?|polkis?)\b/i.test(String(stone.type))) { stone.shape = oneLine(shape!.replace(/brilliant/gi, '')) || null; note(p.reference, 'A brilliant is cut, and pearls, beads, coral and Polki are not. So “brilliant” is left out for stones of {}.') }
+    ;(p.boxes.stones as Row[]).push(stone)
+    p.stoneRows.push(row)
+  }
+  for (const { reference, boxes, sold } of pieces) {
+    const p = boxes as unknown as Entry, stones = p.stones ?? [], each = (s: (typeof stones)[number]) => s.carat! / (s.count ?? 1)
+    if (stones.some((s) => /diamond/i.test(s.type) && Number.isInteger(s.carat) && s.carat! > 2 && each(s) >= 1)) note(reference, 'The diamonds of {} weigh a carat or more each. If cents are meant, write 0.30 for 30: a hundred of them are one carat.')
+    // An empty box counts as nothing, so a price is shown that leaves out what somebody has forgotten.
+    if (sold || p.price || !priceOf(p, ANY_RATE, 0)) continue
+    for (const [box, heading, asked] of [['diamondValue', 'Diamonds', stones.some((s) => isDiamond(s.type))], ['colouredStoneValue', 'Coloured stones', stones.some((s) => !isDiamond(s.type))], ['labour', 'Labour', true]] as const)
+      if (asked && p[box] === null) note(reference, `Nothing is written under ${heading} for {}. The site works out a price without it, and that is too low. Write the amount there, or 0 if there is none.`)
+    if (p.labour && p.goldWeight && p.labour / p.goldWeight < 100) note(reference, 'The labour of {} is less than 100 rupees for each gram of gold. Look whether it is written for the whole piece, and not for one gram.')
+  }
 
   // 3. Which photograph shows which piece, and in which place. A row says it, or else its name.
-  const shown: { file: string; piece: Piece; n: number; role: string }[] = [], said = new Map<string, ReturnType<typeof rowsOf>>(), role = first('Photographs', 'role') as string, stray: string[] = []
+  const shown: { file: string; piece: Piece; n: number; role: string }[] = [], said = new Map<string, ReturnType<typeof rowsOf>>(), role = first('Photographs', 'role') as string, stray: string[] = [], behind: string[] = []
   for (const r of rowsOf('Photographs')) {
     const { filename: file, reference: piece } = r.is as { filename?: string; reference?: Piece }
     if (!file) continue
@@ -248,7 +319,8 @@ export async function readPieces(folder: string, config: SanitizedConfig, now = 
     if (piece) shown.push({ file, piece, n: found.length === 1 && found[0] === piece ? n : Infinity, role: (r.is.role as string) ?? role })
   }
   for (const file of names) if (PICTURE.test(file) && !said.has(file)) {
-    const { found, n } = byName(file)
+    const { found, n, loose } = byName(file)
+    if (loose && found.length) behind.push(file)
     if (found.length > 1) mistakes.push(`${file} fits ${andList(found.map((p) => p.reference))}. Write the number of its piece as it stands on the sheet “Pieces”, or give it a row on the sheet “Photographs”.`)
     else if (found.length) shown.push({ file, piece: found[0], n, role })
     else stray.push(file)
@@ -274,7 +346,7 @@ export async function readPieces(folder: string, config: SanitizedConfig, now = 
       photos.set(file, one.photo)
     }
   }
-  if (iphone.length) mistakes.push(`The site does not take HEIC files, as an iPhone makes them: ${some(iphone)}. Open each on a computer, save it as JPEG, and put that into the folder in its place.`)
+  if (iphone.length) mistakes.push(`The site does not take HEIC files, as an iPhone makes them: ${some(iphone)}. On a Mac, Preview saves them as JPEG (File, Export). Without a Mac, choose “Automatic” under “Transfer to Mac or PC” on the iPhone (Settings, Apps, Photos), and copy them to the computer with the cable once more: then they come as JPEG. Put those into the folder in their place.`)
   for (const p of pieces) {
     const own = shown.filter((s) => s.piece === p && photos.has(s.file)).sort((a, b) => (a.n === b.n ? (a.n === Infinity ? 0 : names.indexOf(a.file) - names.indexOf(b.file)) : a.n - b.n))
     const once = own.filter((s, i) => own.findIndex((o) => photos.get(o.file) === photos.get(s.file)) === i)
@@ -288,11 +360,14 @@ export async function readPieces(folder: string, config: SanitizedConfig, now = 
   // Where somebody has to look at each piece, each is named.
   remarks.push(...[...notes].map(([says, references]) => says.replace('{}', andList(references)).replace('{some}', some(references))))
   const which = (box: string, is: (value: unknown) => boolean) => [...byMark.values()].filter(({ photo }) => is(photo.boxes[box])).map(({ photo }) => photo.name), undated = which('takenOn', (v) => !v), people = which('withheld', Boolean), rest = names.filter((n) => n !== book && !PICTURE.test(n) && !photos.has(n))
-  if (undated.length) remarks.push(`No day is noted in ${some(undated)}, and none is written on the sheet. “Date made” stays empty.`)
-  if (people.length) remarks.push(`Somebody can be recognised in ${andList(people)}. It is loaded with a tick at “Take it off the site”. Once that person has agreed in writing, add the paper to the photograph, under Details, and take the tick away.`)
+  if (undated.length) remarks.push(`No day is noted in ${some(undated)}. WhatsApp, for example, takes it out. The site shows a photograph only with its day, so write it under “Taken on”.`)
+  if (people.length) remarks.push(`Somebody can be recognised in ${andList(people)}. It is loaded with a tick at “Take it off the site”. Once that person has agreed in writing, add the paper to the photograph, under Details, and take the tick away. Until then ${andList(pieces.filter((p) => p.photographs.some(({ photo }) => photo.boxes.withheld)).map((p) => p.reference))} can be published only without it: take it out there, under “Images and film”.`)
+  if (behind.length) remarks.push(`The names of these photographs begin with the number of a piece, so they stand behind its numbered ones: ${some(behind)}.`)
   if (stray.length) remarks.push(`These photographs belong to no piece, and are not loaded: ${some(stray)}. Give each a row on the sheet “Photographs”, or a name such as ${pieces[0]?.reference ?? EXAMPLE}-1.jpg.`)
   if (rest.length) remarks.push(`These are no photographs, and are not loaded: ${some(rest)}. Films and papers are put in by hand, in the library of the admin.`)
   inOrder(mistakes)
   return all
 }
 const TIDY = { huid: tidyHuid, certificateNumber: tidyNumber }
+/** Whether a price is worked out at all does not depend on the rate of the day. */
+const ANY_RATE = { rate18: 10_000, rate22: 10_000, rate24: 10_000 }

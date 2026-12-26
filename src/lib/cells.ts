@@ -1,6 +1,7 @@
 import type { FlattenedField, SanitizedConfig, Validate } from 'payload'
 import { dayInWords } from './india'
-import { PURITIES, purityInWords } from './pricing'
+import { numbersOf } from './pieceWords'
+import { PURITIES } from './pricing'
 import type { Cell } from './sheet'
 import { oneLine } from './text'
 
@@ -41,12 +42,21 @@ export function exactly(cell: Cell): string | null {
   return line(cell)
 }
 
-/** A column of figures: the unit that may stand behind one, what other units come to, and what to write instead of anything that is not clear. */
-type Figures = { unit: RegExp; other?: [RegExp, number][]; write: string; weight?: true; money?: true }
-const figure = ({ unit, other = [], write, weight, money }: Figures) => (cell: Cell): number | null => {
+/**
+ * A column of figures: the unit that may stand behind one, others that are turned into it (`same`) or only asked about (`other`),
+ * and what to write instead of anything that is not clear. `money`: an amount below this is no amount, but something else.
+ * `time`: of “15-20 days” only the longer one can be promised.
+ */
+type Figures = { unit: RegExp; same?: [RegExp, number][]; other?: [RegExp, number][]; write: string; weight?: true; money?: number; time?: true }
+const figure = ({ unit, same = [], other = [], write, weight, money, time }: Figures) => (cell: Cell): number | null => {
   const s = said(cell, write)
   if (s === null) return null
-  const unclear = (instead = write) => wrong(`“${s}” is not clear. ${instead}`)
+  const unclear = (instead = write, is = 'is not clear') => wrong(`“${s}” ${is}. ${instead}`), by = (units: [RegExp, number][], word: string) => units.find(([is]) => is.test(word))?.[1]
+  // An empty cell looks forgotten, so somebody writes “not known” into it.
+  if (!/\d/.test(s)) unclear(`${write.slice(0, -1)}, or leave the cell empty until it is known.`, 'is not a number')
+  if (money && /%|\bper ?cent\b/i.test(s)) unclear(write, 'is a percentage, and not an amount')
+  const [, longer, unitOf = ''] = (time && /^\d+\s*(?:-|–|to|or)\s*(\d+)\s*(\D*)$/i.exec(s)) || []
+  if (longer) unclear(`Write the longer one: ${Number(longer) * (by(same, unitOf.trim()) ?? 1)}.`, 'names two figures')
   const [, written = '', behind = ''] = /^([-+]?[\d.,][\d.,\s]*)(.*)$/s.exec(money ? s.replace(/^(₹|rs\.?|inr|rupees)\s*/i, '') : s) ?? []
   let n = written.trim()
   // 1,20,000 as it is written in India, and 120,000 as elsewhere, are the same amount.
@@ -54,18 +64,24 @@ const figure = ({ unit, other = [], write, weight, money }: Figures) => (cell: C
   const [, before, after] = (!money && /^(\d+),(\d+)$/.exec(n)) || []
   if (after) unclear(`Write ${before}.${after}${after.length === 3 ? ` or ${before}${after}` : ''}.`)
   if (!/^[-+]?(\d+\.?\d*|\.\d+)$/.test(n)) unclear()
-  const word = behind.trim().replace(/\.$/, ''), times = other.find(([is]) => is.test(word))?.[1]
-  if (times) unclear(`Write ${Number((Number(n) * times).toPrecision(12))} if that is meant.`)
-  if (word && !unit.test(word)) unclear()
-  return Number(n) < 0 || (weight && !Number(n)) ? wrong(`“${s}” cannot be right. Leave the cell empty if it is not known.`) : Number(n)
+  const word = behind.trim().replace(/\.$/, ''), times = (many: number) => Number((Number(n) * many).toPrecision(12)), asked = by(other, word), turned = by(same, word)
+  if (asked) unclear(`Write ${times(asked)} if that is meant.`)
+  if (word && !turned && !unit.test(word)) unclear()
+  if (Number(n) < 0 || (weight && !Number(n))) wrong(`“${s}” cannot be right. Leave the cell empty if it is not known.`)
+  // Many shops reckon their labour in per cent, and of “14%” a cell for figures makes 0.14. Taken for rupees it would leave the labour out of the price.
+  if (money && Number(n) && Number(n) < money) unclear(write, money > 1 ? `looks like ${Number(n) < 1 ? times(100) : Number(n)} per cent` : 'is less than one rupee')
+  return times(turned ?? 1)
 }
+const RUPEES: Omit<Figures, 'write'> = { unit: /^(\/[-=]|rs|inr|rupees?|₹|only|[\s.])+$/i, other: [[/^(l|lakhs?|lacs?)$/i, 100_000], [/^(cr|crores?)$/i, 10_000_000], [/^(k|thousand)$/i, 1000]] }
 export const FIGURES = {
-  grams: figure({ unit: /^(g|gr|gms?|gram(me)?s?)$/i, write: 'Write the weight in grams, for example 4.2.', weight: true }),
-  carats: figure({ unit: /^(cts?|carats?)$/i, other: [[/^cents?$/i, 0.01]], write: 'Write the weight in carats, for example 0.45.', weight: true }),
+  // A pavan is eight grams where it is counted, and a little less on the scale.
+  grams: figure({ unit: /^(g|gr|gms?|gram(me)?s?)$/i, other: [[/^(pavans?|pawans?|sovereigns?)$/i, 8]], write: 'Write the weight in grams, for example 4.2.', weight: true }),
+  carats: figure({ unit: /^(cts?|carats?)$/i, same: [[/^cents?$/i, 0.01]], write: 'Write the weight in carats, for example 0.45.', weight: true }),
   millimetres: figure({ unit: /^mm$/i, write: 'Write the diameter in millimetres, for example 16.5.' }),
   many: figure({ unit: /^(nos?|pcs?|pieces?|stones?)$/i, write: 'Write the number of stones, for example 12.' }),
-  days: figure({ unit: /^days?$/i, other: [[/^weeks?$/i, 7]], write: 'Write the number of days, for example 21.' }),
-  rupees: figure({ unit: /^(\/[-=]|rs|inr|rupees?|₹|only|[\s.])+$/i, other: [[/^(l|lakhs?|lacs?)$/i, 100_000], [/^(cr|crores?)$/i, 10_000_000], [/^(k|thousand)$/i, 1000]], write: 'Write the whole amount in rupees, for example 120000.', money: true }),
+  days: figure({ unit: /^days?$/i, same: [[/^weeks?$/i, 7]], write: 'Write the number of days, for example 21.', time: true }),
+  rupees: figure({ ...RUPEES, write: 'Write the whole amount in rupees, for example 120000.', money: 1 }),
+  labour: figure({ ...RUPEES, write: 'Write the labour of the whole piece in rupees, for example 11200.', money: 100 }),
 }
 
 export type Option = { label: string; value: string }
@@ -79,12 +95,8 @@ export function choice(cell: Cell, options: Option[], also = (s: string) => ALSO
   const other = also(s)
   return options.find((o) => [o.label, o.value].some((w) => bare(w) === bare(s)) || o.value === other)?.value ?? wrong(`“${s}” is not in the list. Choose ${orList(options.map((o) => o.label))}.`)
 }
-/** Its carats and its thousandths, such as 18 and 750. */
-const numbersOf = (purity: (typeof PURITIES)[number]) => purityInWords(purity)!.match(/\d+/g)!
 /** The purity of gold, by either of its numbers: “22K”, “916”, “18 carat (750)”. */
 export const purity = (cell: Cell, options: Option[]) => choice(cell, options, (s) => { const all = s.match(/\d+/g) ?? []; return PURITIES.find((p) => all.length && all.every((n) => numbersOf(p).includes(n)))! })
-/** The purities that the name of a metal speaks of: “22kt gold”, “18 and 22 carat gold”, “750 gold”. */
-export const puritiesIn = (metal: string) => PURITIES.filter((p) => { const [carat, fine] = numbersOf(p); return new RegExp(`\\b(${carat}(\\s*([/,&+-]|and|or)\\s*\\d\\d)*[\\s-]?(k|kt|ct|carats?|karats?)|${fine})\\b`, 'i').test(metal) })
 
 export function yes(cell: Cell): boolean | null {
   if (typeof cell === 'boolean') return cell

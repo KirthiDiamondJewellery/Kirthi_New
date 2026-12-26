@@ -3,7 +3,7 @@ import { APIError } from 'payload'
 import { array, text } from 'payload/shared'
 import { contentAccess, isEditorOrOwner, isOwner, isStaff, listAccess, nobody, staffField } from '@/access'
 import { layout } from '@/blocks'
-import { consent, featured, gallery, lastReviewed, media, NOT_YET, place, seoTab, slug, sortOrder, UNSEEN, whole } from '@/fields'
+import { consent, featured, gallery, lastReviewed, media, NOT_YET, place, rupees, seoTab, slug, sortOrder, UNSEEN, whole } from '@/fields'
 import { webLink } from '@/fields/links'
 import { notWhileUsed } from '@/hooks/inUse'
 import { isHuid, pieceProblems, priceSaidTwice, staysWhileTaken, staysWithOrders, tidyHuid, tidyNumber } from '@/hooks/pieces'
@@ -19,7 +19,7 @@ import { comesDown, knownState, restoredAsDraft } from '@/lib/draftSave'
 import { doubledDay, isTime, WEEK, type Opening } from '@/lib/hours'
 import { indiaDate } from '@/lib/india'
 import { pieceNow } from '@/lib/orders/staffEndpoints'
-import { NO_GOLD, PURITIES, purityInWords } from '@/lib/pricing'
+import { NO_GOLD, PURITIES, purityInWords, USUAL_PURITY } from '@/lib/pricing'
 import { redirectProblem, tidyAddress } from '@/lib/redirects'
 
 /** What is typed is saved as soon as the hands rest for a moment. What is deleted can be brought back for a month (see src/lib/tidy.ts). */
@@ -36,6 +36,7 @@ const sent = (field: Field): Field => ({ ...field, access: { update: () => false
 /** A number that stands for one piece alone, and the paper that goes with it. A copy starts without them. */
 const ofOnePiece = { beforeDuplicate: [() => null] }
 const piecePage = page((s) => `/shop/${s}`, { fair: true, more: pieceProblems })
+const amount = rupees(1, 'Write the whole amount in rupees, for example 120000.')
 
 export const Pieces: CollectionConfig = {
   slug: 'pieces',
@@ -75,15 +76,16 @@ export const Pieces: CollectionConfig = {
         { name: 'stones', type: 'array', admin: { description: 'One row for each kind of stone.' }, fields: [
           row({ name: 'type', type: 'text', required: true }, { name: 'shape', type: 'text' }, { name: 'count', type: 'number' }),
           row({ name: 'carat', type: 'number' }, { name: 'colour', type: 'text' }, { name: 'clarity', type: 'text' }, { name: 'cut', type: 'text' }),
-          row({ name: 'origin', type: 'select', options: [{ label: 'Natural', value: 'natural' }, { label: 'Laboratory-grown', value: 'laboratory-grown' }], admin: { description: 'Has to be said of a diamond.' } }, { name: 'treatment', label: 'Treatment, if any', type: 'text' }),
+          row({ name: 'origin', type: 'select', options: [{ label: 'Natural', value: 'natural' }, { label: 'Laboratory-grown', value: 'laboratory-grown' }], admin: { description: 'Has to be said of a diamond, Polki too.' } }, { name: 'treatment', label: 'Treatment, if any', type: 'text' }),
           { name: 'setting', label: 'Setting style', type: 'text' },
         ] },
-        row({ name: 'certificateLab', label: 'Certificate laboratory', type: 'select', options: ['GIA', 'IGI', 'Other'], hooks: ofOnePiece }, { name: 'certificateNumber', type: 'text', hooks: { ...ofOnePiece, beforeValidate: [tidyNumber] } }),
+        row({ name: 'certificateLab', label: 'Certificate laboratory', type: 'select', options: ['GIA', 'IGI', 'Other'], hooks: ofOnePiece }, { name: 'certificateNumber', type: 'text', hooks: { ...ofOnePiece, beforeValidate: [tidyNumber] }, admin: { description: 'Of another laboratory its name stands in front, for example SGL 204417. Several reports have a comma between them.' } }),
         { name: 'certificateFile', type: 'upload', relationTo: 'documents', hooks: ofOnePiece, admin: { description: NOT_YET } },
       ] },
       { label: 'Price', description: 'The price is worked out for you: the gold at today\'s rate, plus what you enter here for diamonds, coloured stones, labour and hallmarking, plus GST. It follows the gold rate by itself.', fields: [
-        row({ name: 'goldWeight', label: 'Gold weight to charge (g)', type: 'number', min: 0, admin: { description: 'Usually the net weight.' } }, { name: 'goldPurity', label: 'Gold purity', type: 'select', defaultValue: '18kt', options: [...PURITIES.map((value) => ({ label: purityInWords(value)!, value })), { label: 'No gold in this piece', value: NO_GOLD }], admin: { description: 'Gold of 18, 22 and 24 carat follows the rate of the day. The others need a fixed price.' } }),
-        row({ name: 'diamondValue', label: 'Diamonds (Rs)', type: 'number', min: 0 }, { name: 'colouredStoneValue', label: 'Coloured stones (Rs)', type: 'number', min: 0 }, { name: 'labour', label: 'Labour (Rs)', type: 'number', min: 0 }, { name: 'hallmarkCharge', label: 'Hallmarking (Rs, before GST)', type: 'number', min: 0 }),
+        row({ name: 'goldWeight', label: 'Gold weight to charge (g)', type: 'number', min: 0, admin: { description: 'Usually the net weight.' } }, { name: 'goldPurity', label: 'Gold purity', type: 'select', defaultValue: USUAL_PURITY, options: [...PURITIES.map((value) => ({ label: purityInWords(value)!, value })), { label: 'No gold in this piece', value: NO_GOLD }], admin: { description: 'Gold of 18, 22 and 24 carat follows the rate of the day. The others need a fixed price.' } }),
+        row({ name: 'diamondValue', label: 'Diamonds (Rs)', type: 'number', min: 0, validate: amount }, { name: 'colouredStoneValue', label: 'Coloured stones (Rs)', type: 'number', min: 0, validate: amount },
+          { name: 'labour', label: 'Labour (Rs)', type: 'number', min: 0, validate: rupees(100, 'Write the labour of the whole piece in rupees, not in per cent. For example 11200.'), admin: { description: 'For the whole piece, and not in per cent.' } }, { name: 'hallmarkCharge', label: 'Hallmarking (Rs, before GST)', type: 'number', min: 0, validate: amount }),
         { name: 'pricePreview', type: 'ui', admin: { disableListColumn: true, components: { Field: '@/components/admin/PriceToday#PriceToday' } } },
         { name: 'sellingMode', label: 'How it is sold', type: 'radio', defaultValue: 'buy', options: [{ label: 'Buy online, or enquire', value: 'buy' }, { label: 'By enquiry only', value: 'enquire' }], admin: { description: 'Once online buying is open, every piece can be bought unless you choose otherwise here.' } },
         row({ name: 'price', label: 'Fixed price instead (Rs, including GST)', type: 'number', min: 1, validate: whole(1), admin: { description: 'Leave empty to use the worked-out price. Fill only for a piece whose price should not follow the gold rate.' } },
