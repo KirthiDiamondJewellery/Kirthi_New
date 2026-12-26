@@ -168,20 +168,28 @@ export async function requestForm(base: string, admin: { email: string; password
       const holds = async (what: string, box: string, want: object) => { const is = (await seen(twice, box)).typed; if (JSON.stringify(is) !== JSON.stringify(want)) fail(`${what} the form holds ${JSON.stringify(is)}`) }
       await visit(twice, base + '/contact')
       await twice.fill('#enquire-form [name="name"]', words.name); await twice.fill('#enquire-form [name="phone"]', words.phone); await twice.selectOption('#enquire-form [name="boutique"]', words.boutique)
-      await openSheet(twice); await twice.fill('#enquire [name="message"]', words.message); await holds('Opened from the bar on the contact page,', sheet, words)
+      await goHome(twice, base); await twice.waitForTimeout(600)
+      await openSheet(twice); await holds('Away from the contact page, on which a request was begun,', sheet, { ...words, message: '' }); await twice.fill('#enquire [name="message"]', words.message)
       // A browser extension that fills every field it finds has filled the one that people cannot see. That stays in this form.
       await twice.locator('#enquire [name="website"]').evaluate((f: HTMLInputElement) => { f.value = 'https://extension.test'; f.dispatchEvent(new Event('input', { bubbles: true })) }); await shut(twice)
-      await holds('After the sheet closed,', '#enquire-form', words)
-      await goHome(twice, base); await twice.goBack(); await twice.waitForURL('**/contact'); await twice.waitForTimeout(800)
-      await holds('After leaving the contact page and coming back,', '#enquire-form', words)
-      await twice.waitForTimeout(1500); await twice.click('#enquire-form [type="submit"]'); await twice.locator('#enquire-form .sent').waitFor({ timeout: 8000 }).catch(() => fail('The request from the contact page was not confirmed'))
+      await twice.goBack(); await twice.waitForURL('**/contact'); await twice.waitForTimeout(800)
+      await holds('Back on the contact page after the request was finished in the sheet,', '#enquire-form', words)
+      const send = async () => { await twice.waitForTimeout(1500); await twice.click('#enquire-form [type="submit"]'); await twice.locator('#enquire-form .sent').waitFor({ timeout: 8000 }).catch(() => fail('The request from the contact page was not confirmed')) }
+      await send()
       const [both] = await stored(words.name)
       if (both?.doubt) fail(`What an extension wrote into the form of the sheet is said of the request from the contact page: “${both.doubt}”`)
-      await openSheet(twice); await holds('After the request was sent,', sheet, { name: '', phone: '', boutique: '', message: '' }); await shut(twice)
-      // "Contact" is the way back to the form for somebody who has another request.
-      await twice.locator('footer a[href="/contact"]').click()
-      if (!(await until(async () => Boolean(await twice.locator('#enquire-form [name="t"]').inputValue()), 5000, 200)) || (await seen(twice, '#enquire-form')).button !== 'Send request') fail('After the thanks on the contact page, “Contact” does not bring a new form')
-      else if (!(await twice.evaluate(() => { const f = document.querySelector('#enquire-form [name="name"]')!, r = f.getBoundingClientRect(); return document.elementFromPoint(r.x + 20, r.y + 20) === f }))) fail('After the thanks on the contact page, “Contact” leaves the visitor at the foot of the page')
+      // Somebody who has another request finds the way back to an empty form: by "Contact", and by the button in the menu.
+      const anew = async (by: string, press: () => Promise<void>) => {
+        await press()
+        if (!(await until(async () => Boolean(await twice.locator('#enquire-form [name="t"]').inputValue()), 5000, 200)) || (await seen(twice, '#enquire-form')).button !== 'Send request') return fail(`After the thanks on the contact page, ${by} does not bring a new form`)
+        if (!(await twice.evaluate(() => { const f = document.querySelector('#enquire-form [name="name"]')!, r = f.getBoundingClientRect(); return document.elementFromPoint(r.x + 20, r.y + 20) === f }))) fail(`After the thanks on the contact page, ${by} leaves the visitor away from the form`)
+        await holds(`After the request was sent, ${by} leads back and`, '#enquire-form', { name: '', phone: '', boutique: '', message: '' })
+      }
+      await anew('“Contact”', () => twice.locator('footer a[href="/contact"]').click())
+      await twice.fill('#enquire-form [name="name"]', 'Two Forms, once more'); await twice.fill('#enquire-form [name="phone"]', words.phone); await send()
+      await anew('the button in the menu', async () => { await twice.locator('header [data-open="menu"]').click(); await twice.locator('dialog.menu [data-open="enquire"]').click(); await twice.waitForTimeout(400) })
+      await goHome(twice, base); await twice.waitForTimeout(600)
+      await openSheet(twice); await holds('After the request was sent,', sheet, { name: '', phone: '', boutique: '', message: '' })
 
       // Whoever leaves the contact page while the request is on its way hears in the sheet what became of it: that the line failed, and later that it has arrived.
       const gone = await visitor()
