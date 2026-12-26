@@ -533,7 +533,7 @@ input, select, textarea { border-radius: 4px; }
   .menu-list .t { font-size: clamp(46px, 4.4vw, 70px); }
   .back-home { border-top: 1px solid var(--rule); padding-right: 0; }
   .years b { --size: clamp(64px, 6.4vw, 104px); font-size: var(--size); min-height: calc(0.86 * var(--size)); }
-  .years .words { display: flex; align-items: end; font-size: calc(var(--size) / 2); line-height: 1; }
+  .years .words { display: flex; align-items: end; font-size: min(calc(var(--size) / 2), 3.4vw); line-height: 1; }
   .card.lead h3 { font-size: min(46px, 5vw - 14px); line-height: 1.04; }
   .stories > :first-child h3 { font-size: min(44px, 5vw - 14px); }
   /* A long word stays whole on a small laptop too: the words of an article keep 140 px and its picture gives way, and people stand three in a row until four have 150 px each. */
