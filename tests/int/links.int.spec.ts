@@ -55,12 +55,11 @@ describe('the menu, the foot of the page and the necklace', () => {
     expect((await ask('POST', '/globals/home', 'editor', { parts: both.map((p, i) => ({ ...p, part: ['heritage', 'boutique'][i] })) })).status).toBe(200)
     const everywhere = async () => [await draw(await Menu()), await draw(await Footer()), await draw(await HomePage())].map((html) => links(html).filter((l) => /^The (Heritage|Boutique)/.test(l)))
     const shop = 'The Boutique > /shop', once = ['The Heritage > /heritage', shop], moved = ['The Heritage > /our-heritage', shop]
-    // The menu is drawn twice: once more for somebody without JavaScript.
-    expect(await everywhere()).toEqual([[...once, ...once], once, once])
+    expect(await everywhere()).toEqual([once, once, once])
     expect((await ask('PATCH', `/pages/${heritage.id}`, 'editor', { slug: 'our-heritage', _status: 'published' })).status).toBe(200)
-    expect(await everywhere()).toEqual([[...moved, ...moved], moved, moved])
+    expect(await everywhere()).toEqual([moved, moved, moved])
     await ask('PATCH', `/pages/${heritage.id}`, 'editor', { _status: 'draft' })
-    expect(await everywhere()).toEqual([[shop, shop], [shop], [shop]])
+    expect(await everywhere()).toEqual([[shop], [shop], [shop]])
     await ask('PATCH', `/pages/${heritage.id}`, 'editor', { _status: 'published' })
     expect((await everywhere())[1]).toEqual(moved)
   })
