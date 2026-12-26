@@ -11,6 +11,7 @@ import { difference, whole } from './pictures'
 import { namedButGone, reading, tooSmall } from './reading'
 import { lighthouseBudgets, WIDTHS } from './site'
 import { templatesInWebKit } from './webkit'
+import { roomForWords } from './look'
 
 const BASELINES = 'tests/visual'
 
@@ -524,6 +525,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
       const is = await eye.evaluate(() => Math.max(innerWidth, document.documentElement.scrollWidth))
       if (is > width) fail(`${path} @${width}: the page is ${is} px wide`)
     }
+    for (const path of ['/shop', '/journal', '/template-kochi']) await roomForWords(eye, base + path, (m) => fail(`${path}: ${m}`))
     await need('the words of The Boutique', '/api/pages', { title: 'What we make', slug: 'shop', kicker: 'From the bench', introduction: 'Words written for the list of pieces.', layout: [{ blockType: 'callToAction', heading: 'Ask beneath the list', action: 'whatsapp' }], _status: 'published' })
     await need('the words of The Journal', '/api/pages', { title: 'Notes from the bench', slug: 'journal', introduction: 'Words written for the list of articles.', _status: 'published' })
     await need('the words of Contact', '/api/pages', { title: 'Talk to us', slug: 'contact', layout: [{ blockType: 'boutiqueCard' }, { blockType: 'enquiryForm', heading: 'What to write', text: 'Words above the form.' }], _status: 'published' })
@@ -846,6 +848,8 @@ export async function storyChecks(base: string, admin: { email: string; password
         for (const m of await barriers(page)) fail(`${path} @${width}: ${m}`)
       }
     }
+    const eye = await browser.newPage()
+    for (const path of ['/brides', '/bespoke', '/template-house']) await roomForWords(eye, base + path, (m) => fail(`${path}: ${m}`))
     // Without JavaScript everything is there to read and to see, and a film can still be played.
     const plain = await (await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 800 } })).newPage()
     for (const [path, wants] of expect) {
