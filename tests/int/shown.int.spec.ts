@@ -1,3 +1,4 @@
+import { readFileSync } from 'fs'
 import { getPayload, type Payload } from 'payload'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -16,7 +17,7 @@ import config from '@/payload.config'
 let payload: Payload
 const users: Record<string, { id: number | string; role: string; name?: string | null; collection: 'users' }> = {}
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64')
-const film = Buffer.concat([Buffer.from([0, 0, 0, 32]), Buffer.from('ftypisom'), Buffer.from([0, 0, 2, 0]), Buffer.from('isomiso2avc1mp41'), Buffer.alloc(400)])
+const film = readFileSync(new URL('../film.mp4', import.meta.url))
 let n = 0
 const file = (name = `shown-${++n}.png`) => ({ data: png, mimetype: 'image/png', name, size: png.length })
 const movie = () => ({ data: film, mimetype: 'video/mp4', name: `shown-${++n}.mp4`, size: film.length })
@@ -251,6 +252,16 @@ describe('the still picture of a film', () => {
     expect(await said(payload.update({ collection: 'media', id: poster.id, data: {}, file: movie(), ...as('editor') }))).toMatch(new RegExp(`${m.filename}.*stays a photograph`))
     await payload.delete({ collection: 'media', id: m.id, ...as('owner') })
     await payload.delete({ collection: 'media', id: poster.id, ...as('owner') })
+  })
+  it('is chosen among photographs, and the film among films, wherever a page asks for the two', async () => {
+    const still = (await picture()).id, film = (await picture({ poster: still }, movie())).id
+    const shown = (data: object) => said(payload.create({ collection: 'pages', data: { title: 'Two films', _status: 'published', ...data } as never }))
+    expect(await shown({ layout: [{ blockType: 'film', film: still }] })).toMatch(/Uploaded film/)
+    expect(await shown({ layout: [{ blockType: 'film', film, poster: film }] })).toMatch(/Poster frame/)
+    expect(await shown({ mainFilm: still })).toMatch(/Main film > Film/)
+    expect(await shown({ mainFilm: film, mainFilmPoster: film })).toMatch(/Poster frame/)
+    expect(await said(payload.create({ collection: 'pieces', data: { name: 'A ring in a film', film: still, _status: 'published' } as never }))).toMatch(/Film/)
+    expect(await shown({ mainFilm: film, mainFilmPoster: still, layout: [{ blockType: 'film', film, poster: still }] })).toBe('nothing was refused')
   })
 })
 

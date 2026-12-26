@@ -26,3 +26,14 @@ export const sending = (library: Library, send: Send, reachable: () => Promise<b
     waits(false)
   }
 }
+
+/**
+ * The form for several files counts one as saved, too, when no answer comes to its form, or none that the site has written:
+ * the line broke, or the host gave up in the middle. So the form gets an answer here that says so. The form for one shows it
+ * as well.
+ */
+export const answered = (ask: typeof fetch): typeof fetch => async (to, init) => {
+  if (!(init?.body instanceof FormData) || !/\/api\/(media|documents)(\?|$)/.test(String(to))) return ask(to, init)
+  const answer = await ask(to, init).catch(() => null)
+  return answer?.headers.get('content-type')?.includes('json') ? answer : Response.json({ errors: [{ message: 'No answer came back, so this may not be saved. Please look in the list first. If it is not saved, save it again.' }] }, { status: 503 })
+}
