@@ -87,6 +87,16 @@ async function shared(page: Page, path: string, width: number, fail: (m: string)
     return [uneven ? `${name} has ${uneven} entries that do not begin at the height of the one before` : '', at.length > 1 && list.matches('.tiles') && at[1].left <= at[0].left ? `the second of ${name} does not stand beside the first` : '', at.some((r) => r.width < 150) ? `${name} is squeezed to ${Math.round(Math.min(...at.map((r) => r.width)))} px` : ''].filter(Boolean)
   }))
   for (const r of rows) fail(`${path} @${width}: ${r}`)
+  // However narrow its column, a number is never broken in two. A long row of numbers breaks between them.
+  const broken = await page.evaluate(() => {
+    const found: string[] = [], texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), r = document.createRange()
+    while (texts.nextNode()) {
+      const node = texts.currentNode
+      if (!node.parentElement?.closest('script, style')) for (const m of (node.textContent ?? '').matchAll(/\d[\d.,]*\d/g)) { r.setStart(node, m.index); r.setEnd(node, m.index + m[0].length); if (new Set([...r.getClientRects()].map((b) => Math.round(b.top))).size > 1) found.push(m[0]) }
+    }
+    return found
+  })
+  if (broken.length) fail(`${path} @${width}: broken in two: ${broken.slice(0, 4).join(', ')}`)
   if (info.h1 !== 1) fail(`${path} @${width}: ${info.h1} h1 elements`)
   if (width < 1024 && small.length) fail(`${path} @${width}: touch targets under 44px: ${small.slice(0, 4).join(', ')}`)
   if (info.junk) fail(`${path} @${width}: the page prints “${info.junk}”`)
@@ -133,7 +143,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
     const media = (await (await fetch(base + `/api/media/${hero}`, { headers: auth })).json()) as { url?: string }
     if (!media.url || !(await fetch(new URL(media.url, base))).ok) fail('A complete photograph does not load for a visitor')
     if ((await fetch(base + `/api/media/${hero}`)).ok) fail('A visitor can read the record of a photograph')
-    const long = await post('/api/pieces', { name: 'A piece with an exceptionally long descriptive name that a real catalogue would never use but an import might produce', slug: 'template-long', reference: 'REFERENCE-NUMBER-OF-UNUSUAL-LENGTH-000000000001', shortDescription: 'Supercalifragilisticexpialidocious'.repeat(6), stones: [{ type: 'Diamond', shape: 'Round brilliant with an unusually long shape description', carat: 12.345, count: 144 }], _status: 'published' })
+    const long = await post('/api/pieces', { name: 'A piece with an exceptionally long descriptive name that a real catalogue would never use but an import might produce', slug: 'template-long', reference: 'REFERENCE-NUMBER-OF-UNUSUAL-LENGTH-000000000001', shortDescription: 'Supercalifragilisticexpialidocious'.repeat(6), images: [{ image: hero, role: 'hero' }], dimensions: 'From 1,250.5 to 1,420.5 mm', sizes: '6 7 8 9 10 11 12 13 14 15 16 17 18', stones: [{ type: 'Diamond', shape: 'Round brilliant with an unusually long shape description', carat: 12.345, count: 144 }], _status: 'published' })
     const full = await post('/api/pieces', {
       name: 'Full piece', slug: 'template-full', reference: 'KD-0001', category: 'Ring', shortDescription: 'A solitaire ring made for one stone.', description: rich('The ring was drawn for the stone it holds.'), designStory: rich('Four claws, cut by hand, hold the stone above a tapered band.'),
       images: [{ image: hero, role: 'hero' }, { image: worn, role: 'on-body' }, { image: sketch, role: 'sketch' }],
@@ -238,7 +248,17 @@ export async function templateChecks(base: string, admin: { email: string; passw
         // A mouse cannot swipe, so there the gallery has two buttons. A finger needs none.
         const next = page.locator('.gallery-meta [data-turn="1"]')
         if ((await next.isVisible()) !== (width === 1440)) fail(`@${width}: the buttons beneath the gallery are ${width === 1440 ? 'missing for a mouse' : 'shown to a finger, which swipes'}`)
-        else if (width === 1440) { await next.click(); await page.waitForTimeout(1000); if ((await page.locator('.gallery [data-count]').innerText()) !== '2') fail(`@${width}: “Next” beneath the gallery does not lead to the second picture`); await page.goto(base + '/shop/template-full', { waitUntil: 'load' }) }
+        else if (width === 1440) {
+          const at = async () => { await page.waitForTimeout(1200); return page.locator('.gallery [data-count]').innerText() }
+          await next.click(); if ((await at()) !== '2') fail(`@${width}: “Next” beneath the gallery does not lead to the second picture`)
+          // Two quick presses are two pictures, and before the first comes the last. The second press comes while the pictures still move.
+          for (const [label, turn, want] of [['Next', '1', '3'], ['Previous', '-1', '2']]) {
+            await page.goto(base + '/shop/template-full', { waitUntil: 'load' }); await page.waitForTimeout(400)
+            await page.locator(`.gallery-meta [data-turn="${turn}"]`).evaluate(async (b: HTMLElement) => { b.click(); await new Promise((r) => setTimeout(r, 120)); b.click() })
+            const is = await at(); if (is !== want) fail(`@${width}: pressed twice from the first picture, “${label}” beneath the gallery leads to picture ${is} instead of ${want}`)
+          }
+          await page.goto(base + '/shop/template-full', { waitUntil: 'load' })
+        }
         // Tap the hero: the viewer opens with the picture, zooms, and closes.
         await page.locator('.gallery-track [data-zoom]').first().click()
         await page.waitForTimeout(500)
@@ -301,6 +321,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
       await page.context().close()
     }
     await viewerWhole(browser, base + '/shop/template-full', fail)
+    await besidePictures(await browser.newPage(), base + '/shop/template-long', (m) => fail(`The very long piece: ${m}`))
     const eye = await browser.newPage()
     for (const look of [besidePictures, bigLetters, lowWindow, oneFace, onPaper, standsOut, staysPut]) await look(eye, base + '/shop/template-full', (m) => fail(`The full piece: ${m}`))
     // Without JavaScript the whole piece is still there to read.
@@ -478,15 +499,18 @@ export async function templateChecks(base: string, admin: { email: string; passw
       ...['page', 'stone', 'deep'].map((tone) => ({ blockType: 'callToAction', heading: 'Come and see', label: 'Ask about the setting, the stone and the time', action: 'consultation', tone })),
       ...['wide', 'full'].flatMap((width) => [{ blockType: 'image', media: photo }, { blockType: 'imagePair', first: photo, second }, { blockType: 'gallery', style: 'swipe', items: [{ item: photo }, { item: second }] }, { blockType: 'gallery', style: 'grid', items: [{ item: photo }, { item: second }] }, { blockType: 'richText', body: rich('Words keep their measure.') }, { blockType: 'comparisonTable', columns: [{ label: 'GIA' }, { label: 'IGI' }], rows: [{ label: 'Founded', cells: [{ value: '1931' }, { value: '1975' }] }] }].map((b) => ({ ...b, width }))),
     ]
-    // With them what a reader meets inside a text: numbers, an upright photograph, a comparison, a date in words, more than eight questions in five groups, two of one heading, a source of several lines.
+    // With them what a reader meets inside a text: numbers, an upright photograph, a comparison, dates in words and in figures, more than eight questions in five groups, two of one heading, a source of several lines.
     const upright = await upload('pages-upright.jpg', 260, { alt: 'An upright picture' }, 900, 1200)
     made.push(['media', upright])
     const long = await need('a question with more to read', '/api/faqs', { question: 'How long does a ring take?', answer: 'A solitaire takes 2 weeks, a bridal set 2 to 4 weeks.', detail: rich('A repair takes 3 to 5 days.'), _status: 'published' })
-    const ago = await need('a date in words', '/api/timeline', { year: '20 years ago', title: 'The second boutique opens.' })
+    const dates = [await need('a date in words', '/api/timeline', { year: '20 years ago', title: 'The second boutique opens.' }), await need('several years', '/api/timeline', { year: '2006 to 2010', title: 'The workshop grows.' }), await need('a decade', '/api/timeline', { year: '1990s', title: 'The first pieces are made to order.' })]
+    const pictured = rich('The ring as it was drawn.')
+    pictured.root.children.push({ type: 'upload', version: 3, format: '', id: '66f0a1b2c3d4e5f6a7b8c9d0', relationTo: 'media', value: upright, fields: null } as never)
     const inText = [
       { blockType: 'richText', body: rich('It weighs 4.2 g and took 2 weeks. The next weighed 12 g and took 3 weeks, open from 10:00 to 19:00, and the third had 24 stones of 1.2 mm, seen in Kochi 682024 within 2 to 4 weeks of the first, or asked about on +91 98470 00001 in 3 days.') },
-      { blockType: 'image', media: upright }, { blockType: 'beforeAfter', heading: 'From paper to gold', before: photo, after: second, beforeLabel: 'Drawing', afterLabel: 'Finished piece' }, { blockType: 'timeline', mode: 'manual', entries: [ago] },
+      { blockType: 'image', media: upright }, { blockType: 'beforeAfter', heading: 'From paper to gold', before: photo, after: second, beforeLabel: 'Drawing', afterLabel: 'Finished piece' }, { blockType: 'timeline', mode: 'manual', entries: dates },
       ...['Visiting', 'Price', 'Certificates', 'Price', 'Repairs'].map((heading) => ({ blockType: 'faqGroup', heading, faqs: [faq, long] })),
+      ...['center', 'end'].flatMap((alignment) => [{ blockType: 'beforeAfter', heading: 'Two sides', before: photo, after: second }, { blockType: 'richText', heading: 'With a drawing', body: pictured }, { blockType: 'callToAction', heading: 'Call us', text: 'In daylight and under the lamp we show how one stone differs from the next.', action: 'call' }, { blockType: 'boutiqueCard' }].map((b) => ({ ...b, alignment }))),
     ]
     await need('a page with every ground and width', '/api/pages', { title: 'Every ground and width', slug: 'template-looks', layout: [...looks, ...inText], _status: 'published' })
     await need('an article with every ground and width', '/api/journal', { title: 'Every ground and width in an article', slug: 'template-article-looks', summary: 'A test of the looks.', directAnswer: 'A test of the looks.', author, publishedOn: '2020-01-01T00:00:00.000Z', layout: [...looks, ...inText], sources: [{ title: 'A source whose title is so long that it takes more than one line of an article, on a wide screen as well as on a phone', url: 'https://example.com/report' }, { title: 'A short source' }], _status: 'published' })

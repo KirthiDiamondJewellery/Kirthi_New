@@ -187,7 +187,8 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
       )
     }
     case 'timeline': {
-      const all = tie(listed(b, 'entries', await timeline()))
+      // The year is set in letters so large that "2006 to 2010" has to break.
+      const all = listed(b, 'entries', await timeline()).map((e) => ({ ...tie(e), year: e.year }))
       return all.length ? <Section b={b} label={b.heading} name="Timeline"><ol className="years">{all.map((e) => <li key={e.id}><b className={e.year.length > 5 ? 'words' : undefined}>{e.year}</b><h3>{e.title}</h3>{e.text ? <p className="sub">{e.text}</p> : null}<Media media={e.media} zoom sizes="(min-width: 900px) 25vw, 100vw" /></li>)}</ol><Films parts={all.map((e) => ({ title: e.title, media: e.media }))} /></Section> : null
     }
     case 'techniques': {

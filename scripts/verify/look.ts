@@ -200,7 +200,11 @@ export async function widthSettings(page: Page, url: string, fail: Say) {
     await visit(page, url, width)
     const { whole, margin, all } = await page.evaluate(() => ({
       whole: document.documentElement.scrollWidth, margin: parseFloat(getComputedStyle(document.querySelector('.bar.top')!).paddingLeft),
-      all: [...document.querySelectorAll('section.wrap.bleed')].flatMap((s) => [...s.querySelectorAll('figure, .pair, .grid-gallery, .gallery, .compare, .split, .cmp-frame, .richtext')].filter((e) => !e.parentElement!.closest('.pair, .grid-gallery, .gallery, .split, .compare')).map((e) => ({ what: `${s.getAttribute('data-block')}, ${s.matches('.full') ? 'full bleed' : 'wide'},`, full: s.matches('.full'), words: e.matches('.richtext'), table: e.matches('.cmp-frame'), left: Math.round(e.getBoundingClientRect().left), right: Math.round(e.getBoundingClientRect().right) }))),
+      all: [...document.querySelectorAll('section.wrap.bleed')].flatMap((s) => [...s.querySelectorAll('figure, .pair, .grid-gallery, .gallery, .compare, .split, .cmp-frame, .richtext')].filter((e) => !e.parentElement!.closest('.pair, .grid-gallery, .gallery, .split, .compare')).map((e) => {
+        // Of photographs in rows, the photographs reach the edges, not only the frame around them.
+        const sides = (e.matches('.grid-gallery') ? [...e.children] : [e]).map((x) => x.getBoundingClientRect())
+        return { what: `${s.getAttribute('data-block')}, ${s.matches('.full') ? 'full bleed' : 'wide'},`, full: s.matches('.full'), words: e.matches('.richtext'), table: e.matches('.cmp-frame'), left: Math.round(Math.min(...sides.map((r) => r.left))), right: Math.round(Math.max(...sides.map((r) => r.right))) }
+      })),
     }))
     if (whole > width) fail(`at ${width} px the page is ${whole} px wide`)
     if (!all.length) fail('nothing on this page is set to “Wide” or “Full bleed”')
@@ -210,16 +214,27 @@ export async function widthSettings(page: Page, url: string, fail: Say) {
       const good = words ? left >= from - 1 && right <= to + 1 : (width < 900 && (!full || table)) || (Math.abs(left - from) < 2 && Math.abs(right - to) < 2)
       if (!good) fail(`at ${width} px ${what} stands from ${left} to ${right} instead of ${from} to ${to}`)
     }
+    // "Alignment" moves the words, and with them the heading, the buttons and the number that belong to them. On a wide screen the heading of a section keeps its column.
+    const { set, astray } = await page.evaluate((margin) => {
+      const set = [...document.querySelectorAll('.align-center, .align-end')], r = document.createRange()
+      return { set: set.length, astray: set.flatMap((s) => [
+        ...[...s.querySelectorAll(':is(.cta, .place) > *')].filter((e) => { r.selectNodeContents(e); const is = r.getBoundingClientRect(), box = e.parentElement!.getBoundingClientRect(); return is.width && Math.abs(s.matches('.align-end') ? is.right - box.right : (is.left + is.right - box.left - box.right) / 2) > 2 }),
+        ...[...s.querySelectorAll(':scope > .sec')].filter((e) => innerWidth >= 900 && !e.closest('[data-ground="stone"]') && Math.abs(e.getBoundingClientRect().left - margin) > 2),
+      ].map((e) => `“${e.textContent}” in ${s.getAttribute('data-block')}`)) }
+    }, margin)
+    if (!set) fail('nothing on this page stands in the middle or at the end')
+    if (astray.length) fail(`at ${width} px these do not stand where the words they belong to were put: ${astray.slice(0, 4).join(', ')}`)
   }
 }
 
-/** Beside the pictures of a piece the words have the whole column, on the narrowest wide screen too, and the page is no wider than the window. */
+/** Beside the pictures of a piece the words have the whole column, on the narrowest wide screen too, and take none of the room of the pictures. The page is no wider than the window. */
 export async function besidePictures(page: Page, url: string, fail: Say) {
   for (const width of [900, 911, 1024, 1366, 1920]) {
     await visit(page, url, width)
-    const { whole, inset, words, column } = await page.evaluate(() => { const [box, h1] = [document.querySelector('.piece-info')!, document.querySelector('.piece-info h1')!].map((e) => e.getBoundingClientRect()); return { whole: document.documentElement.scrollWidth, inset: Math.round(h1.left - box.left), words: Math.round(h1.width), column: Math.round(box.width) } })
+    const { whole, inset, words, column, pictures } = await page.evaluate(() => { const [box, h1, gallery] = [document.querySelector('.piece-info')!, document.querySelector('.piece-info h1')!, document.querySelector('.piece-top .gallery')!].map((e) => e.getBoundingClientRect()); return { whole: document.documentElement.scrollWidth, inset: Math.round(h1.left - box.left), words: Math.round(h1.width), column: Math.round(box.width), pictures: Math.round(gallery.width) } })
     if (whole > width) fail(`at ${width} px the page is ${whole} px wide`)
     if (inset > 1 || words < column - 1) fail(`at ${width} px the words beside the pictures have ${words} of the ${column} px of their column`)
+    if (pictures < column) fail(`at ${width} px the pictures have ${pictures} px, and the words beside them ${column}`)
   }
 }
 
@@ -354,12 +369,12 @@ export async function onOneLevel(page: Page, url: string, fail: Say) {
   }
 }
 
-/** A date of the house stands on one line, in figures or in words. */
+/** A date of the house stands on one line, in figures or in words. Only a range may take two, "2006 to" and "2010", and never breaks within a year. */
 export async function yearsWhole(page: Page, url: string, fail: Say) {
   for (const width of [390, 900, 1366]) {
     await visit(page, url, width)
-    const broken = await page.evaluate(() => [...document.querySelectorAll('main .years b')].filter((b) => { const r = document.createRange(); r.selectNodeContents(b); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1 }).map((b) => b.textContent))
-    if (broken.length) fail(`at ${width} px these dates take more than one line: ${broken.join(', ')}`)
+    const broken = await page.evaluate(() => [...document.querySelectorAll('main .years b')].filter((b) => { const text = b.firstChild!, r = document.createRange(); return [...b.textContent!.matchAll(/ to /.test(b.textContent!) ? /\S+/g : /.+/g)].some((m) => { r.setStart(text, m.index); r.setEnd(text, m.index + m[0].length); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1 }) }).map((b) => b.textContent))
+    if (broken.length) fail(`at ${width} px these dates break where they should not: ${broken.join(', ')}`)
   }
 }
 

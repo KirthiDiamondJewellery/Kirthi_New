@@ -14,6 +14,8 @@ describe('running text', () => {
     const html = draw(node('upload', [], { relationTo: 'media', value: picture }))
     expect(html).toContain('/_next/image?url=%2Fapi%2Fmedia%2Ffile%2Fring.webp')
     expect(html).toMatch(/alt="A ring".*On the bench/)
+    // On a wide screen as wide as its column, and no taller than the window (styles.css).
+    expect(html).toContain('sizes="(min-width: 900px) min(70vw, 69vh), 100vw"')
     expect(draw(node('upload', [], { relationTo: 'media', value: null }), node('paragraph', [text('After it.')]))).toBe('<div class="richtext"><p>After it.</p></div>')
     expect(draw(node('upload', [], { relationTo: 'documents', value: { id: 1, filename: 'consent.pdf', url: '/api/documents/file/consent.pdf', mimeType: 'application/pdf' } }), node('paragraph', [text('x')]))).not.toContain('consent')
   })
