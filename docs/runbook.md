@@ -216,6 +216,8 @@ It does nothing until it is switched on, once the site is live, the repository i
 
 One page of every kind is measured for speed each night, and at least two others; the others take turns.
 
+**What the checks cost.** Nothing, as long as the repository is public. In a private one GitHub counts the time of its machines, and the free plan includes US$12 a month ([GitHub](https://docs.github.com/en/billing/concepts/product-billing/github-actions), read on 26 December 2026). A night costs about US$0.18, the check of a version that waits as much again, and the complete check of a change US$0.34. So every night and some twelve changes a month are free. When the free part is used up and no way to pay is entered, GitHub runs nothing until the next month begins: no night, and a version that waits for its check waits on. So whoever makes the repository private enters a way to pay there, and a budget that keeps it small: **Settings** of the account that owns the repository, **Billing and licensing**, **Budgets and alerts**, **New budget**, for the product Actions, US$10 a month, with the box for alerts ([GitHub](https://docs.github.com/en/billing/how-tos/set-up-budgets)).
+
 ## Once a month: the packages
 
 The site stands on the work of others: Next.js, Payload, React, sharp and a few tools. Weaknesses are found in them now and then, and mended in a newer version. Every version is written out in `package.json`, so nothing changes by itself, and somebody has to look.

@@ -18,6 +18,8 @@ On GitHub a run is shared out over four machines beside each other and takes as 
 
 On GitHub the checks run on every pull request, on `main`, and on the working branches named in `.github/workflows/verify.yml` when the message of the last commit contains `[verify]`. Safari's engine runs only there. Before a version goes live the host waits for two checks: this one, and `live.yml`, which looks at the version itself at its own address (`docs/runbook.md`, "Every later deployment").
 
+In a private repository a complete run takes 56 of the some 2,000 minutes a month that GitHub gives away (`docs/runbook.md`, "The nightly check"). So run the whole check here while you work, and write `[verify]` only into the commit that is meant to go in.
+
 ## A new check
 
 1. Write it where its kind stands: `site.ts` (any site, also the live one, with `--url`), `templates.ts` (full and nearly empty pages in the throwaway database; a check of `site.ts` reads them only when it stands in `READERS` in `filled.ts`), `admin.ts` and `editing.ts` (what staff do in a browser), `look.ts` and `keys.ts` (sizes, distances, keyboard).
