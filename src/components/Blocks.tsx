@@ -104,7 +104,7 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
         return (
           <Section b={b}>
             <div className="gallery">
-              <div className="gallery-track">{items.map((i, n) => <Media key={i.id ?? n} media={i.item} zoom ratio={tall.toFixed(3)} sizes={drawn(roomOf(b), { high: roomOf(b) === 'column' ? 67 : undefined })} priority={priority && n === 0} />)}</div>
+              <div className="gallery-track">{items.map((i, n) => <Media key={i.id ?? n} media={i.item} caption={i.caption} credit={i.credit} zoom ratio={tall.toFixed(3)} sizes={drawn(roomOf(b), { high: roomOf(b) === 'column' ? 67 : undefined })} priority={priority && n === 0} />)}</div>
               <GalleryMeta count={items.length} />
             </div>
           </Section>

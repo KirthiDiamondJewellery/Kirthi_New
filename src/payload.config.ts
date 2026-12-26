@@ -121,9 +121,9 @@ export default buildConfig({
       chooseBetweenCustomTextOrDocument: 'A link to a page of this site stays right when the address of that page changes.',
     },
     error: { documentNotFound: 'This entry is not here, or your account cannot open it. If the list has a trash, look there.', notAllowedToPerformAction: 'You are not allowed to do this, or you are no longer signed in. Sign in again in another tab, then try here once more.', unknown: UNKNOWN, unspecific: UNKNOWN },
-      // The list says the same of an entry that was taken down and of one that is on the site with newer changes waiting.
-      version: { draftHasPublishedVersion: 'Draft, published before', confirmVersionRestoration: 'Go back to this version?', aboutToRestore: 'It becomes again what it was on {{versionDate}}. If that version was published, it is on the site at once, unless you restore it as a draft.',
-        problemRestoringVersion: 'This version was not restored. If it was to go on the site at once, restore it as a draft instead. When you publish that, you are told what is missing.' },
+    // The list says the same of an entry that was taken down and of one that is on the site with newer changes waiting.
+    version: { draftHasPublishedVersion: 'Draft, published before', confirmVersionRestoration: 'Go back to this version?', aboutToRestore: 'It becomes again what it was on {{versionDate}}. If that version was published, it is on the site at once, unless you restore it as a draft.',
+      problemRestoringVersion: 'This version was not restored. If it was to go on the site at once, restore it as a draft instead. When you publish that, you are told what is missing.' },
   } } },
   collections: [
     content.Pieces, content.Collections, content.Journal, content.Faqs, content.Authors, content.BridalStories, content.CaseStudies, content.Testimonials,
