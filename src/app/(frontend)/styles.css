@@ -798,6 +798,7 @@ html:has(.buying) :is(.dock, .bar-actions) { display: none; }
 #now:empty { display: none; }
 #now h2 { font: 600 17px/1.35 var(--sans); }
 #now li a { display: block; padding-block: 8px; }
+#now:not(.errors) h2 { margin-bottom: 8px; font: 400 26px/1.2 var(--serif); }
 /* An order: what holds now, what can be done, and below it everything that belongs to it. */
 #now p { max-width: 38em; }
 #now p + p { margin-top: 10px; }
@@ -814,7 +815,12 @@ html:has(.buying) :is(.dock, .bar-actions) { display: none; }
 .given { max-width: 640px; }
 .given > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14em), 1fr)); gap: 2px 18px; padding: 11px 0; border-top: 1px solid var(--rule); }
 .given dt { color: var(--mute); }
-.given dd { margin: 0; }
+.given dd { margin: 0; white-space: pre-line; }
+.given li + li { margin-top: 8px; }
+.given a { padding-block: 9px; }
+.ask .note a { padding-block: 9px; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.given + .reach { margin-top: 14px; }
+.buying .page-head + section.wrap > .given:first-child { margin-top: 20px; }
 .account { padding: 14px 0; border-block: 1px solid var(--line); font-weight: 500; white-space: pre-line; }
 .buying .questions { padding-block: 10px; }
 .buying .questions:not(:has(details)) { display: none; }

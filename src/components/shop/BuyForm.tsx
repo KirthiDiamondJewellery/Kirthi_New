@@ -1,14 +1,13 @@
 'use client'
-import { unstable_rethrow } from 'next/navigation'
-import { useActionState, useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import type { FormState } from '@/lib/orders/contract'
 import { money } from '@/lib/orders/words'
 import { STATES } from '@/lib/states'
 import { tie } from '@/lib/text'
-import { boxOf, fields } from './fields'
+import { fields } from './fields'
 import { PriceParts } from './PriceParts'
+import { type Action, ForMachines, SendIt, useSending } from './sending'
 
-type Action = (before: FormState, form: FormData) => Promise<FormState>
 /** What the page has to say beside the fields. It is made on the server, together with the price, and comes anew with every answer. */
 type Said = {
   pan: string; terms: string; press: string | null
@@ -18,60 +17,32 @@ type Said = {
   /** The value is above what the courier insures. */
   tooDear: boolean
 }
-type Props = { action: Action; first: FormState; made: boolean; asksPan: boolean; boutiques: { id: number; name: string }[]; said: Said; head: ReactNode; piece: ReactNode; applies: ReactNode; refusal: ReactNode }
-
-/** Somebody has pressed the button and the form did not arrive: the network, or a site that was renewed in the meantime. */
-const NOT_SENT = 'We could not accept the form. Please try once more, or call us.'
-const typed = (form: FormData) => Object.fromEntries([...form].filter((x): x is [string, string] => typeof x[1] === 'string'))
+type Props = { action: Action<FormState>; first: FormState; made: boolean; asksPan: boolean; boutiques: { id: number; name: string }[]; said: Said; head: ReactNode; piece: ReactNode; applies: ReactNode; refusal: ReactNode }
 
 /**
  * The form of a piece (13.4, 13.5), and whatever above it changes with an answer. It imports nothing of src/lib/orders but
- * types and words.ts. It is an ordinary form and works without script. With it the answer comes without a new page, what
- * was typed stays also when the network fails, and the first thing a keyboard or a screen reader meets is what is wrong.
+ * types and words.ts.
  */
 export function BuyForm({ action, first, made, asksPan, boutiques, said, head, piece, applies, refusal }: Props) {
-  const box = useRef<HTMLDivElement>(null)
-  const sent: Action = async (before, form) => {
-    try { return await action(before, form) } catch (e) {
-      // Next leads on to the order with an error of its own.
-      unstable_rethrow(e)
-      return { ...before, values: typed(form), errors: {}, form: NOT_SENT, n: before.n + 1 }
-    }
-  }
-  // On the server the action itself has to stand here: from that Next writes a form that a browser without script can send.
-  const [state, send, busy] = useActionState(typeof window === 'undefined' ? action : sent, first)
-  const { values, errors, n } = state, seal = state.seal ?? first.seal ?? '', price = (state.quote ?? first.quote)?.price, ways = (state.quote ?? first.quote)?.ways ?? []
-  const wrong = [...new Map(Object.entries(errors).map(([name, says]) => [boxOf(name), says]))]
-
+  const { state, send, busy, wrong, now } = useSending(action, first)
+  const { values, n } = state, seal = state.seal ?? first.seal ?? '', price = (state.quote ?? first.quote)?.price, ways = (state.quote ?? first.quote)?.ways ?? []
   // Whoever comes back to this page after sending it finds the order he has made, and changes it (12.2). Next would show him the page as it was before.
   const mark = (sent?: true, address?: string) => history.replaceState({ ...history.state, sent }, '', address)
   useEffect(() => { if (history.state?.sent) { mark(); location.reload() } }, [])
-  useEffect(() => {
-    if (!n) return
-    mark()
-    box.current?.focus()
-    const bare = document.title.replace(/^Error: /, '')
-    document.title = wrong.length || state.form ? `Error: ${bare}` : bare
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once for every answer
-  }, [n])
+  useEffect(() => { if (n) mark() }, [n])
 
   if (refusal && !n) return refusal
   const both = ways.includes('courier') && ways.includes('collect'), sends = ways.includes('courier')
   /** A part that is needed only after a certain choice. CSS shows it then (styles.css). A browser that cannot do that shows every part, and this line. */
   const only = (when: string, words: string) => (both ? { className: `if-${when}`, note: <p className="only">{words}</p> } : { className: undefined, note: null })
-  const { about, bad, aid, field, choice, tick, pan } = fields(values, Object.fromEntries(wrong))
+  const { about, bad, aid, field, choice, tick, pan } = fields(values, wrong)
   const collected = only('collect', 'Only if you collect it.'), brought = only('courier', 'Only if a courier brings it.'), other = only('other', 'Only if somebody else receives it.'), own = only('own', 'Only if somebody else receives it, or if you collect it.')
   const { notice } = said
 
   return (
     <>
       {head}
-      <div className="wrap">
-        <div id="now" ref={box} role="status" aria-atomic="true" tabIndex={-1} className={n ? 'errors' : undefined}>
-          {wrong.length ? <><h2>Please look at {wrong.length > 1 ? `these ${wrong.length} fields` : 'this field'} again</h2><ul>{wrong.map(([name, says]) => <li key={name}><a href={`#f-${name}`} onClick={(e) => { const to = document.getElementById(`f-${name}`); if (!to) return; e.preventDefault(); to.scrollIntoView({ block: 'center' }); to.focus({ preventScroll: true }) }}>{says}</a></li>)}</ul></> : null}
-          {state.form ? <p>{tie(state.form)}</p> : null}
-        </div>
-      </div>
+      <div className="wrap">{now()}</div>
       <section className="wrap">
         <h2 className="sec">The piece</h2>
         {piece}
@@ -87,7 +58,7 @@ export function BuyForm({ action, first, made, asksPan, boutiques, said, head, p
           mark(true, token && `?from=${token}`)
         }}>
           <input type="hidden" name="seal" value={seal} /><input type="hidden" name="sure" value={values.sure ?? ''} />
-          <div className="hp" aria-hidden="true"><label>Website<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
+          <ForMachines />
 
           <fieldset>
             <legend>You</legend>
@@ -165,8 +136,7 @@ export function BuyForm({ action, first, made, asksPan, boutiques, said, head, p
             {notice.officer ? ` You can ask to see, correct or delete your data: ${notice.officer}.` : ''}{notice.privacy ? <> <a href={notice.privacy}>Privacy</a></> : null}
           </p>
           {said.press ? <p>{tie(said.press)}</p> : null}
-          <button className="btn primary" type="submit" aria-disabled={busy || undefined}>{busy ? 'One moment' : 'Continue'}</button>
-          <p className="vh" role="status">{busy ? 'One moment' : ''}</p>
+          <SendIt busy={busy}>Continue</SendIt>
           <p className="note">Nothing is charged yet. You see everything once more before you pay.</p>
         </form>
       </section>
