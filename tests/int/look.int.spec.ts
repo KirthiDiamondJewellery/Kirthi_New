@@ -421,7 +421,9 @@ describe('where visitors can see it', () => {
     expect(await only('site-settings', 'Usha Complaintname')).toMatchObject({ open: [], notes: [], places: [{ name: 'Who answers complaints, Name', seen: false }], says: 'A note with the list of settings of our website, under “Who answers complaints, Name”. Only our staff can see it.' })
     expect((await look('Usha Complaintname')).contact).toBe('Usha Complaintname, 0484 0000000')
     await payload.updateGlobal({ slug: 'gold-rate', data: { warnTo: 'viji.warnname@mail.test' } as never })
-    expect(await only('gold-rate', 'viji.warnname@mail.test')).toMatchObject({ open: [], notes: [], places: [{ name: 'Send warnings to', seen: false }], says: 'A note in the settings of the gold rate.' })
+    expect(await only('gold-rate', 'viji.warnname@mail.test')).toMatchObject({ open: [], notes: [], places: [{ name: 'Send warnings to', seen: false }], says: 'The address to which warnings about the gold rate go.' })
+    await payload.updateGlobal({ slug: 'verification', data: { mailTo: 'viji.toldname@mail.test' } as never })
+    expect(await only('verification', 'viji.toldname@mail.test')).toMatchObject({ open: [], notes: [], places: [{ name: 'Send the result to', seen: false }], says: 'The settings and the last report of the nightly check of our website.' })
   })
 })
 
