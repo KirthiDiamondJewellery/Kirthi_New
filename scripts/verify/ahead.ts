@@ -51,33 +51,39 @@ export async function opensAtOnce(browser: Browser, base: string, ways: Ways, fa
 }
 
 /**
- * Back to a list that was left far down, as after a visit to WhatsApp: the phone may have thrown the tab away meanwhile and loads the
- * page in between anew. Then the list has to be fetched, and the browser, which puts a page where it was, moves the page before it instead.
+ * Back to a page that was left far down, as after a visit to WhatsApp: the phone may have thrown the tab away meanwhile and loads the
+ * page in between anew. Then the page behind has to be fetched, and the browser, which puts a page where it was, moves the one before it instead.
  */
 export async function whereItWasLeft(browser: Browser, base: string, ways: Ways, fail: Say, note: Say) {
-  const context = await browser.newContext({ viewport: { width: 390, height: 800 }, hasTouch: true }), page = await context.newPage()
+  const context = await browser.newContext({ viewport: { width: 390, height: 800 }, hasTouch: true }), page = await context.newPage(), told: string[] = []
   const title = () => page.evaluate(() => document.querySelector('main h1')?.textContent ?? '')
   const until = async (is: () => Promise<boolean>) => { for (let i = 0; i < 80; i++) { if (await is()) return true; await page.waitForTimeout(100) } return false }
   try {
     for (const [from, to] of ways) for (const anew of [false, true]) {
       await page.goto(base + from, { waitUntil: 'load' })
-      const link = page.locator(`main a[href="${to}"]`).first(), list = await title()
+      const link = page.locator(`main a[href="${to}"]`).first(), name = await title()
       if (!(await link.count())) { fail(`${from} has no link to ${to}, so nothing was tried`); break }
       await link.evaluate((a) => a.scrollIntoView({ block: 'center', behavior: 'instant' }))
       await page.waitForTimeout(400)
       const left = await page.evaluate(() => Math.round(scrollY))
       if (left < 300) { fail(`${from} was left ${left} px down, too near the top to tell anything`); break }
       await link.tap()
-      if (!(await until(async () => new URL(page.url()).pathname === to && (await title()) !== list))) { fail(`a tap in ${from} does not lead to ${to}`); break }
+      if (!(await until(async () => new URL(page.url()).pathname === to && (await title()) !== name))) { fail(`a tap in ${from} does not lead to ${to}`); break }
       await page.waitForTimeout(600)
       if (anew) { await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(600) }
-      await page.evaluate(() => history.back())
-      const there = await until(async () => (await title()) === list)
-      await page.waitForTimeout(400)
-      const is = await page.evaluate(() => Math.round(scrollY)), what = `the way back from ${to}${anew ? ', which had been loaded anew,' : ''}`
-      if (!there) fail(`${what} does not bring ${from}`)
-      else if (Math.abs(is - left) > 2) fail(`${what} brings ${from} ${is} px down. It was left ${left} px down.`)
+      // In every frame from now on: which page is it, and how far down does it stand?
+      await page.evaluate((name) => {
+        const seen: number[] = ((window as unknown as { seen: number[] }).seen = [])
+        const look = () => { if (document.querySelector('main h1')?.textContent === name) seen.push(Math.round(scrollY)); if (seen.length < 40) requestAnimationFrame(look) }
+        requestAnimationFrame(look); history.back()
+      }, name)
+      const there = await until(() => page.evaluate(() => (window as unknown as { seen?: number[] }).seen?.length === 40)), what = `the way back from ${to}${anew ? ', which had been loaded anew,' : ''}`
+      if (!there) { fail(`${what} does not bring ${from}`); continue }
+      const seen = await page.evaluate(() => (window as unknown as { seen: number[] }).seen), last = seen[39], wrong = seen.filter((y) => Math.abs(y - left) > 2).length
+      if (Math.abs(last - left) > 2) fail(`${what} brings ${from} ${last} px down. It was left ${left} px down.`)
+      else if (wrong) fail(`${what} brings ${from} ${left} px down, where it was left, but it stood elsewhere first (${seen.slice(0, wrong + 1).join(', ')} px).`)
+      told.push(`${from} at ${left} px`)
     }
-    note(`The way back to ${ways.map(([from]) => from).join(', ')}, each left far down, was tried twice: at once, and after the page in between had been loaded anew.`)
+    note(`The way back to a page left far down was tried ${told.length} times, at once and after the page in between had been loaded anew: ${[...new Set(told)].join(', ')}.`)
   } finally { await context.close() }
 }

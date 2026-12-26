@@ -30,6 +30,7 @@ What has already cost hours here. Payload 3.94, Next.js 16.4. When a version cha
 
 - Every public page is kept for five minutes and made anew when something is published (`src/hooks/revalidate.ts`). To renew a page with a variable part by its pattern, the path must contain the group: `revalidatePath('/(frontend)/shop/[slug]', 'page')`.
 - A page that a visitor asks for while a change is being stored has read the old state, and Next.js keeps it as if it were the newest. So everything is made new once more five seconds later. Whoever renews a page in another way has to do the same.
+- Next.js fetches the page behind a link in view only for kinds of pages of which the build made one, and says nothing when it does not. Every tap then waits for the line. So each page with a changing address hands the build one address that belongs to nothing (`NO_ENTRY` in `src/lib/ahead.ts`). The check `ahead` names a kind that was forgotten.
 - `src/proxy.ts` answers every address it does not know with 404. A new address without a page of the CMS has to stand in its list `BUILT_IN`.
 - Values in `env` of `next.config.ts` are written into the program when it is built.
 - Messages of errors thrown on the server never reach the browser in a built site.
@@ -52,6 +53,7 @@ What has already cost hours here. Payload 3.94, Next.js 16.4. When a version cha
 - The strip beneath Safari's own bar at the foot takes its colour from whatever is fixed or sticky at the lower edge: at least 90% as wide as the screen, and lower than the screen. A window that fills the screen does not count. So the menu ends with `.menu-edge` and the viewer with `.viewer-bottom`.
 - Since iOS 26 Safari cuts everything fixed or sticky at the edge of the screen. With the keyboard up a strip of the page shows beneath that edge, and nothing that belongs to a window can cover it. So the page itself goes on there in the colour of the sheet (`.beneath`; the check `goesOnBeneath`).
 - A jump to a place in the same page (`href="#…"`) makes an entry in the browser's history that Next.js does not know: on the way back from another page the address changes and the page stays. `onJump` in `Behaviours.tsx` gives the entry what stands in the one before. Whoever calls `history.replaceState` passes `history.state` on, never `null`.
+- On the way back the browser puts a page where it was before the page is there. When the tab no longer holds that page, because the phone had thrown the tab away meanwhile, the browser moves the page before it instead. So `onTap` in `Behaviours.tsx` writes into the entry how far down the page is (`down`), and a page that comes late is put there. The check is `whereItWasLeft`.
 - Safari asks for a film in pieces and plays none that comes in another way. A stand-in for the file store has to answer `Range` with exactly those bytes.
 - A window at most 420 px high is a phone on its side: no bar stays at an edge there, and the header holds the buttons.
 

@@ -21,8 +21,8 @@ const BASELINES = 'tests/visual'
 const PIECE = [['/shop', '/shop/template-full']] as const
 const LISTED = [['/shop', '/shop/list-piece-20'], ['/shop', '/shop/page/2'], ['/shop', '/shop/collections/template-collection'], ['/journal', '/journal/template-article'], ['/journal', '/journal/page/2'], ['/contact', '/template-kochi']] as const
 const CLIENTS = [['/brides', '/brides/template-story'], ['/bespoke', '/bespoke/template-commission']] as const
-/** Lists that are left far down. The second is one that the page in between has no link to. */
-const LEFT = [['/shop', '/shop/list-piece-5'], ['/shop/page/2', '/shop/template-full'], ['/journal', '/journal/page/2']] as const
+/** Pages that are left far down, and the link by which. A piece and an article have a link to their list, so the browser holds that again at once. The piece has none to the article that names it: that one has to be fetched on the way back. */
+const LEFT = [['/shop', '/shop/list-piece-5'], ['/journal', '/journal/list-article-3'], ['/journal/template-article', '/shop/list-piece-3']] as const
 
 /** A large, detailed test photograph. It is softer than a real one, so on the page it is lighter: real pages will be somewhat slower than measured. */
 async function testPhoto(hue: number, w = 2400, h = 3000) {

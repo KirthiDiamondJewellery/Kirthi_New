@@ -317,7 +317,7 @@ The bar with the main button. On phones it lies along the bottom edge on the pag
 
 ### Enquiry sheet
 
-- **Phone**: rises from below to at most 88% of the screen. It follows the finger and closes when pulled down by more than 35% of its height, or with a quick flick. Its grip stays at the upper edge while the form is pushed up beneath it. When it closes, the page stands where it stood.
+- **Phone**: rises from below to at most 88% of the screen. It follows the finger and closes when pulled down by more than 35% of its height, or with a quick flick. Its grip stays at the upper edge while the form is pushed up beneath it. Between the form and the keyboard of an iPhone the page goes on in the colour of the sheet, so that no words of it show there. When the sheet closes, the page stands where it stood.
 - **Wide**: a panel of 520 at the right, over the full height, with the word "Close" at its top right.
 - The form comes first, then WhatsApp and call buttons. After sending, "Your request has reached us." takes the place of the form.
 
@@ -401,7 +401,7 @@ Short, and only where it explains something. Nothing fades in while one scrolls,
 | Dock steps back, returns | 0.15 s |
 
 - Effects under the pointer exist only where there is a mouse, and change a colour or a line, never a size or a place.
-- **From page to page.** The next page is simply there. The menu by which it was chosen stays until then, at most a second, so that the old page is not seen once more. The keyboard and a screen reader go on at the heading of the new page, and on the way back at the link that led away. What was opened after a link was tapped, such as the enquiry sheet, stays open when the page comes. Somebody who taps everything twice does not press what the first tap has only just brought under the finger.
+- **From page to page.** The next page is simply there: it is fetched while its link is in view, so a tap does not wait for the line. The menu by which it was chosen stays until then, at most a second, so that the old page is not seen once more. The keyboard and a screen reader go on at the heading of the new page, and on the way back at the link that led away. A page one comes back to stands where it was left, also when the phone had to fetch it again. What was opened after a link was tapped, such as the enquiry sheet, stays open when the page comes. Somebody who taps everything twice does not press what the first tap has only just brought under the finger.
 - For visitors whose device asks for less motion, menu, sheet and viewer no longer move. Short fades of 0.15 s stay. A loop of film stands still until its button is pressed.
 - All of it is plain CSS and two scripts without a library: `src/components/Behaviours.tsx`, and `src/components/Loop.tsx` for the loops of film.
 
