@@ -293,8 +293,9 @@ input:focus, select:focus, textarea:focus { border-color: currentColor; outline:
   a.card:hover { padding-left: 12px; }
   .bench { grid-template-columns: repeat(4, 1fr); }
   .cert { grid-template-columns: 180px 1fr; gap: 32px; }
-  .gallery.wrap, .gallery { max-width: 760px; }
-  .compare, .ends { max-width: 760px; }
+  /* No higher than the window, like a photograph by itself. The pictures of a gallery to swipe are 4 by 5. */
+  .gallery.wrap, .gallery { max-width: min(760px, 0.8 * 84svh); }
+  .compare, .ends { max-width: min(760px, var(--across, 1) * 84svh); }
   .back-home { width: fit-content; margin: 24px var(--pad) 72px; padding-right: 28px; cursor: pointer; }
   .foot { padding-block: 96px 48px; }
 
@@ -686,8 +687,8 @@ figcaption > span, .byline > span { min-width: 0; }
 .fig:has(> .film) figcaption { justify-content: flex-start; }
 .loop { width: 100%; }
 .loop button { min-height: 44px; font: 500 15px/1.4 var(--sans); color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
-/* Where a section reaches both edges of the window, its film does so too, and the words of the button stand where a caption would. */
-.full .film { max-width: none; }
+/* Where a section reaches both edges of the window, its film does so too, on a dark ground if it is not as wide itself. The words of the button stand where a caption would. */
+.full .film { max-width: none; background-color: var(--plate); }
 .full .loop button { padding-inline: var(--pad); }
 .making > * { align-content: start; }
 .making .media { grid-column: 1 / -1; margin-top: 6px; }
@@ -765,6 +766,10 @@ section.wrap.full > :is(.richtext, blockquote) { grid-column: 2; }
   .gallery-track { flex-wrap: wrap; }
   .gallery-track > * { flex-basis: calc(50% - 6px); }
   .gallery-track > :nth-child(n + 3) { flex-basis: calc(25% - 9px); }
+  /* A photograph takes no more than a good third of a sheet, so that the words about it stand on the same one. A film cannot be printed. */
+  .media { max-width: calc(110mm * (var(--ratio, 4 / 5))); }
+  .compare, .ends { max-width: 110mm; }
+  .film, .loop, .fig:has(> :is(.film, .loop)) { display: none !important; }
   h1, h2, h3 { break-after: avoid; }
-  figure, .media, .compare, .tile, .story, tr, .rows > * { break-inside: avoid; }
+  figure, .media, .compare, .tile, .story, tr, .rows > *, .years > *, .split { break-inside: avoid; }
 }

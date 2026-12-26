@@ -7,7 +7,7 @@ const layoutOptions: Field = {
   type: 'collapsible', label: 'Layout', admin: { initCollapsed: true },
   fields: [
     { type: 'row', fields: [
-      { name: 'width', type: 'select', defaultValue: 'text', options: [{ label: 'Text width', value: 'text' }, { label: 'Wide', value: 'wide' }, { label: 'Full bleed', value: 'full' }], admin: { description: 'On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.' } },
+      { name: 'width', type: 'select', defaultValue: 'text', options: [{ label: 'Text width', value: 'text' }, { label: 'Wide', value: 'wide' }, { label: 'Full bleed', value: 'full' }], admin: { description: 'On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.' } },
       { name: 'alignment', type: 'select', defaultValue: 'start', options: [{ label: 'Start', value: 'start' }, { label: 'Centre', value: 'center' }, { label: 'End', value: 'end' }] },
       { name: 'tone', type: 'select', label: 'Background', defaultValue: 'page', options: [{ label: 'Same as the page', value: 'page' }, { label: 'Deep', value: 'deep' }, { label: 'Stone', value: 'stone' }] },
     ] },

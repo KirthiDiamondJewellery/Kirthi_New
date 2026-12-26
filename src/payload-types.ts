@@ -282,7 +282,7 @@ export interface Piece {
             actionLabel?: string | null;
             actionLink?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -311,7 +311,7 @@ export interface Piece {
               [k: string]: unknown;
             } | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -329,7 +329,7 @@ export interface Piece {
              */
             media?: (number | null) | Media;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -351,7 +351,7 @@ export interface Piece {
              */
             second?: (number | null) | Media;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -380,7 +380,7 @@ export interface Piece {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -404,7 +404,7 @@ export interface Piece {
              */
             loop?: boolean | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -436,7 +436,7 @@ export interface Piece {
             media?: (number | null) | Media;
             mediaSide?: ('start' | 'end') | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -455,7 +455,7 @@ export interface Piece {
             quote: string;
             attribution?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -478,7 +478,7 @@ export interface Piece {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -502,7 +502,7 @@ export interface Piece {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -521,7 +521,7 @@ export interface Piece {
             after?: (number | null) | Media;
             afterLabel?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -544,7 +544,7 @@ export interface Piece {
             image?: (number | null) | Media;
             text?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -566,7 +566,7 @@ export interface Piece {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -600,7 +600,7 @@ export interface Piece {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -624,7 +624,7 @@ export interface Piece {
              */
             limit?: number | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -648,7 +648,7 @@ export interface Piece {
              */
             limit?: number | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -672,7 +672,7 @@ export interface Piece {
              */
             limit?: number | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -696,7 +696,7 @@ export interface Piece {
              */
             limit?: number | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -714,7 +714,7 @@ export interface Piece {
              */
             testimonial?: (number | null) | Testimonial;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -730,7 +730,7 @@ export interface Piece {
             heading?: string | null;
             faqs?: (number | Faq)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -750,7 +750,7 @@ export interface Piece {
             mode?: ('all' | 'manual') | null;
             people?: (number | Person)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -770,7 +770,7 @@ export interface Piece {
             mode?: ('all' | 'manual') | null;
             entries?: (number | Timeline)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -790,7 +790,7 @@ export interface Piece {
             mode?: ('all' | 'manual') | null;
             techniques?: (number | Technique)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -808,7 +808,7 @@ export interface Piece {
              */
             boutiques?: (number | Boutique)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -823,7 +823,7 @@ export interface Piece {
         | {
             boutique?: (number | null) | Boutique;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -852,7 +852,7 @@ export interface Piece {
              */
             context?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -869,7 +869,7 @@ export interface Piece {
             text?: string | null;
             context?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -888,7 +888,7 @@ export interface Piece {
              */
             show?: ('leadTimes' | 'pricing')[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -907,7 +907,7 @@ export interface Piece {
             url: string;
             title: string;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -922,7 +922,7 @@ export interface Piece {
         | {
             size?: ('s' | 'm' | 'l') | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -936,7 +936,7 @@ export interface Piece {
           }
         | {
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1044,7 +1044,7 @@ export interface Collection {
             actionLabel?: string | null;
             actionLink?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1073,7 +1073,7 @@ export interface Collection {
               [k: string]: unknown;
             } | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1091,7 +1091,7 @@ export interface Collection {
              */
             media?: (number | null) | Media;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1113,7 +1113,7 @@ export interface Collection {
              */
             second?: (number | null) | Media;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1142,7 +1142,7 @@ export interface Collection {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1166,7 +1166,7 @@ export interface Collection {
              */
             loop?: boolean | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1198,7 +1198,7 @@ export interface Collection {
             media?: (number | null) | Media;
             mediaSide?: ('start' | 'end') | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1217,7 +1217,7 @@ export interface Collection {
             quote: string;
             attribution?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1240,7 +1240,7 @@ export interface Collection {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1264,7 +1264,7 @@ export interface Collection {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1283,7 +1283,7 @@ export interface Collection {
             after?: (number | null) | Media;
             afterLabel?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1306,7 +1306,7 @@ export interface Collection {
             image?: (number | null) | Media;
             text?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1328,7 +1328,7 @@ export interface Collection {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1362,7 +1362,7 @@ export interface Collection {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1386,7 +1386,7 @@ export interface Collection {
              */
             limit?: number | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1410,7 +1410,7 @@ export interface Collection {
              */
             limit?: number | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1434,7 +1434,7 @@ export interface Collection {
              */
             limit?: number | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1458,7 +1458,7 @@ export interface Collection {
              */
             limit?: number | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1476,7 +1476,7 @@ export interface Collection {
              */
             testimonial?: (number | null) | Testimonial;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1492,7 +1492,7 @@ export interface Collection {
             heading?: string | null;
             faqs?: (number | Faq)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1512,7 +1512,7 @@ export interface Collection {
             mode?: ('all' | 'manual') | null;
             people?: (number | Person)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1532,7 +1532,7 @@ export interface Collection {
             mode?: ('all' | 'manual') | null;
             entries?: (number | Timeline)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1552,7 +1552,7 @@ export interface Collection {
             mode?: ('all' | 'manual') | null;
             techniques?: (number | Technique)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1570,7 +1570,7 @@ export interface Collection {
              */
             boutiques?: (number | Boutique)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1585,7 +1585,7 @@ export interface Collection {
         | {
             boutique?: (number | null) | Boutique;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1614,7 +1614,7 @@ export interface Collection {
              */
             context?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1631,7 +1631,7 @@ export interface Collection {
             text?: string | null;
             context?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1650,7 +1650,7 @@ export interface Collection {
              */
             show?: ('leadTimes' | 'pricing')[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1669,7 +1669,7 @@ export interface Collection {
             url: string;
             title: string;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1684,7 +1684,7 @@ export interface Collection {
         | {
             size?: ('s' | 'm' | 'l') | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1698,7 +1698,7 @@ export interface Collection {
           }
         | {
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1908,7 +1908,7 @@ export interface Journal {
             actionLabel?: string | null;
             actionLink?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1937,7 +1937,7 @@ export interface Journal {
               [k: string]: unknown;
             } | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1955,7 +1955,7 @@ export interface Journal {
              */
             media?: (number | null) | Media;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -1977,7 +1977,7 @@ export interface Journal {
              */
             second?: (number | null) | Media;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2006,7 +2006,7 @@ export interface Journal {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2030,7 +2030,7 @@ export interface Journal {
              */
             loop?: boolean | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2062,7 +2062,7 @@ export interface Journal {
             media?: (number | null) | Media;
             mediaSide?: ('start' | 'end') | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2081,7 +2081,7 @@ export interface Journal {
             quote: string;
             attribution?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2104,7 +2104,7 @@ export interface Journal {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2128,7 +2128,7 @@ export interface Journal {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2147,7 +2147,7 @@ export interface Journal {
             after?: (number | null) | Media;
             afterLabel?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2170,7 +2170,7 @@ export interface Journal {
             image?: (number | null) | Media;
             text?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2192,7 +2192,7 @@ export interface Journal {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2226,7 +2226,7 @@ export interface Journal {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2250,7 +2250,7 @@ export interface Journal {
              */
             limit?: number | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2274,7 +2274,7 @@ export interface Journal {
              */
             limit?: number | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2298,7 +2298,7 @@ export interface Journal {
              */
             limit?: number | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2322,7 +2322,7 @@ export interface Journal {
              */
             limit?: number | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2340,7 +2340,7 @@ export interface Journal {
              */
             testimonial?: (number | null) | Testimonial;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2356,7 +2356,7 @@ export interface Journal {
             heading?: string | null;
             faqs?: (number | Faq)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2376,7 +2376,7 @@ export interface Journal {
             mode?: ('all' | 'manual') | null;
             people?: (number | Person)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2396,7 +2396,7 @@ export interface Journal {
             mode?: ('all' | 'manual') | null;
             entries?: (number | Timeline)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2416,7 +2416,7 @@ export interface Journal {
             mode?: ('all' | 'manual') | null;
             techniques?: (number | Technique)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2434,7 +2434,7 @@ export interface Journal {
              */
             boutiques?: (number | Boutique)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2449,7 +2449,7 @@ export interface Journal {
         | {
             boutique?: (number | null) | Boutique;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2478,7 +2478,7 @@ export interface Journal {
              */
             context?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2495,7 +2495,7 @@ export interface Journal {
             text?: string | null;
             context?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2514,7 +2514,7 @@ export interface Journal {
              */
             show?: ('leadTimes' | 'pricing')[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2533,7 +2533,7 @@ export interface Journal {
             url: string;
             title: string;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2548,7 +2548,7 @@ export interface Journal {
         | {
             size?: ('s' | 'm' | 'l') | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2562,7 +2562,7 @@ export interface Journal {
           }
         | {
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2696,7 +2696,7 @@ export interface BridalStory {
             actionLabel?: string | null;
             actionLink?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2725,7 +2725,7 @@ export interface BridalStory {
               [k: string]: unknown;
             } | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2743,7 +2743,7 @@ export interface BridalStory {
              */
             media?: (number | null) | Media;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2765,7 +2765,7 @@ export interface BridalStory {
              */
             second?: (number | null) | Media;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2794,7 +2794,7 @@ export interface BridalStory {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2818,7 +2818,7 @@ export interface BridalStory {
              */
             loop?: boolean | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2850,7 +2850,7 @@ export interface BridalStory {
             media?: (number | null) | Media;
             mediaSide?: ('start' | 'end') | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2869,7 +2869,7 @@ export interface BridalStory {
             quote: string;
             attribution?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2892,7 +2892,7 @@ export interface BridalStory {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2916,7 +2916,7 @@ export interface BridalStory {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2935,7 +2935,7 @@ export interface BridalStory {
             after?: (number | null) | Media;
             afterLabel?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2958,7 +2958,7 @@ export interface BridalStory {
             image?: (number | null) | Media;
             text?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -2980,7 +2980,7 @@ export interface BridalStory {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3014,7 +3014,7 @@ export interface BridalStory {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3038,7 +3038,7 @@ export interface BridalStory {
              */
             limit?: number | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3062,7 +3062,7 @@ export interface BridalStory {
              */
             limit?: number | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3086,7 +3086,7 @@ export interface BridalStory {
              */
             limit?: number | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3110,7 +3110,7 @@ export interface BridalStory {
              */
             limit?: number | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3128,7 +3128,7 @@ export interface BridalStory {
              */
             testimonial?: (number | null) | Testimonial;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3144,7 +3144,7 @@ export interface BridalStory {
             heading?: string | null;
             faqs?: (number | Faq)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3164,7 +3164,7 @@ export interface BridalStory {
             mode?: ('all' | 'manual') | null;
             people?: (number | Person)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3184,7 +3184,7 @@ export interface BridalStory {
             mode?: ('all' | 'manual') | null;
             entries?: (number | Timeline)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3204,7 +3204,7 @@ export interface BridalStory {
             mode?: ('all' | 'manual') | null;
             techniques?: (number | Technique)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3222,7 +3222,7 @@ export interface BridalStory {
              */
             boutiques?: (number | Boutique)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3237,7 +3237,7 @@ export interface BridalStory {
         | {
             boutique?: (number | null) | Boutique;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3266,7 +3266,7 @@ export interface BridalStory {
              */
             context?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3283,7 +3283,7 @@ export interface BridalStory {
             text?: string | null;
             context?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3302,7 +3302,7 @@ export interface BridalStory {
              */
             show?: ('leadTimes' | 'pricing')[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3321,7 +3321,7 @@ export interface BridalStory {
             url: string;
             title: string;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3336,7 +3336,7 @@ export interface BridalStory {
         | {
             size?: ('s' | 'm' | 'l') | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3350,7 +3350,7 @@ export interface BridalStory {
           }
         | {
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3585,7 +3585,7 @@ export interface CaseStudy {
             actionLabel?: string | null;
             actionLink?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3614,7 +3614,7 @@ export interface CaseStudy {
               [k: string]: unknown;
             } | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3632,7 +3632,7 @@ export interface CaseStudy {
              */
             media?: (number | null) | Media;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3654,7 +3654,7 @@ export interface CaseStudy {
              */
             second?: (number | null) | Media;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3683,7 +3683,7 @@ export interface CaseStudy {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3707,7 +3707,7 @@ export interface CaseStudy {
              */
             loop?: boolean | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3739,7 +3739,7 @@ export interface CaseStudy {
             media?: (number | null) | Media;
             mediaSide?: ('start' | 'end') | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3758,7 +3758,7 @@ export interface CaseStudy {
             quote: string;
             attribution?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3781,7 +3781,7 @@ export interface CaseStudy {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3805,7 +3805,7 @@ export interface CaseStudy {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3824,7 +3824,7 @@ export interface CaseStudy {
             after?: (number | null) | Media;
             afterLabel?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3847,7 +3847,7 @@ export interface CaseStudy {
             image?: (number | null) | Media;
             text?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3869,7 +3869,7 @@ export interface CaseStudy {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3903,7 +3903,7 @@ export interface CaseStudy {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3927,7 +3927,7 @@ export interface CaseStudy {
              */
             limit?: number | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3951,7 +3951,7 @@ export interface CaseStudy {
              */
             limit?: number | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3975,7 +3975,7 @@ export interface CaseStudy {
              */
             limit?: number | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -3999,7 +3999,7 @@ export interface CaseStudy {
              */
             limit?: number | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -4017,7 +4017,7 @@ export interface CaseStudy {
              */
             testimonial?: (number | null) | Testimonial;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -4033,7 +4033,7 @@ export interface CaseStudy {
             heading?: string | null;
             faqs?: (number | Faq)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -4053,7 +4053,7 @@ export interface CaseStudy {
             mode?: ('all' | 'manual') | null;
             people?: (number | Person)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -4073,7 +4073,7 @@ export interface CaseStudy {
             mode?: ('all' | 'manual') | null;
             entries?: (number | Timeline)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -4093,7 +4093,7 @@ export interface CaseStudy {
             mode?: ('all' | 'manual') | null;
             techniques?: (number | Technique)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -4111,7 +4111,7 @@ export interface CaseStudy {
              */
             boutiques?: (number | Boutique)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -4126,7 +4126,7 @@ export interface CaseStudy {
         | {
             boutique?: (number | null) | Boutique;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -4155,7 +4155,7 @@ export interface CaseStudy {
              */
             context?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -4172,7 +4172,7 @@ export interface CaseStudy {
             text?: string | null;
             context?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -4191,7 +4191,7 @@ export interface CaseStudy {
              */
             show?: ('leadTimes' | 'pricing')[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -4210,7 +4210,7 @@ export interface CaseStudy {
             url: string;
             title: string;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -4225,7 +4225,7 @@ export interface CaseStudy {
         | {
             size?: ('s' | 'm' | 'l') | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -4239,7 +4239,7 @@ export interface CaseStudy {
           }
         | {
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -4553,7 +4553,7 @@ export interface Boutique {
             actionLabel?: string | null;
             actionLink?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -4582,7 +4582,7 @@ export interface Boutique {
               [k: string]: unknown;
             } | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -4600,7 +4600,7 @@ export interface Boutique {
              */
             media?: (number | null) | Media;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -4622,7 +4622,7 @@ export interface Boutique {
              */
             second?: (number | null) | Media;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -4651,7 +4651,7 @@ export interface Boutique {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -4675,7 +4675,7 @@ export interface Boutique {
              */
             loop?: boolean | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -4707,7 +4707,7 @@ export interface Boutique {
             media?: (number | null) | Media;
             mediaSide?: ('start' | 'end') | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -4726,7 +4726,7 @@ export interface Boutique {
             quote: string;
             attribution?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -4749,7 +4749,7 @@ export interface Boutique {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -4773,7 +4773,7 @@ export interface Boutique {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -4792,7 +4792,7 @@ export interface Boutique {
             after?: (number | null) | Media;
             afterLabel?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -4815,7 +4815,7 @@ export interface Boutique {
             image?: (number | null) | Media;
             text?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -4837,7 +4837,7 @@ export interface Boutique {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -4871,7 +4871,7 @@ export interface Boutique {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -4895,7 +4895,7 @@ export interface Boutique {
              */
             limit?: number | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -4919,7 +4919,7 @@ export interface Boutique {
              */
             limit?: number | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -4943,7 +4943,7 @@ export interface Boutique {
              */
             limit?: number | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -4967,7 +4967,7 @@ export interface Boutique {
              */
             limit?: number | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -4985,7 +4985,7 @@ export interface Boutique {
              */
             testimonial?: (number | null) | Testimonial;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5001,7 +5001,7 @@ export interface Boutique {
             heading?: string | null;
             faqs?: (number | Faq)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5021,7 +5021,7 @@ export interface Boutique {
             mode?: ('all' | 'manual') | null;
             people?: (number | Person)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5041,7 +5041,7 @@ export interface Boutique {
             mode?: ('all' | 'manual') | null;
             entries?: (number | Timeline)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5061,7 +5061,7 @@ export interface Boutique {
             mode?: ('all' | 'manual') | null;
             techniques?: (number | Technique)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5079,7 +5079,7 @@ export interface Boutique {
              */
             boutiques?: (number | Boutique)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5094,7 +5094,7 @@ export interface Boutique {
         | {
             boutique?: (number | null) | Boutique;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5123,7 +5123,7 @@ export interface Boutique {
              */
             context?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5140,7 +5140,7 @@ export interface Boutique {
             text?: string | null;
             context?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5159,7 +5159,7 @@ export interface Boutique {
              */
             show?: ('leadTimes' | 'pricing')[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5178,7 +5178,7 @@ export interface Boutique {
             url: string;
             title: string;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5193,7 +5193,7 @@ export interface Boutique {
         | {
             size?: ('s' | 'm' | 'l') | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5207,7 +5207,7 @@ export interface Boutique {
           }
         | {
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5302,7 +5302,7 @@ export interface Page {
             actionLabel?: string | null;
             actionLink?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5331,7 +5331,7 @@ export interface Page {
               [k: string]: unknown;
             } | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5349,7 +5349,7 @@ export interface Page {
              */
             media?: (number | null) | Media;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5371,7 +5371,7 @@ export interface Page {
              */
             second?: (number | null) | Media;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5400,7 +5400,7 @@ export interface Page {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5424,7 +5424,7 @@ export interface Page {
              */
             loop?: boolean | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5456,7 +5456,7 @@ export interface Page {
             media?: (number | null) | Media;
             mediaSide?: ('start' | 'end') | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5475,7 +5475,7 @@ export interface Page {
             quote: string;
             attribution?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5498,7 +5498,7 @@ export interface Page {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5522,7 +5522,7 @@ export interface Page {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5541,7 +5541,7 @@ export interface Page {
             after?: (number | null) | Media;
             afterLabel?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5564,7 +5564,7 @@ export interface Page {
             image?: (number | null) | Media;
             text?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5586,7 +5586,7 @@ export interface Page {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5620,7 +5620,7 @@ export interface Page {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5644,7 +5644,7 @@ export interface Page {
              */
             limit?: number | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5668,7 +5668,7 @@ export interface Page {
              */
             limit?: number | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5692,7 +5692,7 @@ export interface Page {
              */
             limit?: number | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5716,7 +5716,7 @@ export interface Page {
              */
             limit?: number | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5734,7 +5734,7 @@ export interface Page {
              */
             testimonial?: (number | null) | Testimonial;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5750,7 +5750,7 @@ export interface Page {
             heading?: string | null;
             faqs?: (number | Faq)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5770,7 +5770,7 @@ export interface Page {
             mode?: ('all' | 'manual') | null;
             people?: (number | Person)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5790,7 +5790,7 @@ export interface Page {
             mode?: ('all' | 'manual') | null;
             entries?: (number | Timeline)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5810,7 +5810,7 @@ export interface Page {
             mode?: ('all' | 'manual') | null;
             techniques?: (number | Technique)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5828,7 +5828,7 @@ export interface Page {
              */
             boutiques?: (number | Boutique)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5843,7 +5843,7 @@ export interface Page {
         | {
             boutique?: (number | null) | Boutique;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5872,7 +5872,7 @@ export interface Page {
              */
             context?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5889,7 +5889,7 @@ export interface Page {
             text?: string | null;
             context?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5908,7 +5908,7 @@ export interface Page {
              */
             show?: ('leadTimes' | 'pricing')[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5927,7 +5927,7 @@ export interface Page {
             url: string;
             title: string;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5942,7 +5942,7 @@ export interface Page {
         | {
             size?: ('s' | 'm' | 'l') | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -5956,7 +5956,7 @@ export interface Page {
           }
         | {
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -10884,7 +10884,7 @@ export interface Home {
             actionLabel?: string | null;
             actionLink?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -10913,7 +10913,7 @@ export interface Home {
               [k: string]: unknown;
             } | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -10931,7 +10931,7 @@ export interface Home {
              */
             media?: (number | null) | Media;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -10953,7 +10953,7 @@ export interface Home {
              */
             second?: (number | null) | Media;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -10982,7 +10982,7 @@ export interface Home {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -11006,7 +11006,7 @@ export interface Home {
              */
             loop?: boolean | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -11038,7 +11038,7 @@ export interface Home {
             media?: (number | null) | Media;
             mediaSide?: ('start' | 'end') | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -11057,7 +11057,7 @@ export interface Home {
             quote: string;
             attribution?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -11080,7 +11080,7 @@ export interface Home {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -11104,7 +11104,7 @@ export interface Home {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -11123,7 +11123,7 @@ export interface Home {
             after?: (number | null) | Media;
             afterLabel?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -11146,7 +11146,7 @@ export interface Home {
             image?: (number | null) | Media;
             text?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -11168,7 +11168,7 @@ export interface Home {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -11202,7 +11202,7 @@ export interface Home {
                 }[]
               | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -11226,7 +11226,7 @@ export interface Home {
              */
             limit?: number | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -11250,7 +11250,7 @@ export interface Home {
              */
             limit?: number | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -11274,7 +11274,7 @@ export interface Home {
              */
             limit?: number | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -11298,7 +11298,7 @@ export interface Home {
              */
             limit?: number | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -11316,7 +11316,7 @@ export interface Home {
              */
             testimonial?: (number | null) | Testimonial;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -11332,7 +11332,7 @@ export interface Home {
             heading?: string | null;
             faqs?: (number | Faq)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -11352,7 +11352,7 @@ export interface Home {
             mode?: ('all' | 'manual') | null;
             people?: (number | Person)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -11372,7 +11372,7 @@ export interface Home {
             mode?: ('all' | 'manual') | null;
             entries?: (number | Timeline)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -11392,7 +11392,7 @@ export interface Home {
             mode?: ('all' | 'manual') | null;
             techniques?: (number | Technique)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -11410,7 +11410,7 @@ export interface Home {
              */
             boutiques?: (number | Boutique)[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -11425,7 +11425,7 @@ export interface Home {
         | {
             boutique?: (number | null) | Boutique;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -11454,7 +11454,7 @@ export interface Home {
              */
             context?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -11471,7 +11471,7 @@ export interface Home {
             text?: string | null;
             context?: string | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -11490,7 +11490,7 @@ export interface Home {
              */
             show?: ('leadTimes' | 'pricing')[] | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -11509,7 +11509,7 @@ export interface Home {
             url: string;
             title: string;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -11524,7 +11524,7 @@ export interface Home {
         | {
             size?: ('s' | 'm' | 'l') | null;
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;
@@ -11538,7 +11538,7 @@ export interface Home {
           }
         | {
             /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
             width?: ('text' | 'wide' | 'full') | null;
             alignment?: ('start' | 'center' | 'end') | null;

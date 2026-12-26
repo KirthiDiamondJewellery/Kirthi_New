@@ -76,7 +76,7 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
           {b.kicker ? <p className="meta">{b.kicker}</p> : null}
           <h2 style={{ fontSize: 'clamp(36px, 6vw, 72px)' }}>{b.heading}</h2>
           {b.text ? <p className="lede" style={{ marginTop: 14 }}>{b.text}</p> : null}
-          {asMedia(b.media) ? <div style={{ marginTop: 20 }}><Media media={b.media} sizes="100vw" loop priority={priority} /></div> : null}
+          {asMedia(b.media) ? <div style={{ marginTop: 20 }}><Media media={b.media} natural sizes={alone(b, b.media)} loop priority={priority} /></div> : null}
           {b.actionLabel && b.actionLink ? <p className="actions" style={{ marginTop: 18 }}><Link className="btn primary" href={b.actionLink}>{b.actionLabel}</Link></p> : null}
         </Section>
       )
@@ -95,7 +95,8 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
             </div>
           </Section>
         )
-      return <Section b={b}><div className={b.style === 'sequence' ? 'sequence' : items.length > 1 ? 'grid-gallery' : undefined}>{items.map((i, n) => <Figure key={i.id ?? n} media={i.item} caption={i.caption} credit={i.credit} zoom natural={b.style === 'sequence'} sizes={b.style === 'sequence' ? alone(b, i.item) : undefined} priority={priority && n === 0} />)}</div></Section>
+      const single = b.style === 'sequence' || items.length === 1
+      return <Section b={b}><div className={b.style === 'sequence' ? 'sequence' : items.length > 1 ? 'grid-gallery' : undefined}>{items.map((i, n) => <Figure key={i.id ?? n} media={i.item} caption={i.caption} credit={i.credit} zoom natural={single} sizes={single ? alone(b, i.item) : undefined} priority={priority && n === 0} />)}</div></Section>
     }
     case 'film': {
       const film = asMedia(b.film) ?? (b.streamUrl ? { url: b.streamUrl as string, alt: null } : null)
@@ -123,7 +124,7 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
     case 'beforeAfter': {
       const before = asMedia(b.before), after = asMedia(b.after)
       if (!before && !after) return null
-      if (!before || !after) return <Section b={b} label={b.heading}><Figure media={before ?? after} zoom priority={priority} /></Section>
+      if (!before || !after) return <Section b={b} label={b.heading}><Figure media={before ?? after} natural zoom sizes={alone(b, before ?? after)} priority={priority} /></Section>
       return (
         <Section b={b} label={b.heading}>
           <Compare before={before} after={after} names={[b.beforeLabel || 'Before', b.afterLabel || 'After']} priority={priority} />
@@ -291,15 +292,16 @@ export const GalleryMeta = ({ count }: { count: number }) => (count > 1 ? (
 
 /** Two pictures of the same size, one over the other, with a handle to slide between them, and beneath each end what that one is. */
 export function Compare({ before, after, names: [left, right], ratio = '1', priority }: { before: unknown; after: unknown; names: [string, string]; ratio?: string; priority?: boolean }) {
+  const across = { ['--across' as string]: ratio }
   return (
     <>
-      <div className="compare">
+      <div className="compare" style={across}>
         <Media media={after} ratio={ratio} priority={priority} />
         <Media media={before} ratio={ratio} />
         <span className="divider" aria-hidden="true" />
         <input type="range" min={4} max={96} defaultValue={50} aria-label={`Slide between ${left} and ${right}`} />
       </div>
-      <p className="ends" aria-hidden="true"><span>{left}</span><span>{right}</span></p>
+      <p className="ends" aria-hidden="true" style={across}><span>{left}</span><span>{right}</span></p>
     </>
   )
 }
