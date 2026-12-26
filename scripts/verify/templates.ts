@@ -263,6 +263,8 @@ export async function templateChecks(base: string, admin: { email: string; passw
         await page.keyboard.press('Escape'); await page.waitForTimeout(500)
         await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(300)
         for (const src of await settle(page)) fail(`@${width}: a picture on the full piece never came: ${src}`)
+        // The keyboard closed the sheet, so the button that opened it wears the ring.
+        await page.evaluate(() => (document.activeElement as HTMLElement).blur())
         compare(`piece-full-${width}`, await whole(page), fail, note)
         await viewerByKeys(page, base + '/shop/template-full', (m) => fail(`@${width}: ${m}`))
         if (width === 390) await viewerByFingers(page, base + '/shop/template-full', (m) => fail(`@${width}: ${m}`))
@@ -275,7 +277,13 @@ export async function templateChecks(base: string, admin: { email: string; passw
       if (m.imgs || m.gallery) fail(`@${width}: the minimal piece shows an empty gallery or image`)
       if (m.sections !== 1) fail(`@${width}: the minimal piece has ${m.sections} sections; only its heading block should remain`)
       if (width === 390) compare('piece-minimal-390', await whole(page), fail, note)
-      if (width === 390) compare('dock-390', await page.locator('.dock').screenshot({ animations: 'disabled' }), fail, note)
+      if (width === 390) {
+        // The buttons at the foot of a phone step back while the page's own is in sight.
+        await page.goto(base + '/shop/template-full', { waitUntil: 'load' })
+        for (let y = 0; y < 6000 && !(await page.locator('.dock').isVisible()); y += 300) { await page.evaluate((y) => scrollTo({ top: y, behavior: 'instant' }), y); await page.waitForTimeout(300) }
+        if (await page.locator('.dock').isVisible()) compare('dock-390', await page.locator('.dock').screenshot({ animations: 'disabled' }), fail, note)
+        else fail('Nowhere on the full piece do the buttons at the foot of a phone come into sight')
+      }
       await ctx.close()
     }
 
@@ -478,7 +486,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
     await need('an article with every ground and width', '/api/journal', { title: 'Every ground and width in an article', slug: 'template-article-looks', summary: 'A test of the looks.', directAnswer: 'A test of the looks.', author, publishedOn: '2020-01-01T00:00:00.000Z', layout: [...looks, ...inText], sources: [{ title: 'A source whose title is so long that it takes more than one line of an article, on a wide screen as well as on a phone', url: 'https://example.com/report' }, { title: 'A short source' }], _status: 'published' })
     if (!(await until(async () => (await read('/template-looks')).status === 200 && (await read('/journal/template-article-looks')).status === 200, 20000, 500))) return fail('The pages with every ground and width did not appear')
     const eye = await browser.newPage()
-    for (const [look, at] of [[standsOut, ['/template-looks', '/journal/template-article-looks']], [widthSettings, ['/template-looks', '/journal/template-article-looks']], [beneathHead, ['/shop', '/journal', '/contact', '/template-heritage', '/template-boutique-minimal']], [beneathBar, ['/pages/template-policy']], [stopsInSight, ['/template-kochi']], [oneMainButton, ['/template-heritage']], [wholeWords, ['/shop']],
+    for (const [look, at] of [[standsOut, ['/template-looks', '/journal/template-article-looks']], [widthSettings, ['/template-looks', '/journal/template-article-looks']], [beneathHead, ['/shop', '/journal', '/contact', '/template-heritage', '/template-boutique-minimal']], [beneathBar, ['/pages/template-policy']], [staysPut, ['/template-looks', '/template-kochi']], [stopsInSight, ['/template-kochi']], [oneMainButton, ['/template-heritage']], [wholeWords, ['/shop']],
       [keptTogether, ['/template-looks', '/journal/template-article-looks', '/template-kochi', '/contact']], [toldClosely, ['/journal/template-article-looks']], [linesToPress, ['/template-looks']], [bothEnds, ['/template-looks']], [seenWhole, ['/template-looks']], [yearsWhole, ['/template-looks']], [onOneLevel, ['/contact']]] as const)
       for (const path of at) await look(eye, base + path, (m) => fail(`${path}: ${m}`))
     for (const width of [320, 360, 412]) for (const path of ['/template-table', '/template-looks', '/journal/template-article-looks']) {
