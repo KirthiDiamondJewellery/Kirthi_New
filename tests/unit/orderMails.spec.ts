@@ -145,6 +145,7 @@ const MAILS: Record<MailKind, Case[]> = {
     ['by Razorpay', ended({ refundSeen: READY.amount, refunded: READY.amount, refundedAt: NOW.toISOString() }), { ids: { amount: READY.amount! } }],
     ['the first part of it', ended({ refundSeen: 100000, refunded: 100000 }), { ids: { amount: 100000 } }],
     ['by bank transfer', ended({ byTransfer: true, refundSeen: READY.amount, refunded: READY.amount, refundedAt: NOW.toISOString() }), { ids: { amount: READY.amount!, bankRef: 'UTIB0002' } }],
+    ['by the bank, after a dispute', order({ state: 'delivered', dispute: 'lost', refundSeen: READY.amount, refunded: READY.amount }), { ids: { amount: READY.amount! } }],
   ],
   'client-hold': [['with an e-mail address', order({ state: 'held', ...ANU, holdUntil: days(2) })]],
   added: [['a note for the buyer', order({ state: 'paid' }), { text: 'We exchange this ring at the full weight of its gold.' }]],

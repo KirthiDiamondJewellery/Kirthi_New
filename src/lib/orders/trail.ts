@@ -11,6 +11,9 @@ const STEPS: Record<string, string> = {
   'new-date': 'A later date', 'cancel-wish': 'The buyer wants to cancel', 'end-paid': 'Cancelled by the house', here: 'The piece is in the house', 'stands-again': 'The order stands again', 'part-ok': 'Only a part has gone back',
   'return-wanted': 'The buyer wants to return it', 'repair-in': 'Here for repair or replacement', 'take-back': 'Taken back', 'refunded-otherwise': 'Paid back by bank transfer', paper: 'Voucher or credit note noted',
   'back-on-sale': 'Back on sale', resend: 'The link was sent again', done: 'Dealt with',
+  // These the site writes by itself.
+  refunded: 'Money has gone back to the buyer', 'dispute-lost': 'The dispute is lost, and the bank has taken the money', late: 'The money came late, and goes back', 'money-waits': 'The money came late, and waits until the piece is free',
+  second: 'A second payment, which Razorpay returns by itself', replaced: 'The same buyer has paid another order for this piece',
   sold: 'Sold in the boutique', hold: 'Held for a client', 'sold-to-client': 'Sold to the client', 'still-here': 'Free again: nobody was waiting for it', longer: 'Held for 24 hours more', 'end-hold': 'The hold was ended', hide: 'Taken off the site',
 }
 const MAILS: Record<MailKind, string> = {
@@ -21,19 +24,24 @@ const MAILS: Record<MailKind, string> = {
   'house-order': 'a new order', 'house-refund': 'money to go back', 'house-alarm': 'please look today', 'house-daily': 'what needs something today', 'house-complaint': 'a new complaint', 'house-proof': 'a test',
 }
 const HOW: Record<string, string> = { phone: 'By telephone', whatsapp: 'By WhatsApp', email: 'By e-mail' }
+/** Why late money could not be used, and why a piece comes back. */
+const WHY: Record<string, string> = {
+  sold: 'The piece had been sold', off: 'The piece was no longer on sale', 'let-go': 'The order had ended',
+  mind: 'The buyer has changed his mind', fault: 'It is faulty', different: 'It is not as described', late: 'It came after the promised date', lost: 'It did not arrive',
+}
 const TOOK: Record<string, string> = { buyer: 'The buyer took it', named: 'The person whom the buyer had named took it', other: 'Somebody else took it' }
 /** What a line knows besides its words. Not every line has it, and what is not known here is left out. */
 function more(ids: Ids): string[] {
   const text = (v: unknown) => (typeof v === 'string' || typeof v === 'number' ? String(v).trim() : ''), say = (label: string, v: unknown) => (text(v) ? `${label} ${text(v)}` : '')
   return [
-    (ids.how && HOW[ids.how]) || '', ids.was ? `Before: ${day(new Date(ids.was))}` : '',
+    (ids.why && WHY[ids.why]) || '', (ids.how && HOW[ids.how]) || '', ids.was ? `Before: ${day(new Date(ids.was))}` : '',
     typeof ids.amount === 'number' ? money(ids.amount) : '', say('Payment', ids.payment), say('Refund', ids.refund), say('Reference of the bank', ids.bankRef),
     say('Declared to the courier: Rs', ids.declared), say('Seal', ids.seal), typeof ids.tookIt === 'string' ? (TOOK[ids.tookIt] ?? '') : '', say('Card seen:', ids.card),
   ].filter(Boolean)
 }
 export type Told = { what: string; who: string; at: string; text: string | null; more: string[]; /** It has not gone out, or nobody has dealt with it. */ open: boolean }
 export function told(e: OrderEvent, { order }: OrderNow, site: Site): Told {
-  const ids = (e.ids ?? {}) as Ids, at = moment(new Date(e.at)), closed = e.doneAt ? moment(new Date(e.doneAt)) : null, line = { at, who: e.byWhom?.trim() || 'The site', text: e.text?.trim() || null, more: more(ids), open: false }
+  const ids = (e.ids ?? {}) as Ids, at = moment(new Date(e.at)), closed = e.doneAt ? moment(new Date(e.doneAt)) : null, line = { at, who: /^(buyer|site)$/i.test(e.byWhom ?? '') ? `The ${e.byWhom!.toLowerCase()}` : e.byWhom?.trim() || 'The site', text: e.text?.trim() || null, more: more(ids), open: false }
   switch (e.kind) {
     case 'mail': {
       const what = MAILS[e.what as MailKind] ?? e.what

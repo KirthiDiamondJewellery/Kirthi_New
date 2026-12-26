@@ -95,6 +95,17 @@ describe('what happened to an order', () => {
     for (const { step } of STEPS) expect(says('step', step).what === step && step !== 'show-pan' && step !== 'note', step).toBe(false)
     for (const code of DONE_BY_HAND) expect(isAlarm(code) && says('alarm', code).what.length, code).toBeGreaterThan(30)
   })
+  it('has words for what the site writes by itself', () => {
+    const line = (what: string, x: Partial<OrderEvent>) => { const t = says('step', what, x); return [t.what, t.who, ...t.more] }, paid = { payment: 'pay_1', amount: 24610000 }
+    expect([
+      line('place', { byWhom: 'Buyer' }), line('refunded', { byWhom: 'Site', ids: paid }), line('dispute-lost', { byWhom: 'Site', ids: { dispute: 'disp_1', ...paid } }), line('late', { byWhom: 'Site', ids: { why: 'sold', ...paid } }),
+      line('late', { byWhom: 'Site', ids: { why: 'off' } }), line('late', { byWhom: 'Site', ids: { why: 'let-go' } }), line('money-waits', { byWhom: 'Site', ids: paid }), line('second', { byWhom: 'Site', ids: paid }), line('replaced', { byWhom: 'Site' }), line('return-wanted', { byWhom: 'buyer', ids: { why: 'fault' } }),
+    ]).toEqual([
+      ['Ordered', 'The buyer'], ['Money has gone back to the buyer', 'The site', '₹2,46,100', 'Payment pay_1'], ['The dispute is lost, and the bank has taken the money', 'The site', '₹2,46,100', 'Payment pay_1'], ['The money came late, and goes back', 'The site', 'The piece had been sold', '₹2,46,100', 'Payment pay_1'],
+      ['The money came late, and goes back', 'The site', 'The piece was no longer on sale'], ['The money came late, and goes back', 'The site', 'The order had ended'], ['The money came late, and waits until the piece is free', 'The site', '₹2,46,100', 'Payment pay_1'],
+      ['A second payment, which Razorpay returns by itself', 'The site', '₹2,46,100', 'Payment pay_1'], ['The same buyer has paid another order for this piece', 'The site'], ['The buyer wants to return it', 'The buyer', 'It is faulty'],
+    ])
+  })
   it('names who, when, and what is known besides', () => {
     expect(says('step', 'send', { byWhom: 'Anu', at: later(-60), ids: { how: 'phone', declared: '246100', seal: 'S 12' } })).toEqual({ what: 'Handed to the courier', who: 'Anu', at: '11:00 on 26 December', text: null, more: ['By telephone', 'Declared to the courier: Rs 246100', 'Seal S 12'], open: false })
     expect(says('step', 'pay', { ids: { payment: 'pay_1', amount: 24610000 } })).toMatchObject({ what: 'Paid', who: 'The site', more: ['₹2,46,100', 'Payment pay_1'] })

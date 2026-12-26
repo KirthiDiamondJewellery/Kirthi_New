@@ -193,7 +193,7 @@ const TO_BUYER = {
   refunded: ({ o, e, site, ids, number }) => {
     const back = money(ids.amount ?? o.refunded ?? 0), byBank = Boolean(o.byTransfer || ids.bankRef)
     return Boolean(o.refunded) && [`Order ${number}: ${back} is on its way back to you`,
-      `${byBank ? `We have sent ${back} to your account by bank transfer` : `Razorpay has sent ${back} back to the account or card you paid from`}${ids.bankRef ? `, reference ${oneLine(ids.bankRef)}` : ''}. Your bank may need some days to show it. If it has not arrived by ${shortDay(addWorkingDays(new Date(e.at), site.s.refundDays, site.boutiques))}, please call us.`]
+      `${byBank ? `We have sent ${back} to your account by bank transfer` : o.dispute === 'lost' ? `The dispute about your payment is settled, and ${back} goes back to the account or card you paid from` : `Razorpay has sent ${back} back to the account or card you paid from`}${ids.bankRef ? `, reference ${oneLine(ids.bankRef)}` : ''}. Your bank may need some days to show it. If it has not arrived by ${shortDay(addWorkingDays(new Date(e.at), site.s.refundDays, site.boutiques))}, please call us.`]
   },
   'client-hold': ({ o, site, piece, link, says }) => o.state === 'held' && Boolean(o.holdUntil) && new Date(o.holdUntil!) > site.now && [`${piece} is held for you`, `${says('held')}\n${link}`, 'If you do not want it after all, you need not do anything.'],
   added: ({ e, number, link }) => Boolean(e.text?.trim()) && [`Order ${number}: an addition`, `This now belongs to your order: “${e.text!.trim()}”`, `You find it on the page of your order:\n${link}`],
