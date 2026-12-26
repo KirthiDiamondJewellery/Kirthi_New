@@ -1,8 +1,9 @@
 import { type JSXConvertersFunction, RichText } from '@payloadcms/richtext-lexical/react'
 import Link from 'next/link'
 import type { ComponentProps, ReactNode } from 'react'
-import { Figure } from '@/components/Media'
+import { Figure, shapeOf } from '@/components/Media'
 import { pathOf } from '@/lib/addresses'
+import { ratioOf } from '@/lib/photoLayout'
 import { tie } from '@/lib/text'
 
 type Target = { linkType?: string | null; url?: string | null; newTab?: boolean | null; doc?: { relationTo: string; value: unknown } | null }
@@ -28,7 +29,7 @@ function TextLink({ to, children }: { to: Target; children: ReactNode }) {
 const converters: JSXConvertersFunction = ({ defaultConverters }) => ({
   ...defaultConverters,
   heading: ({ node, nodesToJSX }) => { const Tag = node.tag === 'h1' ? 'h2' : node.tag; return <Tag>{nodesToJSX({ nodes: node.children })}</Tag> },
-  upload: ({ node }) => (node.relationTo === 'media' ? <Figure media={node.value} natural sizes="(min-width: 900px) 640px, 100vw" /> : null),
+  upload: ({ node }) => (node.relationTo === 'media' ? <Figure media={node.value} natural sizes={`(min-width: 900px) min(70vw, ${Math.round(86 * ratioOf(shapeOf(node.value)))}vh), 100vw`} /> : null),
   link: ({ node, nodesToJSX }) => <TextLink to={node.fields as Target}>{nodesToJSX({ nodes: node.children })}</TextLink>,
   autolink: ({ node, nodesToJSX }) => <TextLink to={node.fields as Target}>{nodesToJSX({ nodes: node.children })}</TextLink>,
   relationship: () => null,

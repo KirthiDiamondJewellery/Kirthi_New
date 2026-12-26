@@ -160,7 +160,11 @@ export async function widthSettings(page: Page, url: string, fail: Say) {
     await visit(page, url, width)
     const { whole, margin, all } = await page.evaluate(() => ({
       whole: document.documentElement.scrollWidth, margin: parseFloat(getComputedStyle(document.querySelector('.bar.top')!).paddingLeft),
-      all: [...document.querySelectorAll('section.wrap.bleed')].flatMap((s) => [...s.querySelectorAll('figure, .pair, .grid-gallery, .gallery, .compare, .split, .cmp-frame, .richtext')].filter((e) => !e.parentElement!.closest('.pair, .grid-gallery, .gallery, .split, .compare')).map((e) => ({ what: `${s.getAttribute('data-block')}, ${s.matches('.full') ? 'full bleed' : 'wide'},`, full: s.matches('.full'), words: e.matches('.richtext'), table: e.matches('.cmp-frame'), left: Math.round(e.getBoundingClientRect().left), right: Math.round(e.getBoundingClientRect().right) }))),
+      all: [...document.querySelectorAll('section.wrap.bleed')].flatMap((s) => [...s.querySelectorAll('figure, .pair, .grid-gallery, .gallery, .compare, .split, .cmp-frame, .richtext')].filter((e) => !e.parentElement!.closest('.pair, .grid-gallery, .gallery, .split, .compare')).map((e) => {
+        // Of photographs in rows, the photographs reach the edges, not only the frame around them.
+        const sides = (e.matches('.grid-gallery') ? [...e.children] : [e]).map((x) => x.getBoundingClientRect())
+        return { what: `${s.getAttribute('data-block')}, ${s.matches('.full') ? 'full bleed' : 'wide'},`, full: s.matches('.full'), words: e.matches('.richtext'), table: e.matches('.cmp-frame'), left: Math.round(Math.min(...sides.map((r) => r.left))), right: Math.round(Math.max(...sides.map((r) => r.right))) }
+      })),
     }))
     if (whole > width) fail(`at ${width} px the page is ${whole} px wide`)
     if (!all.length) fail('nothing on this page is set to “Wide” or “Full bleed”')

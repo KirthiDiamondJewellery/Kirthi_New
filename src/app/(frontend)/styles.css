@@ -715,6 +715,8 @@ figcaption > span, .byline > span { min-width: 0; }
   /* "Wide": from one margin of the page to the other. On a reading page the words keep their column. */
   section.wrap.photos > .wide, section.wrap.bleed > :not(.sec) { grid-column: 1 / -1; }
   .bleed > :is(.gallery, .compare, .ends) { max-width: none; }
+  /* A row has three columns. Two photographs share it, so that they reach both ends of the width they were given. */
+  .bleed .grid-gallery:has(> :last-child:nth-child(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   [data-ground="stone"] .bleed > :not(.sec, .richtext, blockquote, p, h2, .empty, form, .cert) { width: calc(100% + 2 * (var(--pad) - var(--margin))); margin-inline: calc(var(--margin) - var(--pad)); }
   section.wrap:is(.photos, .bleed) > .sec:first-child { grid-row: auto; position: static; padding-bottom: 24px; }
   /* Upright photographs that stand alone take turns, at the right-hand edge and at the left. */
