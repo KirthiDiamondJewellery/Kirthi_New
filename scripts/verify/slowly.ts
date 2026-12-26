@@ -11,7 +11,7 @@ import { workbench } from './templates'
 /** A weak line on a train: 400 kilobits a second to the phone and 150 from it, and 400 ms each way. */
 const LINE = { offline: false, latency: 800, downloadThroughput: 400_000 / 8, uploadThroughput: 150_000 / 8 }
 /** The phone is a quarter as fast as GitHub's machines usually are, on which this work takes USUAL ms. Now and then one of them is five times slower than the others: then it is slowed down less. */
-const USUAL = 200, slower = async (browser: Browser) => { const page = await browser.newPage(), took = await page.evaluate(() => { const t = performance.now(); let x = 1; for (let i = 0; i < 2e8; i++) x = (x * 31 + i) | 0; return performance.now() - t + (x ? 0 : 1) }); await page.close(); return { took, rate: Math.min(6, Math.max(1, (4 * USUAL) / took)) } }
+const USUAL = 500, slower = async (browser: Browser) => { const page = await browser.newPage(), took = await page.evaluate(() => { const t = performance.now(); let x = 1; for (let i = 0; i < 1e8; i++) x = (x * 31 + i) | 0; return performance.now() - t + (x ? 0 : 1) }); await page.close(); return { took, rate: Math.min(6, Math.max(1, (4 * USUAL) / took)) } }
 const SCREEN = { width: 390, height: 800 }, PHONE = { viewport: SCREEN, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, SCREENS = 'verify-report/screens'
 /** How long the first words may take on that line, in ms, and how long everything in sight. They take about 3 and 10 seconds. */
 const WORDS = 5000, ALL = 25_000, UNSEEN = 'words that cannot be seen: '
@@ -351,7 +351,8 @@ const TRIALS: [name: string, what: string, run: (t: Trial) => Promise<void>][] =
     const waits = await here(page); if (waits.title !== 'The Boutique' || (await empty({ x: 0, y: 70, width: 390, height: 500 }))) say(`the old page is gone before the new one is there. Its heading: “${waits.title}”`)
     await push(0, -160); if (!(await soon(async () => (await here(page)).y >= waits.y + 60))) say('the old page cannot be pushed on while the new one is coming')
     const menu = page.locator('#menu'), stands = () => menu.evaluate((d: HTMLDialogElement) => d.open)
-    await page.locator('header [data-open="menu"]').tap(); const opens = await soon(stands); await sleep(300); await shot()
+    // “Close” stands where “Menu” was, and the site takes a second tap there within half a second for the same one.
+    await page.locator('header [data-open="menu"]').tap(); const opens = await soon(stands); await sleep(700); await shot()
     if (opens) { await menu.locator('[data-close]').first().tap(); await soon(async () => !(await stands())); await sleep(300) } else say('the menu does not open while a page is coming')
     await link('slow-list-8').tap(); await sleep(300)
     const stood = await here(page); pages['slow-piece'].letGo(); await sleep(1200); await shot()
