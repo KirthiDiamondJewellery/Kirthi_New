@@ -6,6 +6,7 @@ import { Invitation } from '@/components/Invitation'
 import { JsonLd } from '@/components/JsonLd'
 import { asMedia, Figure, firstStill } from '@/components/Media'
 import { Photographs } from '@/components/Photographs'
+import { NO_ENTRY } from '@/lib/ahead'
 import { bySlug, navigation, publishedStories, siteInfo, wayBack } from '@/lib/cms'
 import { filmsIn } from '@/lib/films'
 import { pageMeta } from '@/lib/meta'
@@ -15,7 +16,7 @@ import { article, breadcrumbList, videoObject } from '@/lib/structuredData'
 import { langOf, tie, webAddress } from '@/lib/text'
 
 // Built on first visit, then kept and refreshed when its content changes.
-export const generateStaticParams = async () => []
+export const generateStaticParams = async () => [{ slug: NO_ENTRY }]
 type Props = { params: Promise<{ slug: string }> }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

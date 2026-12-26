@@ -6,6 +6,7 @@ import { JsonLd } from '@/components/JsonLd'
 import { asMedia, Figure, isFilm, Media } from '@/components/Media'
 import { MainFilm, mainFilmData, PageHead } from '@/components/PageHead'
 import { Rich } from '@/components/Rich'
+import { NO_ENTRY } from '@/lib/ahead'
 import { bySlug, navigation, siteInfo } from '@/lib/cms'
 import { tel, whatsapp } from '@/lib/contact'
 import { longDay, specialDays, specialTimes, weekLines } from '@/lib/hours'
@@ -17,7 +18,7 @@ import { absoluteUrl, sentences, street, tie } from '@/lib/text'
 import type { Boutique, Page, Policy } from '@/payload-types'
 
 // Built on first visit, then kept and refreshed when its content changes. Never worked out afresh for every visitor.
-export const generateStaticParams = async () => []
+export const generateStaticParams = async () => [{ slug: [NO_ENTRY] }]
 
 type Props = { params: Promise<{ slug: string[] }> }
 

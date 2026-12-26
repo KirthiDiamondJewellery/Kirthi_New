@@ -5,12 +5,13 @@ import { Blocks, PieceTile } from '@/components/Blocks'
 import { JsonLd } from '@/components/JsonLd'
 import { asMedia, Figure, isFilm, Media, stillOf } from '@/components/Media'
 import { Rich } from '@/components/Rich'
+import { NO_ENTRY } from '@/lib/ahead'
 import { bySlug, piecesOf, settings, shopTitle, siteInfo } from '@/lib/cms'
 import { pageMeta } from '@/lib/meta'
 import { breadcrumbList, collectionPage } from '@/lib/structuredData'
 import { collectionGist, tie } from '@/lib/text'
 
-export const generateStaticParams = async () => []
+export const generateStaticParams = async () => [{ slug: NO_ENTRY }]
 type Props = { params: Promise<{ slug: string }> }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

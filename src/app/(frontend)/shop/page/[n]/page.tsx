@@ -1,10 +1,11 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { BoutiqueList } from '@/components/Lists'
+import { NO_ENTRY } from '@/lib/ahead'
 import { frame, piecesPage, settings, shopTitle } from '@/lib/cms'
 import { pageMeta } from '@/lib/meta'
 
-export const generateStaticParams = async () => []
+export const generateStaticParams = async () => [{ n: NO_ENTRY }]
 type Props = { params: Promise<{ n: string }> }
 const number = (n: string) => (/^[1-9]\d{0,3}$/.test(n) ? Number(n) : 0)
 

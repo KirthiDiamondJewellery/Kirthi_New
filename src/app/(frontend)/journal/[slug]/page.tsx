@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation'
 import { ArticleCard, Blocks, PieceTile } from '@/components/Blocks'
 import { JsonLd } from '@/components/JsonLd'
 import { asMedia, Figure, isFilm, stillOf } from '@/components/Media'
+import { NO_ENTRY } from '@/lib/ahead'
 import { bySlug, journalTitle, publishedArticles, siteInfo } from '@/lib/cms'
 import { dayInWords } from '@/lib/india'
 import { pageMeta } from '@/lib/meta'
@@ -12,7 +13,7 @@ import { blogPosting, breadcrumbList, faqPage, person } from '@/lib/structuredDa
 import { absoluteUrl, tie } from '@/lib/text'
 
 // Built on first visit, then kept and refreshed when its content changes. Never worked out afresh for every visitor.
-export const generateStaticParams = async () => []
+export const generateStaticParams = async () => [{ slug: NO_ENTRY }]
 
 type Props = { params: Promise<{ slug: string }> }
 

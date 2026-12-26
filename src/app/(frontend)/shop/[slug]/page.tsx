@@ -5,6 +5,7 @@ import { Blocks, Compare, GalleryMeta, PieceTile } from '@/components/Blocks'
 import { JsonLd } from '@/components/JsonLd'
 import { asMedia, Media, piecePicture, stillOf } from '@/components/Media'
 import { hasText, Rich } from '@/components/Rich'
+import { NO_ENTRY } from '@/lib/ahead'
 import { boutiques, bySlug, facts, goldRate, settings, shopTitle, siteInfo } from '@/lib/cms'
 import { askAbout, atTheBoutiques, chats } from '@/lib/contact'
 import { dayInWords } from '@/lib/india'
@@ -16,7 +17,7 @@ import { breadcrumbList, product } from '@/lib/structuredData'
 import { absoluteUrl, sentences, tie } from '@/lib/text'
 
 // Built on first visit, then kept and refreshed when its content changes. Never worked out afresh for every visitor.
-export const generateStaticParams = async () => []
+export const generateStaticParams = async () => [{ slug: NO_ENTRY }]
 
 type Props = { params: Promise<{ slug: string }> }
 
