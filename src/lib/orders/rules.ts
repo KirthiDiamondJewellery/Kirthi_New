@@ -288,7 +288,8 @@ async function withNames(payload: Payload, orders: Order[]) {
 
 /** One order with everything a page, a mail or a screen needs to know. The only way to read one. All relations are numbers, only `handler` comes with its name. */
 export async function orderNow(payload: Payload, by: { id: number } | { token: string }): Promise<OrderNow | null> {
-  if ('token' in by && !/^[0-9a-f]{40}$/.test(by.token)) return null
+  // What comes out of an address can be anything, also a number that no row can have.
+  if ('token' in by ? !/^[0-9a-f]{40}$/.test(by.token) : !(Number.isInteger(by.id) && by.id > 0 && by.id < 2 ** 31)) return null
   const [order] = await find(payload, 'token' in by ? { token: { equals: by.token } } : { id: { equals: by.id } }, 1)
   return order ? (await complete(payload, [order]))[0] : null
 }
@@ -366,6 +367,8 @@ export async function together<R>(payload: Payload, work: (t: T) => Promise<R>):
           move: (w, data) => write(async (req) => { const row = await update(w, data)(req); if (!row) throw new Faster(); return row }),
           also: (w, data) => write(update(w, data)),
           write: (e) => write(async (req) => { await payload.create({ collection: 'order-events', data: { at: new Date().toISOString(), ...e } as never, req, depth: 0 }) }),
+          close: (a) => write(async (req) => Boolean(await db.updateOne({ collection: 'order-events', data: { doneAt: new Date().toISOString() }, req, options: { atomic: true },
+            where: { and: [{ kind: { equals: 'alarm' } }, { doneAt: { exists: false } }, ...('id' in a ? [{ id: { equals: a.id } }] : [{ order: a.order === null ? { exists: false } : { equals: a.order } }, { what: { in: a.codes } }])] } }))),
         })
         for (const one of writes) await one
         return answer

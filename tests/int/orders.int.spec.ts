@@ -1,8 +1,8 @@
 import { inspect } from 'node:util'
 import { getPayload, handleEndpoints, type Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import type { NewEvent, Order, State, T } from '@/lib/orders/contract'
-import { clashOf, holderOf, lockKey, moveOrder, newReference, newToken, openOrders, orderNow, together } from '@/lib/orders/rules'
+import type { AlarmCode, NewEvent, Order, State, T } from '@/lib/orders/contract'
+import { clashOf, holderOf, lockKey, moveOrder, newReference, newToken, openAlarms, openOrders, orderNow, together } from '@/lib/orders/rules'
 import config from '@/payload.config'
 
 vi.mock('next/cache', () => ({ revalidatePath: () => {} }))
@@ -170,6 +170,23 @@ describe('what belongs together is written together', () => {
     expect([await swap('move'), (await stored(a!.id)).state]).toEqual([null, 'awaiting'])
     expect([(await swap('also'))?.state, (await stored(a!.id)).state, (await stored(b!.id)).closedAt ?? null]).toEqual(['paid', 'paid', null])
   })
+  it('an alarm with the step that ends it, and no other one', async () => {
+    const o = await make({ holdsPiece: '36', state: 'paid', ...paid() }), other = await make({ holdsPiece: '37', state: 'paid', ...paid() })
+    const ring = (what: AlarmCode, order?: number) => together(payload, (t) => t.write({ kind: 'alarm', what, order }))
+    const open = async (id: number) => openAlarms((await orderNow(payload, { id }))!.events).map((e) => e.what).sort()
+    for (const what of ['not-taken', 'wish', 'wish', 'dispute'] as const) await ring(what, o!.id)
+    await together(payload, (t) => t.write({ ...mail('hello'), order: o!.id }))
+    await ring('wish', other!.id); await ring('no-answer')
+    const pack = (then: State) => together(payload, async (t) => { const had = await t.close({ order: o!.id, codes: ['not-taken', 'wish', 'return'] }); await t.move({ id: o!.id, state: then }, { packingAt: NOW }); return had })
+    expect([await pack('making'), await open(o!.id)]).toEqual([null, ['dispute', 'not-taken', 'wish', 'wish']])
+    // A second time there is nothing left to end, and whoever asks is told so.
+    expect([await pack('paid'), await open(o!.id), await pack('paid'), await open(other!.id)]).toEqual([true, ['dispute'], false, ['wish']])
+    expect((await orderNow(payload, { id: o!.id }))!.events.find((e) => e.kind === 'mail')!.doneAt ?? null).toBeNull()
+    // By its number, as a person does it, and one that belongs to no order.
+    const { id } = (await orderNow(payload, { id: other!.id }))!.events[0], alone = () => payload.count({ collection: 'order-events', where: { and: [{ what: { equals: 'no-answer' } }, { doneAt: { exists: false } }] } })
+    expect([await together(payload, (t) => t.close({ id })), await together(payload, (t) => t.close({ id })), await open(other!.id), (await alone()).totalDocs]).toEqual([true, false, [], 1])
+    expect([await together(payload, (t) => t.close({ order: null, codes: ['no-answer'] })), (await alone()).totalDocs]).toEqual([true, 0])
+  })
   it('a hold passes its lock to the order that comes from it, and takes it back', async () => {
     const hold = await make({ state: 'held', holdsPiece: '35', amount: null, holdUntil: '2026-12-28T08:30:00.000Z' })
     const buys = () => together(payload, async (t) => { await t.move({ id: hold!.id, state: 'held' }, { state: 'released', holdsPiece: null }); return t.make(row({ holdsPiece: '35', cameFrom: hold!.id })) })
@@ -198,6 +215,8 @@ describe('one way to read an order', () => {
     await moveOrder(payload, { id: other!.id, state: 'awaiting' }, { state: 'expired', holdsPiece: null })
     expect([await whoHas(over!.id), (await holderOf(payload, piece.id, 'test'))!.id, await whoHas(mine!.id), await holderOf(payload, piece.id, 'live')]).toEqual([trial!.id, trial!.id, undefined, null])
     for (const odd of ['', 'x'.repeat(40), mine!.token.toUpperCase(), `${mine!.token}0`, newToken()]) expect(await orderNow(payload, { token: odd })).toBeNull()
+    // A number out of an address can be anything.
+    for (const id of [0, -1, NaN, 1.5, Infinity, 99_999_999_999]) expect(await orderNow(payload, { id })).toBeNull()
   })
   it('finds every order that may need somebody, and no other', async () => {
     const done = { state: 'delivered' as const, deliveredAt: NOW, proofAt: NOW }, ended = { state: 'cancelled' as const, closedAt: NOW }
@@ -243,7 +262,8 @@ describe('the data interface', () => {
       expect(seen.map((r) => r.status)).toEqual([200, 200, 200, 200])
       expect(seen[0].text).toContain('Anitha Raman')
       for (const secret of [order.token, ...Object.values(secrets), '"holdsPiece"']) expect(seen.filter((r) => r.text.includes(secret))).toEqual([])
-      for (const field of ['token', 'panSealed', 'dobSealed', 'sender', 'holdsPiece']) expect([field, (await ask(who, 'GET', `/orders?where[${field}][exists]=true`)).status]).toEqual([field, 400])
+      for (const field of ['token', 'panSealed', 'dobSealed', 'sender', 'holdsPiece']) for (const asked of [`/orders?where[${field}][exists]=true`, `/orders?sort=${field}`, `/orders?where[cameFrom.${field}][exists]=true`, `/order-events?where[order.${field}][like]=a`, `/complaints?where[or][0][order.${field}][exists]=true`])
+        expect([asked, (await ask(who, 'GET', asked)).status]).toEqual([asked, 400])
     }
   })
   it('lets an editor write complaints and nothing else', async () => {
@@ -259,6 +279,9 @@ describe('the data interface', () => {
     const send = async (method: string, path: string, data: object) => (JSON.parse((await ask('editor', method, path, data)).text) as { doc: { id: number; settledAt: string | null } }).doc
     const told = await send('POST', '/complaints', { name: 'Anitha Raman', phone: '+91 98470 86990', text: 'The box came open.', state: 'settled', answer: 'We sent another box.', settledAt: '2020-01-01T00:00:00.000Z' })
     expect(Date.now() - Date.parse(told.settledAt ?? '')).toBeLessThan(60_000)
+    // A day that cannot be read is said beside its box. It is no fault of the site.
+    const odd = await ask('editor', 'POST', '/complaints', { name: 'Anitha Raman', phone: '+91 98470 86990', text: 'The box came open.', receivedAt: 'yesterday' })
+    expect([odd.status, odd.text]).toEqual([400, expect.stringContaining('Received')])
     // The three years until it is deleted begin with that day, whatever is changed afterwards.
     expect((await send('PATCH', `/complaints/${told.id}`, { copySentBy: 'whatsapp' })).settledAt).toBe(told.settledAt)
     expect((await send('PATCH', `/complaints/${told.id}`, { state: 'in-hand' })).settledAt).toBeNull()

@@ -16,6 +16,8 @@ export type Shop = { state: 'closed' | 'test' | 'live'; mode: Mode; missing: str
 /** `house` are the site settings: its name, its e-mail address, and who answers complaints. */
 export type Site = { s: Selling; house: SiteSetting; facts: Facts; boutiques: Boutique[]; url: string; now: Date }
 export type Keys = { id: string; secret: string; webhook: string; api: string }
+/** What stands in `payload.kv` under each name of `KV` in src/lib/selling.ts (4.1, 10.2, 12.3, 15.6). */
+export type Kept = { pause: NonNullable<Shop['pause']>; refusals: { n: number }; tidy: { startedAt: string; finishedAt?: string; left?: string[] }; number: string /* "W2627-0042" */ }
 
 // ---- Codes ----
 /** What a step answers: its own name when it worked, or why it did not. `said()` has a sentence for each. */
@@ -44,10 +46,24 @@ export type Actor = { kind: 'buyer' } | { kind: 'site' } | { kind: 'staff'; id: 
 /** `with` fills in the sentence of a refusal: see `said()`. */
 export type Said = { ok: true; order: Order; code: SaidCode } | { ok: false; code: SaidCode; with?: Record<string, string> }
 export type Need = { text: string; level: 'urgent' | 'today' | 'info'; step?: string }
-/** What a line of the trail says beyond its words: amounts, numbers of Razorpay, `how`, `why` (14.1). */
-export type Ids = Record<string, unknown>
+/**
+ * What a line of the trail says beyond its words (6.3, 14.1). One part writes it and another reads it, so what a page, a mail
+ * or a screen needs has its name here. A box of a step that has no place in the row keeps the name it has there (7.2):
+ * `declared`, `seal`, `tookIt`, `card`. Never a name, a phone number, an e-mail address, a card or an account out of a message.
+ */
+export type Ids = {
+  how?: 'phone' | 'whatsapp' | 'email'                         // in which way the house has told the buyer
+  why?: 'sold' | 'off' | 'let-go' | Order['returnWhy']         // late money that cannot be used, as `text('too late')` wants it; or why a piece comes back
+  was?: string                                                 // the promised day before a new one (ISO)
+  amount?: number; bankRef?: string                            // whole paise, and what the bank calls a transfer
+  alarm?: AlarmCode                                            // which one the mail `house-alarm` is about; the rest as in the line of the alarm
+  link?: string; payment?: string; refund?: string; dispute?: string; phase?: string; respondBy?: number | null   // at Razorpay, as in `Payment` and `Dispute`
+  code?: string; text?: string                                 // what Razorpay has refused, as in `Answer`
+  missing?: string[]; count?: number                           // what has closed the shop; how many pieces are held at once
+  [more: string]: unknown
+}
 export type NewEvent = {
-  order?: number; complaint?: number; kind: OrderEvent['kind']; what: string; byWhom?: string; by?: number; text?: string; ids?: object; key?: string; to?: 'buyer' | 'house'; at?: string; dueAt?: string; doneAt?: string
+  order?: number; complaint?: number; kind: OrderEvent['kind']; what: string; byWhom?: string; by?: number; text?: string; ids?: Ids; key?: string; to?: 'buyer' | 'house'; at?: string; dueAt?: string; doneAt?: string
 }
 export type Lock = { order: number; state: State; until: Date | null /* holdUntil */; byTransfer: boolean; attempt: Order['attempt'] }
 export type OrderNow = {
@@ -84,6 +100,8 @@ export type T = {
   move: (where: Where1, data: Partial<Order>) => Promise<Order>               // the row must still be as expected, or all is undone
   also: (where: Where1, data: Partial<Order>) => Promise<Order | null>        // a neighbour: if it is not as expected, nothing happens to it
   write: (event: NewEvent) => Promise<void>
+  /** Ends open alarms (12.4): one of them by its number, or all of these kinds on this order. `order: null` means those that belong to no order. Says whether there was one. */
+  close: (alarms: { id: number } | { order: number | null; codes: AlarmCode[] }) => Promise<boolean>
 }
 /** One step of an order (7.2) or on a piece (7.3): who may press it, from which states, and where it leads. `to: null` leaves the state as it is. `here`: the money is looked at first (11.4). */
 export type StepRule = { step: string; who: ('buyer' | 'everybody' | 'staff' | 'owner' | 'site')[]; from: State[]; to: State | null; here?: (o: Order) => boolean }
@@ -129,7 +147,7 @@ export type MailKind =
   | 'waiting' | 'transfer' | 'paid' | 'too-late' | 'money-waits' | 'time-over' | 'pan-again' | 'hello' | 'work-begun' | 'sent' | 'ready' | 'arrived-ask' | 'delivered'
   | 'new-date' | 'late' | 'ended' | 'cancelled' | 'stands-again' | 'return-noted' | 'repair-in' | 'taken-back' | 'refunded' | 'client-hold' | 'added' | 'details-changed' | 'complaint' | 'complaint-answer'
   | 'house-order' | 'house-refund' | 'house-alarm' | 'house-daily' | 'house-complaint' | 'house-proof'
-export type MailContext = Site & { order?: Order; complaint?: Complaint; event: OrderEvent; open?: OrderEvent[] /* its open alarms */ }
+export type MailContext = Site & { order?: Order; complaint?: Complaint; event: OrderEvent; open?: OrderEvent[] /* its open alarms */; orders?: OrderNow[] /* for `house-daily`: `openOrders()` */ }
 
 // ---- What the tables of src/collections/shop.ts call in files of others ----
 export type NewComplaint = CollectionBeforeChangeHook<Complaint>
