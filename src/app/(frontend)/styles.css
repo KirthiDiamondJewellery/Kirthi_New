@@ -26,6 +26,8 @@ html:has(dialog[open]) { overflow: hidden; padding-right: var(--room, 0px); }
 
 /* Full-screen menu */
 dialog.menu { position: fixed; inset: 0; width: 100%; height: 100dvh; }
+/* Until the script has come, the address alone shows it. */
+html:not([data-ready]) dialog.menu:target { display: block; z-index: 100; }
 dialog.menu .panel {
   width: 100%; height: 100%; overflow-y: auto; overscroll-behavior: contain;
   opacity: 1; transition: opacity 220ms ease-out;
@@ -223,7 +225,7 @@ dialog.menu .panel { padding: 0 var(--pad); display: grid; grid-template: auto 1
 .menu-edge { height: 12px; margin: 16px calc(var(--pad) * -1) 0; }
 /* As high as the bar it covers, so that the logo and the button stay where they are. */
 .menu-top { display: flex; align-items: center; min-height: 58px; padding: 4px 0; }
-.menu-close { flex: none; min-height: 44px; padding-left: 16px; }
+.menu-close { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding-left: 16px; }
 .menu-list { align-self: center; }
 .menu-list a { display: grid; }
 .menu-list .t { font: 500 36px/1 var(--sans); }

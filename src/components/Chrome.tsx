@@ -21,7 +21,7 @@ export async function Header() {
       <header className="bar top">
         <Link className="wordmark" href="/"><Image className="mark" src="/logo.png" alt="" width={507} height={640} priority sizes="52px" />{s.name}</Link>
         <Dock place="bar-actions" />
-        <a className="menu-btn" href="#site-menu" data-open="menu" role="button" aria-haspopup="dialog">Menu<i aria-hidden="true" /></a>
+        <a className="menu-btn" href="#menu" data-open="menu" role="button" aria-haspopup="dialog">Menu<i aria-hidden="true" /></a>
       </header>
     </>
   )
@@ -33,11 +33,12 @@ export async function Menu() {
   const action = nav.primaryActionLabel || STANDARD_ACTION
   return (
     <>
+      {/* “Menu” leads to its address, and “Close” away from it. So both also work before the script has come, and without one (styles.css). */}
       <dialog className="menu" id="menu" aria-label="Menu">
         <div className="panel">
           <div className="menu-top">
             <Link className="wordmark" href="/"><Image className="mark" src="/logo.png" alt="" width={507} height={640} sizes="52px" />{s.name}</Link>{' '}
-            <button className="menu-close" data-close aria-label="Close menu"><span aria-hidden="true">Close</span></button>
+            <a className="menu-close" href="#content" data-close role="button" aria-label="Close menu"><span aria-hidden="true">Close</span></a>
           </div>
           <nav aria-label="Main">
             <Link className="menu-home" href="/">{nav.homeLabel || 'Home'}</Link>
@@ -56,12 +57,6 @@ export async function Menu() {
           <span className="menu-edge" />
         </div>
       </dialog>
-      {/* Without JavaScript the Menu link lands here: the same links, in the page. */}
-      <noscript>
-        <nav id="site-menu" className="wrap" aria-label="Main, without JavaScript">
-          <ul className="foot-links">{[{ link: '/', label: nav.homeLabel || 'Home' }, ...menu, { link: '/contact', label: action }].map((m) => <li key={m.link}><a href={m.link}>{m.label}</a></li>)}</ul>
-        </nav>
-      </noscript>
     </>
   )
 }
