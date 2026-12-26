@@ -52,7 +52,7 @@ const withHouseRules = (c: CollectionConfig): CollectionConfig => {
   const written = typeof c.versions === 'object' && Boolean(c.versions.drafts), before = c.hooks?.beforeOperation ?? []
   return {
     ...c, fields: houseFields([...c.fields, ...(written ? SAVER : []), ...(['faqs', 'journal', 'pages', 'policies', 'boutiques', 'timeline', 'techniques'].includes(c.slug) ? [prepared] : [])]),
-    admin: { ...c.admin, hideAPIURL: true, ...(written ? { components: { ...c.admin?.components, edit: { ...c.admin?.components?.edit, beforeDocumentControls: ['@/components/admin/KeepWork#KeepWork'] } } } : {}) },
+    admin: { ...c.admin, hideAPIURL: true, components: { ...c.admin?.components, edit: { ...c.admin?.components?.edit, beforeDocumentControls: [`@/components/admin/KeepWork#${written ? 'KeepWork' : 'StillUnsaved'}`] } } },
     hooks: {
       ...c.hooks,
       // The library notes first what a browser has sent ahead of the form. Refused before that, the file would lie in storage for ever.
@@ -65,7 +65,7 @@ const withHouseRules = (c: CollectionConfig): CollectionConfig => {
     },
   }
 }
-const withGlobalRules = (g: GlobalConfig): GlobalConfig => ({ ...g, fields: houseFields(g.fields), admin: { ...g.admin, hideAPIURL: true }, hooks: { ...g.hooks, beforeOperation: [settingsNotOverNewer, ...(g.hooks?.beforeOperation ?? [])], beforeValidate: [...(g.hooks?.beforeValidate ?? []), withoutTheGoneInSettings], afterChange: [...(g.hooks?.afterChange ?? []), auditGlobal, revalidateGlobal] } })
+const withGlobalRules = (g: GlobalConfig): GlobalConfig => ({ ...g, fields: houseFields(g.fields), admin: { ...g.admin, hideAPIURL: true, components: { ...g.admin?.components, elements: { ...g.admin?.components?.elements, beforeDocumentControls: ['@/components/admin/KeepWork#StillUnsaved'] } } }, hooks: { ...g.hooks, beforeOperation: [settingsNotOverNewer, ...(g.hooks?.beforeOperation ?? [])], beforeValidate: [...(g.hooks?.beforeValidate ?? []), withoutTheGoneInSettings], afterChange: [...(g.hooks?.afterChange ?? []), auditGlobal, revalidateGlobal] } })
 
 const withGuardedDoors = (config: SanitizedConfig) => {
   for (const c of config.collections) if (c.endpoints) c.endpoints = c.endpoints.map(guarded)

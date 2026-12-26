@@ -8,7 +8,8 @@ type Entry = Record<string, unknown> & { id?: number }
 
 /**
  * What goes wrong while somebody writes in the admin, tried the way it happens: the same piece open on two screens, a link
- * pressed right after the last word, a phone without a connection, a link that leads nowhere, and a plan for tomorrow.
+ * pressed right after the last word, a phone without a connection, a save that is refused, a link that leads nowhere, and a
+ * plan for tomorrow.
  */
 export async function editingJourneys(base: string, admin: Account, env: Record<string, string>, shotsDir?: string) {
   await check('admin-editing', 'Editing in the admin: two screens, the last word, no connection, links, and a plan that is carried out', async ({ fail, note }) => {
@@ -95,7 +96,28 @@ export async function editingJourneys(base: string, admin: Account, env: Record<
     await phone.page.evaluate(() => window.dispatchEvent(new Event('online')))
     if (!(await comes(async () => (await kept('pieces', far)).reference === 'typed on the way'))) fail('What was typed without a connection is not saved when it is back')
 
-    // 4. Where a link leads is said beneath it, while it is typed.
+    // 4. What was refused is not saved. On a page without drafts it can be tried again, and whoever leaves is asked. The last
+    // letters before a refused “Publish” go into the draft.
+    const refused = async (box: string, button: string) => {
+      await desk.page.fill(box, 'Ask our concierge.')
+      await desk.page.locator(button).click()
+      if (!(await comes(async () => /concierge/.test((await desk.page.locator('.payload-toast-item').allInnerTexts()).join(' '))))) fail(`A word that the house does not use is not refused in ${box}`)
+    }
+    const button = '#action-publish, #action-save'
+    await open(desk.page, '/admin/globals/facts', '#field-pricingBasis')
+    await refused('#field-pricingBasis', button)
+    if (!(await comes(() => desk.page.locator(button).isEnabled()))) fail('“Save” cannot be pressed again after it was refused')
+    await desk.page.locator('.step-nav a').last().click({ noWaitAfter: true })
+    const leave = desk.page.getByRole('button', { name: 'Leave anyway' })
+    if (await leave.waitFor({ timeout: 15000 }).then(() => true, () => false)) await leave.click()
+    else fail('Whoever leaves the settings after a refused “Save” is not asked first')
+    await desk.page.waitForURL((u) => !u.pathname.endsWith('/facts'), { timeout: 15000 }).catch(() => fail('Whoever leaves all the same does not get away'))
+    const word = await make('pieces', { name: 'Refused' })
+    await open(desk.page, `/admin/collections/pieces/${word}`, '#field-name')
+    await refused('#field-shortDescription', button)
+    if (!(await comes(async () => (await kept('pieces', word)).shortDescription === 'Ask our concierge.'))) fail('What was typed right before a refused “Publish” is not in the draft')
+
+    // 5. Where a link leads is said beneath it, while it is typed.
     await open(desk.page, '/admin/globals/navigation', '.render-fields')
     await desk.page.locator('.array-field__add-row').first().click()
     const link = desk.page.locator('input[id^="field-"][id$="link"], input[id^="field-"][id$="href"]').first()
@@ -106,7 +128,7 @@ export async function editingJourneys(base: string, admin: Account, env: Record<
       if (!(await comes(async () => want.test(await beneath.innerText().catch(() => ''))))) fail(`Beneath the link “${typed}” stands: ${(await beneath.innerText().catch(() => 'nothing')).replace(/\s+/g, ' ').slice(0, 200)}`)
     }
 
-    // 5. A piece that has never been on the site, planned on the screen for tomorrow. Tomorrow comes, the host calls, and it is there.
+    // 6. A piece that has never been on the site, planned on the screen for tomorrow. Tomorrow comes, the host calls, and it is there.
     const plan = await make('pieces', { name: 'Planned for tomorrow', slug: 'planned-for-tomorrow' })
     await open(desk.page, `/admin/collections/pieces/${plan}`, '#field-name')
     await desk.page.locator('.form-submit .popup button').last().click()
@@ -132,7 +154,7 @@ export async function editingJourneys(base: string, admin: Account, env: Record<
 
     for (const [list, id] of made) await call('DELETE', `/api/${list}/${id}`)
     if (errors.length) fail('Script errors in the admin: ' + [...new Set(errors)].slice(0, 3).join(' | '))
-    note('Tried on two screens, one of them a phone: an older screen writes nothing and says why; the last word is kept when a link or “back” follows at once; without a connection nothing is lost.')
+    note('Tried on two screens, one of them a phone: an older screen writes nothing and says why; the last word is kept when a link or “back” follows at once; without a connection, or when a save is refused, nothing is lost.')
     note('A plan was set in its window, its hour was moved to a minute ago, and the call that the host makes every ten minutes put the piece on the site.')
   })
 }

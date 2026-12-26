@@ -1,6 +1,6 @@
 'use client'
 
-import { ConfirmationModal, useConfig, useDocumentInfo, useField, useForm, useFormBackgroundProcessing, useFormModified, useModal, useRouteTransition } from '@payloadcms/ui'
+import { ConfirmationModal, useConfig, useDocumentInfo, useField, useForm, useFormBackgroundProcessing, useFormModified, useFormProcessing, useFormSubmitted, useModal, useRouteTransition } from '@payloadcms/ui'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 
@@ -12,6 +12,22 @@ const leavingBy = (e: MouseEvent) => {
   const to = new URL(a.href, window.location.href), here = window.location
   return !/^https?:$/.test(to.protocol) || (to.origin === here.origin && to.pathname === here.pathname && to.search === here.search) ? null : to.href
 }
+
+/**
+ * When “Save” or “Publish” is refused, Payload takes what was typed for saved all the same (3.94.2): “Save” goes grey, nothing
+ * is saved by itself any more, and whoever leaves is not asked. But the words are nowhere except on this screen.
+ */
+function useStillUnsaved(keep?: () => void) {
+  const { setModified } = useForm()
+  const modified = useFormModified(), refused = useFormSubmitted(), sending = useFormProcessing(), typed = useRef(false)
+  useEffect(() => {
+    if (sending) { typed.current ||= modified; return }
+    if (typed.current && refused && !modified) { setModified(true); keep?.() }
+    typed.current = false
+  }, [keep, modified, refused, sending, setModified])
+}
+/** For pages without drafts: settings, photographs and the short lists. “Save” can be pressed again, and Payload asks whoever leaves. */
+export function StillUnsaved() { useStillUnsaved(); return null }
 
 /**
  * The admin saves what is typed as soon as the hands rest. Two things can still go wrong, and this looks after both.
@@ -50,10 +66,10 @@ export function KeepWork() {
   // begin with “Unpublish”: whoever only sets the day would find nothing on the site when it comes.
   useEffect(() => { if (id && !hasPublishedDoc && !unpublishedVersionCount) setUnpublishedVersionCount(1) }, [hasPublishedDoc, id, setUnpublishedVersionCount, unpublishedVersionCount])
 
-  const save = async () => {
+  const save = async (anyway = false) => {
     // One after the other, so that an older save never lands last.
     for (let i = 0; i < 150 && now.current.saving; i++) await pause(100)
-    if (!now.current.modified) return true
+    if (!now.current.modified && !anyway) return true
     // Without a connection there is nothing to try, and the browser's own “Failed to fetch” helps nobody.
     if (!navigator.onLine) return false
     setBackgroundProcessing(true)
@@ -71,8 +87,11 @@ export function KeepWork() {
     }
   }
   // What the listeners below need to know at the moment something happens, not at the moment they were set up.
-  const now = useRef({ modified, saving, save, asking }), leaving = useRef(''), givenUp = useRef(false)
-  useEffect(() => { now.current = { modified, saving, save, asking } })
+  const now = useRef({ modified, saving, save, asking, refused }), leaving = useRef(''), givenUp = useRef(false)
+  useEffect(() => { now.current = { modified, saving, save, asking, refused } })
+  // “Publish” was pressed right after the last letter, and refused. The admin's own saving found the form busy and does not come
+  // back, so they go into the draft from here. Where another screen is newer, that would be refused as well.
+  useStillUnsaved(useCallback(() => { if (!now.current.refused) void now.current.save(true) }, []))
 
   const go = useCallback((href: string) => { givenUp.current = true; startRouteTransition(() => router.push(href)) }, [router, startRouteTransition])
 
