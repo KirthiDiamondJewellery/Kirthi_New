@@ -8,6 +8,7 @@ import sharp from 'sharp'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { MovePaper } from '@/components/admin/MovePaper'
 import { sendPaper } from '@/components/admin/PapersUpload'
+import { liesOpen } from '@/lib/closedStore'
 import { kindsChosen, type Send, sending } from '@/lib/fileKinds'
 import { paper } from '../paper'
 import { permissionIn, storageStandIn } from '../storageStandIn'
@@ -218,9 +219,13 @@ describe('a paper, once there is a locked store', () => {
     const own = /^locked\/[\da-f-]{36}$/
     expect([third.prefix, third._objectKey ?? null, await wants()]).toEqual([expect.stringMatching(own), null, 403])
     expect(third.prefix).not.toBe(folder)
-    await post(`/api/documents/${third.id}`, { ...way, url: mine.url }, who.contributor, 'PATCH')
-    const { docs } = await now.payload.find({ collection: 'documents', where: { id: { equals: third.id } }, depth: 0 }) as unknown as { docs: Doc[] }
-    expect([docs[0].prefix, docs[0]._objectKey ?? null]).toEqual([third.prefix, null])
+    // Each word by itself, too: the call is heard, and what it says of the place is not.
+    const words = { ...way, url: mine.url, sizes: { thumb: { filename: 'consent.png' } } }
+    for (const [n, said] of [words, ...Object.entries(words).map((w) => Object.fromEntries([w]))].entries()) for (const [as, path] of [[who.contributor, `/${third.id}`], [who.editor, `?where[id][equals]=${third.id}`]] as const) {
+      expect((await post(`/api/documents${path}`, { ...said, title: `Changed ${n}` }, as, 'PATCH')).status).toBe(200)
+      const now_ = await now.payload.findByID({ collection: 'documents', id: third.id, depth: 0 }) as unknown as Doc
+      expect([now_.title, now_.filename, now_.prefix, now_._objectKey ?? null, now_.url]).toEqual([`Changed ${n}`, third.filename, third.prefix, null, third.url])
+    }
     const got = await read({ filename: 'consent.png' }, who.contributor)
     expect(got.status === 200 && (await bytes(got)).equals(await scan()), 'a contributor is given the paper of an editor').toBe(false)
     await remove(mine, other, third)
@@ -324,6 +329,15 @@ describe('a paper, once there is a locked store', () => {
     await remove(report, form)
     expect(lies()).toEqual(NOTHING)
   })
+  it('is not fetched from an address that somebody names, neither from here nor from anywhere else', async () => {
+    const mine = await saved(await sent('consent.png', await scan(), { kind: 'Consent' })), before = lies()
+    for (const url of [mine.url, `http://localhost${mine.url}`, `${store.base}/private/${[...store.locked.keys()][0]}`, 'file:///etc/hostname']) for (const as of [who.contributor, who.editor]) {
+      expect(await said(await post('/api/documents', { kind: 'Certificate', filename: 'consent.png', url }, as)), url).toEqual([400, expect.stringMatching(/Uploading files from URLs is disabled/)])
+      expect((await call(`/api/documents/paste-url?src=${encodeURIComponent(url)}`, { headers: as })).ok, url).toBe(false)
+    }
+    expect([lies(), (await now.payload.count({ collection: 'documents' })).totalDocs]).toEqual([before, 1])
+    await remove(mine)
+  })
   it('is limited by its permission, whatever else stands in the question', async () => {
     const body = { collectionSlug: 'documents', filename: 'a.pdf', mimeType: 'application/pdf' }, { pathname, clientUploadContext: { signedReceipt } } = (await (await post(`${ROUTE}?issue-client-upload=1`, body, who.editor)).json()) as { pathname: string; clientUploadContext: { signedReceipt: string } }
     for (const way of ['', '?issue-client-upload=2', '?issue-client-upload=']) {
@@ -411,7 +425,10 @@ describe('a paper from the time before there was a locked store', () => {
   it('can be put right in its other boxes, but does not become a signed one where it lies', async () => {
     const { signed, report } = await before()
     expect((await post(`/api/documents/${signed.id}`, { title: 'Consent of the clients' }, who.editor, 'PATCH')).status).toBe(200)
-    expect(await said(await post(`/api/documents/${report.id}`, { kind: 'Consent' }, who.editor, 'PATCH'))).toEqual([400, expect.stringMatching(/^This paper still lies in the open file store.*Press “Move it into the locked store” first/)])
+    // Nor does it help to say that it lies in the other one.
+    expect((await post(`/api/documents/${report.id}`, { prefix: 'locked/elsewhere' }, who.editor, 'PATCH')).status).toBe(200)
+    for (const more of [{}, { prefix: 'locked/elsewhere' }]) expect(await said(await post(`/api/documents/${report.id}`, { kind: 'Consent', ...more }, who.editor, 'PATCH'))).toEqual([400, expect.stringMatching(/^This paper still lies in the open file store.*Press “Move it into the locked store” first/)])
+    expect(liesOpen(await now.payload.findByID({ collection: 'documents', id: report.id, depth: 0 }) as unknown as Doc)).toBe(true)
     // A new file for it goes to the locked store, and the old one leaves the open one.
     await saved(await sent('signed again.png', await scan(80), { kind: 'Consent' }, who.editor, { onto: signed.id }))
     expect(lies()).toEqual({ open: ['<key>/report.png'], locked: ['locked/<key>/signed again.png'] })
