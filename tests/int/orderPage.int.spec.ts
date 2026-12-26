@@ -10,6 +10,7 @@ import { aPiece, days, later, NOW, orderFor } from '../shop'
 const now = vi.hoisted(() => ({ agent: 'a browser', answer: null as null | ((...x: unknown[]) => unknown), asked: [] as unknown[][] }))
 vi.mock('next/cache', () => ({ revalidatePath: () => {}, refresh: () => {} }))
 vi.mock('next/headers', () => ({ draftMode: async () => ({ isEnabled: false }), headers: async () => new Headers({ 'user-agent': now.agent }) }))
+vi.mock('@/components/shop/OrderWatch', () => ({ OrderWatch: () => 'It looks by itself.' }))
 vi.mock('@/lib/orders/steps', () => ({ step: async (_: unknown, ...x: unknown[]) => { now.asked.push(x); return now.answer?.(...x) ?? { ok: false, code: 'not-now' } } }))
 let payload: Payload, house: Awaited<ReturnType<typeof aHouse>>, user: number, n = 0
 const setUp = (data: Partial<Selling>) => payload.updateGlobal({ slug: 'selling', data: data as never, context: { internal: true } })
@@ -73,17 +74,20 @@ describe('the order page while it waits (13.6)', () => {
     ['pending', () => ({ attempt: 'pending' }), `We have not yet heard from your bank. Please do not pay a second time. This page will say Paid as soon as we know. The piece stays held for you meanwhile. If the payment fails and money has left your account: w${BANK.slice(1)}`, [LOOK]],
     ['pending, made to order', () => ({ ...MADE, attempt: 'pending' }), `We have not yet heard from your bank. Please do not pay a second time. This page will say Paid as soon as we know. If the payment fails and money has left your account: w${BANK.slice(1)}`, [LOOK]],
     ['unknown', () => ({ attempt: 'unknown' }), 'We cannot see at the moment whether you have paid. If you have, please do not pay a second time. If you have not, please look again in a few minutes.', [LOOK]],
-    ['no link yet', () => ({ linkId: null, linkUrl: null }), 'Payment is not available at the moment. We hold the piece for you until 12:45 today, India time. Please try again in a few minutes, or call us.', ['link: Try again', MORE, LOOK, CHANGE, END]],
-    ['no link yet, made to order', () => ({ ...MADE, linkId: null, linkUrl: null }), 'Payment is not available at the moment. Your order and its price stand until 12:45 today, India time. Please try again in a few minutes, or call us.', ['link: Try again', MORE, LOOK, CHANGE, END]],
+    ['no link yet', () => ({ linkId: null, linkUrl: null }), 'Payment is not available at the moment. We hold the piece for you until 12:45 today, India time. Please try again in a few minutes, or call us.', ['link: Try again', MORE, CHANGE, END]],
+    ['no link yet, made to order', () => ({ ...MADE, linkId: null, linkUrl: null }), 'Payment is not available at the moment. Your order and its price stand until 12:45 today, India time. Please try again in a few minutes, or call us.', ['link: Try again', MORE, CHANGE, END]],
     // Whoever never had a link cannot have paid on it, also when Razorpay has not answered since. As soon as there is one, his time begins anew.
-    ['no link yet, and Razorpay silent', () => ({ linkId: null, linkUrl: null, attempt: 'unknown' }), 'Payment is not available at the moment. We hold the piece for you until 12:45 today, India time. Please try again in a few minutes, or call us.', ['link: Try again', MORE, LOOK]],
-    ['no link yet, and the time over', () => ({ linkId: null, linkUrl: null, payBy: later(-20), holdUntil: later(-5), attempt: 'unknown' }), 'Payment is not available at the moment. Please try again in a few minutes, or call us.', ['link: Try again', LOOK]],
+    ['no link yet, and Razorpay silent', () => ({ linkId: null, linkUrl: null, attempt: 'unknown' }), 'Payment is not available at the moment. We hold the piece for you until 12:45 today, India time. Please try again in a few minutes, or call us.', ['link: Try again', MORE]],
+    ['no link yet, and the time over', () => ({ linkId: null, linkUrl: null, payBy: later(-20), holdUntil: later(-5), attempt: 'unknown' }), 'Payment is not available at the moment. Please try again in a few minutes, or call us.', ['link: Try again']],
+    // A colleague has agreed on a bank transfer, and it is not certain yet that nobody pays on the link. Whoever read the account now could pay twice.
+    ['a bank transfer, agreed on by half', () => ({ byTransfer: true, nextAskAt: later(2) }), 'We cannot see at the moment whether you have paid. If you have, please do not pay a second time. If you have not, please look again in a few minutes.', [LOOK, CHANGE, END]],
+    ['a bank transfer, agreed on by half, and the time over', () => ({ byTransfer: true, nextAskAt: later(-1), payBy: later(-5), holdUntil: later(10) }), 'We cannot see at the moment whether you have paid. If you have, please do not pay a second time. If you have not, please look again in a few minutes.', [LOOK, END]],
     ['time over, hold not yet', () => ({ payBy: later(-5), holdUntil: later(10) }), 'The time to pay has ended. We are asking Razorpay whether a payment is still on its way. Please look again at 12:10 today, India time.', ['again: End this order and begin again', LOOK, END]],
     ['wrong', () => ({ attempt: 'wrong', paymentId: 'pay_wrong', number: null }), 'We are checking your payment and will call you today.', []],
   ])('%s', async (_, x, says, does) => {
     const o = await order({ ...open, ...x() }), p = await page(o)
     expect(p).toMatchObject({ h1: 'Check and pay', title: expect.stringMatching(/^Check and pay\. Your order, /), says, does, loose: [] })
-    expect(p.text).toContain('Test order. No money is moving.'); expect(p.text).toContain('Step 2 of 3.')
+    expect(p.text).toContain('Test order. No money is moving.'); expect(p.text).toContain('Step 2 of 3.'); expect(p.text).not.toContain('Test Bank')
     if (o.madeToOrder) expect(p.text).not.toMatch(/held for you|free again/)
   })
   it('shows everything he told us, what he pays and how, and where he can change it', async () => {
@@ -325,6 +329,13 @@ describe('the order page after payment and other endings (13.7)', () => {
       waits: await shown({}), failed: await shown({ attempt: 'failed' }), pending: await shown({ attempt: 'pending' }), unknown: await shown({ attempt: 'unknown' }),
       'no link': await shown({ linkId: null, linkUrl: null }), over: await shown({ payBy: later(-5) }), transfer: await shown({ byTransfer: true, linkId: null, linkUrl: null }),
     }).toEqual({ waits: 'place, link, more-time, not-extended', failed: 'more-time, not-extended', pending: 'under-way', unknown: 'under-way', 'no link': '', over: '', transfer: 'place' })
+  })
+  it('looks again by itself while Razorpay can have news, and not where only a person decides', async () => {
+    const looks = async (x: Row) => (await page(await order({ state: 'awaiting', payBy: later(30), holdUntil: later(45), ...x }))).text.includes('It looks by itself.'), bank: Row = { byTransfer: true, linkId: null, linkUrl: null }
+    expect({
+      waits: await looks({}), pending: await looks({ attempt: 'pending' }), unknown: await looks({ attempt: 'unknown' }), 'no link': await looks({ linkId: null, linkUrl: null }), over: await looks({ payBy: later(-5) }), 'a transfer by half': await looks({ byTransfer: true, nextAskAt: later(2) }),
+      wrong: await looks({ attempt: 'wrong', paymentId: 'pay_wrong_2', number: null }), transfer: await looks(bank), 'its time over': await looks({ ...bank, payBy: later(-5) }), paid: await looks({ state: 'paid' }),
+    }).toEqual({ waits: true, pending: true, unknown: true, 'no link': true, over: true, 'a transfer by half': true, wrong: false, transfer: false, 'its time over': false, paid: false })
   })
   it('does not know an order that is not there, and says what to do', async () => {
     const it_ = await import('@/app/(frontend)/order/[token]/page'), props = { params: Promise.resolve({ token: 'f'.repeat(40) }), searchParams: Promise.resolve({}) }
