@@ -42,7 +42,7 @@ export const slug = (from = 'title', opts: { root?: boolean } = {}): Field[] => 
       // A copy starts with an address of its own.
       beforeDuplicate: [() => ''],
       beforeValidate: [
-        async ({ value, data, req, originalDoc, collection }) => {
+        async ({ value, data, req, originalDoc, collection, context }) => {
           const kind = kindOf(collection?.slug)
           const tidy = opts.root ? rootSlug : slugify
           const fromTitle = (doc: Record<string, unknown> | undefined) => tidy(String(doc?.[from] ?? ''))
@@ -73,6 +73,8 @@ export const slug = (from = 'title', opts: { root?: boolean } = {}): Field[] => 
           }
           const problem = refusal(base) ?? (await taken(base))
           if (!problem) return base
+          // An earlier version is brought back for its words. If its address belongs to another entry by now, this one keeps the address it has.
+          if (context.isRestoringVersion && before) return before
           // Someone wrote an address that cannot be used: say so, at the latest when it is published. One made from a title is numbered quietly.
           if (byHand && (typed !== before || data?._status === 'published')) throw new APIError(problem, 400, undefined, true)
           if (byHand && savesDraft(req, data?._status)) return base

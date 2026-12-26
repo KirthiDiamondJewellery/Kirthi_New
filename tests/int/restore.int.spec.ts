@@ -64,4 +64,17 @@ describe('an earlier version, brought back as a draft', () => {
     expect((await bySlug('pieces', 'first-address'))?.id).toBe(ring.id)
     expect(await leads()).toEqual(['/shop/second-address /shop/first-address'])
   })
+
+  it('keeps the address the entry has now, when the one it had belongs to another by this time', async () => {
+    const ring = await payload.create({ collection: 'pieces', data: { name: 'Lotus ring', shortDescription: 'As it was.', _status: 'published' } as never })
+    await payload.update({ collection: 'pieces', id: ring.id, data: { slug: 'lotus-ring-of-1998', shortDescription: 'As it is.', _status: 'published' } })
+    const other = await payload.create({ collection: 'pieces', data: { name: 'Lotus ring', slug: 'lotus-ring', _status: 'published' } })
+    const old = (await payload.findVersions({ collection: 'pieces', where: { and: [{ parent: { equals: ring.id } }, { 'version.slug': { equals: 'lotus-ring' } }] } })).docs[0].id
+    for (const how of ['?draft=true', '']) {
+      const back = await ask('POST', `/pieces/versions/${old}${how}`, 'owner')
+      expect([how, back.status, back.status === 200 ? '' : back.text]).toEqual([how, 200, ''])
+      expect(await payload.findByID({ collection: 'pieces', id: ring.id, draft: true })).toMatchObject({ slug: 'lotus-ring-of-1998', shortDescription: 'As it was.' })
+    }
+    expect([(await bySlug('pieces', 'lotus-ring-of-1998'))?.id, (await bySlug('pieces', 'lotus-ring'))?.id]).toEqual([ring.id, other.id])
+  })
 })
