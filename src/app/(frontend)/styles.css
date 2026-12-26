@@ -276,7 +276,7 @@ input:focus, select:focus, textarea:focus { border-color: currentColor; outline:
   /* "min-content": with rows of their own size, the height of a table that can be scrolled would not count, and an empty strip would follow it. */
   section.wrap:not(.hero, .page, .piece-info, [data-ground="stone"] *) { display: grid; grid-template-columns: minmax(180px, 0.3fr) minmax(0, 1fr); column-gap: clamp(32px, 5vw, 96px); align-items: start; grid-auto-rows: min-content; }
   section.wrap:not(.hero, .page, .piece-info, [data-ground="stone"] *) > * { grid-column: 2; }
-  section.wrap:not(.hero, .page, .piece-info, [data-ground="stone"] *) > .sec:first-child { grid-column: 1; grid-row: 1 / span 12; position: sticky; top: 104px; margin: 0; padding-top: 14px; border-top: 1px solid var(--ink); }
+  section.wrap:not(.hero, .page, .piece-info, [data-ground="stone"] *) > .sec:first-child { grid-column: 1; grid-row: 1 / span 12; justify-self: stretch; text-align: start; position: sticky; top: 104px; margin: 0; padding-top: 14px; border-top: 1px solid var(--ink); }
   section.wrap:not(.hero, .page, .piece-info, [data-ground="stone"] *) > .sec:first-child + * { margin-top: 0 !important; }
   .rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); column-gap: 40px; }
   .rows > * { grid-template-columns: 40px 1fr; padding: 22px 0 26px; }
@@ -374,10 +374,16 @@ figure.fig figcaption { margin-top: 8px; font-size: 14px; color: var(--mute); di
 .pair, .grid-gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .split, .sequence { display: grid; gap: 18px; }
 .sequence { grid-template-columns: minmax(0, 1fr); }
-.align-center { text-align: center; justify-items: center; }
-.align-end { text-align: end; justify-items: end; }
+.align-center { --at: center; text-align: center; justify-items: center; }
+.align-end { --at: end; text-align: end; justify-items: end; }
 /* Words move to the middle or the end. Pictures and lists keep the whole column. */
 :is(.align-center, .align-end) > :is(:has(.media), .tiles, .stories, .strip, .journal-list, ul, ol, dl) { justify-self: stretch; }
+/* With the words go their buttons, a number to call and the marks of a list. What names a picture, or one side of it, keeps its place beneath it. */
+:is(.align-center, .align-end) :is(.cta, .place, .cert > div) { display: grid; justify-items: var(--at); }
+:is(.align-center, .align-end) :is(.actions, .map-links) { justify-content: var(--at); }
+:is(.align-center, .align-end) .richtext :is(ul, ol) { padding-left: 0; list-style-position: inside; }
+:is(.align-center, .align-end) :is(figcaption, .ends) { text-align: start; }
+:is(.align-center, .align-end) > :is(.compare, .ends, .gallery) { justify-self: var(--at); width: 100%; }
 .space-s { height: 24px; } .space-m { height: 56px; } .space-l { height: 104px; }
 hr.rule { border: 0; border-top: 1px solid var(--rule); margin: 0 var(--pad); }
 .embed { position: relative; aspect-ratio: 16 / 9; border-radius: 20px; overflow: hidden; }
