@@ -93,7 +93,7 @@ it('what a visitor reads', async () => {
   const { default: Piece } = await import('@/app/(frontend)/shop/[slug]/page')
   for (const slug of ['coin-24', 'ring-22', 'ring-sold', 'ring-ask', 'ring-fixed', 'ring-made', 'ring-dear']) {
     const html = await draw(await Piece({ params: Promise.resolve({ slug }) }))
-    const price = html.match(/class="price"[^>]*>([^<]*)/)?.[1] ?? 'no price', gst = html.match(/GST at [\d.]+%/)?.[0] ?? 'no line for GST', data = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].flatMap((m) => JSON.parse(m[1])).find((d) => d['@type'] === 'Product')
+    const price = html.match(/class="price"[^>]*>([^<]*)/)?.[1].trim() ?? 'no price', gst = html.match(/GST at [\d.]+%/)?.[0] ?? 'no line for GST', data = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].flatMap((m) => JSON.parse(m[1])).find((d) => d['@type'] === 'Product')
     say(`/shop/${slug}`, `${price}, ${gst}${/your PAN/.test(html) ? ', note about PAN' : ''}; for Google: ${data.offers ? `offer ${data.offers.price} ${String(data.offers.availability).split('/').pop()}` : 'no offer'}`)
   }
   // As long as nothing can be bought online, a price is for the boutique, and search engines are told so.
