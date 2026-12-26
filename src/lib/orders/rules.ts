@@ -211,6 +211,8 @@ function conditions(name: string, x: OrderNow, who: Actor, site: Site): boolean 
     case 'stands-again': return Boolean(o.number) && !o.refundSeen && !o.refunded && Boolean(o.madeToOrder || o.holdsPiece)
     // After this step the piece may go. So nobody says it of the whole amount while the piece is still here.
     case 'part-ok': return (o.refundSeen ?? 0) > (o.refundOk ?? 0) && o.refundDue == null && (isAway(o) || !allGone(o))
+    // What waits at a boutique, or is here for repair, need not come back: it is cancelled or taken back.
+    case 'return-wanted': return isAway(o)
     case 'repair-in': return !o.repairSince
     case 'refunded-otherwise':
       if (!o.refundDue || (o.refunded ?? 0) >= o.refundDue) return false

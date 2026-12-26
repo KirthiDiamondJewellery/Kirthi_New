@@ -184,6 +184,9 @@ describe('the sentences that stand in several places', () => {
     expect(asked({ returnWhy: 'mind' })).toBe(`You told us on 15 January 2027 that you want to return the piece. That is in time.${ends}`)
     expect(asked({ returnWhy: 'mind', returnAskedAt: '2027-01-16T06:00:00.000Z' })).toBe(`You told us on 16 January 2027 that you want to return the piece.${ends}`)
     expect([asked({ returnWhy: 'fault', returnWish: 'repair' }), asked({ returnWhy: 'different', returnWish: 'replace' }), asked({ returnWhy: 'late', returnWish: 'money' })]).toEqual(['is faulty, and that you would like a repair', 'is not as described, and that you would like another one', 'came after the promised date, and that you would like your money back'].map((s) => `You told us on 15 January 2027 that the piece ${s}.${ends}`))
+    // He can refuse what is still on its way, as the page of his order and the mail about a late piece tell him too.
+    const under = { state: 'sent', deliveredAt: null } as const, refuse = ' It is still on its way, and we try to stop it. If it comes all the same, please refuse the parcel. You get the full amount back.'
+    expect([asked({ ...under, returnWhy: 'late', returnWish: 'money' }), asked({ ...under, returnWhy: 'mind' })]).toEqual(['the piece is late, and that you would like your money back', 'you no longer want the piece'].map((s) => `You told us on 15 January 2027 that ${s}.${refuse}`))
     expect(asked({ returnWhy: 'fault' }, collect)).toBe('You told us on 15 January 2027 that the piece is faulty. Please bring it to a boutique, or call us and we collect it at our cost. Please send no jewellery by ordinary post: it is not insured.')
   })
   it('what happens next, and what was agreed', () => {
