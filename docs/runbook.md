@@ -17,9 +17,9 @@ On 25 December 2026 nothing in this paper had been tried at either host. What ha
 
 Every setting is listed in `.env.example`. In the project at the host they are typed in under **Settings**, **Environment Variables**, once for **Production**, the live site, and once for **Preview**, the trial versions.
 
-- Secrets are typed in there and nowhere else: not into a file, a chat or an e-mail. There are two exceptions, both short. [Commands against the live site](#commands-against-the-live-site) read three of them from a file that is deleted afterwards. The commands under [Backups](#backups) take theirs from one window, which is closed afterwards.
+- Secrets are typed in there and nowhere else: not into a file, a chat or an e-mail. There are two exceptions, both short. [Commands against the live site](#commands-against-the-live-site) read two of them from a file that is deleted afterwards. The commands under [Backups](#backups) take theirs from one window, which is closed afterwards.
 - Keep a copy of `DATABASE_URL`, `PAYLOAD_SECRET` and `BLOB_READ_WRITE_TOKEN` in a password manager. The commands below need them, and the host never shows a setting of the kind "Secret" again.
-- **A changed setting counts only from the next deployment.** Open **Deployments**, press the three dots beside the newest one and choose **Redeploy**.
+- **A changed setting counts only from the next deployment.** Open **Deployments**, press the three dots beside the one marked **Current**, or the newest while none is, and choose **Redeploy**. Once new versions wait until somebody lets them through ([Every later deployment](#every-later-deployment)), this one waits too.
 
 | Setting | What it is, and what happens without it |
 |---|---|
@@ -114,7 +114,7 @@ From the first deployment on a migration is never changed again, only followed b
 Two commands write into the live database from a machine that is not the host: `pnpm owner:link` and `pnpm load:addresses`. Every other one that is given the live address finds the mark of the live site and stops before it changes anything: `pnpm dev`, the tests, `pnpm payload migrate`.
 
 1. Make a fresh copy of the repository in a folder of its own, and run `pnpm install --frozen-lockfile`.
-2. Write a file `.env` there with three lines from the password manager: `DATABASE_URL`, `PAYLOAD_SECRET` and `NEXT_PUBLIC_SITE_URL`. The link for an account leads to the address in the last one.
+2. Write a file `.env` there with three lines: `DATABASE_URL` and `PAYLOAD_SECRET` from the password manager, and `NEXT_PUBLIC_SITE_URL` as it stands at the host. The link for an account leads to the address in the last one.
 3. Run the one command.
 4. Delete the folder. The live settings do not stay on the machine.
 
@@ -183,7 +183,7 @@ When a deployment has broken something, go back first and look for the reason af
 1. On the host's project page, on the tile of the live deployment: **Instant Rollback**, choose the last good one, confirm. It takes a few seconds. Never choose one from before the change of the domain (see [Moving the domain](#moving-the-domain)).
 2. Look at `/health`, the home page and a piece.
 3. The database is not turned back. Texts and photographs that were changed since stay changed. The settings and the timed calls are those of the older deployment.
-4. New versions do not go live by themselves any more. When the repair is deployed and looked at, press **Manage** on the same tile and choose it.
+4. New versions do not go live by themselves any more. When the repair is deployed and looked at, press **Manage** on the same tile and choose it. With that the host lets new versions go live by themselves again, so switch that off once more, as in step 1 of [Every later deployment](#every-later-deployment).
 
 This works because a new version only ever *adds* to the tables. What is no longer used is taken out of the tables one version later, when nobody will go back any more. A migration that removes or renames something in use has to wait for that.
 
