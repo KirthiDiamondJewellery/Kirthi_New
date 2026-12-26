@@ -95,7 +95,7 @@ export async function toldChecks(base: string, admin: { email: string; password:
       const url = base + '/verify-told'
       if (!(await until(async () => (await fetch(url)).status === 200, 20000, 500))) return fail('The page did not appear')
       const tried = async (browser: Browser, engine: string) => {
-        try { const eye = await browser.newPage(); await toldWhileScrolling(eye, url, (m) => fail(engine + m)); return eye } catch (e) { fail(`${engine}${e instanceof Error ? e.message.split('\n')[0] : e}`); return null }
+        try { const eye = await (await browser.newContext()).newPage(); await toldWhileScrolling(eye, url, (m) => fail(engine + m)); return eye } catch (e) { fail(`${engine}${e instanceof Error ? e.message.split('\n')[0] : e}`); return null }
       }
       const eye = await tried(await openChromium(), '')
       if (eye) { await asLargeAsShown(eye, url, fail); for (const width of [390, 1440]) { await eye.setViewportSize({ width, height: 800 }); await eye.goto(url, { waitUntil: 'load' }); for (const m of await barriers(eye)) fail(`@${width}: ${m}`) } await eye.context().browser()?.close() }
