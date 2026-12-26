@@ -4,7 +4,7 @@ import { timeLeft } from '@/components/admin/DaysLeft'
 import { addWorkingDays, afterOpening, callDay, endOfNextWorkingDay, opensAt, openWhen, workingDay } from '@/lib/orders/days'
 import { can, canClaim, LABEL, ON_PIECE, STEPS } from '@/lib/orders/rules'
 import { isSaid, said } from '@/lib/orders/said'
-import { text } from '@/lib/orders/texts'
+import { AS_ASKED, text } from '@/lib/orders/texts'
 import { clock, day, hour, masked, moment, money, near, shortDay, weekday } from '@/lib/orders/words'
 import { DEFAULT_BANNED, findBanned, UNLAWFUL } from '@/lib/bannedVocabulary'
 import { alarm, anOrder, aSite, asNow, CALICUT, COLLECT, days, KOCHI, later, NOW, paidThenEnded } from '../shop'
@@ -111,6 +111,9 @@ describe('every code has a sentence', () => {
       ['not-extended', 'buyer', o, {}, 'The time could not be extended. Please pay by 14:35, or call us.'],
       ['moved', 'buyer', { ...o, buyerEmail: 'anitha@example.com' }, {}, 'Your details are changed. The link in the first e-mail no longer works; the new one is on its way to an…@example.com.'],
       ['cancel-wish', 'buyer', o, { call: 'on Monday' }, 'We see where the piece is and call you on Monday.'], ['look', 'buyer', o, {}, 'We looked again. Nothing has reached us yet.'], ['look', 'buyer', anOrder({ state: 'paid' }), {}, 'Paid.'],
+      // Nobody has taken back what never arrived.
+      ['look', 'staff', anOrder({ state: 'returned', returnWhy: 'mind' }), {}, 'Taken back.'], ['look', 'staff', anOrder({ state: 'returned', returnWhy: 'lost' }), {}, 'Did not arrive.'],
+      ['look', 'buyer', anOrder({ state: 'returned', returnWhy: 'mind' }), {}, 'We have taken the piece back.'], ['look', 'buyer', anOrder({ state: 'returned', returnWhy: 'lost' }), {}, 'Your piece did not arrive.'],
       ['deliver', 'staff', anOrder({ state: 'delivered', deliveredAt: '2027-01-08T06:00:00.000Z' }), {}, 'Done. The buyer can return the piece until 15 January.'],
       ['came-back', 'staff', anOrder({ state: 'paid' }), {}, 'Noted. Correct the address if it was wrong, then send it again.'], ['came-back', 'staff', anOrder({ state: 'paid', returnAskedAt: later(-60), returnWhy: 'mind' }), {}, 'Noted. He did not want the piece any more, so call him first.'],
       // Repaired, and with him again. The seven days are not counted anew.
@@ -173,6 +176,8 @@ describe('the sentences that stand in several places', () => {
     expect(says('refund', { ...back, dispute: 'lost' })).toBe('The dispute about your payment is settled, and the money goes back to the account or card you paid from.')
     // Somebody has refunded first, and ended the order afterwards.
     expect([says('refund', back, { left: 'all' }), says('refund', { ...back, refundDue: 120000, byTransfer: true }, { left: 'all' })]).toEqual(['The full amount is on its way back to the account or card you paid from.', '₹1,200 is on its way back to the account your transfer came from.'])
+    // He wanted it himself: nobody has to be sorry, and nobody offers him another piece.
+    expect(says('cancelled', back, { reason: AS_ASKED })).toBe(`Your order for Lotus ring is cancelled, as you asked. ${says('refund', back)}`)
     expect(says('cancelled', back, { left: 'all' })).toContain('we are sorry. The full amount is on its way back to the account or card you paid from. If you would like')
     // Nobody has taken it yet: the boutique that has the piece, and for a piece made to order every one.
     expect([says('cancelled', back), says('cancelled', { ...back, madeToOrder: true })].map((s) => s.split('call ')[1])).toEqual(['our boutique in Kochi: +91 98000 00001.', 'our boutique in Kochi: +91 98000 00001, or our boutique in Calicut: +91 98000 00002.'])

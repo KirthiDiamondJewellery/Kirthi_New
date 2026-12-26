@@ -42,7 +42,7 @@ export const Orders: CollectionConfig = {
     { name: 'needed', label: 'What is needed', type: 'ui', admin: { components: { Field: '@/components/admin/Nothing#Nothing', Cell: '@/components/admin/OrderView#OrderNeedsCell' } } },
     text('title', 'Order'),
     choice('mode', 'Trial or real', [['test', 'Trial'], ['live', 'Real']], { required: true }),
-    choice('state', 'State', [['awaiting', 'Waiting for payment'], ['expired', 'Time run out'], ['cancelled', 'Cancelled'], ['paid', 'Paid'], ['making', 'Being made'], ['sent', 'Sent, or ready to collect'], ['delivered', 'Delivered, or collected'], ['returned', 'Taken back'],
+    choice('state', 'State', [['awaiting', 'Waiting for payment'], ['expired', 'Time run out'], ['cancelled', 'Cancelled'], ['paid', 'Paid'], ['making', 'Being made'], ['sent', 'Sent, or ready to collect'], ['delivered', 'Delivered, or collected'], ['returned', 'Taken back, or did not arrive'],
       ['held', 'Held for a client'], ['sold', 'Sold in the boutique'], ['released', 'Free again']], { required: true, index: true }),
     text('reference', 'Reference', { required: true, unique: true }),
     text('number', 'Number', { unique: true }),

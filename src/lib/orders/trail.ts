@@ -1,5 +1,6 @@
 import type { Ids, MailKind, OrderEvent, OrderNow, Site } from './contract'
 import { alarmSays, isAlarm } from './needs'
+import { AS_ASKED } from './texts'
 import { day, moment, money } from './words'
 
 /** What happened to an order, line by line, in words for staff (15.3). What nobody has a word for stands as it was written. */
@@ -51,6 +52,8 @@ export function told(e: OrderEvent, { order }: OrderNow, site: Site): Told {
     case 'message': return { ...line, who: 'Razorpay', what: `Message from Razorpay: ${e.what}` }
     case 'shown': return { ...line, what: 'The PAN was opened' }
     case 'note': return { ...line, what: e.to === 'buyer' || ids.toBuyer ? 'Note, also for the buyer' : 'Note' }
-    default: return { ...line, what: (e.what === 'deliver' && order.delivery === 'collect' ? 'Collected' : e.what === 'pan-ok' && order.panProof === 'form97' ? 'Form 97 signed' : e.what === 'pan-ok' && order.panProof === 'abroad' ? 'Lives outside India, passport seen' : STEPS[e.what]) ?? e.what }
+    default:
+      if (e.what === 'end-paid' && line.text === AS_ASKED) return { ...line, what: 'Cancelled, as the buyer asked', text: null }
+      return { ...line, what: (e.what === 'deliver' && order.delivery === 'collect' ? 'Collected' : e.what === 'pan-ok' && order.panProof === 'form97' ? 'Form 97 signed' : e.what === 'pan-ok' && order.panProof === 'abroad' ? 'Lives outside India, passport seen' : STEPS[e.what]) ?? e.what }
   }
 }

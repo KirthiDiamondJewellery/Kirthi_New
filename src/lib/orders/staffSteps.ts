@@ -6,7 +6,7 @@ import { endOfNextWorkingDay } from './days'
 import { alarmsOf } from './needs'
 import { allGone, comesBack, DONE_BY_HAND, returnUntil, stillOwed } from './rules'
 import { said } from './said'
-import { boutique } from './texts'
+import { AS_ASKED, boutique } from './texts'
 import { money, shortDay, weekday } from './words'
 
 /** Who is signed in, as the rules want to know it. */
@@ -148,8 +148,14 @@ const ON_ORDER: Record<string, (c: C) => Draft | Draft[]> = {
     ? { button: 'End it and refund', says: [`The order ends, and ${money(o.paidAmount ?? 0)} has to go back. This screen then says how.`], boxes: [reason('Why it ends')] }
     : { button: 'End this order', says: [`The buyer can then no longer pay${o.madeToOrder ? '' : ', and the piece is free again'}. The site asks Razorpay first whether a payment is under way.`], boxes: [reason('Why it ends')] }),
   // While the bank questions a payment, a refund by the house would come on top of what the bank takes.
-  'end-paid': ({ o }) => ({ button: 'Cancel this order', mind: owing(o) <= 0 ? undefined : o.dispute === 'open' ? 'The buyer’s bank questions this payment. Cancel only if Razorpay itself asks for the refund. Otherwise the house may pay twice.' : 'Do not cancel because gold has become dearer.',
-    says: [owing(o) <= 0 ? `Call the buyer first. Then he gets an e-mail. ${taken(o)}` : `Call the buyer first. Then he gets an e-mail, and ${o.refundSeen ? `the rest, ${money(owing(o))},` : 'the full amount'} back.`], boxes: [reason('Why the house cancels'), HOW] }),
+  'end-paid': ({ o }) => {
+    const none = owing(o) <= 0, asks = !none && o.dispute === 'open' ? 'The buyer’s bank questions this payment. Cancel only if Razorpay itself asks for the refund. Otherwise the house may pay twice.' : undefined
+    const gets = none ? `. ${taken(o)}` : `, and ${o.refundSeen ? `the rest, ${money(owing(o))},` : 'the full amount'} back.`
+    return [
+      { button: 'Cancel this order', mind: asks ?? (none ? undefined : 'Do not cancel because gold has become dearer.'), says: [`Call the buyer first. Then he gets an e-mail${gets}`], boxes: [reason('Why the house cancels'), HOW] },
+      { button: 'Cancel it, as the buyer asked', mind: asks, says: [`Only when the buyer wants it himself. Call him first. Then he gets an e-mail that says so${gets}`], boxes: [HOW], send: { reason: AS_ASKED } },
+    ]
+  },
   here: ({ o }) => ({ button: 'The piece lies in front of me', says: [`Press this only when you hold the piece in your hand. ${stillOwed(o) ? 'After that its money is refunded, and a refund cannot be taken back.' : ''}`.trim()], boxes: [] }),
   'stands-again': () => ({ button: 'The buyer wants it after all', says: ['The order then stands as before, and nothing goes back. The buyer gets an e-mail.'], boxes: [HOW] }),
   'part-ok': ({ o }) => (allGone(o) ? { button: 'This is settled', says: ['Press this when it is settled with the buyer what becomes of the piece. The line then goes.'], boxes: [] } : { button: 'It was only a part', says: [`${money((o.refundSeen ?? 0) - (o.refundOk ?? 0))} has gone back to the buyer. Press this if the house agreed to give back only this part. The order then goes on.`], boxes: [] }),

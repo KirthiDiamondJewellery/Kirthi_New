@@ -29,6 +29,6 @@ export function holderSays(o: Order | null, now: Date, { names, client, by }: { 
     return over ? [`${who} is buying it online.`, 'The time to pay is over, but a payment may still be under way. Take no money for it yet.'] : [`${who} is buying it online and can pay until ${near(payBy, now)}.`, 'Take no money for it before then.']
   }
   if (o.state === 'sold') return [`Sold in the boutique${by ? ` on ${day(by.at)}${by.who ? ` by ${by.who}` : ''}` : ''}.`]
-  const ended = o.state === 'cancelled' || o.state === 'returned'
-  return [`Sold online, order ${o.number ?? o.reference}.`, ...(ended ? [`${LABEL[o.state](o).staff}${o.closedAt ? ` at ${moment(new Date(o.closedAt))}` : ''}. When it is in the showcase again, put it back on sale.`] : [])]
+  const ended = o.state === 'cancelled' || o.state === 'returned', lost = o.state === 'returned' && o.returnWhy === 'lost'
+  return [`Sold online, order ${o.number ?? o.reference}.`, ...(lost ? ['The parcel did not arrive. If it is found, the owner can put the piece back on sale.'] : ended ? [`${LABEL[o.state](o).staff}${o.closedAt ? ` at ${moment(new Date(o.closedAt))}` : ''}. When it is in the showcase again, put it back on sale.`] : [])]
 }

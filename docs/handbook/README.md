@@ -178,12 +178,12 @@ The law asks for the PAN of the buyer when an order comes to more than ₹2,00,0
 |---|---|
 | The date cannot be kept | Call the buyer before the date. Then **A later date**, with the reason. He can still cancel because of the first date |
 | Another address, number or person | Rule 7. Then **Correct the details** |
-| The buyer cancels | He presses it himself on the page of his order. While the piece is being packed he can only ask, and the order then says so at the top. Stop the piece if you can, and call him |
+| The buyer cancels | He presses it himself on the page of his order. While the piece is being packed he can only ask, and the order then says so at the top. Stop the piece if you can, and call him. If he still wants to cancel, press **Cancel it, as the buyer asked**, otherwise **Done**. Press the first also for a buyer who calls instead |
 | He has cancelled, and wants the piece after all | **The buyer wants it after all**, as long as no money has gone back |
 | The house has to cancel | Call the buyer. Then **Cancel this order**, with the reason |
 | The buyer wants to return it | He presses it himself. If he calls or writes, press **The buyer wants to return it**. While the parcel is on its way he cannot press it. Then call the courier too and stop it if you can: the buyer is asked to refuse it |
 | The piece is back, and the money goes back | Look at it. Then **Take the piece back** |
-| The piece is back, and is repaired or exchanged | **It is here for repair or replacement**. When it is finished, send it as before. If he gets another piece from the site instead, press **Sold in the boutique** on that one, or somebody else can still buy it |
+| The piece is back, and is repaired or exchanged | **It is here for repair or replacement**. When it is finished, send it as before. If he gets another piece from the site instead, press **Sold in the boutique** on that one, or somebody else can still buy it. The piece that came back stays marked as sold. To sell it again, enter it as a new piece |
 | The parcel comes back | Call the buyer. If he still wants the piece: **The parcel has come back**. Correct what was wrong, then send it again. It keeps the number of its bill. If he does not want it any more: **Take the piece back** |
 | The buyer cannot find the link to his order | **Send the link again**. It goes to the address in the order, and to no other |
 | Something was agreed on the telephone | **Add a note**. With the tick the buyer gets it too, and it belongs to the order |
