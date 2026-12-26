@@ -575,8 +575,12 @@ describe('before payment', () => {
         w.rzp.mood = 'silent'; w.clock.pass(3 * DAY); await tidy(w.deps); w.rzp.mood = 'well'
         expect(await timer(o)).toMatchObject([{ byTransfer: true, payBy: '2026-12-30T18:29:59.999Z', holdUntil: '2026-12-30T18:29:59.999Z' }, ['mail transfer', 'step by-transfer'], 'expired'])
       })
-      it('once, and also when the link was closed already', async () => {
-        for (const how of ['answer', 'read'] as const) { const o = await cutOff(how); for (let i = 0; i < 2; i++) expect(await timer(o)).toMatchObject(DONE) }
+      it('once, also when it is started twice at once, and also when the link was closed already', async () => {
+        for (const how of ['answer', 'read'] as const) {
+          const o = await cutOff(how)
+          w.clock.pass(3 * MINUTE); await Promise.all([tidy(w.deps), tidy(w.deps)])
+          for (let i = 0; i < 2; i++) expect(await timer(o)).toMatchObject(DONE)
+        }
       })
       it('not before Razorpay has said that nobody is paying', async () => {
         const o = await cutOff('answer'), p = w.rzp.pay(o.linkId!, 'silent-bank')
