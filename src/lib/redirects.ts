@@ -5,15 +5,10 @@ export type RedirectRule = { from: string; to: string; permanent?: boolean | nul
 /** A path the way people write it: é and not %C3%A9. What cannot be read that way stays as it came. */
 export const readable = (path: string) => { try { return decodeURI(path).normalize('NFC') } catch { return path } }
 
-/** One spelling per path: lower case, leading slash, no trailing slash, no query or hash, and letters instead of signs for them. */
-export function normalisePath(input: string): string {
-  let p = readable(input.trim().split('#')[0].split('?')[0]).toLowerCase()
-  if (!p.startsWith('/')) p = '/' + p
-  if (p.length > 1) p = p.replace(/\/+$/, '')
-  return p || '/'
-}
+/** One spelling per path: lower case, one slash in front and none at the end or twice, no query or hash, and letters instead of signs for them. */
+export const normalisePath = (input: string): string => `/${readable(input.trim().split('#')[0].split('?')[0]).toLowerCase()}/`.replace(/\/{2,}/g, '/').slice(0, -1) || '/'
 
-const isExternal = (to: string) => /^https?:\/\//i.test(to)
+export const isExternal = (to: string) => /^https?:\/\//i.test(to)
 /** An address as a rule keeps it: the path when it is one of this site, and the full address when it is not. */
 export const tidyAddress = (typed: string, site = siteOrigin()) => {
   const own = ownPath(typed, site)

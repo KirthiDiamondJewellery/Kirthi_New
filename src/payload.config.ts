@@ -28,6 +28,7 @@ import { noteCheck } from './lib/lastCheck'
 import { noteOn } from './lib/leadsToNote'
 import { keepTrack } from './lib/leftovers'
 import { isLocalDatabase } from './lib/liveDatabase'
+import { onlyOurStore } from './lib/liveStore'
 import { forgotten } from './lib/ownerLink'
 import { siteOrigin } from './lib/site'
 import { fileAddress, limitUploads } from './lib/storage'
@@ -160,12 +161,13 @@ export default buildConfig({
   loggingLevels: { APIError: false },
   // What failed is put into words first. Then the words are handed over so that the screen shows them whole.
   hooks: { afterError: [sayWhatFailed, wholeSentence] },
-  onInit: (payload) => {
+  onInit: async (payload) => {
     lookAfter(payload.db.pool)
     // Database hosts close idle connections. Unless somebody listens, that ends the whole server.
     payload.db.pool.on('error', (e: Error & { code?: string }) => payload.logger.warn({ code: e.code }, 'The database closed a connection that was not in use.'))
     // One way to tell who is signed in is enough: src/lib/signIn.ts.
     payload.authStrategies = payload.authStrategies.filter((s) => s.authenticate !== JWTAuthentication)
+    await onlyOurStore()
   },
   // Mail goes out only when a mail server is configured. Without one nobody is told by mail, and the admin says so.
   // The site does not ask the mail server for its health when it starts, because every visitor would wait for the answer. A

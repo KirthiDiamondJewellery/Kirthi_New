@@ -1,6 +1,6 @@
 import { type NextFetchEvent, NextResponse, type NextRequest } from 'next/server'
 import { PREVIEW, previews } from '@/lib/preview'
-import { cleanQuery, isFile, normalisePath, readable, resolveRedirect, type RedirectRule } from '@/lib/redirects'
+import { cleanQuery, isExternal, isFile, normalisePath, readable, resolveRedirect, type RedirectRule } from '@/lib/redirects'
 import { siteOrigin } from '@/lib/site'
 
 /**
@@ -50,7 +50,8 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
   const host = request.headers.get('host') ?? ''
   // One host only. www goes to the bare domain, together with whatever else is to change, in a single step.
   const www = host.startsWith('www.')
-  const go = (to: string, status: number) => NextResponse.redirect(/^https?:/.test(to) ? to : new URL(to, www ? `https://${host.slice(4)}` : url.origin), status)
+  // An address of ours is put behind the site's name as it stands. Read as a link, two slashes would begin the name of another site.
+  const go = (to: string, status: number) => NextResponse.redirect(isExternal(to) ? to : (www ? `https://${host.slice(4)}` : url.origin) + to, status)
   const open = () => {
     if (www) return go(url.pathname + url.search, 301)
     const page = NextResponse.next()
@@ -68,7 +69,7 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
   const old = (list: Index) => {
     const hit = resolveRedirect(url.pathname, list.redirects, loadedAt ? list.paths : undefined)
     if (hit?.status === 410) return NextResponse.rewrite(new URL('/page-removed', url.origin), { status: 410 })
-    if (hit?.to) return go(/^https?:/.test(hit.to) ? hit.to : hit.to + cleanQuery(hit.to, url.search), hit.status)
+    if (hit?.to) return go(isExternal(hit.to) ? hit.to : hit.to + cleanQuery(hit.to, url.search), hit.status)
     return null
   }
   let list = await load(origin, 30_000, 500, event)
@@ -77,9 +78,9 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
 
   // The site's own files are found, or not, by the server itself. An old page address such as /about.html is not one of them.
   if (isFile(url.pathname)) return open()
-  // One spelling per address: no trailing slash, no capitals, nothing after the question mark that no longer means anything.
+  // One spelling per address: no slash too many, no capitals, nothing after the question mark that no longer means anything.
   const query = cleanQuery(path, url.search)
-  // Written with signs again, so that nothing in it can be taken for the name of another site.
+  // Written with signs again, or a backslash would become a slash on the way.
   if (www || path !== readable(url.pathname) || query !== url.search) return go(encodeURI(path) + query, 301)
 
   if (previews(request.cookies.get(PREVIEW)?.value)) return open()
