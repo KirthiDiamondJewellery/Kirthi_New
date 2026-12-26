@@ -1,127 +1,232 @@
 import fs from 'node:fs'
-import type { Browser, Page } from '@playwright/test'
+import type { Browser, Locator } from '@playwright/test'
+import { PER_PAGE } from '../../src/lib/addresses'
+import { ratesFrom22 } from '../../src/lib/goldRate'
+import { indiaDate } from '../../src/lib/india'
+import { inr, priceOf } from '../../src/lib/pricing'
 import { check, openChromium, sleep, until } from './lib'
 import { whole } from './pictures'
 import { workbench } from './templates'
 
+const ALL = 200, DRAFTS = 40, PAGES = Math.ceil(ALL / PER_PAGE.pieces), REFUSED = 17, SCREENS = 'verify-report/screens'
+/** How long one press of a button in the admin may work, in ms, and how long until a change stands on the site. The host stops everything after five minutes, and nobody waits that long. */
+const PATIENCE = 20_000, SECONDS = 10_000
 const pad = (n: number) => String(n).padStart(3, '0')
 /** Names as people give them: a letter, a whole sentence, one word without an end, and some of them given twice. */
-const nameOf = (n: number) => (n % 25 === 0 ? 'Solitaire ring' : n % 40 === 7 ? 'A' : n % 33 === 5 ? `A ring for the day the family comes together, with nine stones from three generations, number ${n}` : n === 100 ? 'Kadakkanaazhikkallumaalayodukoodiyamothiram' : `Ring ${n}`)
-/** Some are sold, some follow the gold rate, some have a price of their own and some none. The first thirty stand in an order the house has given them, three with each number. */
-const pieceOf = (n: number, photographs: number[]) => ({
+const nameOf = (n: number) => (n % 25 === 0 ? 'Solitaire ring' : n % 40 === 7 && n !== 187 ? 'A' : n % 33 === 5 ? `A ring for the day the family comes together, with nine stones from three generations, number ${n}` : n === 199 ? 'Kadakkanaazhikkallumaalayodukoodiyamothiram' : `Ring ${n}`)
+type Entered = { name: string; slug: string; reference: string; category: string; shortDescription?: string; images: { image: number; role: string }[]; metal: string; purity: string; availability: string; sellingMode: string; sortOrder?: number; featured: boolean; createdAt?: string; price?: number; goldWeight?: number; goldPurity?: '18kt'; diamondValue?: number; labour?: number; _status: string }
+type Piece = Entered & { id: number; createdAt: string }
+/**
+ * Some are sold, some follow the gold rate, some have a price of their own and some none. The first thirty stand in an order the
+ * house has given them, three with each number, and sixty were entered at one moment, as a list is.
+ */
+const pieceOf = (n: number, photographs: number[]): Entered => ({
   name: nameOf(n), slug: `many-${pad(n)}`, reference: `KM-${pad(n)}`, category: 'Ring', shortDescription: n % 4 ? `Piece ${n} of the verification run.` : undefined, images: [{ image: photographs[n % photographs.length], role: 'hero' }], metal: 'Gold', purity: '18kt',
-  availability: n % 10 === 3 ? 'sold' : n % 10 === 6 ? 'made-to-order' : 'available', sellingMode: n % 24 === 21 ? 'enquire' : 'buy', sortOrder: n <= 30 ? Math.ceil(n / 3) : undefined, featured: n % 50 === 0,
+  availability: n % 10 === 3 ? 'sold' : n % 10 === 6 ? 'made-to-order' : 'available', sellingMode: n % 24 === 21 ? 'enquire' : 'buy', sortOrder: n <= 30 ? Math.ceil(n / 3) : undefined, featured: n % 50 === 0, ...(n > 30 && n <= 90 && { createdAt: '2026-01-01T06:00:00.000Z' }),
   ...(n % 3 === 0 ? { goldWeight: 1 + n / 10, goldPurity: '18kt', diamondValue: n * 1000, labour: 5000 } : n % 3 === 1 ? { price: 10000 + n * 100 } : {}), _status: 'published',
 })
 
+/** The order of the house: first those with a number, the lowest first, then the newest, and of those entered at one moment the last. */
+const inOrder = (all: Piece[]) => [...all].sort((a, b) => (a.sortOrder ?? 9999) - (b.sortOrder ?? 9999) || Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id - a.id)
+const several = async <T, R>(list: T[], fn: (one: T) => Promise<R>, beside = 4) => { const out: R[] = [], todo = list.map((one, i) => [one, i] as const); await Promise.all(Array.from({ length: beside }, async () => { for (let next = todo.shift(); next; next = todo.shift()) out[next[1]] = await fn(next[0]) })); return out }
+const few = (list: string[]) => `${list.slice(0, 3).join(', ')}${list.length > 3 ? ` and ${list.length - 3} more` : ''}`
+
 export async function manyPieces(base: string, admin: { email: string; password: string }) {
   await check('many-pieces', 'Two hundred pieces: every page of the Boutique, the lists for search engines, the time each takes, the gold rate, and the admin', async ({ fail, note }) => {
-    const screens = 'verify-report/screens', { auth, post, upload } = await workbench(base, admin), made: [string, number][] = []
-    fs.mkdirSync(screens, { recursive: true })
-    const begun = Date.now(), since = () => `${((Date.now() - begun) / 1000).toFixed(0)} s`
-    const need = async (collection: string, data: unknown) => { const r = await post('/api/' + collection, data) as { doc?: { id: number; createdAt: string } }; if (!r.doc) throw new Error(`Could not create one of ${collection}: ${JSON.stringify(r).slice(0, 300)}`); made.push([collection, r.doc.id]); return r.doc }
-    const several = async <T, R>(list: T[], fn: (one: T) => Promise<R>, beside = 4) => { const out: R[] = [], todo = list.map((one, i) => [one, i] as const); await Promise.all(Array.from({ length: beside }, async () => { for (let next = todo.shift(); next; next = todo.shift()) out[next[1]] = await fn(next[0]) })); return out }
-    const time = async (path: string) => { const t = performance.now(), r = await fetch(base + path), body = await r.text(); return { ms: performance.now() - t, status: r.status, cache: r.headers.get('x-nextjs-cache'), kb: body.length / 1024, body } }
-    const measure = async (paths: string[]) => { for (let round = 0; round < 3; round++) { await post('/api/globals/facts', {}); const said: string[] = []; for (const p of paths) { const r = await time(p); said.push(`${p} ${r.ms.toFixed(0)} ms ${r.status} ${r.cache} ${r.kb.toFixed(0)} KB`) } note(`made anew, round ${round + 1}: ${said.join('; ')}`); await sleep(5500) } }
+    const { auth, upload } = await workbench(base, admin), made: [string, number][] = [], begun = Date.now(), since = () => `${((Date.now() - begun) / 1000).toFixed(0)} s`
+    fs.mkdirSync(SCREENS, { recursive: true })
+    const send = async (method: string, path: string, data: unknown) => { const t = Date.now(), r = await fetch(base + path, { method, headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify(data) }), said = await r.json(); if (!r.ok) throw new Error(`${method} ${path} was answered ${r.status}: ${JSON.stringify(said).slice(0, 300)}`); if (Date.now() - t > PATIENCE) fail(`${method} ${path} took ${((Date.now() - t) / 1000).toFixed(0)} s`); return said }
+    const need = async <T extends object>(collection: string, data: T) => { const { doc } = await send('POST', '/api/' + collection, data) as { doc: { id: number; createdAt: string } }; made.push([collection, doc.id]); return { ...data, id: doc.id, createdAt: doc.createdAt } as T & { id: number; createdAt: string } }
+    const get = async (path: string) => { const t = performance.now(), r = await fetch(base + path), body = (await r.text()).replaceAll('<!-- -->', ''); return { ms: performance.now() - t, status: r.status, kept: r.headers.get('x-nextjs-cache') === 'HIT', body } }
+    /** The pieces a page shows, in its order, each once. */
+    const shown = (html: string) => [...new Set([...html.split('<main')[1]?.split('</main>')[0].matchAll(/href="\/shop\/((?:many|waiting)-\d+)"/g) ?? []].map((m) => m[1]))]
+    /** How long each page takes when it is made anew, which happens at once after the last change and once more five seconds later. The faster of the two counts. */
+    const measured = async (paths: string[]) => {
+      const best: Record<string, number> = {}, last = Date.now()
+      for (const wait of [0, 5400]) { await sleep(Math.max(0, wait - (Date.now() - last))); for (const p of paths) { const { ms, kept, status } = await get(p); if (status !== 200) fail(`${p} is answered ${status}`); if (!kept) best[p] = Math.min(best[p] ?? Infinity, ms) } }
+      return best
+    }
+    const rate = await (await fetch(base + '/api/globals/gold-rate', { headers: auth })).json() as { rate22?: number; rateDate?: string; keepDays?: number; automatic?: boolean }
     try {
       const photographs = await several([[200, 1200, 1500], [28, 1200, 1500], [60, 1500, 1200], [340, 1200, 1500], [120, 1000, 1500], [280, 1200, 1200]], async ([hue, w, h]) => { const id = await upload(`many-${hue}.jpg`, hue, { alt: 'A test picture' }, w, h); made.push(['media', id]); return id })
-      const pieces: { id: number; createdAt: string }[] = await several(Array.from({ length: 9 }, (_, i) => i + 1), (n) => need('pieces', pieceOf(n, photographs)))
-      const collection = await need('collections', { name: 'The collection of the many', slug: 'many-collection', pieces: pieces.slice(0, 5).map((p) => p.id), _status: 'published' })
+      const pieces: Piece[] = await several(Array.from({ length: 9 }, (_, i) => i + 1), (n) => need('pieces', pieceOf(n, photographs)))
+      // One of each for the wide screen and one for the phone.
+      const collections = await several([1, 2], (n) => need('collections', { name: `Collection ${n} of the many`, slug: `many-collection-${n}`, pieces: pieces.slice(0, 5).map((p) => p.id), _status: 'published' }))
+      const chosen = await several([1, 2], (n) => need('pages', { title: `Chosen of many ${n}`, slug: `many-chosen-${n}`, layout: [{ blockType: 'pieceSelection', heading: 'Chosen', mode: 'manual', pieces: [pieces[0].id] }], _status: 'published' }))
       await need('pages', { title: 'The latest of many', slug: 'many-latest', layout: [{ blockType: 'pieceSelection', heading: 'The latest', mode: 'latest', limit: 6 }, { blockType: 'pieceSelection', heading: 'Featured', mode: 'featured', limit: 6 }], _status: 'published' })
-      const page = await need('pages', { title: 'Chosen of many', slug: 'many-chosen', layout: [{ blockType: 'pieceSelection', heading: 'Chosen', mode: 'manual', pieces: [pieces[0].id] }], _status: 'published' })
-      note(`nine pieces after ${since()}`)
-      await sleep(5500)
-      const paths = ['/shop', '/shop/many-009', '/shop/collections/many-collection', '/many-latest', '/sitemap.xml', '/site-index', '/llms.txt', '/']
-      await measure(paths)
-      const t = Date.now()
-      pieces.push(...(await several(Array.from({ length: 191 }, (_, i) => i + 10), (n) => need('pieces', pieceOf(n, photographs)))))
-      note(`191 more pieces in ${((Date.now() - t) / 1000).toFixed(1)} s`)
-      const drafts = await several(Array.from({ length: 40 }, (_, i) => i + 1), (n) => need('pieces', { ...pieceOf(n, photographs), name: `Waiting ${pad(n)}`, slug: `waiting-${pad(n)}`, reference: `KW-${pad(n)}`, sortOrder: undefined, ...(n === 17 ? { shortDescription: 'A ring of [weight] g.' } : {}), _status: 'draft' }))
-      note(`forty drafts after ${since()}`)
-      const chosen = Array.from({ length: 120 }, (_, i) => pieces[(i * 7) % 200].id), patch = async (path: string, data: unknown) => { const t = Date.now(), r = await fetch(base + path, { method: 'PATCH', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify(data) }), json = await r.json(); note(`PATCH ${path.slice(0, 80)}: ${r.status} in ${Date.now() - t} ms`); return json as { message?: string; errors?: { message: string }[]; docs?: unknown[] } }
-      await patch(`/api/collections/${collection.id}`, { pieces: chosen, _status: 'published' })
-      await sleep(5500)
-      await measure([...paths, '/shop/page/2', '/shop/page/9', '/shop/page/10'])
+      const paths = ['/shop', '/shop/many-009', '/shop/collections/many-collection-1', '/many-latest', '/sitemap.xml', '/site-index', '/llms.txt', '/'], nine = await measured(paths)
 
-      const same = new Map<string, number>()
-      for (const p of pieces) same.set(p.createdAt, (same.get(p.createdAt) ?? 0) + 1)
-      note(`of the 200 pieces ${[...same.values()].filter((n) => n > 1).reduce((a, b) => a + b, 0)} share their moment with another`)
-      const shown: string[] = []
-      for (let n = 1; n <= 9; n++) { const { body } = await time(n === 1 ? '/shop' : `/shop/page/${n}`), on = [...new Set([...body.matchAll(/href="\/shop\/(many-\d+)"/g)].map((m) => m[1]))]; shown.push(...on); note(`page ${n}: ${on.length} pieces, ${body.match(/Page \d+ of \d+/)?.[0]}, ${on.slice(0, 5).join(' ')} … ${on.at(-1)}`) }
-      note(`in all ${shown.length}, ${new Set(shown).size} different`)
+      pieces.push(...(await several(Array.from({ length: ALL - 9 }, (_, i) => i + 10), (n) => need('pieces', pieceOf(n, photographs)))))
+      await several(Array.from({ length: DRAFTS }, (_, i) => i + 1), (n) => need('pieces', { ...pieceOf(n, photographs), name: `Waiting ${pad(n)}`, slug: `waiting-${pad(n)}`, reference: `KW-${pad(n)}`, sortOrder: undefined, createdAt: undefined, ...(n === REFUSED ? { shortDescription: 'A ring of [weight] g.' } : {}), _status: 'draft' }))
+      const hundred = Array.from({ length: 120 }, (_, i) => pieces[(i * 7) % ALL]), house = inOrder(pieces).map((p) => p.slug)
+      for (const c of collections) await send('PATCH', `/api/collections/${c.id}`, { pieces: hundred.map((p) => p.id), _status: 'published' })
+      const many = await measured([...paths, '/shop/page/2', `/shop/page/${PAGES}`])
+      // 1. How long a page takes. A question that is asked once for every piece shows here first.
+      for (const [path, ms] of Object.entries(many)) {
+        const before = nine[path] ?? nine['/shop']
+        if (ms > 2000) fail(`${path} takes ${ms.toFixed(0)} ms to be made with ${ALL} pieces, and two seconds are allowed`)
+        else if (ms > 3 * before && ms - before > 150) fail(`${path} takes ${ms.toFixed(0)} ms to be made with ${ALL} pieces and ${before.toFixed(0)} ms with nine: something is asked once for every piece`)
+      }
+      note(`Made anew with nine pieces and with ${ALL}: ${Object.entries(many).map(([p, ms]) => `${p} ${nine[p] ? `${nine[p].toFixed(0)} and ` : ''}${ms.toFixed(0)} ms`).join(', ')}.`)
+
+      // 2. The pages of the Boutique, one after another.
+      const onPages: string[] = []
+      for (let n = 1; n <= PAGES; n++) {
+        const { status, body } = await get(n === 1 ? '/shop' : `/shop/page/${n}`), here = shown(body)
+        onPages.push(...here)
+        if (status !== 200) fail(`Page ${n} of the Boutique is answered ${status}`)
+        if (!body.includes(`Page ${n} of ${PAGES}`)) fail(`Page ${n} of the Boutique does not say “Page ${n} of ${PAGES}”, but “${body.match(/Page \d+ of \d+/)?.[0] ?? 'nothing'}”`)
+        const listed = [...(body.match(/"@type":"ItemList".*?<\/script>/)?.[0] ?? '').matchAll(/\/shop\/((?:many|waiting)-\d+)"/g)].map((m) => m[1])
+        if (listed.join() !== here.join()) fail(`Page ${n} of the Boutique shows ${here.length} pieces and tells search engines of ${listed.length}${listed.length === here.length ? ' others, or in another order' : ''}`)
+      }
+      const twice = onPages.filter((s, i) => onPages.indexOf(s) !== i), nowhere = house.filter((s) => !onPages.includes(s)), first = onPages.findIndex((s, i) => s !== house[i])
+      if (twice.length) fail(`${twice.length} pieces stand on two pages of the Boutique: ${few(twice)}`)
+      if (nowhere.length) fail(`${nowhere.length} pieces stand on no page of the Boutique: ${few(nowhere)}`)
+      else if (first >= 0) fail(`The pieces do not stand in the order of the house: at place ${first + 1} stands ${onPages[first]}, and ${house[first]} belongs there`)
+      const after = await get(`/shop/page/${PAGES + 1}`)
+      if (after.status !== 404 || !after.body.includes('This page is not here')) fail(`The page after the last page of the Boutique is answered ${after.status}, and not with a clear “not here”`)
+      const inCollection = shown((await get('/shop/collections/many-collection-1')).body), wanted = hundred.map((p) => p.slug)
+      if (inCollection.join() !== wanted.join()) fail(`The collection of ${wanted.length} shows ${inCollection.length} pieces${inCollection.length === wanted.length ? ', and not in the order they were chosen in' : ''}`)
+      const latest = shown((await get('/many-latest')).body).slice(0, 6), newest = [...pieces].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, 6).map((p) => p.slug)
+      if (latest.join() !== newest.join()) fail(`A section that shows the latest shows ${few(latest)}, and the latest are ${few(newest)}`)
+
+      // 3. The lists for search engines and for the site itself: whole, and silent about what is not published.
+      for (const [path, what, form] of [['/sitemap.xml', 'The sitemap', (s: string) => `/shop/${s}</loc>`], ['/site-index', 'The list of all addresses', (s: string) => `"/shop/${s}"`], ['/llms.txt', 'The summary for assistants', (s: string) => `/shop/${s})`]] as const) {
+        const { body } = await get(path), missing = house.filter((s) => !body.includes(form(s)))
+        if (missing.length) fail(`${what} forgets ${missing.length} of ${ALL} pieces: ${few(missing)}`)
+        if (/waiting-\d/i.test(body)) fail(`${what} names a piece that is not published: ${body.match(/waiting-\d+/i)![0]}`)
+        if (path === '/sitemap.xml') for (let n = 2; n <= PAGES + 1; n++) if (body.includes(`/shop/page/${n}</loc>`) !== n <= PAGES) fail(`The sitemap ${n > PAGES ? 'names a page of the Boutique that is not there' : 'forgets a page of the Boutique'}: /shop/page/${n}`)
+      }
 
       const browser = await openChromium()
-      for (const width of [390, 1440]) {
-        const context = await browser.newContext({ viewport: { width, height: 800 }, deviceScaleFactor: 1 }), page = await context.newPage()
-        for (const [name, path] of [['first', '/shop'], ['last', '/shop/page/9'], ['after', '/shop/page/10'], ['latest', '/many-latest'], ['collection', '/shop/collections/many-collection']]) {
-          await page.goto(base + path, { waitUntil: 'load' })
-          await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 700) { scrollTo({ top: y, behavior: 'instant' }); await new Promise((r) => setTimeout(r, 60)) } scrollTo({ top: 0, behavior: 'instant' }) })
-          await sleep(400)
-          fs.writeFileSync(`${screens}/many-${name}-${width}.png`, await whole(page))
-        }
-        await context.close()
-      }
-      note(`pages looked at after ${since()}`)
-      await adminOfMany(browser, base, admin, { note, screens, pieces, drafts: drafts.map((d) => d.id), collection: collection.id, page: page.id })
-      note(`the admin was looked at after ${since()}`)
-    } catch (e) { fail(`It stopped: ${(e as Error).stack?.slice(0, 600)}`) } finally {
-      const t = Date.now()
-      for (const kind of ['pages', 'collections', 'pieces', 'media']) await several(made.filter(([c]) => c === kind), async ([c, id]) => { const r = await fetch(`${base}/api/${c}/${id}?trash=true`, { method: 'DELETE', headers: auth }); if (!r.ok) note(`${c} ${id} stays: ${r.status} ${(await r.text()).slice(0, 200)}`) })
-      note(`taken away in ${((Date.now() - t) / 1000).toFixed(1)} s; ${since()} in all`)
-      if (!(await until(async () => (await time('/shop')).body.includes('data-empty="boutique"'), 20000, 500))) fail('The Boutique is not empty again')
+      const quiet = Promise.all([
+        // 4. What a visitor sees.
+        ...[390, 1440].map(async (width) => {
+          const context = await browser.newContext({ viewport: { width, height: 800 }, deviceScaleFactor: 1 }), page = await context.newPage()
+          for (const [name, path] of [['first', '/shop'], ['last', `/shop/page/${PAGES}`], ['after', `/shop/page/${PAGES + 1}`], ['latest', '/many-latest'], ['collection', '/shop/collections/many-collection-1']]) {
+            await page.goto(base + path, { waitUntil: 'load' })
+            const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (wide > 0) fail(`${path} at ${width} px is ${wide} px wider than the screen`)
+            await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 1400) { scrollTo({ top: y, behavior: 'instant' }); await new Promise((r) => setTimeout(r, 40)) } scrollTo({ top: 0, behavior: 'instant' }) })
+            const late = await until(() => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>('main img')].every((i) => i.complete && i.naturalWidth)), 8000, 200)
+            if (!late) fail(`${path} at ${width} px: pictures do not come`)
+            fs.writeFileSync(`${SCREENS}/many-${name}-${width}.png`, await whole(page))
+          }
+          await context.close()
+        }),
+        // 5. A new gold rate, and every price that follows it.
+        (async () => {
+          const took: string[] = []
+          for (const rate22 of [11615, 11700]) {
+            const { saved } = await send('POST', '/api/globals/gold-rate', { rate22, rateDate: `${indiaDate(new Date())}T00:00:00.000Z`, keepDays: 3, automatic: false }).then(() => ({ saved: Date.now() }))
+            let open = pieces.filter((p) => p.goldWeight && p.availability !== 'sold').map((p) => ({ slug: p.slug, want: inr(priceOf(p, ratesFrom22(rate22), 3)!.total), says: '' }))
+            const all = open.length
+            await until(async () => { open = (await several(open, async (o) => { const { body } = await get('/shop/' + o.slug); return { ...o, says: body.match(/<p class="price"[^>]*>([^<]*)/)?.[1].trim() ?? 'nothing' } }, 6)).filter((o) => o.says !== o.want); return !open.length }, SECONDS, 300)
+            if (open.length) fail(`${SECONDS / 1000} s after a new gold rate ${open.length} of ${all} prices are not right: ${few(open.map((o) => `${o.slug} says ${o.says} and should say ${o.want}`))}`)
+            took.push(`${all} prices ${((Date.now() - saved) / 1000).toFixed(1)} s after a rate of ${rate22}`)
+          }
+          for (const p of pieces.filter((x) => x.price).slice(0, 5)) { const { body } = await get('/shop/' + p.slug); if (p.availability !== 'sold' && !body.includes(inr(p.price!))) fail(`/shop/${p.slug} no longer shows its own price, ${inr(p.price!)}, after a new gold rate`) }
+          note(`Right were ${took.join(', ')}.`)
+        })(),
+      ])
+      // 6. The admin, on a wide screen and on a phone. It changes the Boutique only when the visitor and the prices are done.
+      await Promise.all([quiet, adminOfMany(browser, base, auth, { fail, note, quiet, collections: collections.map((c) => c.id), chosen: chosen.map((c) => c.id) })])
+    } finally {
+      for (const kind of ['pages', 'collections', 'pieces', 'media']) await several(made.filter(([c]) => c === kind), async ([c, id]) => { const r = await fetch(`${base}/api/${c}/${id}?trash=true`, { method: 'DELETE', headers: auth }); if (!r.ok) fail(`An entry of ${c} could not be taken away again: ${r.status} ${(await r.text()).slice(0, 200)}`) })
+      await fetch(base + '/api/globals/gold-rate', { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ rate22: rate.rate22 ?? null, rateDate: rate.rateDate ?? null, keepDays: rate.keepDays, automatic: rate.automatic ?? false, sure: true }) })
+      if (!(await until(async () => (await get('/shop')).body.includes('data-empty="boutique"'), PATIENCE, 500))) fail('After everything was taken away the Boutique is not empty')
     }
-  }, 14 * 60_000)
+    note(`All of it took ${since()}.`)
+  }, 6 * 60_000)
 }
 
-type Many = { note: (m: string) => void; screens: string; pieces: { id: number }[]; drafts: number[]; collection: number; page: number }
-async function adminOfMany(browser: Browser, base: string, admin: { email: string; password: string }, { note, screens, pieces, collection, page: chosen }: Many) {
-  await Promise.all([1280, 390].map(async (width) => {
-    const context = await browser.newContext({ viewport: { width, height: 800 }, deviceScaleFactor: 1, ...(width < 600 && { hasTouch: true, isMobile: true }) }), page = await context.newPage()
+type Many = { fail: (m: string) => void; note: (m: string) => void; quiet: Promise<unknown>; collections: number[]; chosen: number[] }
+/** What somebody of the house does with two hundred pieces and forty drafts, on a wide screen and on a phone. */
+async function adminOfMany(browser: Browser, base: string, auth: { authorization: string }, { fail, note, quiet, collections, chosen }: Many) {
+  const published = async () => ((await (await fetch(`${base}/api/pieces?where[and][0][slug][like]=waiting&where[and][1][_status][equals]=published&limit=100&depth=0`, { headers: auth })).json()) as { docs: { slug: string }[] }).docs.map((d) => d.slug)
+  const onSite = async (n: number) => until(async () => (await (await fetch(base + '/shop')).text()).replaceAll('<!-- -->', '').includes(`${n} pieces.`), SECONDS, 300)
+  // Whoever changes forty at once has the list for himself: the phone waits for the wide screen.
+  let free: () => void = () => {}
+  const turn = new Promise<void>((r) => { free = r })
+  await Promise.all([1280, 390].map(async (width, which) => {
+    const context = await browser.newContext({ viewport: { width, height: 800 }, deviceScaleFactor: 1, ...(which && { hasTouch: true, isMobile: true }) }), page = await context.newPage(), say = (m: string) => fail(`The admin at ${width} px: ${m}`)
+    await context.addCookies([{ name: 'payload-token', value: auth.authorization.replace(/^JWT /, ''), url: base }])
     await context.route((u) => /^https?:$/.test(u.protocol) && !['localhost', '127.0.0.1', new URL(base).hostname].includes(u.hostname), (r) => r.abort())
     let n = 0
-    const shot = async (name: string) => { fs.writeFileSync(`${screens}/many-admin-${width}-${String(++n).padStart(2, '0')}-${name}.png`, await page.screenshot()) }
-    const step = async (name: string, fn: () => Promise<unknown>) => { const t = Date.now(); try { await fn(); note(`${width} ${name}: ${Date.now() - t} ms`) } catch (e) { note(`${width} ${name} STOPPED after ${Date.now() - t} ms: ${(e as Error).message.split('\n').slice(0, 3).join(' ').slice(0, 300)}`) } await shot(name).catch(() => {}) }
-    const rows = () => page.locator('.table tbody tr').count()
-    const list = async (query = '') => { await page.goto(`${base}/admin/collections/pieces${query}`); await page.locator('.table tbody tr').first().waitFor(); await sleep(500) }
-    const says = async (what: Page | null = page) => { const all = await what!.locator('.payload-toast-item').allInnerTexts(); note(`${width}   says: ${JSON.stringify(all)}`) }
-    /** Pressed, asked, confirmed. While it works it is looked at five times a second. */
-    const atOnce = async (name: string, press: () => Promise<unknown>) => {
-      await press()
-      await page.locator('#confirm-action').last().waitFor()
-      await sleep(400)
-      await shot(`${name}-asks`)
-      const t = Date.now()
-      await page.locator('#confirm-action').last().click()
-      for (const at of [150, 600, 1500, 3000, 6000]) { await sleep(Math.max(0, at - (Date.now() - t))); if (await page.locator('.payload-toast-item').count()) break; await shot(`${name}-works-${at}`) }
-      await page.locator('.payload-toast-item').first().waitFor({ timeout: 90000 })
-      note(`${width}   ${name}: answered after ${Date.now() - t} ms`)
-      await sleep(300); await says(); await shot(`${name}-answer`)
-      await sleep(1500)
+    const shot = async (name: string) => { fs.writeFileSync(`${SCREENS}/many-admin-${width}-${String(++n).padStart(2, '0')}-${name}.png`, await page.screenshot()) }
+    /** One thing somebody does. When it cannot be done, that is said, and the next is tried. */
+    const step = async (what: string, fn: () => Promise<unknown>) => { try { await fn() } catch (e) { say(`${what} cannot be done: ${(e as Error).message.split('\n').slice(0, 3).join(' ').slice(0, 260)}`); await shot('stopped').catch(() => {}) } }
+    const row = page.locator('.table tbody tr'), names = () => page.locator('.table tbody tr .cell-name').allInnerTexts(), of = () => page.locator('.page-controls__page-info, .collection-list__page-info').first().innerText().catch(() => '')
+    const settles = async (want: (names: string[]) => boolean, what: string) => { let last: string[] = []; if (!(await until(async () => { last = await names(); return want(last) }, 8000, 150))) say(`${what}. It shows ${few(last) || 'nothing'}`) }
+    const list = async (query = '', path = '') => { await page.goto(`${base}/admin/collections/pieces${path}${query}`); await row.first().waitFor(); await sleep(300); const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (wide > 1) say(`the list of pieces is ${wide} px wider than the screen`) }
+    /** Pressed, asked, confirmed. While it works, the button says so and cannot be pressed again; at the end a notice says what has become of it. */
+    const atOnce = async (name: string, press: Locator, says: RegExp[]) => {
+      await press.click()
+      const confirm = page.locator('#confirm-action').last(); await confirm.waitFor(); await sleep(350); await shot(`${name}-asks`)
+      const label = await confirm.innerText()
+      await confirm.evaluate((b: HTMLButtonElement) => { const seen: [string, boolean][] = []; (window as unknown as { while: typeof seen }).while = seen; new MutationObserver(() => { if (b.isConnected) seen.push([b.innerText, b.disabled]) }).observe(b, { childList: true, subtree: true, characterData: true, attributes: true }) })
+      const t = Date.now(); await confirm.click(); await sleep(120); await shot(`${name}-works`)
+      const notices = page.locator('.payload-toast-item'), all = () => notices.allInnerTexts().then((x) => x.join(' ').replace(/\s+/g, ' '))
+      if (!(await until(async () => { const said = await all(); return says.every((s) => s.test(said)) }, PATIENCE, 150))) say(`after “${name}” for ${DRAFTS} pieces at once the notice says “${await all()}”, and not ${says.join(' and ')}`)
+      const took = Date.now() - t, seen = await page.evaluate(() => (window as unknown as { while: [string, boolean][] }).while ?? [])
+      if (!seen.some(([words, off]) => off && words !== label)) say(`while “${name}” works, its button does not say so, or can be pressed again: ${JSON.stringify(seen.slice(0, 3))}`)
+      await shot(`${name}-answer`)
+      return took
     }
-    await step('sign-in', async () => { await page.goto(base + '/admin/login'); await page.locator('input[name="email"]').fill(admin.email); await page.locator('input[name="password"]').fill(admin.password); await page.locator('form button[type="submit"]').first().click(); await page.waitForURL((u) => !u.pathname.includes('/login'), { timeout: 20000 }); await page.locator('.kd').waitFor() })
-    await step('list', () => list())
-    note(`${width} rows on the first page: ${await rows()}`)
-    await step('foot', async () => { await page.evaluate(() => scrollTo(0, document.body.scrollHeight)); await sleep(300) })
-    await step('second-page', async () => { await page.locator('.paginator button', { hasText: /^2$/ }).first().click(); await page.waitForURL(/page=2/); await sleep(800) })
-    await step('sorted', async () => { await list(); await page.locator('#heading-name .sort-column__desc').click(); await page.waitForURL(/sort=-name/); await sleep(800) })
-    await step('search-name', async () => { await list(); await page.locator('#search-filter-input').fill('ring 187'); await page.waitForURL(/search=/); await sleep(1000); note(`${width} found by name: ${await rows()}`) })
-    await step('search-reference', async () => { await page.locator('#search-filter-input').fill('KM-187'); await sleep(2500); note(`${width} found by reference: ${await rows()}`) })
-    await step('filter', async () => { await list(); await page.locator('#toggle-list-filters').click(); await sleep(500); await page.locator('.where-builder__add-first-filter').click(); await sleep(500); await shot('filter-open'); await page.locator('.condition__field input').first().fill('Status'); await sleep(300); await shot('filter-field'); await page.locator('.rs__option').first().click(); await sleep(300); await page.locator('.condition__value .rs__control').first().click(); await sleep(300); await shot('filter-value'); await page.locator('.rs__option', { hasText: 'Draft' }).first().click(); await sleep(1500) })
-    if (width > 600) {
-      const waiting = '?limit=10&where[or][0][and][0][_status][equals]=draft'
-      await step('choose-all', async () => { await list(waiting); await page.locator('#select-all').first().click(); await sleep(400); await shot('chosen-ten'); await page.locator('#select-all-across-pages').click(); await sleep(400) })
-      await step('publish', () => atOnce('publish', () => page.locator('.list-selection button', { hasText: /^Publish$/ }).click()))
-      await step('after-publish', async () => { await list(waiting); note(`still drafts: ${await rows()}`) })
-      const ours = '?limit=100&search=waiting'
-      await step('unpublish', async () => { await list(ours); await page.locator('#select-all').first().click(); await sleep(400); await atOnce('unpublish', () => page.locator('.list-selection button', { hasText: /^Unpublish$/ }).click()) })
-      await step('trash', async () => { await list(ours); await page.locator('#select-all').first().click(); await sleep(400); await atOnce('trash', () => page.locator('.delete-documents__toggle').click()) })
-      await step('trash-list', async () => { await page.goto(`${base}/admin/collections/pieces/trash?limit=100`); await page.locator('.table tbody tr').first().waitFor(); await sleep(500); note(`in the trash: ${await rows()}`) })
-      await step('restore', async () => { await page.locator('#select-all').first().click(); await sleep(400); await atOnce('restore', () => page.locator('.restore-documents__toggle').click()) })
-    } else await step('chosen', async () => { await list('?limit=50&search=waiting'); await page.locator('.table tbody tr input[type="checkbox"]').first().click(); await sleep(500) })
-    await step('collection', async () => { await page.goto(`${base}/admin/collections/collections/${collection}`); await page.locator('#field-pieces').waitFor(); await sleep(1500); await page.locator('#field-pieces').scrollIntoViewIfNeeded(); note(`${width} chosen in the collection: ${await page.locator('#field-pieces .rs__multi-value').count()}`) })
-    await step('collection-pick', async () => { const box = page.locator('#field-pieces input[role="combobox"], #field-pieces input').first(); await box.click(); await sleep(1500); await shot('collection-options'); await box.fill('ring 18'); await sleep(1500); note(`${width} offered: ${JSON.stringify((await page.locator('.rs__option').allInnerTexts()).slice(0, 12))}`); await shot('collection-typed'); await box.fill('solitaire'); await sleep(1500); note(`${width} offered: ${JSON.stringify((await page.locator('.rs__option').allInnerTexts()).slice(0, 12))}`) })
-    await step('section-pick', async () => { await page.goto(`${base}/admin/collections/pages/${chosen}`); const box = page.locator('[id^="field-layout"][id$="pieces"] input').first(); await box.waitFor({ state: 'attached' }); await sleep(1500); await box.scrollIntoViewIfNeeded().catch(() => {}); await box.click(); await box.fill('ring 187'); await sleep(1500); await shot('section-typed'); await page.locator('.rs__option', { hasText: 'Ring 187' }).first().click(); await sleep(500) })
-    note(`${width} piece 187 has the number ${pieces[186].id}`)
+    await step('the first screen', async () => { await page.goto(base + '/admin'); await page.locator('.kd').waitFor(); const words = (await page.locator('.kd').innerText()).replace(/\s+/g, ' '); if (!words.includes(`Drafts not yet published ${DRAFTS}`)) say(`the first screen does not say that ${DRAFTS} drafts wait: “${words.slice(0, 200)}”`); await shot('first-screen') })
+    await step('the list of pieces', async () => {
+      await list(); await shot('list'); await settles((x) => x.length === 10 && x[0] === `Waiting ${pad(DRAFTS)}`, 'the list does not begin with the newest piece')
+      await page.locator('.paginator button', { hasText: /^2$/ }).first().click(); await page.waitForURL(/page=2/); await settles((x) => x[0] === `Waiting ${pad(DRAFTS - 10)}`, 'its second page does not go on where the first ends'); await page.evaluate(() => scrollTo(0, document.body.scrollHeight)); await shot('second-page')
+    })
+    await step('sorting by name', async () => { await list(); await page.locator('#heading-name .sort-column__asc').click(); await page.waitForURL(/sort=name/); await settles((x) => x.length === 10 && x[0] === 'A' && [...x].sort((a, b) => a.localeCompare(b)).join() === x.join(), 'sorted by name, the list does not begin with A'); await shot('sorted') })
+    await step('searching', async () => {
+      await list(); await page.locator('#search-filter-input').fill('ring 187'); await settles((x) => x.join() === 'Ring 187', 'a search for the name “ring 187” does not find that piece alone'); await shot('search-name')
+      await list(); await page.locator('#search-filter-input').fill('KM-187'); await settles((x) => x.join() === 'Ring 187', 'a search for the reference number KM-187 does not find its piece'); await shot('search-reference')
+    })
+    await step('filtering by status', async () => {
+      await list(); await page.locator('#toggle-list-filters').click(); await page.locator('.where-builder__add-first-filter').click()
+      await page.locator('.condition__field input').first().fill('Status'); await page.locator('.rs__option').first().click(); await page.locator('.condition__value .rs__control').first().click(); await page.locator('.rs__option', { hasText: 'Draft' }).first().click()
+      if (!(await until(async () => (await page.locator('.paginator, .page-controls').allInnerTexts()).join(' ').includes(`of ${DRAFTS}`), 8000, 150))) say(`a filter for drafts does not leave ${DRAFTS}: “${(await of())}”`); await shot('filter')
+    })
+    await step('choosing piece 187 in a collection of 120', () => choose(`/admin/collections/collections/${collections[which]}`, '#field-pieces', 'collection', `/shop/collections/many-collection-${which + 1}`))
+    await step('choosing piece 187 in a section', () => choose(`/admin/collections/pages/${chosen[which]}`, '#field-layout__0__pieces', 'section', `/many-chosen-${which + 1}`))
+    /** Types into the box of a relation, takes the one that is offered, publishes, and looks whether that one stands on the site. */
+    async function choose(path: string, box: string, name: string, address: string) {
+      await page.goto(base + path); if (name === 'section') { await page.locator('#field-layout').waitFor(); await page.locator('#field-layout').scrollIntoViewIfNeeded(); await sleep(300); const shut = page.locator('#layout-row-0 .collapsible__toggle--collapsed'); if (await shut.count()) await shut.first().click() }
+      const field = page.locator(box), input = field.locator('input').first(); await field.waitFor(); await field.scrollIntoViewIfNeeded(); await input.click(); await input.fill('ring 187')
+      const option = page.locator('.rs__option', { hasText: /^Ring 187$/ }); await option.first().waitFor(); await sleep(300); await shot(`${name}-typed`)
+      if ((await option.count()) !== 1) say(`for “ring 187” ${await option.count()} pieces are offered in a ${name}`)
+      await option.first().click(); await sleep(300); await field.locator('.rs__multi-value').last().scrollIntoViewIfNeeded(); await shot(`${name}-chosen`)
+      if ((await field.locator('.rs__multi-value').last().innerText()).trim() !== 'Ring 187') say(`piece 187, chosen in a ${name}, does not stand at the end of the row`)
+      await page.locator('#action-save').click()
+      if (!(await until(async () => (await (await fetch(base + address)).text()).includes('/shop/many-187'), 12_000, 300))) say(`piece 187, chosen in a ${name} and published, does not stand on the site: “${(await page.locator('.payload-toast-item').allInnerTexts()).join(' ')}”`)
+      await shot(`${name}-published`)
+    }
+
+    await (which ? turn : quiet)
+    const row0 = page.locator('#select-all').first(), press = (words: RegExp) => page.locator('.list-selection button', { hasText: words }), took: string[] = []
+    const ours = `?limit=100&search=waiting`
+    await step(`publishing ${DRAFTS} at once`, async () => {
+      await list('?limit=10&where[or][0][and][0][_status][equals]=draft'); await row0.click(); await page.locator('#select-all-across-pages').click(); await page.getByText(`${DRAFTS} selected`).first().waitFor(); await shot('all-chosen')
+      took.push(`published ${await atOnce('publish', press(/^Publish$/), [new RegExp(`1 out of ${DRAFTS}\\b`), new RegExp(`“Waiting ${pad(REFUSED)}”: This cannot be published yet.*\\[weight\\]`), new RegExp(`${DRAFTS - 1} Pieces`)])} ms`)
+      const on = await published(); if (on.length !== DRAFTS - 1 || on.includes(`waiting-${pad(REFUSED)}`)) say(`of ${DRAFTS} drafts published at once, one of which cannot be, ${on.length} are published`)
+      if (!(await onSite(ALL + DRAFTS - 1))) say(`${SECONDS / 1000} s after ${DRAFTS - 1} drafts were published at once, the Boutique does not show ${ALL + DRAFTS - 1} pieces`)
+      await settles((x) => x.join() === `Waiting ${pad(REFUSED)}`, 'the list of drafts does not leave the refused one alone')
+    })
+    await step(`taking ${DRAFTS} down at once`, async () => {
+      await list(ours); await row0.click(); took.push(`taken down ${await atOnce('unpublish', press(/^Unpublish$/), [/Pieces successfully/])} ms`)
+      const on = await published(); if (on.length) say(`${on.length} pieces are still published after they were taken down at once: ${few(on)}`)
+      if (!(await onSite(ALL))) say(`${SECONDS / 1000} s after they were taken down at once, the Boutique does not show ${ALL} pieces again`)
+      await list(ours); const status = await page.locator('.table tbody tr .cell-_status').allInnerTexts(); if (status.some((s) => /has published version/i.test(s))) say(`a piece that was taken down is called “${status.find((s) => /has/.test(s))}”`)
+    })
+    await step(`putting ${DRAFTS} into the trash and back`, async () => {
+      await list(ours); await row0.click(); took.push(`put into the trash ${await atOnce('trash', page.locator('.delete-documents__toggle'), [new RegExp(`${DRAFTS} Pieces moved to trash`)])} ms`)
+      await list('?limit=100', '/trash'); const there = (await names()).length; if (there !== DRAFTS) say(`${there} of ${DRAFTS} pieces are in the trash`); await shot('trash-list')
+      await row0.click(); took.push(`brought back ${await atOnce('restore', page.locator('.restore-documents__toggle'), [new RegExp(`${DRAFTS} Pieces`)])} ms`)
+      await list(ours); const again = (await names()).length; if (again !== DRAFTS) say(`${again} of ${DRAFTS} pieces came back from the trash`)
+      const on = await published(); if (on.length) say(`${on.length} pieces came back from the trash as published`)
+    })
+    free()
+    note(`At ${width} px ${DRAFTS} pieces at once: ${took.join(', ')}.`)
     await context.close()
   }))
 }
