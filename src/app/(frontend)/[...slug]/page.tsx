@@ -54,7 +54,7 @@ function PolicyView({ policy, site, path }: { policy: Policy; site: Awaited<Retu
   return (
     <article data-ground="stone" data-kind="policy">
       <section className="page-head"><div className="wrap">
-        <h1>{tie(policy.title)}</h1>
+        <h1>{tie(policy.title, 'title')}</h1>
         {policy.lastReviewed ? <p className="byline mono"><span>Last reviewed <time dateTime={policy.lastReviewed}>{dayInWords(policy.lastReviewed)}</time></span></p> : null}
       </div></section>
       <section className="wrap prose" style={{ paddingTop: 0 }}>

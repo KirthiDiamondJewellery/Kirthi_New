@@ -53,7 +53,7 @@ export default async function CommissionPage({ params }: Props) {
   return (
     <article data-kind="commission">
       <nav className="wrap crumbs" aria-label="Breadcrumb"><Link className="back mono" href={back.path}><span aria-hidden="true">&larr;</span> {back.name}</Link></nav>
-      <section className="wrap" style={{ paddingTop: 12 }}><h1 lang={langOf(commission.title)}>{tie(commission.title)}</h1></section>
+      <section className="wrap" style={{ paddingTop: 12 }}><h1 lang={langOf(commission.title)}>{tie(commission.title, 'title')}</h1></section>
       {hasText(commission.brief) ? <section className="wrap"><h2 className="sec">The brief</h2><Rich data={commission.brief} className="lede" /></section> : null}
       {sketches.length ? (
         <section className="wrap photos">

@@ -25,20 +25,24 @@ export const sentences = (...parts: (string | null | undefined)[]) =>
 export const street = (s: string) => oneLine(s.replace(/[\s,]*\n[\s,]*/g, ', ')).replace(/^[\s,]+|[\s,]+$/g, '')
 export const addressLine = (b: { streetAddress: string; locality: string; postalCode?: string | null }) => `${street(b.streetAddress)}, ${b.locality}${b.postalCode ? ` ${b.postalCode}` : ''}`
 
-/** The narrowest column, beside another on a small phone, has room for 17 letters. What is held together may not be longer, or the line would break within a number. */
-const loosen = (s: string, at: RegExp, by: string) => s.replace(/(?<!\S)\S+(?:\u00a0\S+)+/g, (held) => (held.length > 17 ? held.replace(at, by) : held))
+/** How many letters are held together at most. More would be longer than the line, which then breaks within a word or a number: in a text the narrowest column stands beside another on a small phone, and a title has the largest letters. */
+const ROOM = { text: 16, title: 14 }
+const TITLES = ['title', 'heading', 'headline', 'name']
+/** Lets go of what is too long, at the best place there is: the "to" of a range, then before a number, then after one. */
+const loosen = (text: string, room: number) => ([[/\u00a0(to|or|and|x|×|–)\u00a0/g, ' $1 '], [/\u00a0(?=\d)/g, ' '], [/\u00a0/g, ' ']] as const)
+  .reduce<string>((s, [at, by]) => s.replace(/(?<!\S)\S+(?:\u00a0\S+)*\u00a0\S*[\p{L}\d%]/gu, (held) => (held.length > room ? held.replace(at, by) : held)), text)
 /**
  * What belongs to a number stays on its line: "2 to 4 weeks", "4.2 g", "10:00 to 19:00", a phone number, a town and its code.
  * Where that would be too long, a range breaks at its "to", and a row of sizes, or a town with a long name, before a number.
  * For words that are about to be drawn, never for what is kept or sent. Given an entry, it ties every text in it, and leaves its addresses alone.
  */
-export function tie<T>(x: T): T {
-  if (typeof x === 'string') return (/^(\/|[a-z]+:\S)/i.test(x) ? x : loosen(loosen(x
+export function tie<T>(x: T, kind: keyof typeof ROOM = 'text'): T {
+  if (typeof x === 'string') return (/^(\/|[a-z]+:\S)/i.test(x) ? x : loosen(x
     .replace(/(\b\d{1,4}(?:[.:,]\d+)*(?:\s?[ap]m)?) (to|or|and|x|×|–) (?=\d{1,4}(?!\d))/g, '$1\u00a0$2\u00a0')
     .replace(/(\d|₹|\b(?:Rs\.?|INR|No\.)|\S(?= [1-9]\d{5}(?!\d))) (?=\d)/g, '$1\u00a0')
-    .replace(/(?<![\d.,:])(\d{1,3}(?:[.,]\d+)*) (?=[\p{L}%×])|(:\d\d) (?=[ap]\.?m\b)/gu, '$1$2\u00a0'), /\u00a0(to|or|and|x|×|–)\u00a0/g, ' $1 '), /\u00a0(?=\d)/g, ' ')) as T
-  if (Array.isArray(x)) return x.map((y) => tie(y)) as T
-  return x && typeof x === 'object' && !(x instanceof Date) ? (Object.fromEntries(Object.entries(x).map(([k, v]) => [k, tie(v)])) as T) : x
+    .replace(/(?<![\d.,:])(\d{1,3}(?:[.,]\d+)*) (?=[\p{L}%×])|(:\d\d) (?=[ap]\.?m\b)/gu, '$1$2\u00a0'), ROOM[kind])) as T
+  if (Array.isArray(x)) return x.map((y) => tie(y, kind)) as T
+  return x && typeof x === 'object' && !(x instanceof Date) ? (Object.fromEntries(Object.entries(x).map(([k, v]) => [k, tie(v, TITLES.includes(k) ? 'title' : kind)])) as T) : x
 }
 
 /** The first words of a longer text, on one line and cut after a whole word. */

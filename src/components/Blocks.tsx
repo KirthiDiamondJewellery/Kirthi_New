@@ -312,7 +312,7 @@ export const commissionPicture = (c: any) => firstStill([...(c.finished ?? []), 
 
 /** One entry among others of its kind, large: its picture, its title and a quiet line. */
 const Entry = ({ href, picture, title, line }: { href: string; picture: unknown; title: string; line?: string | null }) => (
-  <Link className="story" href={href}><Media media={picture} /><div><h3 lang={langOf(title)}>{tie(title)}</h3>{line ? <p className="meta">{tie(line)}</p> : null}</div></Link>
+  <Link className="story" href={href}><Media media={picture} /><div><h3 lang={langOf(title)}>{tie(title, 'title')}</h3>{line ? <p className="meta">{tie(line)}</p> : null}</div></Link>
 )
 export const StoryCard = ({ story: s }: { story: any }) =>
   <Entry href={`/brides/${s.slug}`} picture={stillOf(s.hero)} title={s.title} line={[s.location, s.weddingDate ? new Date(s.weddingDate).getUTCFullYear() : null].filter(Boolean).join(', ')} />

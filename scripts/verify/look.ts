@@ -250,6 +250,23 @@ export async function wholeWords(page: Page, url: string, fail: Say) {
   }
 }
 
+/**
+ * Every title has room for a word as long as "Thirumangalyam", on the narrowest phone and on a small laptop, where a list has the least.
+ * The word is put in its place for the moment of measuring. The names of people, two in a row on a phone, are asked on the laptop only.
+ */
+export async function roomForWords(page: Page, url: string, fail: Say) {
+  for (const width of [320, 900]) {
+    await visit(page, url, width)
+    const narrow = await page.evaluate(() => [...document.querySelectorAll('main :is(h1, h2, h3):not(.vh)')].filter((h) => innerWidth >= 900 || !h.closest('.people')).flatMap((h) => {
+      const was = h.textContent!.trim(), r = document.createRange()
+      h.textContent = 'Thirumangalyam'
+      r.selectNodeContents(h)
+      return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1 ? [`“${was.slice(0, 40)}” (${Math.round(h.getBoundingClientRect().width)} px)`] : []
+    }))
+    if (narrow.length) fail(`at ${width} px a long word would be broken in two in the place of ${narrow.slice(0, 5).join(', ')}`)
+  }
+}
+
 /** The page for an address that is not there offers one way home, not two beneath each other. */
 export async function oneWayHome(page: Page, url: string, fail: Say) {
   await visit(page, url, 390)
