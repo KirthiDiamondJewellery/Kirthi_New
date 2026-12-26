@@ -122,13 +122,13 @@ export async function templateChecks(base: string, admin: { email: string; passw
     const hero = await upload('piece-hero.jpg', 205, { alt: 'A diamond ring, seen from above' })
     const worn = await upload('piece-worn.jpg', 28, { alt: 'The ring on a hand', caption: 'Shown for scale' })
     const sketch = await upload('piece-sketch.jpg', 60, { alt: 'The pencil sketch for the ring' })
+    const shop = await post('/api/boutiques', { name: 'Kept at 7713 boutique', slug: 'template-kept-at', streetAddress: '1 Test Road', locality: 'Calicut', phone: '+91 98470 86003', hours: [{ days: ['Monday'], opens: '10:00', closes: '19:00' }], _status: 'draft' })
     const minimal = await post('/api/pieces', { name: 'Minimal piece', slug: 'template-minimal', _status: 'published' })
     // A visitor gets the photograph and never the record about it, which holds names and rights.
     const media = (await (await fetch(base + `/api/media/${hero}`, { headers: auth })).json()) as { url?: string }
     if (!media.url || !(await fetch(new URL(media.url, base))).ok) fail('A complete photograph does not load for a visitor')
     if ((await fetch(base + `/api/media/${hero}`)).ok) fail('A visitor can read the record of a photograph')
     const long = await post('/api/pieces', { name: 'A piece with an exceptionally long descriptive name that a real catalogue would never use but an import might produce', slug: 'template-long', reference: 'REFERENCE-NUMBER-OF-UNUSUAL-LENGTH-000000000001', shortDescription: 'Supercalifragilisticexpialidocious'.repeat(6), stones: [{ type: 'Diamond', origin: 'natural', shape: 'Round brilliant with an unusually long shape description', carat: 12.345, count: 144 }], _status: 'published' })
-    const shop = await post('/api/boutiques', { name: 'Kept at 7713 boutique', slug: 'template-kept-at', streetAddress: '1 Test Road', locality: 'Calicut', phone: '+91 98470 86003', hours: [{ days: ['Monday'], opens: '10:00', closes: '19:00' }], _status: 'draft' })
     const full = await post('/api/pieces', {
       name: 'Full piece', slug: 'template-full', reference: 'KD-0001', category: 'Ring', shortDescription: 'A solitaire ring made for one stone.', description: rich('The ring was drawn for the stone it holds.'), designStory: rich('Four claws, cut by hand, hold the stone above a tapered band.'),
       images: [{ image: hero, role: 'hero' }, { image: worn, role: 'on-body' }, { image: sketch, role: 'sketch' }],
