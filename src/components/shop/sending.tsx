@@ -1,6 +1,6 @@
 'use client'
 import { unstable_rethrow } from 'next/navigation'
-import { useActionState, useEffect, useRef, type ReactNode } from 'react'
+import { startTransition, useActionState, useEffect, useRef, type FormEvent, type ReactNode } from 'react'
 import { tie } from '@/lib/text'
 import { boxOf } from './fields'
 
@@ -9,7 +9,6 @@ export type Action<S> = (before: S, form: FormData) => Promise<S>
 
 /** Somebody has pressed the button and the form did not arrive: the network, or a site that was renewed in the meantime. */
 const NOT_SENT = 'We could not accept the form. Please try once more, or call us.'
-const typed = (form: FormData) => Object.fromEntries([...form].filter((x): x is [string, string] => typeof x[1] === 'string'))
 
 /**
  * What the form of a piece and the form for complaints have in common. Each is an ordinary form and works without script.
@@ -22,11 +21,13 @@ export function useSending<S extends State>(action: Action<S>, first: S) {
     try { return await action(before, form) } catch (e) {
       // Next leads on to the order with an error of its own.
       unstable_rethrow(e)
-      return { ...before, values: typed(form), errors: {}, form: NOT_SENT, n: before.n + 1 }
+      return { ...before, errors: {}, form: NOT_SENT, n: before.n + 1 }
     }
   }
   // On the server the action itself has to stand here: from that Next writes a form that a browser without script can send.
   const [state, send, busy] = useActionState<S, FormData>((typeof window === 'undefined' ? action : sent) as (before: Awaited<S>, form: FormData) => Promise<S>, first as Awaited<S>)
+  /** `action={send}` is for a browser without script. React itself would put every field back to what was sent as soon as the answer is there, and on a slow line somebody has typed on by then. */
+  const submit = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); const form = new FormData(e.currentTarget); if (!busy) startTransition(() => send(form)) }
   const { errors, form, n } = state, wrong = [...new Map(Object.entries(errors).map(([name, says]) => [boxOf(name), says]))], amiss = wrong.length > 0 || Boolean(form)
   useEffect(() => {
     if (!n) return
@@ -42,7 +43,7 @@ export function useSending<S extends State>(action: Action<S>, first: S) {
       {more}
     </div>
   )
-  return { state, send, busy, wrong: Object.fromEntries(wrong) as Record<string, string>, now }
+  return { state, send, submit, busy, wrong: Object.fromEntries(wrong) as Record<string, string>, now }
 }
 
 /** The button of a form, and for a screen reader that the form is on its way. */

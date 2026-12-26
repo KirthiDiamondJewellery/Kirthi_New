@@ -12,7 +12,7 @@ export type Complaining = {
 
 /** The form for complaints (13.8). It works as the form of a piece does. Once a complaint is recorded, what was recorded stands in its place. */
 export function ComplaintForm({ action, first, lead, notice }: { action: Action<Complaining>; first: Complaining; lead: ReactNode; notice: string }) {
-  const { state: { values, kept }, send, busy, wrong, now } = useSending(action, first)
+  const { state: { values, kept }, send, submit, busy, wrong, now } = useSending(action, first)
   if (kept) return (
     <section className="wrap">
       {now(<><h2>Your complaint has the number {kept.number}.</h2><p>{tie(`We received it on ${kept.received}. ${kept.officer} settles it by ${kept.settles}. This is what we have recorded:`)}</p></>)}
@@ -25,7 +25,7 @@ export function ComplaintForm({ action, first, lead, notice }: { action: Action<
     <section className="wrap">
       {lead}
       {now()}
-      <form className="order-form" action={send} noValidate onSubmit={(e) => { if (busy) e.preventDefault() }}>
+      <form className="order-form" action={send} noValidate onSubmit={submit}>
         <ForMachines />
         {field('name', 'Your name', null, { autoComplete: 'name' })}
         <fieldset className="choice" aria-describedby="f-reach-hint">

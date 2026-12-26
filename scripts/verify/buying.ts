@@ -190,6 +190,20 @@ export async function buyingPages(base: string, admin: { email: string; password
     await keys.waitForURL(/\/order\/[0-9a-f]{40}/, { timeout: 30_000 }).catch(async () => fail(`A form that is complete does not lead to its order: ${(await keys.locator('#now').innerText().catch(() => '')).slice(0, 300)}`))
     await keys.context().close()
 
+    // ---- A line that breaks, and one that is slow ----
+    const far = await aPage(390), press = () => far.getByRole('button', { name: 'Continue' }).click(), tells = () => far.locator('#now').innerText()
+    const has = () => far.evaluate(() => ['name', 'landmark', 'state'].map((n) => document.querySelector<HTMLInputElement>(`main [name=${n}]`)!.value).join(', '))
+    let arrives: Promise<void> | null = null, go = () => {}
+    await far.route('**/buy/**', async (r) => { if (r.request().method() !== 'POST') return r.fallback(); if (!arrives) return r.abort(); await arrives; await r.fallback() })
+    await far.goto(site + form, { waitUntil: 'load' }); await far.waitForTimeout(A_PERSON)
+    await far.locator('[name=delivery][value=courier]').check(); await far.fill('[name=name]', 'Test Buyer')
+    await press(); await answered(far)
+    if (!/We could not accept the form\. Please try once more, or call us\./.test(await tells()) || (await has()) !== 'Test Buyer, , ') fail(`When the network fails the form says “${await tells()}” and has kept “${await has()}”`)
+    arrives = new Promise((done) => { go = done })
+    await press(); await far.fill('[name=landmark]', 'By the river'); await far.selectOption('[name=state]', '33'); go(); await answered(far)
+    if (!/Please look at these \d+ fields again/.test(await tells()) || (await has()) !== 'Test Buyer, By the river, 33') fail(`What somebody types while the answer is on its way does not stay: the form has “${await has()}” and says “${(await tells()).slice(0, 80)}”`)
+    await far.context().close()
+
     // ---- The page of an order while it waits ----
     const waiting = await aPage(390), html = await (await fetch(site + at('waiting'))).text(), until5 = Date.parse(html.match(/<time dateTime="([^"]+)"/i)?.[1] ?? '') - 5 * 60_000
     await waiting.clock.install({ time: until5 - 3000 })
