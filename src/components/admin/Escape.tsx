@@ -38,14 +38,6 @@ export function Escape({ children }: { children?: ReactNode }) {
     ways?.addEventListener('navigate', back, true)
     return () => { window.removeEventListener('keydown', hear, true); document.documentElement.removeEventListener('keydown', further, true); ways?.removeEventListener('navigate', back, true) }
   }, [])
-  // On an iPhone what holds the page still behind a window writes down where it stood without "px" (body-scroll-lock 4.0.0-beta.0). That says nothing to the browser, and when the window closed the page stood at its top, far away from the text or the gallery that a photograph was chosen for.
-  useEffect(() => {
-    const { style } = document.body, held = () => style.position === 'fixed'
-    let at = window.scrollY
-    const moves = () => { if (!held()) at = window.scrollY }, hears = new MutationObserver(() => { if (held() && !style.top) style.top = `${-at}px` })
-    window.addEventListener('scroll', moves); hears.observe(document.body, { attributes: true, attributeFilter: ['style'] })
-    return () => { window.removeEventListener('scroll', moves); hears.disconnect() }
-  }, [])
   return children
 }
 export default Escape

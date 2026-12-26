@@ -399,9 +399,14 @@ export async function writingJourneys(base: string, admin: { email: string; pass
       await step('type a name on a slow line, and its second word while the first is still being saved', () => meanwhile(() => write(page.locator('#field-venue'), 'Test'), () => type(' hall'), 'Test Bride, 2026-01-12, Aluva, Test hall'))
       await step('choose the hero, and write words with a picture in them', async () => {
         await take(page.locator('#field-hero .upload__listToggler'), 'library-02')
-        const text = (await section('Text')).locator('.ContentEditable__root')
-        await write(text, 'She wore the necklace of her mother.'); await key('Enter'); await type('/')
-        await opens(page.locator('.slash-menu-popup').getByText('Picture or film'))
+        const text = (await section('Text')).locator('.ContentEditable__root'), list = page.locator('.slash-menu-popup'), entry = list.getByText('Picture or film')
+        await write(text, 'She wore the necklace of her mother.'); await key('Enter')
+        // The keyboard of a real telephone lies over the page, and the window keeps its height: there is only less of it to be seen. The line that is being written stands just above the keyboard.
+        await page.setViewportSize(phone.viewport); await text.evaluate((e) => { Object.defineProperty(visualViewport, 'height', { get: () => 480, configurable: true }); scrollBy({ top: e.getBoundingClientRect().bottom - 440, behavior: 'instant' }) })
+        await type('/'); await entry.waitFor()
+        const where = async () => Promise.all([list, entry].map(async (e) => { const b = (await e.boundingBox())!; return [Math.round(b.y), Math.round(b.y + b.height)] }))
+        if (!(await until(async () => { const [[top, end], [from, to]] = await where(); return top >= 0 && end <= 480 && from >= top && to <= end }, 3000, 50))) fail(`The story on the telephone: the keyboard begins at 480 px, and the list behind “/” stands from ${(await where()).map((w) => w.join(' to ')).join(' px, with “Picture or film” from ')} px`)
+        await page.evaluate(() => { delete (visualViewport as { height?: number }).height }); await opens(entry)
         // Nobody knows the name of a file. A photograph is looked for by what is written about it.
         await write(top().locator('#search-filter-input'), 'Caption of picture 12'); if (!(await until(async () => (await row('library-').count()) === 1, 15000, 50))) throw new Error(`The library was searched for a caption that one picture has, and shows ${await row('library-').count()}.`)
         await closes(row('library-12').locator('button, a').first()); await text.locator('.LexicalEditorTheme__upload').waitFor()

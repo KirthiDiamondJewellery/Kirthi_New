@@ -39,6 +39,7 @@ import { Dashboard as Dashboard_0e7b23c75ea046975e1784ba01f82886 } from '@/compo
 import { Uploads as Uploads_d416eb3c7a4c8fd134f1d1bcf280f6fb } from '@/components/admin/Uploads'
 import { InTurn as InTurn_4d4c5c4d0d8c8e8b1df5663388a5098f } from '@/components/admin/InTurn'
 import { Escape as Escape_a0dc6bc68ee0433a035ecdcd396252cc } from '@/components/admin/Escape'
+import { OnAPhone as OnAPhone_40d7f455a9ba538896d3c76dc5d32617 } from '@/components/admin/OnAPhone'
 import { Messages as Messages_004e014e1e2c62282c5716f82dcbf2c2 } from '@/components/admin/Messages'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 import { VercelBlobClientUploadHandler as VercelBlobClientUploadHandler_16c82c5e25f430251a3e3ba57219ff4e } from '@payloadcms/storage-vercel-blob/client'
@@ -86,6 +87,7 @@ export const importMap = {
   "@/components/admin/Uploads#Uploads": Uploads_d416eb3c7a4c8fd134f1d1bcf280f6fb,
   "@/components/admin/InTurn#InTurn": InTurn_4d4c5c4d0d8c8e8b1df5663388a5098f,
   "@/components/admin/Escape#Escape": Escape_a0dc6bc68ee0433a035ecdcd396252cc,
+  "@/components/admin/OnAPhone#OnAPhone": OnAPhone_40d7f455a9ba538896d3c76dc5d32617,
   "@/components/admin/Messages#Messages": Messages_004e014e1e2c62282c5716f82dcbf2c2,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1,
   "@payloadcms/storage-vercel-blob/client#VercelBlobClientUploadHandler": VercelBlobClientUploadHandler_16c82c5e25f430251a3e3ba57219ff4e

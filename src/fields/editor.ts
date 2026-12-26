@@ -15,11 +15,15 @@ const WORDS = { en: { lexical: {
   upload: { label: 'Picture or film' }, unorderedList: { label: 'List with dots' }, orderedList: { label: 'List with numbers' }, blockquote: { label: 'Quotation' }, horizontalRule: { label: 'Line across the page' },
 } } }
 
+/** The list behind "/" is made from the last of these to the first, and on a telephone only its beginning is in sight. A photograph is wanted there more often than a list. */
+const LISTS = ['unorderedList', 'orderedList']
+
 const lexical = lexicalEditor({
   // Without these words nobody finds out how a photograph comes into a text. On a phone the editor has no other way to one.
   admin: { placeholder: 'Write here. Type / for a picture, a heading or a list.' },
   features: ({ defaultFeatures }) => [
-    ...defaultFeatures.filter((f) => !['heading', 'link', 'upload', 'relationship', 'checklist', 'inlineCode'].includes(f.key)),
+    ...defaultFeatures.filter((f) => LISTS.includes(f.key)),
+    ...defaultFeatures.filter((f) => ![...LISTS, 'heading', 'link', 'upload', 'relationship', 'checklist', 'inlineCode'].includes(f.key)),
     HeadingFeature({ enabledHeadingSizes: ['h2', 'h3'] }),
     LinkFeature({ enabledCollections: Object.keys(PREFIX) as (keyof typeof PREFIX)[], fields: ({ defaultFields }) => defaultFields.map((f) => ('name' in f && f.name === 'url' ? linkInText(f as Field) : f)) as typeof defaultFields }),
     UploadFeature({ enabledCollections: ['media'] }),
