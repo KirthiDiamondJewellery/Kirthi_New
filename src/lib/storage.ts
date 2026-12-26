@@ -1,10 +1,11 @@
 import { open } from 'node:fs/promises'
 import { generateClientTokenFromReadWriteToken, getPayloadFromClientToken } from '@vercel/blob/client'
-import type { CollectionAfterErrorHook, CollectionAfterOperationHook, CollectionBeforeOperationHook, Config, Endpoint, PayloadRequest } from 'payload'
+import type { CollectionAfterErrorHook, CollectionAfterOperationHook, CollectionBeforeOperationHook, Config, Endpoint, PayloadRequest, Where } from 'payload'
 import { APIError, Forbidden, isolateObjectProperty } from 'payload'
 import { kindOf, type Library, LIMITS, MB, MEDIA_TYPES, PAPER_TYPES } from './fileKinds'
 import { lookInto, type Read } from './filmPlace'
 import { remember, sentIn, type Shelf, takeOut } from './leftovers'
+import { oneAtATime } from './oneAtATime'
 import { heldBack, isLocked, keyOf, newFolder, papersKey } from './stores'
 
 /** Where files are kept on a machine without storage. Tests name a folder of their own, so that nothing of theirs stays behind. */
@@ -99,8 +100,20 @@ async function noPlace({ data, tempFilePath, mimetype }: NonNullable<PayloadRequ
 const FRESH = 'freshUpload'
 type Fresh = { path: string; name: string }
 
+/**
+ * Whoever saves or deletes an entry waits until others who have the same one in hand are done, and then finds the file they
+ * have put there. Otherwise a save would bring back a file that is gone, and a new one would lie in storage for ever.
+ * A stranger is refused a moment later, and makes nobody wait.
+ */
+async function afterOthers({ id, overrideAccess, where }: { id?: number | string; overrideAccess?: boolean; where?: Where }, collection: Shelf, req: PayloadRequest) {
+  if (!req.user && !overrideAccess) return
+  const ids = id ? [id] : (await req.payload.find({ collection, where, select: { filename: true }, limit: 0, pagination: false, depth: 0, req, overrideAccess: true })).docs.map((d) => d.id)
+  await oneAtATime(req, ...ids.map((one) => `file of ${collection} ${one}`))
+}
+
 /** Says plainly when a file is too large, and notes where a file lies that the browser has sent to storage ahead of the form. */
-export const uploadRules = (library: Library): CollectionBeforeOperationHook => async ({ args, operation, overrideAccess, req }) => {
+export const uploadRules = (library: Library): CollectionBeforeOperationHook => async ({ args, collection, operation, overrideAccess, req }) => {
+  if (operation === 'update' || operation === 'delete') await afterOthers(args, collection.slug as Shelf, req)
   // A paper stays as it was signed or given out. Payload would cut a scan, and keep nothing but the cut.
   if (library === 'papers') delete req.query?.uploadEdits
   if (req.file && ['create', 'update', 'updateByID'].includes(operation)) {

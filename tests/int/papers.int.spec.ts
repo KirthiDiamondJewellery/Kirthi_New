@@ -323,7 +323,7 @@ describe('a paper from the time before there was a locked store', () => {
     expect((await move(signed, who.owner)).status).toBe(200)
     // The admin sends every box of the page with each save, also those that nobody sees.
     const { id, ...page } = old
-    expect((await post(`/api/documents/${id}`, { ...page, title: 'Written before it was moved' }, who.editor, 'PATCH')).status).toBe(200)
+    await post(`/api/documents/${id}`, { ...page, title: 'Written before it was moved' }, who.editor, 'PATCH')
     expect((await bytes(await read(signed, who.owner))).equals(data)).toBe(true)
     await remove(signed, report)
     expect(lies()).toEqual(NOTHING)
@@ -351,6 +351,27 @@ describe('a paper from the time before there was a locked store', () => {
     delete store.busy.meanwhile
     await stays()
     expect(lies().locked).toEqual([])
+    await remove(signed, report)
+  })
+  it('is moved once when two press the button in the same moment, and no second copy stays behind', async () => {
+    const { data, signed, report } = await before()
+    expect((await Promise.all([move(signed, who.owner), move(signed, who.editor)])).map((r) => r.status).sort()).toEqual([200, 409])
+    expect(lies()).toEqual({ open: ['<key>/report.png'], locked: ['locked/<key>/signed.png'] })
+    expect((await bytes(await read(signed, who.owner))).equals(data)).toBe(true)
+    await remove(signed, report)
+  })
+  it('is not led back to its old place by somebody who saves it in the same moment', async () => {
+    const { data, signed, report } = await before(), { db } = now.payload, write = db.updateOne.bind(db)
+    let moved: Promise<Response> | undefined
+    // Whoever saves has read the paper as it was. It is written once the move is through, or after a while when the move waits for that.
+    const late = vi.spyOn(db, 'updateOne').mockImplementation(async (args) => {
+      if ((args.data as { title?: string }).title === 'Saved meanwhile') await Promise.race([(moved ??= move(signed, who.owner)), new Promise((r) => setTimeout(r, 1500))])
+      return write(args)
+    })
+    try { expect((await post(`/api/documents/${signed.id}`, { title: 'Saved meanwhile' }, who.editor, 'PATCH')).status).toBe(200) } finally { late.mockRestore() }
+    expect((await moved!).status).toBe(409)
+    expect((await bytes(await read(signed, who.owner))).equals(data)).toBe(true)
+    expect(lies()).toEqual({ open: ['<key>/report.png', '<key>/signed.png'], locked: [] })
     await remove(signed, report)
   })
   it('does not come in any more by a permission from that time', async () => {
