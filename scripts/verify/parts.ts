@@ -9,7 +9,7 @@
 export const PARTS: Record<string, string[]> = {
   code: ['node', 'types', 'lint', 'tests', 'schema', 'slow-line', 'audit'],
   lists: ['template-piece', 'template-pages', 'filled-lists'],
-  stories: ['template-stories', 'filled-stories', 'consent', 'taking-down', 'scroll-story'],
+  stories: ['template-stories', 'filled-stories', 'consent', 'taking-down', 'scroll-story', 'many-pieces'],
   site: [],
 }
 export const partOf = (id: string) => Object.keys(PARTS).find((name) => PARTS[name].includes(id)) ?? 'site'

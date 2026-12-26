@@ -34,6 +34,7 @@ export const ONLY_HERE: [id: string, title: string][] = [
   ['films', 'Films: whole, named and with their words, and a silent one can be stopped. A list loads its own pictures only'],
   ['scroll-story', 'A story told while scrolling: the picture keeps its place, and each step uncovers its own'],
   ['slow-line', 'A slow line: every kind of page as it comes, its pictures and films, the way from page to page, and what never comes'],
+  ['many-pieces', 'Two hundred pieces: every page of the Boutique, the lists for search engines, the time each takes, the gold rate, and the admin'],
   ['visual', 'Visual regression: a baseline for the home page'],
   ['audit', 'Dependency audit'],
 ]
