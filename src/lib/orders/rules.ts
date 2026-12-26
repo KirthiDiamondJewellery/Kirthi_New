@@ -264,7 +264,7 @@ export function dueForDeletion(row: Order | OrderEvent | Complaint | Enquiry, s:
     if (ended && unpaid && o.closedAt && over(time(o.closedAt), keepUnpaidDays(s, now))) return ['all']
     // A sale in the boutique has no time of payment. Its row does not change any more once it is sold.
     if (!unpaid || o.state === 'sold') if (t >= taxYearsOver(later(o.paidAt, o.knownAt, o.placedAt, o.deliveredAt, o.closedAt, o.state === 'sold' ? o.updatedAt : null, o.createdAt))) return ['all']
-    const done = time(o.state === 'cancelled' || o.state === 'returned' ? o.refundedAt : o.deliveredAt)
+    const done = time(ended || o.state === 'returned' ? o.refundedAt : o.deliveredAt)
     const pan = (ended && unpaid && Boolean(o.closedAt)) || over(done, s.keepPanDays) || over(time(o.sentAt), 90)
     return [...sender, ...(o.dobSealed && (pan || o.panProof) ? (['birth'] as const) : []), ...(pan && (o.panSealed || o.panTail || o.panName) ? (['pan'] as const) : [])]
   }
@@ -312,7 +312,8 @@ export async function openOrders(payload: Payload): Promise<OrderNow[]> {
     { state: { in: ['awaiting', 'paid', 'making', 'sent', 'held'] } },
     { and: [{ state: { equals: 'delivered' } }, { or: [{ proofAt: { exists: false } }, { repairSince: { exists: true } }] }] },
     { and: [{ state: { in: ['cancelled', 'returned'] } }, { holdsPiece: { exists: true } }] },
-    { and: [{ refundDue: { exists: true } }, { or: [{ refundedAt: { exists: false } }, { refundPaper: { exists: false } }] }] },
+    { and: [{ refundDue: { exists: true } }, { refundedAt: { exists: false } }] },
+    { and: [{ or: [{ refundDue: { exists: true } }, { refunded: { greater_than: 0 } }] }, { refundPaper: { exists: false } }] },
     { and: [{ state: { in: ['expired', 'cancelled'] } }, { paymentId: { exists: true } }, { number: { exists: false } }, { refundDue: { exists: false } }] },
     ...(ids.length ? [{ id: { in: ids } }] : []),
   ] }))

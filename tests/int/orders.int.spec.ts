@@ -223,8 +223,9 @@ describe('one way to read an order', () => {
     const open: Record<string, Partial<Order>> = {
       waiting: { holdsPiece: '61' }, held: { state: 'held', holdsPiece: '62' }, 'no proof of delivery': { ...done, proofAt: null, holdsPiece: '63', ...paid() }, 'in for repair': { ...done, repairSince: NOW, holdsPiece: '64', ...paid() },
       'lock left behind': { ...ended, holdsPiece: '65', ...paid() }, 'money owed': { ...ended, ...paid(), refundDue: 100 }, 'paper missing': { ...ended, ...paid(), refundDue: 100, refunded: 100, refundedAt: NOW }, 'money waits': { state: 'expired', paymentId: 'pay_waits', paidAmount: 24610000 },
+      'paper missing for a part': { ...done, holdsPiece: '68', ...paid(), refundSeen: 100, refundOk: 100, refunded: 100 },
     }
-    const closed: Record<string, Partial<Order>> = { delivered: { ...done, holdsPiece: '66', ...paid() }, sold: { state: 'sold', holdsPiece: '67' }, 'run out': { state: 'expired', closedAt: NOW }, refunded: { ...ended, ...paid(), refundDue: 100, refunded: 100, refundedAt: NOW, refundPaper: 'CN 1' } }
+    const closed: Record<string, Partial<Order>> = { delivered: { ...done, holdsPiece: '66', ...paid() }, sold: { state: 'sold', holdsPiece: '67' }, 'run out': { state: 'expired', closedAt: NOW }, refunded: { ...ended, ...paid(), refundDue: 100, refunded: 100, refundedAt: NOW, refundPaper: 'CN 1' }, 'a part refunded': { ...done, holdsPiece: '69', ...paid(), refundSeen: 100, refundOk: 100, refunded: 100, refundPaper: 'CN 2' } }
     const ids = new Map<number, string>()
     for (const [name, x] of [...Object.entries(open), ...Object.entries(closed)]) ids.set((await make(x))!.id, name)
     const alarm = await make({ state: 'expired', closedAt: NOW }, [{ kind: 'alarm', what: 'two-payments' }]), stuck = await make({ state: 'expired', closedAt: NOW }, [mail('time-over')]), quiet = await make({ state: 'expired', closedAt: NOW }, [{ kind: 'alarm', what: 'wish', doneAt: NOW }, mail('time-over')])
