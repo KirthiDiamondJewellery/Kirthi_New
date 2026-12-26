@@ -25,6 +25,7 @@ import { apart, check, NEEDED, plan, results, run, runBeside, startServer, tail,
 import { MARKERS, ONLY_HERE } from './onlyHere'
 import { PARTS } from './parts'
 import { plantedFaults } from './planted'
+import { manyPieces } from './many'
 import { outageCheck } from './outage'
 import { writeReport } from './report'
 import { silenceCheck } from './silence'
@@ -206,6 +207,7 @@ async function main() {
     if (!remote) await storyChecks(base, admin)
     if (!remote) await filmChecks(base, admin)
     if (!remote) await slowLine(base, admin)
+    if (!remote) await manyPieces(base, admin)
     await addressChecks(base, remote ? undefined : admin, env)
     if (!remote) await requestForm(base, admin)
     if (!remote) await adminJourneys(base, admin, 'verify-report/screens', store?.files)
