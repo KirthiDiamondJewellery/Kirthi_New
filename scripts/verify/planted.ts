@@ -130,6 +130,8 @@ const faults = (site: string, secret: string): [string, Fault[]][] => [
     { what: 'a menu that does not open', at: '/', says: /the menu did not open/, change: script('addEventListener("click",(e)=>{if(e.target.closest("[data-open=menu]"))e.stopImmediatePropagation()},true)') },
     { what: 'a form that takes an empty request', at: '/', says: /accepted an empty form/, change: script('addEventListener("click",(e)=>{if(e.target.closest("#enquire [type=submit]"))document.querySelector("#enquire .sent").hidden=false},true)') },
     { what: 'a page that is blank without JavaScript', at: '/shop', says: /\/shop has almost nothing to read without JavaScript/, change: add('<noscript><style>main{display:none}</style></noscript>') },
+    { what: 'an enquiry sheet that stands there at once', at: '/shop', says: /the enquiry sheet does not come up, it stands there at once/, change: style('dialog.sheet .panel{transition:none!important}') },
+    { what: 'a page that stays where the keyboard of an iPhone has pushed it', at: '/shop', says: /after the enquiry sheet the page stands at 300 instead of 40/, change: script('{const to=window.scrollTo;window.scrollTo=(...a)=>{if(typeof a[0]==="number")to.apply(window,a)}}') },
     { what: 'words that wait for an effect which reduced motion switches off', at: '/journal', says: /\/journal keeps words hidden with reduced motion/, change: add('<style>@media (prefers-reduced-motion:reduce){main p{opacity:0}}</style>') },
   ]],
   ['e2e-chromium', [
@@ -141,6 +143,8 @@ const faults = (site: string, secret: string): [string, Fault[]][] => [
     { what: 'bars that stay at both edges of a phone on its side', at: '/', says: /\/: at 844×340 the bars at the edges keep \d+ px of it/, change: style('@media(max-height:420px){.bar.top,.dock{position:sticky!important}}') },
     { what: 'a bar that is printed on every sheet', at: '/', says: /\/: printed, header\.bar top stands on every sheet/, change: style('@media print{.bar.top{position:sticky!important}}') },
     { what: 'a panel that does not say how to close it', at: '/shop', says: /\/shop: at 1180 px no word says how to close/, change: style('.sheet-grip span{display:none!important}') },
+    { what: 'an enquiry sheet that the browser can push about', at: '/shop', says: /the browser scrolls the window of the enquiry sheet by \d+ px/, change: style('dialog.sheet{overflow:auto!important}') },
+    { what: 'an enquiry sheet that ends too high', at: '/shop', says: /at 390×640 the enquiry sheet ends 43 px above the lower edge/, change: style('dialog.sheet{bottom:43px!important}') },
     { what: 'a window that shuts by itself the second time', at: '/shop', says: /the enquiry sheet shuts by itself/, change: script('{const d=document.getElementById("enquire");let n=0;new MutationObserver(()=>{if(d.open&&++n>1)setTimeout(()=>d.close(),300)}).observe(d,{attributeFilter:["open"]})}') },
     { what: 'a button that opens a second copy of the form', at: '/contact', says: /\/contact: at 390 px a button opens a second copy/, change: style('.dock{display:flex!important}') },
     { what: 'a field whose edge cannot be seen', at: '/contact', says: /\/contact: .*the edge 1\./, change: style('main input{border-color:#c3ced2!important}') },

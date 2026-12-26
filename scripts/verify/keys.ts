@@ -215,6 +215,8 @@ export async function comesUp(page: Page, url: string, fail: Say) {
     await page.evaluate(() => { window.scrollTo(0, 300) })
     await page.keyboard.press('Escape')
     if (!(await until(page, ''))) say('Escape does not close the enquiry sheet')
+    // Chrome tells the page only with its next picture that a window has closed.
+    await page.waitForTimeout(100)
     const y = await page.evaluate(() => scrollY)
     if (Math.abs(y - seen.y) > 1) say(`after the enquiry sheet the page stands at ${y} instead of ${seen.y}`)
   }
