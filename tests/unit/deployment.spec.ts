@@ -123,6 +123,6 @@ describe('the runbook', () => {
     const chapters = [...runbook.matchAll(/^## (.+)$/gm)].map((m) => `#${m[1].toLowerCase().replace(/[^\w -]/g, '').replaceAll(' ', '-')}`)
     for (const [, to] of runbook.matchAll(/\]\((#[^)]+)\)/g)) expect(chapters).toContain(to)
     const { scripts } = JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> }
-    for (const [, command] of runbook.matchAll(/pnpm ([a-z]+(?::[a-z]+)?)/g)) expect(['install', ...Object.keys(scripts)]).toContain(command)
+    for (const [, command] of runbook.matchAll(/pnpm ([a-z]+(?::[a-z]+)?)/g)) expect(['install', 'audit', 'outdated', ...Object.keys(scripts)]).toContain(command)
   })
 })
