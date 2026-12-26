@@ -83,7 +83,7 @@ export default async function PiecePage({ params }: Props) {
           </div>
         ) : null}
         <section className="wrap piece-info" style={{ paddingTop: 26 }}>
-          <h1>{tie(piece.name)}</h1>
+          <h1>{tie(piece.name, 'title')}</h1>
           {about ? <p className="meta">{about.replace(/^./, (c) => c.toUpperCase())}</p> : null}
           {piece.shortDescription ? <p className="lede" style={{ marginTop: 12 }}>{tie(piece.shortDescription)}</p> : null}
           {showPrice ? (

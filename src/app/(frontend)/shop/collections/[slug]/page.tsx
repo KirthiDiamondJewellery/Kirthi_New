@@ -33,7 +33,7 @@ export default async function CollectionPage({ params }: Props) {
     <article data-kind="collection">
       <nav className="wrap crumbs" aria-label="Breadcrumb"><Link className="back mono" href="/shop"><span aria-hidden="true">&larr;</span> {shop}</Link></nav>
       <section className="wrap" style={{ paddingTop: 12 }}>
-        <h1>{tie(c.name)}</h1>
+        <h1>{tie(c.name, 'title')}</h1>
         {c.season ? <p className="meta">Collection, {c.season}</p> : null}
         <Rich data={c.concept} className="lede" style={{ marginTop: 14 }} />
       </section>

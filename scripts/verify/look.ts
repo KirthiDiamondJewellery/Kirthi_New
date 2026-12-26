@@ -227,7 +227,7 @@ export async function oneFace(page: Page, url: string, fail: Say) {
   if (fonts.length !== 1) fail(`the price is set in ${fonts.length} typefaces: ${fonts.map((f) => f.familyName).join(', ')}`)
 }
 
-/** A number and what belongs to it stand on one line: "2 weeks", "4.2 g", "10:00 to 19:00", a telephone number, a town and its code. The narrow cells of a table may break. */
+/** A number and what belongs to it stand on one line: "2 weeks", "4.2 g", "10:00 to 19:00", a telephone number, a town and its code. The narrow cells of a table may break, and so may a year told in words, "2006 to 2010", whose letters are large. */
 export async function keptTogether(page: Page, url: string, fail: Say) {
   for (const width of [320, 390, 820, 1366]) {
     await visit(page, url, width)
@@ -235,7 +235,7 @@ export async function keptTogether(page: Page, url: string, fail: Say) {
       const found: string[] = [], texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), r = document.createRange()
       while (texts.nextNode()) {
         const node = texts.currentNode, text = node.textContent ?? ''
-        if (node.parentElement?.closest('table')) continue
+        if (node.parentElement?.closest('table, .years .words')) continue
         for (const m of text.matchAll(/\d(?=(\s(?:to\s)?(?:\d|%|(?:g|ct|mm|cm|karat|weeks?|days?|months?|years?|pieces?)\b)))|[a-z](?=(\s\d{6}\b))/gi)) {
           const end = m.index + 1 + (m[1] ?? m[2]).length
           r.setStart(node, m.index); r.setEnd(node, end)

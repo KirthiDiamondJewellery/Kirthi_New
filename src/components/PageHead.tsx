@@ -8,7 +8,7 @@ export function PageHead({ kicker, title, text }: { kicker?: string | null; titl
   return (
     <section className="page-head"><div className="wrap">
       {kicker ? <p className="meta">{tie(kicker)}</p> : null}
-      <h1>{tie(title)}</h1>
+      <h1>{tie(title, 'title')}</h1>
       {text ? <p className="sub" style={{ margin: '12px 0 18px' }}>{tie(text)}</p> : null}
     </div></section>
   )

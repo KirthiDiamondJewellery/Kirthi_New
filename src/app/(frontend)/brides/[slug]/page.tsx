@@ -50,7 +50,7 @@ export default async function StoryPage({ params }: Props) {
     <article data-kind="story">
       <nav className="wrap crumbs" aria-label="Breadcrumb"><Link className="back mono" href={back.path}><span aria-hidden="true">&larr;</span> {back.name}</Link></nav>
       <section className="wrap" style={{ paddingTop: 12 }}>
-        <h1 lang={langOf(story.title)}>{tie(story.title)}</h1>
+        <h1 lang={langOf(story.title)}>{tie(story.title, 'title')}</h1>
         {facts.length ? <p className="meta byline">{facts.map((f, i) => <span key={i}>{f} </span>)}</p> : null}
       </section>
       {main ? <section className="wrap photos"><Photographs items={[main]} priority /></section> : null}
