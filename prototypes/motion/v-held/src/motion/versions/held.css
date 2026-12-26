@@ -9,9 +9,13 @@
 /* Without WebGL the loose sketch stays where it is: then nothing of it is covered */
 html[data-plain] .page-head .frame { margin-bottom: 0; }
 
+/* The keyboard's ring goes round the gold too, not through it: the open strip reaches out further the larger the necklace. Kirthi Brides and the Maison have theirs elsewhere */
+html:not([data-plain]) .pn-dot:not([data-s="brides"], [data-s="maison"]):focus-visible { --out: calc(0.082 * var(--h) - 19px); outline-offset: var(--out); }
+html:not([data-plain]) .pn-dot:not([data-s="brides"], [data-s="maison"]):focus-visible::before { inset: calc(-4px - var(--out)); }
+
 /* Our Methodology on a phone: the dark with the necklace stops under the header while the five stages pass beneath it. By the browser itself, so nothing is held or slowed.
    The pages and the ground share one cell of a grid; there the ground may be sticky. --high, --after: see follow() in held.js */
-@media (max-width: 899px) and (min-height: 501px) and (prefers-reduced-motion: no-preference) {
+@media (max-width: 899px) and (min-height: 501px) and (orientation: portrait) and (prefers-reduced-motion: no-preference) {
   html[data-view="methodology"]:not([data-plain]) { scroll-padding-top: calc(36svh + 12px); }      /* a link reached by keyboard comes to lie below it, not under it */
   [data-view="methodology"]:not([data-plain]) body { display: grid; grid-template-columns: minmax(0, 1fr); }
   [data-view="methodology"]:not([data-plain]) :is(main, .ground) { grid-area: 1 / 1; }

@@ -189,7 +189,7 @@ const say = ({ title, sub, layer }) => {
 };
 
 // ---- Our Methodology on a phone: the necklace stops under the header and is made as the five stages are read. Everything is a function of where the page is scrolled to: nothing is remembered, nothing takes time
-const THUMB = '(max-width: 899px) and (min-height: 501px) and (prefers-reduced-motion: no-preference)';      // as in held.css
+const THUMB = '(max-width: 899px) and (min-height: 501px) and (orientation: portrait) and (prefers-reduced-motion: no-preference)';      // as in held.css: every phone held upright, also as low as its browser leaves the page with the address bar (390 x 664, 375 x 553)
 let now = null, frame = 0, told = 0, finger = false;
 const follow = () => {
   frame = 0;

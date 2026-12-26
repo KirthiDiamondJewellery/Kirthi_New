@@ -287,13 +287,13 @@ export default {
     for (const [s, place] of Object.entries(PLACES)) ringOf(s).querySelector('circle').animate([{ strokeDashoffset: 1.02 }, { strokeDashoffset: 0 }], { delay: s === 'brides' ? last : min(last, after + t.passes(place)), duration: 170, easing: 'cubic-bezier(.23,1,.32,1)', fill: 'backwards' });
     return t.run(1, { after });
   },
-  // how 'cut': the keyboard, or less motion is asked for. Then nothing moves
+  // how 'cut': the keyboard, or less motion is asked for. Then nothing moves. For the keyboard (at: null) the browser's own ring goes round the part: a curl so near it would only blur it
   press(c) {
-    const { state, how } = c, still = how === 'cut';
+    const { state, how, at } = c, still = how === 'cut';
     if (state === 'whole') { ring?.run(0); ring = null; return; }      // the necklace of a page is picked up by the engine. The stroke lies still: for the smallest movement of it the gold needs two canvases as large as the screen, and the finger would wait for them
     choose(state, still ? 0 : 110);
     for (const t of out) if (t !== line) still ? t.clear() : leave(t);
-    ring = mine(Object.assign(coil(c), { of: state })); if (still) ring.show(1); else ring.show(0.35).run(1);
+    ring = still && !at ? null : mine(Object.assign(coil(c), { of: state })); if (still) ring?.show(1); else ring.show(0.35).run(1);
     for (const g of rings().children) if (g.dataset.s) {
       const to = g.dataset.s === state ? 0 : 1; if (g.style.opacity !== `${to}`) dimmed(g, to, still ? 0 : 110);
       if (!to && !still) g.lastChild.animate([{ transform: 'none' }, { transform: 'scale(2.6)' }], { duration: 110, easing: 'cubic-bezier(.3,.1,.4,1)' });      // the small ring opens under the finger

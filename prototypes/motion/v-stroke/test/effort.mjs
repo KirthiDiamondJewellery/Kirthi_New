@@ -24,7 +24,7 @@ for (const scene of named.length ? named : ['tap:boutique', 'back:boutique']) {
     const [change, then] = tasks.map(own).sort((x, y) => y - x); all.push({ change, then, frame: mid(f), copy: mid([...drawn].map(copy)) });
     if (t.errors.length) console.log(t.errors); await t.ctx.close();
   }
-  const m = (k) => { const v = (Math.min(...all.map((a) => a[k] ?? NaN)) / 1000) * slow; return Number.isFinite(v) ? v.toFixed(0) : 'none'; };
-  console.log(`${scene}, ${slow} times slower: the change ${m('change')} ms · then at most ${m('then')}, a frame ${m('frame')} · copying ${m('copy')} a frame`);
+  const m = (k) => { const v = (Math.min(...all.map((a) => a[k]).filter(Number.isFinite)) / 1000) * slow; return Number.isFinite(v) ? v.toFixed(0) : 'none'; };
+  console.log(`${scene}, ${slow} times slower: the change ${m('change')} ms · then at most ${m('then')}, a frame ${m('frame')} · copying ${m('copy')} a frame${all.some((a) => !Number.isFinite(a.frame)) ? `   (${all.filter((a) => Number.isFinite(a.frame)).length} of ${n} runs drew anything: the machine is too busy)` : ''}`);
 }
 await b.close(); process.exit();

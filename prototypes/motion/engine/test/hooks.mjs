@@ -5,7 +5,7 @@ const me = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 execFileSync('node', ['build.mjs', 'test/versions/probe.js'], { cwd: me });
 process.env.URL ??= 'http://localhost:4300/probe.html';
 const { chromium, phone: ph, report } = await import('./lib.mjs'), r = report(), b = await chromium.launch();
-setTimeout(() => process.exit(2), 55000).unref();
+setTimeout(() => { console.log('TIMED OUT'); process.exit(2); }, 55000 * (process.env.LONG ?? 1)).unref();
 const calls = (t) => t.page.evaluate(() => window.__calls.splice(0)), short = (c) => c.map((x) => `${x.what}:${x.state}`).join(' ');
 let t = await ph(b, { seen: false }); await t.wait(2200); let c = await calls(t); r.ok('first load calls first', short(c) === 'first:whole' && c[0].there && c[0].box === 'whole', c);
 const p = await t.at('journal'); await t.finger.down(...p); await t.wait(150); await t.finger.up(); await t.wait(1100); c = await calls(t);
@@ -23,9 +23,17 @@ t = await ph(b, { start: '#/heritage' }); for (const turned of [false, true]) {
 }
 await t.ctx.close();
 t = await ph(b, { reduced: true }); await calls(t); await t.finger.tap(...(await t.at('boutique'))); await t.wait(400); c = await calls(t); r.ok('less motion: press and cut only', short(c) === 'press:boutique cut:boutique' && c[1].calm && c[1].how === 'cut', c); await t.ctx.close();
-// first() of this version lasts 1,500 ms. The stones are there after 1,100: a touch in between still ends the opening, and calls cut for home
-t = await ph(b, { seen: false }); await t.page.waitForTimeout(850); await t.finger.down(...(await t.at('boutique'))); await t.wait(120); await t.finger.up(); await t.wait(1000); c = await calls(t);
-r.ok('a touch during the first load: cut for home, then the tap', short(c) === 'first:whole cut:whole press:boutique go:boutique', c); if (t.errors.length) r.ok('no errors', false, t.errors); await t.ctx.close();
+// first() of this version lasts 1,500 ms, and the opening is over when that and the stones are done. A touch before that ends it and calls cut for home: also when the stones lie already and only first() is still at work.
+// The time is counted from the call of first(), not from the loading of the page: on a crowded machine that can take seconds. A finger that landed too late says nothing, and is tried again
+for (const after of [550, 1150]) for (let n = 1; ; n++) {
+  t = await ph(b, { seen: false, init: () => addEventListener('pointerdown', (e) => (window.__lands ??= e.timeStamp), true) }); const p = await t.at('boutique');
+  await t.page.waitForFunction((ms) => performance.now() - window.__calls?.[0]?.when > ms, after); await t.finger.down(...p); await t.wait(120); await t.finger.up(); await t.wait(1000); c = await calls(t);
+  const landed = Math.round((await t.page.evaluate(() => window.__lands)) - c[0].when);
+  if (landed > 1450 && n < 6) { await t.ctx.close(); continue; }
+  if (landed > 1450) console.log(`skip a touch ${after} ms into the first load: six times the finger landed too late`);
+  else r.ok(`a touch ${landed} ms into the first load: cut for home, then the tap`, short(c) === 'first:whole cut:whole press:boutique go:boutique', c);
+  if (t.errors.length) r.ok('no errors', false, t.errors); await t.ctx.close(); break;
+}
 t = await ph(b, { seen: false }); await t.page.waitForTimeout(2300); await t.finger.down(...(await t.at('boutique'))); await t.wait(120); await t.finger.up(); await t.wait(900); c = await calls(t);
 r.ok('a touch after it: no cut', short(c) === 'first:whole press:boutique go:boutique', c); await t.ctx.close();
 t = await ph(b, { wide: true, w: 1440, h: 900 }); await calls(t); const m = await t.at('custom'); await t.page.mouse.move(m[0] - 200, m[1] - 300); await t.page.mouse.move(...m); await t.wait(250); await t.page.mouse.click(...m); await t.wait(900); c = await calls(t);

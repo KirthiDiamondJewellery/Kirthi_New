@@ -55,6 +55,8 @@ html[data-stands]:not([data-layer]) .hero-home .frame { background-image: var(--
 .frame a { position: absolute; border-radius: 50%; cursor: pointer; --focus: #d9b06a; }
 .frame .homeward { inset: 0; border-radius: 0; }
 .pn-dot { width: 48px; height: 48px; margin: -24px; }
+.pn-dot:focus-visible { outline-offset: 6px; isolation: isolate; }      /* the keyboard's ring goes round the whole part, on a narrow dark band of its own: beside a bright stone gold alone would be hard to see */
+.pn-dot:focus-visible::before { content: ""; position: absolute; z-index: -1; inset: -10px; border: 5px solid var(--plate); border-radius: 50%; pointer-events: none; }
 .pn-dot[data-near]::after { content: ""; position: absolute; inset: -100vmax; }  /* the part nearest to the mouse takes its clicks, the right button's too */
 
 /* What a part is called. It has room for two lines from the start, so that a longer sentence moves nothing. */
