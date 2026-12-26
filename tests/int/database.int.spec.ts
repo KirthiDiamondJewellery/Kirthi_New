@@ -94,6 +94,22 @@ describe('a database that falls silent', () => {
   }, 90_000)
 })
 
+describe('a copy of the site that starts while it is away', () => {
+  it('tells whoever asked, and leaves nothing behind for which the host would stop it', async () => {
+    const heard: unknown[] = [], hear = (e: unknown) => { heard.push(e) }
+    process.on('unhandledRejection', hear)
+    try {
+      open = false
+      vi.spyOn(process.stdout, 'write').mockReturnValue(true)
+      const from = Date.now()
+      await expect((await import('payload')).getPayload({ config: await config, key: 'a new copy' })).rejects.toThrow(/cannot connect to Postgres/)
+      expect(Date.now() - from).toBeLessThan(10_500)
+      await new Promise((later) => setTimeout(later, 50))
+      expect(heard).toEqual([])
+    } finally { process.off('unhandledRejection', hear) }
+  }, 30_000)
+})
+
 describe('saves that had only just begun when it fell silent', () => {
   it('give their connections back, or a few of them would leave the site without any', async () => {
     // All that the site may have are there, and none has rested long enough to be asked for a sign of life.

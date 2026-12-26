@@ -3,6 +3,7 @@ import { DrizzleQueryError } from '@payloadcms/db-postgres/drizzle'
 import type { Payload } from 'payload'
 import { onlyIfOurs } from './liveDatabase'
 
+type Adapter = ReturnType<typeof postgresAdapter>
 type Options = Parameters<typeof postgresAdapter>[0]['pool']
 type Client = Parameters<NonNullable<Options['onConnect']>>[0] & { release?: (close?: boolean) => void; connectionParameters?: { query_timeout?: number }; usedAt?: number }
 
@@ -59,6 +60,12 @@ export const pool = (): Options => ({
     await onlyIfOurs(client)
   },
 })
+
+/**
+ * When the database is away as a copy of the site starts, Payload leaves a broken promise behind that nobody takes. The
+ * host stops a program for that, and every visitor of that time would wait for a new start as well.
+ */
+export const staysUp = (adapter: Adapter): Adapter => ({ ...adapter, init: (given) => { const db = adapter.init(given); db.initializing.catch(() => {}); return db } })
 
 const RESTED = 5_000, SIGN_OF_LIFE = 1_000
 let goneBefore = 0

@@ -17,7 +17,7 @@ import { auditChange, auditDelete, auditGlobal } from './hooks/audit'
 import { revalidateGlobal, revalidateOnChange, revalidateOnDelete } from './hooks/revalidate'
 import { mailEnquiry } from './jobs/mailEnquiry'
 import { pathOf, PREFIX } from './lib/addresses'
-import { AT_WORK, lookAfter, pool } from './lib/database'
+import { AT_WORK, lookAfter, pool, staysUp } from './lib/database'
 import { forTheLog, guarded, sayWhatFailed } from './lib/failed'
 import { isLocalDatabase } from './lib/liveDatabase'
 import { onlyOurStore } from './lib/liveStore'
@@ -97,13 +97,13 @@ export default buildConfig({
   editor,
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
-  db: postgresAdapter({
+  db: staysUp(postgresAdapter({
     // The address of the database is the pooled one of its host.
     pool: pool(),
     push: isLocalDatabase(process.env.DATABASE_URL),
     // A mistyped name is an error, not a new and empty database.
     disableCreateDatabase: true,
-  }),
+  })),
   sharp,
   // The host keeps what is logged, so it holds no person's words. What a colleague is told on the screen is no fault of the
   // site, and may name a client: it is not logged at all.
