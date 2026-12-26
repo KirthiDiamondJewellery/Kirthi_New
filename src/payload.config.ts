@@ -54,7 +54,7 @@ export default buildConfig({
     importMap: { baseDir: path.resolve(dirname) },
     components: {
       beforeDashboard: ['@/components/admin/Dashboard#Dashboard'],
-      providers: ['@/components/admin/Uploads#Uploads'],
+      providers: ['@/components/admin/Uploads#Uploads', '@/components/admin/InTurn#InTurn'],
       graphics: { Logo: '@/components/admin/Logo#Logo', Icon: '@/components/admin/Logo#Icon' },
     },
     // See a draft on the real page, at phone, tablet and desktop widths, beside the editor.
