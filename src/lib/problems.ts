@@ -1,5 +1,5 @@
 import { after } from 'next/server'
-import { getPayload } from 'payload'
+import { getPayload, type PayloadRequest } from 'payload'
 
 type Fault = { page: string; example: string; kind: string; message: string }
 /** Counted here, and written down at most once a minute for each kind, so that a fault on a busy page is not a flood of its own. */
@@ -12,6 +12,16 @@ export const plain = (message: string, length = 200) => message.split(/\bparams\
 
 /** The address of a story or a commission can be the name of a client. */
 const nameless = (path: string) => path.split('?')[0].replace(/^\/(brides|bespoke)\/.+/, '/$1/…')
+
+/** Whether somebody who is signed in sent this. A database that does not say leaves it open, and then what failed is noted. */
+export async function fromTheHouse(sent: Record<string, string | string[] | undefined>) {
+  const headers = new Headers(['cookie', 'authorization', 'host', 'origin', 'sec-fetch-site'].flatMap((name) => (sent[name] ? [[name, String(sent[name])] as [string, string]] : [])))
+  const req = { headers } as PayloadRequest
+  try {
+    const { user } = await (await getPayload({ config: (await import('@payload-config')).default })).auth({ headers, req })
+    return Boolean(user || req.context.unanswered)
+  } catch { return true }
+}
 
 /** Notes a fault for the owner's first screen. It must never cause a second one, so whatever goes wrong here ends here. */
 export async function noteProblem(error: unknown, at: { page: string; path: string }) {
