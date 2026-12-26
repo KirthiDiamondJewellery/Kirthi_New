@@ -61,6 +61,9 @@ describe('one page is one piece', () => {
     expect((await publish(report)).says).toContain(says)
     expect((await publish({ certificateNumber: '2141438171' })).says).toContain(says)
     expect((await publish({ ...report, certificateLab: 'IGI' })).status).toBe(201)
+    // A blank that came along with the number hides nothing.
+    const copied = await publish({ certificateLab: 'GIA', certificateNumber: ' 2141438171\n' }), other = await publish({ certificateLab: 'GIA', certificateNumber: ' GIA  77 ' })
+    expect([copied.status, copied.says, other.doc?.certificateNumber]).toEqual([400, expect.stringContaining(says), 'GIA 77'])
   })
   it('a copy has none of these numbers, and so can be published', async () => {
     const ring = await publish({ name: 'Ring to copy', huid: 'ZZ11YY', certificateNumber: '55' })

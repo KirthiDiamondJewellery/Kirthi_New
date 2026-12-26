@@ -9,6 +9,8 @@ import type { Order, Piece } from '@/payload-types'
 
 /** As it is engraved: in capitals. Between two of them stand a comma and a space. */
 export const tidyHuid = ({ value }: { value?: unknown }) => String(value ?? '').toUpperCase().split(/[\s,;]+/).filter(Boolean).join(', ') || null
+/** The number of a certificate without the blanks that come along when it is copied from somewhere: with one of them it would seem to be another number. */
+export const tidyNumber = ({ value }: { value?: unknown }) => String(value ?? '').trim().replace(/\s+/g, ' ') || null
 export const isHuid: TextFieldSingleValidation = (v) => !v || /^[A-Z0-9]{6}(, ?[A-Z0-9]{6})*$/.test(v) || 'A HUID has six letters or digits, for example AB12CD. Between two of them stands a comma.'
 
 /** One page, one thing: the number of a hallmark or of a certificate that stands on another piece of the site means that one piece has two pages, and could be sold twice. */
@@ -19,7 +21,7 @@ async function elsewhere(req: PayloadRequest, piece: Partial<Piece>) {
   return [
     ...(huid ? says('HUID', await other({ or: huid.split(', ').map((one) => ({ huid: { contains: one } })) })) : []),
     // Two laboratories may give the same number to two stones.
-    ...(number?.trim() ? says('certificate number', await other({ and: [{ certificateNumber: { equals: number } }, ...(lab ? [{ or: [{ certificateLab: { equals: lab } }, { certificateLab: { exists: false } }] }] : [])] })) : []),
+    ...(number ? says('certificate number', await other({ and: [{ certificateNumber: { equals: number } }, ...(lab ? [{ or: [{ certificateLab: { equals: lab } }, { certificateLab: { exists: false } }] }] : [])] })) : []),
   ]
 }
 

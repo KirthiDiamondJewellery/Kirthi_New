@@ -6,7 +6,7 @@ import { layout } from '@/blocks'
 import { consent, featured, gallery, lastReviewed, media, NOT_YET, place, seoTab, slug, sortOrder, UNSEEN, whole } from '@/fields'
 import { webLink } from '@/fields/links'
 import { notWhileUsed } from '@/hooks/inUse'
-import { isHuid, pieceProblems, priceSaidTwice, staysWhileTaken, staysWithOrders, tidyHuid } from '@/hooks/pieces'
+import { isHuid, pieceProblems, priceSaidTwice, staysWhileTaken, staysWithOrders, tidyHuid, tidyNumber } from '@/hooks/pieces'
 import { noteSeveral, publishRules } from '@/hooks/publishRules'
 import { indexNow } from '@/hooks/indexNow'
 import { clearRedirectAt, forgetAddresses, redirectOnSlugChange, rememberPublishedSlug } from '@/hooks/slugRedirect'
@@ -78,7 +78,7 @@ export const Pieces: CollectionConfig = {
           row({ name: 'origin', type: 'select', options: [{ label: 'Natural', value: 'natural' }, { label: 'Laboratory-grown', value: 'laboratory-grown' }], admin: { description: 'Has to be said of a diamond.' } }, { name: 'treatment', label: 'Treatment, if any', type: 'text' }),
           { name: 'setting', label: 'Setting style', type: 'text' },
         ] },
-        row({ name: 'certificateLab', label: 'Certificate laboratory', type: 'select', options: ['GIA', 'IGI', 'Other'], hooks: ofOnePiece }, { name: 'certificateNumber', type: 'text', hooks: ofOnePiece }),
+        row({ name: 'certificateLab', label: 'Certificate laboratory', type: 'select', options: ['GIA', 'IGI', 'Other'], hooks: ofOnePiece }, { name: 'certificateNumber', type: 'text', hooks: { ...ofOnePiece, beforeValidate: [tidyNumber] } }),
         { name: 'certificateFile', type: 'upload', relationTo: 'documents', hooks: ofOnePiece, admin: { description: NOT_YET } },
       ] },
       { label: 'Price', description: 'The price is worked out for you: the gold at today\'s rate, plus what you enter here for diamonds, coloured stones, labour and hallmarking, plus GST. It follows the gold rate by itself.', fields: [
