@@ -169,7 +169,7 @@ A signed consent form carries a name, an address and a signature. In the store f
 
 From then on every new paper goes there, whatever its kind, and the admin says so above the list **Documents**.
 
-**Papers from before** stay in the open store until somebody in the house moves them. Nothing is moved by itself. The list **Documents** names them. An editor or the owner opens each one, the signed ones first, and presses **Move it into the locked store**. The site writes the paper into the locked store, reads it there once more, and only then deletes the old file. The audit log notes it. When the list names none any more, all have been moved.
+**Papers from before** stay in the open store until somebody in the house moves them. Nothing is moved by itself. The list **Documents** names them. An editor or the owner opens each one, the signed ones first, and presses **Move it into the locked store**. The site writes the paper into the locked store, reads it there once more, and only then deletes the old file. The record of changes notes it. When the list names none any more, all have been moved.
 
 Whoever loses this key or takes it away cannot open the papers any more, and neither can the site: it says so instead of showing one. They are still there. A new key of the same store goes into the same setting.
 
