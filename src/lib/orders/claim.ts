@@ -37,8 +37,8 @@ const DO: Record<string, (x: X) => Change | string[]> = {
   'end-hold': letGo,
   longer: ({ holder, at }) => ({ data: { holdUntil: new Date(Math.max(at.getTime(), Date.parse(holder?.holdUntil ?? '') || 0) + DAY).toISOString() } }),
 }
-/** What has to be the same if a second press is to count as the first one. */
-const SAME = ['paymentId', 'buyerName', 'phoneClean', 'buyerEmail'] as const
+/** What has to be the same if a second press is to count as the first one. The state as well: sold and put back again, the piece may have gone to somebody else since. */
+const SAME = ['state', 'paymentId', 'buyerName', 'phoneClean', 'buyerEmail'] as const
 
 async function press(deps: Deps, id: number, name: string, typed: X['typed'], by: Actor): Promise<Said> {
   const { payload } = deps, act = Object.hasOwn(DO, name) ? DO[name] : null
