@@ -40,12 +40,13 @@ const ALARMS: Record<AlarmCode, (a: Alarm) => string> = {
   // The payment is a quarter of an hour older than its alarm.
   'not-collected': (a) => `The buyer has paid, but Razorpay has not collected the money. Open Razorpay, Payments, ${paidWith(a)}, and press Capture before ${shortDay(new Date(Date.parse(a.e.at) - LIMITS.notCollected + 3 * DAY))}. Then look at the capture setting: it must be automatic.`,
   'two-payments': ({ o, ids }) => `Paid twice. Refund payment ${ids.payment ?? 'that came second'}, ${money(ids.amount ?? o?.amount ?? 0)}, in Razorpay today.${o?.paymentId ? ` Leave ${o.paymentId} alone, it belongs to the order.` : ''}`,
-  'money-back': ({ o, ids }) => {
+  'money-back': ({ o, e, ids }) => {
     const away = o && isAway(o), under = o?.state === 'sent', stop = `C${STOP} Then call the buyer.`, back = 'If the piece is back as well, press “Take the piece back”. Otherwise call the buyer.'
     if (o?.dispute === 'lost') return `${lost(o.refundSeen)} ${!away ? `${keep(o)}.` : under ? stop : 'Call the buyer: he has the piece as well.'}`
-    // A line of the trail about an earlier part stays one about that part.
-    if (o && allGone(o) && (ids.amount ?? Infinity) + (o.refundOk ?? 0) >= (o.paidAmount ?? 0)) return `The full amount, ${money(o.refundSeen ?? 0)}, has gone back to this buyer. ${!away ? `${keep(o)}. Press “${ending(o).button}”.` : under ? stop : back}`
-    return `${money(ids.amount ?? (o?.refundSeen ?? 0) - (o?.refundOk ?? 0))} has gone back to this buyer. ${!away ? `${keep(o)}. Press “${ending(o).button}”, or confirm that “It was only a part”.` : `If that was agreed, press “It was only a part”. ${under ? `Otherwise c${STOP}` : back}`}`
+    // An open line goes by the order itself, as its buttons do. One that is over stays about the sum it was about.
+    const then = o && !e.doneAt ? undefined : ids.amount
+    if (o && allGone(o) && (then ?? Infinity) + (o.refundOk ?? 0) >= (o.paidAmount ?? 0)) return `The full amount, ${money(o.refundSeen ?? 0)}, has gone back to this buyer. ${!away ? `${keep(o)}. Press “${ending(o).button}”.` : under ? stop : back}`
+    return `${money(then ?? (o?.refundSeen ?? 0) - (o?.refundOk ?? 0))} has gone back to this buyer. ${!away ? `${keep(o)}. Press “${ending(o).button}”, or confirm that “It was only a part”.` : `If that was agreed, press “It was only a part”. ${under ? `Otherwise c${STOP}` : back}`}`
   },
   'refund-failed': () => 'A refund did not go through. Do not start it again. Write to Razorpay’s support.',
   'refund-late': ({ o }) => `The refund of ${money((o?.refundDue ?? 0) - (o?.refundSeen ?? 0))} has not been started. The buyer was told${o?.refundBy ? `: by ${shortDay(new Date(o.refundBy))}` : ' that it would be'}. ${o?.byTransfer ? 'Pay it back by bank transfer' : 'Open Razorpay'} today.`,
