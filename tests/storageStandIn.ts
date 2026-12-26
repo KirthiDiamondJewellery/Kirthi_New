@@ -23,8 +23,8 @@ const KEYS = { BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_teststore_secret', PAPERS_
  */
 export async function storageStandIn(port = 0, keys = KEYS) {
   const files = new Map<string, Kept>(), locked = new Map<string, Kept>()
-  /** Which files it will not take, delete or hand out at the moment, by a part of their address. A store that is called locked, and is not. How it spells the names on its own list. And what somebody else does while it takes a file. */
-  const busy: { put?: RegExp; delete?: RegExp; get?: RegExp; lock?: 'broken'; spells?: (path: string) => string; meanwhile?: () => Promise<unknown> } = {}
+  /** Which files it will not take, delete or hand out at the moment, by a part of their address, and which it hands out only by half before the line breaks. A store that is called locked, and is not. How it spells the names on its own list. And what somebody else does while it takes a file. */
+  const busy: { put?: RegExp; delete?: RegExp; get?: RegExp; half?: RegExp; lock?: 'broken'; spells?: (path: string) => string; meanwhile?: () => Promise<unknown> } = {}
   let base = '', taken = 0
   const about = (path: string, f: Kept, room: string) => ({ url: `${base}/${room}/${path}`, downloadUrl: `${base}/${room}/${path}?download=1`, pathname: path, size: f.data.length, contentType: f.type, contentDisposition: `inline; filename="${path.split('/').pop()}"`, cacheControl: 'public, max-age=31536000', uploadedAt: f.at, etag: `"${f.at}"` })
   const pathOf = (address: string) => decodeURIComponent(address.replace(`${base}/files/`, '').replace(`${base}/private/`, '').split('?')[0])
@@ -44,6 +44,7 @@ export async function storageStandIn(port = 0, keys = KEYS) {
       if (from && Number(from) > last) { res.writeHead(416, { 'content-range': `bytes */${f.data.length}` }); return res.end() }
       const part = from ? f.data.subarray(Number(from), end + 1) : f.data
       res.writeHead(from ? 206 : 200, { 'content-type': f.type, 'content-length': part.length, 'accept-ranges': 'bytes', ...(from ? { 'content-range': `bytes ${from}-${end}/${f.data.length}` } : {}) })
+      if (busy.half?.test(url.pathname)) return res.write(part.subarray(0, part.length >> 1), () => res.destroy())
       return res.end(part)
     }
     if (!browser && !token.startsWith('vercel_blob_rw_')) return refuse(403, 'forbidden')

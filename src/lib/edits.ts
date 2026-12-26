@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import type { CollectionBeforeOperationHook } from 'payload'
 import { APIError } from 'payload'
 import { placeInOwn } from './leftovers'
-import { freeName, plainName, storedFile } from './storage'
+import { freeName, plainName, storedFile, storedFilm } from './storage'
 
 /** The longest side of a photograph, in pixels. No screen shows more of it. */
 export const LONGEST = { width: 2880, height: 2880, fit: 'inside', withoutEnlargement: true } as const
@@ -53,6 +53,7 @@ export const copyHere: CollectionBeforeOperationHook = async ({ args, operation,
   if (operation !== 'create' || !duplicateFromID || !req.user) return args
   const doc = await req.payload.findByID({ collection: 'media', id: duplicateFromID, depth: 0, req, overrideAccess: true })
   if (doc.withheld) throw new APIError('This was taken off the site, so no copy of it is made.', 400, undefined, true)
-  req.file = { name: doc.filename!, data: await storedFile(req, 'media', doc.filename!), mimetype: doc.mimeType!, size: doc.filesize ?? 0 }
+  const film = doc.mimeType?.startsWith('video/')
+  req.file = { name: doc.filename!, ...(film ? await storedFilm(req, doc.filename!) : { data: await storedFile(req, 'media', doc.filename!) }), mimetype: doc.mimeType!, size: doc.filesize ?? 0 }
   return { ...rest, data: { ...Object.fromEntries(Object.entries(doc).filter(([k]) => !ITS_OWN.includes(k))), ...rest.data } } as typeof args
 }

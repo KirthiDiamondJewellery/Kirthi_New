@@ -1,7 +1,10 @@
-import { open } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { open, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { generateClientTokenFromReadWriteToken, getPayloadFromClientToken } from '@vercel/blob/client'
 import type { CollectionAfterErrorHook, CollectionAfterOperationHook, CollectionBeforeOperationHook, Config, Endpoint, PayloadRequest, Where } from 'payload'
-import { APIError, Forbidden, isolateObjectProperty } from 'payload'
+import { APIError, CLIENT_UPLOAD_TEMP_FILE_PATH_CONTEXT_KEY, Forbidden, isolateObjectProperty } from 'payload'
 import { kindOf, type Library, LIMITS, MB, MEDIA_TYPES, PAPER_TYPES } from './fileKinds'
 import { lookInto, type Read } from './filmPlace'
 import { cameTwice, type Filed, ownFolder, placeInOwn, remember, sentIn, type Shelf, takeOut } from './leftovers'
@@ -52,13 +55,23 @@ export const fileDoor = (library: Library): Endpoint => ({ path: DOOR, method: '
 } })
 
 /** The file of an entry, for whoever is signed in. The site does not ask its own address for what it has itself. */
-export async function storedFile(req: PayloadRequest, collection: Shelf, filename: string) {
+async function handedOut<T>(req: PayloadRequest, collection: Shelf, filename: string, take: (file: Response) => Promise<T>) {
   const own = isolateObjectProperty(req, ['headers', 'routeParams'])
   Object.assign(own, { headers: new Headers(), routeParams: { collection, filename } })
   const answer = await give(own)
-  if (answer.status !== 200) throw new APIError('Nothing was saved, because the file store did not give out the file. Please try again in a few minutes. If it happens again, upload the file anew.', 503, undefined, true)
-  return Buffer.from(await answer.arrayBuffer())
+  // The store can also break off in the middle of a file.
+  const taken = answer.status === 200 ? await take(answer).catch((e: Error) => req.payload.logger.error({ err: e.message }, 'A file could not be read to its end.')) : undefined
+  if (!taken) throw new APIError('Nothing was saved, because the file store did not give out the file. Please try again in a few minutes. If it happens again, upload the file anew.', 503, undefined, true)
+  return taken
 }
+export const storedFile = (req: PayloadRequest, collection: Shelf, filename: string) => handedOut(req, collection, filename, async (file) => Buffer.from(await file.arrayBuffer()))
+/** A film can be larger than the memory of this machine. So it goes over its disk, where Payload reads it in small pieces and takes it away in the end, as it does with one that a browser has sent ahead. */
+export const storedFilm = (req: PayloadRequest, filename: string) => handedOut(req, 'media', filename, async (file) => {
+  const tempFilePath = (req.context[CLIENT_UPLOAD_TEMP_FILE_PATH_CONTEXT_KEY] = join(tmpdir(), `copy-${randomUUID()}`))
+  // Not as a stream of Node's own: when the store breaks off before the file is open, that one throws where nobody catches it, and the whole site stops.
+  await writeFile(tempFilePath, file.body as never)
+  return { data: Buffer.alloc(0), tempFilePath }
+})
 
 /**
  * Storage writes the name of a file into its answer, where only Latin letters can stand: with others it answers nothing at
@@ -86,8 +99,8 @@ export async function freeName(req: PayloadRequest, shelf: Shelf, name: string, 
 
 /**
  * A film that came inside its form leaves the place and the hour behind here. One that a browser has sent ahead lies in
- * storage already, so it did that in the browser, or it is refused. Payload has laid it on the disk of this machine, where
- * its table is read in small pieces. What a file calls itself does not count, only what is in it.
+ * storage already, so it did that in the browser, or it is refused, and so is a copy of one that says it. Both lie on the
+ * disk of this machine, where their table is read in small pieces. What a file calls itself does not count, only what is in it.
  */
 async function noPlace({ data, tempFilePath, mimetype }: NonNullable<PayloadRequest['file']>) {
   const disk = tempFilePath ? await open(tempFilePath) : null

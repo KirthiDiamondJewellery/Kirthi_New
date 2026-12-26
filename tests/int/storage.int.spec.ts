@@ -1,5 +1,6 @@
 import { put } from '@vercel/blob/client'
-import { readFileSync } from 'fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'fs'
+import { tmpdir } from 'os'
 import { getPayload, handleEndpoints, type Payload, type SanitizedConfig } from 'payload'
 import sharp from 'sharp'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -51,7 +52,7 @@ async function ahead(collection: keyof typeof route, name: string, type: string,
 const upload = async (collection: keyof typeof route, name: string, type: string, data: Buffer, fields: object, who: Record<string, string>, onto?: number) => send(collection, await ahead(collection, name, type, data, who), fields, who, onto)
 const kept = () => [...store.files.keys(), ...store.locked.keys()].map((k) => k.replace(/^(locked\/)?([0-9a-f]{8}-[0-9a-f-]{27}\/)+/, '$1<key>/')).sort()
 const remove = async (c: string, ...docs: ({ id: number } | undefined)[]) => { for (const d of docs) if (d) await call(`/api/${c}/${d.id}`, { method: 'DELETE', headers: editor }) }
-afterEach(() => { store.files.clear(); store.locked.clear(); for (const k of ['put', 'delete', 'get'] as const) delete store.busy[k] })
+afterEach(() => { store.files.clear(); store.locked.clear(); for (const k of ['put', 'delete', 'get', 'half'] as const) delete store.busy[k] })
 
 beforeAll(async () => {
   store = await storageStandIn()
@@ -299,6 +300,32 @@ describe('a film sent straight to storage', () => {
   it('is refused when nobody can read its table', async () => {
     const r = await upload('media', 'half.mp4', 'video/mp4', told('table-last.mp4').subarray(0, 2700), looks, editor)
     expect([r.status, r.body.errors?.map((e) => e.message), kept()]).toEqual([400, ['This film cannot be read, so nothing was saved. Save it anew in a film programme, as MP4, then upload that one.'], []])
+  })
+  it('is copied over the disk of this machine, never lies whole in its memory, and nothing of it stays there', async () => {
+    const film = readFileSync(new URL('../film.mp4', import.meta.url)), disk = mkdtempSync(`${tmpdir()}/films-`), before = process.env.TMPDIR
+    const doc = (await upload('media', 'bench.mp4', 'video/mp4', film, looks, editor)).body.doc!, [place] = store.files.keys()
+    const copy = async () => { const r = await post(`/api/media/${doc.id}/duplicate`, {}, editor), { doc: made, errors } = (await r.json()) as Answer; return { made, says: [r.status, errors?.[0].message, readdirSync(disk)] } }
+    process.env.TMPDIR = disk
+    const whole = vi.spyOn(Response.prototype, 'arrayBuffer')
+    try {
+      const { made, says } = await copy()
+      expect([says, whole.mock.calls.length, kept()]).toEqual([[200, undefined, []], 0, ['<key>/bench-1.mp4', '<key>/bench.mp4']])
+      expect([...store.files].find(([p]) => p !== place)![1].data.equals(film)).toBe(true)
+      await remove('media', made)
+      // The store breaks off in the middle of the film.
+      store.busy.half = /bench/
+      expect([(await copy()).says, kept()]).toEqual([[503, 'Nothing was saved, because the file store did not give out the file. Please try again in a few minutes. If it happens again, upload the file anew.', []], ['<key>/bench.mp4']])
+      delete store.busy.half
+      // One that has lain there since before its place was looked for.
+      store.files.get(place)!.data = told('table-last.mp4')
+      expect([(await copy()).says, kept()]).toEqual([[400, expect.stringMatching(/^This film still says where it was taken/), []], ['<key>/bench.mp4']])
+    } finally {
+      whole.mockRestore()
+      if (before === undefined) delete process.env.TMPDIR; else process.env.TMPDIR = before
+      rmSync(disk, { recursive: true })
+    }
+    await remove('media', doc)
+    expect(kept()).toEqual([])
   })
   it('gives what is said in it to whoever may see it, and takes no captions that a browser could not show', async () => {
     const still = (await upload('media', 'talk still.jpg', 'image/jpeg', await photograph(), ready, editor)).body.doc!
