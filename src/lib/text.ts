@@ -30,7 +30,7 @@ const ROOM = { text: 16, title: 14 }
 const TITLES = ['title', 'heading', 'headline', 'name']
 /** Lets go of what is too long, at the best place there is: the "to" of a range, then before a number, then after one. */
 const loosen = (text: string, room: number) => ([[/\u00a0(to|or|and|x|×|–)\u00a0/g, ' $1 '], [/\u00a0(?=\d)/g, ' '], [/\u00a0/g, ' ']] as const)
-  .reduce<string>((s, [at, by]) => s.replace(/(?<!\S)\S+(?:\u00a0\S+)*\u00a0\S*[\p{L}\d%]/gu, (held) => (held.length > room ? held.replace(at, by) : held)), text)
+  .reduce<string>((s, [at, by]) => s.replace(/(?<![\S\u00a0])\S+(?:\u00a0\S+)*\u00a0\S*[\p{L}\d%]/gu, (held) => (held.length > room ? held.replace(at, by) : held)), text)
 /**
  * What belongs to a number stays on its line: "2 to 4 weeks", "4.2 g", "10:00 to 19:00", a phone number, a town and its code.
  * Where that would be too long, a range breaks at its "to", and a row of sizes, or a town with a long name, before a number.

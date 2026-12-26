@@ -60,6 +60,10 @@ describe('a number in a text', () => {
   })
   it('leaves every other line to break where it will', () => {
     for (const s of ['In 1975 the family entered the trade.', 'The report GIA 2141234567 names it.', 'Four weeks from the drawing.', 'At 10:00 the door opens.', 'https://example.com/a 2 b', '/files/ring 12 mm.jpg', 'tel:+91 98470 00001', 'mailto:name@test.invalid?subject=2 weeks', '']) expect(held(s)).toBe(s)
+    // A long row of signs held together, as a paste from another program can bring, is looked at once and not again from every sign.
+    const row = '×\u00a0'.repeat(50000), from = performance.now()
+    expect(tie(row)).toBe(row)
+    expect(performance.now() - from).toBeLessThan(3000)
   })
   it('is tied in every text of an entry, and the entry itself is left as it was', () => {
     const day = new Date(0), entry = { id: 7, title: '2 weeks', at: day, link: '/a 2 b', none: null, rows: [{ value: '4 g' }], body: { root: { children: [{ type: 'text', text: '10:00 to 19:00', format: 1 }] } } }
