@@ -319,6 +319,16 @@ describe('settings, photographs and the short lists, which are on the site as so
       expect((await ask('GET', `${path}?depth=0`, 'editor')).json, path).toMatchObject(hers)
     }
   })
+  it('a program that holds an entry while it writes, and a person who saves it just then, do not stop one another', async () => {
+    const { id } = await payload.create({ collection: 'authors', data: { name: 'Held for a moment', credentials: 'Writes' } as never })
+    const db = payload.db as unknown as { beginTransaction: () => Promise<string>; commitTransaction: (step: string) => Promise<void>; sessions: Record<string, { db: { execute: (question: string) => Promise<unknown> } }> }, step = await db.beginTransaction()
+    await db.sessions[step].db.execute(`SELECT 1 FROM authors WHERE id = ${id} FOR UPDATE`)
+    const saved = ask('PATCH', `/authors/${id}`, 'editor', { credentials: 'By a person' })
+    await new Promise((r) => setTimeout(r, 1000))
+    await payload.update({ collection: 'authors', id, data: { credentials: 'By a program' }, req: { transactionID: step } as never })
+    await db.commitTransaction(step)
+    expect([(await saved).status, (await payload.findByID({ collection: 'authors', id })).credentials]).toEqual([200, 'By a person'])
+  })
   it('one’s own saves overtake one another, but not from a second screen; and what the site notes down puts nobody off', async () => {
     await ask('POST', '/globals/facts', 'editor', {})
     const form = await opened('/globals/facts'), save = (more: object) => ask('POST', '/globals/facts', 'editor', { ...form, ...more })
