@@ -114,7 +114,7 @@ async function shared(page: Page, path: string, width: number, fail: (m: string)
 
 /** A text of these paragraphs with a photograph and a quotation beneath them. */
 const pictured = (media: number, ...paras: string[]) => { const text = rich(...paras); text.root.children.push({ type: 'upload', version: 3, format: '', id: '66f0a1b2c3d4e5f6a7b8c9d0', relationTo: 'media', value: media, fields: null } as never, { ...rich('A quotation.').root.children[0], type: 'quote' }); return text }
-const rich = (...paras: string[]) => ({ root: { type: 'root', format: '', indent: 0, version: 1, direction: 'ltr', children: paras.map((text) => ({ type: 'paragraph', format: '', indent: 0, version: 1, direction: 'ltr', children: [{ type: 'text', text, format: 0, detail: 0, mode: 'normal', style: '', version: 1 }] })) } })
+export const rich = (...paras: string[]) => ({ root: { type: 'root', format: '', indent: 0, version: 1, direction: 'ltr', children: paras.map((text) => ({ type: 'paragraph', format: '', indent: 0, version: 1, direction: 'ltr', children: [{ type: 'text', text, format: 0, detail: 0, mode: 'normal', style: '', version: 1 }] })) } })
 /** The words of a page as a reader sees them, in order: without those that wait, hidden, for their moment. */
 const words = (html: string) => html.slice(html.indexOf('<main'), html.indexOf('</main>')).replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<div[^>]*\shidden=""[\s\S]*?<\/div>/g, ' ').replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/&#x27;|&rsquo;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').toLowerCase()
 

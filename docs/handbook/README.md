@@ -234,8 +234,9 @@ Under **Layout** each section has settings of its own:
 - **Background** lays the section on a dark or a pale ground. "Deep" is the dark one, "Stone" the pale one.
 - **Hide this section** takes it off the page and keeps it here.
 
-Three sections with boxes that need a word:
+Four sections with boxes that need a word:
 
+- **Scroll sequence** tells something in steps, each with a title, a few sentences and a photograph. When all its photographs have the same shape, the picture stays where it is while a visitor scrolls, and each step uncovers the next picture. Use it for photographs that belong together: the same ring at five moments of its making, the same table with one more thing on it each time. Take them one after the other from one tripod, in one light, and crop them all alike. Square ones have the most room on a phone. A step without a photograph keeps the one before it. If the shapes differ, or one of them is a film, every step simply has its picture beside its words.
 - **Questions and answers** shows the questions with their answers. On a page with more than eight questions the answers are closed, except the first of each group, and a press on a question opens its answer. Give every group a **Heading** there: from three groups on, the page puts links to the headings above the first of them. The questions themselves are written once, under Writing, **Questions and answers**.
 - **Before and after** lays two pictures over each other, with a handle to push. Write under **Before Label** and **After Label** what they are, for example "Drawing" and "Finished piece". The words stand beneath the pictures. Without them it says "Before" and "After".
 - **Call to action** is a button. With "Request a consultation" and "A link" you choose the words on it. With WhatsApp, Call and Directions the website makes a button for each boutique and writes the words itself.

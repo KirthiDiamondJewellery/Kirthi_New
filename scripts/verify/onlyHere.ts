@@ -32,6 +32,7 @@ export const ONLY_HERE: [id: string, title: string][] = [
   ['outage', 'The database is gone for a moment: what was built stays, the rest says so, and the site recovers by itself'],
   ['silence', 'The database falls silent, or takes nothing new: nobody waits long, everybody is told, and all of it works again at once'],
   ['films', 'Films: whole, named and with their words, and a silent one can be stopped. A list loads its own pictures only'],
+  ['scroll-story', 'A story told while scrolling: the picture keeps its place, and each step uncovers its own'],
   ['visual', 'Visual regression: a baseline for the home page'],
   ['audit', 'Dependency audit'],
 ]

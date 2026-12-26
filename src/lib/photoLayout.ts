@@ -6,6 +6,15 @@ export type PhotoRow<T> = { wide: boolean; items: T[] }
 export const ratioOf = (s: Shape) => (s?.width && s.height ? s.width / s.height : 1)
 /** From six by five a picture is a wide one. Square ones, and nearly square ones, stand with the upright ones. */
 export const isWide = (s: Shape) => ratioOf(s) >= 1.2
+/**
+ * Whether the pictures of a story told while scrolling can lie exactly over each other: the first step has one, there are at least
+ * two, none is a film, and none is cut by more than a thirtieth. A step may go without a picture: the one before it stays.
+ */
+export function oneShape(pictures: (Shape | 'film')[]) {
+  const all = pictures.filter((p) => p != null), first = all[0]
+  if (pictures[0] == null || all.length < 2 || !first || first === 'film') return false
+  return all.every((p) => p !== 'film' && Boolean(p?.width && p.height) && Math.abs(ratioOf(p) / ratioOf(first) - 1) <= 1 / 30)
+}
 /** Less wide than this, a picture going across the page would be much taller than most screens. */
 const ACROSS = 1.4
 

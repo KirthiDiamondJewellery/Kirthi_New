@@ -43,11 +43,11 @@ export type Room = keyof typeof ROOM
 /**
  * How wide a photograph is drawn, so that a copy of that width is fetched (the attribute "sizes"). On a wide screen: its share of
  * the room it stands in, and no taller than "high" hundredths of the window. On a phone and on a tablet: so many hundredths of the
- * window. "asLargeAsShown" in scripts/verify/look.ts measures whether it is true.
+ * window, or whatever measure is given. "asLargeAsShown" in scripts/verify/look.ts measures whether it is true.
  */
-export function drawn(room: Room, { share = 1, high, tablet, phone = 100 }: { share?: number; high?: number; tablet?: number; phone?: number } = {}) {
+export function drawn(room: Room, { share = 1, high, tablet, phone = 100 }: { share?: number; high?: number; tablet?: number; phone?: number | string } = {}) {
   const [vw, px] = ROOM[room], most = [`${Math.round(vw * share)}vw`, px && `${Math.round(px * share)}px`, high && `${Math.round(high)}vh`].filter(Boolean)
-  return [`(min-width: 900px) ${most.length > 1 ? `min(${most.join(', ')})` : most[0]}`, tablet && `(min-width: 600px) ${tablet}vw`, `${phone}vw`].filter(Boolean).join(', ')
+  return [`(min-width: 900px) ${most.length > 1 ? `min(${most.join(', ')})` : most[0]}`, tablet && `(min-width: 600px) ${tablet}vw`, typeof phone === 'string' ? phone : `${phone}vw`].filter(Boolean).join(', ')
 }
 /** A photograph by itself is seen whole: as wide as its column, and no taller than the window. */
 export const alone = (m: unknown) => drawn('column', { high: 86 * ratioOf(shapeOf(m)) })

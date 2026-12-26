@@ -5,6 +5,7 @@ import { alone, asMedia, drawn, Figure, Film, firstStill, isFilm, Media, piecePi
 import { Photographs } from '@/components/Photographs'
 import { Places } from '@/components/Places'
 import { hasText, Rich } from '@/components/Rich'
+import { Telling } from '@/components/Telling'
 import { boutiques as allBoutiques, facts, navigation, people, publishedArticles, publishedCommissions, publishedPieces, publishedStories, settings, siteInfo, techniques, timeline } from '@/lib/cms'
 import { chats, tel } from '@/lib/contact'
 import { filmsIn } from '@/lib/films'
@@ -125,6 +126,8 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
     case 'processSteps': {
       const steps = (b.steps ?? []) as any[], columns = Math.min(steps.length, roomOf(b) === 'column' ? 3 : 4)
       if (!steps.length) return null
+      // Without a single picture there is nothing to hold, and the steps are a list like any other.
+      if (b.blockType === 'scrollSequence' && steps.some((s) => asMedia(s.media)?.url)) return <Section b={b} label={b.heading}><Telling steps={steps} room={listRoom(b)} priority={priority} /></Section>
       return (
         <Section b={b} label={b.heading}>
           {b.text ? <p className="sub">{b.text}</p> : null}

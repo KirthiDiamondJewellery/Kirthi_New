@@ -149,6 +149,7 @@ export function Behaviours() {
     }
     const onKey = (e: KeyboardEvent) => {
       byHand(false)
+      tab = e.key === 'Tab'
       const t = e.target as HTMLElement
       const z = t.closest?.<HTMLElement>('[data-zoom]')
       if (z && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openViewer(z) }
@@ -237,6 +238,14 @@ export function Behaviours() {
 
     // Viewer: pinch, double-tap or scroll to come nearer, always to the point that was touched; drag to move. The keyboard can do the same.
     // It goes through the pictures of a gallery, or else of the whole page, and leaves the page at the one seen last.
+    /** Whether the last key pressed was the one that moves on. */
+    let tab = false
+    /** In a story told while scrolling a picture is uncovered once its step has come up. Whoever reaches it by key, or through the large view, is taken to its step. */
+    const toStep = (el: Element) => {
+      const li = el.closest('[data-held] > li')
+      if (li && (li.previousElementSibling || li.getBoundingClientRect().top < 0)) li.scrollIntoView()
+      return li
+    }
     const viewer = document.getElementById('viewer') as HTMLDialogElement | null
     let inView: HTMLElement | undefined
     function openViewer(from: HTMLElement) {
@@ -272,7 +281,7 @@ export function Behaviours() {
         place = (place + by + all.length) % all.length
         const el = all[place], small = $<HTMLImageElement>('img', el), full = new Image()
         inView = el
-        if (by) el.scrollIntoView({ block: 'nearest', inline: 'center' })
+        if (by && !toStep(el)) el.scrollIntoView({ block: 'nearest', inline: 'center' })
         ratio = small?.naturalWidth ? small.naturalWidth / small.naturalHeight : 0.8
         img.style.backgroundImage = `url("${small?.currentSrc || el.dataset.zoom}")`
         // The large version takes its place when it has come, unless another picture is shown by then.
@@ -364,7 +373,7 @@ export function Behaviours() {
       if (count) count.textContent = String(Math.round(track.scrollLeft / track.clientWidth) + 1)
     }
     // The browser lets an entry that is half in sight stay so when the Tab key reaches it.
-    const onFocus = (e: FocusEvent) => { const t = e.target as HTMLElement; if (t.matches('.strip > :focus-visible')) t.scrollIntoView({ block: 'nearest', inline: 'start' }) }
+    const onFocus = (e: FocusEvent) => { const t = e.target as HTMLElement; if (t.matches('.strip > :focus-visible')) t.scrollIntoView({ block: 'nearest', inline: 'start' }); else if (tab && t.matches(':focus-visible')) toStep(t) }
 
     document.addEventListener('click', onClick); document.addEventListener('keydown', onKey); document.addEventListener('cancel', onCancel, true); document.addEventListener('close', onClose, true)
     document.addEventListener('submit', onSubmit); document.addEventListener('input', onInput); document.addEventListener('scroll', onTrack, { capture: true, passive: true }); document.addEventListener('focusin', onFocus)
@@ -413,7 +422,10 @@ export function Behaviours() {
     const own = (is: boolean) => document.documentElement.toggleAttribute('data-own-button', is)
     const watch = new IntersectionObserver((all) => { for (const e of all) if (e.isIntersecting) seen.add(e.target); else seen.delete(e.target); own(seen.size > 0) }, { rootMargin: '-60px 0px -72px' })
     document.querySelectorAll('main .btn.primary[data-open="enquire"]').forEach((b) => watch.observe(b))
-    return () => { watch.disconnect(); own(false) }
+    // In a story told while scrolling the next pictures are cut off until their turn comes, and a browser fetches nothing that is cut off. So they are fetched when the section comes near, all of them.
+    const near = new IntersectionObserver((all) => { for (const e of all) if (e.isIntersecting) { near.unobserve(e.target); e.target.querySelectorAll('img').forEach((i) => { i.loading = 'eager' }) } }, { rootMargin: '100% 0px' })
+    document.querySelectorAll('.steps[data-held]').forEach((s) => near.observe(s))
+    return () => { watch.disconnect(); near.disconnect(); own(false) }
   }, [path])
 
   return null

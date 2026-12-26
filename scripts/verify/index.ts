@@ -33,6 +33,7 @@ import { siteChecks } from './site'
 import { STORE_MARK } from '../../src/lib/liveStore'
 import { storageStandIn } from '../../tests/storageStandIn'
 import { storyChecks, templateChecks } from './templates'
+import { toldChecks } from './told'
 import { ownAddress, trialAddress } from './trial'
 
 const args = process.argv.slice(2)
@@ -206,6 +207,7 @@ async function main() {
     if (!remote) await templateChecks(base, admin)
     if (!remote) await storyChecks(base, admin)
     if (!remote) await filmChecks(base, admin)
+    if (!remote) await toldChecks(base, admin)
     await addressChecks(base, remote ? undefined : admin, env)
     if (!remote) await requestForm(base, admin)
     if (!remote) await adminJourneys(base, admin, 'verify-report/screens', store?.files)
