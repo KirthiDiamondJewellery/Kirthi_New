@@ -5,6 +5,7 @@ import { APIError, Forbidden, isolateObjectProperty } from 'payload'
 import { kindOf, type Library, LIMITS, MB, MEDIA_TYPES, PAPER_TYPES } from './fileKinds'
 import { lookInto, type Read } from './filmPlace'
 import { remember, sentIn, type Shelf, takeOut } from './leftovers'
+import type { MediaLike } from './mediaRules'
 import { oneAtATime } from './oneAtATime'
 import { heldBack, isLocked, keyOf, newFolder, papersKey } from './stores'
 
@@ -107,8 +108,11 @@ type Fresh = { path: string; name: string }
  */
 async function afterOthers({ id, overrideAccess, where }: { id?: number | string; overrideAccess?: boolean; where?: Where }, collection: Shelf, req: PayloadRequest) {
   if (!req.user && !overrideAccess) return
-  const ids = id ? [id] : (await req.payload.find({ collection, where, select: { filename: true }, limit: 0, pagination: false, depth: 0, req, overrideAccess: true })).docs.map((d) => d.id)
-  await oneAtATime(req, ...ids.map((one) => `file of ${collection} ${one}`))
+  const found: MediaLike[] = id ? [{ id }] : (await req.payload.find({ collection, where, select: { filename: true, provenance: true, sourceOriginal: true }, limit: 0, pagination: false, depth: 0, req, overrideAccess: true })).docs
+  const from = (d: MediaLike) => d.provenance === 'ai-extended' && d.sourceOriginal
+  // First what was made from a photograph, then the photograph. Whoever saves only the one holds them in this order too (see Media.ts), so no two wait for each other.
+  await oneAtATime(req, ...found.filter(from).map((d) => `${collection} ${d.id}`))
+  await oneAtATime(req, ...found.map((d) => `${collection} ${from(d) || d.id}`))
 }
 
 /** Says plainly when a file is too large, and notes where a file lies that the browser has sent to storage ahead of the form. */
