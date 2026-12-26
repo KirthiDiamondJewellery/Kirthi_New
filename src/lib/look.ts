@@ -90,7 +90,9 @@ async function told(list: string, config: Config, id: Id, states: State[], hit: 
   const goes = Boolean(doc.doNotUse && doc.goesOn)
   // The last version is the entry itself, and beneath a change that waits there is one for what is on the site.
   const same = Number(hit.last) + Number(Boolean(state.old || (state.live && f.enough(hit.now) && !hit.last))), older = states[0].doc.deletedAt ? 0 : Math.max(0, hit.times - same)
-  const title = String((doc.filename ? doc.title || doc.filename : list === 'enquiries' ? doc.rightName || doc.name : null) || ('label' in config && typeof config.label === 'string' ? config.label : headingOf(doc)))
+  // Where an entry has nothing that headingOf knows, such as an old address, it is called what its list calls it.
+  const { useAsTitle = 'id' } = config.admin as { useAsTitle?: string }
+  const title = String((doc.filename ? doc.title || doc.filename : list === 'enquiries' ? doc.rightName || doc.name : null) || ('label' in config && typeof config.label === 'string' ? config.label : headingOf(doc, String(doc[useAsTitle] || doc.id))))
   return {
     id, title, href: state.href, sure: f.sure(hit.now | hit.then), places: places.slice(0, most), more: Math.max(0, places.length - most), open: seen ? open : [], goes,
     notes: [

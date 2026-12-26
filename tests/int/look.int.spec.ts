@@ -325,12 +325,14 @@ describe('where visitors can see it', () => {
     await change('media', m.id, { withheld: true })
     expect(await only('media', 'Omana Photoname')).toMatchObject({ open: [], notes: ['It was taken off the site. Only staff can see it.'] })
   })
-  it('the title of a film, which search engines are told, but not that of a photograph, and what an empty frame says of itself', async () => {
+  it('the title of a film, which search engines are told, and what is said in it, but not the title of a photograph, and what an empty frame says of itself', async () => {
     const still = await picture({ title: 'With Yamuna Titlename' }), film = readFileSync(new URL('../film.mp4', import.meta.url))
     const moving = await make('media', { ...details, title: 'With Zarina Filmname', poster: still.id }, { file: { data: film, mimetype: 'video/mp4', name: 'a-film.mp4', size: film.length } })
     const { slug } = await page({ layout: [{ blockType: 'gallery', items: [{ item: still.id }, { item: moving.id }] }, { blockType: 'embed', url: 'https://films.test/1', title: 'Varsha Framename at the bench' }] })
     expect(await only('media', 'Zarina Filmname')).toMatchObject({ open: [`/${slug}`], places: [{ name: 'Title', seen: true }] })
     expect(await only('media', 'Yamuna Titlename')).toMatchObject({ open: [], places: [{ name: 'Title', seen: false }] })
+    await change('media', moving.id, { captions: 'WEBVTT\n\n00:00.100 --> 00:00.900\nQuincy Captionname closes the clasp.\n' })
+    expect(await only('media', 'Quincy Captionname')).toMatchObject({ open: [`/${slug}`], places: [{ name: 'Captions (film only)', seen: true }] })
     // Nothing of another website is shown yet, but the title is in the page, for whoever has it read out.
     expect(await only('pages', 'Varsha Framename')).toMatchObject({ open: [`/${slug}`], places: [{ seen: true }] })
   })
@@ -350,6 +352,16 @@ describe('where visitors can see it', () => {
     const { id } = await story({ title: 'Tulasi Addressname' })
     await change('bridal-stories', id, { title: 'In spring', slug: 'in-spring' })
     expect(await only('redirects', 'Tulasi Addressname')).toMatchObject({ open: ['/brides/tulasi-addressname'] })
+  })
+  it('an entry is called what its list calls it, never by its number alone', async () => {
+    const put = (collection: 'redirects' | 'problems' | 'leftovers' | 'users', data: object) => payload.db.create({ collection, data: data as never })
+    await put('redirects', { from: '/brides/unniarcha-headingname', to: '/brides' })
+    await put('problems', { page: '/brides/[slug]', message: 'Unniarcha Headingname could not be read', times: 1 })
+    await put('leftovers', { path: 'media/unniarcha-headingname.webp', library: 'media', tries: 1 })
+    await put('users', { email: 'unniarcha.headingname@test.invalid', role: 'contributor' })
+    expect((await look('Unniarcha Headingname', 'owner')).lists.map((l) => [l.list, l.entries.map((e) => e.title)])).toEqual([
+      ['users', ['unniarcha.headingname@test.invalid']], ['redirects', ['/brides/unniarcha-headingname']], ['problems', ['/brides/[slug]']], ['leftovers', ['media/unniarcha-headingname.webp']],
+    ])
   })
   it('who answers complaints stands in the mails of the site, on no page', async () => {
     await payload.updateGlobal({ slug: 'site-settings', data: { name: 'The house', complaints: { name: 'Usha Complaintname', contact: '0484 0000000' } } as never })
