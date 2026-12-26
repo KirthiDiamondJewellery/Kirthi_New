@@ -158,6 +158,7 @@ async function onAPhone(base: string, admin: Admin, { fail, note }: Told, shots:
   await page.waitForURL(/\/admin\/second-step/, { timeout: 20_000 })
   await page.locator('.kd-letters').waitFor()
   await looked('Setting it up')
+  if (!(await page.getByText('If no owner can get in').count())) fail('Whoever stands at the set-up without a phone finds no word about what to do')
   // The picture says the same as the text beneath it: the app takes either.
   const letters = (await page.locator('.kd-letters').innerText()).replace(/\s/g, ''), phone = app(letters)
   if (!(await page.getByRole('link', { name: 'Open the app' }).getAttribute('href'))?.includes(`secret=${letters}&`)) fail('The link that opens the app holds another key than the text')

@@ -115,6 +115,7 @@ export function SetUpForm({ letters, link, picture, to }: { letters: string; lin
         </li>
       </ol>
       <div className="kd-answer"><Main busy={code.busy}>Finish</Main><Leave /></div>
+      <p>Is there no phone at hand, or does it not work? An owner can switch the second step off again, under Settings, Site settings. If no owner can get in, whoever looks after the site does it. Your password stays.</p>
     </form>
   )
 }
