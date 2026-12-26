@@ -307,6 +307,20 @@ describe('a message that has been answered and not worked on', () => {
     expect(await w.trail(o.id, 'step', 'mail')).toEqual(['step pay', 'mail paid', 'mail house-order'])
     for (const e of await stored()) expect(e).toMatchObject({ tries: 1, doneAt: w.at(0) })
   }, LONG)
+  it('two who have the same message in their hands: only one of them asks Razorpay', async () => {
+    const asked = async (hands: number) => {
+      const o = await waiting(), { later } = w.deps
+      w.rzp.pay(o.linkId!, 'captured'); w.deps.later = () => {}
+      await w.rzp.deliver(post, 'normal'); w.deps.later = later
+      const [e] = await dueMessages(w.deps), before = w.rzp.seen.length
+      await Promise.all(Array.from({ length: hands }, () => work(w.deps, e)))
+      const n = w.rzp.seen.length - before
+      await w.forget()
+      return n
+    }
+    const one = await asked(1)
+    expect([one > 0, await asked(2)]).toEqual([true, one])
+  })
 })
 
 describe('the way back', () => {

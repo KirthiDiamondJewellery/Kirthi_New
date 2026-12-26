@@ -60,6 +60,14 @@ describe('a mail that is due', () => {
     expect(sink.mails.map((m) => m.subject)).toEqual([`waiting ${b.reference}`])
     expect([await sendDue(w.deps), sink.mails.length]).toEqual([{ sent: 1, waiting: 1 }, 2])
   })
+  it('that is just being handed over has not failed. A buyer who opens his page at this moment would read that it has not gone out', async () => {
+    const o = await waiting('waiting'), hand = payload.sendEmail.bind(payload)
+    let meanwhile: OrderEvent | undefined
+    const spy = vi.spyOn(payload, 'sendEmail').mockImplementationOnce((async (m: never) => { meanwhile = await theMail(o.id); return hand(m) }) as never)
+    try { expect(await sendDue(w.deps)).toEqual({ sent: 1, waiting: 0 }) } finally { spy.mockRestore() }
+    expect(meanwhile).toMatchObject({ doneAt: null, tries: 0, problem: null, dueAt: w.at(10 * MINUTE) })
+    expect(await theMail(o.id)).toMatchObject({ doneAt: w.at(0), tries: 1, problem: null, dueAt: null })
+  })
   it('that is no longer true is not sent, and says so', async () => {
     const o = await waiting('waiting')
     untrue.add('waiting')
@@ -125,6 +133,12 @@ describe('while the mail server does not answer', () => {
     expect([sink.mails.length, (await theMail(o.id)).doneAt]).toEqual([1, null])
     w.clock.pass(10 * MINUTE)
     expect([await sendDue(w.deps), sink.mails.length]).toEqual([{ sent: 1, waiting: 0 }, 2])
+  })
+  it('one that is cut off each time before anything is written down does not go out for ever', async () => {
+    const o = await waiting('paid'), db = payload.db, real = db.updateOne.bind(db)
+    const dies = vi.spyOn(db, 'updateOne').mockImplementation((async (x: { data: Partial<OrderEvent> }) => { if ('problem' in x.data) throw new Error('The server was stopped.'); return real(x as never) }) as never)
+    try { for (let i = 0; i < 20; i++) { await sendDue(w.deps).catch(() => {}); w.clock.pass(DAY) } } finally { dies.mockRestore() }
+    expect([sink.mails.length, (await theMail(o.id)).dueAt]).toEqual([11, null])
   })
 })
 

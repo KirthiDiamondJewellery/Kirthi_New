@@ -18,8 +18,7 @@ import { letWaiting, markPaid, moneyIsHere, NO_PAN, nobodyPays, pieceOf, readRef
  * Every step of an order (7.2): what it asks for, what it writes, and who hears of it. `can` has said before that it is
  * possible, and the frame at the end writes the row, its line in the trail, the mails and the alarms in one piece.
  */
-export const SECOND = 1000
-const MINUTE = 60 * SECOND, DAY = 24 * 60 * MINUTE
+const SECOND = 1000, MINUTE = 60 * SECOND, DAY = 24 * 60 * MINUTE
 type Typed = Record<string, string>
 type X = { deps: Deps; now: OrderNow; o: Order; name: string; rule: StepRule; typed: Typed; by: Actor; site: Site; at: Date; iso: string; today: string }
 /** What a step writes. Mails are made from their own line, so `text` and `ids` stand on them too. `note` stays in the trail. */
@@ -142,11 +141,9 @@ const DO: Record<string, (x: X) => Made | Promise<Made>> = {
   'paid-by-transfer': async (x) => {
     const { deps, now, o, typed, iso } = x, bankRef = reference(typed.bankRef), bad = wrong({ bankRef, seen: ticked(x, 'seen') }), paymentId = `bank:${bankRef}`
     if (bad.length) return bad
-    // One transfer pays one order.
-    const taken = async () => (await deps.payload.count({ collection: 'orders', where: { paymentId: { equals: paymentId } }, overrideAccess: true })).totalDocs > 0
-    if (await taken()) return ['bankRef']
     const row = await markPaid(deps, now, { paymentId, paidAmount: o.amount, paidAt: iso }, 'staff', lineOf(x, { ids: { bankRef: bankRef!, amount: o.amount! } }))
-    if (!row) return (await taken()) ? ['bankRef'] : no('changed-meanwhile')
+    // One transfer pays one order: the database takes its reference once.
+    if (!row) return (await deps.payload.count({ collection: 'orders', where: { and: [{ paymentId: { equals: paymentId } }, { id: { not_equals: o.id } }] }, overrideAccess: true })).totalDocs ? ['bankRef'] : no('changed-meanwhile')
     if (!o.madeToOrder) deps.later(() => letWaiting(deps, { id: o.id, piece: pieceOf(o), mode: o.mode }))
     return yes(x, row)
   },
@@ -319,12 +316,14 @@ async function write({ deps, now: { order: o, events }, name, rule, by, at }: X,
 
 async function press(deps: Deps, id: number, name: string, typed: Typed, by: Actor): Promise<Said> {
   const { payload } = deps, site = await siteNow(payload, deps.now()), at = site.now, act = Object.hasOwn(DO, name) ? DO[name] : null
+  /** Somebody was faster. If it was the same person with the same button, it is done. */
+  const late = async () => { const since = await orderNow(payload, { id }); return since && doneAlready(since, name, by, at) ? yes({ name }, since.order) : no('changed-meanwhile') }
   /** The order as it is now, whether this can be done, and what it would write. */
   const read = async (): Promise<Said | { x: X; change: Change }> => {
     const now = await orderNow(payload, { id }), may = now && act ? can(now, name, by, site) : 'not-now'
     if (!now || !act || may !== true) return now && doneAlready(now, name, by, at) ? yes({ name }, now.order) : no(may === true ? 'not-now' : may)
     const o = now.order, x: X = { deps, now, o, name, rule: STEPS.find((r) => r.step === name && r.from.includes(o.state))!, typed, by, site, at, iso: at.toISOString(), today: indiaDate(at) }, made = await act(x)
-    return Array.isArray(made) ? no('missing', made) : 'ok' in made ? made : { x, change: made }
+    return Array.isArray(made) ? no('missing', made) : !('ok' in made) ? { x, change: made } : !made.ok && made.code === 'changed-meanwhile' ? late() : made
   }
   for (let round = 1; ; round++) {
     let made = await read()
@@ -339,7 +338,7 @@ async function press(deps: Deps, id: number, name: string, typed: Typed, by: Act
     }
     const { x, change } = made, row = await write(x, change)
     if (row === 'again' && round < 3) continue
-    if (!row || row === 'again') { const since = await orderNow(payload, { id }); return since && doneAlready(since, name, by, at) ? yes(x, since.order) : no('changed-meanwhile') }
+    if (!row || row === 'again') return late()
     const answer: { order: Order; code: SaidCode } = { order: row, code: name as SaidCode }
     await follow(x, async () => {
       answer.code = (await change.answers?.()) ?? answer.code

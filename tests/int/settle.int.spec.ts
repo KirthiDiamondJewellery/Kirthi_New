@@ -175,10 +175,13 @@ describe('money that is not the money of this order', () => {
     // Somebody has written its number on a sale in the boutique.
     await w.order(await w.piece(), { state: 'sold', paymentId: p.id })
     expect(await settled(o, 'message', { payment: p.id })).toMatchObject({ state: 'awaiting', paymentId: null, number: null, holdsPiece: o.holdsPiece })
-    // It does not stand in the way of the one that is his either.
-    const both = await linked(), second = w.rzp.pay(both.linkId!, 'twice'), [first] = await paymentsOf(both)
-    await w.order(await w.piece(), { state: 'sold', paymentId: first })
-    expect(await settled(both, 'message')).toMatchObject({ state: 'paid', paymentId: second.id })
+    // It does not stand in the way of the one that is his either, whichever of the two Razorpay names first.
+    for (const other of [0, 1]) {
+      const both = await linked(); w.rzp.pay(both.linkId!, 'twice')
+      const two = await paymentsOf(both); expect(two).toHaveLength(2)
+      await w.order(await w.piece(), { state: 'sold', paymentId: two[other] })
+      expect(await settled(both, 'message')).toMatchObject({ state: 'paid', paymentId: two[1 - other] })
+    }
   })
   it('a second payment for one order: an alarm for the house, once, and the order stays as it is', async () => {
     const o = await linked(), either = w.rzp.pay(o.linkId!, 'twice'), row = await settled(o, 'message')

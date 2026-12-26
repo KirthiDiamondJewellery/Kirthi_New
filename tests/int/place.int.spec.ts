@@ -1,4 +1,4 @@
-import { getPayload, type Payload } from 'payload'
+import { getPayload, type Payload, type Where } from 'payload'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { indiaDate } from '@/lib/india'
 import type { FormState, Order, Piece } from '@/lib/orders/contract'
@@ -26,6 +26,8 @@ const OTHER = { name: 'Biju Thomas', email: 'biju@test.invalid', phone: '94470 1
 const HELD = 'Someone else is buying this piece at the moment. It may become free again at 12:45. If you are that buyer, the link to your order is in your e-mail.'
 /** Below the amount from which a PAN is needed. */
 const piece = (x: Partial<Piece> = {}) => w.piece({ price: 150000, ...x })
+/** Today's gold rate, as it is read during the day. */
+const rate = (rate22: number) => payload.updateGlobal({ slug: 'gold-rate', data: { rate22, rate18: rate22 * 0.8, rate24: rate22 * 1.1, rateDate: `${indiaDate(new Date())}T00:00:00.000Z`, readAt: new Date().toISOString(), automatic: true } as never, context: { internal: true } })
 const connection = () => String(++senders).padStart(32, '0')
 /** What the page of a piece writes into its form. It was opened four seconds ago. */
 const sealed = (p: Piece, x: Partial<Parameters<typeof seal>[0]> = {}) => seal({ mode: 'test', piece: p.id, token: null, from: null, paise: (p.price ?? 0) * 100, at: w.clock.now.getTime() - 4000, ...x }, payload.secret)
@@ -121,7 +123,6 @@ describe('the form comes back', () => {
     expect((await refused(p, {}, sealed(await piece({ price: 1000 })))).form).toContain('We could not accept the form')
   })
   it('when the price has moved: with both figures, and at the new price after one more press', async () => {
-    const rate = (rate22: number) => payload.updateGlobal({ slug: 'gold-rate', data: { rate22, rate18: rate22 * 0.8, rate24: rate22 * 1.1, rateDate: `${indiaDate(new Date())}T00:00:00.000Z`, readAt: new Date().toISOString(), automatic: true } as never, context: { internal: true } })
     await rate(10000)
     const p = await piece({ price: null, diamondValue: 100000, labour: 10000 }), was = (await refused(p, { name: '' })).quote!.price!.total
     const own = sealed(p, { paise: was, at: Date.now() + 1000 })
@@ -140,6 +141,15 @@ describe('the form comes back', () => {
     const s = await refused(p, {}, own)
     expect(s.form).toBe('The price has changed since you opened this page. It was ₹1,50,000 and is now ₹1,40,000. You have not paid anything yet. To order at the new price, press Continue again.')
     expect((await placed(...again(p, s))).amount).toBe(14000000)
+  })
+  it('and gold is not blamed for what the house has changed: the labour of the piece, or the GST', async () => {
+    await rate(10000)
+    const p = await piece({ price: null, diamondValue: 100000, labour: 10000 })
+    w.clock.now = new Date(Date.now() + 10_000)
+    const after = async (change: () => Promise<unknown>) => { const paise = (await refused(p, { name: '' })).quote!.price!.total, own = sealed(p, { paise, at: Date.now() }); await change(); return (await refused(p, {}, own)).form }
+    const says = /^The price has changed since you opened this page\. It was ₹[\d,]+ and is now ₹[\d,]+\./, gst = (gstPercent: number) => payload.updateGlobal({ slug: 'facts', data: { gstPercent } })
+    expect(await after(() => payload.update({ collection: 'pieces', id: p.id, data: { labour: 12000 } }))).toMatch(says)
+    try { expect(await after(() => gst(5))).toMatch(says) } finally { await gst(3) }
   })
   it('when the page was open for more than a day, also at the same price', async () => {
     const p = await piece(), day = (ms: number) => sealed(p, { at: w.clock.now.getTime() - DAY + ms }), s = await refused(p, {}, day(-1))
@@ -167,7 +177,8 @@ describe('the piece cannot be bought', () => {
     const p = await piece(), own = sealed(p), o = await placed(p, {}, own)
     try {
       await payload.updateGlobal({ slug: 'selling', data: { on: false }, context: { internal: true } })
-      expect((await refused(await piece(), OTHER)).form).toBe('Online buying is closed at the moment. Please ask us about this piece.')
+      // Also for a piece that somebody has, or that is off the site: that is not the reason just now.
+      for (const one of [await piece(), p, await piece({ _status: 'draft' })]) expect((await refused(one, OTHER)).form).toBe('Online buying is closed at the moment. Please ask us about this piece.')
       expect(await placed(p, { town: 'Aluva' }, own)).toMatchObject({ id: o.id, town: 'Aluva', said: 'change' })
     } finally { await payload.updateGlobal({ slug: 'selling', data: { on: true }, context: { internal: true } }) }
   })
@@ -268,12 +279,20 @@ describe('the same form', () => {
       w.rzp.pay(o.linkId!, how)
       const row = await settle(w.deps, o.id, 'message')
       expect(await placed(p, { town: 'Aluva' }, own)).toMatchObject({ id: o.id, town: 'Kochi', state: row.state, said: undefined })
+      // Nor does anybody hear what is wrong with a form that no longer counts.
+      expect(await placed(p, { name: '' }, own)).toMatchObject({ id: o.id, said: undefined })
       await w.forget()
     }
     const p = await piece(), own = sealed(p), o = await placed(p, {}, own)
     w.clock.pass(31 * MINUTE)
     expect(await placed(p, { town: 'Aluva' }, own)).toMatchObject({ id: o.id, town: 'Kochi', said: undefined })
     expect((await all()).length).toBe(1)
+  })
+  it.each<[string, Partial<Order>]>([['his bank begins to pay', { attempt: 'pending' }], ['another amount than his comes in', { attempt: 'wrong' }]])('is not changed either when %s just before it is written', async (_, meanwhile) => {
+    const p = await piece(), own = sealed(p), o = await placed(p, {}, own), write = payload.db.updateOne.bind(payload.db)
+    const spy = vi.spyOn(payload.db, 'updateOne').mockImplementationOnce((async (x: never) => { await write({ collection: 'orders', id: o.id, data: meanwhile } as never); return write(x) }) as never)
+    try { expect(await placed(p, { town: 'Aluva' }, own)).toMatchObject({ id: o.id, town: 'Kochi', said: undefined, ...meanwhile }) } finally { spy.mockRestore() }
+    expect(await w.trail(o.id, 'step')).toEqual(['step place'])
   })
 })
 
@@ -350,13 +369,16 @@ describe('a client for whom the house holds the piece', () => {
 })
 
 describe('something goes wrong', () => {
-  it('on our side: he hears that nothing has been ordered, what he typed is kept, and no word of him is in the log', async () => {
-    const p = await piece(), own = sealed(p), log: unknown[] = [], real = payload.create.bind(payload), spy = vi.spyOn(payload.logger, 'error').mockImplementation(((...x: unknown[]) => { log.push(x) }) as never)
-    const create = vi.spyOn(payload, 'create').mockImplementation((async (x: { collection: string; data: object }) => (x.collection === 'orders' ? real({ ...x, data: { ...x.data, reach: 'not for a table\u0000' } } as never) : real(x as never))) as never)
+  it.each<[string, (nul: string) => { mockRestore: () => void }]>([
+    ['the table refuses the order', (nul) => { const create = payload.create.bind(payload); return vi.spyOn(payload, 'create').mockImplementation(((x: { collection: string; data: object }) => create((x.collection === 'orders' ? { ...x, data: { ...x.data, reach: nul } } : x) as never)) as never) }],
+    // A fault can repeat the whole question, with his number and his address in it.
+    ['his other orders cannot be read', () => { const find = payload.find.bind(payload); return vi.spyOn(payload, 'find').mockImplementation((async (x: { where?: Where }) => { if (JSON.stringify(x.where ?? null).includes('buyerEmail')) throw Object.assign(new Error('Failed query: select … params: 919847012345, anitha@test.invalid'), { cause: { code: '53300' } }); return find(x as never) }) as never) }],
+  ])('on our side, because %s: he hears that nothing has been ordered, what he typed is kept, and no word of him is in the log', async (_, breaks) => {
+    const p = await piece(), own = sealed(p), log: unknown[] = [], spy = vi.spyOn(payload.logger, 'error').mockImplementation(((...x: unknown[]) => { log.push(x) }) as never), broken = breaks('\u0000')
     try {
       const s = await refused(p, {}, own)
       expect(s).toMatchObject({ form: 'Something went wrong on our side, and nothing has been ordered. Please try again in a few minutes, or call us.', values: { name: 'Anitha Menon' }, seal: own })
-    } finally { create.mockRestore(); spy.mockRestore() }
+    } finally { broken.mockRestore(); spy.mockRestore() }
     expect(log.length).toBe(1)
     expect(JSON.stringify(log, (_, v) => (v instanceof Error ? { ...v, message: v.message, stack: v.stack } : v))).not.toMatch(/anitha|98470|marine|682031/i)
     expect([await all(), (await placed(p, {}, own)).state]).toEqual([[], 'awaiting'])
