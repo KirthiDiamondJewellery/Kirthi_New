@@ -72,6 +72,7 @@ They can ask in any words, on the telephone, in a mail or in the boutique. The o
 
 - **A name is found only as it is spelt.** Look for other spellings too, and for the number and the address. Capitals and accents make no difference. A number is found however it was written: with spaces, with the country code or without, with a zero in front.
 - **Where the site does not look:** in the mailbox, in WhatsApp and the telephones, on paper, in lists on computers and in backups. It does not read what is written inside a scanned paper, and does not see who is in a photograph. Look there yourself.
+- **Only in an earlier version.** The name was taken out, and the versions before that still hold it. Only staff can see them. They cannot be deleted one by one: they go with the entry, when it is deleted for good.
 - **What an editor cannot open.** The accounts under **Users** and the record of changes, the **Audit log**, are for the owner. The page says how many entries were found there, and the answer has a gap for them. Ask the owner to look too.
 - **What is kept of a look:** the record of changes says who looked, and when. What you typed is kept nowhere.
 

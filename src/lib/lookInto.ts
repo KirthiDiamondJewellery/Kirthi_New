@@ -35,8 +35,8 @@ function sources(all: Table[], { name, columns }: Table, skip: string[], json: (
   return [...(words.length ? [{ table: name, entry, words: words.map(([, c]) => (c.type === 'jsonb' ? json(`r."${c.name}"`) : `r."${c.name}"`)).join(', ') }] : []), ...beneath]
 }
 
-/** So many versions are read with one question, so that none takes long. */
-const STEP = 2000
+/** So many versions are read with one question, so that none comes near the five seconds after which the site gives up. */
+const STEP = 1000
 
 /**
  * Asks the database which entries hold what was typed. It reads every word of every list, so it asks one question after

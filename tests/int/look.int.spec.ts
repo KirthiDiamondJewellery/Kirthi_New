@@ -454,7 +454,7 @@ it('answers in a moment with 5,000 requests and 300 stories, one question after 
   await sql(`INSERT INTO bridal_stories (title, slug, bride_name, layout, _status, created_at, updated_at) SELECT 'Filled ' || s.id, 'filled-' || s.id, md5(s.id::text), jsonb_build_array(${section}), 'published', now(), now() FROM generate_series(1, 300) AS s(id)`)
   await sql(`INSERT INTO _bridal_stories_v (parent_id, version_title, version_slug, version_bride_name, version_layout, version__status, latest, created_at, updated_at) SELECT b.id, b.title, b.slug, b.bride_name, b.layout, 'published', v = 10, now(), now() FROM bridal_stories b, generate_series(1, 10) AS v WHERE b.slug LIKE 'filled-%'`)
   await story({ brideName: 'Ponnamma Lastname' })
-  // Beyond the first two thousand versions, which is as many as one question reads.
+  // Far beyond the first versions: one question reads a thousand of them.
   const renamed = await story({ brideName: 'Quresha Beyondname' })
   await change('bridal-stories', renamed.id, { brideName: 'Q.' })
   await make('enquiries', { name: 'Ponnamma Lastname', phone: PHONE })
