@@ -6138,7 +6138,7 @@ export interface Redirect {
   createdAt: string;
 }
 /**
- * Who changed what, and when. It cannot be edited.
+ * Who changed what, who signed in, and who opened a request. It cannot be edited. How long a line stays is set in the site settings, under “Signing in and the record”.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "audit-log".
@@ -6152,6 +6152,8 @@ export interface AuditLog {
   area?: string | null;
   document?: string | null;
   title?: string | null;
+  about?: string | null;
+  once?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -10739,6 +10741,8 @@ export interface AuditLogSelect<T extends boolean = true> {
   area?: T;
   document?: T;
   title?: T;
+  about?: T;
+  once?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -11763,6 +11767,10 @@ export interface SiteSetting {
    * Not used yet: nothing from another website is shown.
    */
   allowedEmbedHosts?: string[] | null;
+  /**
+   * Older lines are deleted every night. Empty: they stay for good. It cannot be fewer than 12, because the rules on personal data ask for a year.
+   */
+  recordMonths?: number | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -12563,6 +12571,7 @@ export interface SiteSettingsSelect<T extends boolean = true> {
   googleVerification?: T;
   bingVerification?: T;
   allowedEmbedHosts?: T;
+  recordMonths?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

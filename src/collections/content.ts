@@ -17,6 +17,7 @@ import { plansCarriedOut } from '@/lib/plans'
 import { comesDown, knownState, restoredAsDraft } from '@/lib/draftSave'
 import { doubledDay, isTime, WEEK, type Opening } from '@/lib/hours'
 import { indiaDate } from '@/lib/india'
+import { nameTheEntries, noteOpened } from '@/lib/record'
 import { redirectProblem, tidyAddress } from '@/lib/redirects'
 
 /** What is typed is saved as soon as the hands rest for a moment. What is deleted can be brought back for a month (see src/lib/tidy.ts). */
@@ -348,7 +349,7 @@ export const Enquiries: CollectionConfig = {
   labels: { singular: 'Enquiry', plural: 'Enquiries' },
   admin: { useAsTitle: 'name', group: 'Enquiries', defaultColumns: ['name', 'phone', 'boutique', 'status', 'mail', 'doubt', 'createdAt'], description: 'Consultation requests and piece enquiries sent from the site.', hidden: ({ user }) => (user as { role?: string } | null)?.role === 'contributor' },
   // Customers' names and numbers are for those who answer them. What the customer sent is a record: staff write beside it, not over it.
-  access: { read: isEditorOrOwner, create: nobody, update: isEditorOrOwner, delete: isOwner },
+  access: { read: isEditorOrOwner, create: nobody, update: isEditorOrOwner, delete: isOwner }, hooks: { afterOperation: [noteOpened] },
   endpoints: [{ path: '/:id/mail', method: 'post', handler: mailNow }],
   fields: [
     { name: 'answer', type: 'ui', admin: { disableListColumn: true, components: { Field: '@/components/admin/Answer#Answer' } } },
@@ -372,13 +373,17 @@ export const Enquiries: CollectionConfig = {
 
 export const AuditLog: CollectionConfig = {
   slug: 'audit-log',
-  labels: { singular: 'Audit entry', plural: 'Audit log' },
-  admin: { useAsTitle: 'title', group: 'Settings', defaultColumns: ['at', 'userEmail', 'action', 'area', 'title'], description: 'Who changed what, and when. It cannot be edited.' },
-  access: { read: isOwner, create: nobody, update: nobody, delete: nobody },
+  labels: { singular: 'Line in the record', plural: 'Record of changes' },
+  admin: { useAsTitle: 'title', group: 'Settings', defaultColumns: ['at', 'userEmail', 'action', 'area', 'about'], listSearchableFields: ['userEmail', 'action', 'area', 'document'], description: 'Who changed what, who signed in, and who opened a request. It cannot be edited. How long a line stays is set in the site settings, under “Signing in and the record”.' },
+  access: { read: isOwner, create: nobody, update: nobody, delete: nobody }, forceSelect: { area: true, document: true, title: true }, hooks: { afterOperation: [nameTheEntries] },
   fields: [
     { name: 'at', type: 'date', admin: { date: { pickerAppearance: 'dayAndTime' } } },
     { name: 'user', type: 'relationship', relationTo: 'users' }, { name: 'userEmail', type: 'text' },
-    { name: 'action', type: 'text' }, { name: 'area', type: 'text' }, { name: 'document', type: 'text' }, { name: 'title', type: 'text' },
+    { name: 'action', type: 'text' }, { name: 'area', type: 'text' }, { name: 'document', label: 'Number of the entry', type: 'text' },
+    // What a line says of its own. For everything else the title is looked up when the line is shown (src/lib/record.ts).
+    { name: 'title', type: 'text', admin: UNSEEN }, { name: 'about', label: 'Title', type: 'text', virtual: true },
+    // Of what is noted once a day, whose it is and which day.
+    { name: 'once', type: 'text', unique: true, hidden: true },
   ],
 }
 

@@ -77,7 +77,7 @@ export const noteUnlock: CollectionAfterOperationHook = async ({ args, operation
   const user = operation === 'unlock' && (await account(req.payload, (args as { data: { email?: string } }).data.email))
   if (user) {
     await req.payload.db.updateOne({ collection: 'users', id: user.id, data: { strangersLockedUntil: null }, returning: false })
-    await write(req, { action: 'lock lifted', area: 'users', document: String(user.id), title: user.name || user.email })
+    await write(req, { action: 'lock lifted', area: 'users', document: String(user.id) })
   }
   return result
 }

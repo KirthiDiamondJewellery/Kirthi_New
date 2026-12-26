@@ -84,6 +84,9 @@ export const SiteSettings: GlobalConfig = {
       row({ name: 'analyticsId', type: 'text', admin: { description: 'Not used yet: the site does not count its visitors.' } }, { name: 'googleVerification', type: 'text' }, { name: 'bingVerification', type: 'text' }),
       { name: 'allowedEmbedHosts', label: 'Sites that may be embedded', type: 'text', hasMany: true, admin: { description: 'Not used yet: nothing from another website is shown.' } },
     ] },
+    { label: 'Signing in and the record', fields: [
+      { name: 'recordMonths', label: 'Months the record of changes is kept', type: 'number', min: 12, admin: { step: 1, description: 'Older lines are deleted every night. Empty: they stay for good. It cannot be fewer than 12, because the rules on personal data ask for a year.' } },
+    ] },
   ] }],
 }
 

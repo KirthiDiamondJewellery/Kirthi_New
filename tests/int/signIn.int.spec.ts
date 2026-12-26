@@ -53,7 +53,7 @@ describe('the lock on an account', () => {
     expect((await browser().signIn(COLLEAGUE)).status).toBe(200)
     expect(await logged('lock lifted')).toBe(before + 1)
     const line = (await payload.find({ collection: 'audit-log', where: { action: { equals: 'lock lifted' } }, sort: '-id', limit: 1 })).docs[0]
-    expect([line.userEmail, line.area, line.title]).toEqual([OWNER, 'users', COLLEAGUE])
+    expect([line.userEmail, line.area, line.document]).toEqual([OWNER, 'users', String((await user(COLLEAGUE)).id)])
   })
 
   it('that strangers bring about does not shut out somebody who has signed in on this device before', async () => {

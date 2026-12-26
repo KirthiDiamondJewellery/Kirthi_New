@@ -176,7 +176,8 @@ describe('a mail that did not go out is sent with one press', () => {
     expect(await read(id)).toEqual(['sent', 'house@house.test'])
     // It stands in the audit log as the act of a person, and without the name of the customer.
     const [act] = (await payload.find({ collection: 'audit-log', sort: '-id', limit: 1, depth: 0 })).docs
-    expect(act).toMatchObject({ action: 'updated', userEmail: state === 'many' ? 'owner@test.invalid' : 'editor@test.invalid', title: `Enquiry ${id}` })
+    expect(act).toMatchObject({ action: 'updated', userEmail: state === 'many' ? 'owner@test.invalid' : 'editor@test.invalid', area: 'enquiries', document: String(id) })
+    expect(JSON.stringify(act)).not.toContain('Anita')
   })
   it('by nobody else', async () => {
     const id = await make('given-up')
