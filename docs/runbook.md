@@ -33,7 +33,7 @@ Every setting is listed in `.env.example`. In the project at the host they are t
 | `INDEXNOW_KEY` | 32 characters, the figures and the letters a to f. Without it Bing hears of changes later. It stays empty until the domain has moved. |
 | `DATABASE_POOL_MAX` | The connections that each running copy of the site may open, five when nothing is typed in. Lower it when the database says that it has too many, but not below three: with one, everybody waits for everybody else. |
 | `NEW_DATABASE` | `yes` for one deployment, see [The first deployment](#the-first-deployment). Otherwise empty. |
-| `INTERNAL_ORIGIN`, `FILES_DIR` | For a machine other than the host. Here they stay empty. |
+| `INTERNAL_ORIGIN`, `FILES_DIR` | For a machine other than the host. Here they stay empty. Should the live site ever move to another host, it also needs `VERCEL_ENV=production` there, which Vercel sets by itself. Without it the site takes itself for a trial and does not open the live database. |
 | `VERCEL_AUTOMATION_BYPASS_SECRET` | Not typed in. The host sets it when there is a secret under **Settings**, **Deployment Protection**, **Protection Bypass for Automation**. Trial versions stand behind the host's lock, and with this key the site can read its own list of addresses there. Without it an old address leads nowhere on a trial version. The live site does not need it. |
 
 `TEST_DATABASE_URL`, `VERIFY_ADMIN_DATABASE_URL`, `UPDATE_BASELINES` and `COPY_DATABASE_URL` never go into the host's settings. They are typed for one command, and `.env.example` says for which.
