@@ -143,6 +143,21 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
     }
     await page.setViewportSize({ width: 1280, height: 900 })
 
+    // A choice made a tenth of a second before the answer to the change before it arrives. The boxes that go with it still come.
+    await page.goto(base + '/admin/collections/media/create')
+    await page.locator('form[data-form-ready="true"]').first().waitFor()
+    let there = () => {}, go = () => {}
+    const waiting = new Promise<void>((done) => { there = done }), pressed = new Promise<void>((done) => { go = done })
+    await page.route('**/admin/**', async (route) => {
+      if (route.request().method() !== 'POST') return route.continue()
+      const answer = await route.fetch()
+      there(); await pressed; await route.fulfill({ response: answer })
+    })
+    await page.fill('#field-alt', 'A ring on a table'); await waiting
+    await page.locator('label[for="field-provenance-ai-extended"]').click(); await page.waitForTimeout(100); go()
+    await page.locator('#field-aiTool').waitFor({ timeout: 15000 }).catch(() => fail('A choice made just before an answer of the site arrives is overlooked: the boxes that go with “AI-extended” do not come'))
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+
     // Two photographs at once, one of them too large. It is refused with its reason, and only the other is counted as saved.
     const two = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-two-')), small = await sharp({ create: { width: 900, height: 1200, channels: 3, background: '#8a6a2c' } }).jpeg().toBuffer()
     fs.writeFileSync(two + '/heavy-one.jpg', Buffer.concat([small, Buffer.alloc(LIMITS.photograph * MB)])); fs.writeFileSync(two + '/light-one.jpg', small)
