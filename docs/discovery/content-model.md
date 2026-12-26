@@ -2,7 +2,7 @@
 
 > A record of December 2026. Where it differs from the code, the code is right. Decisions: `docs/decisions.md`. What is still open: `docs/decisions-needed.md`.
 
-Status: proposal. Nothing is built. Field lists follow section 7 of the brief; this file records structure, relationships and the rules that the CMS will enforce. The FigJam board shows the same model as a diagram.
+Status: proposal. Nothing is built. Field lists follow section 7 of the brief; this file records structure, relationships and the rules that the CMS will enforce. It was also drawn as a diagram in FigJam for Gate 0. That drawing is no longer kept up to date, and nothing rests on it.
 
 ## Principles
 
