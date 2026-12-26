@@ -9,6 +9,12 @@ const plain = (s: string) => s.replace(/&nbsp;|\u00a0|\s+/g, ' ').replace(/&#x27
 export const words = (html: string) => plain(html.replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<[^>]+>/g, ' '))
 /** The texts of every element like this one, in their order: `each(html, 'h2')`, `each(html, 'a', 'class="btn')`. */
 export const each = (html: string, tag: string, having = '') => [...html.matchAll(new RegExp(`<${tag}(?=[\\s>])([^>]*)>([\\s\\S]*?)</${tag}>`, 'g'))].filter((m) => m[1].includes(having)).map((m) => words(m[2]))
+/** What points to something that is not on the page: the name or the hint of a field, a link within the page. And every field that has no name. */
+export function loose(html: string): string[] {
+  const all = (at: string) => [...html.matchAll(new RegExp(`\\s${at}="([^"]*)"`, 'g'))].flatMap((m) => m[1].split(' ')), ids = new Set(all('id'))
+  const named = new Set(all('for')), fields = [...html.replace(/<label[^>]*>(?:(?!<\/label>)[\s\S])*<\/label>/g, '').matchAll(/<(?:input|select|textarea)([^>]*)>/g)].map((m) => m[1]).filter((f) => !f.includes('type="hidden"'))
+  return [...[...named, ...all('aria-describedby'), ...all('aria-labelledby'), ...all('href').flatMap((h) => (/^#./.test(h) ? [h.slice(1)] : []))].filter((id) => !ids.has(id) && !['content', 'site-menu'].includes(id)), ...fields.filter((f) => !named.has(/\sid="([^"]*)"/.exec(f)?.[1] ?? '')), ...all('id').filter((id, i, a) => a.indexOf(id) !== i).map((id) => `twice: ${id}`)]
+}
 /** What it tells search engines, of one kind. */
 export const dataOf = (html: string, type: string) => [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].flatMap((m) => JSON.parse(m[1])).find((d) => d['@type'] === type)
 

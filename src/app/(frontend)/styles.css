@@ -772,6 +772,55 @@ section.wrap.full > :is(.richtext, blockquote) { grid-column: 2; }
 /* Every way to reach the house, with room for a finger. */
 .reach { display: flex; flex-wrap: wrap; gap: 0 28px; }
 .reach a { display: inline-block; padding-block: 9px; font-weight: 500; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 5px; overflow-wrap: anywhere; }
+/* The form, an order and a complaint are read like papers: one column on the light ground, and no text smaller than 16 px. The buttons that lead elsewhere are not there. */
+html:has(.buying) :is(.dock, .bar-actions) { display: none; }
+.buying .page-head { padding-bottom: 10px; }
+.buying section.wrap { padding-block: 26px; }
+.buying section.wrap:last-child { padding-bottom: var(--space); }
+.buying :is(.note, .meta, .mono, .applies, .says) { font-size: 16px; }
+.buying :is(.note, .applies) { max-width: 40em; }
+.buying a:not(.btn, .back) { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
+.applies p + p { margin-top: 8px; }
+.trial { padding: 10px var(--margin); background: #e2bd7c; color: #1b262d; font-size: 16px; text-align: center; }
+.ordered { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 18px; align-items: start; }
+.ordered:not(:has(.media)) { grid-template-columns: minmax(0, 1fr); }
+.ordered .name { font: 400 23px/1.15 var(--serif); }
+.ordered p:not(.name, .meta) { margin-top: 4px; }
+.buying .pricing { margin-top: 20px; }
+.buying .actions { margin-top: 20px; }
+.buying .says { margin-top: 20px; }
+/* What an answer says, directly below the heading. */
+#now { margin-top: 16px; }
+#now:empty { display: none; }
+#now h2 { font: 600 17px/1.35 var(--sans); }
+#now li a { display: block; padding-block: 8px; }
+
+.order-form { display: block; max-width: 520px; margin-top: 10px; }
+.order-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.order-form legend, .order-form .alone label { display: block; width: 100%; padding: 16px 0 12px; border-top: 1px solid var(--rule); font: 400 23px/1.2 var(--serif); }
+.order-form :is(fieldset, .if-courier, .if-collect, .if-chosen, .alone) { margin-top: 30px; }
+.order-form :is(.field, .choice, .if-other, .if-card, .if-own, .goes-on) { margin-top: 18px; }
+.order-form legend + .field, .order-form legend ~ .if-courier, .order-form legend + p { margin-top: 4px; }
+.order-form .choice legend, .order-form > :not(.alone) .field > label:not(.tick), .born label { display: block; padding: 0 0 6px; border: 0; font: 500 16px/1.35 var(--sans); color: var(--ink); }
+.hint, .order-form .wrong { display: block; margin: 0 0 8px; font-size: 16px; line-height: 1.4; }
+.order-form .wrong { font-weight: 500; }
+.hint { color: var(--mute); }
+/* A tick, or one choice of several: the whole line answers the finger. */
+.tick { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 14px; align-items: start; padding: 13px 0; border-top: 1px solid var(--rule); cursor: pointer; }
+.tick input { width: 22px; height: 22px; min-height: 0; margin: 1px 0 0; padding: 0; accent-color: var(--plate); }
+.tick span, .tick small { display: block; margin: 0; font-size: 17px; line-height: 1.4; color: var(--ink); }
+.tick small { margin-top: 2px; font-size: 16px; color: var(--mute); }
+.born { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 12px; max-width: 300px; }
+.narrow { max-width: 240px; }
+.order-form > p { margin-top: 24px; }
+.order-form > .btn { width: 100%; margin-top: 18px; }
+.order-form > .btn + * + .note { margin-top: 12px; }
+/* A part that belongs to one choice is there with that choice. A browser that does not know :has shows them all, each with a line that says when it counts. */
+@supports selector(:has(a)) {
+  .only { display: none; }
+  .order-form:not(:has([value="courier"]:checked)) .if-courier, .order-form:not(:has([value="collect"]:checked)) .if-collect, .order-form:not(:has([value="other"]:checked)) .if-other,
+  .order-form:not(:has([value="collect"]:checked, [value="courier"]:checked)) .if-chosen, .order-form:not(:has([value="collect"]:checked, [value="other"]:checked)) .if-own, .order-form:not(:has([name="panOther"]:checked)) .if-card { display: none; }
+}
 
 /* On paper: dark letters on white, all pictures of a piece, and nothing that only works on a screen. The bar stands once, at the head of the first sheet. */
 @media print {

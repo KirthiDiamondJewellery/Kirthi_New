@@ -1,4 +1,5 @@
 'use server'
+import { refresh } from 'next/cache'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { cms } from '@/lib/cms'
@@ -7,9 +8,13 @@ import { depsNow } from '@/lib/orders/deps'
 import { placeOrder } from '@/lib/orders/place'
 import { senderOf } from '@/lib/visitor'
 
-/** What the form of a piece is sent to (builder C). It only says who sent it; whether something is ordered is decided in `placeOrder`. */
+/**
+ * What the form of a piece is sent to. It only says who sent it; whether something is ordered is decided in `placeOrder`.
+ * The page is made anew with the answer: at another price there may be other terms, a PAN to ask for, or no courier.
+ */
 export async function sendOrder(slug: string, _before: FormState, form: FormData): Promise<FormState> {
   const answer = await placeOrder(depsNow(await cms()), { slug, form, sender: senderOf(await headers()) })
   if ('go' in answer) redirect(answer.go)
+  refresh()
   return answer.state
 }
