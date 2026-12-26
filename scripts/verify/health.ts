@@ -10,11 +10,15 @@ async function strangers(base: string) {
     const line = connect(Number(port), hostname, () => { line.write(`POST /api/users/login HTTP/1.1\r\nHost: ${host}\r\nContent-Type: application/json\r\nContent-Length: 500\r\n\r\n{"email":`); setTimeout(() => { line.destroy(); done() }, 700) }).on('error', () => done())
   })
   const names = '.next/server/server-reference-manifest.json', functions = existsSync(names) ? Object.keys((JSON.parse(readFileSync(names, 'utf8')) as { node: object }).node) : []
+  // A form of the old kind names the function inside itself, and can be sent to any page.
+  const part = (name: string, value = '') => `--x\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`
+  const forms = [part('0', '["words of a stranger"]') + '--x--\r\n', part('0', '["words'), part('words', 'words of a stranger') + '--x--\r\n', part('$ACTION_REF_1') + part('$ACTION_1:0', '{"id":"x","bound":"$@1"}') + '--x--\r\n', ...functions.map((id) => part(`$ACTION_ID_${id}`) + '--x--\r\n')]
   await Promise.all([
     fetch(`${base}/enquire`, { method: 'POST', headers: { ...json, accept: 'application/json' }, body: 'null' }),
     fetch(`${base}/api/pieces`, { method: 'POST', headers: { ...json, 'X-HTTP-Method-Override': 'GET' }, body: '{"words of a stranger' }),
     fetch(`${base}/api/pieces?where=words`), fetch(`${base}/api/pieces/%E0`), fetch(`${base}/contact`, { headers: { RSC: '1', 'Next-Router-State-Tree': 'words' } }),
     ...functions.flatMap((id) => ['[{"name":"words of a stranger"}]', '[{"name":"render-list","args":{}}]', '{"words', 'null', '5', '["AAAA"]', '["$K1"]'].map((body) => fetch(`${base}/admin/login`, { method: 'POST', headers: { 'Next-Action': id, 'content-type': 'text/plain;charset=UTF-8' }, body }))),
+    ...forms.flatMap((body) => [['/admin/login'], ['/contact'], ...functions.map((id) => ['/admin/login', id])].map(([page, id]) => fetch(base + page, { method: 'POST', headers: { 'content-type': 'multipart/form-data; boundary=x', ...(id && { 'Next-Action': id }) }, body }))),
   ])
 }
 
