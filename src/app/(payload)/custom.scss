@@ -108,6 +108,10 @@ html[data-theme='dark'] .kd-card h3 b { color: #e6b863; }
 .kd-consent .kd-answer { margin-bottom: 0; }
 .kd-consent .kd-consent { margin: 0; padding: 0; border: 0; }
 
+/* A press on a button that is grey for a moment goes to the box around it, where KeepWork.tsx hears it. An iPhone tells nobody of a press on a box unless it looks like something to press. */
+.form-submit button:disabled { pointer-events: none; }
+@media (hover: none) { .form-submit, .form-submit .btn--disabled { cursor: pointer; } }
+
 /* What was typed and is not saved yet. It has a line of its own above the buttons, and the bar grows with it. */
 .kd-unsaved { flex: 1 0 100%; margin: 0; font-size: 14px; line-height: 1.4; }
 .doc-controls__wrapper:has(.kd-unsaved), .doc-controls__controls-wrapper:has(.kd-unsaved) { height: auto; min-height: var(--doc-controls-height); }

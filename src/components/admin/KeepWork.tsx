@@ -30,6 +30,24 @@ function useStillUnsaved(keep?: () => void) {
 export function StillUnsaved() { useStillUnsaved(); return null }
 
 /**
+ * While something is saved by itself the buttons beside it are grey, and a press on them was lost without a word: just when
+ * somebody has typed the last letter and presses “Publish”. It is carried out as soon as that save is through. A grey button
+ * hears nothing, so custom.scss lets the press through to the box around it.
+ */
+function usePressedTooSoon(saving: boolean) {
+  const pressed = useRef<HTMLButtonElement | null>(null)
+  useEffect(() => {
+    if (!saving) { pressed.current?.click(); pressed.current = null; return }
+    const onClick = (e: MouseEvent) => {
+      const grey = (e.target as Element).querySelector<HTMLButtonElement>(':scope > button:disabled')
+      if (grey?.closest('.form-submit')) pressed.current = grey
+    }
+    document.addEventListener('click', onClick, true)
+    return () => document.removeEventListener('click', onClick, true)
+  }, [saving])
+}
+
+/**
  * The admin saves what is typed as soon as the hands rest. Two things can still go wrong, and this looks after both.
  *
  * Whoever types the last word and at once presses a link, goes back, or turns to another app on the phone would lose that
@@ -89,6 +107,7 @@ export function KeepWork() {
   // What the listeners below need to know at the moment something happens, not at the moment they were set up.
   const now = useRef({ modified, saving, save, asking, refused }), leaving = useRef(''), givenUp = useRef(false)
   useEffect(() => { now.current = { modified, saving, save, asking, refused } })
+  usePressedTooSoon(saving)
   // “Publish” was pressed right after the last letter, and refused. The admin's own saving found the form busy and does not come
   // back, so they go into the draft from here. Where another screen is newer, that would be refused as well.
   useStillUnsaved(useCallback(() => { if (!now.current.refused) void now.current.save(true) }, []))
