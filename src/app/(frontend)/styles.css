@@ -352,8 +352,8 @@ main { display: block; min-height: 100svh; }
   .natural:not(.bleed *, .photos *) { width: calc(86svh * var(--ratio)); max-width: 100%; }
   .fig:has(> .natural):not(.bleed *, .photos *) { width: fit-content; max-width: 100%; }
   .fig:has(> .natural):not(.bleed *, .photos *) figcaption { contain: inline-size; }
-  .align-center .fig:has(> .natural) { margin-inline: auto; }
-  .align-end .fig:has(> .natural) { margin-left: auto; }
+  .align-center .fig:has(> .natural):not(.bleed *, .photos *) { margin-inline: auto; }
+  .align-end .fig:has(> .natural):not(.bleed *, .photos *) { margin-left: auto; }
 }
 figure.fig figcaption { margin-top: 8px; font-size: 14px; color: var(--mute); display: flex; gap: 6px 14px; flex-wrap: wrap; justify-content: space-between; }
 .gallery-track > * { border-radius: 20px; }

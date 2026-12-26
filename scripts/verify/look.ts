@@ -189,13 +189,17 @@ export async function widthSettings(page: Page, url: string, fail: Say) {
 export async function movedWhole(page: Page, url: string, fail: Say) {
   for (const width of [390, 768, 900, 1366]) {
     await visit(page, url, width)
-    const { set, astray, shrunk } = await page.evaluate(() => {
+    const { set, astray, shrunk, jumping } = await page.evaluate(() => {
       const set = [...document.querySelectorAll('.align-center, .align-end')], r = document.createRange(), margin = parseFloat(getComputedStyle(document.querySelector('.bar.top')!).paddingLeft)
       return { set: set.length, shrunk: set.flatMap((s) => {
         const full = s.appendChild(document.createElement('div')); full.style.justifySelf = 'stretch'
         const room = full.getBoundingClientRect().width; full.remove()
         return [...s.querySelectorAll(':scope > :is(.people, .tiles, .stories, .strip, .journal-list, .techniques, .rows, .questions, .cmp-frame, .embed, .form)')].map((e) => [Math.round(e.getBoundingClientRect().width), Math.round(Math.min(room, parseFloat(getComputedStyle(e).maxWidth) || room))]).filter(([is, whole]) => is < whole - 2).map(([is, whole]) => `${s.getAttribute('data-block')} (${is} of ${whole} px)`)
-      }), astray: set.flatMap((s) => [
+      // A photograph beside or beneath another fills its place before its file has come, so that the page does not jump when it arrives.
+      }), jumping: set.flatMap((s) => [...s.querySelectorAll('.photos .pair > figure, .bleed .sequence > figure')].map((e) => {
+        for (const i of e.querySelectorAll('img')) { i.removeAttribute('srcset'); i.removeAttribute('src') }
+        return [Math.round(e.getBoundingClientRect().width), Math.round(parseFloat(getComputedStyle(e.parentElement!).gridTemplateColumns.split(' ')[e.matches('.pair > :last-child') ? 1 : 0]))]
+      }).filter(([is, whole]) => is < whole - 2).map(([is, whole]) => `${s.getAttribute('data-block')} (${is} of ${whole} px)`)), astray: set.flatMap((s) => [
         // The words of a question end before its sign, and the point after a number is not among the words measured.
         ...[...s.querySelectorAll(':is(.cta, .place, .techniques > div, .people > div, .years > li, .rows > *, .rows > * > div, .questions summary, .questions > details) > :not(summary)')].filter((e) => { r.selectNodeContents(e); const end = s.matches('.align-end'), is = r.getBoundingClientRect(), box = e.parentElement!.getBoundingClientRect(); return is.width && Math.abs(end ? is.right - box.right : (is.left + is.right - box.left - box.right) / 2) > (end && e.matches('summary > *') ? 40 : 6) }),
         // Words in a text stand in the middle or at the end of the column that words have there.
@@ -214,6 +218,7 @@ export async function movedWhole(page: Page, url: string, fail: Say) {
     if (!set) fail('nothing on this page stands in the middle or at the end')
     if (astray.length) fail(`at ${width} px these do not stand where they belong: ${astray.slice(0, 4).join(', ')}`)
     if (shrunk.length) fail(`at ${width} px these do not have the whole width of their column: ${shrunk.slice(0, 4).join(', ')}`)
+    if (jumping.length) fail(`at ${width} px these photographs are smaller than their place until their files have come: ${jumping.slice(0, 4).join(', ')}`)
   }
 }
 
