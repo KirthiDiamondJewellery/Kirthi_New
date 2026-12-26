@@ -474,11 +474,9 @@ h1, h2, h3, .mono, dd, .lede, .sub, .quote, .note, .rows p { overflow-wrap: anyw
 }
 body { font: 400 17px/1.55 var(--sans); }
 h1, h2, .menu-list .t, .quote, .answer, .card.lead h3, .story h3, .years b { font-family: var(--serif); font-weight: 400; letter-spacing: -0.012em; }
-/* On the narrowest phones a little smaller, so that a long word of the headline is not broken in two. */
-h1 { font-size: min(46px, 14vw); line-height: 1.02; }
-h2 { font-size: 31px; line-height: 1.08; }
 /* On a narrow phone the title grows smaller with the window, so that a word as long as "Thirumangalyam" is not broken in two. */
-@media (max-width: 383px) { h1 { font-size: 12vw; } }
+h1 { font-size: min(46px, 12vw); line-height: 1.02; }
+h2 { font-size: 31px; line-height: 1.08; }
 h3 { font: 600 17px/1.3 var(--sans); letter-spacing: 0; }
 /* Labels: small, quiet, in the text face. Not capitals, not a code face. */
 .mono, table.cmp tbody th, .menu-btn, .menu-close, .menu-home, .viewer-top, .viewer-bottom, .sheet-kicker { font: 500 13.5px/1.4 var(--sans); letter-spacing: 0.005em; text-transform: none; color: var(--mute); }
@@ -802,6 +800,11 @@ section.wrap.full > .richtext > figure { grid-column: 1 / -1; width: calc(100% +
   /* A photograph takes no more than a good third of a sheet, so that the words about it stand on the same one. A film cannot be printed. */
   .media { max-width: calc(110mm * (var(--ratio, 4 / 5))); }
   .compare, .ends { max-width: 110mm; }
+  /* A photograph by itself goes with its section, and its name with it, as on a wide screen. */
+  :is(.align-center, .align-end) .natural { width: calc(110mm * var(--ratio)); }
+  :is(.align-center, .align-end) .fig:has(> .natural) { width: fit-content; max-width: 100%; margin-left: auto; }
+  .align-center .fig:has(> .natural) { margin-right: auto; }
+  :is(.align-center, .align-end) .fig:has(> .natural) figcaption { contain: inline-size; }
   .film, .loop, .fig:has(> :is(.film, .loop)) { display: none !important; }
   h1, h2, h3 { break-after: avoid; }
   figure, .media, .compare, .tile, .story, tr, .rows > *, .years > *, .split { break-inside: avoid; }

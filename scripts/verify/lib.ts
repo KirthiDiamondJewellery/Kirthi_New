@@ -13,7 +13,7 @@ export const results: Result[] = []
 
 /**
  * What this run leaves out or is limited to, set from the command line; what happens after each check; and how long one may
- * take. A check that hangs must not take the others with it. The longest takes about seven minutes.
+ * take. A check that hangs must not take the others with it. The longest takes about ten minutes on GitHub's machines.
  */
 export const plan = { part: null as string | null, skip: new Set<string>(), only: null as Set<string> | null, after: () => {}, limit: 15 * 60_000 }
 /** The other checks stand on these, so they always run. "engine" is the run itself. */

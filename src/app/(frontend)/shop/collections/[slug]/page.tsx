@@ -9,7 +9,7 @@ import { NO_ENTRY } from '@/lib/ahead'
 import { bySlug, piecesOf, settings, shopTitle, siteInfo } from '@/lib/cms'
 import { pageMeta } from '@/lib/meta'
 import { breadcrumbList, collectionPage } from '@/lib/structuredData'
-import { collectionGist, tie } from '@/lib/text'
+import { collectionGist, langOf, tie } from '@/lib/text'
 
 export const generateStaticParams = async () => [{ slug: NO_ENTRY }]
 type Props = { params: Promise<{ slug: string }> }
@@ -34,7 +34,7 @@ export default async function CollectionPage({ params }: Props) {
     <article data-kind="collection">
       <nav className="wrap crumbs" aria-label="Breadcrumb"><Link className="back mono" href="/shop"><span aria-hidden="true">&larr;</span> {shop}</Link></nav>
       <section className="wrap" style={{ paddingTop: 12 }}>
-        <h1>{tie(c.name, 'title')}</h1>
+        <h1 lang={langOf(c.name)}>{tie(c.name, 'title')}</h1>
         {c.season ? <p className="meta">Collection, {c.season}</p> : null}
         <Rich data={c.concept} className="lede" style={{ marginTop: 14 }} />
       </section>

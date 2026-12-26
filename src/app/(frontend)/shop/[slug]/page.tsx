@@ -14,7 +14,7 @@ import { inr, priceOf } from '@/lib/pricing'
 import { pageMeta } from '@/lib/meta'
 import { entries } from '@/lib/shown'
 import { breadcrumbList, product } from '@/lib/structuredData'
-import { absoluteUrl, sentences, tie } from '@/lib/text'
+import { absoluteUrl, langOf, sentences, tie } from '@/lib/text'
 
 // Built on first visit, then kept and refreshed when its content changes. Never worked out afresh for every visitor.
 export const generateStaticParams = async () => [{ slug: NO_ENTRY }]
@@ -83,7 +83,7 @@ export default async function PiecePage({ params }: Props) {
           </div>
         ) : null}
         <section className="wrap piece-info" style={{ paddingTop: 26 }}>
-          <h1>{tie(piece.name, 'title')}</h1>
+          <h1 lang={langOf(piece.name)}>{tie(piece.name, 'title')}</h1>
           {about ? <p className="meta">{about.replace(/^./, (c) => c.toUpperCase())}</p> : null}
           {piece.shortDescription ? <p className="lede" style={{ marginTop: 12 }}>{tie(piece.shortDescription)}</p> : null}
           {showPrice ? (

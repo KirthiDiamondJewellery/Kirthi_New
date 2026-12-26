@@ -91,9 +91,16 @@ export async function oneMainButton(page: Page, url: string, fail: Say) {
   if (!(await isShown(page, '.dock'))) fail('on a phone the button at the foot does not come back')
 }
 
-/** Where the form itself stands, no button opens a second copy of it. */
+/** Where the form itself stands, no button opens a second copy of it. The one in the menu leads to it. */
 export async function oneForm(page: Page, url: string, fail: Say) {
-  for (const width of [390, 1440]) { await visit(page, url, width); if (await isShown(page, ':is(.dock, header) [data-open="enquire"]:visible')) fail(`at ${width} px a button opens a second copy of the form that stands on the page`) }
+  for (const width of [390, 1440]) {
+    await visit(page, url, width)
+    if (await isShown(page, ':is(.dock, header) [data-open="enquire"]:visible')) fail(`at ${width} px a button opens a second copy of the form that stands on the page`)
+    await page.locator('header [data-open="menu"]').click()
+    await page.locator('dialog.menu [data-open="enquire"]').click()
+    const led = await page.waitForFunction(() => { const top = document.querySelector('main .ask')!.getBoundingClientRect().top; return !document.querySelector('dialog[open]') && top > 0 && top < innerHeight / 2 }, null, { timeout: 3000 }).then(() => true, () => false)
+    if (!led) fail(`at ${width} px the button in the menu does not lead to the form that stands on the page`)
+  }
 }
 
 type Colour = number[]

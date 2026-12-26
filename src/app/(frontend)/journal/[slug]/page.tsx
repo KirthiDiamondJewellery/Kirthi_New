@@ -10,7 +10,7 @@ import { dayInWords } from '@/lib/india'
 import { pageMeta } from '@/lib/meta'
 import { entries } from '@/lib/shown'
 import { blogPosting, breadcrumbList, faqPage, person } from '@/lib/structuredData'
-import { absoluteUrl, tie } from '@/lib/text'
+import { absoluteUrl, langOf, tie } from '@/lib/text'
 
 // Built on first visit, then kept and refreshed when its content changes. Never worked out afresh for every visitor.
 export const generateStaticParams = async () => [{ slug: NO_ENTRY }]
@@ -62,7 +62,7 @@ export default async function ArticlePage({ params }: Props) {
     <article data-ground="stone" data-kind="article">
       <section className="page-head"><div className="wrap">
         <Link className="back mono" href="/journal"><span aria-hidden="true">&larr;</span> {journal}</Link>
-        <h1>{tie(a.title, 'title')}</h1>
+        <h1 lang={langOf(a.title)}>{tie(a.title, 'title')}</h1>
         {a.subtitle ? <p className="sub" style={{ marginTop: 10, fontSize: 19 }}>{tie(a.subtitle)}</p> : null}
         <p className="byline mono">
           {a.category ? <span>{a.category}</span> : null}{' '}

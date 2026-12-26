@@ -99,6 +99,14 @@ export function Behaviours() {
         if (d.open) return
         // From the menu to the sheet: the menu makes room, and the keyboard finds its way back to the Menu button afterwards.
         opener.closest('dialog')?.close()
+        // On Contact the form stands on the page, so the button leads there. A second copy would lie over the first.
+        const own = d.id === 'enquire' && $('main .ask')
+        if (own) {
+          if ($('form', own)!.hidden) thank(own, false)
+          own.tabIndex = -1
+          own.focus({ preventScroll: true })
+          return own.scrollIntoView()
+        }
         show(d)
         const form = $<HTMLFormElement>('.ask form', d)
         if (!form) return

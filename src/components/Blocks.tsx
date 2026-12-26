@@ -59,6 +59,11 @@ const listed = <T extends { id: number }>(b: Block, key: string, all: T[]) => (b
 /** How wide a photograph by itself is drawn: as wide as was asked for, else its column, and then no taller than the window (styles.css). */
 const alone = (b: Block, m: unknown) => (b.width === 'full' ? '100vw' : `(min-width: 900px) ${b.width === 'wide' ? '88vw' : `min(70vw, ${Math.round(86 * ratioOf(shapeOf(m)))}vh)`}, 100vw`)
 
+/** How wide each of several beside each other is drawn: its share of the width that was asked for. "phone" is its share there, in hundredths of the window. */
+const beside = (b: Block, columns: number, phone = 100) => `(min-width: 900px) ${Math.round((b.width === 'full' ? 100 : b.width === 'wide' ? 88 : 66) / columns)}vw, ${phone}vw`
+/** Two in a row on a phone. */
+const HALF = 45
+
 /** The questions of a group that are on the site. */
 const asked = (b: Block) => (b.blockType === 'faqGroup' ? entries(b.faqs as any[]) : [])
 
@@ -82,7 +87,10 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
       )
     case 'richText': return hasText(b.body) ? <Section b={b}><Rich data={b.body} sizes={(m) => alone(b, m)} /></Section> : null
     case 'image': return asMedia(b.media) ? <Section b={b}><Figure media={b.media} natural zoom sizes={alone(b, b.media)} priority={priority} /></Section> : null
-    case 'imagePair': return asMedia(b.first) || asMedia(b.second) ? <Section b={b}><div className={asMedia(b.first) && asMedia(b.second) ? 'pair' : undefined}><Figure media={b.first} zoom priority={priority} /><Figure media={b.second} zoom priority={priority && !asMedia(b.first)} /></div></Section> : null
+    case 'imagePair': {
+      const two = asMedia(b.first) && asMedia(b.second), sizes = two ? beside(b, 2, HALF) : beside(b, 1)
+      return asMedia(b.first) || asMedia(b.second) ? <Section b={b}><div className={two ? 'pair' : undefined}><Figure media={b.first} zoom sizes={sizes} priority={priority} /><Figure media={b.second} zoom sizes={sizes} priority={priority && !asMedia(b.first)} /></div></Section> : null
+    }
     case 'gallery': {
       const items = ((b.items ?? []) as any[]).filter((i) => asMedia(i.item))
       if (!items.length) return null
@@ -95,8 +103,8 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
             </div>
           </Section>
         )
-      const single = b.style === 'sequence' || items.length === 1
-      return <Section b={b}><div className={b.style === 'sequence' ? 'sequence' : items.length > 1 ? 'grid-gallery' : undefined}>{items.map((i, n) => <Figure key={i.id ?? n} media={i.item} caption={i.caption} credit={i.credit} zoom natural={single} sizes={single ? alone(b, i.item) : undefined} priority={priority && n === 0} />)}</div></Section>
+      const single = b.style === 'sequence' || items.length === 1, row = beside(b, items.length === 2 && (b.width === 'wide' || b.width === 'full') ? 2 : 3, HALF)
+      return <Section b={b}><div className={b.style === 'sequence' ? 'sequence' : items.length > 1 ? 'grid-gallery' : undefined}>{items.map((i, n) => <Figure key={i.id ?? n} media={i.item} caption={i.caption} credit={i.credit} zoom natural={single} sizes={single ? alone(b, i.item) : row} priority={priority && n === 0} />)}</div></Section>
     }
     case 'film': {
       const film = asMedia(b.film) ?? (b.streamUrl ? { url: b.streamUrl as string, alt: null } : null)
@@ -105,7 +113,7 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
     case 'imageText': {
       const body = rich(b.body), media = asMedia(b.media)
       if (!body && !media && !b.heading) return null
-      return <Section b={b}><div className={media && (body || b.heading) ? `split${b.mediaSide === 'end' ? ' flip' : ''}` : undefined}>{media ? <Media media={media} zoom priority={priority} /> : null}{body || b.heading ? <div>{b.heading ? <h2>{b.heading}</h2> : null}<div style={{ marginTop: 12 }}>{body}</div></div> : null}</div></Section>
+      return <Section b={b}><div className={media && (body || b.heading) ? `split${b.mediaSide === 'end' ? ' flip' : ''}` : undefined}>{media ? <Media media={media} zoom sizes={beside(b, body || b.heading ? 2 : 1)} priority={priority} /> : null}{body || b.heading ? <div>{b.heading ? <h2>{b.heading}</h2> : null}<div style={{ marginTop: 12 }}>{body}</div></div> : null}</div></Section>
     }
     case 'pullQuote': return b.quote ? <Section b={b}><blockquote><p className="quote">{b.quote}</p>{b.attribution ? <p className="mono">{b.attribution}</p> : null}</blockquote></Section> : null
     case 'scrollSequence':
@@ -127,7 +135,7 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
       if (!before || !after) return <Section b={b} label={b.heading}><Figure media={before ?? after} natural zoom sizes={alone(b, before ?? after)} priority={priority} /></Section>
       return (
         <Section b={b} label={b.heading}>
-          <Compare before={before} after={after} names={[b.beforeLabel || 'Before', b.afterLabel || 'After']} priority={priority} />
+          <Compare before={before} after={after} names={[b.beforeLabel || 'Before', b.afterLabel || 'After']} sizes={beside(b, 1)} priority={priority} />
         </Section>
       )
     }
@@ -161,7 +169,7 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
       return (
         <Section b={b} label={b.heading} name="Commissions">
           <div className="strip commissions">
-            {items.map((c) => <Link key={c.id} href={`/bespoke/${c.slug}`}><Media media={commissionPicture(c)} sizes="(min-width: 900px) 22vw, 72vw" /><div><h3 lang={langOf(c.title)}>{tie(c.title)}</h3>{c.timeTaken ? <p className="meta">{tie(c.timeTaken)}</p> : null}</div></Link>)}
+            {items.map((c) => <Link key={c.id} href={`/bespoke/${c.slug}`}><Media media={commissionPicture(c)} sizes="(min-width: 900px) 22vw, 72vw" /><div><h3 lang={langOf(c.title)}>{tie(c.title, 'title')}</h3>{c.timeTaken ? <p className="meta">{tie(c.timeTaken)}</p> : null}</div></Link>)}
           </div>
         </Section>
       )
@@ -175,7 +183,7 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
           <div className="people" style={{ marginTop: 12 }}>
             {all.map((p) => (
               <div key={p.id}>
-                <Media media={stillOf(p.portrait)} ratio="4 / 5" sizes="(min-width: 900px) 25vw, 100vw" />
+                <Media media={stillOf(p.portrait)} ratio="4 / 5" sizes={`(min-width: 900px) 25vw, ${all.some((x) => x.biography) ? 100 : HALF}vw`} />
                 <h3 style={{ marginTop: 8 }}>{p.name}</h3>
                 <p className="note">{sentences(p.role, p.credentials)}</p>
                 {p.biography ? <p className="sub">{p.biography}</p> : null}
@@ -292,13 +300,13 @@ export const GalleryMeta = ({ count }: { count: number }) => (count > 1 ? (
 ) : null)
 
 /** Two pictures of the same size, one over the other, with a handle to slide between them, and beneath each end what that one is. */
-export function Compare({ before, after, names: [left, right], ratio = '1', priority }: { before: unknown; after: unknown; names: [string, string]; ratio?: string; priority?: boolean }) {
+export function Compare({ before, after, names: [left, right], ratio = '1', sizes, priority }: { before: unknown; after: unknown; names: [string, string]; ratio?: string; sizes?: string; priority?: boolean }) {
   const across = { ['--across' as string]: ratio }
   return (
     <>
       <div className="compare" style={across}>
-        <Media media={after} ratio={ratio} priority={priority} />
-        <Media media={before} ratio={ratio} />
+        <Media media={after} ratio={ratio} sizes={sizes} priority={priority} />
+        <Media media={before} ratio={ratio} sizes={sizes} />
         <span className="divider" aria-hidden="true" />
         <input type="range" min={4} max={96} defaultValue={50} aria-label={`Slide between ${left} and ${right}`} />
       </div>
@@ -323,7 +331,7 @@ export function PieceTile({ piece, priority }: { piece: any; priority?: boolean 
   return (
     <Link className="tile" href={`/shop/${piece.slug}`}>
       {first ? <Media media={first} sizes="(min-width: 900px) 33vw, 50vw" priority={priority} /> : null}
-      <h3>{tie(piece.name)}</h3>
+      <h3 lang={langOf(piece.name)}>{tie(piece.name, 'title')}</h3>
       <p className="meta">{[piece.reference ? `Ref. ${piece.reference}` : null, piece.availability === 'made-to-order' ? 'made to order' : piece.availability === 'sold' ? 'sold' : 'available'].filter(Boolean).join(', ').replace(/^./, (c: string) => c.toUpperCase())}</p>
     </Link>
   )
@@ -334,7 +342,7 @@ export function ArticleCard({ article, lead, priority }: { article: any; lead?: 
   return (
     <Link className={`card${lead ? ' lead' : ''}`} href={`/journal/${article.slug}`} style={cover ? undefined : { gridTemplateColumns: '1fr' }}>
       {cover ? <Media media={cover} ratio={lead ? '4 / 3' : '1'} sizes={lead ? '(min-width: 900px) 50vw, 100vw' : '160px'} priority={priority} /> : null}
-      <div><h3>{tie(article.title)}</h3>{article.category ? <p className="meta">{article.category}</p> : null}{lead ? <p className="sub" style={{ marginTop: 8 }}>{tie(article.summary)}</p> : null}</div>
+      <div><h3 lang={langOf(article.title)}>{tie(article.title, 'title')}</h3>{article.category ? <p className="meta">{article.category}</p> : null}{lead ? <p className="sub" style={{ marginTop: 8 }}>{tie(article.summary)}</p> : null}</div>
     </Link>
   )
 }

@@ -36,6 +36,16 @@ export function Film({ film, poster, name, ratio = '16 / 9', loop, className = '
 }
 
 /**
+ * In a frame narrower than the photograph its sides are cut off, and they are fetched all the same: the copy has to be wider than
+ * the frame, or what is seen of it is soft. On a phone only by a fifth. Its points are small, and the first picture has to come soon.
+ */
+function cut(sizes: string, m: Size, ratio?: string) {
+  const [w, h = 1] = (ratio ?? '').split('/').map(Number), more = w && m.width && m.height ? (m.width * h) / (m.height * w) : 1
+  if (more <= 1) return sizes
+  return sizes.split(', ').map((s) => s.replace(/(\d+)(vw|px)$/, (_, n, unit) => `${Math.round(n * (s.startsWith('(') ? more : Math.min(more, 1.2)))}${unit}`)).join(', ')
+}
+
+/**
  * One photograph or film from the media library. Photographs are served in AVIF and WebP at the width the
  * screen needs, over a blurred placeholder, with their real proportions so nothing shifts as they load.
  * If there is no media, nothing is rendered at all.
@@ -51,7 +61,7 @@ export function Media({ media, sizes = '(min-width: 900px) 50vw, 100vw', priorit
   const style = { ...(ratio ? { ['--ratio' as string]: ratio } : m.width && m.height ? { ['--ratio' as string]: `${m.width} / ${m.height}` } : {}), ...(blur ? { backgroundImage: `url("${blur}")` } : {}) }
   const cls = `media${natural ? ' natural' : ''}${className ? ' ' + className : ''}`
   // eslint-disable-next-line @next/next/no-img-element
-  const img = <img src={sized(m.url, 1200)} srcSet={srcset(m)} sizes={sizes} alt={m.alt ?? ''} width={m.width ?? undefined} height={m.height ?? undefined} loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : undefined} decoding="async"
+  const img = <img src={sized(m.url, 1200)} srcSet={srcset(m)} sizes={cut(sizes, m, ratio)} alt={m.alt ?? ''} width={m.width ?? undefined} height={m.height ?? undefined} loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : undefined} decoding="async"
     style={m.focalX != null && m.focalY != null ? { objectPosition: `${m.focalX}% ${m.focalY}%` } : undefined} />
   return (
     <span className={cls} style={style} {...(zoom ? { 'data-zoom': sized(m.url, 1920, 90), 'data-caption': caption ?? m.caption ?? m.alt ?? '', 'data-credit': credit ?? m.credit ?? undefined, tabIndex: 0, role: 'button', 'aria-label': `Enlarge: ${m.alt ?? 'photograph'}` } : {})}>

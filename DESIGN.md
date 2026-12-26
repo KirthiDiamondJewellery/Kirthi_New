@@ -219,7 +219,7 @@ Size and line height. "36 to 50" means that it grows with the screen.
 | Quote, italic | 28/1.15 | 44 |
 | Price | 30/1.1 | the same |
 | Step number, with a full stop | 19/1.3 | the same |
-| Year in a timeline; words in place of a year are about half as large | 64/0.86 | 64 to 104 |
+| Year in a timeline; words in place of a year are about half as large | 64/0.86 | 64 to 104, in an article at most 72 |
 | Line back to the home page | 22/1.15 | the same |
 | **In Instrument Sans** | | |
 | Small heading, weight 600; inside a text as large as the text | 17/1.3 | the same |
@@ -243,7 +243,7 @@ Size and line height. "36 to 50" means that it grows with the screen.
 - **Fractions.** Instrument Sans has no ½, ¼ or ¾. Write 0.5.
 - **Also missing** from both typefaces: the arrows ← and →, Malayalam, and letters such as ā and ṇ. The device draws these too. A title or a quotation in Malayalam on the page of a bridal story or a commission gets more height between its lines (1.35).
 - **Units** are written 18kt, 1.01 ct, 4.2 g.
-- **A number stays on one line with what belongs to it**: a telephone number, opening hours, a weight or a length of time, a day and its month, a town and its PIN code. `tie()` in `src/lib/text.ts` sees to it, wherever a text of the house is drawn. The comparison table is the exception: its narrow columns need every place where a line may break.
+- **A number stays on one line with what belongs to it**: a telephone number, opening hours, a weight or a length of time, a day and its month, a town and its PIN code. `tie()` in `src/lib/text.ts` sees to it, wherever a text of the house is drawn. At most 16 letters are held together in a text and 14 in a title. A longer range breaks at its "to", never within a number. The comparison table is the exception: its narrow columns need every place where a line may break.
 
 ## Layout
 
@@ -313,7 +313,7 @@ Flat. Depth comes from the ground a thing lies on, not from shadows, blur or gra
 
 ### Dock
 
-The bar with the main button. On phones it lies along the bottom edge on the page's own ground, with a thin line above. On wide screens it moves into the header. On the page of a piece it holds two buttons, "Enquire" and "Consultation". The words "Request a consultation" are edited in the admin, under Navigation; words of the house's own then stand in place of "Consultation" too. Contact shows the form itself, so neither the dock nor its buttons in the header appear there.
+The bar with the main button. On phones it lies along the bottom edge on the page's own ground, with a thin line above. On wide screens it moves into the header. On the page of a piece it holds two buttons, "Enquire" and "Consultation". The words "Request a consultation" are edited in the admin, under Navigation; words of the house's own then stand in place of "Consultation" too. Contact shows the form itself, so neither the dock nor its buttons in the header appear there, and the button in the menu leads to it.
 
 ### Enquiry sheet
 
@@ -336,7 +336,7 @@ The bar with the main button. On phones it lies along the bottom edge on the pag
 | Articles | first one large, then picture at the left (96 wide) | first one across both columns, then 2 columns, picture 160 wide |
 | Bridal stories | one column; from 600 on 2 columns, the first story across both | the same |
 | Commissions, chosen for a page | swiped like collections | 3 columns |
-| People | 2 columns, or one when a biography is shown | 4 columns, or 3 when a biography is shown |
+| People | 2 columns, or one when a biography is shown | 4 columns, or 3 when a biography is shown; fewer as long as each would have less than 150 |
 | Dates of a timeline | one column | 3 columns; two or four dates in 2 |
 | Parts of the house, on the home page | one column, no pictures | the same |
 | Boutiques | one column, no pictures | 2 columns; name, address, hours, number and buttons each stand level with those beside them |
@@ -369,7 +369,9 @@ An entry shows its name and one quiet line; the first article also its summary. 
 
 Staff build pages from 31 kinds of blocks, which the admin calls sections. Each has a width, an alignment, a background ("Same as the page", "Deep", "Stone"), a caption, a credit and a switch to hide it. A block uses the parts above and brings no look of its own.
 
-- **Width.** At "Text width" a block stands in the column of the words. On a wide screen "Wide" gives pictures, films and tables the whole width, from one side margin to the other. "Full bleed" takes pictures and films to both edges of the window, on a phone too. A film that is narrower than the window when it is shown whole stands on a dark ground there. Running text keeps its column on reading pages and at "Full bleed". At "Wide" it runs across the whole page elsewhere, so long text stays at "Text width". A swiped gallery and a comparison slider set to either are at most 84% of the window high, so on a wide screen an upright photograph loses about half of its height there.
+- **Width.** At "Text width" a block stands in the column of the words. On a wide screen "Wide" gives pictures, films and tables the whole width, from one side margin to the other. "Full bleed" takes pictures and films to both edges of the window, on a phone too. A film that is narrower than the window when it is shown whole stands on a dark ground there. Running text keeps its column on reading pages and at "Full bleed". At "Wide" it runs across the whole page elsewhere, so long text stays at "Text width". A swiped gallery and a comparison slider set to either are at most 84% of the window high, so on a wide screen an upright photograph loses about half of its height there. In a text that holds a photograph the setting counts for the photograph: the words keep their column, and the name of the picture stands at the margin when the picture reaches the edge.
+- **Alignment.** Buttons, telephone numbers, the numbers and marks of a list, the line of a quotation, sentences and a photograph by itself go with the words, to the middle or to the end. The number of a step then stands above its words. The names beneath pictures and of fields keep their place. Lists, tables and the form keep their width.
+- **How large a photograph is fetched.** As large as it is shown, and no larger. Every place in the code that draws one says how wide it is there (`sizes`). `Media` adds what the frame cuts off at the sides, and `asLargeAsShown` in `scripts/verify/look.ts` measures it on phone, tablet and wide screens.
 - **Many questions.** When the blocks of a page hold more than eight questions together, the answers are folded: each question with a plus at the right, the first of each group open.
 
 ### Foot of the page

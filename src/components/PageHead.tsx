@@ -1,6 +1,6 @@
 import { asMedia, Film } from '@/components/Media'
 import { videoObject, type SiteInfo } from '@/lib/structuredData'
-import { tie } from '@/lib/text'
+import { langOf, tie } from '@/lib/text'
 import type { Page } from '@/payload-types'
 
 /** The top of a page: a short line, the title, and a few words of introduction. */
@@ -8,7 +8,7 @@ export function PageHead({ kicker, title, text }: { kicker?: string | null; titl
   return (
     <section className="page-head"><div className="wrap">
       {kicker ? <p className="meta">{tie(kicker)}</p> : null}
-      <h1>{tie(title, 'title')}</h1>
+      <h1 lang={langOf(title)}>{tie(title, 'title')}</h1>
       {text ? <p className="sub" style={{ margin: '12px 0 18px' }}>{tie(text)}</p> : null}
     </div></section>
   )
