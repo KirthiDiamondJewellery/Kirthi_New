@@ -55,7 +55,7 @@ function compare(name: string, shot: Buffer, fail: (m: string) => void, note: (m
     fs.writeFileSync(file, shot)
     return note(`Baseline kept: ${file}`)
   }
-  if (!fs.existsSync(file)) { keep('now', shot); return fail(`${name}: there is no baseline in ${BASELINES}. Look at verify-report/screens/${name}.now.png and, if it is right, run once more with UPDATE_BASELINES=1.`) }
+  if (!fs.existsSync(file)) { keep('now', shot); return fail(`${name}: there is no baseline in ${BASELINES}. Look at verify-report/screens/${name}.now.png and, if it is right, copy it to ${file}.`) }
   const a = PNG.sync.read(fs.readFileSync(file)), b = PNG.sync.read(shot)
   if (a.width !== b.width || a.height !== b.height) { keep('now', shot); return fail(`${name}: size changed from ${a.width}×${a.height} to ${b.width}×${b.height}`) }
   const d = difference(a, b)
