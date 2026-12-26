@@ -93,7 +93,7 @@ async function Waiting({ x, site, kind }: { x: OrderNow; site: Site; kind: Case 
         </> : null}
         {ASKED.includes(kind) && may('more-time') ? <div className="or"><p className="note">You get {LIMITS.moreTime / 60_000} minutes more. You can press this up to ten times.</p><Step order={o} name="more-time">I need more time</Step></div> : null}
         {byLink ? <div className="or"><p className="note">Have you paid already?</p><Step order={o} name="look">Look again</Step></div>
-          : ['taken', 'pending', 'no-link', 'over'].includes(kind) ? <div className="actions"><Step order={o} name="look">Look again</Step></div> : null}
+          : ['taken', 'pending', 'over'].includes(kind) ? <div className="actions"><Step order={o} name="look">Look again</Step></div> : null}
       </section>
       {kind === 'transfer' ? (
         <section className="wrap">
