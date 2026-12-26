@@ -345,13 +345,16 @@ async function complete(payload: Payload, orders: Order[]): Promise<OrderNow[]> 
 
 // ---- Writing (6.4) ----
 class Faster extends Error {}
+/** Everything was written, and only the answer to the last word is missing, because the connection broke. It stands there, or it does not: whoever hears this looks once more, and never says that nothing has happened. */
+export class Unsure extends Error { name = 'Unsure' }
 /**
  * Everything that belongs together, that is rows, their lines in the trail and their mails, all or nothing.
- * Null: somebody else was faster, and nothing was written. It throws when the database refuses, or when the connection breaks at COMMIT.
+ * Null: somebody else was faster, and nothing was written. It throws when the database refuses, and `Unsure` when the connection breaks at COMMIT.
  * One write that fails undoes them all, even if `work` has caught the fault: whoever wants to try again calls this anew.
  */
 export async function together<R>(payload: Payload, work: (t: T) => Promise<R>): Promise<R | null> {
   const db = payload.db as unknown as PostgresAdapter
+  let whole = false
   try {
     return await db.drizzle.transaction(async (tx) => {
       await tx.execute(sql`select set_config('lock_timeout', '5s', true), set_config('idle_in_transaction_session_timeout', '15s', true)`)
@@ -380,10 +383,11 @@ export async function together<R>(payload: Payload, work: (t: T) => Promise<R>):
             where: { and: [{ kind: { equals: 'alarm' } }, { doneAt: { exists: false } }, ...('id' in a ? [{ id: { equals: a.id } }] : [{ order: a.order === null ? { exists: false } : { equals: a.order } }, { what: { in: a.codes } }])] } }))),
         })
         for (const one of writes) await one
+        whole = true
         return answer
       } finally { over = true; await Promise.allSettled(writes) }
     })
-  } catch (e) { if (e instanceof Faster) return null; throw e }
+  } catch (e) { if (e instanceof Faster) return null; throw whole ? new Unsure('The connection broke at the end.', { cause: e }) : e }
 }
 /** The common case: one row, its lines and its mails. */
 export const moveOrder = (payload: Payload, where: Where1, data: Partial<Order>, events: NewEvent[] = []) => together(payload, async (t) => {

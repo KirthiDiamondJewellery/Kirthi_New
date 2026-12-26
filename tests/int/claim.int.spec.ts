@@ -232,6 +232,14 @@ describe('held for a client', () => {
   })
 })
 
+it('when it is written and only the answer of the database is lost, it is sold, and says so', async () => {
+  const piece = await w.piece(), lost = w.answerLost()
+  try { expect(await press(piece, 'sold', { note: 'Paid in cash.' })).toMatchObject({ code: 'ok sold', state: 'sold' }) } finally { lost.mockRestore() }
+  // And when nobody can say whether it is written, nobody says that nothing was changed.
+  const other = await w.piece(), gone = w.answerLost(true)
+  try { expect(await claim(w.deps, other.id, 'sold', {}, MEERA)).toEqual({ ok: false, code: 'changed-meanwhile' }) } finally { gone.mockRestore() }
+  expect([await rows(), (await claim(w.deps, other.id, 'sold', {}, MEERA)).code, await rows()]).toEqual([2, 'sold', 2])
+})
 it('when the database fails it says so, and nothing about the client is in the log', async () => {
   const piece = await w.piece(), log: unknown[] = [], spy = vi.spyOn(payload.logger, 'error').mockImplementation(((...x: unknown[]) => { log.push(x) }) as never)
   const create = vi.spyOn(payload, 'create').mockImplementation((async () => { throw Object.assign(new Error('Failed query: insert … params: Anitha Menon, 919847011111'), { cause: { code: '53300' } }) }) as never)
