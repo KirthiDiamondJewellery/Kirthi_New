@@ -12,8 +12,7 @@ import { forgetCopies, forgetDeleted, forgetHidden } from '@/lib/pictures'
 import { fileDoor, folder, forgetUpload, keepOnlyOurs, sayPlainly, uploadRules } from '@/lib/storage'
 
 const isAi = (_: unknown, s: { provenance?: string }) => s?.provenance === 'ai-extended'
-/** The photographer and the date are asked for from the start, and not only once "Original" is pressed: the form overlooks a choice made just before an answer of the site arrives, and the two boxes then stayed away. */
-const notAi = (_: unknown, s: { provenance?: string }) => !isAi(_, s)
+const isOriginal = (_: unknown, s: { provenance?: string }) => s?.provenance === 'original'
 
 const idOf = (v: unknown) => (v && typeof v === 'object' ? String((v as { id?: unknown }).id ?? '') : String(v ?? ''))
 const titles = (used: Usage[]) => used.slice(0, 5).map((u) => u.title).join(', ') + (used.length > 5 ? ` and ${used.length - 5} more` : '')
@@ -127,7 +126,7 @@ export const Media: CollectionConfig = {
       name: 'provenance', type: 'radio', admin: { description: 'Where this came from. There is no option for material made from nothing: it is never used.' },
       options: [{ label: 'Original: a real photograph or film', value: 'original' }, { label: 'AI-extended from an original', value: 'ai-extended' }],
     },
-    { type: 'row', admin: { condition: notAi }, fields: [
+    { type: 'row', admin: { condition: isOriginal }, fields: [
       { name: 'source', label: 'Photographer or source', type: 'text' },
       { name: 'takenOn', label: 'Date made', type: 'date' },
     ] },

@@ -1,0 +1,35 @@
+// @vitest-environment jsdom
+import { act, createContext, use } from 'react'
+import { createRoot } from 'react-dom/client'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { InTurn } from '@/components/admin/InTurn'
+
+type Ask = (args: { name: string }) => Promise<unknown>
+const ui = vi.hoisted(() => ({ asks: null as unknown as React.Context<Ask> }))
+vi.mock('@payloadcms/ui', () => {
+  ui.asks = createContext<Ask>(null as never)
+  return { useServerFunctions: () => ({ serverFunction: use(ui.asks) }), ServerFunctionsProvider: ({ serverFunction, children }: { serverFunction: Ask; children: React.ReactNode }) => <ui.asks value={serverFunction}>{children}</ui.asks> }
+})
+
+let ask: Ask, root: ReturnType<typeof createRoot>, answer: (state: string) => void
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] }); vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const site: Ask = () => new Promise((done) => { answer = done }), Form = () => { ask = use(ui.asks); return null }
+  root = createRoot(document.body.appendChild(document.createElement('div')))
+  await act(async () => root.render(<ui.asks value={site}><InTurn><Form /></InTurn></ui.asks>))
+})
+afterEach(async () => { await act(async () => root.unmount()); vi.useRealTimers(); vi.unstubAllGlobals() })
+
+const press = () => window.dispatchEvent(new Event('input')), later = (ms: number) => vi.advanceTimersByTimeAsync(ms)
+const asked = (name = 'form-state') => { const got: unknown[] = []; void ask({ name }).then((a) => got.push(a)); return got }
+
+it('an answer that comes just after a change waits until the form has looked at that change', async () => {
+  const got = asked(); await later(600); press(); await later(100); answer('boxes'); await later(400); expect(got).toEqual([])
+  // Something else is changed while it waits, so it waits for that as well.
+  press(); await later(500); expect(got).toEqual([])
+  await later(100); expect(got).toEqual(['boxes'])
+})
+it('an answer is handed on at once when nothing has been changed since the question, and so is every answer that is not about boxes', async () => {
+  press(); await later(250); const got = asked(); await later(50); answer('boxes'); await later(0); expect(got).toEqual(['boxes'])
+  const list = asked('table-state'); press(); answer('rows'); await later(0); expect(list).toEqual(['rows'])
+})
