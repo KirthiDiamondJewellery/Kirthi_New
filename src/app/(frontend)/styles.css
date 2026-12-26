@@ -762,6 +762,17 @@ section.wrap.full > :is(.richtext, blockquote) { grid-column: 2; }
   .piece-top section.piece-info { padding: 0; }
 }
 
+/* ---- Buying: the page of a piece, the form, an order, complaints. Nothing on these pages moves. ---- */
+/* What holds for this piece just now, and what applies to somebody who buys it. */
+.says, .applies { margin-top: 12px; max-width: 36em; font-size: 16px; }
+.says { font-weight: 500; }
+.terms { max-width: 38em; }
+.buy { margin-top: 24px; }
+.buy .note { margin-top: 14px; max-width: 40em; }
+/* Every way to reach the house, with room for a finger. */
+.reach { display: flex; flex-wrap: wrap; gap: 0 28px; }
+.reach a { display: inline-block; padding-block: 9px; font-weight: 500; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 5px; overflow-wrap: anywhere; }
+
 /* On paper: dark letters on white, all pictures of a piece, and nothing that only works on a screen. The bar stands once, at the head of the first sheet. */
 @media print {
   :root { --bg: #fff; --behind: #fff; }

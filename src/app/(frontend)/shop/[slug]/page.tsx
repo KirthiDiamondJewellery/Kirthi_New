@@ -123,10 +123,12 @@ export default async function PiecePage({ params }: Props) {
             <a className={why === null ? 'btn' : 'btn primary'} href={`/contact?piece=${piece.id}`} rel="nofollow" data-open="enquire" data-context="piece">{sold ? 'Ask for one like it' : 'Enquire about this piece'}</a>{' '}
             {chats(shops, s.whatsapp, ask).flatMap((c) => [<a key={c.key} className="btn" href={c.href}>{c.label}</a>, ' '])}
           </p>
-          {why === null ? <><p className="note">Would you like time to think? {text('hold', house, null)}</p><p className="terms">{tie(termsFor(piece, ways, f))}</p></> : null}
+          {why === null ? <p className="applies">Would you like time to think? {text('hold', house, null)}</p> : null}
           <Rich data={piece.description} style={{ marginTop: 22 }} />
         </section>
       </div>
+
+      {why === null ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">The terms</h2><p className="terms">{tie(termsFor(piece, ways, f))}</p></section> : null}
 
       {bench.length > 1 || stones.length ? (
         <section className="wrap" style={{ paddingTop: 0 }}>
