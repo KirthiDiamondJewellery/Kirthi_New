@@ -235,15 +235,22 @@ export async function buyingPages(base: string, admin: { email: string; password
     await waiting.clock.runFor(5000)
     if (!/Five minutes are left\. Press “I need more time” if you need it\./.test(await waiting.locator('#now').innerText())) fail(`Five minutes before the time ends the page of an order says “${await waiting.locator('#now').innerText()}”`)
     await waiting.context().close()
-    // Whoever has perhaps paid already is not asked to pay. So he is not told either how much time he has for it.
-    const unsure = await aPage(390)
-    await unsure.clock.install({ time: until5 - 60_000 })
-    await unsure.goto(site + at('unknown'), { waitUntil: 'load' }); await unsure.clock.runFor(120_000)
-    if (/minutes are left/.test(await unsure.locator('#now').innerText())) fail('An order of which nobody knows whether it is paid says how many minutes are left to pay it')
-    await unsure.context().close()
+    // Whoever has perhaps paid already, or cannot pay, is not asked to. So he is not told either how much time he has for it.
+    for (const name of ['unknown', 'no-link']) {
+      const unsure = await aPage(390)
+      await unsure.clock.install({ time: until5 - 60_000 })
+      await unsure.goto(site + at(name), { waitUntil: 'load' }); await unsure.clock.runFor(120_000)
+      if (/minutes are left/.test(await unsure.locator('#now').innerText())) fail(`${name}: an order that nobody is asked to pay says how many minutes are left to pay it`)
+      await unsure.context().close()
+    }
     const busy = await aPage(390), left = () => busy.evaluate(() => !(window as { same?: true }).same).catch(() => true)
     await busy.goto(site + at('waiting'), { waitUntil: 'load' }); await busy.evaluate(() => { (window as { same?: true }).same = true })
-    await busy.getByRole('button', { name: 'I need more time' }).focus(); answer = { mark: 'another', says: 'Your payment has arrived.' }
+    await busy.getByRole('button', { name: 'I need more time' }).focus()
+    const stands = await busy.locator('#now').innerText(), first = await busy.locator('#now p').first().innerText()
+    answer = { mark: 'another', says: first.replace(/\s/g, ' ') }
+    await busy.waitForResponse((r) => r.url().endsWith('/step'), { timeout: 12_000 }); await busy.waitForTimeout(300)
+    if ((await busy.locator('#now').innerText()) !== stands || (await left())) fail('The page of an order says twice what stands there already')
+    answer = { mark: 'another', says: 'Your payment has arrived.' }
     const told = busy.locator('#now', { hasText: 'Your payment has arrived. Show the order' })
     if (!(await told.waitFor({ timeout: 12_000 }).then(() => true, () => false)) || (await left())) fail('Whoever stands on a button of an order is taken away from it when something has changed, or is not told')
     answer = {}

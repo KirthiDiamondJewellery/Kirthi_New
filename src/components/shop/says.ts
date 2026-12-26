@@ -15,6 +15,9 @@ export type Case =
   | 'paid' | 'about-to-begin' | 'being-made' | 'on-its-way' | 'to-collect' | 'delivered' | 'returning' | 'in-repair' | 'returned' | 'lost'
   | 'held' | 'held-over' | 'ordering' | 'hold-over' | 'sold'
 
+/** In these cases the page has the link to pay, and says until when. */
+export const PAYS: Case[] = ['waiting', 'failed']
+
 const ahead = (iso: string | null | undefined, now: Date) => Boolean(iso && new Date(iso) > now)
 /** The line of the trail that says how the order ended: who did it, and why. */
 export const ending = ({ events }: OrderNow) => events.find((e) => e.kind === 'step' && ['late', 'cancel', 'end', 'end-paid', 'replaced'].includes(e.what))
@@ -26,8 +29,10 @@ export function caseOf(x: OrderNow, now: Date): Case {
   switch (o.state) {
     case 'awaiting':
       if (o.byTransfer) return ahead(o.payBy, now) ? 'transfer' : 'transfer-over'
-      if (o.attempt && o.attempt !== 'failed') return o.attempt
-      return !ahead(o.payBy, now) ? 'over' : !o.linkUrl ? 'no-link' : (o.attempt ?? 'waiting')
+      if (o.attempt && !['failed', 'unknown'].includes(o.attempt)) return o.attempt
+      // Whoever never had a link cannot have paid on it, also when Razorpay has not answered since. With the link his time begins anew.
+      if (!o.linkUrl) return 'no-link'
+      return o.attempt === 'unknown' ? o.attempt : ahead(o.payBy, now) ? (o.attempt ?? 'waiting') : 'over'
     case 'expired': case 'cancelled':
       // Money that came after the end stands on the row before anybody has decided about it.
       if (!o.number && o.paymentId && o.refundDue == null) return 'money-waits'
@@ -142,9 +147,12 @@ export function says(x: OrderNow, site: Site, offer: Offer): { head: string; lin
 }
 
 /** Codes that say something only as long as this is so. The page can be opened again with the same address much later. */
-const HOLDS: Record<string, (x: OrderNow) => boolean> = {
-  ...Object.fromEntries(['place', 'change', 'moved', 'more-time', 'not-extended', 'under-way', 'again'].map((code) => [code, (x: OrderNow) => x.order.state === 'awaiting'])),
-  link: ({ order: o }) => o.state === 'awaiting' && Boolean(o.linkId),
+const HOLDS: Record<string, (x: OrderNow, kind: Case) => boolean> = {
+  change: ({ order: o }) => o.state === 'awaiting', moved: ({ order: o }) => o.state === 'awaiting',
+  // Nobody is asked to pay who has perhaps paid already, or cannot. The browser's Back leads from Razorpay's page to the first of them.
+  place: (_, kind) => kind === 'waiting' || kind === 'transfer', link: (_, kind) => kind === 'waiting', again: () => false,
+  'more-time': (_, kind) => PAYS.includes(kind), 'not-extended': (_, kind) => PAYS.includes(kind),
+  'under-way': ({ order: o }) => o.state === 'awaiting' && ['pending', 'taken', 'unknown'].includes(o.attempt ?? ''),
   pan: ({ order: o }) => ['paid', 'making'].includes(o.state) && !o.panWanted,
   'pan-wrong': ({ order: o }) => Boolean(o.panWanted),
   'cancel-wish': ({ events }) => openAlarms(events, 'cancel-wish').length > 0,
@@ -152,7 +160,7 @@ const HOLDS: Record<string, (x: OrderNow) => boolean> = {
 }
 /** The answer to the last step, which the address names (`?said=`). Nothing is said twice: where the answer is the new state, the page says it already. */
 export function answer(code: unknown, x: OrderNow, site: Site): string | null {
-  if (!isSaid(code, 'buyer') || HOLDS[code]?.(x) === false) return null
+  if (!isSaid(code, 'buyer') || HOLDS[code]?.(x, caseOf(x, site.now)) === false) return null
   const line = said(code, 'buyer', x.order, { call: callDay(site.now, site.boutiques) })
   return line === `${LABEL[x.order.state](x.order).buyer}.` ? null : line
 }
