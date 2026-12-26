@@ -108,8 +108,10 @@ export async function standsOut(page: Page, url: string, fail: Say) {
     await visit(page, url, width)
     // From here on the browser takes the focus for that of a keyboard, and draws the ring.
     await page.keyboard.press('Tab')
-    for (const at of await page.locator(':is(header, main, .dock, .foot) :is(a, button, input, select, textarea, [tabindex="0"]):visible').all()) {
-      const is = await at.evaluate((at: HTMLElement) => {
+    // The bar and the button at the foot come first, from the top of the page: that button steps back when the walk brings the page's own into sight.
+    for (const part of [':is(header, .dock)', ':is(main, .foot)']) for (const one of await page.locator(`${part} :is(a, button, input, select, textarea, [tabindex="0"]):visible`).elementHandles()) {
+      const is = await one.evaluate((one) => {
+        const at = one as HTMLElement
         if (at.tabIndex < 0) return null
         at.focus()
         // The handle of a comparison lies unseen over its pictures, which carry the ring for it.
