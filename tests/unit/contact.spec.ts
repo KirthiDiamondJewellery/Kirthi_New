@@ -82,7 +82,7 @@ describe('the same number everywhere', () => {
     vi.unstubAllEnvs()
     const html = renderToStaticMarkup(Broken({ retry: () => undefined }))
     expect(links(html)).toEqual(['tel:+914842345678'])
-    expect(html).toContain('Kochi +91 (0)484 234 5678')
+    expect(html, 'and never breaks in the middle of the number').toContain('Kochi +91\u00a0(0)484\u00a0234\u00a05678')
   })
 })
 
