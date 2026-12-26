@@ -27,14 +27,16 @@ export function Escape({ children }: { children?: ReactNode }) {
     const back = (e: Event & { navigationType?: string }) => {
       if (e.navigationType !== 'traverse' || !e.cancelable || !document.querySelector('dialog[open]')) return
       e.preventDefault()
+      // What asks before a page is left asks for the page beneath. Its question would stand over the one of the window.
+      e.stopImmediatePropagation()
       ;(document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true, cancelable: true }))
     }
     // Not every browser can say yet that somebody goes back. There it stays as it was.
     const ways = (window as { navigation?: EventTarget }).navigation
     window.addEventListener('keydown', hear, true)
     document.documentElement.addEventListener('keydown', further, true)
-    ways?.addEventListener('navigate', back)
-    return () => { window.removeEventListener('keydown', hear, true); document.documentElement.removeEventListener('keydown', further, true); ways?.removeEventListener('navigate', back) }
+    ways?.addEventListener('navigate', back, true)
+    return () => { window.removeEventListener('keydown', hear, true); document.documentElement.removeEventListener('keydown', further, true); ways?.removeEventListener('navigate', back, true) }
   }, [])
   return children
 }
