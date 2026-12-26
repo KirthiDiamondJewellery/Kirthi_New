@@ -9,6 +9,7 @@ import { globalPublishRules, globalRestoreRules } from '@/hooks/publishRules'
 import { DEFAULT_WORDS } from '@/lib/bannedVocabulary'
 import { numberProblem } from '@/lib/contact'
 import { far, KEEP_DAYS, ratesFrom22 } from '@/lib/goldRate'
+import { wholeMonths } from '@/lib/record'
 import { noteWhoIsAsked } from '@/lib/secondStep'
 
 const row = (...fields: Field[]): Field => ({ type: 'row', fields })
@@ -87,7 +88,7 @@ export const SiteSettings: GlobalConfig = {
     ] },
     { label: 'Signing in and the record', fields: [
       { name: 'secondStep', label: 'Ask for a second step', type: 'select', required: true, defaultValue: 'nobody', options: [{ label: 'Nobody', value: 'nobody' }, { label: 'The owner', value: 'owner' }, { label: 'Everybody', value: 'everybody' }], admin: { isClearable: false, description: 'After the password, the site then asks for a code from an app on the phone. So a password that somebody has found out opens nothing. It is set up at the next sign-in, which takes about two minutes. Nobody is signed out by a change here. So leave this page open and sign in once on your phone: if something is in the way, you can still choose “Nobody”. “The owner” means everybody whose role is Owner. As soon as somebody is no longer asked, what they have set up is forgotten. If a phone is lost, an owner takes the second step off that person’s account, under Users.' } },
-      { name: 'recordMonths', label: 'Months the record of changes is kept', type: 'number', min: 12, admin: { step: 1, description: 'Older lines are deleted every night. Empty: they stay for good. It cannot be fewer than 12, because the rules on personal data ask for a year.' } },
+      { name: 'recordMonths', label: 'Months the record of changes is kept', type: 'number', min: 12, max: 120, validate: wholeMonths, admin: { step: 1, description: 'Older lines are deleted every night. Empty: they stay for good. It cannot be fewer than 12, because the rules on personal data ask for a year, nor more than 120.' } },
     ] },
   ] }],
 }

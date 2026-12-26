@@ -11827,7 +11827,7 @@ export interface SiteSetting {
    */
   secondStep: 'nobody' | 'owner' | 'everybody';
   /**
-   * Older lines are deleted every night. Empty: they stay for good. It cannot be fewer than 12, because the rules on personal data ask for a year.
+   * Older lines are deleted every night. Empty: they stay for good. It cannot be fewer than 12, because the rules on personal data ask for a year, nor more than 120.
    */
   recordMonths?: number | null;
   updatedAt?: string | null;

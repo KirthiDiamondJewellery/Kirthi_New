@@ -3,7 +3,7 @@ import { dayBegins, indiaDate } from './india'
 import { afterwards } from './problems'
 
 /** Lines that tell of something without anything having been changed that stands in a form. Nobody's save is held up by them. */
-export const ONLY_NOTED = ['opened', 'signed in', 'new password by link', 'wrong code refused', 'lock lifted', 'second step set up', 'second step taken off', 'new spare codes']
+export const ONLY_NOTED = ['opened', 'list opened', 'signed in', 'new password by link', 'wrong code refused', 'lock lifted', 'second step set up', 'second step taken off', 'new spare codes']
 
 type Line = { area?: string | null; document?: string | null; title?: string | null; about?: string }
 
@@ -31,21 +31,28 @@ export const nameTheEntries: CollectionAfterOperationHook = async ({ args, opera
   return result
 }
 
-/** Whoever opens a request sees somebody's name and number, so that is written down: one line for each person, request and day. */
+/**
+ * Whoever opens a request sees somebody's name and number, so that is written down: one line for each person, request and day.
+ * The list shows names and numbers too, and every request can be read by asking for it as a list of one. So who has read the
+ * list stands there as well, once a day.
+ */
 export const noteOpened: CollectionAfterOperationHook = ({ args, operation, req, result }) => {
-  const { payload, user } = req
-  if (operation === 'findByID' && user && result && !(args as { overrideAccess?: boolean }).overrideAccess) afterwards(() => opened(payload, user, String((result as { id: number }).id)))
+  const { payload, user } = req, { id, docs } = (result ?? {}) as { id?: number; docs?: unknown[] }
+  if (user && !(args as { overrideAccess?: boolean }).overrideAccess) {
+    if (operation === 'findByID' && id) afterwards(() => opened(payload, user, String(id)))
+    if (operation === 'find' && docs?.length) afterwards(() => opened(payload, user))
+  }
   return result
 }
 /** Done after the answer has gone, so nobody waits for it, and a request can be read although this cannot be written. */
-async function opened(payload: Payload, user: NonNullable<PayloadRequest['user']>, document: string) {
-  const now = new Date(), once = `${document} ${user.id} ${indiaDate(now)}`
+async function opened(payload: Payload, user: NonNullable<PayloadRequest['user']>, document?: string) {
+  const now = new Date(), once = `${document ?? 'list'} ${user.id} ${indiaDate(now)}`
   try {
     if (await payload.db.findOne({ collection: 'audit-log', where: { once: { equals: once } } })) return
-    await payload.db.create({ collection: 'audit-log', data: { at: now.toISOString(), user: user.id, userEmail: user.email, action: 'opened', area: 'enquiries', document, once } })
+    await payload.db.create({ collection: 'audit-log', data: { at: now.toISOString(), user: user.id, userEmail: user.email, area: 'enquiries', ...(document ? { action: 'opened', document } : { action: 'list opened', title: 'Enquiries' }), once } })
   } catch (e) {
     // Of several in the same moment the database takes one.
-    if ((e as Error).name !== 'ValidationError') payload.logger.error({ code: (e as { cause?: { code?: string } }).cause?.code, request: document }, 'That a request was opened could not be written into the record of changes.')
+    if ((e as Error).name !== 'ValidationError') payload.logger.error({ code: (e as { cause?: { code?: string } }).cause?.code, request: document ?? 'the list' }, 'That a request was opened could not be written into the record of changes.')
   }
 }
 
@@ -54,6 +61,8 @@ export function monthsBefore(now: Date, months: number): string {
   const [y, m, d] = indiaDate(now).split('-').map(Number), last = new Date(Date.UTC(y, m - months, 0)).getUTCDate()
   return dayBegins(new Date(Date.UTC(y, m - 1 - months, Math.min(d, last), 12)))
 }
+/** Not half a month, and not so many that no calendar has the day: the nightly round would stop there every night. */
+export const wholeMonths = (n?: number | null) => n == null || (Number.isInteger(n) && n >= 12 && n <= 120) || 'Give a whole number between 12 and 120, or leave the box empty and the lines stay.'
 /** Lines that are older than the owner has set go. While the box is empty they all stay. */
 export async function forgetOldLines(payload: Payload, now = new Date()) {
   const { recordMonths } = await payload.findGlobal({ slug: 'site-settings', depth: 0 })

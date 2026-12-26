@@ -159,6 +159,30 @@ describe('who opened a request', () => {
     expect(await opened(id)).toEqual([])
     expect(await opened(999999)).toEqual([])
   })
+  it('is not all: who reads the list, which shows names and numbers too, stands there once for each person and day', async () => {
+    // As the day begins in the house. A sign-in lasts for eight hours, so everybody comes anew.
+    const at = async (moment: string) => { vi.setSystemTime(new Date(moment)); for (const [b, email] of [[editor, EDITOR], [other, OTHER], [writer, WRITER]] as const) await b.signIn(email, PASSWORD) }
+    const { id } = await request('Rohini Made Up'), lists = () => stored('enquiries', `AND action = 'list opened' AND at > '2027-02-01'`)
+    await at('2027-02-03T10:00:00+05:30')
+    // The whole list, one page of it, and a single request asked for in the way of a list.
+    for (const [b, how] of [[editor, '?limit=100'], [editor, `?where[id][equals]=${id}`], [other, '?limit=1&page=1']] as const) expect((await b.ask(`/api/enquiries${how}`, undefined, 'GET')).status).toBe(200)
+    await Promise.all(Array.from({ length: 4 }, () => editor.ask('/api/enquiries', undefined, 'GET')))
+    // Whoever may not read it, whoever is told only how many there are, and what the site reads for itself.
+    expect((await writer.ask('/api/enquiries', undefined, 'GET')).status).toBeGreaterThanOrEqual(400)
+    expect((await writer.ask('/api/enquiries/count', undefined, 'GET')).status).toBeGreaterThanOrEqual(400)
+    await payload.find({ collection: 'enquiries' })
+    await until(async () => (await lists()).length > 1)
+    await quiet()
+    expect((await lists()).map((l) => [l.user_email, l.document]).sort()).toEqual([[EDITOR, null], [OTHER, null]])
+    await at('2027-02-04T10:00:00+05:30')
+    await editor.ask('/api/enquiries', undefined, 'GET')
+    await until(async () => (await lists()).length > 2)
+    expect(await lists()).toHaveLength(3)
+    await owner.signIn(OWNER, PASSWORD)
+    expect((await seen('enquiries')).at(-1)).toMatchObject({ action: 'list opened', userEmail: EDITOR, about: 'Enquiries' })
+    expect(await opened(id)).toEqual([])
+    expect(JSON.stringify(await stored('enquiries'))).not.toContain('Rohini')
+  })
   it('neither stops nor slows the reading when it cannot be written', async () => {
     const { id } = await request('Usha Made Up'), error = vi.spyOn(payload.logger, 'error').mockImplementation(() => {}), create = payload.db.create.bind(payload.db)
     // The line is held up until the answer has been read. Whoever waited for it would wait for ever.
@@ -196,6 +220,13 @@ describe('how long the lines stay', () => {
     await line('2001-01-01')
     await keepHouse(payload)
     expect(await left()).toEqual(['2001-01-01'])
+  })
+  it('is a whole number between one year and ten, because the night stumbles over a day that no calendar has', async () => {
+    for (const months of [0, -13, 11, 12.5, 13.9, 121, 100_000, 1e9]) { const r = await period(months); expect([r.status, await says(r)], String(months)).toEqual([400, expect.stringContaining('Months the record of changes is kept')]) }
+    const told = await period(100_000).then((r) => r.json()) as { errors: { data: { errors: { message: string }[] } }[] }
+    expect(told.errors[0].data.errors[0].message).toBe('Give a whole number between 12 and 120, or leave the box empty and the lines stay.')
+    for (const months of [12, 120]) { expect((await period(months)).status).toBe(200); await line('2001-01-01'); await keepHouse(payload); expect(await left()).toEqual([]) }
+    expect((await period(null)).status).toBe(200)
   })
   it('is what the box says, counted from the day in India, and never less than a year', async () => {
     expect((await period(11)).status).toBe(400)
