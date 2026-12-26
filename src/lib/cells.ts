@@ -103,8 +103,9 @@ export function dayOf(cell: Cell, today: string): string | null {
   const named = (m3 ?? m4)?.toLowerCase(), written = y1 ?? y2 ?? y3 ?? y4, day = Number(d1 ?? d2 ?? d3 ?? d4), month = named ? MONTHS.indexOf(named.slice(0, 3)) + 1 : Number(m1 ?? m2)
   if (!written || (named && !month)) return unclear()
   if (month > 12) return unclear('has no such month', day <= 12 ? `The day comes first: ${month}/${day}/${written}.` : AS_DAY)
-  // “98” is 1998: a photograph from 2098 there is not.
-  const year = Number(written), iso = isoDay(written.length > 2 ? year : year + (2000 + year > Number(today.slice(0, 4)) ? 1900 : 2000), month, day)
+  // “98” could be 1998 or 2098, and neither is chosen.
+  const year = Number(written.padStart(4, '20')), iso = isoDay(year, month, day)
+  if (written.length < 4 && year > Number(today.slice(0, 4))) return unclear(undefined, 'Write the year in full, for example 24/12/2026.')
   if (!iso) return unclear('is not in the calendar')
   return iso > today ? unclear('is still to come', 'Write the day on which it was taken.') : iso
 }

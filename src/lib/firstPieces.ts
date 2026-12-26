@@ -65,13 +65,19 @@ export const BOUTIQUES = ['Kochi', 'Calicut']
 /** A heading without its star and its unit, as a sentence names it. */
 export const plainHeading = (heading: string) => heading.replace(/\*$| \(.*$/, '')
 
-export type Photograph = { name: string; path: string; mark: string; type: string; boxes: Row }
+/** `row`: where the sheet says what it shows. */
+export type Photograph = { name: string; path: string; mark: string; type: string; boxes: Row; row?: number }
 export type Piece = { reference: string; name: string; row: number; boxes: Row; named: { collection?: string; liesAt?: string }; photographs: { photo: Photograph; role: string }[] }
 export type Read = { pieces: Piece[]; mistakes: string[]; remarks: string[] }
 
 const same = (a: string, b: string) => oneLine(a).toLowerCase() === oneLine(b).toLowerCase()
 /** The names of many files, or of some of them. */
 const some = (names: string[]) => andList(names.length > 12 ? [...names.slice(0, 10), `${names.length - 10} more`] : names)
+/** Mistakes in the order in which somebody goes through the workbook, sheet after sheet and row after row, and after them the files. */
+export function inOrder(mistakes: string[]) {
+  const kinds = Object.keys(SHEETS), at = (says: string) => { const [, kind, row = 0] = /^(\w+)(?:, row (\d+))?[,:] /.exec(says) ?? []; return (kinds.includes(kind) ? kinds.indexOf(kind) : kinds.length) * 2 ** 21 + Number(row) }
+  return mistakes.sort((a, b) => at(a) - at(b))
+}
 /** The letters over a column, counted from 0. */
 const letters = (i: number): string => (i < 26 ? '' : letters(Math.floor(i / 26) - 1)) + String.fromCharCode(65 + (i % 26))
 
@@ -225,7 +231,7 @@ export async function readPieces(folder: string, config: SanitizedConfig, now = 
       if (fits) boxes.goldPurity = usual
       note(fits ? `No gold purity is written for {}, though the metal is gold. The first choice of the admin is entered: ${called(usual)}. Look whether that is right.` : `No gold purity is written for {}, and the metal names another than the first choice of the admin, ${called(usual)}. The box stays empty. Write the purity there.`)
     }
-    if (!p.goldWeight && netWeight && goldPurity !== NO_GOLD && (gold || !metal)) { boxes.goldWeight = netWeight; note('The gold to charge is not written for {}. The net weight is entered there.') }
+    if (!p.goldWeight && netWeight && goldPurity !== NO_GOLD && (gold || !metal)) { boxes.goldWeight = netWeight; note('The gold to charge is not written for {some}. The net weight is entered there.') }
     if (/(^|\s)rings?$/i.test(p.category ?? '') && !/\b(ear|nose|toe)\s*rings?$/i.test(p.category!) && is.isRing === null) note('The category says ring for {}, and “Is it a ring?” is empty. Write Yes there, or the site does not ask for the size.')
     pieces.push({ reference, name: p.name ?? '', row, boxes, named: { ...(is.collection ? { collection: String(is.collection) } : {}), ...(is.liesAt ? { liesAt: String(is.liesAt) } : {}) }, photographs: [] })
   }
@@ -264,6 +270,7 @@ export async function readPieces(folder: string, config: SanitizedConfig, now = 
       const is = (box: string) => one.rows.find((r) => (r.is[box] ?? null) !== null)?.is[box] ?? null, withheld = is('withheld') === true, source = is('source')
       // That it is a real photograph of the piece is a statement of the house, which makes it by naming who took it.
       one.photo.boxes = { alt: is('alt'), provenance: source ? 'original' : null, source, takenOn: is('takenOn') ?? (looked.day && noonOf(looked.day)), withheld, peopleShown: withheld ? 'Somebody who can be recognised' : null }
+      one.photo.row = one.rows.find((r) => r.is.alt)?.row
       photos.set(file, one.photo)
     }
   }
@@ -278,12 +285,14 @@ export async function readPieces(folder: string, config: SanitizedConfig, now = 
 
   // 5. What the house should know, and what is not read.
   remarks.unshift(...sheets.filter((s) => !used.has(s) && s.rows.length && !ASIDE.some((a) => isKind(s, a))).map((s) => `The sheet “${s.name}” is not read.`))
-  remarks.push(...[...notes].map(([says, references]) => says.replace('{}', andList(references))))
+  // Where somebody has to look at each piece, each is named.
+  remarks.push(...[...notes].map(([says, references]) => says.replace('{}', andList(references)).replace('{some}', some(references))))
   const which = (box: string, is: (value: unknown) => boolean) => [...byMark.values()].filter(({ photo }) => is(photo.boxes[box])).map(({ photo }) => photo.name), undated = which('takenOn', (v) => !v), people = which('withheld', Boolean), rest = names.filter((n) => n !== book && !PICTURE.test(n) && !photos.has(n))
   if (undated.length) remarks.push(`No day is noted in ${some(undated)}, and none is written on the sheet. “Date made” stays empty.`)
   if (people.length) remarks.push(`Somebody can be recognised in ${andList(people)}. It is loaded with a tick at “Take it off the site”. Once that person has agreed in writing, add the paper to the photograph, under Details, and take the tick away.`)
   if (stray.length) remarks.push(`These photographs belong to no piece, and are not loaded: ${some(stray)}. Give each a row on the sheet “Photographs”, or a name such as ${pieces[0]?.reference ?? EXAMPLE}-1.jpg.`)
   if (rest.length) remarks.push(`These are no photographs, and are not loaded: ${some(rest)}. Films and papers are put in by hand, in the library of the admin.`)
+  inOrder(mistakes)
   return all
 }
 const TIDY = { huid: tidyHuid, certificateNumber: tidyNumber }

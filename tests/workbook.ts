@@ -1,4 +1,5 @@
 import { crc32, deflateRawSync } from 'node:zlib'
+import { plainHeading, SHEETS } from '@/lib/firstPieces'
 
 /** One file in a zip. What is not usual about it is said: it is kept as it is, it lies about its size, it is locked, or its size follows behind it. */
 type Packed = { data: string | Buffer; stored?: boolean; says?: number; locked?: boolean; late?: boolean }
@@ -61,3 +62,10 @@ export function book(sheets: Record<string, (Value[] | null)[]>) {
     'xl/sharedStrings.xml': `${HEAD}<sst xmlns="${MAIN}" count="${words.length}" uniqueCount="${words.length}">${words.map((s) => `<si><t xml:space="preserve">${escaped(s)}</t></si>`).join('')}</sst>`,
   })
 }
+
+export type Line = Record<string, Value>
+/** A workbook in which these rows are filled in. A heading may be written here without its unit, “Net weight” for “Net weight (g)”. The first row of each sheet has its headings, so what is filled in begins in row 2. */
+export const filled = (sheets: Partial<Record<string, Line[]>>) => book(Object.fromEntries(Object.entries(sheets).map(([name, lines]) => {
+  const used = [...new Set(lines!.flatMap((l) => Object.keys(l)))], full = (h: string) => SHEETS[name as keyof typeof SHEETS]?.find((x) => plainHeading(x.heading) === h)?.heading ?? h
+  return [name, [used.map(full), ...lines!.map((l) => used.map((h) => l[h]))]]
+})))
