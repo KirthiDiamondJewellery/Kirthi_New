@@ -13,8 +13,9 @@ import './styles.css'
 
 // Two families, self-hosted: a book serif for headings and a plain sans for everything else. The rupee sign was put into the
 // serif from the family's own file of further letters (latin-ext), so that a price is set in one face. The sans has none.
-const serif = localFont({ src: [{ path: '../../fonts/newsreader-latin-400-normal.woff2', weight: '400', style: 'normal' }, { path: '../../fonts/newsreader-latin-400-italic.woff2', weight: '400', style: 'italic' }], variable: '--font-serif', display: 'swap', fallback: ['Georgia', 'Times New Roman', 'serif'], adjustFontFallback: 'Times New Roman' })
-const sans = localFont({ src: '../../fonts/instrument-sans-latin-wght-normal.woff2', variable: '--font-sans', weight: '400 700', display: 'swap', fallback: ['system-ui', 'Arial', 'sans-serif'], adjustFontFallback: 'Arial' })
+// What stands in for them until they have come is adjusted in styles.css: Next.js would do it for Arial and Times alone, which no Android phone has.
+const serif = localFont({ src: [{ path: '../../fonts/newsreader-latin-400-normal.woff2', weight: '400', style: 'normal' }, { path: '../../fonts/newsreader-latin-400-italic.woff2', weight: '400', style: 'italic' }], variable: '--font-serif', display: 'swap', fallback: ['StandInSerif', 'StandInSerifAndroid', 'Georgia', 'Times New Roman', 'serif'], adjustFontFallback: false })
+const sans = localFont({ src: '../../fonts/instrument-sans-latin-wght-normal.woff2', variable: '--font-sans', weight: '400 700', display: 'swap', fallback: ['StandInSans', 'system-ui', 'Arial', 'sans-serif'], adjustFontFallback: false })
 
 export const revalidate = 300
 export const viewport: Viewport = { themeColor: '#18222a', width: 'device-width', initialScale: 1, viewportFit: 'cover' }
