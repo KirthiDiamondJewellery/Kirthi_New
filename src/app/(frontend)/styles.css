@@ -587,7 +587,7 @@ input, select, textarea { background: #f4f7f8; border-color: #5a676f; color: #16
   .gallery-meta { padding-top: 6px; }
 }
 @media (hover: hover) and (pointer: fine) {
-  .tile:hover h3, .story:hover h3, a.card:hover h3, .strip a:hover h3, .questions summary:hover h3 { text-decoration: underline; text-decoration-color: var(--line); text-decoration-thickness: 1px; text-underline-offset: 4px; }
+  .tile:hover h3, .story:hover h3, a.card:hover h3, .strip a:hover h3, .questions summary:hover :is(h2, h3) { text-decoration: underline; text-decoration-color: var(--line); text-decoration-thickness: 1px; text-underline-offset: 4px; }
   .place:hover, .back-home:hover { border-color: #bf934c; }
   .menu-list a:hover .t { color: #e2bd7c; }
   .back-home:hover b { text-decoration: underline; text-decoration-color: var(--line); text-decoration-thickness: 1px; text-underline-offset: 4px; }
@@ -828,6 +828,7 @@ html:has(.buying) :is(.dock, .bar-actions) { display: none; }
 .buying .page-head + section.wrap > .given:first-child { margin-top: 20px; }
 .account { padding: 14px 0; border-block: 1px solid var(--line); font-weight: 500; white-space: pre-line; }
 .buying .questions { padding-block: 10px; }
+.buying .questions h2 { font: 600 17px/1.3 var(--sans); letter-spacing: 0; text-wrap: pretty; }
 .buying .questions:not(:has(details)) { display: none; }
 .buying .questions details:last-child { border-bottom: 1px solid var(--rule); }
 .buying .questions details > form { padding: 4px 0 24px; }

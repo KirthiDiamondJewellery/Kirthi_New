@@ -196,7 +196,12 @@ export async function buyingPages(base: string, admin: { email: string; password
     let arrives: Promise<void> | null = null, go = () => {}
     await far.route('**/buy/**', async (r) => { if (r.request().method() !== 'POST') return r.fallback(); if (!arrives) return r.abort(); await arrives; await r.fallback() })
     await far.goto(site + form, { waitUntil: 'load' }); await far.waitForTimeout(A_PERSON)
+    // What a screen reader hears at the State. Where the buyer himself lives counts only when he collects the piece.
+    const cdp = await far.context().newCDPSession(far), heard = async () => { const { result } = await cdp.send('Runtime.evaluate', { expression: `document.querySelector('main [name=state]')` }), { nodes } = await cdp.send('Accessibility.getPartialAXTree', { objectId: result.objectId, fetchRelatives: false }); return `${nodes[0].name?.value}: ${nodes[0].description?.value ?? ''}` }
+    await far.locator('[name=delivery][value=collect]').check()
+    if (!/^State or union territory: The State where you live\./.test(await heard())) fail(`At the State a screen reader hears “${await heard()}” when the piece is collected`)
     await far.locator('[name=delivery][value=courier]').check(); await far.fill('[name=name]', 'Test Buyer')
+    if ((await heard()) !== 'State or union territory: ') fail(`At the State a screen reader hears “${await heard()}” when a courier brings the piece`)
     await press(); await answered(far)
     if (!/We could not accept the form\. Please try once more, or call us\./.test(await tells()) || (await has()) !== 'Test Buyer, , ') fail(`When the network fails the form says “${await tells()}” and has kept “${await has()}”`)
     arrives = new Promise((done) => { go = done })

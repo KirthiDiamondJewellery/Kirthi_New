@@ -176,12 +176,14 @@ describe('the order page after payment and other endings (13.7)', () => {
   })
 
   it('shows a paid order in full: number, piece, price with its parts, payment, where it goes, what happens next, seller', async () => {
-    const { id: _, ...free } = aPiece({ slug: 'still-free', huid: 'OP9999', liesAt: house.kochi } as Partial<Piece>); await house.make('pieces', free)
+    const { id: _, ...free } = aPiece({ slug: 'still-free', reference: 'R 999', huid: 'OP9999', liesAt: house.kochi } as Partial<Piece>); await house.make('pieces', free)
     const o = await order({ ...paid, ...OTHER, paymentMethod: 'upi', paidAt: later(-120), knownAt: later(-120), handler: user, handlerAt: house.kochi }, [['mail', 'added', { to: 'buyer', text: 'The ring is made one size wider.', doneAt: NOW.toISOString() }]]), p = await page(o)
     for (const said of [`Order ${o.number} (until you paid: ${o.reference}), 26 December 2026`, '18 carat (750), 4.2 g of gold', `Hallmark: HUID ${o.huid}. You can check it in the BIS Care app.`, '₹2,46,100 including GST', 'Labour ₹2,01,111', 'at that day’s gold rate: ₹9,005 per gram of 18 carat (750).',
       `Paid by UPI through Razorpay on 26 December 2026 at 10:00. Payment number ${o.paymentId}.`, 'Goes to Meera, Kochi, 682001. For another address, please call us.', 'We check the piece, pack it and hand it to an insured courier. Before it leaves, Deepa calls you or writes on WhatsApp from +91 98000 00001. It is with Meera by 7 January 2027 at the latest.',
       'Deepa looks after your order: +91 98000 00001', 'This now belongs to your order: “The ring is made one size wider.”', 'You can cancel without charge until we pack the piece. The full amount goes back', 'You buy from Test House LLP', 'We never call to ask for a card number, a one-time code or a second payment. Please print or save this page.', 'Would you rather talk to us?']) expect(p.text).toContain(said)
-    expect(p.blocks).toEqual(['Cancel this order', TERMS, ANOTHER])
+    expect(p.blocks).toEqual(['Cancel this order', TERMS, ANOTHER]); expect(each(p.html, 'option')).toContain('Lotus ring, R 999, ₹2,46,099')
+    // A screen reader goes from heading to heading: nothing here belongs to the part above it.
+    expect(each(p.html, 'h2')).toEqual(['Your order', 'What happens next', 'Cancel this order', TERMS, 'Who you buy from', ANOTHER, 'Would you rather talk to us?'])
   })
   it('says itself which number can be called: an iPhone would make a call of the number of an account, too', async () => {
     const o = await order({ ...paid, handler: user, handlerAt: house.kochi }), it_ = await import('@/app/(frontend)/order/[token]/page')
