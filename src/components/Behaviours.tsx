@@ -10,12 +10,11 @@ let typed: Record<string, string> = {}
 const fill = () => document.querySelectorAll<HTMLFormElement>('.ask form').forEach((form) => { for (const name in typed) { const f = form.elements.namedItem(name) as HTMLInputElement | null; if (f) f.value = typed[name] } })
 
 /**
- * From page to page: where the last tap was, until when another one there does not count, which page is shown, the link by which each
- * page was left, whether this is the way back, and the timer that shuts the menu when the chosen page is slow to come.
+ * From page to page: where and when the last tap was and which window was open then, until when another one there does not count, which
+ * page is shown, the link by which each page was left, whether this is the way back, and the timer that shuts the menu when the chosen
+ * page is slow to come.
  */
-const way = { x: 0, y: 0, deaf: 0, page: '', by: {} as Record<string, string | null>, back: false, menu: undefined as ReturnType<typeof setTimeout> | undefined }
-/** Something else lies under the finger now. */
-const arrived = (ms: number) => { way.deaf = performance.now() + ms }
+const way = { x: 0, y: 0, at: 0, open: undefined as string | undefined, deaf: 0, page: '', by: {} as Record<string, string | null>, back: false, menu: undefined as ReturnType<typeof setTimeout> | undefined }
 
 /**
  * The site's interactions, kept small and free of libraries: the menu and the enquiry sheet, the swipe
@@ -33,18 +32,25 @@ export function Behaviours() {
     const show = (d: HTMLDialogElement) => {
       const root = document.documentElement
       root.style.setProperty('--room', `${innerWidth - root.clientWidth}px`)
+      delete d.dataset.closing
       d.showModal()
-      arrived(350)
     }
     const close = (d: HTMLDialogElement | null) => {
-      if (!d?.open) return
+      if (!d?.open || 'closing' in d.dataset) return
       if (reduce) return d.close()
       d.dataset.closing = ''
       const panel = $('.panel', d) ?? d
       // Hand the panel back to the stylesheet, so the closing movement starts from where the finger left it.
       panel.style.transform = ''
-      // At the end of the movement, or after a while when there was none. Whichever is left over must not shut the window that is opened next.
-      const done = () => { clearTimeout(late); panel.removeEventListener('transitionend', done); delete d.dataset.closing; d.close() }
+      // At the end of its own movement (a button in it has movements too), or after a while when there was none. What is left over must not shut the window that is opened next.
+      const done = (e?: Event) => {
+        if (e && e.target !== panel) return
+        clearTimeout(late)
+        panel.removeEventListener('transitionend', done)
+        if (!('closing' in d.dataset)) return
+        delete d.dataset.closing
+        d.close()
+      }
       const late = setTimeout(done, 400)
       panel.addEventListener('transitionend', done)
     }
@@ -126,11 +132,16 @@ export function Behaviours() {
       const button = e.key === ' ' && t.closest?.<HTMLElement>('a[role="button"]')
       if (button) { e.preventDefault(); if (!e.repeat) button.click() }
     }
-    // Before anybody else hears of it. Somebody who taps everything twice must not press what has only just arrived under the finger.
+    // Before anybody else hears of it. Somebody who taps everything twice must not press what has only just arrived under the finger:
+    // what the first tap has opened or laid bare, or the page it led to. A press of a key says 0 here and always counts.
     const onTap = (e: MouseEvent) => {
-      const { clientX: x, clientY: y } = e
-      if (e.detail && (e.timeStamp < way.deaf || location.pathname !== way.page) && Math.hypot(x - way.x, y - way.y) < 24) { e.preventDefault(); return e.stopImmediatePropagation() }
-      Object.assign(way, { x, y, back: false })
+      const { clientX: x, clientY: y, timeStamp: at } = e, open = $('dialog[open]')?.id
+      if (e.detail) {
+        const twice = at - way.at < 500 && open !== way.open, early = at < way.deaf || location.pathname !== way.page
+        if ((twice || early) && Math.hypot(x - way.x, y - way.y) < 24) { e.preventDefault(); return e.stopImmediatePropagation() }
+        Object.assign(way, { x, y, at, open })
+      }
+      way.back = false
       const link = (e.target as HTMLElement).closest?.('main a[href]')
       if (link) way.by[location.pathname] = link.getAttribute('href')
     }
@@ -180,7 +191,6 @@ export function Behaviours() {
     // What was said about a request has been read when its sheet closes. An answer that comes only afterwards waits for the next opening.
     const onClose = (e: Event) => {
       clearTimeout(way.menu)
-      arrived(350)
       const ask = $('.ask', e.target as HTMLElement)
       if (!ask) return
       thank(ask, false)
@@ -329,7 +339,8 @@ export function Behaviours() {
     document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach((d) => d.close())
     // The keyboard and a screen reader go on at the heading of the new page, or at the place the link names, and on the way back at the link that led away.
     if (way.page && way.page !== location.pathname) {
-      arrived(500)
+      // Whoever goes back has tapped nothing here, and the next tap counts at once.
+      if (!way.back) way.deaf = performance.now() + 500
       const led = way.back && [...document.querySelectorAll<HTMLElement>('main a[href]')].find((a) => a.getAttribute('href') === way.by[location.pathname])
       const to = led || document.getElementById(location.hash.slice(1)) || document.querySelector<HTMLElement>('main h1')
       if (to && !led) to.tabIndex = -1
