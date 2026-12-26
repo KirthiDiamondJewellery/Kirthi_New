@@ -189,8 +189,9 @@ describe('between the password and the code', () => {
     expect((await next.code(now(key))).status).toBe(200)
     const opens = async () => { for (const copy of copies) { const thief = browser(); thief.jar.set(pass, copy); expect([await thief.page(), (await thief.code(now(key, 1), '/set-up')).status, await thief.inside()]).toEqual([null, 403, null]) } }
     await opens()
-    // What is saved in between, as the admin does it, does not forget them.
-    expect((await own.ask(`/api/users/${(await row(OWNER)).id}`, { name: 'Made Up' }, 'PATCH')).status).toBe(200)
+    // What is saved in between, as the admin does it, does not forget them. Nobody can make it forget them, and nobody is told.
+    const saved = await own.ask(`/api/users/${(await row(OWNER)).id}`, { name: 'Made Up', usedPasses: {} }, 'PATCH')
+    expect([saved.status, (await saved.text()).includes('usedPasses')]).toEqual([200, false])
     expect(await lostPhone(payload, OWNER)).toBe(true)
     await opens()
     await ask('nobody')
@@ -545,6 +546,18 @@ describe('a link for a new password', () => {
     expect((await browser().signIn(EDITOR)).status).toBe(401)
     expect((await b.code(now(key))).status).toBe(200)
     expect(await b.inside()).toBe(EDITOR)
+  })
+  it('that could not be kept is not said to be: the old one still counts, and so does the link', async () => {
+    await ask('everybody')
+    const { link } = await ownerLink(payload, EDITOR, 'https://house.test'), token = link.split('/').pop(), b = browser(), commit = payload.db.commitTransaction
+    // As when the connection breaks in the last moment: the database has dropped it all, and nobody says so.
+    payload.db.commitTransaction = (id) => payload.db.rollbackTransaction(id)
+    try {
+      const r = await b.ask('/api/users/reset-password', { token, password: 'quite another pass phrase' })
+      expect([r.status, await says(r), [...b.jar.keys()]]).toEqual([500, 'Your new password could not be kept. Please open the link once more.', []])
+    } finally { payload.db.commitTransaction = commit }
+    expect((await browser().signIn(EDITOR)).status).toBe(202)
+    expect((await b.ask('/api/users/reset-password', { token, password: PASSWORD })).status).toBe(202)
   })
   it('leads to the set-up when there is none yet', async () => {
     await ask('everybody')

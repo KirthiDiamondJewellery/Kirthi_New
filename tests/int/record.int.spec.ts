@@ -14,6 +14,8 @@ const stored = async (area: string, more = '') => (await payload.db.pool.query(`
 const seen = async (area: string) => (await owner.get<{ docs: Line[] }>(`/api/audit-log?limit=100&sort=id&depth=0&where[area][equals]=${area}`)).docs
 const later = (seconds: number) => vi.setSystemTime(Date.now() + seconds * 1000)
 const request = (name: string) => payload.create({ collection: 'enquiries', data: { name, phone: '+91 90000 00002', message: 'Made up for a test.' } as never })
+/** The site at its own work, in the name of somebody who is signed in and does something else. */
+const inTheNameOf = async (email: string) => ({ user: { ...(await payload.find({ collection: 'users', where: { email: { equals: email } }, depth: 0 })).docs[0], collection: 'users' } as never })
 /** What is done after the answer has to be waited for. */
 const until = async (done: () => Promise<boolean>) => { for (let i = 0; i < 100 && !(await done()); i++) await new Promise((r) => setTimeout(r, 20)) }
 const quiet = () => new Promise((r) => setTimeout(r, 250))
@@ -154,6 +156,7 @@ describe('who opened a request', () => {
     expect((await editor.ask('/api/enquiries?limit=100', undefined, 'GET')).status).toBe(200)
     for (const b of [writer, asBrowser(config)]) expect((await b.ask(`/api/enquiries/${id}`, undefined, 'GET')).status).toBeGreaterThanOrEqual(400)
     await payload.findByID({ collection: 'enquiries', id })
+    await payload.findByID({ collection: 'enquiries', id, ...(await inTheNameOf(EDITOR)) })
     expect((await editor.ask('/api/enquiries/999999', undefined, 'GET')).status).toBe(404)
     await quiet()
     expect(await opened(id)).toEqual([])
@@ -171,6 +174,7 @@ describe('who opened a request', () => {
     expect((await writer.ask('/api/enquiries', undefined, 'GET')).status).toBeGreaterThanOrEqual(400)
     expect((await writer.ask('/api/enquiries/count', undefined, 'GET')).status).toBeGreaterThanOrEqual(400)
     await payload.find({ collection: 'enquiries' })
+    await payload.find({ collection: 'enquiries', ...(await inTheNameOf(WRITER)) })
     await until(async () => (await lists()).length > 1)
     await quiet()
     expect((await lists()).map((l) => [l.user_email, l.document]).sort()).toEqual([[EDITOR, null], [OTHER, null]])
