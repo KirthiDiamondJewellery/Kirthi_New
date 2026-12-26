@@ -4,8 +4,8 @@ import type { AddressInfo } from 'node:net'
 
 import type { Payment } from '@/lib/orders/contract'
 
-/** How Razorpay behaves for the moment. */
-export type Mood = 'well' | 'silent' | 'busy' | 'answer-lost' | 'unknown-error' | 'wrong-key' | 'other-account' | 'html-200' | 'paid-but-list-empty' | 'change-in-progress' | 'refuses-links'
+/** How Razorpay behaves for the moment. `list-behind`: the list of an order shows each payment as it was before the last thing that happened to it. */
+export type Mood = 'well' | 'silent' | 'busy' | 'answer-lost' | 'unknown-error' | 'wrong-key' | 'other-account' | 'html-200' | 'paid-but-list-empty' | 'list-behind' | 'change-in-progress' | 'refuses-links'
 /** A message as it is posted to the site: the exact characters that were signed, and the headers. */
 export type Message = { body: string; headers: Record<string, string> }
 type How = 'captured' | 'failed' | 'silent-bank' | 'authorized' | 'failed-then-good' | 'twice' | { amount: number } | { currency: string }
@@ -25,7 +25,7 @@ export type StandIn = {
 
 type Notes = Record<string, string>
 type LinkRow = { id: string; state: 'created' | 'paid' | 'partially_paid' | 'cancelled'; amount: number; paid: number; reference: string; description: string; expireBy: number; notes: Notes; back: string; order: string | null; at: number; changed: number; told: boolean }
-type PaymentRow = { id: string; link: LinkRow; order: string; amount: number; currency: string; status: Payment['status']; refunded: number; at: number }
+type PaymentRow = { id: string; link: LinkRow; order: string; amount: number; currency: string; status: Payment['status']; was: Payment['status'] | null; refunded: number; at: number }
 type RefundRow = { id: string; payment: PaymentRow; amount: number; status: 'pending' | 'processed' | 'failed'; at: number }
 type DisputeRow = { id: string; payment: PaymentRow; amount: number; deducted: number; status: string; phase: string; respondBy: number | null; at: number }
 type Reply = { status: number; body: unknown } | null // null: no answer comes
@@ -104,8 +104,9 @@ export function standIn({ now, keyId, keySecret, webhookSecret }: { now: () => D
     if (earlier && known?.link !== l) throw new Error(`The payment ${earlier} does not belong to ${linkId}.`)
     if (!known && stateOf(l) !== 'created') throw new Error(`The page of ${linkId} cannot be opened: ${stateOf(l)}.`)
     l.order ??= `order_${some(14)}`
-    const fresh = (): PaymentRow => { const p: PaymentRow = { id: `pay_${some(14)}`, link: l, order: l.order!, amount: l.amount, currency: 'INR', status: 'created', refunded: 0, at: at() }; payments.set(p.id, p); return p }
+    const fresh = (): PaymentRow => { const p: PaymentRow = { id: `pay_${some(14)}`, link: l, order: l.order!, amount: l.amount, currency: 'INR', status: 'created', was: null, refunded: 0, at: at() }; payments.set(p.id, p); return p }
     const p = known ?? fresh()
+    if (known) known.was = known.status
     if (typeof how === 'object') Object.assign(p, how)
     if (how === 'silent-bank') return forSite(p)
     if (how === 'failed' || how === 'failed-then-good') { p.status = 'failed'; say('payment.failed', { payment: paymentOf(p) }) }
@@ -123,6 +124,7 @@ export function standIn({ now, keyId, keySecret, webhookSecret }: { now: () => D
     let r = status === 'pending' ? undefined : refunds.find((x) => x.payment === payment && x.amount === amount && x.status === 'pending')
     if (r) r.status = status
     else { r = { id: `rfnd_${some(14)}`, payment, amount, status, at: at() }; refunds.push(r); say('refund.created', { refund: refundOf(r), payment: paymentOf(payment) }) }
+    payment.was = payment.status
     payment.refunded = refunds.filter((x) => x.payment === payment && x.status !== 'failed').reduce((sum, x) => sum + x.amount, 0)
     payment.status = payment.refunded >= payment.amount ? 'refunded' : 'captured'
     if (status !== 'pending') say(`refund.${status}`, { refund: refundOf(r), payment: paymentOf(payment) })
@@ -206,7 +208,7 @@ export function standIn({ now, keyId, keySecret, webhookSecret }: { now: () => D
       const mine = [...links.values()].find((l) => l.order === id)
       if (!mine || self.mood === 'other-account') return refusal(UNKNOWN_ID)
       // Not all of them on one page at Razorpay either, but a link takes few payments, and the documentation knows no `count` here.
-      const rows = self.mood === 'paid-but-list-empty' ? [] : [...payments.values()].filter((p) => p.order === id).reverse()
+      const all = [...payments.values()].filter((p) => p.order === id).reverse(), rows = self.mood === 'paid-but-list-empty' ? [] : self.mood === 'list-behind' ? all.flatMap((p) => (p.was ? [{ ...p, status: p.was }] : [])) : all
       return { status: 200, body: { entity: 'collection', count: rows.length, items: rows.map(paymentOf) } }
     }
     if (what === 'payments' && !id) return collection(self.mood === 'other-account' ? [] : between([...payments.values()], q), q, paymentOf)
