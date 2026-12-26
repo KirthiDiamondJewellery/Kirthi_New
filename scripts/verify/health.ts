@@ -14,7 +14,7 @@ async function strangers(base: string) {
     fetch(`${base}/enquire`, { method: 'POST', headers: { ...json, accept: 'application/json' }, body: 'null' }),
     fetch(`${base}/api/pieces`, { method: 'POST', headers: { ...json, 'X-HTTP-Method-Override': 'GET' }, body: '{"words of a stranger' }),
     fetch(`${base}/api/pieces?where=words`), fetch(`${base}/api/pieces/%E0`), fetch(`${base}/contact`, { headers: { RSC: '1', 'Next-Router-State-Tree': 'words' } }),
-    ...functions.flatMap((id) => ['[{"name":"words of a stranger"}]', '[{"name":"render-list","args":{}}]', '{"words'].map((body) => fetch(`${base}/admin/login`, { method: 'POST', headers: { 'Next-Action': id, 'content-type': 'text/plain;charset=UTF-8' }, body }))),
+    ...functions.flatMap((id) => ['[{"name":"words of a stranger"}]', '[{"name":"render-list","args":{}}]', '{"words', 'null', '5', '["AAAA"]', '["$K1"]'].map((body) => fetch(`${base}/admin/login`, { method: 'POST', headers: { 'Next-Action': id, 'content-type': 'text/plain;charset=UTF-8' }, body }))),
   ])
 }
 
