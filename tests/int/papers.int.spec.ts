@@ -78,6 +78,7 @@ const saved = async (r: Response) => { const { doc, errors } = (await r.json()) 
 const read = (doc: { filename: string }, headers: Record<string, string> = {}) => call(`/api/documents/file/${encodeURIComponent(doc.filename)}`, { headers })
 const bytes = async (r: Response) => Buffer.from(await r.arrayBuffer())
 const remove = async (...docs: { id: number }[]) => { for (const d of docs) expect((await call(`/api/documents/${d.id}`, { method: 'DELETE', headers: who.editor })).status).toBe(200) }
+const night = async (days = 2) => (await import('@/lib/housekeeping')).keepHouse(now.payload, new Date(Date.now() + days * 864e5))
 /** What lies in each store, without the names that nobody can guess. */
 const plain = (names: Iterable<string>) => [...names].map((k) => k.replace(/([0-9a-f]{8}-[0-9a-f-]{27}\/)+/, '<key>/')).sort()
 const lies = () => ({ open: plain(store.files.keys()), locked: plain(store.locked.keys()) })
@@ -226,7 +227,6 @@ describe('a paper, once there is a locked store', () => {
     expect(lies()).toEqual(NOTHING)
     const p = await permission('late.pdf', 'application/pdf', who.editor, 'Consent')
     await put(p.pathname, new Blob(['%PDF-1.4'], { type: 'application/pdf' }), { access: 'private', token: p.token, contentType: 'application/pdf' })
-    const night = async (days: number) => (await import('@/lib/housekeeping')).keepHouse(now.payload, new Date(Date.now() + days * 864e5))
     await night(0)
     expect(lies().locked).toEqual(['locked/<key>/late.pdf'])
     await night(2)
@@ -373,7 +373,7 @@ describe('a paper from the time before there was a locked store', () => {
     delete store.busy.get
     await stays()
     expect(lies().locked).toEqual(['locked/<key>/signed.png'])
-    await (await import('@/lib/housekeeping')).keepHouse(now.payload, new Date(Date.now() + 2 * 864e5))
+    await night()
     expect(lies().locked).toEqual([])
     store.busy.meanwhile = () => post(`/api/documents/${signed.id}`, { title: 'Somebody else is faster' }, who.editor, 'PATCH')
     expect(await said(await move(signed, who.owner))).toEqual([409, expect.stringMatching(/^Somebody changed this paper while it was being moved/)])
@@ -404,6 +404,37 @@ describe('a paper from the time before there was a locked store', () => {
     expect(lies()).toEqual({ open: ['<key>/report.png', '<key>/signed.png'], locked: [] })
     await remove(signed, report)
   })
+  it('is still being saved by somebody else: whoever has waited for four seconds is told so, and what came with it leaves the store', async () => {
+    const { signed, report } = await before(), { db } = now.payload, holds = (await db.beginTransaction())!
+    await now.payload.update({ collection: 'documents', id: signed.id, data: { title: 'In hand' }, req: { transactionID: holds } as never })
+    const others = [sent('newer.png', await scan(90), { kind: 'Consent' }, who.editor, { onto: signed.id }), call(`/api/documents/${signed.id}`, { method: 'DELETE', headers: who.editor }), move(signed, who.owner)].map((r) => r.then(said))
+    const heard = await Promise.all(others.map((o) => Promise.race([o, new Promise((r) => setTimeout(() => r('still waits'), 12_000))])))
+    await db.commitTransaction(holds); await Promise.all(others)
+    for (const h of heard) expect(h).toEqual([409, 'This is still being saved from somewhere else, so nothing was saved from this screen. Try once more in a moment.'])
+    expect(await now.payload.findByID({ collection: 'documents', id: signed.id })).toMatchObject({ filename: 'signed.png', title: 'In hand' })
+    expect([lies(), (await now.payload.count({ collection: 'leftovers', where: { path: { contains: 'signed' } } })).totalDocs]).toEqual([{ open: ['<key>/report.png', '<key>/signed.png'], locked: [] }, 0])
+    await remove(signed, report)
+  })
+  it('leaves the open store in the night when the site is cut off just after the move', async () => {
+    const { data, signed, report } = await before(), { db } = now.payload, commit = db.commitTransaction!.bind(db)
+    vi.spyOn(db, 'commitTransaction').mockImplementationOnce(async (id) => { await commit(id); throw new Error('Cut off.') })
+    expect((await move(signed, who.owner)).status).toBe(500)
+    expect(lies()).toEqual({ open: ['<key>/report.png', '<key>/signed.png'], locked: ['locked/<key>/signed.png'] })
+    await night()
+    expect(lies()).toEqual({ open: ['<key>/report.png'], locked: ['locked/<key>/signed.png'] })
+    expect((await bytes(await read(signed, who.owner))).equals(data)).toBe(true)
+    await remove(signed, report)
+  })
+  it('stays where it was when the database does not take the move, and whoever pressed the button is told so', async () => {
+    const { data, signed, report } = await before(), { db } = now.payload
+    // Payload says nothing when that happens.
+    vi.spyOn(db, 'commitTransaction').mockImplementationOnce((id) => db.rollbackTransaction!(id))
+    expect(await said(await move(signed, who.owner))).toEqual([503, 'Nothing was moved, because the database did not take the change. Press the button once more.'])
+    await night()
+    expect(lies()).toEqual({ open: ['<key>/report.png', '<key>/signed.png'], locked: [] })
+    expect((await bytes(await read(signed, who.owner))).equals(data)).toBe(true)
+    await remove(signed, report)
+  })
   it('does not come in any more by a permission from that time', async () => {
     withKeys(open)
     const p = await permission('late.pdf', 'application/pdf', who.editor, 'Certificate'), data = paper('late')
@@ -423,7 +454,7 @@ describe('a paper from the time before there was a locked store', () => {
     await remove(signed, report)
     expect(lies().open).toEqual(['<key>/late.pdf', '<key>/report.png', '<key>/signed.png'])
     delete store.busy.delete
-    await (await import('@/lib/housekeeping')).keepHouse(now.payload, new Date(Date.now() + 2 * 864e5))
+    await night()
     expect([lies(), (await now.payload.count({ collection: 'leftovers' })).totalDocs]).toEqual([NOTHING, 0])
   })
   it('is named on its own page, with the way into the locked store', async () => {

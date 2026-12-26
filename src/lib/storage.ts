@@ -117,7 +117,6 @@ async function afterOthers({ id, overrideAccess, where }: { id?: number | string
 
 /** Says plainly when a file is too large, and notes where a file lies that the browser has sent to storage ahead of the form. */
 export const uploadRules = (library: Library): CollectionBeforeOperationHook => async ({ args, collection, operation, overrideAccess, req }) => {
-  if (operation === 'update' || operation === 'delete') await afterOthers(args, collection.slug as Shelf, req)
   // A paper stays as it was signed or given out. Payload would cut a scan, and keep nothing but the cut.
   if (library === 'papers') delete req.query?.uploadEdits
   if (req.file && ['create', 'update', 'updateByID'].includes(operation)) {
@@ -138,6 +137,8 @@ export const uploadRules = (library: Library): CollectionBeforeOperationHook => 
     if (library === 'media' && (req.user || overrideAccess)) await noPlace(req.file)
     if (kind === 'photograph') req.file.name = await freeName(req, req.file.name)
   }
+  // Last, because whoever has waited too long is refused, and it must be known by then where the file lies. A new picture made from a photograph holds its name first and then that photograph, so everybody does.
+  if (operation === 'update' || operation === 'delete') await afterOthers(args, collection.slug as Shelf, req)
   return args
 }
 

@@ -101,13 +101,22 @@ export const lockAway: Endpoint = { path: '/:id/lock-away', method: 'post', hand
     const { docs, errors } = await payload.update({ collection: 'documents', where: { and: [{ id: { equals: id } }, { updatedAt: { equals: paper.updatedAt } }] }, data: { prefix, _objectKey: null }, depth: 0, req: own, overrideAccess: true })
     if (errors.length) throw new Error(errors[0].message)
     if ((moved = Boolean(docs.length))) {
+      // In the same step the new file leaves the list and the old one goes on it, so none is forgotten when the site is cut off now.
       await payload.db.deleteMany({ collection: 'leftovers', where: { path: { equals: path } }, req })
+      await remember(req, 'documents', [old])
       await write(req, { at: docs[0].updatedAt, action: 'moved into the locked store', area: 'documents', document: id, title: `Paper ${id}` })
     }
     await commitTransaction(req)
-  } catch (e) { await killTransaction(req); throw e }
+  } catch (e) {
+    await killTransaction(req)
+    // The new file goes at once. When it is the database that does not answer, it goes in the night: it stands on the list.
+    await takeOut(req, 'documents', [path]).catch(() => {})
+    throw e
+  }
   await takeOut(req, 'documents', [moved ? old : path])
-  if (moved || !liesOpen(await find())) return Response.json({ moved })
+  if (!liesOpen(await find())) return Response.json({ moved })
+  // Payload says nothing when the database does not take the last step.
+  if (moved) throw refuse('Nothing was moved, because the database did not take the change. Press the button once more.', 503)
   throw refuse('Somebody changed this paper while it was being moved, so it stays where it was. Open it again and press the button once more.', 409)
 } }
 
