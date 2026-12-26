@@ -100,7 +100,7 @@ Switch that on once, after the move and after the nightly check. In the project 
 5. When it is live, look at the same pages at the real address, and sign in to the admin.
 6. If something is wrong: [Back to the version before](#back-to-the-version-before).
 
-When a check fails, the site stays as it was. The run at GitHub says what is wrong. If the fault was not in the site, press **Re-run jobs** there. If no run has begun, GitHub's free minutes may be used up: there are about 2,000 a month. For one version `verify` takes about 45 of them, and `candidate` comes on top. **Force Promote** at the host lets a version go live past both checks: only when leaving the site as it is would be worse.
+When a check fails, the site stays as it was. The run at GitHub says what is wrong. If the fault was not in the site, press **Re-run jobs** there. If no run has begun, GitHub's free minutes may be used up: there are about 2,000 a month. For one version `verify` takes about 60 of them: its four parts run beside each other for less than 20 minutes, and each is counted. `candidate` comes on top. **Force Promote** at the host lets a version go live past both checks: only when leaving the site as it is would be worse.
 
 The host describes it here: https://vercel.com/docs/deployment-checks
 

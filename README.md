@@ -42,7 +42,7 @@ opens a copy of the site that nobody else sees: with a database of its own, a st
 pnpm verify
 ```
 
-One command. It type-checks, lints, runs the tests, creates a throwaway database, builds, starts the app and checks it: crawl, addresses and redirects, structured data, content rules, security, script size, every page at six widths, accessibility, the keyboard, Lighthouse, the empty Boutique, and every kind of page full and nearly empty. It opens pages in Safari's engine where that is installed, asks as each crawler by name, does what staff do in the admin, rehearses a deployment and the loss of the database, looks up known faults in the packages, and plants faults on purpose to see whether the checks notice them. It writes `verify-report/index.html` and `report.json`, then deletes the database. Test pieces exist only there.
+One command. It type-checks, lints, runs the tests, creates a throwaway database, builds, starts the app and checks it: crawl, addresses and redirects, structured data, content rules, security, script size, every page at six widths, accessibility, the keyboard, Lighthouse, the empty Boutique, and every kind of page full and nearly empty. It opens pages in Safari's engine where that is installed, asks as each crawler by name, does what staff do in the admin, rehearses a deployment and the loss of the database, looks up known faults in the packages, and plants faults on purpose to see whether the checks notice them. It writes `verify-report/index.html` and `report.json`, then deletes the database. Test pieces exist only there. On a quiet machine it takes 15 to 20 minutes, and as long on GitHub, where it runs in four parts beside each other (`scripts/verify/parts.ts`).
 
 ```bash
 pnpm verify --url https://example.com
