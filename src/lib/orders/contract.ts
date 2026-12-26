@@ -24,6 +24,7 @@ export type SaidCode =
   | 'take' | 'show-pan' | 'pan-ok' | 'pan-ask' | 'pan' | 'correct' | 'begin' | 'told' | 'pack' | 'send' | 'ready' | 'came-back' | 'deliver' | 'proof' | 'arrived' | 'new-date'
   | 'cancel-wish' | 'end-paid' | 'here' | 'stands-again' | 'part-ok' | 'return-wanted' | 'repair-in' | 'take-back' | 'refunded-otherwise' | 'paper' | 'back-on-sale' | 'resend' | 'note' | 'done'
   | 'sold' | 'hold' | 'sold-to-client' | 'still-here' | 'longer' | 'end-hold' | 'hide'
+  | 'moved' /* `change` with another e-mail address: the order has a new secret address, and the first link no longer works */
   | Refusal
 /** The refusals of 7.5. */
 export type Refusal =

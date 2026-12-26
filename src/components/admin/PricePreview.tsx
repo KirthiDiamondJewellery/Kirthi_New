@@ -9,9 +9,12 @@ import { inr, inWords, priceToday } from '@/lib/pricing'
 const num = (f: { value?: unknown } | undefined) => (typeof f?.value === 'number' ? f.value : Number(f?.value) || 0)
 const words = (f: { value?: unknown } | undefined) => String(f?.value ?? '')
 
-/** Shows the worked-out price as the figures are typed, at the current gold rate. */
+/** Shows the worked-out price as the figures are typed, at the current gold rate, and what the piece still lacks before it can be bought online. */
 export function PricePreview() {
-  const piece = useFormFields(([f]) => ({ goldWeight: num(f.goldWeight), goldPurity: words(f.goldPurity), diamondValue: num(f.diamondValue), colouredStoneValue: num(f.colouredStoneValue), labour: num(f.labour), hallmarkCharge: num(f.hallmarkCharge), price: num(f.price), availability: words(f.availability) }))
+  const piece = useFormFields(([f]) => ({
+    goldWeight: num(f.goldWeight), goldPurity: words(f.goldPurity), diamondValue: num(f.diamondValue), colouredStoneValue: num(f.colouredStoneValue), labour: num(f.labour), hallmarkCharge: num(f.hallmarkCharge), price: num(f.price),
+    availability: words(f.availability), sellingMode: words(f.sellingMode), promiseDays: num(f.promiseDays), liesAt: Boolean(f.liesAt?.value), huid: words(f.huid), hallmarkExempt: words(f.hallmarkExempt), isRing: Boolean(f.isRing?.value), sizes: words(f.sizes), ringInside: num(f.ringInside),
+  }))
   const [rate, setRate] = useState<StoredRate | null>(null)
   const [facts, setFacts] = useState<Partial<Fact>>({})
   useEffect(() => {

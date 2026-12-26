@@ -296,7 +296,18 @@ export interface Piece {
    */
   priceNote?: string | null;
   availability?: ('available' | 'made-to-order' | 'sold') | null;
+  /**
+   * Needed for “Made to order”. Empty for a ready piece: the usual number of days.
+   */
+  promiseDays?: number | null;
+  /**
+   * In words. Shown only while the piece cannot be bought online.
+   */
   leadTime?: string | null;
+  /**
+   * Needed before a ready piece can be bought online. It is never said on the site.
+   */
+  liesAt?: (number | null) | Boutique;
   customisable?: string | null;
   care?: string | null;
   relatedPieces?: (number | Piece)[] | null;
@@ -6773,7 +6784,9 @@ export interface PiecesSelect<T extends boolean = true> {
   priceAgain?: T;
   priceNote?: T;
   availability?: T;
+  promiseDays?: T;
   leadTime?: T;
+  liesAt?: T;
   customisable?: T;
   care?: T;
   relatedPieces?: T;

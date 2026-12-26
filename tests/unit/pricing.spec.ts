@@ -100,7 +100,7 @@ it('the gold in a piece has its value of the day, also in a purity without a rat
 
 describe('what stands beneath the figures of a piece in the admin', () => {
   const now = new Date('2026-12-26T06:00:00Z'), rate = { rate22: 11615, rate18: 9510, rate24: 12680, rateDate: '2026-12-26T00:00:00.000Z' }
-  const says = (piece: Parameters<typeof priceToday>[0], r: Parameters<typeof priceToday>[1] = rate, facts = {}) => { const { shown, says } = priceToday(piece, r, facts, now); return [shown, ...says] }
+  const says = (piece: Parameters<typeof priceToday>[0], r: Parameters<typeof priceToday>[1] = rate, facts = {}) => { const { shown, says } = priceToday({ huid: 'AB12CD', liesAt: 1, ...piece }, r, facts, now); return [shown, ...says] }
   const ring = { goldWeight: 10, goldPurity: '22kt', labour: 5000 }
   it('is the price of the page, with the day of the rate and the tax the house has set', () => {
     expect(says(ring)).toEqual([124785, 'Gold rate for 26 December.'])
@@ -109,7 +109,7 @@ describe('what stands beneath the figures of a piece in the admin', () => {
   it('names the limit the house has set for a PAN, for a fixed price as well', () => {
     expect(says(ring, rate, { idThreshold: 100000 })).toContain('Above ₹1,00,000: the buyer’s PAN or another ID is taken at purchase.')
     expect(says({ price: 250000 })).toEqual([250000, 'A fixed price is set, so the site shows ₹2,50,000.', 'Above ₹2,00,000: the buyer’s PAN or another ID is taken at purchase.'])
-    expect(says({ ...ring, price: 99000 })).toEqual([99000, 'A fixed price is set, so the site shows ₹99,000 and the figures above are for your reference.'])
+    expect(says({ ...ring, price: 130000 })).toEqual([130000, 'A fixed price is set, so the site shows ₹1,30,000 and the figures above are for your reference.'])
   })
   it('says why there is no price, and says nothing of a rate it has not heard of yet', () => {
     expect(says({ goldPurity: '18kt' })).toEqual([null, 'Enter the gold weight to see the price. Without it the price would be too low, so none is shown.'])
@@ -121,5 +121,14 @@ describe('what stands beneath the figures of a piece in the admin', () => {
     expect(says(ring, {})[1]).toMatch(/^No gold rate has been read yet/)
     expect(says(ring, { ...rate, rateDate: '2026-12-20T00:00:00.000Z' })[1]).toMatch(/^The last gold rate is too old/)
     expect(says({ ...ring, availability: 'sold' })).toContain('The piece is sold, so its page shows no price.')
+  })
+  it('names what keeps the piece from being bought online, once, and not of a piece that is sold by enquiry only', () => {
+    const lacks = { ...ring, huid: null, liesAt: null }, but = 'This piece can be seen, but not bought online: '
+    expect(says(lacks)).toEqual([124785, 'Gold rate for 26 December.', `${but}the HUID is missing. It is not said which boutique has it.`])
+    expect(says({ ...lacks, sellingMode: 'enquire' })).toEqual([124785, 'Gold rate for 26 December.'])
+    expect(says({ ...ring, isRing: true, sizes: '12' }).at(-1)).toBe(`${but}the ring size or the inner diameter is missing.`)
+    expect(says({ ...ring, price: 110000 }).at(-1)).toBe(`${but}the fixed price is lower than the value of its gold today (₹1,16,150).`)
+    // The missing weight has its own sentence already.
+    expect(says({ goldPurity: '18kt', huid: null })).toEqual([null, 'Enter the gold weight to see the price. Without it the price would be too low, so none is shown.', `${but}the HUID is missing.`])
   })
 })

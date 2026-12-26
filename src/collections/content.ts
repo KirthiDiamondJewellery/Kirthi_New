@@ -3,7 +3,7 @@ import { APIError } from 'payload'
 import { array, text } from 'payload/shared'
 import { contentAccess, isEditorOrOwner, isOwner, isStaff, listAccess, nobody, staffField } from '@/access'
 import { layout } from '@/blocks'
-import { consent, featured, gallery, lastReviewed, media, NOT_YET, place, seoTab, slug, sortOrder, UNSEEN } from '@/fields'
+import { consent, featured, gallery, lastReviewed, media, NOT_YET, place, seoTab, slug, sortOrder, UNSEEN, whole } from '@/fields'
 import { webLink } from '@/fields/links'
 import { notWhileUsed } from '@/hooks/inUse'
 import { isHuid, pieceProblems, priceSaidTwice, tidyHuid } from '@/hooks/pieces'
@@ -90,7 +90,8 @@ export const Pieces: CollectionConfig = {
           { name: 'priceAgain', label: 'The same price once more', type: 'number', min: 0, admin: { condition: (d) => Boolean(d?.price), description: 'Asked for when the fixed price is new, or differs by more than a fifth from the one on the site.' } }),
         { name: 'priceNote', type: 'text', admin: { description: 'Stands behind “including GST”.' } },
         { name: 'availability', type: 'select', defaultValue: 'available', options: [{ label: 'Available', value: 'available' }, { label: 'Made to order', value: 'made-to-order' }, { label: 'Sold', value: 'sold' }] },
-        { name: 'leadTime', type: 'text' },
+        row({ name: 'promiseDays', label: 'Delivered within how many days of payment?', type: 'number', validate: whole(1, 120), admin: { description: 'Needed for “Made to order”. Empty for a ready piece: the usual number of days.' } }, { name: 'leadTime', type: 'text', admin: { description: 'In words. Shown only while the piece cannot be bought online.' } }),
+        { name: 'liesAt', label: 'Which boutique has it', type: 'relationship', relationTo: 'boutiques', hooks: ofOnePiece, admin: { description: 'Needed before a ready piece can be bought online. It is never said on the site.' } },
         { name: 'customisable', label: 'Made-to-order and customisable options', type: 'textarea' },
         { name: 'care', label: 'Care notes', type: 'textarea' },
       ] },

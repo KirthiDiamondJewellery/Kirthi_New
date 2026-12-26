@@ -41,6 +41,21 @@ export function priceOf(piece: Priced, rates: Rates | null | undefined, gstPerce
   return { gold, subtotal, gst, total, lines }
 }
 
+type Offered = Priced & { price?: number | null; availability?: string | null; sellingMode?: string | null; huid?: string | null; hallmarkExempt?: string | null; liesAt?: unknown; isRing?: boolean | null; sizes?: string | null; ringInside?: number | null; promiseDays?: number | null }
+const NO_WEIGHT = 'The gold weight is missing. Without it the price would be too low, so no price is shown.', NO_PRICE = 'There is no price.'
+/** What a piece still lacks before it can be bought online, as sentences for the house. That there is no rate today is not among them: nobody can put that right on the piece. */
+export function gapsOf(p: Offered, rates: Rates | null | undefined): string[] {
+  const made = p.availability === 'made-to-order', gold = p.goldPurity !== NO_GOLD, weighed = (p.goldWeight ?? 0) > 0, value = p.price ? goldValue(p, rates) : null
+  return [
+    !made && gold && !p.huid && !p.hallmarkExempt && 'The HUID is missing.',
+    !p.price && (gold && !weighed ? NO_WEIGHT : !(gold ? isRated(p.goldPurity) : priceOf(p, null, 0)) && NO_PRICE),
+    value && value > p.price! && `The fixed price is lower than the value of its gold today (${inr(value)}).`,
+    !made && !p.liesAt && 'It is not said which boutique has it.',
+    !made && p.isRing && !(p.sizes?.trim() && p.ringInside) && 'The ring size or the inner diameter is missing.',
+    made && !p.promiseDays && 'The number of days is missing: from payment to delivery.',
+  ].filter((s) => typeof s === 'string')
+}
+
 /** What the gold in a piece is worth today. In a purity without a rate of its own it is worth its share of pure gold. Nothing when that cannot be told. */
 export function goldValue({ goldWeight, goldPurity: p }: Priced, rates: Rates | null | undefined): number | null {
   if (!rates || !goldWeight || !isPurity(p)) return null
@@ -71,13 +86,15 @@ export function inWords(amount: number): string {
 
 /**
  * What the admin says beneath the figures of a piece while they are typed: the price its page shows today, how it is made
- * up, and why there is none. `rate` is empty until the browser has it.
+ * up, why there is none, and what keeps the piece from being bought online. `rate` is empty until the browser has it.
  */
-export function priceToday(piece: Priced & { price?: number | null; availability?: string | null }, rate: StoredRate | null, facts: { gstPercent?: number | null; idThreshold?: number | null }, now = new Date()) {
+export function priceToday(piece: Offered, rate: StoredRate | null, facts: { gstPercent?: number | null; idThreshold?: number | null }, now = new Date()) {
   const rates = rate ? ratesToday(rate, now) : null, worked = priceOf(piece, rates, facts.gstPercent ?? 3)
   const fixed = piece.price || null, shown = fixed ?? worked?.total ?? null
   const weighed = (piece.goldWeight ?? 0) > 0, noGold = piece.goldPurity === NO_GOLD, purity = purityInWords(piece.goldPurity)
   const limit = facts.idThreshold ?? 200000, byRate = !fixed && weighed && isRated(piece.goldPurity)
+  // Why there is no price is said more exactly above.
+  const gaps = piece.sellingMode === 'enquire' ? [] : gapsOf(piece, rates).filter((gap) => shown || (gap !== NO_WEIGHT && gap !== NO_PRICE))
   const says = [
     ...(shown ? [] : [
       weighed && noGold && 'A gold weight is entered, and the purity says that there is no gold in this piece. Correct one of the two.',
@@ -90,6 +107,7 @@ export function priceToday(piece: Priced & { price?: number | null; availability
     shown && piece.availability === 'sold' && 'The piece is sold, so its page shows no price.',
     shown && shown > limit && `Above ${inr(limit)}: the buyer’s PAN or another ID is taken at purchase.`,
     byRate && worked && rate?.rateDate && `Gold rate for ${dayName(rate.rateDate, now)}.`,
+    gaps.length && `This piece can be seen, but not bought online: ${gaps.join(' ').replace(/^./, (c) => c.toLowerCase())}`,
   ].filter((s) => typeof s === 'string')
   return { shown, worked, says }
 }

@@ -11,6 +11,7 @@ import { dayInWords } from '@/lib/india'
 import { ratesToday } from '@/lib/goldRate'
 import { inr, priceOf, purityInWords } from '@/lib/pricing'
 import { pageMeta } from '@/lib/meta'
+import { ORIGIN } from '@/lib/orders/quote'
 import { entries } from '@/lib/shown'
 import { breadcrumbList, product } from '@/lib/structuredData'
 import { absoluteUrl, sentences, tie } from '@/lib/text'
@@ -22,7 +23,6 @@ type Props = { params: Promise<{ slug: string }> }
 
 /** The number of the hallmark itself is not told here: on a public page anybody could copy it. */
 const EXEMPT = { 'under-2-grams': 'Exempt: under 2 grams', 'kundan-polki-jadau': 'Exempt: Kundan, Polki or Jadau work' }
-const ORIGIN = { natural: 'Natural', 'laboratory-grown': 'Laboratory-grown' }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
