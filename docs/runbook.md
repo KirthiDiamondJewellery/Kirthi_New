@@ -150,11 +150,12 @@ Wrong codes of the second step count together with wrong passwords. After every 
 
 This is about the second step at sign-in, the code from an app on the phone. The owner switches it on and off under **Site settings**, **Signing in and the record**.
 
-If it is you who cannot get in: nothing is lost. The site goes on, everything in the admin is as you left it, and your password stays. There are three ways back in, the quickest first.
+If it is you who cannot get in: nothing is lost. The site goes on, everything in the admin is as you left it, and your password stays. There are four ways back in, the quickest first.
 
 1. **A spare code.** When the second step was set up, ten of them were shown to print or write down. Type one in place of the code from the phone. Each counts once. When you are in, open your account, press **I have a new phone** and type another one, so that the lost phone is signed out.
 2. **Another owner.** They open **Users**, your name, and press **The phone is lost**, then **Take it off**.
-3. **Nobody else is an owner.** Whoever looks after the site types this on a machine that has the live settings (see [Commands against the live site](#commands-against-the-live-site)), with the address you sign in with:
+3. **Nobody else is an owner, and you are still signed in somewhere**, on a computer for example. Set **Ask for a second step** to "Nobody" there and save. Then choose a new password on the page of your account: only that signs you out on the lost phone. When you have a phone again, set the second step back. Everybody then sets it up anew.
+4. **Nobody else is an owner, and you are signed in nowhere.** Whoever looks after the site types this on a machine that has the live settings (see [Commands against the live site](#commands-against-the-live-site)), with the address you sign in with:
 
    ```bash
    pnpm owner:link name@example.com lost-phone
@@ -162,7 +163,7 @@ If it is you who cannot get in: nothing is lost. The site goes on, everything in
 
    It takes the second step off that account, and off no other. It also prints a link for a new password. If you know yours, you do not need the link.
 
-After the second or the third way your account is signed out everywhere, on the lost phone too, and its codes count no longer. You sign in with your password, and the site leads you through the set-up on another phone. The record of changes says who took the second step off. After the third way it says "system".
+After the second or the fourth way your account is signed out everywhere, on the lost phone too, and its codes count no longer. You sign in with your password, and the site leads you through the set-up on another phone. The record of changes says who took the second step off. After the fourth way it says "system".
 
 **If the set-up itself does not work**, on no phone, and no owner is signed in any more who could choose "Nobody" in the site settings, the same command does that with another word:
 
