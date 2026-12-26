@@ -10,8 +10,8 @@ const MINUTE = 60_000
 /** What an error says about the site, without what it says about a person: a database error repeats all that was to be written behind "params", and in quotes what it could not read. */
 export const plain = (message: string, length = 200) => message.split(/\bparams\b/)[0].replace(/: "[^"]*"/g, ': …').replace(/[^\s@]+@[^\s@]+/g, '…').replace(/\+?\d[\d\s-]{6,}\d/g, '…').slice(0, length).trim()
 
-/** The address of a story or a commission can be the name of a client. */
-const nameless = (path: string) => path.split('?')[0].replace(/^\/(brides|bespoke)\/.+/, '/$1/…')
+/** The address of a story or a commission can be the name of a client, and that of an order is the key to it. */
+const nameless = (path: string) => path.split('?')[0].replace(/^\/(brides|bespoke|order|complaints)\/.+/, '/$1/…')
 
 /** Notes a fault for the owner's first screen. It must never cause a second one, so whatever goes wrong here ends here. */
 export async function noteProblem(error: unknown, at: { page: string; path: string }) {

@@ -1,10 +1,11 @@
 import { NextResponse, after, type NextRequest } from 'next/server'
 import type { Payload, Where } from 'payload'
-import { dueHeldBack, fault } from '@/jobs/mailEnquiry'
+import { dueHeldBack } from '@/jobs/mailEnquiry'
+import { numbersKnown, numbersToCall } from '@/lib/callUs'
 import { cms } from '@/lib/cms'
-import { BOUTIQUES_IN_ORDER } from '@/lib/contact'
 import { AMONG_ROBOTS, doubtAbout, signTime, validateEnquiry, type EnquiryInput } from '@/lib/enquiry'
 import { noteLostRequest } from '@/lib/failed'
+import { fault } from '@/lib/fault'
 import { senderOf, tooMany } from '@/lib/visitor'
 
 export const dynamic = 'force-dynamic'
@@ -16,23 +17,6 @@ const PER_HOUR = { marked: 5, refused: 30 }
 const ROBOTS_PER_DAY = 500
 /** From everywhere together in an hour. Above this they are stored and marked, and one mail every few hours says that very many are coming in. */
 const MANY_PER_HOUR = 60
-
-const inWords = (numbers: { place: string; phone: string }[]) => numbers.map((n) => `${n.place} ${n.phone}`).join(' or ')
-let numbers: string | undefined
-/**
- * The numbers to call when a request cannot be taken. Often the database is what failed, so they are kept from the last
- * time they were read, and until then they are those the site was built with. A visitor does not wait long for newer ones.
- */
-async function numbersToCall(payload?: Payload) {
-  try {
-    const shops = payload && (await Promise.race([
-      payload.find({ collection: 'boutiques', where: { _status: { equals: 'published' } }, sort: BOUTIQUES_IN_ORDER, limit: 5, depth: 0 }),
-      new Promise<never>((_, reject) => { setTimeout(reject, 3000).unref() }),
-    ])).docs
-    if (shops?.length) numbers = inWords(shops.map((b) => ({ place: b.locality, phone: b.phone })))
-  } catch {}
-  return `Please call ${numbers || inWords(JSON.parse(process.env.HOUSE_NUMBERS || '[]')) || 'the boutique'}.`
-}
 
 /** What was sent, in words. Anything else that somebody puts into a request, a list, a file or nothing at all, is left out. */
 async function sentWith(request: NextRequest) {
@@ -77,7 +61,7 @@ export async function POST(request: NextRequest) {
     const same = await payload.count({ collection: 'enquiries', where: { and: [{ createdAt: ago(HOUR / 6) }, ...Object.entries({ ...said, boutiqueChoice, piece }).map(([field, v]): Where => ({ [field]: v ? { equals: v } : { exists: false } }))] } })
     if (same.totalDocs) return thanks()
 
-    const sender = senderOf(request.headers, secret()), crowd = await tooMany(payload, sender)
+    const sender = senderOf(request.headers), crowd = await tooMany(payload, sender)
     if (crowd) return reply(429, { ok: false, errors: { form: `${crowd[1]} ${await numbersToCall(payload)}` } }, `error=${crowd[0]}`)
     const recent = (await payload.count({ collection: 'enquiries', where: { and: [{ sender: { equals: sender } }, { createdAt: ago(HOUR) }] } })).totalDocs
     const refused = recent >= PER_HOUR.refused ? ['many', 'Too many requests have come from this connection.']
@@ -93,7 +77,7 @@ export async function POST(request: NextRequest) {
     const doc = await payload.create({ collection: 'enquiries', data: { ...data, boutiqueChoice, boutique: boutique?.id, piece, sender, doubt: doubt?.reason, status: 'new', mail } })
 
     // The next one may find the database gone, and then the numbers have to be known.
-    if (numbers === undefined) after(() => numbersToCall(payload))
+    if (!numbersKnown()) after(() => numbersToCall(payload))
     // Tell the boutique, once the visitor has their answer. The request is stored by now, whatever happens to the mail.
     if (mail === 'waiting' || mail === 'many') {
       const p = payload
