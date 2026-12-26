@@ -126,6 +126,13 @@ describe('a paper, once there is a locked store', () => {
     expect([lies(), (await now.payload.count({ collection: 'documents' })).totalDocs]).toEqual([before, 1])
     await remove(doc)
   })
+  it('stays as it was signed: the admin does not offer to cut it, and nobody can', async () => {
+    const data = await scan(), doc = await saved(await sent('scan.png', data, { kind: 'Consent' })), before = lies()
+    expect(now.payload.collections.documents.config.upload.crop).toBe(false)
+    const cut = await post(`/api/documents/${doc.id}?uploadEdits[crop][x]=0&uploadEdits[crop][y]=0&uploadEdits[crop][width]=50&uploadEdits[crop][height]=50&uploadEdits[widthInPixels]=150&uploadEdits[heightInPixels]=200`, { title: 'Cut' }, who.owner, 'PATCH')
+    expect([cut.status, (await bytes(await read(doc, who.owner))).equals(data), lies()]).toEqual([200, true, before])
+    await remove(doc)
+  })
   it('gives the browser a permission for this one file of this size and kind, and never the key', async () => {
     const p = await permission('a.pdf', 'application/pdf', who.editor)
     expect(permissionIn(p.token)).toMatchObject({ pathname: expect.stringMatching(/^locked\/.+\/a\.pdf$/), maximumSizeInBytes: 15 * MB, allowedContentTypes: ['application/pdf'], addRandomSuffix: false })
@@ -336,6 +343,18 @@ describe('a paper from the time before there was a locked store', () => {
     expect(lies().locked).toEqual([])
     await remove(signed, report)
   })
+  it('does not come in any more by a permission from that time', async () => {
+    withKeys(open)
+    const p = await permission('late.pdf', 'application/pdf', who.editor, 'Certificate'), data = paper('late')
+    await put(p.pathname, new Blob([new Uint8Array(data)]), { access: 'public', token: p.token, contentType: 'application/pdf' })
+    withKeys(locked)
+    expect(lies().open).toEqual(['<key>/late.pdf'])
+    const form = new FormData()
+    form.append('file', JSON.stringify({ clientUploadContext: p.clientUploadContext, collectionSlug: 'documents', filename: p.filename, mimeType: 'application/pdf', size: data.length }))
+    form.append('_payload', JSON.stringify({ kind: 'Consent' }))
+    expect(await said(await call('/api/documents', { method: 'POST', headers: who.editor, body: form }))).toEqual([400, 'Nothing was saved, because the locked file store was set up while this paper was on its way. Press “Save” once more.'])
+    expect([lies(), (await now.payload.count({ collection: 'documents' })).totalDocs]).toEqual([NOTHING, 0])
+  })
   it('is asked for again every night with the right key, when its store did not delete it at once', async () => {
     const { signed, report } = await before(), late = async () => { withKeys(open); const p = await permission('late.pdf', 'application/pdf', who.editor, 'Certificate'); await put(p.pathname, new Blob(['%PDF-1.4']), { access: 'public', token: p.token, contentType: 'application/pdf' }); withKeys(locked) }
     await late()
@@ -365,10 +384,10 @@ describe('what the browser itself does', () => {
       res.writeHead(answer.status, { 'content-type': 'application/json' }); res.end(await answer.text())
     })
     await new Promise<void>((ready) => door.listen(0, '127.0.0.1', ready))
-    // Where it asks, and what kind of store it is told of, stand in what the admin hands over.
-    const told = () => now.config.admin.components!.providers!.flatMap((p) => (typeof p === 'object' && p.path.endsWith('#PapersUpload') ? [p.clientProps as { locked: boolean; serverHandlerPath: string }] : []))[0]
+    // Where it asks stands in what the admin hands over. Which store is meant it sees from the place it is given, so a page that was open before the lock was set up works too.
+    const told = () => now.config.admin.components!.providers!.flatMap((p) => (typeof p === 'object' && p.path.endsWith('#PapersUpload') ? [p.clientProps as { serverHandlerPath: string }] : []))[0]
     const at = `http://127.0.0.1:${(door.address() as AddressInfo).port}/api`, file = (name: string, kind: string) => { const f = new File(['%PDF-1.4'], name, { type: 'application/pdf' }); kindsChosen.set(f, kind); return f }
-    const names: string[] = [], ask = (f: File) => sending('papers', sendPaper(at + told().serverHandlerPath, told().locked ? 'private' : 'public'), async () => true)({ file: f, updateFilename: (n) => names.push(n) })
+    const names: string[] = [], ask = (f: File) => sending('papers', sendPaper(at + told().serverHandlerPath), async () => true)({ file: f, updateFilename: (n) => names.push(n) })
     try {
       withKeys(locked)
       expect(await ask(file('consent.pdf', 'Consent'))).toEqual({ signedReceipt: expect.any(String) })

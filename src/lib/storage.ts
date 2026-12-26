@@ -5,7 +5,7 @@ import { APIError, Forbidden, isolateObjectProperty } from 'payload'
 import { kindOf, type Library, LIMITS, MB, MEDIA_TYPES, PAPER_TYPES } from './fileKinds'
 import { lookInto, type Read } from './filmPlace'
 import { remember, sentIn, type Shelf, takeOut } from './leftovers'
-import { heldBack, keyOf, newFolder } from './stores'
+import { heldBack, isLocked, keyOf, newFolder, papersKey } from './stores'
 
 /** Where files are kept on a machine without storage. Tests name a folder of their own, so that nothing of theirs stays behind. */
 export const folder = (name: string) => (process.env.FILES_DIR ? `${process.env.FILES_DIR}/${name}` : name)
@@ -100,7 +100,9 @@ const FRESH = 'freshUpload'
 type Fresh = { path: string; name: string }
 
 /** Says plainly when a file is too large, and notes where a file lies that the browser has sent to storage ahead of the form. */
-export const uploadRules = (library: Library): CollectionBeforeOperationHook => async ({ args, operation, req }) => {
+export const uploadRules = (library: Library): CollectionBeforeOperationHook => async ({ args, operation, overrideAccess, req }) => {
+  // A paper stays as it was signed or given out. Payload would cut a scan, and keep nothing but the cut.
+  if (library === 'papers') delete req.query?.uploadEdits
   if (req.file && ['create', 'update', 'updateByID'].includes(operation)) {
     const sent = (req.file as { clientUploadContext?: { prefix?: string; _objectKey?: string } }).clientUploadContext
     const kind = kindOf(library, req.file.mimetype)
@@ -108,11 +110,15 @@ export const uploadRules = (library: Library): CollectionBeforeOperationHook => 
     if (!sent) delete (args as { data?: { prefix?: unknown } }).data?.prefix
     // What a browser has sent ahead already lies in storage under a plain name (see limitUploads).
     if (!sent) req.file.name = plainName(req.file.name, kind)
+    const path = sent && [sent.prefix, sent._objectKey, req.file.name].filter(Boolean).join('/')
     // Only a file under a new key of its own: one that takes the place of another is still in use.
-    if (sent?._objectKey) req.context[FRESH] = { path: [sent.prefix, sent._objectKey, req.file.name].filter(Boolean).join('/'), name: req.file.name } satisfies Fresh
+    if (path && sent._objectKey) req.context[FRESH] = { path, name: req.file.name } satisfies Fresh
+    // A permission counts for some hours. One from before there was a lock still leads into the open store.
+    if (library === 'papers' && papersKey() && path && !isLocked('documents', path)) throw new APIError('Nothing was saved, because the locked file store was set up while this paper was on its way. Press “Save” once more.', 400, undefined, true)
     // Not 413, though that is what it means: the form for several files counts such an answer as a file that was saved.
     if (req.file.size > LIMITS[kind] * MB) throw new APIError(`This ${kind} has ${Math.ceil(req.file.size / MB)} MB. The largest that can be uploaded has ${LIMITS[kind]} MB.`, 400, undefined, true)
-    if (library === 'media') await noPlace(req.file)
+    // This comes before the question who may save. Whoever is not signed in is refused there, and the site does not work through a film for them.
+    if (library === 'media' && (req.user || overrideAccess)) await noPlace(req.file)
     if (kind === 'photograph') req.file.name = await freeName(req, req.file.name)
   }
   return args

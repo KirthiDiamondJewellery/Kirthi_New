@@ -193,7 +193,7 @@ export const Documents: CollectionConfig = {
       if (used.length) throw new APIError(`This paper belongs to ${titles(used)}, so it is kept as long as that is there. Delete that first, or choose another paper in it.`, 400, { used }, true)
     }],
   },
-  upload: { mimeTypes: PAPER_TYPES, staticDir: folder('documents'), pasteURL: false },
+  upload: { mimeTypes: PAPER_TYPES, staticDir: folder('documents'), pasteURL: false, crop: false },
   fields: [
     { name: 'title', type: 'text' },
     // Where the kind decides whether a file may set out at all, it is chosen for each paper by itself: “Edit all” does not tell it to the browser's part (PaperKind.tsx).

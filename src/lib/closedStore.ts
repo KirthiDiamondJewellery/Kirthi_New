@@ -128,7 +128,7 @@ export const closedStore = ({ admin, collections, ...config }: Config): Config =
     ...admin, dependencies: { ...admin?.dependencies, [OURS]: { type: 'function', path: OURS } },
     components: { ...admin?.components, providers: admin?.components?.providers?.map((p) => {
       const props = typeof p === 'object' && (p.clientProps as { collectionSlug?: string } | undefined)
-      return props && props.collectionSlug === 'documents' ? { path: OURS, clientProps: { ...props, locked: Boolean(papersKey()) } } : p
+      return props && props.collectionSlug === 'documents' ? { path: OURS, clientProps: props } : p
     }) },
   },
   collections: collections?.map((c) => (c.slug !== 'documents' ? c : {

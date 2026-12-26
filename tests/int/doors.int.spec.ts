@@ -166,6 +166,8 @@ describe('what may be uploaded', () => {
     expect([doc.filesize, film.length, SAYS.test(told.toString('latin1')), SAYS.test(film.toString('latin1'))]).toEqual([told.length, told.length, true, false])
     const web = await upload('/api/media', 'walk.webm', 'video/webm', readFileSync(new URL('../films/place.webm', import.meta.url)), { alt: 'The bench' }, editor)
     expect([web.status, await web.text()]).toEqual([400, expect.stringContaining('This film still says where it was taken')])
+    // Whoever is not signed in is refused as such: the site does not look into anything for them.
+    expect((await upload('/api/media', 'IMG 2031.MOV', 'video/quicktime', told.subarray(0, 2700), { alt: 'The bench' }, {})).status).toBe(403)
   })
   it('has a size limit, said in plain words', async () => {
     const big = { data: Buffer.from(await sharp({ create: { width: 40, height: 50, channels: 3, background: '#8a6a2c' } }).jpeg().toBuffer()), mimetype: 'image/jpeg', name: 'big.jpg', size: 61 * 1024 * 1024 }
