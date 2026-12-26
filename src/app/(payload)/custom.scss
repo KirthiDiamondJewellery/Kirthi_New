@@ -23,7 +23,7 @@ html[data-theme='dark'] .nav__link.active, html[data-theme='dark'] .nav__link:ho
 .checkbox-input__input, .checkbox-input__input input { border-radius: 5px !important; }
 
 /* What can only be read is still there to be read: a customer's name and number, not a shade of grey. */
-.field-type input:disabled, .field-type textarea:disabled, .field-type .rs__control--is-disabled .rs__single-value { color: var(--theme-text) !important; -webkit-text-fill-color: var(--theme-text); opacity: 1; }
+.field-type input:disabled:not([type='checkbox'], [type='radio']), .field-type textarea:disabled, .field-type .rs__control--is-disabled .rs__single-value { color: var(--theme-text) !important; -webkit-text-fill-color: var(--theme-text); opacity: 1; }
 
 /* What is written looks as it will on the site: running text in the sans, headings in the book serif. */
 .rich-text-lexical .editor-container { letter-spacing: 0; }
