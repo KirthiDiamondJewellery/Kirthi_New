@@ -1,7 +1,7 @@
 import { getPayload, type Payload } from 'payload'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Order, Piece } from '@/lib/orders/contract'
-import { lockKey, moveOrder, orderNow } from '@/lib/orders/rules'
+import type { Deps, Order, Piece } from '@/lib/orders/contract'
+import { lockKey, moveOrder, orderNow, together } from '@/lib/orders/rules'
 import { settle, settling } from '@/lib/orders/settle'
 import { KV } from '@/lib/selling'
 import config from '@/payload.config'
@@ -28,6 +28,13 @@ const ranOut = async (piece: Piece, x: Partial<Order> = {}) => {
   expect(ended).toMatchObject({ state: 'expired', holdsPiece: null, closedAt: w.at(0) })
   return { o: ended, late: () => w.rzp.pay(o.linkId!, 'captured', first.id) }
 }
+/** Razorpay with a list of payments that lacks this one, as a copy that lags behind. */
+const without = (id: string): Deps => ({ ...w.deps, fetcher: async (...x) => {
+  const got = await w.rzp.fetch(...x)
+  if (!/\/orders\/order_\w+\/payments/.test(String(x[0]))) return got
+  const list = (await got.json()) as { items: { id: string }[] }
+  return Response.json({ ...list, items: list.items.filter((p) => p.id !== id) })
+} })
 /** What somebody does in Razorpay's own dashboard. */
 const dashboard = (path: string) => w.rzp.fetch(`https://api.razorpay.com/v1/${path}`, { method: 'POST', headers: { authorization: `Basic ${Buffer.from(`${TRIAL.RAZORPAY_KEY_ID}:${TRIAL.RAZORPAY_KEY_SECRET}`).toString('base64')}` } })
 const asked = async (path: string) => (await w.rzp.fetch(`https://api.razorpay.com/v1/${path}`, { headers: { authorization: `Basic ${Buffer.from(`${TRIAL.RAZORPAY_KEY_ID}:${TRIAL.RAZORPAY_KEY_SECRET}`).toString('base64')}` } })).json()
@@ -293,6 +300,13 @@ describe('late money', () => {
       w.clock.pass(10 * MINUTE)
       expect([await settled(o), await w.row(second.id)]).toMatchObject([{ state: 'paid' }, { state: 'cancelled' }])
     })
+    it('and a payment was under way on the second one, which the list does not show at the moment: that one is not put aside', async () => {
+      const piece = await w.piece(), { o, late } = await ranOut(piece), second = await w.linked(piece), p = w.rzp.pay(second.linkId!, 'silent-bank')
+      expect((await settled(second)).attempt).toBe('pending')
+      late()
+      expect(await settle(without(p.id), o.id, 'message')).toMatchObject({ state: 'expired', paidAmount: o.amount, refundDue: null })
+      expect(await w.row(second.id)).toMatchObject({ state: 'awaiting', holdsPiece: lockKey('test', piece.id) })
+    })
     it('by the house: the hold has done its work', async () => {
       const piece = await w.piece(), hold = await w.order(piece, { state: 'released', holdUntil: w.at(3 * DAY) }), { o, late } = await ranOut(piece, { cameFrom: hold.id })
       // The order ended, and its hold has the piece again.
@@ -364,6 +378,22 @@ describe('nobody knows whether somebody has paid', () => {
     w.clock.pass(46 * MINUTE)
     for (const x of [undefined, { end: 'cancelled' }] as const) expect(await settle(deaf, o.id, 'timer', x)).toMatchObject({ state: 'awaiting', attempt: 'unknown', holdsPiece: o.holdsPiece })
     expect(await settle(w.deps, o.id, 'timer')).toMatchObject({ state: 'awaiting', attempt: 'pending', holdsPiece: o.holdsPiece })
+  })
+  it.each([['silent-bank', 'pending'], ['authorized', 'taken']] as const)('a payment was under way (%s) and has gone from the list, which is empty now: that is no answer', async (how, is) => {
+    const o = await linked(), p = w.rzp.pay(o.linkId!, how)
+    expect((await settled(o)).attempt).toBe(is)
+    w.clock.pass(46 * MINUTE)
+    w.rzp.mood = 'paid-but-list-empty'
+    for (const x of [undefined, { end: 'expired' }, { end: 'cancelled' }] as const) expect(await settled(o, 'timer', x)).toMatchObject({ state: 'awaiting', attempt: is, holdsPiece: o.holdsPiece, closedAt: null })
+    w.rzp.mood = 'well'
+    w.rzp.pay(o.linkId!, 'captured', p.id)
+    expect((await settled(o)).state).toBe('paid')
+  })
+  it('a message has told of a payment, and the list shows an older one only: it is asked about by its number', async () => {
+    const o = await linked(); w.rzp.pay(o.linkId!, 'failed')
+    const p = w.rzp.pay(o.linkId!, 'authorized')
+    await together(payload, (t) => t.write({ order: o.id, kind: 'message', what: 'payment.authorized', ids: { payment: p.id }, at: w.at(0) }))
+    expect(await settle(without(p.id), o.id, 'timer', { end: 'cancelled' })).toMatchObject({ state: 'awaiting', attempt: 'taken', holdsPiece: o.holdsPiece })
   })
   it('without keys nobody can be asked, and that is no answer either', async () => {
     const o = await over('well'), row = await settle({ ...w.deps, keys: null }, o.id, 'timer')
