@@ -49,6 +49,11 @@ export async function toldWhileScrolling(page: Page, url: string, fail: Say) {
           }
         }
         if (steps.some((li, i) => i && getComputedStyle(li, '::before').content === 'none')) out.add('no line stands between two steps')
+        for (const a of list.querySelectorAll('.more a')) {
+          scrollTo(0, a.getBoundingClientRect().top + scrollY - innerHeight * 0.8); await new Promise((r) => requestAnimationFrame(r))
+          const box = a.getBoundingClientRect()
+          if (box.height < 44 || !a.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))) out.add('the link of a step cannot be pressed')
+        }
         for (const li of shown) {
           li.scrollIntoView(); await new Promise((r) => requestAnimationFrame(r))
           const box = picture.getBoundingClientRect(), words = li.querySelector('.said > div')!.getBoundingClientRect()
@@ -88,7 +93,7 @@ export async function toldChecks(base: string, admin: { email: string; password:
     const photo = async (hue: number, w: number, h: number) => { const id = await upload(`told-${hue}.jpg`, hue, { alt: `Test picture ${hue}` }, w, h); made.push(['media', id]); return id }
     try {
       const [first, second, third] = [await photo(30, 1600, 2000), await photo(120, 1600, 2000), await photo(210, 1600, 1980)], [lying, wide] = [await photo(300, 2000, 1500), await photo(75, 2000, 1500)]
-      const steps = (...media: (number | null)[]) => media.map((media, i) => ({ title: `Step ${i + 1}`, text: 'What is done at this step, in two or three sentences. They are long enough to take a few lines on a phone, as those of the house do.', media }))
+      const steps = (...media: (number | null)[]) => media.map((media, i) => ({ title: `Step ${i + 1}`, text: 'What is done at this step, in two or three sentences. They are long enough to take a few lines on a phone, as those of the house do.', media, ...(i === 1 ? { moreLabel: 'What leads on from here', moreLink: '/contact' } : {}) }))
       const page = await post('/api/pages', { title: 'Told while scrolling', slug: 'verify-told', _status: 'published', layout: [
         { blockType: 'richText', body: rich('Words that stand before it. '.repeat(30)) }, { blockType: 'scrollSequence', heading: 'One ring in five stages', steps: steps(first, second, null, third, first) },
         { blockType: 'scrollSequence', heading: 'Across the page', text: 'A line beneath the heading, and steps without numbers.', numbered: false, steps: steps(lying, wide, null), width: 'wide', tone: 'deep', alignment: 'center' }, { blockType: 'scrollSequence', heading: 'Two shapes', steps: steps(first, lying, null) },

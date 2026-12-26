@@ -5,7 +5,7 @@ import { alone, asMedia, drawn, Figure, Film, firstStill, isFilm, Media, piecePi
 import { Photographs } from '@/components/Photographs'
 import { Places } from '@/components/Places'
 import { hasText, Rich } from '@/components/Rich'
-import { Telling } from '@/components/Telling'
+import { Said, Telling } from '@/components/Telling'
 import { boutiques as allBoutiques, facts, navigation, people, publishedArticles, publishedCommissions, publishedPieces, publishedStories, settings, siteInfo, techniques, timeline } from '@/lib/cms'
 import { chats, tel } from '@/lib/contact'
 import { filmsIn } from '@/lib/films'
@@ -132,7 +132,7 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
         <Section b={b} label={b.heading}>
           {words}
           <List className="rows" style={{ marginTop: 12 }}>
-            {steps.map((s, i) => <li key={s.id ?? i}>{numbered ? <span className="n">{i + 1}</span> : null}<div><h3>{s.title}</h3>{s.text ? <p>{s.text}</p> : null}{asMedia(s.media) ? <div style={{ marginTop: 12 }}><Media media={s.media} zoom sizes={beside(listRoom(b), columns, 80)} priority={priority && s === steps.find((x) => asMedia(x.media))} /></div> : null}</div></li>)}
+            {steps.map((s, i) => <li key={s.id ?? i}>{numbered ? <span className="n">{i + 1}</span> : null}<div><Said step={s} />{asMedia(s.media) ? <div style={{ marginTop: 12 }}><Media media={s.media} zoom sizes={beside(listRoom(b), columns, 80)} priority={priority && s === steps.find((x) => asMedia(x.media))} /></div> : null}</div></li>)}
           </List>
         </Section>
       )

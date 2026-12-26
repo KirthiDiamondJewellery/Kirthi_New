@@ -34,6 +34,11 @@ describe('a story told while scrolling', () => {
     expect([...html.matchAll(/<span class="n">(\d)<\/span><div><h3>([^<]+)<\/h3>/g)].map((m) => `${m[1]} ${m[2]}`)).toEqual(['1 Step 1', '2 Step 2', '3 Step 3'])
     expect(html.match(/class="shot"/g)).toHaveLength(2)
   })
+  it('leads on from a step, as long as both the words and the address are there', () => {
+    const lead = (more: object) => renderToStaticMarkup(<Telling room="column" steps={[{ title: 'The stone', text: 'What is done.', media: photo(1600, 1600), ...more }]} />).match(/<p class="more">.*?<\/p>/)?.[0]
+    expect(lead({ moreLabel: 'How to read a report', moreLink: '/journal/reports' })).toBe('<p class="more"><a href="/journal/reports">How to read a report</a></p>')
+    for (const half of [{}, { moreLabel: 'How to read a report' }, { moreLink: '/journal/reports' }, { moreLabel: 'How to read a report', moreLink: null }]) expect(lead(half)).toBeUndefined()
+  })
   it('leaves the numbers out where the steps have no order', () => {
     const steps = [photo(1600, 1600), photo(1600, 1600, 2)].map((media, i) => ({ title: `Part ${i + 1}`, text: 'What it is.', media }))
     const html = renderToStaticMarkup(<Telling room="column" steps={steps} numbered={false} />)

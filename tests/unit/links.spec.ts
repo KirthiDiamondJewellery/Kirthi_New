@@ -43,5 +43,9 @@ describe('where a link leads now', () => {
     expect([out.when, out.link, out.layout[0].actionLink, out.layout[1].actionLink]).toEqual([entry.when, '/not-a-button', '/our-heritage', '/nowhere'])
     expect(JSON.stringify(out.layout[3])).toBe(JSON.stringify(entry.layout[3]).replace('"url":"/nowhere"', '"url":null'))
     expect(entry.layout[0].actionLink).toBe('/heritage')
+    // A step of a section can lead on as well, and only one that shows its link does.
+    const steps = [{ blockType: 'scrollSequence', steps: [{ title: 'One', moreLabel: 'Read on', moreLink: '/heritage' }, { title: 'Two', moreLink: '/nowhere' }, { title: 'Three', moreLabel: 'Read on', moreLink: '/nowhere' }] }]
+    expect(linksIn(steps)).toEqual([{ path: '0.steps.0.moreLink', link: '/heritage' }, { path: '0.steps.2.moreLink', link: '/nowhere' }])
+    expect(followLinks(steps, ways)[0].steps.map((s) => s.moreLink)).toEqual(['/our-heritage', '/nowhere', null])
   })
 })

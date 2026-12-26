@@ -23,7 +23,10 @@ const text: Field = { name: 'text', type: 'textarea' }
 const body: Field = { name: 'body', type: 'richText' }
 const steps = (name: string, label: string, description?: string): Field => ({
   name, label, type: 'array', admin: { initCollapsed: true, description },
-  fields: [{ name: 'title', type: 'text', required: true }, { name: 'text', type: 'textarea' }, media('media', 'Image or film')],
+  fields: [
+    { name: 'title', type: 'text', required: true }, { name: 'text', type: 'textarea' }, media('media', 'Image or film'),
+    { type: 'row', fields: [{ name: 'moreLabel', type: 'text', label: 'Words of a link beneath the text' }, linkTo('moreLink', { label: 'Where the link leads' })] },
+  ],
 })
 const pick = (name: string, relationTo: string, label: string, day: string, note = ''): Field[] => [
   heading,

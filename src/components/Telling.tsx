@@ -1,8 +1,12 @@
+import Link from 'next/link'
 import type { CSSProperties } from 'react'
 import { asMedia, drawn, isFilm, Media, type Room } from '@/components/Media'
 import { oneShape, ratioOf } from '@/lib/photoLayout'
 
-type Step = { id?: string | null; title: string; text?: string | null; media?: unknown }
+type Step = { id?: string | null; title: string; text?: string | null; media?: unknown; moreLabel?: string | null; moreLink?: string | null }
+
+/** What is said at a step. A link beneath it leads on, as long as its page is there. */
+export const Said = ({ step }: { step: Step }) => <><h3>{step.title}</h3>{step.text ? <p>{step.text}</p> : null}{step.moreLabel && step.moreLink ? <p className="more"><Link href={step.moreLink}>{step.moreLabel}</Link></p> : null}</>
 
 /**
  * A story told while scrolling. When its photographs have one shape, as when one thing is taken again and again from the same
@@ -23,7 +27,7 @@ export function Telling({ steps, room, priority, numbered = true }: { steps: Ste
         {steps.map((s, i) => (
           <li key={s.id ?? i} style={{ '--k': i + 1 } as CSSProperties}>
             {pictures[i] ? <div className="shot"><div className="stage"><Media media={pictures[i]} ratio={held ? `${first!.width} / ${first!.height}` : undefined} zoom sizes={sizes} priority={priority && pictures[i] === first} /></div></div> : null}
-            <div className="said">{numbered ? <span className="n">{i + 1}</span> : null}<div><h3>{s.title}</h3>{s.text ? <p>{s.text}</p> : null}</div></div>
+            <div className="said">{numbered ? <span className="n">{i + 1}</span> : null}<div><Said step={s} /></div></div>
           </li>
         ))}
       </List>

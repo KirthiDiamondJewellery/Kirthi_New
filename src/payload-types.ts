@@ -485,6 +485,8 @@ export interface Piece {
                   title: string;
                   text?: string | null;
                   media?: (number | null) | Media;
+                  moreLabel?: string | null;
+                  moreLink?: string | null;
                   id?: string | null;
                 }[]
               | null;
@@ -509,6 +511,8 @@ export interface Piece {
                   title: string;
                   text?: string | null;
                   media?: (number | null) | Media;
+                  moreLabel?: string | null;
+                  moreLink?: string | null;
                   id?: string | null;
                 }[]
               | null;
@@ -1255,6 +1259,8 @@ export interface Collection {
                   title: string;
                   text?: string | null;
                   media?: (number | null) | Media;
+                  moreLabel?: string | null;
+                  moreLink?: string | null;
                   id?: string | null;
                 }[]
               | null;
@@ -1279,6 +1285,8 @@ export interface Collection {
                   title: string;
                   text?: string | null;
                   media?: (number | null) | Media;
+                  moreLabel?: string | null;
+                  moreLink?: string | null;
                   id?: string | null;
                 }[]
               | null;
@@ -2127,6 +2135,8 @@ export interface Journal {
                   title: string;
                   text?: string | null;
                   media?: (number | null) | Media;
+                  moreLabel?: string | null;
+                  moreLink?: string | null;
                   id?: string | null;
                 }[]
               | null;
@@ -2151,6 +2161,8 @@ export interface Journal {
                   title: string;
                   text?: string | null;
                   media?: (number | null) | Media;
+                  moreLabel?: string | null;
+                  moreLink?: string | null;
                   id?: string | null;
                 }[]
               | null;
@@ -2923,6 +2935,8 @@ export interface BridalStory {
                   title: string;
                   text?: string | null;
                   media?: (number | null) | Media;
+                  moreLabel?: string | null;
+                  moreLink?: string | null;
                   id?: string | null;
                 }[]
               | null;
@@ -2947,6 +2961,8 @@ export interface BridalStory {
                   title: string;
                   text?: string | null;
                   media?: (number | null) | Media;
+                  moreLabel?: string | null;
+                  moreLink?: string | null;
                   id?: string | null;
                 }[]
               | null;
@@ -3820,6 +3836,8 @@ export interface CaseStudy {
                   title: string;
                   text?: string | null;
                   media?: (number | null) | Media;
+                  moreLabel?: string | null;
+                  moreLink?: string | null;
                   id?: string | null;
                 }[]
               | null;
@@ -3844,6 +3862,8 @@ export interface CaseStudy {
                   title: string;
                   text?: string | null;
                   media?: (number | null) | Media;
+                  moreLabel?: string | null;
+                  moreLink?: string | null;
                   id?: string | null;
                 }[]
               | null;
@@ -4796,6 +4816,8 @@ export interface Boutique {
                   title: string;
                   text?: string | null;
                   media?: (number | null) | Media;
+                  moreLabel?: string | null;
+                  moreLink?: string | null;
                   id?: string | null;
                 }[]
               | null;
@@ -4820,6 +4842,8 @@ export interface Boutique {
                   title: string;
                   text?: string | null;
                   media?: (number | null) | Media;
+                  moreLabel?: string | null;
+                  moreLink?: string | null;
                   id?: string | null;
                 }[]
               | null;
@@ -5553,6 +5577,8 @@ export interface Page {
                   title: string;
                   text?: string | null;
                   media?: (number | null) | Media;
+                  moreLabel?: string | null;
+                  moreLink?: string | null;
                   id?: string | null;
                 }[]
               | null;
@@ -5577,6 +5603,8 @@ export interface Page {
                   title: string;
                   text?: string | null;
                   media?: (number | null) | Media;
+                  moreLabel?: string | null;
+                  moreLink?: string | null;
                   id?: string | null;
                 }[]
               | null;
@@ -6700,6 +6728,8 @@ export interface PiecesSelect<T extends boolean = true> {
                     title?: T;
                     text?: T;
                     media?: T;
+                    moreLabel?: T;
+                    moreLink?: T;
                     id?: T;
                   };
               width?: T;
@@ -6722,6 +6752,8 @@ export interface PiecesSelect<T extends boolean = true> {
                     title?: T;
                     text?: T;
                     media?: T;
+                    moreLabel?: T;
+                    moreLink?: T;
                     id?: T;
                   };
               width?: T;
@@ -7247,6 +7279,8 @@ export interface CollectionsSelect<T extends boolean = true> {
                     title?: T;
                     text?: T;
                     media?: T;
+                    moreLabel?: T;
+                    moreLink?: T;
                     id?: T;
                   };
               width?: T;
@@ -7269,6 +7303,8 @@ export interface CollectionsSelect<T extends boolean = true> {
                     title?: T;
                     text?: T;
                     media?: T;
+                    moreLabel?: T;
+                    moreLink?: T;
                     id?: T;
                   };
               width?: T;
@@ -7793,6 +7829,8 @@ export interface JournalSelect<T extends boolean = true> {
                     title?: T;
                     text?: T;
                     media?: T;
+                    moreLabel?: T;
+                    moreLink?: T;
                     id?: T;
                   };
               width?: T;
@@ -7815,6 +7853,8 @@ export interface JournalSelect<T extends boolean = true> {
                     title?: T;
                     text?: T;
                     media?: T;
+                    moreLabel?: T;
+                    moreLink?: T;
                     id?: T;
                   };
               width?: T;
@@ -8399,6 +8439,8 @@ export interface BridalStoriesSelect<T extends boolean = true> {
                     title?: T;
                     text?: T;
                     media?: T;
+                    moreLabel?: T;
+                    moreLink?: T;
                     id?: T;
                   };
               width?: T;
@@ -8421,6 +8463,8 @@ export interface BridalStoriesSelect<T extends boolean = true> {
                     title?: T;
                     text?: T;
                     media?: T;
+                    moreLabel?: T;
+                    moreLink?: T;
                     id?: T;
                   };
               width?: T;
@@ -9023,6 +9067,8 @@ export interface CaseStudiesSelect<T extends boolean = true> {
                     title?: T;
                     text?: T;
                     media?: T;
+                    moreLabel?: T;
+                    moreLink?: T;
                     id?: T;
                   };
               width?: T;
@@ -9045,6 +9091,8 @@ export interface CaseStudiesSelect<T extends boolean = true> {
                     title?: T;
                     text?: T;
                     media?: T;
+                    moreLabel?: T;
+                    moreLink?: T;
                     id?: T;
                   };
               width?: T;
@@ -9586,6 +9634,8 @@ export interface PagesSelect<T extends boolean = true> {
                     title?: T;
                     text?: T;
                     media?: T;
+                    moreLabel?: T;
+                    moreLink?: T;
                     id?: T;
                   };
               width?: T;
@@ -9608,6 +9658,8 @@ export interface PagesSelect<T extends boolean = true> {
                     title?: T;
                     text?: T;
                     media?: T;
+                    moreLabel?: T;
+                    moreLink?: T;
                     id?: T;
                   };
               width?: T;
@@ -10209,6 +10261,8 @@ export interface BoutiquesSelect<T extends boolean = true> {
                     title?: T;
                     text?: T;
                     media?: T;
+                    moreLabel?: T;
+                    moreLink?: T;
                     id?: T;
                   };
               width?: T;
@@ -10231,6 +10285,8 @@ export interface BoutiquesSelect<T extends boolean = true> {
                     title?: T;
                     text?: T;
                     media?: T;
+                    moreLabel?: T;
+                    moreLink?: T;
                     id?: T;
                   };
               width?: T;
@@ -11157,6 +11213,8 @@ export interface Home {
                   title: string;
                   text?: string | null;
                   media?: (number | null) | Media;
+                  moreLabel?: string | null;
+                  moreLink?: string | null;
                   id?: string | null;
                 }[]
               | null;
@@ -11181,6 +11239,8 @@ export interface Home {
                   title: string;
                   text?: string | null;
                   media?: (number | null) | Media;
+                  moreLabel?: string | null;
+                  moreLink?: string | null;
                   id?: string | null;
                 }[]
               | null;
@@ -12145,6 +12205,8 @@ export interface HomeSelect<T extends boolean = true> {
                     title?: T;
                     text?: T;
                     media?: T;
+                    moreLabel?: T;
+                    moreLink?: T;
                     id?: T;
                   };
               width?: T;
@@ -12167,6 +12229,8 @@ export interface HomeSelect<T extends boolean = true> {
                     title?: T;
                     text?: T;
                     media?: T;
+                    moreLabel?: T;
+                    moreLink?: T;
                     id?: T;
                   };
               width?: T;

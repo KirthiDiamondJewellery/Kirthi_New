@@ -58,8 +58,8 @@ type Doc = Record<string, unknown>
 const isLink = (o: Doc) => (o.type === 'link' || o.type === 'autolink') && o.fields && (o.fields as Doc).linkType !== 'internal'
 /** The entry that a link in a text was given instead of an address. */
 const entryOf = (o: Doc) => { const f = o.type === 'link' ? (o.fields as Doc | undefined) : null; return f?.linkType === 'internal' ? (f.doc as LinkedEntry['doc'] | null) : null }
-/** The box of a section that holds the address of its button. */
-const button = (o: Doc) => (o.blockType === 'hero' && o.actionLabel ? 'actionLink' : o.blockType === 'callToAction' && o.action === 'link' ? 'link' : null)
+/** The box of a section, or of a step in it, that holds the address of its button or link. */
+const button = (o: Doc) => (o.blockType === 'hero' && o.actionLabel ? 'actionLink' : o.blockType === 'callToAction' && o.action === 'link' ? 'link' : o.moreLabel ? 'moreLink' : null)
 
 /** Every address that was typed into a running text or for a button, with its place in the entry. */
 export function linksIn(value: unknown, path = ''): { path: string; link: string }[] {
