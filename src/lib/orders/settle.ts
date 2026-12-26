@@ -33,7 +33,7 @@ export const settle = async (deps: Deps, orderId: number, by: By, x?: Extra): Pr
 // ---- Asking (11.1) ----
 type Asked = Seen & { rzpOrder: string | null }
 /** All that Razorpay says about this order, or null: one answer was missing, refused or odd, and then nothing is known. */
-async function ask(deps: Deps, o: Order, x: Extra): Promise<Asked | null> {
+async function ask(deps: Deps, { order: o, events }: OrderNow, x: Extra): Promise<Asked | null> {
   if (o.byTransfer && !o.linkId && !x.payment && !x.end) return { link: null, payments: [], rzpOrder: null }
   const rzp = rzpFor(deps, o), link = rzp && (await heard(deps, linkOf(rzp, o)))
   if (!link?.ok) return null
@@ -42,13 +42,15 @@ async function ask(deps: Deps, o: Order, x: Extra): Promise<Asked | null> {
   if (!list.ok) return null
   // An order that only a message has named has to carry our reference on its payments.
   const payments = list.value.filter((p) => own || !p.reference || p.reference === o.reference)
-  for (const id of new Set([x.payment, ...(link.value?.payments ?? []), o.paymentId])) {
+  // The list can lag behind. Whatever a message or an alarm has named is asked about by its number then.
+  for (const id of new Set([x.payment, ...(link.value?.payments ?? []), o.paymentId, ...events.map((e) => e.ids?.payment)])) {
     if (!atRazorpay(id) || list.value.some((p) => p.id === id)) continue
     const one = await heard(deps, rzp!.readPayment(id))
     if (!one.ok) return null
     if ((own && one.value.orderId === own) || one.value.reference === o.reference) payments.push(one.value)
   }
-  return { link: link.value, payments, rzpOrder }
+  // A payment that was under way comes, or it fails, but it stays on the list. When none is left there, that is an odd answer.
+  return payments.length || (o.attempt !== 'pending' && o.attempt !== 'taken') ? { link: link.value, payments, rzpOrder } : null
 }
 /**
  * Without the payments that stand on another order: they are no money for this one. Nor those of which the house has been
@@ -245,7 +247,7 @@ async function look(deps: Deps, now: OrderNow, asked: Asked, by: By, x: Extra, s
 }
 /** Whether an order can be put aside: its link is closed, and nobody has paid on it. */
 export async function nobodyPays(deps: Deps, o: Order): Promise<'closed' | 'paid' | 'unknown'> {
-  const closed = await closeLink(deps, o), seen = closed === 'closed' ? await ask(deps, o, {}) : null
+  const closed = await closeLink(deps, o), seen = closed === 'closed' ? await ask(deps, (await orderNow(deps.payload, { id: o.id }))!, {}) : null
   return !seen ? (closed === 'paid' ? 'paid' : 'unknown') : seen.payments.every((p) => p.status === 'failed') ? 'closed' : seen.payments.some((p) => p.status === 'captured') ? 'paid' : 'unknown'
 }
 /** Razorpay has not said what is true. Nothing is decided: the order keeps its piece, also when its time is over, and after an hour the house hears of it. */
@@ -258,14 +260,15 @@ async function silence(deps: Deps, now: OrderNow) {
 
 /** What `settle` does. `heard` is false when Razorpay has not answered, and null when nobody asked it. */
 export async function settling(deps: Deps, id: number, by: By, x: Extra = {}): Promise<{ order: Order; heard: boolean | null }> {
-  const { payload } = deps, first = (await orderNow(payload, { id }))?.order
-  if (!first) throw new Error('There is no such order.')
+  const { payload } = deps, begun = await orderNow(payload, { id })
+  if (!begun) throw new Error('There is no such order.')
+  const { order: first } = begun
   if (['held', 'sold', 'released'].includes(first.state) || (deps.keys && !rzpFor(deps, first))) return { order: first, heard: null }
   // Whoever presses "Look again" over and over asks once in five seconds. A page does it by itself as well, and that must not stop the button beside it.
   const now = deps.now(), and: Where[] = by === 'look' && !x.end && !x.now ? [{ or: [{ askedAt: { exists: false } }, { askedAt: { less_than_equal: after(now, -5000) } }] }] : []
   if (!(await payload.db.updateOne({ collection: 'orders', data: { askedAt: now.toISOString() }, where: { and: [{ id: { equals: id } }, ...and] }, options: { atomic: true } } as never))) return { order: first, heard: null }
 
-  let seen = await ask(deps, first, x), shut = false
+  let seen = await ask(deps, begun, x), shut = false
   // An order that waits has this time only from a silence before. That is over now, for all of them.
   if (seen && first.state === 'awaiting' && first.nextAskAt) await together(payload, (t) => t.close({ order: null, codes: ['no-answer'] }))
   // Whoever loses a race looks at everything again with what he knows already, at most three times. No payment is dropped because another was faster.
@@ -276,7 +279,7 @@ export async function settling(deps: Deps, id: number, by: By, x: Extra = {}): P
     if (went === 'done') break
     if (went === 'lost') lost++
     if (went === 'silent') seen = null
-    if (went === 'shut') { shut = true; seen = await ask(deps, first, x) }
+    if (went === 'shut') { shut = true; seen = await ask(deps, row, x) }
   }
   const last = (await orderNow(payload, { id }))!
   if (!seen) await silence(deps, last)
