@@ -326,7 +326,7 @@ pnpm load:pieces ../first-pieces
 pnpm load:pieces ../first-pieces write
 ```
 
-The first only looks. It names the database, what it would make, and under "Still missing" what each piece lacks before it can be published, and before it can be bought online. Mistakes in the spreadsheet are named all at once, each with its sheet, its row and its heading, and then nothing at all is loaded. The second writes, and says the same again. The pieces wait as drafts under **The Boutique**, **Pieces**, in the order of the spreadsheet. Nothing goes on the site by it.
+The first only looks. It names the database, what it would make, and under "Still missing" what each piece lacks before it can be published, and before it can be bought online. The words there are those of the admin: "Alt text" is the column "What it shows", and "Provenance" is set by a name under "Photographer or source". Mistakes in the spreadsheet are named all at once, each with its sheet, its row and its heading, and then nothing at all is loaded. The second writes, and says the same again. The pieces wait as drafts under **The Boutique**, **Pieces**, in the order of the spreadsheet. Nothing goes on the site by it.
 
 The photographs go into the file store, one after another, through the same rules as from the admin. For that the file `.env` needs the key of the store as `BLOB_READ_WRITE_TOKEN`. The command first asks the store whose it is. If store and database do not belong together, it stops before anything is written.
 
