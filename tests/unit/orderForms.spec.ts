@@ -100,6 +100,12 @@ describe('the forms of staff', () => {
     // What somebody has collected has arrived, and a parcel that got lost has a button of its own.
     expect([why({ state: 'delivered' }), why({ state: 'delivered', delivery: 'collect', collectAt: 1 }), why({ state: 'sent' }), why({ state: 'delivered', madeToOrder: true })]).toEqual([['mind', 'fault', 'different', 'late', 'lost'], ['mind', 'fault', 'different', 'late'], ['mind', 'fault', 'different', 'late'], ['fault', 'different', 'late', 'lost']])
   })
+  it('bring along what the buyer has said, until the piece has gone out to him again', () => {
+    const wish = { sentAt: days(-22), deliveredAt: days(-20), returnAskedAt: days(-15), returnWhy: 'fault', returnWish: 'repair' } as const, stands = (step: string, x: Partial<Order>) => asks(step, x)[0].boxes.flatMap((b) => ('value' in b && b.value ? [`${b.name} ${b.value}`] : []))
+    const here = { state: 'delivered', ...wish, repairSince: days(-9) } as const, again = { state: 'delivered', ...wish, sentAt: days(-3) } as const
+    expect([stands('return-wanted', { state: 'delivered', ...wish }), stands('take-back', here)]).toEqual([['why fault', 'wish repair', 'day 2026-12-11'], ['why fault']])
+    expect([stands('return-wanted', again), stands('take-back', again)]).toEqual([[], []])
+  })
   it('call whoever has a piece held a client', () => {
     expect(asks('resend', { state: 'held', buyerEmail: 'client@test.invalid' })[0].says).toEqual(['The client gets the e-mail with the link once more, at client@test.invalid.'])
     expect(asks('resend', { state: 'paid', buyerEmail: 'buyer@test.invalid' })[0].says).toEqual(['The buyer gets the e-mail with the link to the order once more, at buyer@test.invalid.'])

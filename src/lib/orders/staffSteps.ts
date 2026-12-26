@@ -4,7 +4,7 @@ import { STATES } from '../states'
 import type { Actor, AlarmCode, Order, OrderNow, SaidCode, Site } from './contract'
 import { endOfNextWorkingDay } from './days'
 import { alarmsOf } from './needs'
-import { allGone, DONE_BY_HAND, returnUntil, stillOwed } from './rules'
+import { allGone, comesBack, DONE_BY_HAND, returnUntil, stillOwed } from './rules'
 import { said } from './said'
 import { boutique } from './texts'
 import { money, shortDay, weekday } from './words'
@@ -49,6 +49,8 @@ const BANK = text('bankRef', 'Reference of the bank', { must: true })
 const PAYMENT = text('payment', 'Payment number (optional)', { hint: 'Only if it was paid through a Razorpay link that was made by hand. It begins with pay_.', like: ['\\s*pay_[A-Za-z0-9]{14,40}\\s*', 'A payment number begins with pay_, followed by at least 14 letters and digits. Please copy the whole of it.'] })
 const WHY: Choice[] = [['fault', 'It is faulty'], ['different', 'It is not as described'], ['late', 'It came after the promised date']]
 const MIND: Choice = ['mind', 'He has changed his mind'], LOST: Choice = ['lost', 'It did not arrive']
+/** The reason he has given himself, unless that was before the piece went out to him again. */
+const saidWhy = (o: Order) => (comesBack(o) ? words(o.returnWhy) : undefined)
 /** What an order that ends now still owes. Somebody may have refunded first, in part or all of it. */
 const owing = (o: Order) => (o.dispute === 'lost' && !o.refundSeen ? 0 : (o.paidAmount ?? o.amount ?? 0) - (o.refundSeen ?? 0))
 const taken = (o: Order) => `${o.refundSeen ? money(o.refundSeen) : 'The money'} has gone back to him${o.dispute === 'lost' ? ' through the dispute' : ''} already.`
@@ -119,15 +121,15 @@ const ON_ORDER: Record<string, (c: C) => Draft | Draft[]> = {
   'new-date': ({ o, today }) => ({ button: 'A later date', says: ['Call the buyer first. Then he gets an e-mail with the new date. His right to cancel because of the first date stays.'], boxes: [date('date', 'The new date', { must: true, from: plus([today, day(o.promisedBy) ?? today].sort().at(-1)!, 1) }), reason('Why it is later')] }),
   correct: (c) => ({ button: 'Correct the details', says: ['Change what is wrong, and leave the rest as it is. The buyer gets an e-mail at the address that stands here now.'], boxes: [...details(c), HOW, tick('called', CALLED, { must: false, hint: 'Needed for another address, another person, another telephone number or another e-mail address.' })] }),
   'return-wanted': ({ o, today }) => ({ button: 'The buyer wants to return it', says: ['For a buyer who has called or written. He gets an e-mail that says what happens now.'], boxes: [
-    one('why', 'Why?', [...(o.madeToOrder ? [] : [MIND]), ...WHY], { value: words(o.returnWhy) }), one('wish', 'What would he like instead?', [['repair', 'A repair'], ['replace', 'Another one'], ['money', 'The money back']], { value: words(o.returnWish) }),
-    long('text', 'What the buyer says (optional)'), date('day', 'He told us on', { must: true, to: today, value: day(o.returnAskedAt) }), { ...HOW, label: 'How did he tell us?', hint: undefined }] }),
+    one('why', 'Why?', [...(o.madeToOrder ? [] : [MIND]), ...WHY], { value: saidWhy(o) }), one('wish', 'What would he like instead?', [['repair', 'A repair'], ['replace', 'Another one'], ['money', 'The money back']], { value: comesBack(o) ? words(o.returnWish) : undefined }),
+    long('text', 'What the buyer says (optional)'), date('day', 'He told us on', { must: true, to: today, value: comesBack(o) ? day(o.returnAskedAt) : undefined }), { ...HOW, label: 'How did he tell us?', hint: undefined }] }),
   'repair-in': () => ({ button: 'It is here for repair or replacement', says: ['Press this when the piece is in the house. The buyer gets an e-mail. When it is finished, send it or put it aside as before.'], boxes: [] }),
   'take-back': ({ o, site }) => {
     const until = returnUntil(o), over = until && until < site.now && !(o.returnWhy === 'mind' && o.returnAskedAt && new Date(o.returnAskedAt) <= until), under = o.state === 'sent' && o.delivery === 'courier', back = owing(o) <= 0 ? `The buyer then gets an e-mail. ${taken(o)}` : o.dispute === 'open' ? 'The buyer then gets an e-mail. His bank questions this payment, so refund nothing before it has decided.' : `The buyer then gets ${o.refundSeen ? 'the rest, ' : ''}${money(owing(o))}${o.refundSeen ? ',' : ''} back, and an e-mail about it.`
     const note: Partial<Box> = { hint: 'For the house only. No names, no numbers of cards or papers.' }
     return [
       { button: 'Take the piece back', says: [back], boxes: [
-        one('why', 'Why?', [...(o.madeToOrder ? [] : [MIND]), ...WHY, ...(under || o.delivery === 'collect' ? [] : [LOST])], { value: words(o.returnWhy) }),
+        one('why', 'Why?', [...(o.madeToOrder ? [] : [MIND]), ...WHY, ...(under || o.delivery === 'collect' ? [] : [LOST])], { value: saidWhy(o) }),
         ...(over ? [tick('agree', `The 7 days ended on ${shortDay(until)}. The house agrees all the same.`, { when: 'mind', must: false })] : []),
         long('note', 'What is wrong with it? (optional)', note), tick('here', 'The piece lies in front of me', { when: 'not-lost', must: false })] },
       // A parcel on its way that never came: nobody looks for this beneath “take back”.

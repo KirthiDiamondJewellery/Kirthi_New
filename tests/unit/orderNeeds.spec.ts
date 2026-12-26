@@ -57,6 +57,7 @@ const SITUATIONS: [string, Order, string[], OrderEvent[]?][] = [
   ['the e-mail does not go out', order({ state: 'making', ...MADE, ...ANU, workBegunAt: later(-15) }), ['today: Tell the buyer that work has begun: the e-mail does not go out. [told]'], [mail('work-begun', { to: 'buyer', tries: 1 })]],
   ['an hour has passed', order({ state: 'making', ...MADE, ...ANU, workBegunAt: later(-61) }), ['today: Tell the buyer that work has begun: the e-mail does not go out. [told]']],
   ['being made', order({ state: 'making', ...MADE, ...ANU, workBegunAt: days(-1), workToldAt: days(-1) }), ['info: Being made. Promised by 7 January. When it is finished, write the bill and send it. [pack]']],
+  ['it is finished before its time, and being packed', order({ state: 'making', ...MADE, ...ANU, workBegunAt: days(-1), workToldAt: days(-1), packingAt: later(-5) }), ['today: Write the bill and send it. [send]']],
   ['the day it is promised for is near', order({ state: 'making', ...MADE, ...ANU, workToldAt: days(-9), promisedFirst: days(2), promisedBy: days(2) }), ['today: Write the bill and send it. [pack]', 'info: Promised by 28 December, in 2 days.']],
   // Back in the house, and money that goes back
   ['cancelled, and nobody knows where it is', ended({ refundBy: days(3) }), ['today: Where is the piece? Then the refund of ₹2,46,100 can start. [here]']],
@@ -67,9 +68,16 @@ const SITUATIONS: [string, Order, string[], OrderEvent[]?][] = [
   ['the refund is under way', ended({ pieceHereAt: later(-5), refundSeen: 24610000 }), ['today: Lotus ring is still marked as sold. Put it back on sale, or take it off the site. [back-on-sale]', 'info: The refund of ₹2,46,100 is on its way. The site sees by itself when it has gone out, and tells the buyer.']],
   ['refunded', ended({ pieceHereAt: later(-5), refundSeen: 24610000, refunded: 24610000, refundedAt: later(-5) }), ['today: Lotus ring is still marked as sold. Put it back on sale, or take it off the site. [back-on-sale]', 'today: The number of the refund voucher or credit note is missing. [paper]']],
   ['refunded, and back on sale', ended({ holdsPiece: null, pieceHereAt: later(-5), refundSeen: 24610000, refunded: 24610000, refundedAt: later(-5), refundPaper: 'RV 1' }), []],
+  // Whoever puts it back on sale has it in the showcase. A piece made to order is never on sale, so somebody has to say where it is.
+  ['refunded before it was ended, and back on sale', ended({ holdsPiece: null, refundSeen: 24610000, refunded: 24610000, refundedAt: later(-5), refundPaper: 'RV 1' }), []],
+  ['made to order, and refunded before it was ended', ended({ ...MADE, workBegunAt: days(-3), refundSeen: 24610000, refunded: 24610000, refundedAt: later(-5), refundPaper: 'RV 1' }), ['today: Where is the piece? [here]']],
   ['the buyer returns it, and the courier is on his way', order({ state: 'delivered', proofAt: days(-1), returnAskedAt: days(-1), returnWhy: 'mind' }), ['info: The buyer returns the piece. When it is here, press “Take the piece back” or “It is here for repair or replacement”. [take-back]']],
-  ['it is not here after a week', order({ state: 'delivered', proofAt: days(-9), returnAskedAt: days(-8), returnWhy: 'mind' }), ['today: The buyer returns the piece. When it is here, press “Take the piece back” or “It is here for repair or replacement”. [take-back]']],
+  ['it is not here after a week', order({ state: 'delivered', sentAt: days(-11), deliveredAt: days(-9), proofAt: days(-9), returnAskedAt: days(-8), returnWhy: 'mind' }), ['today: The buyer returns the piece. When it is here, press “Take the piece back” or “It is here for repair or replacement”. [take-back]']],
   ['in for repair', order({ state: 'delivered', proofAt: days(-9), returnAskedAt: days(-5), returnWhy: 'fault', repairSince: days(-2) }), ['today: In for repair since 24 December. [send]']],
+  // His wish stays on the order. It is answered once the piece has left the house again.
+  ['repaired, and it waits for him again', order({ state: 'sent', ...AT_KOCHI, deliveredAt: days(-20), proofAt: days(-20), returnAskedAt: days(-15), returnWhy: 'fault' }), ['info: Ready to collect since 25 December. When the buyer takes it, say so here. [deliver]']],
+  ['repaired, and he has it again', order({ state: 'delivered', sentAt: days(-3), deliveredAt: days(-20), proofAt: days(-1), returnAskedAt: days(-15), returnWhy: 'fault' }), []],
+  ['repaired, and it is faulty again', order({ state: 'delivered', sentAt: days(-3), deliveredAt: days(-20), proofAt: days(-1), returnAskedAt: later(-60), returnWhy: 'fault' }), ['info: The buyer returns the piece. When it is here, press “Take the piece back” or “It is here for repair or replacement”. [take-back]']],
   ['did not arrive', order({ state: 'returned', returnWhy: 'lost', refundDue: 24610000, refundSeen: 24610000, refunded: 24610000, refundPaper: 'RV 1' }), []],
   // Things that go wrong
   ['a mail does not go out', order({ state: 'delivered', proofAt: days(-1) }), ['today: A mail to the buyer does not go out.'], [mail('delivered', { to: 'buyer', tries: 3 }), mail('house-order', { to: 'house', tries: 9 })]],
