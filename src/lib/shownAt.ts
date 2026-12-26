@@ -2,6 +2,7 @@ import type { CollectionSlug, Field, Payload, PayloadRequest, Where } from 'payl
 import { pathOf, PREFIX } from './addresses'
 import { collectUploads, type Library } from './collectUploads'
 import { eachBox, type Id, type Row } from './eachBox'
+import { kindOf } from './fileKinds'
 import { LOOKED_IN } from './lookedIn'
 import { mayBeShown } from './mediaRules'
 
@@ -9,14 +10,18 @@ import { mayBeShown } from './mediaRules'
 export const PAGELESS = ['media', 'people', 'authors', 'timeline', 'techniques', 'testimonials', 'faqs']
 
 /** What the note beside a box says as long as the site does nothing with it (NOT_YET in src/fields/index.ts). */
-const NOT_YET = /\bnot (yet )?(shown|used)|\bis shown yet/i
+const NOT_YET = /\bnot (yet )?(shown|used)/i
 /** Boxes that are for staff in every list. */
 const OURS = ['publishedSlug', 'blockName']
 
 /** Whether visitors see what stands in this box while the entry is on the site. The rest is what eachBox says of the box. */
-export function visitorsSee(list: string, box: string, section: Row | undefined, path: string, notes: string): boolean {
+export function visitorsSee(list: string, box: string, holder: Row, section: Row | undefined, path: string, notes: string): boolean {
   const { kept = [] } = LOOKED_IN[list]
-  return kept !== true && !kept.some((k) => path === k || path.startsWith(`${k}.`)) && !OURS.includes(box) && !section?.hidden && !NOT_YET.test(notes)
+  if (kept === true || kept.some((k) => path === k || path.startsWith(`${k}.`)) || OURS.includes(box) || section?.hidden) return false
+  // The title of a film is told to search engines, that of a photograph to nobody.
+  if (list === 'media' && box === 'title') return kindOf('media', String(holder.mimeType)) === 'film'
+  // The frame of an embed stays empty, but its address and its title are in the page.
+  return section?.blockType === 'embed' || !NOT_YET.test(notes)
 }
 
 /**
@@ -32,7 +37,7 @@ export async function shownAt(payload: Payload, req: PayloadRequest): Promise<(l
     const note = (what: string) => by.set(what, (by.get(what) ?? new Set()).add(from))
     eachBox(fields, entry as Row, (box, holder, section, path, notes) => {
       const to = box.type === 'richText' ? 'media' : 'relationTo' in box ? String(box.relationTo) : ''
-      if (!PAGELESS.includes(to) || !visitorsSee(list, box.name, section, path, notes)) return
+      if (!PAGELESS.includes(to) || !visitorsSee(list, box.name, holder, section, path, notes)) return
       for (const id of collectUploads([box as Field], holder, to as Library)) note(`${to} ${id}`)
       // The sections for the people, the dates and the techniques of the house show all of them, unless some were chosen.
       if (section?.blockType === to && section.mode !== 'manual') note(`${to} *`)

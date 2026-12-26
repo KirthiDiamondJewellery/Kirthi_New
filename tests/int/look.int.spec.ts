@@ -319,6 +319,15 @@ describe('where visitors can see it', () => {
     await change('media', m.id, { withheld: true })
     expect(await only('media', 'Omana Photoname')).toMatchObject({ open: [], notes: ['It was taken off the site. Only staff can see it.'] })
   })
+  it('the title of a film, which search engines are told, but not that of a photograph, and what an empty frame says of itself', async () => {
+    const still = await picture({ title: 'With Yamuna Titlename' }), film = Buffer.concat([Buffer.from([0, 0, 0, 32]), Buffer.from('ftypisom'), Buffer.from([0, 0, 2, 0]), Buffer.from('isomiso2avc1mp41'), Buffer.alloc(400)])
+    const moving = await make('media', { ...details, title: 'With Zarina Filmname', poster: still.id }, { file: { data: film, mimetype: 'video/mp4', name: 'a-film.mp4', size: film.length } })
+    const { slug } = await page({ layout: [{ blockType: 'gallery', items: [{ item: still.id }, { item: moving.id }] }, { blockType: 'embed', url: 'https://films.test/1', title: 'Varsha Framename at the bench' }] })
+    expect(await only('media', 'Zarina Filmname')).toMatchObject({ open: [`/${slug}`], places: [{ name: 'Title', seen: true }] })
+    expect(await only('media', 'Yamuna Titlename')).toMatchObject({ open: [], places: [{ name: 'Title', seen: false }] })
+    // Nothing of another website is shown yet, but the title is in the page, for whoever has it read out.
+    expect(await only('pages', 'Varsha Framename')).toMatchObject({ open: [`/${slug}`], places: [{ seen: true }] })
+  })
   it('no page leads to a paper, but whoever has its address may be able to open it', async () => {
     await make('documents', { title: 'Of a client', kind: 'Consent' }, file('consent-saraswathi-papername.png'))
     const e = await only('documents', 'Saraswathi Papername')

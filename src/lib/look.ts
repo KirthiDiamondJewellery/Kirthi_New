@@ -52,7 +52,7 @@ function placesIn(list: string, { fields, admin }: Config, { doc, live = false }
     if (box.name === 'publishedSlug' && value === holder.slug) return
     const texts = typeof value === 'string' && !section ? [value] : wordsIn(value), bits = texts.map(f.bits)
     if (!bits.some(Boolean)) return
-    const seen = live && visitorsSee(list, box.name, section, path, notes)
+    const seen = live && visitorsSee(list, box.name, holder, section, path, notes)
     held.push({ bits: bits.reduce((a, b) => a | b), seen: seen || shows.includes(path), place: { name: placeOf(fields, doc, path), text: passage(texts[bits.indexOf(Math.max(...bits))], f), seen } })
   }, undefined, '', typeof admin?.description === 'string' ? admin.description : '')
   return { places: held.sort((a, b) => b.bits - a.bits).map((h) => h.place), bits: held.reduce((all, h) => all | h.bits, 0), seen: held.some((h) => h.seen) }
