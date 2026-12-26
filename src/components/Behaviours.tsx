@@ -10,6 +10,14 @@ let typed: Record<string, string> = {}
 const fill = () => document.querySelectorAll<HTMLFormElement>('.ask form').forEach((form) => { for (const name in typed) { const f = form.elements.namedItem(name) as HTMLInputElement | null; if (f) f.value = typed[name] } })
 
 /**
+ * From page to page: where the last tap was, until when another one there does not count, which page is shown, the link by which each
+ * page was left, whether this is the way back, and the timer that shuts the menu when the chosen page is slow to come.
+ */
+const way = { x: 0, y: 0, deaf: 0, page: '', by: {} as Record<string, string | null>, back: false, menu: undefined as ReturnType<typeof setTimeout> | undefined }
+/** Something else lies under the finger now. */
+const arrived = (ms: number) => { way.deaf = performance.now() + ms }
+
+/**
  * The site's interactions, kept small and free of libraries: the menu and the enquiry sheet, the swipe
  * gallery and its zoom viewer, the compare slider and the scroll thread.
  * Everything here improves a page that already works without it.
@@ -26,6 +34,7 @@ export function Behaviours() {
       const root = document.documentElement
       root.style.setProperty('--room', `${innerWidth - root.clientWidth}px`)
       d.showModal()
+      arrived(350)
     }
     const close = (d: HTMLDialogElement | null) => {
       if (!d?.open) return
@@ -94,7 +103,13 @@ export function Behaviours() {
       // "Contact" on the contact page leads somebody who has been thanked there to a new form. By itself the page would stay as it is.
       const ask = t.closest('a[href="/contact"]') && $('main .ask')
       if (ask && $('form', ask)!.hidden) { thank(ask, false); ask.scrollIntoView() }
-      if (t.closest('dialog.menu a[href]')) return (t.closest('dialog') as HTMLDialogElement).close()
+      // The menu stays until the chosen page lies beneath it (see the end), so that the old one is not seen once more. When that takes long, it goes all the same.
+      const entry = t.closest<HTMLAnchorElement>('dialog.menu a[href]')
+      if (entry) {
+        clearTimeout(way.menu)
+        way.menu = setTimeout(() => entry.closest('dialog')!.close(), e.defaultPrevented && entry.pathname !== location.pathname ? 1000 : 0)
+        return
+      }
       const turn = t.closest<HTMLElement>('.gallery [data-turn]')
       if (turn) {
         const track = $('.gallery-track', turn.closest('.gallery')!)!, n = track.childElementCount
@@ -111,6 +126,15 @@ export function Behaviours() {
       const button = e.key === ' ' && t.closest?.<HTMLElement>('a[role="button"]')
       if (button) { e.preventDefault(); if (!e.repeat) button.click() }
     }
+    // Before anybody else hears of it. Somebody who taps everything twice must not press what has only just arrived under the finger.
+    const onTap = (e: MouseEvent) => {
+      const { clientX: x, clientY: y } = e
+      if (e.detail && (e.timeStamp < way.deaf || location.pathname !== way.page) && Math.hypot(x - way.x, y - way.y) < 24) { e.preventDefault(); return e.stopImmediatePropagation() }
+      Object.assign(way, { x, y, back: false })
+      const link = (e.target as HTMLElement).closest?.('main a[href]')
+      if (link) way.by[location.pathname] = link.getAttribute('href')
+    }
+    const onBack = () => { way.back = true }
     const onCancel = (e: Event) => { if (e.target instanceof HTMLDialogElement) { e.preventDefault(); close(e.target) } }
 
     // A request goes out without leaving the page. What was typed stays until it has arrived, and what is wrong is said where it is.
@@ -155,6 +179,8 @@ export function Behaviours() {
 
     // What was said about a request has been read when its sheet closes. An answer that comes only afterwards waits for the next opening.
     const onClose = (e: Event) => {
+      clearTimeout(way.menu)
+      arrived(350)
       const ask = $('.ask', e.target as HTMLElement)
       if (!ask) return
       thank(ask, false)
@@ -267,14 +293,15 @@ export function Behaviours() {
       if (above && !$('[aria-invalid]', r.form!)) above.hidden = true
     }
 
+    const thread = $('.thread')
     let ticking = false
     const onScroll = () => {
       if (ticking) return
       ticking = true
       requestAnimationFrame(() => {
         ticking = false
-        const doc = document.documentElement
-        doc.style.setProperty('--page', (scrollY / Math.max(1, doc.scrollHeight - innerHeight)).toFixed(4))
+        // On the line itself. A value of the whole page would have the browser look through the styles of everything in it, in every frame.
+        if (thread) thread.style.transform = `scaleX(${(scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight)).toFixed(4)})`
       })
     }
     const onTrack = (e: Event) => {
@@ -288,17 +315,27 @@ export function Behaviours() {
 
     document.addEventListener('click', onClick); document.addEventListener('keydown', onKey); document.addEventListener('cancel', onCancel, true); document.addEventListener('close', onClose, true)
     document.addEventListener('submit', onSubmit); document.addEventListener('input', onInput); document.addEventListener('scroll', onTrack, { capture: true, passive: true }); document.addEventListener('focusin', onFocus)
-    addEventListener('scroll', onScroll, { passive: true }); addEventListener('resize', onScroll)
+    addEventListener('scroll', onScroll, { passive: true }); addEventListener('resize', onScroll); addEventListener('click', onTap, true); addEventListener('popstate', onBack)
     return () => {
       document.removeEventListener('click', onClick); document.removeEventListener('keydown', onKey); document.removeEventListener('cancel', onCancel, true); document.removeEventListener('close', onClose, true)
       document.removeEventListener('submit', onSubmit); document.removeEventListener('input', onInput); document.removeEventListener('scroll', onTrack, true); document.removeEventListener('focusin', onFocus)
-      removeEventListener('scroll', onScroll); removeEventListener('resize', onScroll)
+      removeEventListener('scroll', onScroll); removeEventListener('resize', onScroll); removeEventListener('click', onTap, true); removeEventListener('popstate', onBack)
     }
   }, [])
 
   // On every page: nothing of the page before stays open, and the current menu entry is marked. Nothing fades in as you scroll.
   useEffect(() => {
+    clearTimeout(way.menu)
     document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach((d) => d.close())
+    // The keyboard and a screen reader go on at the heading of the new page, or at the place the link names, and on the way back at the link that led away.
+    if (way.page && way.page !== location.pathname) {
+      arrived(500)
+      const led = way.back && [...document.querySelectorAll<HTMLElement>('main a[href]')].find((a) => a.getAttribute('href') === way.by[location.pathname])
+      const to = led || document.getElementById(location.hash.slice(1)) || document.querySelector<HTMLElement>('main h1')
+      if (to && !led) to.tabIndex = -1
+      to?.focus({ preventScroll: true })
+    }
+    way.page = location.pathname
     document.querySelectorAll<HTMLAnchorElement>('dialog.menu a[href]').forEach((a) => {
       const to = a.getAttribute('href')!
       const here = to === path ? 'page' : to !== '/' && path.startsWith(to + '/') ? 'true' : null

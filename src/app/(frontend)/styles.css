@@ -95,7 +95,7 @@ section { padding-block: var(--space); }
 .menu-btn { flex: none; min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: flex-end; gap: 10px; }
 .menu-btn i { display: block; width: 22px; height: 8px; border-top: 1.5px solid; border-bottom: 1.5px solid; }
 .menu-btn:active i { opacity: 0.6; }
-.thread { position: fixed; z-index: 11; inset: 0 0 auto 0; height: 2px; background: #c9a55f; transform: scaleX(var(--page, 0)); transform-origin: left; }
+.thread { position: fixed; z-index: 11; inset: 0 0 auto 0; height: 2px; background: #c9a55f; transform: scaleX(0); transform-origin: left; }
 
 /* The button that leads to the house: in the dock on a phone, in the bar on a wide screen. */
 .bar-actions { display: none; }
