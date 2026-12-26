@@ -29,8 +29,9 @@ const approval: CollectionBeforeChangeHook = async ({ data, originalDoc: before,
   const now = { ...(before ?? {}), ...data }
   const newFile = operation === 'update' && (Boolean(req.file) || ['filename', 'filesize', 'width', 'height'].some((k) => (now[k] ?? null) !== (before?.[k] ?? null)))
   if (newFile && before?.id) {
-    const from = (await restingOn(req.payload, before.id, req)).filter((r) => r.as === 'original')
-    if (from.length) throw new APIError(`This is the original of “${from[0].filename}”, so its file stays as it is. Upload the new photograph as an item of its own.`, 400, undefined, true)
+    const resting = await restingOn(req.payload, before.id, req), made = resting.find((r) => r.as === 'original'), film = resting.find((r) => r.as === 'poster')
+    if (made) throw new APIError(`This is the original of “${made.filename}”, so its file stays as it is. Upload the new photograph as an item of its own.`, 400, undefined, true)
+    if (film && now.mimeType?.startsWith('video/')) throw new APIError(`This is the poster frame of the film “${film.filename}”, so it stays a photograph. Upload the new film as an item of its own.`, 400, undefined, true)
   }
   if (now.provenance !== 'ai-extended') return { ...data, approved: false, approvedBy: null, approvedOn: null }
   const other = operation === 'update' && (newFile || idOf(now.sourceOriginal) !== idOf(before?.sourceOriginal) || ['provenance', 'aiTool', 'aiNote'].some((k) => (now[k] || '') !== (before?.[k] || '')))
@@ -148,7 +149,7 @@ export const Media: CollectionConfig = {
     { name: 'whyNot', type: 'ui', admin: { position: 'sidebar', components: { Field: '@/components/admin/WhyNot#WhyNot' } } },
     { name: 'withheld', label: 'Take it off the site', type: 'checkbox', access: { create: editorField, update: editorField }, admin: { position: 'sidebar', description: 'At once and everywhere, whatever pages use it, and with it every picture that was made from it. For example when somebody no longer wants to be shown.' } },
     { name: 'originalExpires', type: 'date', admin: { hidden: true } },
-    { name: 'poster', label: 'Poster frame (film only)', type: 'upload', relationTo: 'media', filterOptions: { mimeType: { contains: 'image/' } }, validate: unlessOff, admin: { description: 'A real frame from the film, with its own alt text and provenance.', condition: (d) => String(d?.mimeType ?? '').startsWith('video/') } },
+    { name: 'poster', label: 'Poster frame (film only)', type: 'upload', relationTo: 'media', filterOptions: { mimeType: { contains: 'image/' } }, admin: { description: 'A real frame from the film, with its own alt text and provenance.', condition: (d) => String(d?.mimeType ?? '').startsWith('video/') } },
     {
       name: 'captions', label: 'Captions (film only)', type: 'textarea',
       hooks: { beforeValidate: [({ value }) => (value && captions(value).words) || value] },
