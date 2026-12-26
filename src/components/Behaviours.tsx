@@ -29,8 +29,11 @@ export function Behaviours() {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
     const $ = <T extends Element = HTMLElement>(s: string, r: ParentNode = document) => r.querySelector<T>(s)
 
+    const root = document.documentElement
+    /** Whether the last thing used was a finger or a mouse. The ring that shows where the keyboard is stays away then (styles.css). */
+    const byHand = (is: boolean) => root.toggleAttribute('data-touched', is)
+
     const show = (d: HTMLDialogElement) => {
-      const root = document.documentElement
       root.style.setProperty('--room', `${innerWidth - root.clientWidth}px`)
       delete d.dataset.closing
       way.shown = performance.now()
@@ -134,6 +137,7 @@ export function Behaviours() {
       if (zoom) openViewer(zoom)
     }
     const onKey = (e: KeyboardEvent) => {
+      byHand(false)
       const t = e.target as HTMLElement
       const z = t.closest?.<HTMLElement>('[data-zoom]')
       if (z && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openViewer(z) }
@@ -145,6 +149,7 @@ export function Behaviours() {
     // what the first tap has opened or laid bare, or the page it led to. A press of a key says 0 here and always counts.
     const onTap = (e: MouseEvent) => {
       const { clientX: x, clientY: y, timeStamp: at } = e, open = $('dialog[open]')?.id
+      byHand(e.detail > 0)
       if (e.detail) {
         const twice = at - way.at < 500 && open !== way.open, early = at < way.deaf || (!way.back && location.pathname !== way.page)
         if ((twice || early) && Math.hypot(x - way.x, y - way.y) < 24) { e.preventDefault(); return e.stopImmediatePropagation() }
