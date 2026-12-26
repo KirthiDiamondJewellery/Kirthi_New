@@ -40,3 +40,20 @@ it('an answer does not fold a section that stands open, for example because it w
   answer({ state: { title: {}, layout: { rows: [row('new', { collapsed: true }), row('shut', { collapsed: true }), row('from elsewhere', { collapsed: true })] } } }); await later(0)
   expect(got).toEqual([{ state: { title: {}, layout: { rows: [row('new'), row('shut'), row('from elsewhere', { collapsed: true })] } } }])
 })
+it('what was typed while the site was saving is not overwritten with the words from before', async () => {
+  const text = (words: string) => ({ root: { type: 'root', children: [{ text: words, format: 0 }] } }), got: unknown[] = []
+  const boxes = { title: { value: 'A wedding' }, slug: { value: '' }, place: { value: undefined }, body: { value: text('Then') }, items: { value: 1, rows: [{ id: 'a' }] }, 'items.0.caption': { value: '' } }
+  const stored = () => ({
+    title: { value: 'A wedding', initialValue: 'A wedding', valid: true }, place: { value: null, initialValue: null },
+    // The database gives the parts of a text back in an order of its own.
+    body: { value: { root: { children: [{ format: 0, text: 'Then' }], type: 'root' } }, initialValue: {} },
+    // These the site has made itself.
+    slug: { value: 'a-wedding', initialValue: 'a-wedding' }, items: { value: 2, rows: [{ id: 'a' }, { id: 'b', addedByServer: true }] }, 'items.0.caption': { value: null }, 'items.1.caption': { value: 'New', addedByServer: true },
+  })
+  void ask({ name: 'form-state', args: { data: { id: 1 }, formState: boxes } }).then((a) => got.push(a)); answer({ state: stored() }); await later(0)
+  const { slug, items, 'items.1.caption': added } = stored()
+  expect(got).toEqual([{ state: { title: { valid: true }, place: {}, body: {}, slug, items, 'items.0.caption': {}, 'items.1.caption': added } }])
+  // Every other answer is taken whole: a window that gives several entries the same words puts it in the place of what it had.
+  got.length = 0; void ask({ name: 'form-state', args: { formState: boxes } }).then((a) => got.push(a)); answer({ state: stored() }); await later(0)
+  expect(got).toEqual([{ state: stored() }])
+})
