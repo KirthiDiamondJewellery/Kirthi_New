@@ -527,6 +527,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
       if (is > width) fail(`${path} @${width}: the page is ${is} px wide`)
     }
     for (const path of ['/shop', '/journal', '/template-kochi']) await roomForWords(eye, base + path, (m) => fail(`${path}: ${m}`))
+    await yearsWhole(eye, base + '/journal/template-article-looks', (m) => fail(`The dates in an article: ${m}`))
     await need('the words of The Boutique', '/api/pages', { title: 'What we make', slug: 'shop', kicker: 'From the bench', introduction: 'Words written for the list of pieces.', layout: [{ blockType: 'callToAction', heading: 'Ask beneath the list', action: 'whatsapp' }], _status: 'published' })
     await need('the words of The Journal', '/api/pages', { title: 'Notes from the bench', slug: 'journal', introduction: 'Words written for the list of articles.', _status: 'published' })
     await need('the words of Contact', '/api/pages', { title: 'Talk to us', slug: 'contact', layout: [{ blockType: 'boutiqueCard' }, { blockType: 'enquiryForm', heading: 'What to write', text: 'Words above the form.' }], _status: 'published' })

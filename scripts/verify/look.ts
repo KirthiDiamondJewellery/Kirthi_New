@@ -391,12 +391,12 @@ export async function onOneLevel(page: Page, url: string, fail: Say) {
   }
 }
 
-/** A date of the house stands on one line, in figures or in words. Only a range may take two, "2006 to" and "2010", and never breaks within a year. */
+/** A date of the house stands on one line, in figures or in words, and does not run into the one beside it. Only a range may take two, "2006 to" and "2010", and never breaks within a year. */
 export async function yearsWhole(page: Page, url: string, fail: Say) {
-  for (const width of [390, 900, 1366]) {
+  for (const width of [390, 900, 1366, 1920]) {
     await visit(page, url, width)
-    const broken = await page.evaluate(() => [...document.querySelectorAll('main .years b')].filter((b) => { const text = b.firstChild!, r = document.createRange(); return [...b.textContent!.matchAll(/ to /.test(b.textContent!) ? /\S+/g : /.+/g)].some((m) => { r.setStart(text, m.index); r.setEnd(text, m.index + m[0].length); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1 }) }).map((b) => b.textContent))
-    if (broken.length) fail(`at ${width} px these dates break where they should not: ${broken.join(', ')}`)
+    const broken = await page.evaluate(() => [...document.querySelectorAll('main .years b')].filter((b) => { const text = b.firstChild!, r = document.createRange(); return [...b.textContent!.matchAll(/ to /.test(b.textContent!) ? /\S+/g : /.+/g)].some((m) => { r.setStart(text, m.index); r.setEnd(text, m.index + m[0].length); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1 || r.getBoundingClientRect().right > b.parentElement!.getBoundingClientRect().right + 8 }) }).map((b) => b.textContent))
+    if (broken.length) fail(`at ${width} px these dates break where they should not, or run into the next one: ${broken.join(', ')}`)
   }
 }
 
