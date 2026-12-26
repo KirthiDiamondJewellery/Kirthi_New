@@ -260,7 +260,6 @@ describe('the still picture of a film', () => {
     expect(await said(payload.update({ collection: 'media', id: poster.id, data: { alt: '' }, ...as('owner') }))).toMatch(/A film/)
     await payload.delete({ collection: 'pages', id: p.id })
     expect(await said(payload.delete({ collection: 'media', id: poster.id, ...as('owner') }))).toMatch(new RegExp(m.filename!))
-    expect(await said(payload.update({ collection: 'media', id: poster.id, data: {}, file: movie(), ...as('editor') }))).toMatch(new RegExp(`${m.filename}.*stays a photograph`))
     await payload.delete({ collection: 'media', id: m.id, ...as('owner') })
     await payload.delete({ collection: 'media', id: poster.id, ...as('owner') })
   })
@@ -275,6 +274,10 @@ describe('the still picture of a film', () => {
     expect(await shown({ mainFilm: film, mainFilmPoster: still, layout: [{ blockType: 'film', film, poster: still }] })).toBe('nothing was refused')
     expect(await beneath(payload.create({ collection: 'pages', data: { title: 'Two films', _status: 'published', mainFilm: still, mainFilmPoster: film } as never }))).toEqual(['This is a photograph. Please choose a film here.', 'This is a film. Please choose a photograph here.'])
     expect(await beneath(picture({ poster: film }, movie()))).toEqual(['This is a film. Please choose a photograph here.'])
+    // Nor does the one become the other by being given a new file.
+    const exchange = (id: number, file: ReturnType<typeof movie>) => said(payload.update({ collection: 'media', id, data: {}, file, ...as('editor') }))
+    expect([await exchange(film, file()), await exchange(still, movie())]).toEqual([expect.stringMatching(/^This is a film,.*Upload the photograph as an item of its own/), expect.stringMatching(/^This is a photograph,.*Upload the film/)])
+    expect([await exchange(film, movie()), await exchange(still, file())]).toEqual(['nothing was refused', 'nothing was refused'])
   })
 })
 
