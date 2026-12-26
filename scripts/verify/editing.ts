@@ -15,12 +15,12 @@ export async function editingJourneys(base: string, admin: Account, env: Record<
   await check('admin-editing', 'Editing in the admin: two screens, the last word, no connection, links, and a plan that is carried out', async ({ fail, note }) => {
     const browser = await openChromium(), errors: string[] = []
     if (shotsDir) fs.mkdirSync(shotsDir, { recursive: true })
-    const person = async (screen: BrowserContextOptions) => {
+    const person = async (screen: BrowserContextOptions, who = admin) => {
       const ctx = await browser.newContext(screen), page = await ctx.newPage()
       page.on('pageerror', (e) => errors.push(String(e)))
       await page.goto(base + '/admin/login')
-      await page.fill('input[name="email"]', admin.email)
-      await page.fill('input[name="password"]', admin.password)
+      await page.fill('input[name="email"]', who.email)
+      await page.fill('input[name="password"]', who.password)
       await page.locator('form button[type="submit"]').click()
       await page.waitForURL((u) => !u.pathname.includes('/login'), { timeout: 40000 })
       return { ctx, page }
@@ -117,6 +117,17 @@ export async function editingJourneys(base: string, admin: Account, env: Record<
     await open(desk.page, '/admin/globals/facts', '#field-pricingBasis')
     await refused('#field-pricingBasis', button)
     if (!(await comes(() => desk.page.locator(button).isEnabled()))) fail('“Save” cannot be pressed again after it was refused')
+    // Meanwhile a colleague looks at the first screen. There a lock stands on the card of that page, without Payload's own words for it: they are broken, and run out of the window.
+    const colleague = { email: 'colleague@editing.invalid', password: 'verify-editing-C1' }
+    await make('users', { ...colleague, name: 'A colleague', role: 'editor' })
+    const { ctx: theirs, page: first } = await person({ viewport: { width: 1440, height: 900 } }, colleague)
+    await open(first, '/admin', '.kd')
+    const lock = first.locator('.collections__locked').first()
+    await lock.hover({ timeout: 15000 }).catch(() => fail('The first screen does not show that somebody else has a page of settings open'))
+    await sleep(700)
+    const words = (await lock.innerText().catch(() => '')).trim()
+    if (words) fail(`Beside the lock on a card of the first screen stands “${words}”`)
+    await theirs.close()
     await desk.page.locator('.step-nav a').last().click({ noWaitAfter: true })
     const leave = desk.page.getByRole('button', { name: 'Leave anyway' })
     if (await leave.waitFor({ timeout: 15000 }).then(() => true, () => false)) await leave.click()
