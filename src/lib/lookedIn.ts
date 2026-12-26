@@ -48,7 +48,8 @@ export const LOOKED_IN: Record<string, Looked> = {
   people: { as: 'an entry among the people of our house', yours: 'your entry among the people of our house', own: () => ['name'], person: ['name'], holds: { name: 'your name', role: 'your role', ...YOU } },
   authors: { as: 'an entry among the authors of our articles', yours: 'your entry among the authors of our articles', own: () => ['name'], person: ['name'], holds: { name: 'your name', ...YOU } },
   users: { as: 'an account for our website', yours: 'your account for our website and what signing in needs', own: () => ['name', 'email'], person: ['name'], holds: { name: 'your name', email: 'your e-mail address', role: 'your role' }, kept: true, skip: ['salt', 'hash', 'resetPasswordToken', 'sessions'] },
-  media: { as: 'the photograph or film “{title}”', theirs: true, beside: { peopleShown: 'a note of who can be seen in it', location: 'a note of where it was taken', consentPaper: 'the signed consent paper' }, kept: ['peopleShown', 'source', 'aiTool', 'aiNote', 'approvedBy', 'location', 'album', 'tags', 'usageRights'], skip: [...FILE, 'sizes'] },
+  // Whoever took it, holds the rights or approved it is not in it.
+  media: { as: 'a photograph or film', yours: 'the photograph or film “{title}”', own: () => ['title', 'filename', 'alt', 'caption', 'peopleShown'], theirs: true, beside: { peopleShown: 'a note of who can be seen in it', location: 'a note of where it was taken', consentPaper: 'the signed consent paper' }, kept: ['peopleShown', 'source', 'aiTool', 'aiNote', 'approvedBy', 'location', 'album', 'tags', 'usageRights'], skip: [...FILE, 'sizes'] },
   documents: { as: 'the paper “{title}”', kept: true, skip: FILE, note: 'No page leads to it. As long as the store for papers is an open one, whoever has the exact address of the file can open it.' },
   boutiques: { as: 'the page of our boutique “{title}”', kept: ['enquiryEmail'] },
   pages: { as: 'the page “{title}”' },

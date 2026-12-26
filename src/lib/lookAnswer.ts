@@ -20,7 +20,7 @@ export function answer(theirs: Told[], { found, rest = [], closed = [], contact,
   const held = [
     ...theirs.filter((t, i) => !t.once || theirs.findIndex(({ says }) => says === t.says) === i).map((t) => t.says),
     ...(found && !theirs.length ? [`[Tick above what belongs to this person. If nothing does, look ${ALSO}]`] : []),
-    ...rest.map(({ name, n }) => `[And ${n} more under ${name}, which are not shown here. Look with more words to see which of them belong to this person.]`),
+    ...rest.map(({ name, n }) => `[And ${n} more under ${name}, which are not shown here. Look with more words, or go through that list, to see which of them belong to this person.]`),
     ...(closed.length ? [`[What the owner finds under ${andList(closed)}, which only they can open.]`] : []),
   ]
   return [

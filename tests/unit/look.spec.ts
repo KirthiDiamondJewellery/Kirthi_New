@@ -173,7 +173,7 @@ describe('the answer to the person', () => {
     expect(answer([line, request, line, request, line], { found: 5, now })).toContain(`This is what we hold:\n• Lines in the record of changes of our website.\n• ${request.says}\n• ${request.says}\n• [`)
   })
   it('leaves a gap for what was found and not shown', () => {
-    expect(answer([request], { found: 50, rest: [{ name: 'Enquiries', n: 10 }], now })).toContain(`${request.says}\n• [And 10 more under Enquiries, which are not shown here. Look with more words to see which of them belong to this person.]\n• [What there is in the mailbox`)
+    expect(answer([request], { found: 50, rest: [{ name: 'Enquiries', n: 10 }], now })).toContain(`${request.says}\n• [And 10 more under Enquiries, which are not shown here. Look with more words, or go through that list, to see which of them belong to this person.]\n• [What there is in the mailbox`)
   })
   it('waits for somebody to say which of them it is', () => {
     expect(answer([], { found: 2, now })).toContain('This is what we hold:\n• [Tick above what belongs to this person. If nothing does, look for the first name alone, for the number and for the e-mail address too, before you write: We hold nothing about you on our website.]')

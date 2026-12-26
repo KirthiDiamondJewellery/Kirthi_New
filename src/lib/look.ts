@@ -89,8 +89,8 @@ const CHANGE = 'that is not published yet'
 const filled = (v: unknown) => (Array.isArray(v) ? v.length > 0 : v !== null && v !== undefined && v !== '')
 const within = (doc: Row, path: string) => path.split('.').reduce<unknown>((v, box) => (v as Row | null | undefined)?.[box], doc)
 const sentence = (words: string) => `${words[0].toUpperCase()}${words.slice(1)}.`
-/** A bride may allow her initials alone, so her name can stand where that of a guest would. Nobody but the house knows. */
-const THEIR_OWN = ' [If it is their own story, add its title, its address and what we keep with it.]'
+/** A bride may allow her initials alone, so her name can stand where that of a guest or a photographer would. Nobody but the house knows. */
+const PERHAPS_THEIRS = ' [If it is about them, add its title, its address and what we keep with it.]'
 /** The boxes in which somebody stands, by name, but no more than three. */
 const quoted = (names: string[]) => andList([...names.slice(0, 3).map((name) => `“${name}”`), ...(names.length > 3 ? [names.length === 4 ? 'one more box' : `${names.length - 3} more boxes`] : [])])
 /** In how many earlier versions they stand, the one in which they were found among them. */
@@ -113,7 +113,7 @@ function line(list: string, held: Held): string {
   // The moment, and not only the day: somebody can send two requests in one day.
   const what = (held.under ? as : yours).replace('{title}', () => title).replace('{day}', () => momentInWords(String(doc.createdAt)))
   const under = ours.length && kept !== true && state === first ? `under ${quoted(ours)}` : ''
-  const own = theirs && held.under ? THEIR_OWN : ''
+  const own = theirs && held.under ? PERHAPS_THEIRS : ''
   if (kept !== true && (!theirs || held.under) && !seen && (first.live || state.old)) return mention(what, under, held) + own
   const named = (boxes: Record<string, string> = {}) => (held.under ? [] : [...new Set(Object.entries(boxes).filter(([path]) => filled(within(doc, path))).map(([, said]) => said))])
   const of = named(holds), more = [...named(beside), ...(under ? [`what stands ${under}`] : []), ...(waits ? [`a change ${CHANGE}`] : []), ...versions(held).map((v) => `${v} of it`)]

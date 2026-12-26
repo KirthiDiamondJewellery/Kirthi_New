@@ -214,7 +214,7 @@ describe('every list', () => {
 
 describe('where visitors can see it', () => {
   // Said wherever somebody is named in a story and it may be about somebody else.
-  const whose = ' [If it is their own story, add its title, its address and what we keep with it.]'
+  const whose = ' [If it is about them, add its title, its address and what we keep with it.]'
   it('a published story, while its consent and a hidden section are for staff only', async () => {
     vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://house.test')
     const { id } = await story({ title: 'By the water', brideName: 'Revathi Storyname', consent: { confirmed: true, document: paper.id, notes: 'Agreed by Bhavani Noteperson.' }, layout: [{ blockType: 'richText', hidden: true, body: text('With Chandrika Hiddenperson.') }, { blockType: 'pullQuote', quote: 'Said by Damayanti Quoteperson.' }] })
@@ -356,8 +356,9 @@ describe('where visitors can see it', () => {
     expect((await only('bridal-stories', 'Rohini Herself')).says).toBe(`The bridal story “A wedding ${n}”, with its pictures. Everybody can see it at https://house.test/brides/${slug}. With it we keep the signed consent paper, which no page shows.`)
     await change('media', m.id, { consentPaper: paper.id, location: 'Fort Kochi' })
     expect((await only('media', 'Omana Photoname')).says).toMatch(/ With it we keep a note of who can be seen in it, a note of where it was taken and the signed consent paper, which no page shows\.$/)
-    // The name of the photographer stands in a box that no page shows. What everybody sees is their picture.
-    expect(await only('media', 'Padmini Sourcename')).toMatchObject({ seen: false, open: [`/brides/${slug}`], places: [{ seen: false }], says: expect.stringMatching(/ Everybody can see it at .* and what stands under “Photographer or source”, which no page shows\.$/) })
+    // Whoever took it is not in it. They do not hear what it is called, which can be a name, nor of the paper of those who are.
+    expect(await only('media', 'Padmini Sourcename')).toMatchObject({ mentions: true, seen: false, open: [`/brides/${slug}`], places: [{ seen: false }], careful: 'What you typed stands only under “Photographer or source”, so this may be about somebody else. Do not delete it for this person alone.',
+      says: 'A note with a photograph or film, under “Photographer or source”. Only our staff can see it. [If it is about them, add its title, its address and what we keep with it.]' })
     // A portrait stands where the person does.
     const face = await picture({ peopleShown: 'Rukmini Facename' }), person = await make('people', { name: 'R.', role: 'Setter', portrait: face.id })
     const where = await page({ layout: [{ blockType: 'people', mode: 'manual', people: [person.id] }] })
@@ -470,7 +471,7 @@ describe('what is found', () => {
   it('nor is somebody who is only named in the story or the quote of others, and they do not hear whose it is', async () => {
     vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://house.test')
     const { id, slug } = await story({ title: 'Devika and Arun', brideName: 'Devika', consent: { confirmed: true, document: paper.id, notes: 'Signed by her father, 98470 11223' }, credits: [{ role: 'Photographs', name: 'Suresh Lensname' }] })
-    const at = `Everybody can see it at https://house.test/brides/${slug}.`, whose = ' [If it is their own story, add its title, its address and what we keep with it.]'
+    const at = `Everybody can see it at https://house.test/brides/${slug}.`, whose = ' [If it is about them, add its title, its address and what we keep with it.]'
     expect(await only('bridal-stories', 'Suresh Lensname')).toMatchObject({ mentions: true, sure: false, careful: 'What you typed stands only under “Credits, row 1, Name”, so this may be about somebody else. Do not delete it for this person alone.', says: `A bridal story that mentions you, under “Credits, row 1, Name”. ${at}${whose}` })
     // What belongs to the story is told to the bride, also when her whole name stands nowhere, and to whoever has signed.
     for (const [typed, sure] of [['Devika', false], ['Devika Lensname', false], ['98470 11223', true], ['Devika Otherwise 98470 11223', true]] as const)
