@@ -11,9 +11,11 @@ export function forTheLog(error: unknown): Record<string, unknown> {
 }
 
 /** What was sent cannot be read: half a form, or a character that no keyboard makes. A stranger can send that all day, and it is no fault of the site. */
-const unreadable = (error: unknown) => {
+const unreadable = (error: unknown, req?: PayloadRequest) => {
   const e = (error ?? {}) as Broken
-  return /^(22021|22P05)$/.test(String(e.code ?? (e.cause as Broken | undefined)?.code)) || /^(Unexpected end of (form|file)|Malformed |Multipart: |Missing Content-Type|Unsupported content type)/i.test(e.message ?? '')
+  return /^(22021|22P05)$/.test(String(e.code ?? (e.cause as Broken | undefined)?.code)) || /^(Unexpected end of (form|file)|Malformed |Multipart: |Missing Content-Type|Unsupported content type|Request is not eligible for file upload)/i.test(e.message ?? '')
+    // The form is whole, and what stands in it is no data. Once it has been read, such an error comes from somewhere else.
+    || (e.name === 'SyntaxError' && !req?.data && /^multipart\//i.test(req?.headers.get('content-type') ?? ''))
 }
 
 /** A visitor's request that could not be stored. The owner finds it on the first screen, and /health says it for an hour. */
@@ -47,7 +49,7 @@ export const sayWhatFailed: AfterErrorHook = ({ error, req, result }) => {
   const unknown = [401, 403].includes(status) ? req.context.unanswered : undefined
   const said = (result as { errors?: { message?: string }[] } | undefined)?.errors?.[0]?.message
   if (!unknown && (status < 500 || (!isPublic && said !== UNSAID))) return
-  if (unreadable(error)) return { status: 400, response: { ...result, errors: [{ message: 'Something in this cannot be read, so nothing was saved. If you pasted a text, please type it instead.' }] } }
+  if (unreadable(error, req)) return { status: 400, response: { ...result, errors: [{ message: 'Something in this cannot be read, so nothing was saved. If you pasted a text, please type it instead.' }] } }
   note(req, unknown ?? error)
   // Whoever threw it with words for the reader has said it already.
   if (!unknown && isPublic) return

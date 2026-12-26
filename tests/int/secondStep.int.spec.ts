@@ -2,7 +2,9 @@ import { spawnSync } from 'node:child_process'
 import { getPayload, type Payload } from 'payload'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { forTheLog } from '@/lib/failed'
+import { forget, health } from '@/lib/health'
 import { ownerLink } from '@/lib/ownerLink'
+import { forgetProblems } from '@/lib/problems'
 import { doorFor, lostPhone } from '@/lib/secondStep'
 import config from '@/payload.config'
 import { asBrowser, says } from '../asBrowser'
@@ -739,6 +741,7 @@ describe('what is kept', () => {
 })
 
 describe('when something cannot be read or written', () => {
+  const shut = (yes: boolean) => payload.db.pool.query(`ALTER TABLE second_steps ${yes ? 'ADD CONSTRAINT kept_shut CHECK (account < 0) NOT VALID' : 'DROP CONSTRAINT IF EXISTS kept_shut'}`)
   it('nobody is signed in while the setting cannot be read, and the database is left clean', async () => {
     const findGlobal = payload.db.findGlobal
     // As with tables that lag behind the site: the question itself is wrong, which spoils the whole step.
@@ -749,15 +752,13 @@ describe('when something cannot be read or written', () => {
       expect([...b.jar.keys()]).toEqual([])
     } finally { payload.db.findGlobal = findGlobal }
     expect((await row(EDITOR)).sessions ?? []).toEqual([])
-    // The fault itself is noted for the owner once the answer is out, and that is a step of its own which ends in a moment.
-    const open = async () => (await payload.db.pool.query(`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND state LIKE 'idle in transaction%'`)).rows[0].n
-    for (let i = 0; i < 100 && (await open()); i++) await new Promise((r) => setTimeout(r, 50))
-    expect(await open()).toBe(0)
+    // The fault is noted for the owner once the answer is out, in a step of its own that ends in a moment. One that is left open stays.
+    await vi.waitFor(async () => expect((await payload.db.pool.query(`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND state LIKE 'idle in transaction%'`)).rows[0].n).toBe(0), 5000)
     expect((await browser().signIn(EDITOR)).status).toBe(200)
   })
   it('a second step that cannot be stored lets nobody in, uses nothing up, and leaves none of its secrets in the log', async () => {
     await ask('everybody')
-    const log: string[] = [], shut = (yes: boolean) => payload.db.pool.query(`ALTER TABLE second_steps ${yes ? 'ADD CONSTRAINT kept_shut CHECK (account < 0) NOT VALID' : 'DROP CONSTRAINT IF EXISTS kept_shut'}`)
+    const log: string[] = []
     vi.spyOn(payload.logger, 'error').mockImplementation(((o: { err?: unknown }) => { log.push(JSON.stringify({ ...o, err: forTheLog(o.err) })) }) as never)
     const b = browser()
     await b.signIn(OWNER)
@@ -780,6 +781,21 @@ describe('when something cannot be read or written', () => {
     const [{ sealed, spares }] = await held(OWNER), all = log.join('\n')
     expect(all).toContain('kept_shut')
     for (const secret of [letters, OWNER, String(sealed), ...(spares as string[]), 'params']) expect(all.includes(secret), secret.slice(0, 4)).toBe(false)
+  })
+  it('/health says that nobody can sign in, also when only the door after the password is broken', async () => {
+    const word = async () => { forget(); return (await health()).signIn }
+    await ask('everybody')
+    const b = browser(), breaks = async (code: () => Promise<Response>) => {
+      await payload.db.deleteMany({ collection: 'problems', where: {} })
+      forgetProblems()
+      expect([(await b.signIn(EDITOR)).status, await word()]).toEqual([202, 'ok'])
+      await shut(true)
+      try { expect((await code()).status).toBe(500) } finally { await shut(false) }
+      expect(await word()).toBe('down')
+    }
+    await breaks(async () => b.code(now(keyOf(((await b.page()) as { letters: string }).letters)), '/set-up'))
+    const { key } = await setUp(browser(), EDITOR)
+    await breaks(() => b.code(now(key)))
   })
   it('nobody is signed in without the line in the record, and is told so', async () => {
     const create = payload.create, sign = async (b: Browser) => { const r = await b.signIn(EDITOR); return [r.status, await says(r)] }

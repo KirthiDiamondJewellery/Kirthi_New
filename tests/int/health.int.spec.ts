@@ -136,8 +136,12 @@ describe('the health address', () => {
     for (const c of CALLS) await called(c, 0)
     await visitor({ name: 'A\u0000' })
     expect(await signIn({ email: 'a\u0000@b.co', password: 'x' })).toBe(400)
-    const half = await handleEndpoints({ config, request: new Request('http://localhost:3000/api/users/login', { method: 'POST', headers: { 'content-type': 'multipart/form-data; boundary=q' }, body: '--q' }) })
-    expect(half.status).toBe(400)
+    // Half a form, one that does not say where its parts end, and one with something in it that is no data.
+    const NO_DATA = '--q\r\nContent-Disposition: form-data; name="_payload"\r\n\r\n{\r\n--q--\r\n'
+    for (const door of ['/api/users/login', '/api/users/second-step', '/api/users/second-step/set-up']) for (const [type, body] of [['; boundary=q', '--q'], ['', '--q'], ['; boundary=q', NO_DATA]]) {
+      const answer = await handleEndpoints({ config, request: new Request(`http://localhost:3000${door}`, { method: 'POST', headers: { 'content-type': `multipart/form-data${type}` }, body }) })
+      expect([door, type, body, answer.status]).toEqual([door, type, body, 400])
+    }
     expect(await noted()).toEqual([])
     await well()
   })

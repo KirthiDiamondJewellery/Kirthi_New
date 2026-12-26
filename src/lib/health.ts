@@ -15,10 +15,12 @@ async function within<T>(ms: number, work: Promise<T>): Promise<T> {
 /** Some hosts of databases let nobody write any more when the disk is nearly full. Everything can be read then, and nothing works. */
 const takesNothingNew = async (payload: Payload) => (await payload.db.pool.query('SHOW transaction_read_only')).rows[0].transaction_read_only === 'on'
 
-/** Whether this went wrong for somebody within the last hour, here or in another running copy of the site. */
-async function failed(payload: Payload, page: string) {
-  return failedHere(page, Date.now() - HOUR) || (await payload.count({ collection: 'problems', where: { and: [{ page: { equals: page } }, { lastAt: { greater_than: ago(HOUR) } }] } })).totalDocs > 0
+/** Whether one of these went wrong for somebody within the last hour, here or in another running copy of the site. */
+async function failed(payload: Payload, ...pages: string[]) {
+  return pages.some((p) => failedHere(p, Date.now() - HOUR)) || (await payload.count({ collection: 'problems', where: { and: [{ page: { in: pages } }, { lastAt: { greater_than: ago(HOUR) } }] } })).totalDocs > 0
 }
+/** Where a sign-in can fail: at the password, and at what follows it when a second step is asked for. */
+const SIGN_IN = ['/api/users/login', '/api/users/second-step', '/api/users/second-step/set-up']
 
 /** New requests whose mail is an hour late: the mail server does not take it, and the house may not know that somebody has written. */
 const mailStuck = async (payload: Payload) =>
@@ -39,7 +41,7 @@ async function photographsShown(payload: Payload): Promise<boolean> {
 async function look(): Promise<Health> {
   try {
     const payload = await within(4000, getPayload({ config }))
-    const [readOnly, signIn, requests, mail, photographs, late] = await within(4000, Promise.all([takesNothingNew(payload), failed(payload, '/api/users/login'), failed(payload, '/enquire'), mailStuck(payload), photographsShown(payload), timedCallsLate(payload)]))
+    const [readOnly, signIn, requests, mail, photographs, late] = await within(4000, Promise.all([takesNothingNew(payload), failed(payload, ...SIGN_IN), failed(payload, '/enquire'), mailStuck(payload), photographsShown(payload), timedCallsLate(payload)]))
     afterwards(catchUp)
     return {
       ok: !readOnly && !signIn && !requests && !mail && photographs && !late,
