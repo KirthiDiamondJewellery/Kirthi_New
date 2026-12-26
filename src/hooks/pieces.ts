@@ -12,14 +12,14 @@ import type { Order, Piece } from '@/payload-types'
 export const tidyHuid = ({ value }: { value?: unknown }) => String(value ?? '').toUpperCase().split(/[\s,;]+/).filter(Boolean).join(', ') || null
 /** The number of a certificate without the blanks that come along when it is copied from somewhere: with one of them it would seem to be another number. */
 export const tidyNumber = ({ value }: { value?: unknown }) => String(value ?? '').trim().replace(/\s+/g, ' ') || null
-const huidsOf = (p: Partial<Piece>) => p.huid?.split(', ') ?? []
+export const huidsOf = (p: Partial<Piece>) => p.huid?.split(', ') ?? []
 export const isHuid: TextFieldSingleValidation = (v) =>
   !v || (!/^[A-Z0-9]{6}(, ?[A-Z0-9]{6})*$/.test(v) ? 'A HUID has six letters or digits, for example AB12CD. Between two of them stands a comma.' : new Set(v.split(/, ?/)).size === v.split(/, ?/).length || 'The same HUID stands here twice. Each part has one of its own.')
 
 /** The letters and digits of a certificate number. With a blank or a hyphen in it, or in small letters, it is the same one. */
 const signsOf = (p: Partial<Piece>) => p.certificateNumber?.toUpperCase().replace(/[^A-Z0-9]/g, '') ?? ''
 /** Two laboratories may give the same number to two stones. */
-const sameReport = (a: Partial<Piece>, b: Partial<Piece>) => signsOf(a) !== '' && signsOf(a) === signsOf(b) && (!a.certificateLab || !b.certificateLab || a.certificateLab === b.certificateLab)
+export const sameReport = (a: Partial<Piece>, b: Partial<Piece>) => signsOf(a) !== '' && signsOf(a) === signsOf(b) && (!a.certificateLab || !b.certificateLab || a.certificateLab === b.certificateLab)
 /** One page, one thing: the number of a hallmark or of a certificate that stands on another piece of the site means that one piece has two pages, and could be sold twice. */
 async function elsewhere(req: PayloadRequest, piece: Partial<Piece>) {
   const numbers = [...huidsOf(piece), signsOf(piece)].filter(Boolean).sort()
