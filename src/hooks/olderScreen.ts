@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util'
+import { sql } from '@payloadcms/db-postgres'
 import { APIError, type CollectionBeforeChangeHook, type CollectionBeforeOperationHook, type CollectionSlug, type Field, type GlobalConfig, type PayloadRequest } from 'payload'
 import { UNSEEN } from '@/fields'
 import { newestOf } from '@/lib/draftSave'
@@ -9,6 +10,18 @@ export const SAVER: Field[] = [
   { name: 'savedBy', type: 'number', admin: UNSEEN },
   { name: 'savedFrom', type: 'text', admin: UNSEEN },
 ]
+
+/**
+ * Two saves of one entry, or of one page of settings, wait for one another. “Publish” is often pressed while the letters typed
+ * last are still on their way, and two people may save in the same moment. Without this neither save would know of the other:
+ * the rules below would let both pass, and Payload would mark both versions as the latest, so that the entry stood in its list
+ * twice. The database lets go by itself when the save is written, or has failed. For that a save must never wait for a second
+ * one of the same entry, so whatever the hooks change on the way is changed with their `req`.
+ */
+async function itsTurn(req: PayloadRequest, list: string, id: number | string) {
+  const save = req.payload.db.sessions?.[String(await req.transactionID)]?.db as { execute: (question: unknown) => Promise<unknown> } | undefined
+  await save?.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`${list} ${id}`}))`)
+}
 
 /** How long an answer may be on its way before the same person counts as sitting at another screen, where no name of a screen tells. */
 const onItsWay = (since: string) => Date.now() - Date.parse(since) < 30_000
@@ -27,6 +40,7 @@ export const notOverNewer: CollectionBeforeOperationHook = async ({ args, collec
   const { id, autosave, data: sent } = args as { id?: number | string; autosave?: boolean; data?: Record<string, unknown> }
   const window = typeof sent?.savedFrom === 'string' && sent.savedFrom ? sent.savedFrom : null
   context.savedFrom = window
+  if (operation === 'update') await itsTurn(req, collection.slug, id ?? 'several')
   const newest = operation === 'update' && id && req.user ? await newestOf(req, collection.slug, id) : null
   if (!newest) return args
 
@@ -45,7 +59,7 @@ export const notOverNewer: CollectionBeforeOperationHook = async ({ args, collec
   // “Revert to published” sends the entry back exactly as it is on the site, with the time of that. It is meant to go over
   // what was saved since, also over what the same person has typed. The window that published it does not count as this one.
   const live = plain(await req.payload.findByID({ collection: collection.slug as CollectionSlug, id: id!, depth: 0, overrideAccess: false, user: req.user, req, disableErrors: true }))
-  if (live?._status === 'published' && isDeepStrictEqual(plain(sent), live)) { req.context.savedFrom = null; return args }
+  if (live?._status === 'published' && isDeepStrictEqual(plain(sent), live)) { req.context.savedFrom = null; req.context.reverts = true; return args }
   // The answer to this window's own last save may still be on its way, or be lost with the connection. What the same person did
   // anywhere else, also in the list or by restoring a version, does not count as that.
   if (own && (window ? [window, sent.updatedAt].includes(newest.savedFrom as string) : onItsWay(newest.updatedAt))) return args
@@ -67,6 +81,7 @@ async function tooLate(req: PayloadRequest, own: boolean, savedBy: unknown, at: 
  * the site writes down by itself, such as the hourly reading of the gold rate, puts nobody off.
  */
 async function notOverTheLog(req: PayloadRequest, area: string, document: number | string | undefined, sent: Record<string, unknown> | undefined) {
+  if (document) await itsTurn(req, area, document)
   if (!req.user || !document || typeof sent?.updatedAt !== 'string') return
   // Lines of an earlier time bear the moment they were written, which is just after the save they tell of.
   const since = new Date(Date.parse(sent.updatedAt) + 2000).toISOString()
@@ -89,4 +104,8 @@ export const settingsNotOverNewer: NonNullable<NonNullable<GlobalConfig['hooks']
  * A person at a screen, not what the site does by itself in somebody's name, such as a plan that is carried out. Nor the end
  * of a consent: no form that was open before knows of it, not even their own, and each would put the consent back.
  */
-export const noteSaver: CollectionBeforeChangeHook = ({ data, context, req }) => ({ ...data, savedBy: req.payloadAPI === 'local' || context.takenBack ? null : (req.user?.id ?? null), savedFrom: context.savedFrom ?? null })
+export const noteSaver: CollectionBeforeChangeHook = async ({ data, collection, context, originalDoc, req }) => {
+  // Which entries are among several that are changed at once, or which one an earlier version belongs to, is not known before this.
+  if (originalDoc?.id) await itsTurn(req, collection.slug, originalDoc.id)
+  return { ...data, savedBy: req.payloadAPI === 'local' || context.takenBack ? null : (req.user?.id ?? null), savedFrom: context.savedFrom ?? null }
+}

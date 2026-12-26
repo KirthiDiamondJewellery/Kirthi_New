@@ -38,7 +38,7 @@ export const auditChange: CollectionAfterChangeHook = async ({ doc, previousDoc,
   const typing = operation === 'update' && !trash && !context.takesOver && String(req.query?.autosave) === 'true' && savesDraft(req, doc._status)
   if (collection.slug === 'audit-log' || typing || context.ownNote || context.skipCloudStorage) return doc
   const takenDown = operation === 'update' && doc._status === 'draft' && !savesDraft(req, doc._status) && wasLive(req, collection.slug, doc.id)
-  const action = context.takenBack ? 'consent taken back' : operation === 'create' ? 'created' : trash ?? (context.isRestoringVersion ? 'restored' : doc._status === 'published' ? 'published' : takenDown ? 'unpublished' : 'updated')
+  const action = context.takenBack ? 'consent taken back' : operation === 'create' ? 'created' : trash ?? (context.isRestoringVersion ? 'restored' : context.reverts ? 'draft given up' : doc._status === 'published' ? 'published' : takenDown ? 'unpublished' : 'updated')
   // The time is that of the save itself: olderScreen.ts compares it with the time a form was opened with.
   await write(req, { at: doc.updatedAt, action, area: collection.slug, document: String(doc.id), title: titleOf(doc, collection.slug) })
   return doc
