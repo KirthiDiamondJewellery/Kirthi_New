@@ -98,7 +98,8 @@ const SAYS: Record<Case, (c: C) => string[]> = {
   expired: (c) => ['The time for this order has run out.', [
     c.o.attempt === 'failed' && 'The payment did not go through.', `Nothing has reached us${freeAgain(c)}.`, taken(c),
     c.offer && !c.offer.quote.why && `You can begin again; your details are kept for ${keepUnpaidDays(c.site.s, c.site.now)} days.`,
-  ].filter(Boolean).join(' '), t(c, 'run out')],
+    // Without a link no bank can have taken anything.
+  ].filter(Boolean).join(' '), c.o.linkUrl ? t(c, 'run out') : ''],
   'money-waits': (c) => { const { lock } = c.x, until = lock?.state === 'awaiting' && lock.until && lock.until > c.site.now ? lock.until.toISOString() : ''; return ['Your payment reached us late.', t(c, 'waits', { until })] },
   'too-late': (c) => ['Your payment came after the time had ended.', t(c, 'too late', { why: `${ending(c.x)?.ids?.why ?? ''}` })],
   'ended-by-buyer': (c) => ['This order has ended.', `Nothing has been charged${freeAgain(c)}. ${taken(c)}`.trim()],

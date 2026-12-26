@@ -74,7 +74,7 @@ await one('transfer', BANK, bank)
 await one('transfer-over', BANK, { ...bank, payBy: day(-1), holdUntil: day(-1) })
 
 // ---- It has ended without a payment that counts ----
-const expired = { ...buyer, state: 'expired', closedAt: at(-60) } as Partial<Order>, late = { paymentId: 'late', number: null, paidAmount: sum, paidAt: at(-50), knownAt: at(-5) } as Partial<Order>, noMail: Line = ['mail', 'time-over', { to: 'buyer', tries: 1, problem: 'The mail server did not take it.' }]
+const expired = { ...buyer, state: 'expired', closedAt: at(-60), linkUrl: waiting.linkUrl } as Partial<Order>, late = { paymentId: 'late', number: null, paidAmount: sum, paidAt: at(-50), knownAt: at(-5) } as Partial<Order>, noMail: Line = ['mail', 'time-over', { to: 'buyer', tries: 1, problem: 'The mail server did not take it.' }]
 await one('expired', OUT, expired, [['step', 'expire']])
 await one('expired-failed', OUT, { ...expired, attempt: 'failed' }, [['step', 'expire'], noMail])
 const again = await piece('again')
