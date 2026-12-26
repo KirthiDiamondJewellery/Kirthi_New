@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { Media } from '@/collections/Media'
 import { mayBeShown, provenanceProblems } from '@/lib/mediaRules'
 
 const original = { alt: 'A ring on a bench', provenance: 'original', source: 'Studio name', takenOn: '2026-01-10' }
@@ -41,5 +42,13 @@ describe('provenanceProblems', () => {
     expect([mayBeShown(until, at('2026-03-01T18:29:00Z')), mayBeShown(until, at('2026-03-01T18:31:00Z'))]).toEqual([true, false])
     expect(provenanceProblems({ ...original, withheld: true })).toEqual(['It was taken off the site on purpose.'])
     expect([mayBeShown({ ...original, readyToPublish: true, withheld: true }), mayBeShown({ ...original, readyToPublish: false }), mayBeShown(original)]).toEqual([false, false, false])
+  })
+})
+
+describe('the form of a photograph', () => {
+  it('asks for the photographer and the date from the start, and puts the two away only when AI has extended it', () => {
+    const row = Media.fields.find((f) => f.type === 'row' && f.fields.some((g) => 'name' in g && g.name === 'source'))
+    const shown = (provenance?: string) => (row!.admin!.condition as (d: unknown, s: unknown) => boolean)({}, { provenance })
+    expect([shown(), shown('original'), shown('ai-extended')]).toEqual([true, true, false])
   })
 })
