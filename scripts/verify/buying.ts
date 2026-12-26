@@ -165,6 +165,8 @@ export async function buyingPages(base: string, admin: { email: string; password
     /** Goes on with the Tab key until it stands on this field or this button. */
     const goTo = async (page: Page, what: string) => { for (let n = 0; n < 120; n++) { await page.keyboard.press('Tab'); const f = await focus(page); if (f.name === what || f.text === what || f.value === what) return true } fail(`The Tab key never reaches “${what}”`); return false }
     const answered = (page: Page) => page.waitForFunction(() => document.activeElement?.id === 'now' || location.pathname.startsWith('/order/'), undefined, { timeout: 30_000 }).then(() => true, () => false)
+    /** The sentences of the box that lead to a field nobody can see. */
+    const lost = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLAnchorElement>('#now li a')].flatMap((a) => (document.querySelector(a.hash)?.getClientRects().length ? [] : [a.textContent])))
     const keys = await aPage(1280, { isMobile: false, hasTouch: false })
     // Its order keeps the piece from everybody else, so it is another one than below.
     await keys.goto(site + rows.pieces['long-name'].replace('/shop/', '/buy/'), { waitUntil: 'load' })
@@ -179,6 +181,7 @@ export async function buyingPages(base: string, admin: { email: string; password
     if (!/Please look at these \d+ fields again/.test(box)) fail(`After a form that is not complete the box says “${box.slice(0, 200)}”`)
     if (state !== '33' || !courier) fail(`After an error the State is “${state}” and the courier is ${courier ? '' : 'no longer '}chosen`)
     // A sentence of the box leads to its field.
+    for (const says of await lost(keys)) fail(`A courier is chosen, and this sentence of the box leads to no field that can be seen: ${says}`)
     await keys.keyboard.press('Tab'); await keys.keyboard.press('Enter'); await keys.waitForTimeout(200)
     if ((await focus(keys)).name !== 'name') fail(`The first sentence of the box leads to “${(await focus(keys)).name}” and not to the name`)
     for (const m of await barriers(keys)) fail(`The form with its errors: ${m}`)
@@ -218,6 +221,10 @@ export async function buyingPages(base: string, admin: { email: string; password
     await far.fill('[name=addressLine]', '1 Test Road'); await press(); await answered(far)
     const named = Number((await tells()).match(/these (\d+) fields/)?.[1]), listed = await far.locator('#now li').count()
     if (!listed || named !== listed) fail(`On a translated page the form speaks of ${named} fields and lists ${listed}`)
+    // Put in on purpose: nothing is chosen any more, so the address is gone, and what is wrong with it leads nowhere.
+    if ((await lost(far)).length) fail(`These sentences of the box lead to no field that can be seen: ${(await lost(far)).join(' ')}`)
+    await far.evaluate(() => { for (const way of document.querySelectorAll<HTMLInputElement>('[name=delivery]')) way.checked = false })
+    if (!(await lost(far)).length) fail('A sentence that leads to a field nobody can see is not noticed')
     await far.context().close()
 
     // ---- The page of an order while it waits ----
@@ -280,7 +287,10 @@ export async function buyingPages(base: string, admin: { email: string; password
       }
       for (const [name, path] of [['piece', rows.pieces.ready], ['held', rows.pieces.held], ['form', form], ['waiting', at('waiting')], ['paid', at('paid')], ['complaints', '/complaints']]) { await page.goto(site + path, { waitUntil: 'networkidle' }); await picture(name) }
       await page.goto(site + form, { waitUntil: 'load' }); await page.waitForTimeout(A_PERSON); await page.getByRole('button', { name: 'Continue' }).click()
-      if (await answered(page)) await picture('errors')
+      if (await answered(page)) {
+        for (const says of await lost(page)) fail(`Nothing is filled in, and this sentence of the box leads to no field that can be seen: ${says}`)
+        await picture('errors')
+      }
       await page.context().close()
     }
 
