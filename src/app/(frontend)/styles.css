@@ -704,7 +704,7 @@ figcaption > span, .byline > span { min-width: 0; }
     .steps[data-held] > li + li::before { content: ""; grid-area: 1 / 1 / 2 / -1; height: 1px; background: var(--line); }
     .steps[data-held] > li:has(.shot)::before { z-index: 2; }
     .steps[data-held] .said { grid-area: 1 / 1; padding-block: 18px 30px; pointer-events: auto; }
-    .steps[data-held] .shot { grid-area: 1 / 1 / -2 / 2; align-self: stretch; z-index: 1; margin-top: calc(-1 * var(--high)); clip-path: inset(var(--high) 0 0); }
+    .steps[data-held] .shot { grid-area: 1 / 1 / -2 / 2; align-self: stretch; z-index: 1; margin-top: calc(-1 * var(--high)); clip-path: inset(calc(var(--high) + 1px) 0 0); }
     .steps[data-held] > :first-child .shot { margin-top: 0; clip-path: none; }
     .stage { position: sticky; top: var(--at); height: var(--high); background: var(--bg); pointer-events: auto; }
     /* The picture stands nearer to the edges than what the keyboard reaches usually does. Safari would move the page once more for it. */

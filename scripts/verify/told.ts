@@ -1,10 +1,29 @@
-import { webkit, type Browser, type Page } from '@playwright/test'
+import { webkit, type Browser, type Locator, type Page } from '@playwright/test'
+import sharp from 'sharp'
 import { check, closeWithCheck, openChromium, until, withKey } from './lib'
 import { asLargeAsShown, barriers } from './look'
 import { rich, workbench } from './templates'
 import { hasWebKit } from './webkit'
 
 type Say = (m: string) => void
+
+/**
+ * How far any dot round the line of the next step is from the first dot of its row, while that line still stands beneath the picture.
+ * There is only the ground and the line there. Rounded to the dots of a glass, a hair of the next picture once showed above it.
+ */
+async function roundTheLine(page: Page, story: Locator) {
+  const clip = await story.evaluate(async (l) => {
+    const next = [...l.children].find((li, i) => i && li.querySelector('.shot'))!, stage = l.querySelector('.stage')!
+    scrollTo(0, next.getBoundingClientRect().top + scrollY - parseFloat(getComputedStyle(stage).top) - stage.getBoundingClientRect().height - 30); await new Promise((r) => requestAnimationFrame(r))
+    const box = stage.querySelector('.media')!.getBoundingClientRect(), top = next.getBoundingClientRect().top
+    return top > innerHeight - 10 ? null : { x: Math.ceil(box.left) + 2, y: Math.floor(top) - 4, width: Math.floor(box.width) - 6, height: 10 }
+  })
+  if (!clip) return 0
+  const { data, info } = await sharp(await page.screenshot({ clip })).removeAlpha().raw().toBuffer({ resolveWithObject: true })
+  let most = 0
+  for (let i = 0; i < data.length; i++) most = Math.max(most, Math.abs(data[i] - data[Math.floor(i / (info.width * 3)) * info.width * 3 + (i % 3)]))
+  return most
+}
 
 /**
  * A story told while scrolling (".steps" in styles.css). Where its photographs have one shape, the picture keeps its place and the
@@ -65,6 +84,8 @@ export async function toldWhileScrolling(page: Page, url: string, fail: Say) {
         return [...out]
       })
       if (wrong.length) { say(`${name}: ${wrong.slice(0, 4).join('; ')}`); continue }
+      const most = await roundTheLine(page, story)
+      if (most > 8) say(`${name}: something of the next picture shows at the line before that has reached the picture (${most} of 255 from the ground beside it)`)
       const second = () => story.evaluate((l) => { const to = l.querySelectorAll('[data-zoom]')[1], b = to.getBoundingClientRect(); return [b.top + 5, b.bottom - 5].every((y) => to.contains(document.elementFromPoint(b.left + b.width / 2, y))) })
       const lines = () => story.evaluate((l) => [...l.children].map((li) => Math.round(li.getBoundingClientRect().top)).join(', '))
       // Safari brings what has the focus into sight a moment after the page has been told of it.
