@@ -88,7 +88,7 @@ type Fresh = { path: string; name: string }
 async function afterOthers({ id, overrideAccess, where }: { id?: number | string; overrideAccess?: boolean; where?: Where }, collection: Shelf, req: PayloadRequest) {
   if (!req.user && !overrideAccess) return
   const ids = id ? [id] : (await req.payload.find({ collection, where, select: { filename: true }, limit: 0, pagination: false, depth: 0, req, overrideAccess: true })).docs.map((d) => d.id)
-  await oneAtATime(req, ...ids.map((one) => `file of ${collection} ${one}`))
+  await oneAtATime(req, ...ids.map((one) => `${collection} ${one}`))
 }
 
 /** Says plainly when a file is too large, and notes where a file lies that the browser has sent to storage ahead of the form. */
