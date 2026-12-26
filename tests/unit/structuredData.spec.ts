@@ -21,15 +21,14 @@ describe('structured data', () => {
     const closed = jewelryStore(site, { name: 'Kirthi, Kochi', path: '/kochi', hours: [], special: [{ date: '2027-01-26T12:00:00.000Z', closed: true }] })
     expect(closed.openingHoursSpecification).toEqual([{ '@type': 'OpeningHoursSpecification', validFrom: '2027-01-26', validThrough: '2027-01-26', opens: '00:00', closes: '00:00' }])
   })
-  it('never emits a price, rating or review the piece does not have', () => {
-    const p = product(site, { name: 'Ring', path: '/shop/ring', description: 'A ring', images: ['https://x/y.jpg'] })
-    expect(p).not.toHaveProperty('offers')
-    expect(p).not.toHaveProperty('aggregateRating')
-    expect(p).not.toHaveProperty('review')
-  })
-  it('emits an offer only when a real price and currency exist', () => {
-    const p = product(site, { name: 'Ring', path: '/shop/ring', price: 120000, currency: 'INR', availability: 'InStock' })
+  it('speaks of a product only with a real price, and never of a rating or review it does not have', () => {
+    const ring = { name: 'Ring', path: '/shop/ring', description: 'A ring', images: ['https://x/y.jpg'] }
+    expect([product(site, ring), product(site, { ...ring, price: 0, currency: 'INR' }), product(site, { ...ring, price: 120000 })]).toEqual([null, null, null])
+    const p = product(site, { ...ring, price: 120000, currency: 'INR', availability: 'InStock' })!
     expect(p.offers).toEqual({ '@type': 'Offer', price: 120000, priceCurrency: 'INR', availability: 'https://schema.org/InStock', url: 'https://kirthidiamonds.com/shop/ring' })
+    expect([p.aggregateRating, p.review]).toEqual([undefined, undefined])
+    // What no word of Google's list says truly is left out.
+    expect(product(site, { ...ring, price: 120000, currency: 'INR', availability: null })!.offers).not.toHaveProperty('availability')
   })
   it('returns null for an FAQ page with no questions', () => expect(faqPage([])).toBeNull())
   it('builds BreadcrumbList with absolute URLs', () => {
