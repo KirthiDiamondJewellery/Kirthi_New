@@ -46,6 +46,8 @@ export function Behaviours() {
     // The signed time a form carries. Asked for when the sheet opens, and once more on sending if it never came.
     const stamp = (form: HTMLFormElement) => fetch('/enquire/stamp', { signal: AbortSignal.timeout(4000) }).then((r) => (r.ok ? r.text() : '')).then((s) => { if (s) (form.elements.namedItem('t') as HTMLInputElement).value = s }).catch(() => {})
 
+    /** The gallery whose "Previous" or "Next" was pressed last, the picture that led to, and when. */
+    let turned: { track?: HTMLElement; to: number; at: number } = { to: 0, at: 0 }
     const onClick = (e: MouseEvent) => {
       const t = e.target as HTMLElement
       const opener = t.closest<HTMLElement>('[data-open]')
@@ -78,7 +80,10 @@ export function Behaviours() {
       const turn = t.closest<HTMLElement>('.gallery [data-turn]')
       if (turn) {
         const track = $('.gallery-track', turn.closest('.gallery')!)!, n = track.childElementCount
-        return track.scrollTo({ left: ((Math.round(track.scrollLeft / track.clientWidth) + Number(turn.dataset.turn) + n) % n) * track.clientWidth, behavior: reduce ? 'instant' : 'smooth' })
+        // Pressed again while the pictures are still moving, it goes on from where they are going, not from where they are.
+        const from = turned.track === track && e.timeStamp - turned.at < 1000 ? turned.to : Math.round(track.scrollLeft / track.clientWidth)
+        turned = { track, to: (from + Number(turn.dataset.turn) + n) % n, at: e.timeStamp }
+        return track.scrollTo({ left: turned.to * track.clientWidth, behavior: reduce ? 'instant' : 'smooth' })
       }
       const zoom = t.closest<HTMLElement>('[data-zoom]')
       if (zoom) openViewer(zoom)

@@ -239,7 +239,17 @@ export async function templateChecks(base: string, admin: { email: string; passw
         // A mouse cannot swipe, so there the gallery has two buttons. A finger needs none.
         const next = page.locator('.gallery-meta [data-turn="1"]')
         if ((await next.isVisible()) !== (width === 1440)) fail(`@${width}: the buttons beneath the gallery are ${width === 1440 ? 'missing for a mouse' : 'shown to a finger, which swipes'}`)
-        else if (width === 1440) { await next.click(); await page.waitForTimeout(1000); if ((await page.locator('.gallery [data-count]').innerText()) !== '2') fail(`@${width}: “Next” beneath the gallery does not lead to the second picture`); await page.goto(base + '/shop/template-full', { waitUntil: 'load' }) }
+        else if (width === 1440) {
+          const at = async () => { await page.waitForTimeout(1200); return page.locator('.gallery [data-count]').innerText() }
+          await next.click(); if ((await at()) !== '2') fail(`@${width}: “Next” beneath the gallery does not lead to the second picture`)
+          // Two quick presses are two pictures, and before the first comes the last. The second press comes while the pictures still move.
+          for (const [label, turn, want] of [['Next', '1', '3'], ['Previous', '-1', '2']]) {
+            await page.goto(base + '/shop/template-full', { waitUntil: 'load' }); await page.waitForTimeout(400)
+            await page.locator(`.gallery-meta [data-turn="${turn}"]`).evaluate(async (b: HTMLElement) => { b.click(); await new Promise((r) => setTimeout(r, 120)); b.click() })
+            const is = await at(); if (is !== want) fail(`@${width}: pressed twice from the first picture, “${label}” beneath the gallery leads to picture ${is} instead of ${want}`)
+          }
+          await page.goto(base + '/shop/template-full', { waitUntil: 'load' })
+        }
         // Tap the hero: the viewer opens with the picture, zooms, and closes.
         await page.locator('.gallery-track [data-zoom]').first().click()
         await page.waitForTimeout(500)
