@@ -107,12 +107,28 @@ async function notOverTheLog(req: PayloadRequest, area: string, document: number
 }
 export const listNotOverNewer: CollectionBeforeOperationHook = async ({ args, collection, operation, req }) => {
   const { id, data } = args as { id?: number | string; data?: Record<string, unknown> }
-  if (operation === 'update' && id) { await itsTurnSoon(req, collection.slug, id); await notOverTheLog(req, collection.slug, id, data) }
+  if (operation === 'update') await itsTurnSoon(req, collection.slug, id)
+  if (operation === 'update' && id) await notOverTheLog(req, collection.slug, id, data)
   return args
 }
 export const settingsNotOverNewer: NonNullable<NonNullable<GlobalConfig['hooks']>['beforeOperation']>[number] = async ({ args, global, operation, req }) => {
   if (operation === 'update') { await itsTurnSoon(req, global.slug); await notOverTheLog(req, global.slug, global.slug, args.data) }
   return args
+}
+
+/**
+ * Several are all read before the first of them is written, and for a long list that takes seconds. What was saved in one
+ * of them since would be covered by the older text, and nobody would be told. So that one stays as it is.
+ */
+function notCovered(read: { updatedAt: string }, now: { updatedAt: string } | null | undefined) {
+  if (now && Date.parse(now.updatedAt) > Date.parse(read.updatedAt)) throw new APIError('This was saved from somewhere else in the same moment, so it stays as it is. Do it once more for this one.', 409, undefined, true)
+}
+export const listNotCovered: CollectionBeforeChangeHook = async ({ collection, data, originalDoc, req }) => {
+  if (originalDoc?.id) {
+    await itsTurnSoon(req, collection.slug, originalDoc.id)
+    notCovered(originalDoc, await req.payload.db.findOne<{ id: number; updatedAt: string }>({ collection: collection.slug as CollectionSlug, where: { id: { equals: originalDoc.id } }, req }))
+  }
+  return data
 }
 
 /**
@@ -122,8 +138,6 @@ export const settingsNotOverNewer: NonNullable<NonNullable<GlobalConfig['hooks']
 export const noteSaver: CollectionBeforeChangeHook = async ({ data, collection, context, originalDoc, req }) => {
   // Which entries are among several that are changed at once, or which one an earlier version belongs to, is not known before this.
   if (originalDoc?.id) await itsTurnSoon(req, collection.slug, originalDoc.id)
-  // Several are all read before the first is written. What was saved in one of them since would lie beneath the older text, and nobody would be told.
-  if ((context.several as { collection: string } | null | undefined)?.collection === collection.slug && Date.parse((await newestOf(req, collection.slug, originalDoc.id))?.updatedAt ?? '') > Date.parse(originalDoc.updatedAt))
-    throw new APIError('This was saved from somewhere else in the same moment, so it stays as it is. Do it once more for this one.', 409, undefined, true)
+  if ((context.several as { collection: string } | null | undefined)?.collection === collection.slug) notCovered(originalDoc, await newestOf(req, collection.slug, originalDoc.id))
   return { ...data, savedBy: req.payloadAPI === 'local' || context.takenBack ? null : (req.user?.id ?? null), savedFrom: context.savedFrom ?? null }
 }
