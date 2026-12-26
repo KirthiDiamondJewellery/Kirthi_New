@@ -265,7 +265,9 @@ export async function buyingPages(base: string, admin: { email: string; password
     }
 
     // ---- The check is checked: each of these faults has to be noticed ----
-    const wrong = await aPage(390)
+    // What stands in the HTML of a page alone React takes out again as soon as it wakes the page. So these come without their scripts.
+    const wrong = await aPage(390), still = (h: string) => h.replace(/<script\b[\s\S]*?<\/script>/g, '')
+    let noticed = 0
     const faults: [what: string, path: string, says: RegExp, change: (html: string) => string][] = [
       ['a picture from another host on the form', form, /asks example\.com for something/, (h) => h.replace('</body>', '<img alt="" src="https://example.com/pixel.gif"></body>')],
       ['a button without room for a finger', at('waiting'), /touch targets under 44px/, (h) => h.replace('</head>', '<style>main .btn { min-height: 0 !important; height: 30px !important; padding: 0 !important }</style></head>')],
@@ -276,14 +278,15 @@ export async function buyingPages(base: string, admin: { email: string; password
       ['a field without a name', '/complaints', /label/, (h) => h.replace('</main>', '<input name="unnamed" style="height: 50px"></main>')],
     ]
     for (const [what, path, says, change] of faults) {
-      await wrong.route(site + path, async (r) => { const a = await r.fetch(), before = await a.text(), after = change(before); if (after === before) fail(`The fault “${what}” finds nothing to change any more`); await r.fulfill({ response: a, body: after }) })
+      await wrong.route(site + path, async (r) => { const a = await r.fetch(), before = await a.text(), after = change(before); if (after === before) fail(`The fault “${what}” finds nothing to change any more`); await r.fulfill({ response: a, body: still(after) }) })
       const said: string[] = []
       await holds(wrong, path, 390, (m) => said.push(m)); said.push(...(await barriers(wrong)))
-      if (!said.some((m) => says.test(m))) fail(`This check does not notice ${what}. It says: ${said.slice(0, 2).join('; ') || 'nothing'}`)
+      if (said.some((m) => says.test(m))) noticed++
+      else fail(`This check does not notice ${what}. It says: ${said.slice(0, 2).join('; ') || 'nothing'}`)
       await wrong.unroute(site + path)
     }
     await browser.close()
-    note(`By keyboard: the form with errors and complete. Without script: the form, a button of an order, a complaint. ${faults.length} faults put in on purpose were noticed.`)
+    note(`By keyboard: the form with errors and complete. Without script: the form, a button of an order, a complaint. ${noticed} of ${faults.length} faults put in on purpose were noticed.`)
     await templatesInWebKit(site, [rows.pieces.ready, form, at('waiting'), at('paid'), '/complaints', '/who-you-buy-from'], null, shared, fail, note)
   })
 
