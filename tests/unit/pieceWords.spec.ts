@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { caratsInWords, isDiamond, metalInWords, reportInWords, reportsIn, stoneInWords } from '@/lib/pieceWords'
+import { caratsInWords, factsInWords, isDiamond, metalInWords, reportInWords, reportsIn, stoneInWords } from '@/lib/pieceWords'
 
 /** A piece in the words of its page, whatever way of writing the house has. */
 describe('the metal', () => {
@@ -27,7 +27,20 @@ describe('a stone', () => {
       [{ shape: 'Round brilliant', type: 'Diamond' }, 'Round brilliant diamond'], [{ count: 22, shape: 'Round brilliant', type: 'DIAMOND' }, '22 × round brilliant diamond'], [{ count: 24, shape: 'Oval', type: 'Ruby' }, '24 × oval ruby'],
       [{ count: 1, shape: null, type: 'diamond' }, 'Diamond'], [{ count: 2, shape: 'Drop', type: 'South Sea pearl' }, '2 × drop South Sea pearl'], [{ count: 46, shape: null, type: 'POLKI' }, '46 × Polki'], [{ shape: 'Asscher', type: 'Diamond' }, 'Asscher diamond'],
       [{ count: 148, shape: 'Round', type: 'Black Beads' }, '148 × round black beads'], [{ shape: 'Emerald cut', type: 'Colombian Emerald' }, 'Emerald cut Colombian emerald'], [{ count: 3, shape: 'Pear Shape', type: 'CVD Diamond' }, '3 × pear shape CVD diamond'],
+      // The nine stones of a Navaratna.
+      ...['Red Coral', 'Yellow Sapphire', 'Hessonite', 'Cat’s Eye', "CAT'S EYE"].map((type) => [{ shape: 'Oval', type }, `Oval ${type.toLowerCase()}`] as const),
     ] as const) expect(stoneInWords(stone as never)).toBe(words)
+  })
+  it('has its facts one after another, each with a capital, whoever typed them', () => {
+    const says = (s: object) => factsInWords(s as never)
+    expect(says({ treatment: 'heated', colour: 'F', clarity: 'VS1', cut: 'Excellent', setting: 'prong' })).toBe('Heated, Colour F, Clarity VS1, Cut Excellent, Prong setting')
+    expect([says({ treatment: 'OILED', colour: null }), says({})]).toEqual(['Oiled', ''])
+    // The box is called “Setting”, so many write the word once more.
+    expect(['Four-claw', 'Four-claw setting', 'BEZEL SETTING', 'channel set', 'pave', 'kundan', 'Setting', ' '].map((setting) => says({ setting }))).toEqual(['Four-claw setting', 'Four-claw setting', 'Bezel setting', 'Channel setting', 'Pavé setting', 'Kundan setting', '', ''])
+    // “Treatment, if any”: whoever writes that there is none has nothing to say to a visitor.
+    expect(['None', 'no', 'nil', 'No heat', null].map((treatment) => says({ treatment }))).toEqual(['', '', '', 'No heat', ''])
+    // Two ways of working on a diamond are known by their letters only.
+    expect(['HPHT', 'hpht', 'HPHT TREATED', 'CVD, as grown', 'DYED'].map((treatment) => says({ treatment }))).toEqual(['HPHT', 'HPHT', 'HPHT treated', 'CVD, as grown', 'Dyed'])
   })
   it('is weighed in hundredths of a carat, as on every tag, or finer', () => {
     expect([0.5, 1, 0.1, 1.01, 0.025, 22, 0.333].map(caratsInWords)).toEqual(['0.50 ct', '1.00 ct', '0.10 ct', '1.01 ct', '0.025 ct', '22.00 ct', '0.333 ct'])

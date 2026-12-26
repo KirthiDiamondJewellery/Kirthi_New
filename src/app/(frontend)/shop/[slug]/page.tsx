@@ -12,8 +12,8 @@ import { ratesToday } from '@/lib/goldRate'
 import { inr, priceOf, purityInWords } from '@/lib/pricing'
 import { pageMeta } from '@/lib/meta'
 import { ORIGIN } from '@/lib/orders/quote'
-import { caratsInWords, metalInWords, reportInWords, stoneInWords } from '@/lib/pieceWords'
 import { entries } from '@/lib/shown'
+import { capital, caratsInWords, factsInWords, metalInWords, reportInWords, stoneInWords } from '@/lib/pieceWords'
 import { breadcrumbList, product } from '@/lib/structuredData'
 import { absoluteUrl, sentences, tie } from '@/lib/text'
 
@@ -122,11 +122,11 @@ export default async function PiecePage({ params }: Props) {
       {bench.length > 1 || stones.length ? (
         <section className="wrap" style={{ paddingTop: 0 }}>
           <h2 className="sec">The details</h2>
-          <dl className="bench">{bench.map(([k, v, wide]) => <div key={k} className={wide ? 'wide' : undefined}><dt className="mono">{k}</dt><dd>{tie(v)}</dd></div>)}</dl>
+          <dl className="bench">{bench.map(([k, v, wide]) => <div key={k} className={wide ? 'wide' : undefined}><dt className="mono">{k}</dt><dd>{tie(capital(v!))}</dd></div>)}</dl>
           {stones.length ? (
             <ul className="stones" style={{ marginTop: 18 }}>
               {stones.map((s, i) => {
-                const known = [s.origin && ORIGIN[s.origin], s.treatment, s.colour && `Colour ${s.colour}`, s.clarity && `Clarity ${s.clarity}`, s.cut && `Cut ${s.cut}`, s.setting && `${s.setting} setting`].filter(Boolean).join(', ')
+                const known = [s.origin && ORIGIN[s.origin], factsInWords(s)].filter(Boolean).join(', ')
                 return <li key={s.id ?? i}>
                   <h3>{tie(stoneInWords(s))}</h3>
                   {s.carat ? <span className="mono">{tie(caratsInWords(s.carat))}</span> : <span />}

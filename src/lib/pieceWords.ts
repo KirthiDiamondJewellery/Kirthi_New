@@ -9,7 +9,7 @@ export const numbersOf = (purity: (typeof PURITIES)[number]) => purityInWords(pu
 const inMetal = (purity: (typeof PURITIES)[number]) => { const [carat, fine] = numbersOf(purity); return new RegExp(`(\\bof )?\\b(${carat}(\\s*([/,&+-]|and|or)\\s*\\d\\d)*[\\s-]?(k|kt|ct|carats?|karats?)|${fine})\\b`, 'gi') }
 /** The purities that the name of a metal speaks of: “22kt gold”, “18 and 22 carat gold”, “750 gold”. */
 export const puritiesIn = (metal: string) => PURITIES.filter((p) => inMetal(p).test(metal))
-const capital = (s: string) => s.replace(/^\p{L}/u, (c) => c.toUpperCase())
+export const capital = (s: string) => s.replace(/^\p{L}/u, (c) => c.toUpperCase())
 /**
  * “22k gold” beside 22 carat says it twice, so it becomes “Gold, 22 carat (916)”. The purity that the admin has chosen
  * beforehand counts only beside a weight of gold: without one, nobody may have looked at it.
@@ -22,12 +22,12 @@ export function metalInWords({ metal, goldPurity, goldWeight }: Pick<Piece, 'met
 }
 
 /** Stones, colours and cuts that are nobody's name. In a line they stand in small letters, and “South Sea” and “Asscher” as they are. */
-const COMMON = new Set(`diamond ruby rubies emerald sapphire pearl bead coral opal garnet topaz amethyst citrine peridot spinel tourmaline tanzanite aquamarine turquoise moonstone onyx jade zircon quartz moissanite stone solitaire
+const COMMON = new Set(`diamond ruby rubies emerald sapphire pearl bead coral opal garnet topaz amethyst citrine peridot spinel tourmaline tanzanite aquamarine turquoise moonstone onyx jade zircon quartz moissanite hessonite cat eye agate carnelian alexandrite lapis lazuli stone solitaire
   black white yellow pink blue green red brown grey orange purple violet golden cream champagne cognac fancy light dark natural cultured freshwater seed star uncut
   round brilliant oval pear marquise princess cushion radiant heart baguette taper tapered trillion trilliant briolette cabochon rose square rectangular hexagonal octagonal step mixed single full old drop button baroque melon carved faceted plain cut shape shaped and with of`.split(/\s+/))
 /** Work of India that has a capital on every page of the site. */
 const NAMED: Record<string, string> = { polki: 'Polki', kundan: 'Kundan', jadau: 'Jadau' }
-const inLine = (s: string) => s.replace(/\p{L}+/gu, (word) => { const w = word.toLowerCase(); return NAMED[w] ?? (COMMON.has(w) || COMMON.has(w.replace(/s$/, '')) ? w : word) })
+const inLine = (s: string) => s.replace(/\p{L}+(['’]s\b)?/giu, (word) => { const w = word.toLowerCase(); return NAMED[w] ?? (COMMON.has(w) || COMMON.has(w.replace(/['’]?s$/, '')) ? w : word) })
 /** “22 × round brilliant diamond”, “South Sea pearl”. */
 export function stoneInWords({ count, shape, type }: Pick<NonNullable<Piece['stones']>[number], 'count' | 'shape' | 'type'>): string {
   const words = inLine([shape, type].filter(Boolean).join(' '))
@@ -35,6 +35,13 @@ export function stoneInWords({ count, shape, type }: Pick<NonNullable<Piece['sto
 }
 /** Two places behind the point, as on every tag: a third one only where it was weighed. */
 export const caratsInWords = (carat: number) => `${Number(carat.toFixed(2)) === carat ? carat.toFixed(2) : carat} ct`
+/** What somebody writes into a box where there is nothing to say, or where it is not known yet. No visitor reads it. */
+export const UNSAID = /^(no|none|nil|nothing|not known|unknown|\?+)\.?$/i
+/** “Heated, Colour F, Clarity VS1, Cut Excellent, Prong setting”: each fact with a capital, and “prong”, “Prong setting” and “PRONG SET” as one setting. */
+export function factsInWords({ treatment, colour, clarity, cut, setting }: Pick<NonNullable<Piece['stones']>[number], 'treatment' | 'colour' | 'clarity' | 'cut' | 'setting'>): string {
+  const told = (s: string) => (UNSAID.test(s) ? '' : capital(s === s.toUpperCase() ? s.toLowerCase() : s).replace(/\b(hpht|cvd)\b/gi, (w) => w.toUpperCase())), set = told(oneLine((setting ?? '').replace(/\s*\bset(ting)?s?\s*$/i, '').replace(/\bpave\b/i, 'pavé')))
+  return [told(oneLine(treatment)), colour && `Colour ${colour}`, clarity && `Clarity ${clarity}`, cut && `Cut ${cut}`, set && `${set} setting`].filter(Boolean).join(', ')
+}
 /** Polki is a diamond that is not cut. */
 export const isDiamond = (stone?: string | null) => /diamond|\bpolkis?\b/i.test(stone ?? '')
 
