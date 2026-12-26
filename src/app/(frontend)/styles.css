@@ -35,18 +35,20 @@ dialog.menu .stagger > * {
 }
 @starting-style { dialog.menu[open] .stagger > * { opacity: 0; transform: translateY(14px); } }
 
-/* Bottom sheet */
-dialog.sheet { position: fixed; inset: auto 0 0 0; width: 100%; }
+/* Bottom sheet. By itself a window like this can be scrolled, and the browser scrolls it to show the button that has just been given the focus. The sheet then stood there at once instead of coming up, and on an iPhone it stayed too high. */
+dialog.sheet { position: fixed; inset: auto 0 0 0; width: 100%; overflow: visible; }
 dialog.sheet .panel {
   max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain;
   transform: translateY(0);
   transition: transform 420ms cubic-bezier(0.32, 0.72, 0, 1);
   padding-bottom: env(safe-area-inset-bottom);
+  scroll-padding-top: 52px;
 }
 @starting-style { dialog.sheet[open] .panel { transform: translateY(100%); } }
 dialog.sheet[data-closing] .panel { transform: translateY(100%); transition-duration: 280ms; }
 dialog.sheet[data-dragging] .panel { transition: none; }
-.sheet-grip { display: block; width: 100%; height: 44px; touch-action: none; cursor: grab; position: relative; }
+/* It stays at the upper edge while the form is pushed up beneath it: a phone has no other button that closes the sheet. */
+.sheet-grip { display: block; width: 100%; height: 44px; touch-action: none; cursor: grab; position: sticky; top: 0; z-index: 1; background: var(--bg); }
 .sheet-grip::after { content: ""; position: absolute; left: 50%; top: 12px; width: 40px; height: 4px; margin-left: -20px; border-radius: 4px; background: currentColor; opacity: 0.25; }
 .sheet-grip span { display: none; }
 
@@ -303,7 +305,7 @@ input:focus, select:focus, textarea:focus { border-color: currentColor; outline:
   @starting-style { dialog.sheet[open] .panel { transform: translateX(100%); } }
   dialog.sheet[data-closing] .panel { transform: translateX(100%); }
   /* Nobody drags a panel at the side. The word stands where Menu stands in the bar, and takes the place of the grip. */
-  .sheet-grip { width: auto; margin: 0 24px 0 auto; padding: 0 16px; cursor: pointer; font: 500 15px/1.4 var(--sans); }
+  .sheet-grip { position: static; width: auto; margin: 0 24px 0 auto; padding: 0 16px; cursor: pointer; font: 500 15px/1.4 var(--sans); }
   .sheet-grip::after { content: none; }
   .sheet-grip span { display: inline; }
   .sheet-body { padding-inline: 40px; }
@@ -738,6 +740,8 @@ section.wrap.full > :is(.richtext, blockquote) { grid-column: 2; }
 @media (max-height: 420px) {
   html { scroll-padding: 12px 0; }
   .bar.top, .dock { position: static; }
+  .sheet-grip { position: relative; }
+  dialog.sheet .panel { scroll-padding-top: 0; }
 }
 /* On its side a phone is wide enough for the buttons at the top and for a menu in two columns. Photographs are seen whole, and a piece stands beside its words. */
 @media (min-width: 600px) and (max-height: 420px) {

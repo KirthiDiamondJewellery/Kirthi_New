@@ -5,7 +5,7 @@ import { chromium, webkit, type Browser, type BrowserType } from '@playwright/te
 import sharp from 'sharp'
 import { AI_AGENTS } from '../../src/lib/aiAgents'
 import { DEFAULT_BANNED, findBanned } from '../../src/lib/bannedVocabulary'
-import { backCloses, goesOn, menuByKeys, noJump, staysOpen, staysWhileComing } from './keys'
+import { backCloses, comesUp, goesOn, menuByKeys, noJump, staysOpen, staysWhileComing } from './keys'
 import { provenanceProblems, type MediaLike } from '../../src/lib/mediaRules'
 import { check, closeWithCheck, key, openChromium, plan, sleep, until, withKey, type Say } from './lib'
 import { barriers, beneathHead, bigLetters, keptTogether, lowWindow, oneForm, oneWayHome, onPaper, sheetCloses, standsOut, staysPut, stopsInSight, wholeWords } from './look'
@@ -380,8 +380,13 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       if (files.length && !(kind === 'img' ? /\salt="\s*[^"\s]/ : /\saria-label="\s*[^"\s]/).test(tag)) fail(`${p.path}: a ${kind === 'img' ? 'photograph' : 'film'} (${files[0].name}) has no words for those who cannot see it`)
     }
     if (!shown.size) return wait('No page shows a photograph or film yet.')
-    // One byte is enough to know that a file is there. A film is not fetched whole for that.
-    for (const [name, { path, page }] of shown) { const r = await fetch(base + path, { headers: { range: 'bytes=0-0' } }); await r.body?.cancel(); if (!r.ok) fail(`${page} shows ${name}, which does not open (${r.status})`) }
+    // Two bytes are enough to know that a file is there. A film is not fetched whole for that.
+    for (const [name, { path, page }] of shown) {
+      const r = await fetch(base + path, { headers: { range: 'bytes=0-1' } }), reader = r.body?.getReader(), got = (await reader?.read())?.value?.length
+      await reader?.cancel()
+      if (!r.ok) fail(`${page} shows ${name}, which does not open (${r.status})`)
+      else if (r.headers.get('content-type')?.startsWith('video/') && (r.status !== 206 || got !== 2)) fail(`${page}: the film ${name} is not handed out in the pieces that are asked for, so no iPhone plays it`)
+    }
     // A visitor waits for the first photograph of a page. A phone has two to three points for each of the page's, so most of them ask for the copy of 1200.
     const first = new Map<string, string>()
     for (const p of pages.values()) for (const [tag] of p.html.matchAll(/<img\b[^>]*\sfetchpriority="high"[^>]*>/gi)) {
@@ -593,6 +598,7 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       await backCloses(page, base, fail)
       await goesOn(page, base, fail)
       await staysOpen(page, base + '/shop', fail)
+      await comesUp(page, base + '/shop', fail)
       await staysWhileComing(page, base, fail)
       await noJump(base, fail)
       // How the pages look when nobody compares a picture: with the keyboard, with large letters, on paper. The rules are the same in both engines, so they are measured in one.

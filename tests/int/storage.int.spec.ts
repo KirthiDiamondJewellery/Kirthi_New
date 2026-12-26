@@ -299,6 +299,7 @@ describe('a film sent straight to storage', () => {
     expect((await call('/api/media/file/bench.mp4')).status).toBeGreaterThanOrEqual(401)
     const part = await call('/api/media/file/bench.mp4', { headers: { ...editor, range: 'bytes=0-99' } })
     expect([part.status, part.headers.get('content-range')]).toEqual([206, `bytes 0-99/${film.length}`])
+    expect(Buffer.from(await part.arrayBuffer()).equals(film.subarray(0, 100))).toBe(true)
     await call(`/api/media/${r.body.doc!.id}`, { method: 'DELETE', headers: editor })
     expect(kept()).toEqual([])
   })

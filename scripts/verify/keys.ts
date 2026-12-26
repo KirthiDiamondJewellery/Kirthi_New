@@ -185,6 +185,42 @@ export async function staysOpen(page: Page, url: string, fail: Say) {
   if (gone) fail('the enquiry sheet is gone before it has moved away, as soon as something in it has finished a small movement of its own')
 }
 
+/**
+ * The enquiry sheet comes up from below, on a wide screen from the side, and then fills its place to the edges. A browser scrolls
+ * whatever it can to show what has just been given the focus, the window itself too, and the sheet would stand there at once. When
+ * it closes, the page stands where it stood, though a phone may have pushed it about to make room for its keyboard.
+ */
+export async function comesUp(page: Page, url: string, fail: Say) {
+  const size = page.viewportSize()!
+  for (const [width, height] of [[390, 640], [1280, 800]]) {
+    const say = (m: string) => fail(`at ${width}×${height} ${m}`)
+    await page.setViewportSize({ width, height })
+    await page.goto(url, { waitUntil: 'load' })
+    await page.waitForTimeout(400)
+    const seen = await page.evaluate(async (wide) => {
+      const sheet = document.querySelector<HTMLDialogElement>('#enquire')!, panel = sheet.querySelector('.panel')!, at = () => { const r = panel.getBoundingClientRect(); return wide ? r.left : r.top }
+      window.scrollTo(0, 40)
+      ;[...document.querySelectorAll<HTMLElement>('[data-open="enquire"]')].find((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden')!.click()
+      const first = at(), from = performance.now()
+      let pushed = 0
+      while (performance.now() - from < 900) { await new Promise(requestAnimationFrame); pushed = Math.max(pushed, sheet.scrollTop, sheet.scrollLeft) }
+      const r = panel.getBoundingClientRect(), grip = sheet.querySelector('.sheet-grip')!, g = grip.getBoundingClientRect()
+      return { first, last: at(), pushed, below: innerHeight - r.bottom, seen: grip.contains(document.elementFromPoint(g.left + g.width / 2, g.top + g.height / 2)), y: scrollY }
+    }, width >= 900)
+    if (seen.pushed > 1) say(`the browser scrolls the window of the enquiry sheet by ${Math.round(seen.pushed)} px to show the button in it`)
+    if (seen.first - seen.last < 200) say(`the enquiry sheet does not come up, it stands there at once (from ${Math.round(seen.first)} to ${Math.round(seen.last)})`)
+    if (Math.abs(seen.below) > 1) say(`the enquiry sheet ends ${Math.round(seen.below)} px above the lower edge of the screen`)
+    if (!seen.seen) say('the button that closes the enquiry sheet cannot be seen')
+    // As an iPhone does when its keyboard comes.
+    await page.evaluate(() => { window.scrollTo(0, 300) })
+    await page.keyboard.press('Escape')
+    if (!(await until(page, ''))) say('Escape does not close the enquiry sheet')
+    const y = await page.evaluate(() => scrollY)
+    if (Math.abs(y - seen.y) > 1) say(`after the enquiry sheet the page stands at ${y} instead of ${seen.y}`)
+  }
+  await page.setViewportSize(size)
+}
+
 /** On a slow line somebody taps a link, and before the page has come opens the request form and writes. The page must not shut it. */
 export async function staysWhileComing(page: Page, base: string, fail: Say) {
   let held: (() => void)[] | null = []
@@ -289,6 +325,13 @@ export async function viewerByFingers(page: Page, url: string, fail: Say) {
   const held = await atRest()
   if (Math.hypot(held.x - pinched.x, held.y - pinched.y) > 10) fail(`when one of two fingers is lifted, the picture jumps by ${Math.round(held.x - pinched.x)} and ${Math.round(held.y - pinched.y)} px`)
   await touch('touchEnd')
+  // Two taps, as slowly as a hand may make them on a phone, bring the whole picture back, and two more come nearer.
+  for (const near of [false, true]) {
+    for (let n = 0; n < 2; n++) { await touch('touchStart', [200, 420, 0]); await touch('touchEnd'); if (!n) await page.waitForTimeout(260) }
+    const now = await atRest()
+    if (now.near > 1 !== near) fail(`two taps on a picture ${near ? 'do not come nearer' : 'do not show the whole of it again'} (${now.near}×)`)
+    await page.waitForTimeout(500)
+  }
   await page.keyboard.press('Escape')
   await until(page, '')
 }

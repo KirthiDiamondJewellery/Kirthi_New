@@ -12,9 +12,9 @@ const fill = () => document.querySelectorAll<HTMLFormElement>('.ask form').forEa
 /**
  * From page to page: where and when the last tap was and which window was open then, until when another one there does not count, which
  * page is shown, the link by which each page was left, whether this is the way back, when a page was asked for and when a window was
- * opened, and the timer that shuts the menu when the chosen page is slow to come.
+ * opened, on which page and how far down, and the timer that shuts the menu when the chosen page is slow to come.
  */
-const way = { x: 0, y: 0, at: 0, open: undefined as string | undefined, deaf: 0, asked: 0, shown: 0, page: '', by: {} as Record<string, string | null>, back: false, menu: undefined as ReturnType<typeof setTimeout> | undefined }
+const way = { x: 0, y: 0, at: 0, open: undefined as string | undefined, deaf: 0, asked: 0, shown: 0, stood: ['', 0] as [string, number], page: '', by: {} as Record<string, string | null>, back: false, menu: undefined as ReturnType<typeof setTimeout> | undefined }
 
 /**
  * The site's interactions, kept small and free of libraries: the menu and the enquiry sheet, the swipe
@@ -34,6 +34,7 @@ export function Behaviours() {
       root.style.setProperty('--room', `${innerWidth - root.clientWidth}px`)
       delete d.dataset.closing
       way.shown = performance.now()
+      way.stood = [location.href, scrollY]
       d.showModal()
     }
     const close = (d: HTMLDialogElement | null) => {
@@ -204,6 +205,8 @@ export function Behaviours() {
       clearTimeout(way.menu)
       const ask = $('.ask', e.target as HTMLElement)
       if (!ask) return
+      // An iPhone pushes the page about beneath the sheet, to make room for the keyboard, and leaves it there.
+      if (way.stood[0] === location.href) scrollTo({ top: way.stood[1], behavior: 'instant' })
       thank(ask, false)
       $('[data-errors]', ask)!.textContent = ''
       ask.querySelectorAll('[aria-invalid]').forEach((f) => mark(f))
@@ -263,8 +266,10 @@ export function Behaviours() {
       stage.onpointerdown = (e) => {
         stage.setPointerCapture(e.pointerId); pts.set(e.pointerId, e); hold()
         if (pts.size > 1) return
-        if (e.timeStamp - lastTap < 280) zoom(s > 1 ? 1 : 2.5, e, true)
-        lastTap = e.timeStamp
+        // Phones leave a hand about as much time between two taps. A third one begins anew.
+        const second = e.timeStamp - lastTap < 400
+        if (second) zoom(s > 1 ? 1 : 2.5, e, true)
+        lastTap = second ? 0 : e.timeStamp
       }
       stage.onpointermove = (e) => {
         if (!pts.has(e.pointerId)) return
