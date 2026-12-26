@@ -164,7 +164,7 @@ async function lookAt(req: Req, user: Account, held: Held, typed: string, pass?:
   const { [who]: before = { times: 0, until: 0 }, ...rest } = by
   if (before.until > Date.now()) {
     const until = `until ${momentInWords(new Date(before.until).toISOString())}, India time`
-    return device ? `Too many wrong codes were typed on this device. It has to wait ${until}. If your phone is lost or its codes are not taken, another owner can take the second step off your account.`
+    return device ? `Too many wrong codes were typed on this device. It has to wait ${until}. If your phone is lost or its codes are not taken, an owner can take the second step off your account.`
       : `Too many wrong codes were typed for this account on devices it does not know. Such a device has to wait ${until}. If that was not you, somebody knows your password: choose a new one with “Forgot password?” on the sign-in page.`
   }
   if (keptOut || (closed(user.lockUntil) && !letThrough)) return CLOSED

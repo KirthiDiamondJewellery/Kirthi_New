@@ -648,6 +648,7 @@ describe('a lost phone', () => {
     expect(type(OWNER)).toEqual({ ok: true, said: [KNOWN, LINK, `After it the site asks for the code from the phone. If the phone is lost: pnpm owner:link ${OWNER} lost-phone`] })
     expect([(await held(OWNER)).length, await lost.inside()]).toEqual([1, OWNER])
     expect(type(OWNER, 'lost-hope')).toEqual({ ok: false, said: ['“lost-hope” is not known. After the address can stand lost-phone or no-second-step.'] })
+    expect(type('slip@test.invalid', 'lost-phone')).toEqual({ ok: false, said: ['There is no account with this address. This site has an owner, who adds people in the admin under Settings, Users.'] })
     const { ok, said } = type(` ${OWNER.toUpperCase()} `, 'lost-phone')
     expect({ ok, said }).toEqual({ ok: true, said: ['The second step is off this account, and it is signed out everywhere. It is set up anew at the next sign-in.', KNOWN, LINK] })
     expect([await held(OWNER), await lost.inside()]).toEqual([[], null])
