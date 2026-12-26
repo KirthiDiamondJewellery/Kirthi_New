@@ -118,6 +118,8 @@ export const sayPlainly = (library: Library): CollectionAfterErrorHook => ({ err
   // A film or a paper is given its name before it travels, which can take minutes. The other of that name arrived first.
   if ((error as { data?: { errors?: { path?: string }[] } }).data?.errors?.some((e) => e.path === 'filename'))
     return { response: { errors: [{ message: 'Nothing was saved, because another file of this name was saved a moment ago. Please save again. This one then gets a name of its own.' }] }, status: 400 }
+  // It broke off on its way to whoever uploads it, or has more pixels than can be opened here. Payload only says that there was a problem.
+  if (error.name === 'FileUploadError') return { response: { errors: [{ message: 'This picture cannot be read, so nothing was saved. Open it in a photo programme, save it anew as a JPEG of at most 10,000 pixels a side, then upload that one.' }] }, status: 400 }
   if (!/client upload reference|response from the upload handler/i.test(error.message)) return
   const kinds = library === 'papers' ? 'Papers can be PDF, JPEG or PNG files.' : 'Photographs can be JPEG, PNG, WebP, AVIF or TIFF files, and film MP4, MOV or WebM.'
   const why = req.user ? `the file did not arrive. ${kinds} If yours is one of these, please try again in a few minutes.` : 'you are no longer signed in. Please sign in, then upload the file again.'

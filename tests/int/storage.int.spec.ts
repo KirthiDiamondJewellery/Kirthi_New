@@ -506,6 +506,15 @@ describe('a file that does not arrive', () => {
     // The site could be reached all the time, so nobody was told to wait.
     expect([await count(), said]).toEqual([before, []])
   })
+  it('to its end, or that has more pixels than can be opened, is refused as one that cannot be read, and leaves nothing behind', async () => {
+    const all = await count(), files = kept(), says = 'This picture cannot be read, so nothing was saved. Open it in a photo programme, save it anew as a JPEG of at most 10,000 pixels a side, then upload that one.'
+    // A camera's card, or a telephone that has not fetched the whole of it, gives out only the beginning. The other says of itself that it has 400 million pixels.
+    const cut = (await photograph()).subarray(0, 4000), wall = Buffer.from(await photograph()), size = wall.indexOf(Buffer.from([0xff, 0xc0])) + 5
+    wall.writeUInt32BE(20000 * 65536 + 20000, size)
+    for (const [collection, name, data] of [['media', 'broken off.jpg', cut], ['media', 'wall.jpg', wall], ['documents', 'scan.jpg', cut.subarray(0, 100)]] as const)
+      expect((await saveWith(collection, name, 'image/jpeg', data, collection === 'media' ? ready : { kind: 'Other' })).slice(0, 2), name).toEqual([400, says])
+    expect([await count(), kept()]).toEqual([all, files])
+  })
   it('because the line is down, is sent again when the site answers again, and until then the browser says that it waits', async () => {
     away = 2; said = []
     expect(await saveWith('media', 'on the way.jpg', 'image/jpeg', await photograph(), ready)).toEqual([201, undefined, [expect.any(Number)]])
@@ -518,6 +527,8 @@ describe('a file that does not arrive', () => {
     for (const host of [broken, gaveUp]) {
       const r = await answered(host)('/api/media?depth=0', form)
       expect([r.status, ((await r.json()) as { errors: { message: string }[] }).errors[0].message]).toEqual([503, 'No answer came back, so this may not be saved. Please look in the list first. If it is not saved, save it again.'])
+      // What is in the list already can be saved twice. The admin shows the words of an error, and the button can be pressed again.
+      for (const entry of ['/api/media/7?depth=0', '/api/documents/7']) await expect(answered(host)(entry, { ...form, method: 'PATCH' })).rejects.toThrow('No answer came back, so this may not be saved. Please save it again in a moment.')
     }
     // Whatever the site says itself is handed on as it is, and so is everything else the admin asks for.
     const own = Response.json({ doc: {} }, { status: 201 })
