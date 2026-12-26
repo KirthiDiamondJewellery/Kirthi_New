@@ -55,7 +55,9 @@ After the password the website can ask for a code from your phone. A password th
 3. Type the six figures the app shows for "Kirthi admin".
 4. Ten spare codes appear, this once. Print them or write them down, and keep them where you keep papers, not in the phone. Each of them lets you in once without it.
 
-From then on the website asks for a code at every sign-in. If the app shows "Kirthi admin" twice, because you began anew, the newer entry counts. Delete the other one.
+The page stays open for a quarter of an hour. When that is over, sign in again and let the app read the picture once more, because it is a new one each time. If the app then shows "Kirthi admin" twice, the newer entry counts. Delete the other one.
+
+From then on the website asks for a code at every sign-in.
 
 **If you cannot get in**, nothing is lost: not your work, not your password, and the website goes on as before.
 

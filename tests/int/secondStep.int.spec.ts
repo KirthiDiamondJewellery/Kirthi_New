@@ -250,7 +250,7 @@ describe('setting it up', () => {
     await next.signIn(OWNER)
     expect(await next.page()).toEqual({ is: 'code' })
   })
-  it('begun anew leaves two entries in the app, and who types the code of the older one is told to try the other', async () => {
+  it('begun anew shows a new picture, and who types the code of the older one is told so, there and at the next sign-in', async () => {
     await ask('owner')
     const b = browser(), letters = async () => { expect((await b.signIn(OWNER)).status).toBe(202); return keyOf(((await b.page()) as { letters: string }).letters) }
     const older = await letters()
@@ -258,8 +258,11 @@ describe('setting it up', () => {
     later(16 * 60)
     expect((await b.code(now(older), '/set-up')).status).toBe(403)
     const newer = await letters(), slip = await b.code(now(older), '/set-up')
-    expect([slip.status, await says(slip)]).toEqual([401, expect.stringContaining('if the app shows “Kirthi admin” twice, try the other entry')])
+    expect([slip.status, await says(slip)]).toEqual([401, expect.stringContaining('add the account to the app once more, as in step 2: the picture is a new one at every sign-in')])
     expect((await b.code(now(newer), '/set-up')).status).toBe(200)
+    await b.signIn(OWNER)
+    const again = await b.code(now(older))
+    expect([again.status, await says(again)]).toEqual([401, expect.stringContaining('if the app shows “Kirthi admin” twice, try the other entry')])
   })
   it('at the same moment in two browsers leaves one phone, and the code that proved it does not count again', async () => {
     await ask('owner')
