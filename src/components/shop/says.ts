@@ -78,7 +78,7 @@ export const holdGoesOn = (root: Order | null | undefined, now: Date) => (root &
 /** What has become of the piece after an unpaid order, and nothing where that means nothing or is not known. */
 function freeAgain({ o, offer, site }: C): string {
   if (o.madeToOrder || !offer) return ''
-  const until = holdGoesOn(offer.root, site.now)
+  const until = offer.root?.state === 'held' && holdGoesOn(offer.root, site.now)
   return until ? `. We still hold the piece for you until ${until}` : ['sold', 'held'].includes(offer.quote.why ?? '') ? '' : ', and the piece is free again'
 }
 const taken = ({ o, offer, site }: C) => (offer && !o.madeToOrder ? takenBy(offer.quote, offer.lock, site.now) : '')

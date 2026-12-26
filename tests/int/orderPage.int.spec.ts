@@ -262,6 +262,9 @@ describe('the order page after payment and other endings (13.7)', () => {
     // While he orders, the hold has passed the piece on. It gets it back when the order ends.
     const three = await hold({ state: 'released' }), waits = await page(await order({ state: 'awaiting', payBy: later(30), holdUntil: later(45), cameFrom: three.id }, [], three.piece))
     expect(waits.text).toContain('Nothing is charged, and we go on holding the piece for you until 12:00 on 28 December, India time.'); expect(waits.text).not.toContain('becomes free again')
+    // And while it is with his new order, the old one says of the piece what it says to everybody.
+    const first = await order({ state: 'cancelled', holdsPiece: null, cameFrom: three.id }, [['step', 'cancel', { byWhom: 'Buyer' }]], three.piece)
+    expect(await page(first)).toMatchObject({ says: `Nothing has been charged. Someone else is buying it at the moment. It may become free again at 12:45.${LINK}`, does: [] })
   })
   it('tells a client who has bought what we held for him that he has ordered it, and not that the hold has ended', async () => {
     const hold = await order({ state: 'released', closedAt: later(-5) }), his = await order({ ...paid, cameFrom: hold.id }, [], hold.piece), p = await page(hold)
