@@ -252,6 +252,16 @@ describe('the still picture of a film', () => {
     await payload.delete({ collection: 'media', id: m.id, ...as('owner') })
     await payload.delete({ collection: 'media', id: poster.id, ...as('owner') })
   })
+  it('is chosen among photographs, and the film among films, wherever a page asks for the two', async () => {
+    const still = (await picture()).id, film = (await picture({ poster: still }, movie())).id
+    const shown = (data: object) => said(payload.create({ collection: 'pages', data: { title: 'Two films', _status: 'published', ...data } as never }))
+    expect(await shown({ layout: [{ blockType: 'film', film: still }] })).toMatch(/Uploaded film/)
+    expect(await shown({ layout: [{ blockType: 'film', film, poster: film }] })).toMatch(/Poster frame/)
+    expect(await shown({ mainFilm: still })).toMatch(/Main film > Film/)
+    expect(await shown({ mainFilm: film, mainFilmPoster: film })).toMatch(/Poster frame/)
+    expect(await said(payload.create({ collection: 'pieces', data: { name: 'A ring in a film', film: still, _status: 'published' } as never }))).toMatch(/Film/)
+    expect(await shown({ mainFilm: film, mainFilmPoster: still, layout: [{ blockType: 'film', film, poster: still }] })).toBe('nothing was refused')
+  })
 })
 
 describe('the right to use a picture', () => {

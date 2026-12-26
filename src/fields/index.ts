@@ -3,8 +3,10 @@ import { APIError } from 'payload'
 import { editorField, staffField } from '@/access'
 import { codedSlug, LIST_RESERVED, madeFrom, reservedProblem, rootSlug, slugify, TYPED_MAX } from '@/lib/slug'
 
+/** What a box is called says what it takes: one for a film offers only films, and one for a poster frame only photographs. A player shows nothing else. */
+const kindIn = (name: string) => (/film$/i.test(name) ? 'video/' : /poster$/i.test(name) ? 'image/' : null)
 export const media = (name: string, label: string, description?: string, extra: Partial<Field> = {}): Field =>
-  ({ name, label, type: 'upload', relationTo: 'media', admin: { description }, ...extra }) as Field
+  ({ name, label, type: 'upload', relationTo: 'media', admin: { description }, ...(kindIn(name) && { filterOptions: { mimeType: { contains: kindIn(name) } } }), ...extra }) as Field
 
 export const gallery = (name: string, label: string, description?: string): Field => ({
   name, label, type: 'array', labels: { singular: 'Image or film', plural: 'Images and films' }, admin: { description, initCollapsed: true },
