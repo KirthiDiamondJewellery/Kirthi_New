@@ -8,7 +8,7 @@ import { DEFAULT_BANNED, findBanned } from '../../src/lib/bannedVocabulary'
 import { backCloses, menuByKeys, noJump, staysOpen } from './keys'
 import { provenanceProblems, type MediaLike } from '../../src/lib/mediaRules'
 import { check, closeWithCheck, key, openChromium, plan, sleep, until, withKey, type Say } from './lib'
-import { barriers, beneathHead, bigLetters, keptTogether, oneForm, oneWayHome, onPaper, sheetCloses, standsOut, stopsInSight } from './look'
+import { barriers, beneathHead, bigLetters, keptTogether, oneForm, oneWayHome, onPaper, sheetCloses, standsOut, staysPut, stopsInSight } from './look'
 import { reading, tooSmall } from './reading'
 
 export const WIDTHS = [360, 390, 414, 768, 1024, 1440]
@@ -580,7 +580,7 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       await noJump(base, fail)
       // How the pages look when nobody compares a picture: with the keyboard, with large letters, on paper. The rules are the same in both engines, so they are measured in one.
       if (name === 'Chromium') {
-        for (const [look, paths] of [[stopsInSight, ['/contact']], [bigLetters, ['/']], [onPaper, ['/']], [sheetCloses, ['/shop']], [oneForm, ['/contact']], [standsOut, ['/', '/contact', '/journal']], [beneathHead, ['/', '/shop', '/journal', '/contact']], [oneWayHome, ['/shop', '/no-such-page-here']], [keptTogether, ['/contact']]] as const)
+        for (const [look, paths] of [[stopsInSight, ['/contact']], [bigLetters, ['/']], [onPaper, ['/']], [sheetCloses, ['/shop']], [oneForm, ['/contact']], [standsOut, ['/', '/contact', '/journal']], [staysPut, ['/', '/shop', '/contact']], [beneathHead, ['/', '/shop', '/journal', '/contact']], [oneWayHome, ['/shop', '/no-such-page-here']], [keptTogether, ['/contact']]] as const)
           for (const path of paths) await look(page, base + path, (m) => fail(`${path}: ${m}`))
       }
       await ctx.close()
