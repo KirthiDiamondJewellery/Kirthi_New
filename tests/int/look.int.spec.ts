@@ -379,7 +379,9 @@ describe('what is found', () => {
     } finally { await sql(`DELETE FROM audit_log WHERE user_email = 'keerthana@test.invalid'`) }
   })
   it('an editor hears that there is more in what only the owner can open, and no word of it', async () => {
-    const colleague = await make('users', { name: 'Bhanu Colleague', email: 'bhanu@test.invalid', password: 'a long enough pass phrase', role: 'contributor' })
+    // Straight into the tables: what the record notes by itself about a colleague is not looked at here.
+    const colleague = await payload.db.create({ collection: 'users', data: { name: 'Bhanu Colleague', email: 'bhanu@test.invalid', role: 'contributor' } })
+    await payload.db.create({ collection: 'audit-log', data: { at: new Date().toISOString(), action: 'created', area: 'users', document: String(colleague.id), title: 'Bhanu Colleague', userEmail: 'owner@test.invalid' } })
     const mine = (await look('Bhanu Colleague', 'editor')).lists, owners = (await look('Bhanu Colleague', 'owner')).lists
     expect(mine.map((l) => [l.list, l.count, l.closed, l.entries.length])).toEqual([['users', 1, 1, 0], ['audit-log', 1, 1, 0]])
     expect(JSON.stringify(mine)).not.toMatch(/bhanu/i)
