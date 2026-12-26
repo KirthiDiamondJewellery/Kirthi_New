@@ -217,7 +217,7 @@ describe('the order page after payment and other endings (13.7)', () => {
   it('asks whoever no longer wants what is on its way to refuse the parcel, and nobody to sign for it', async () => {
     const o = await order({ ...sent, ...OTHER, ...was, ...unwanted, sentAt: days(-3) }, [['alarm', 'return']]), p = await page(o), { seller } = await import('@/lib/cms'), { text } = await import('@/lib/orders/texts')
     expect(p.h1).toBe('Your piece is on its way.'); expect(p.says).toBe(`${words(text('returning', await seller(), o))} Please tell Meera too.`)
-    expect(p.text).not.toMatch(/signs? for it|You can still return it|to pass on|have a photo identity card|If you no longer want it/)
+    expect(p.text).not.toMatch(/signs? for it|You can still return it|to pass on|have a photo identity card|If you no longer want it|You can wait for it/); expect(p.text).toContain('have not kept that date.')
     // It may be at his door all the same. Then he says so here, but that is not what we ask of him.
     expect(p.text).toContain('Has somebody taken it in all the same? It has arrived'); expect(p.html).not.toMatch(/btn primary[^>]*value="arrived"/); expect(p.does[0]).toBe('arrived: It has arrived')
     // What went out after he had told us is another parcel.
@@ -225,7 +225,7 @@ describe('the order page after payment and other endings (13.7)', () => {
   })
   it('announces no new parcel to whoever did not want the last one', async () => {
     const wants = async (done: string | null) => (await page(await order({ ...paid, ...taken(), ...was, promisedBy: days(5), ...unwanted }, [...BACK, ['alarm', 'return', { doneAt: done }]]))).text
-    expect(await wants(null)).not.toMatch(/What happens next|we pack it|pack it and hand it|Goes to|If you wait/); expect(await wants(null)).toContain('have not kept that date')
+    expect(await wants(null)).not.toMatch(/What happens next|we pack it|pack it and hand it|Goes to|If you wait|You can wait/); expect(await wants(null)).toContain('have not kept that date. Cancel and refund ₹2,46,100')
     expect(await wants(later(-5))).toMatch(/If you wait, you need do nothing\..*Goes to Anitha Test, Kochi, 682001\..*What happens next We check the piece, pack it and hand it to an insured courier\./)
   })
   it('says what a late order means, also for a piece that is made for him', async () => {
