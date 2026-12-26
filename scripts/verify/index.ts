@@ -22,6 +22,7 @@ import { outageCheck } from './outage'
 import { writeReport } from './report'
 import { silenceCheck } from './silence'
 import { siteChecks } from './site'
+import { STORE_MARK } from '../../src/lib/liveStore'
 import { storageStandIn } from '../../tests/storageStandIn'
 import { storyChecks, templateChecks } from './templates'
 
@@ -143,8 +144,9 @@ async function main() {
         if (!undone.ok || (await shape()) === before) fail('The newest migration cannot be undone: ' + tail(undone.out, 8))
         const redone = await deploy('production'); if (!redone.ok || (await shape()) !== before) fail('After the newest migration was undone, taking it again does not make the same tables: ' + tail(redone.out, 6))
         note('Rehearsed: missing settings, an empty database, a second deployment, a preview and a laptop with the live address, a copy for a preview before and after it was cleaned, a preview with the live storage, tables that cannot be made, and the newest migration undone and taken again. Each mistake stopped before it changed anything, and the next right one went through.')
-        // From here on it is the database of a site on a developer's machine: neither the server nor the command for a link says that it is the live one.
+        // From here on they are the database and the storage of a site on a developer's machine: neither the server nor the command for a link says that they are the live ones.
         await ask(dbUrl, 'COMMENT ON TABLE payload_migrations IS NULL')
+        store.files.delete(STORE_MARK)
         const b = run('pnpm', ['run', 'build'], { ...env, ...secrets }); if (!b.ok) return fail(tail(b.out, 40))
         note(tail(b.out, 22))
       })

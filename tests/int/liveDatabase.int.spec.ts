@@ -63,4 +63,12 @@ describe('the live database', () => {
     await on(copyUrl, (c) => c.query(`COMMENT ON TABLE payload_migrations IS 'live'`))
     expect(await on(copyUrl, whose)).toEqual({ empty: false, owner: 'live' })
   })
+  it('is told apart from a copy on a server with the same number: a host may make all its servers from one picture, and there the database has the same number too', async () => {
+    await on(copyUrl, markAsLive)
+    // What pg_restore does with a table: it makes a new one and writes the old remark on it.
+    await on(copyUrl, (c) => c.query(`DO $$ DECLARE mark text := obj_description('payload_migrations'::regclass); BEGIN
+      ALTER TABLE payload_migrations RENAME TO away; CREATE TABLE payload_migrations (LIKE away INCLUDING ALL); EXECUTE format('COMMENT ON TABLE payload_migrations IS %L', mark); END $$`))
+    expect(await on(copyUrl, whose)).toEqual({ empty: false, owner: 'copy' })
+    expect(await open(copyUrl)).toMatch(/still holds customers/)
+  })
 })

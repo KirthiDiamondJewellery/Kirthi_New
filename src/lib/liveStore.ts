@@ -1,8 +1,10 @@
 import { BlobError, BlobNotFoundError, BlobServiceNotAvailable, BlobServiceRateLimited, BlobUnknownError, head, put } from '@vercel/blob'
+import { isForTheLiveSite } from './liveDatabase'
 
 /** The live site leaves a mark in the store of its files too: this small file, beside the folders of the photographs. */
 export const STORE_MARK = 'this-is-the-store-of-the-live-site.txt'
 const WORDS = 'The photographs, films and papers of the live site lie here. A preview needs a store of its own.'
+const NOT_YOURS = 'This is the file store of the live site, and this is not the live site. A photograph that is deleted or exchanged here would be gone there too. In the host’s project, connect the store of the live site to Production alone, and make a second one for Preview. On your own machine, take BLOB_READ_WRITE_TOKEN out of the file .env: without it the files lie in a folder there.'
 /** The store has nothing against the question, it only does not answer at the moment. */
 const isAway = (e: unknown) => !(e instanceof BlobError) || e instanceof BlobServiceNotAvailable || e instanceof BlobServiceRateLimited || e instanceof BlobUnknownError
 
@@ -20,11 +22,19 @@ export async function lookAtStore(stage: string | undefined, token: string): Pro
       return {}
     }
     await head(STORE_MARK, { token })
-    return { refused: 'This is the file store of the live site, and this is not the live site. A photograph that is deleted or exchanged here would be gone there too. In the host’s project, connect the store of the live site to Production alone, and make a second one for Preview.' }
+    return { refused: NOT_YOURS }
   } catch (e) {
     if (e instanceof BlobNotFoundError) return {}
     const why = (e as Error).message
     if (stage !== 'production') return { refused: `The file store does not say whether it belongs to the live site: ${why} Give Preview a store of its own, or none, or try again in a few minutes.` }
     return isAway(e) ? { note: `The file store does not answer at the moment: ${why} Photographs cannot be shown or uploaded until it does.` } : { refused: `The file store does not take the files of the site: ${why} It has to be a public store, and BLOB_READ_WRITE_TOKEN its key.` }
   }
+}
+
+/** Asked whenever the site starts somewhere else than at the host: there a deployment has looked at the store before. */
+export async function onlyOurStore() {
+  const token = process.env.BLOB_READ_WRITE_TOKEN
+  if (!token || process.env.VERCEL_ENV === 'preview' || isForTheLiveSite()) return
+  const { refused } = await lookAtStore(undefined, token)
+  if (refused) throw new Error(refused)
 }

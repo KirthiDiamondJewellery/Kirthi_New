@@ -20,6 +20,7 @@ import { pathOf, PREFIX } from './lib/addresses'
 import { lookAfter, pool } from './lib/database'
 import { forTheLog, guarded, sayWhatFailed } from './lib/failed'
 import { isLocalDatabase } from './lib/liveDatabase'
+import { onlyOurStore } from './lib/liveStore'
 import { forgotten } from './lib/ownerLink'
 import { siteOrigin } from './lib/site'
 import { LIMITS, limitUploads, MB } from './lib/storage'
@@ -109,12 +110,13 @@ export default buildConfig({
   logger: { options: { serializers: { err: forTheLog } }, destination: defaultLoggerOptions },
   loggingLevels: { APIError: false },
   hooks: { afterError: [sayWhatFailed] },
-  onInit: (payload) => {
+  onInit: async (payload) => {
     lookAfter(payload.db.pool)
     // Database hosts close idle connections. Unless somebody listens, that ends the whole server.
     payload.db.pool.on('error', (e: Error & { code?: string }) => payload.logger.warn({ code: e.code }, 'The database closed a connection that was not in use.'))
     // One way to tell who is signed in is enough: src/lib/signIn.ts.
     payload.authStrategies = payload.authStrategies.filter((s) => s.authenticate !== JWTAuthentication)
+    await onlyOurStore()
   },
   // Mail goes out only when a mail server is configured. Without one nobody is told by mail, and the admin says so.
   // The site does not ask the mail server for its health when it starts, because every visitor would wait for the answer. A

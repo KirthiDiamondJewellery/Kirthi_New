@@ -80,9 +80,10 @@ export async function cleanCopy(db: Db, config: SanitizedConfig): Promise<{ refu
     await db.query(`UPDATE media SET title = NULL, location = NULL, people_shown = NULL, album = NULL, usage_rights = NULL, approved_by = CASE WHEN approved_by IS NOT NULL THEN 'The owner' END`)
     await take('media_texts')
     await db.query('UPDATE documents SET title = NULL')
-    // A request made in a preview must not reach a boutique by mail.
+    // Addresses that only the house knows. A preview has no mail server either, or it would write to the public ones.
     await db.query('UPDATE boutiques SET enquiry_email = NULL')
     await db.query('UPDATE _boutiques_v SET version_enquiry_email = NULL')
+    await db.query('UPDATE gold_rate SET warn_to = NULL')
     await db.query(`COMMENT ON TABLE payload_migrations IS NULL`)
     await db.query('COMMIT')
   } catch (e) {

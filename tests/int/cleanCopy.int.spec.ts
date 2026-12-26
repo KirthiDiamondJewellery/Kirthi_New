@@ -49,6 +49,7 @@ beforeAll(async () => {
   // The still of a film and the original of an extended picture are shown by nothing but these themselves.
   await payload.db.updateOne({ collection: 'media', id: ring, data: { poster: await picture('still'), sourceOriginal: await picture('original') } })
   const boutique = await make('boutiques', { name: 'Kochi', slug: 'kochi', phone: '+91 98470 86990', streetAddress: 'Test', locality: 'Kochi', enquiryEmail: 'colleague@test.invalid', hours: [{ days: ['Monday'], opens: '10:00', closes: '19:00' }], _status: 'published' })
+  await payload.updateGlobal({ slug: 'gold-rate', data: { warnTo: 'colleague@test.invalid' } })
   await make('pieces', { name: 'Solitaire', images: [{ image: ring }], certificateFile: await paper('solitaire', 'Certificate'), _status: 'published' })
   await make('policies', { title: 'How we work', body: text(said('A text.'), upload(inText)), _status: 'published' })
   // A page shows its pictures and papers in sections, which the database may keep in tables of their own or all in one column.
@@ -117,7 +118,7 @@ describe('pnpm clean:copy', () => {
     const changed = now.filter((r, i) => r.answer !== live[i].answer).map((r) => r.t)
     // Among the people of the house only somebody in the trash goes, where there is one.
     expect(changed.filter((t) => t !== 'people')).toEqual(['_boutiques_v', '_bridal_stories_v', '_bridal_stories_v_version_gallery', '_case_studies_v', '_case_studies_v_version_finished', 'audit_log', 'boutiques', 'bridal_stories', 'bridal_stories_gallery', 'case_studies', 'case_studies_finished',
-      'documents', 'enquiries', 'media', 'media_texts', 'payload_jobs', 'payload_kv', 'payload_preferences', 'payload_preferences_rels', 'problems', 'testimonials', 'users', 'users_sessions'])
+      'documents', 'enquiries', 'gold_rate', 'media', 'media_texts', 'payload_jobs', 'payload_kv', 'payload_preferences', 'payload_preferences_rels', 'problems', 'testimonials', 'users', 'users_sessions'])
     const left = await on(copyUrl, async (c) => ({
       pictures: (await c.query('SELECT filename FROM media ORDER BY filename')).rows.map((r) => r.filename),
       papers: (await c.query('SELECT filename FROM documents ORDER BY filename')).rows.map((r) => r.filename),

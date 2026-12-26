@@ -17,8 +17,8 @@ On 25 December 2026 nothing in this paper had been tried at either host. What ha
 
 Every setting is listed in `.env.example`. In the project at the host they are typed in under **Settings**, **Environment Variables**, once for **Production**, the live site, and once for **Preview**, the trial versions.
 
-- Secrets are typed in there and nowhere else: not into a file, a chat or an e-mail. The one exception is the short time described under [Commands against the live site](#commands-against-the-live-site).
-- Keep a copy of `DATABASE_URL` and `PAYLOAD_SECRET` in a password manager. The host never shows a setting of the kind "Secret" again.
+- Secrets are typed in there and nowhere else: not into a file, a chat or an e-mail. There are two exceptions, both short. [Commands against the live site](#commands-against-the-live-site) read three of them from a file that is deleted afterwards. The commands under [Backups](#backups) take theirs from one window, which is closed afterwards.
+- Keep a copy of `DATABASE_URL`, `PAYLOAD_SECRET` and `BLOB_READ_WRITE_TOKEN` in a password manager. The commands below need them, and the host never shows a setting of the kind "Secret" again.
 - **A changed setting counts only from the next deployment.** Open **Deployments**, press the three dots beside the newest one and choose **Redeploy**.
 
 | Setting | What it is, and what happens without it |
@@ -149,7 +149,7 @@ It never changes what that person may do.
 `pnpm build:deploy` first looks at the settings, the database and the store, then brings the tables up to date, then builds.
 
 - The live site leaves a mark in its database. A trial version or a laptop that was given the live address finds the mark and stops. Nothing is changed.
-- It leaves one in its store too, a small file called `this-is-the-store-of-the-live-site.txt`. A trial version that was given the key of that store is not deployed: a photograph deleted there would be gone from the live site. Leave the file where it is.
+- It leaves one in its store too, a small file called `this-is-the-store-of-the-live-site.txt`. A trial version that was given the key of that store is not deployed, and on a laptop the site does not start with it: a photograph deleted there would be gone from the live site. Leave the file where it is.
 - When the tables cannot be brought up to date, the deployment stops and the site that is running stays as it is. Each change of the tables is a step of its own: when a later one fails, the earlier ones stay.
 - Before a deployment that changes tables, make a backup with `pg_dump` (see [Backups](#backups)). At Supabase the daily ones come by themselves, and there is no button for one by hand.
 - To go back, bring that backup into a new database and give its address to the live site. `pnpm payload migrate:down` is refused at the live database like every other command.
@@ -205,13 +205,19 @@ pg_dump --format=custom --schema=public --no-owner --no-privileges "$BACKUP_ADDR
 
 `--schema=public` takes the tables of the site alone. The database host keeps parts of its own beside them, and every new database there has those already.
 
-**The files.** With the line `BLOB_READ_WRITE_TOKEN` in the file `.env`:
+**The files.** This line takes the key of the store in the same way, the value of `BLOB_READ_WRITE_TOKEN`:
+
+```bash
+read -rs BLOB_READ_WRITE_TOKEN && export BLOB_READ_WRITE_TOKEN
+```
+
+Then, in the same window:
 
 ```bash
 pnpm keep:files ../kirthi-files
 ```
 
-This fetches every photograph, film and paper from the store into that folder, and the next time only what is new. It names what the store no longer has.
+This fetches every photograph, film and paper from the store into that folder, and the next time only what is new. It names what the store no longer has. Close the window when you are done, and the key is gone from the machine.
 
 Both hold names and telephone numbers of customers, and their papers. Keep them where the house keeps such things, never in this repository, and delete them when they are no longer needed. What somebody has asked the house to delete has to go there too. The files are those of the site, not of the camera: the site makes a version of its own from every photograph, and one that was exchanged is gone. The house has to keep its originals itself.
 
@@ -223,7 +229,11 @@ pg_restore --schema=public --no-owner --no-privileges --exit-on-error --dbname "
 
 Give the pooled address of the new database to the live site as `DATABASE_URL`, and deploy. The old database stays untouched until everybody is content. What came in after the backup stands only there.
 
-When files are missing in the store, `pnpm bring:files ../kirthi-files` puts back those that the database names. It needs `BLOB_READ_WRITE_TOKEN` and `DATABASE_URL` in the file `.env`, and overwrites nothing.
+When files are missing in the store, `pnpm bring:files ../kirthi-files` puts back those that the database names, and overwrites nothing. It needs the key of the store as above, and in the same window the address of the database that the live site uses:
+
+```bash
+read -rs DATABASE_URL && export DATABASE_URL
+```
 
 **A database for trial versions.** A new, empty one is enough: the first trial version makes its tables. To see the pieces and pages of the live site there, bring a backup into it as above, and then take every person out of it. The site's own commands need the longer ending:
 

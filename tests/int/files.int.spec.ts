@@ -48,6 +48,17 @@ describe('the store of the live site', () => {
       expect([...own.files.keys()]).toEqual([])
     } finally { Object.assign(process.env, live.env); await own.close() }
   })
+  it('is refused to a program on somebody’s own machine, where no deployment has looked first, and stays open to the commands for the live site', async () => {
+    const { thisIsForTheLiveSite } = await import('@/lib/liveDatabase'), start = async (key: string) => { const p = await getPayload({ config: await config, key }); await p.db.destroy?.(); return 'starts' }
+    vi.spyOn(payload.logger, 'error').mockImplementation(() => undefined as never)
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    live.files.delete(STORE_MARK)
+    expect(await start('a store of its own')).toBe('starts')
+    await lookAtStore('production', KEY)
+    await expect(start('pnpm dev')).rejects.toThrow(/^This is the file store of the live site.* take BLOB_READ_WRITE_TOKEN out of the file \.env/)
+    thisIsForTheLiveSite()
+    expect(await start('pnpm owner:link')).toBe('starts')
+  }, 120_000)
   it('stops the deployment of the live site when it cannot take its files, and not when it only does not answer', async () => {
     let answer: [number, object] = [400, { code: 'bad_request', message: 'Cannot use public access on a private store.' }]
     const server = createServer((_, res) => { res.writeHead(answer[0], { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: answer[1] })) })
