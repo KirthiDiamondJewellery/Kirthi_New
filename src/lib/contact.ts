@@ -37,8 +37,9 @@ export function fullNumber(typed?: string | null): string | null {
 /** Whether that is why a number was not taken: two of them, or one with an extension. */
 export const moreThanOne = (typed: string) => figures(typed).length > 15 || Boolean(fullNumber(first(alone(typed))))
 
+export const ONE_NUMBER = 'Write one number with its country code, for example +91 98765 43210.'
 /** For a field that holds a WhatsApp number: true, or what to write instead. */
-export const numberProblem = (v: unknown): true | string => (!v || fullNumber(String(v)) ? true : 'Write one number with its country code, for example +91 98765 43210.')
+export const numberProblem = (v: unknown): true | string => (!v || fullNumber(String(v)) ? true : ONE_NUMBER)
 /** The telephone of a boutique may also be a free Indian number, which is dialled as it is written. */
 export const phoneProblem = (v: unknown): true | string => (/^(91)?18[06]0\d{6,7}$/.test(figures(v)) ? true : numberProblem(v))
 

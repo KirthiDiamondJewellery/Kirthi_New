@@ -84,6 +84,8 @@ describe('the menu, the foot of the page and the necklace', () => {
     expect(await note('/bespoke')).toEqual([false, '“Bespoke, half written” is not published yet. Until it is, this link is left out.'])
     expect(await note('/nowhere')).toEqual([false, 'There is no page at /nowhere. As long as there is none, this link is left out.'])
     expect(await note('instagram.com/visitor')).toEqual([true, 'Leads to another website, instagram.com.'])
+    expect(await note('098470 86990')).toEqual([true, 'Starts a call to +91 98470 86990.'])
+    expect(await note('98470 86990 98470 86002')).toEqual([false, 'Write one number with its country code, for example +91 98765 43210.'])
     expect(await note('/shop')).toEqual([true, 'Leads to /shop.'])
     expect((await note('javascript:x'))[0]).toBe(false)
     expect((await ask('GET', '/leads-to?link=/bespoke', null)).status).toBe(403)

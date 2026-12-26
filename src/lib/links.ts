@@ -1,3 +1,4 @@
+import { ONE_NUMBER, phoneProblem, readable, tel } from './contact'
 import { isFile, normalisePath, type RedirectRule, resolveRedirect } from './redirects'
 import { ownPath, siteOrigin } from './site'
 
@@ -7,6 +8,9 @@ export const pathOnly = (to: string) => halves(to).path
 /** A path of this site as every link writes it. What follows it is kept, and only a file has capital letters in its name. */
 const ours = (to: string) => { const { path, rest } = halves(to); return (isFile(path) ? path.replace(/^\/?/, '/') : normalisePath(path)) + rest }
 
+/** The number in what was typed as a telephone number, or null. A helpline's three to six figures are one only behind “tel:”. */
+const dialled = (raw: string) => (/^tel:/i.test(raw) ? raw.slice(4).trim() : /^\+?[\d\s().[\]\p{Pd}\u2212]+$/u.test(raw) && raw.replace(/\D/g, '').length > 6 ? raw : null)
+
 /**
  * A link as the house keeps it, however it was typed: “/Faq ”, “faq”, “www.instagram.com/kirthi”, the full address of a page
  * of this site, a mail address, a telephone number. What can be no link at all comes back as it was, so that it can be refused.
@@ -14,7 +18,8 @@ const ours = (to: string) => { const { path, rest } = halves(to); return (isFile
 export function tidyLink(typed: string | null | undefined, site = siteOrigin()): string {
   const raw = (typed ?? '').trim()
   if (!raw || /^(#|\/\/)/.test(raw)) return raw
-  if (/^tel:/i.test(raw) || (/^\+?[\d\s().-]+$/.test(raw) && raw.replace(/\D/g, '').length > 6)) return 'tel:' + raw.replace(/^tel:/i, '').replace(/[^\d+]/g, '')
+  const number = dialled(raw)
+  if (number !== null) return number && (/^\d{3,6}$/.test(number) || phoneProblem(number) === true) ? tel(number) : raw
   if (/^(mailto:)?[^\s@/:]+@[^\s@/:]+\.[^\s@/:]+$/i.test(raw)) return 'mailto:' + raw.replace(/^mailto:/i, '')
   const own = ownPath(raw, site)
   if (own !== null) return ours(own)
@@ -30,6 +35,10 @@ const isOurs = (to: string) => /^\/(?!\/)\S*$/.test(to)
 /** Whether something can be a link at all. */
 export const isAddress = (to: string) => isOurs(to) || isWeb(to) || /^(mailto:\S+@\S+|tel:\+?\d+|#\S+)$/i.test(to)
 export const NO_ADDRESS = 'This is no address. Write /bespoke for a page of this site, or the full address of another website, starting with https://.'
+/** True for a link, or what to write instead. */
+export const linkProblem = (to: string): true | string => isAddress(to) || (dialled(to) === null ? NO_ADDRESS : ONE_NUMBER)
+/** The number behind a link that starts a call, the way it is read out. */
+export const numberIn = (to: string) => readable(to.slice(4))
 
 /** What a visitor can be led to just now: the pages that are there, and the redirects of the house. Whoever asks for a person also says which files are there. */
 export type Ways = { live: ReadonlySet<string>; rules: RedirectRule[]; files?: ReadonlySet<string> }

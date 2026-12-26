@@ -1,6 +1,6 @@
 import type { Field, TextField, TextFieldSingleValidation } from 'payload'
 import { text } from 'payload/shared'
-import { isAddress, isWeb, NO_ADDRESS, tidyLink } from '@/lib/links'
+import { isWeb, linkProblem, tidyLink } from '@/lib/links'
 
 type Options = { label?: string; required?: boolean; description?: string; condition?: (data: unknown, siblings: Record<string, unknown>) => boolean }
 
@@ -9,7 +9,7 @@ const judge = (outside = false): TextFieldSingleValidation => (value, options) =
   const to = tidyLink(value)
   if (!to) return text(value, options as never)
   if (outside) return isWeb(to) || 'This leads to another website. Write its full address, starting with https://.'
-  return isAddress(to) || NO_ADDRESS
+  return linkProblem(to)
 }
 const NOTE = { Description: '@/components/admin/LeadsTo#LeadsTo' }
 
