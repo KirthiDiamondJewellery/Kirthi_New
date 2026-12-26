@@ -1,12 +1,13 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+import { AskUs } from '@/components/shop/AskUs'
 import { cms } from '@/lib/cms'
 import type { Complaint } from '@/lib/orders/contract'
 import { day } from '@/lib/orders/words'
 import { tie } from '@/lib/text'
 
 export const dynamic = 'force-dynamic'
-export const metadata: Metadata = { title: 'Complaint', robots: { index: false, follow: false } }
+export const metadata: Metadata = { title: 'Complaint', robots: { index: false, follow: false }, formatDetection: { telephone: false } }
 
 /** How far a complaint has come (13.8). Whoever has the number may have it from somebody else, so nothing here says who complained, or of what. */
 export default async function OneComplaint({ params }: { params: Promise<{ number: string }> }) {
@@ -29,6 +30,7 @@ export default async function OneComplaint({ params }: { params: Promise<{ numbe
         </dl>
         <p>You can also call the National Consumer Helpline, <a href="tel:1915">1915</a>.</p>
       </section>
+      <AskUs />
     </article>
   )
 }

@@ -3,7 +3,7 @@ import { headers } from 'next/headers'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { cache, type ReactNode } from 'react'
-import { AskUs } from '@/components/shop/AskUs'
+import { AskUs, Callable } from '@/components/shop/AskUs'
 import { Closed, moneyLines, OrderCard, Seller, Step, Terms, ThePrice } from '@/components/shop/OrderCard'
 import { OrderWatch } from '@/components/shop/OrderWatch'
 import { answer, type Case, caseOf, isOver, markOf, says } from '@/components/shop/says'
@@ -23,10 +23,13 @@ export const dynamic = 'force-dynamic'
 type Props = { params: Promise<{ token: string }>; searchParams: Promise<{ said?: string | string[] }> }
 
 const read = cache(async (token: string) => orderNow(await cms(), { token }))
-/** The title stands in the history of the browser, so it says how far the order is, and neither a name nor a piece. */
+/**
+ * The title stands in the history of the browser, so it says how far the order is, and neither a name nor a piece. An iPhone
+ * turns whatever looks like a telephone number into one, also that of a bank account: here only our own links are any.
+ */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const [{ token }, site] = await Promise.all([params, seller()]), x = await read(token)
-  return { title: { absolute: x ? `${says(x, site, null).head.replace(/\.$/, '')}. Your order, ${site.house.name}` : `We cannot find this order, ${site.house.name}` }, robots: { index: false, follow: false } }
+  return { title: { absolute: x ? `${says(x, site, null).head.replace(/\.$/, '')}. Your order, ${site.house.name}` : `We cannot find this order, ${site.house.name}` }, robots: { index: false, follow: false }, formatDetection: { telephone: false } }
 }
 
 const idOf = (x: number | { id: number } | null | undefined) => (x && typeof x === 'object' ? x.id : x)
@@ -153,7 +156,7 @@ export default async function TheOrder({ params, searchParams }: Props) {
           {waits ? <p className="sub">Step 2 of 3.</p> : null}
           <div id="now" role="status" aria-atomic="true" tabIndex={-1}>
             {told ? <p className="says">{timed(told, o.payBy, now)}</p> : null}
-            {over ? null : lines.map((line) => <p key={line}>{waits ? timed(line, kind === 'no-link' || kind === 'over' ? o.holdUntil : o.payBy, now) : tie(line)}</p>)}
+            {over ? null : lines.map((line) => <p key={line}>{waits ? timed(line, kind === 'no-link' || kind === 'over' ? o.holdUntil : o.payBy, now) : <Callable line={line} site={site} />}</p>)}
             {over ? null : moneyLines(x).map((line) => <p key={line} className="says">{tie(line)}</p>)}
           </div>
         </div>

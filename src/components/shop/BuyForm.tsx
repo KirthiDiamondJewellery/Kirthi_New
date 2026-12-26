@@ -10,7 +10,7 @@ import { type Action, ForMachines, SendIt, useSending } from './sending'
 
 /** What the page has to say beside the fields. It is made on the server, together with the price, and comes anew with every answer. */
 type Said = {
-  pan: string; terms: string; press: string | null
+  pan: ReactNode; terms: string; press: string | null
   notice: { seller: string; panDays: number; officer: string | null; privacy: string | null }
   /** The end of the PAN that an order already has. */
   stored: string | null
@@ -24,7 +24,7 @@ type Props = { action: Action<FormState>; first: FormState; made: boolean; asksP
  * types and words.ts.
  */
 export function BuyForm({ action, first, made, asksPan, boutiques, said, head, piece, applies, refusal }: Props) {
-  const { state, send, busy, wrong, now } = useSending(action, first)
+  const { state, send, submit, busy, wrong, now } = useSending(action, first)
   const { values, n } = state, seal = state.seal ?? first.seal ?? '', price = (state.quote ?? first.quote)?.price, ways = (state.quote ?? first.quote)?.ways ?? []
   // Whoever comes back to this page after sending it finds the order he has made, and changes it (12.2). Next would show him the page as it was before.
   const mark = (sent?: true, address?: string) => history.replaceState({ ...history.state, sent }, '', address)
@@ -53,9 +53,9 @@ export function BuyForm({ action, first, made, asksPan, boutiques, said, head, p
         <h2 className="sec">Your details</h2>
         <p>Every field is needed, unless it says optional.</p>
         <form className="order-form" action={send} noValidate onSubmit={(e) => {
-          if (busy) return e.preventDefault()
           const token = seal.split('.')[1]
-          mark(true, token && `?from=${token}`)
+          if (!busy) mark(true, token && `?from=${token}`)
+          submit(e)
         }}>
           <input type="hidden" name="seal" value={seal} /><input type="hidden" name="sure" value={values.sure ?? ''} />
           <ForMachines />
@@ -103,7 +103,7 @@ export function BuyForm({ action, first, made, asksPan, boutiques, said, head, p
             <div className="field">
               <label htmlFor="f-state">State or union territory</label>
               {aid('state', 'The State where you live. It decides how the GST is split. If you live abroad and want to collect the piece yourself, please call us before you order.', collected.className)}
-              <select key={n} id="f-state" name="state" defaultValue={values.state ?? ''} autoComplete={`${both ? 'section-to shipping ' : ''}address-level1`} aria-describedby={about('state', true)} aria-invalid={bad('state')}>
+              <select id="f-state" name="state" defaultValue={values.state ?? ''} autoComplete={`${both ? 'section-to shipping ' : ''}address-level1`} aria-describedby={about('state', true)} aria-invalid={bad('state')}>
                 <option value="">Please choose</option>
                 {STATES.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}
               </select>
@@ -116,7 +116,7 @@ export function BuyForm({ action, first, made, asksPan, boutiques, said, head, p
           {asksPan ? (
             <fieldset>
               <legend>PAN</legend>
-              <p>{tie(said.pan)}</p>
+              <p>{said.pan}</p>
               {said.stored ? <p>PAN ending {said.stored} is stored. Leave these fields empty to keep it.</p> : null}
               {pan()}
             </fieldset>

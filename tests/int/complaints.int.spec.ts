@@ -47,7 +47,7 @@ describe('the form for complaints', () => {
     const html = await page(), text = words(html)
     expect([each(html, 'h1'), each(html, 'label').filter((l) => l !== 'Website'), each(html, 'button'), loose(html)]).toEqual([['Complaints'], ['Your name', 'Phone', 'E-mail', 'Order number (optional)', 'What happened?'], ['Send the complaint'], []])
     for (const said of ['Tell us what went wrong. Test Officer, Officer for complaints, confirms every complaint within 48 hours and settles it within one month.', 'One of the two is enough. With an e-mail address you get a copy at once. With a telephone number only, we send it by WhatsApp or post.',
-      'You can also tell us here if something on this site is misleading.', 'We use your name and number only to deal with your complaint. Test House LLP, A street, Kochi 682001, keeps it for 3 years.']) expect(text).toContain(said)
+      'You can also tell us here if something on this site is misleading.', 'We use your name and number only to deal with your complaint. Test House LLP, A street, Kochi 682001, keeps it for 3 years.', 'Would you rather talk to us?']) expect(text).toContain(said)
     // Before the legal name is entered the house stands there under its own name.
     await selling({ legalName: null, headOffice: null })
     expect(words(await page())).toMatch(/only to deal with your complaint\. [^.(]+ keeps it for 3 years\./)
@@ -127,7 +127,7 @@ describe('how far a complaint has come', () => {
   it('a number that nobody has is a page that does not exist', async () => {
     for (const number of ['AAAAAAAAAA', 'x', '../order', '']) expect(await follow(number), number).toContain('404')
     const { metadata } = await import('@/app/(frontend)/complaints/[number]/page')
-    expect(metadata).toMatchObject({ robots: { index: false, follow: false } })
+    expect(metadata).toMatchObject({ robots: { index: false, follow: false }, formatDetection: { telephone: false } })
   })
 })
 

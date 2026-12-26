@@ -25,6 +25,14 @@ export async function Reach({ all }: { all?: boolean }) {
   )
 }
 
+/** A sentence of the house. Whom it names can be called or written to from there, on every telephone and not only where the browser guesses a number. */
+export function Callable({ line, site: { boutiques, house: { complaints } } }: { line: string; site: Site }) {
+  const ways = [...boutiques.map((b) => b.phone), complaints?.phone, complaints?.email].filter((x): x is string => Boolean(x)).sort((a, b) => b.length - a.length)
+  // Split at a group, every second part is one of them.
+  const parts = ways.length ? line.split(new RegExp(`(${ways.map((w) => w.replace(/[^\w ]/g, '\\$&')).join('|')})`)) : [line]
+  return parts.map((part, i) => (i % 2 ? <a key={i} href={part.includes('@') ? `mailto:${part}` : tel(part)}>{tie(part)}</a> : tie(part)))
+}
+
 /** “Would you rather talk to us?”, the last block of every page of buying (13.1). `hold` stands where a piece can still be held for somebody. These pages are made anew for every visitor, so they can say when somebody answers. */
 export async function AskUs({ hold }: { hold?: boolean }) {
   const site = await seller(), closed = again(site)

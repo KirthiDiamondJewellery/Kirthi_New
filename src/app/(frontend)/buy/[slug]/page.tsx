@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
-import { AskUs } from '@/components/shop/AskUs'
+import { AskUs, Callable } from '@/components/shop/AskUs'
 import { BuyForm } from '@/components/shop/BuyForm'
 import { long, ThePiece, Trial } from '@/components/shop/ThePiece'
 import { bySlug, cms, seller, settings, shop, shopTitle } from '@/lib/cms'
@@ -28,7 +28,7 @@ const row = async (from?: string | string[]) => (typeof from === 'string' ? orde
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const [{ slug }, { from }, s] = await Promise.all([params, searchParams, settings()])
   const name = (await bySlug('pieces', slug))?.name ?? (await row(from))?.order.pieceCopy?.name
-  return { title: { absolute: name ? `Order ${name}, ${s.name}` : s.name }, robots: { index: false, follow: false } }
+  return { title: { absolute: name ? `Order ${name}, ${s.name}` : s.name }, robots: { index: false, follow: false }, formatDetection: { telephone: false } }
 }
 
 /** Why a piece cannot be bought just now, in one sentence (13.3). */
@@ -109,7 +109,7 @@ export default async function Buy({ params, searchParams }: Props) {
       <BuyForm action={sendOrder.bind(null, slug)} first={{ values, errors: {}, form: null, quote, seal: sealed, n: 0 }} made={made} asksPan={asksPan}
         boutiques={site.boutiques.map((b) => ({ id: b.id, name: `${b.locality}, ${addressLine(b)}` }))}
         said={{
-          pan: `${text('pan', site, null)} We check it on the tax department’s page and print it on your bill. We never write it in an e-mail. If you would rather not type it here, call us: ${numbers}. If you live abroad and have a PAN, please give it. If you have none, call us before you order.`,
+          pan: <Callable site={site} line={`${text('pan', site, null)} We check it on the tax department’s page and print it on your bill. We never write it in an e-mail. If you would rather not type it here, call us: ${numbers}. If you live abroad and have a PAN, please give it. If you have none, call us before you order.`} />,
           terms: termsFor({ availability: made ? 'made-to-order' : 'ready' as never }, ways, facts), stored: waits ? (order.panTail ?? null) : null, tooDear: !sends && waysOf(0, s).includes('courier'),
           press: waits ? null : `When you press Continue, ${quote.byTransfer ? `we hold the piece for you until the end of ${weekday(endOfNextWorkingDay(now, site.boutiques))}, for your bank transfer.` : `${made ? 'the price stands' : 'we hold the piece for you'} for ${s.payMinutes} minutes while you pay. You can ask for more time.`}`,
           notice: { seller: tie([legalName(s), s.headOffice?.trim() && street(s.headOffice)].filter(Boolean).join(', ')), panDays: s.keepPanDays, officer: officer ? `${officer.name}, ${officer.email}` : null, privacy },

@@ -689,7 +689,7 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       const piece = await get(base, '/shop/verification-piece')
       if (piece.status !== 200) fail(`The piece page returned ${piece.status}`)
       const prod = piece.jsonld.find((j) => (j as { '@type'?: string })['@type'] === 'Product') as Record<string, unknown> | undefined
-      if (!prod) fail('The piece page has no Product data'); else if (prod.offers) fail('Product data carries an offer though the piece has no price')
+      if (prod) fail('The piece page has Product data though the piece has no price: a product without an offer is refused')
       const browser = await openChromium(); const pg = await (await browser.newContext({ viewport: { width: 360, height: 800 } })).newPage()
       for (const path of ['/shop', '/shop/verification-piece']) { await pg.goto(base + path); const { cut } = await reading(pg); if (cut.length) fail(`${path} cuts off words at 360px with a very long name: ${cut[0]}`) }
       await browser.close()
