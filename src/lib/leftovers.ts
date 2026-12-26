@@ -72,6 +72,8 @@ export const keepTrack = (config: Config): Config => ({
       const { doc, previousDoc, req } = args
       if (!(req.file ?? (req.context._payloadCloudStorage as { file?: unknown } | undefined)?.file) || req.context.skipCloudStorage) return doc
       req.context[SENT] = placesOf(doc)
+      // Whoever can be ended at any moment notes down first what is about to be sent (see loadPieces.ts).
+      await (req.context.beforeSending as ((files: string[]) => Promise<unknown>) | undefined)?.(placesOf(doc))
       // The plugin deletes the files of the entry as it was before. It is not told of any.
       const now = await Promise.resolve(send({ ...args, previousDoc: undefined })).catch((e) => {
         if (e instanceof BlobError || e instanceof TypeError) throw new APIError('Nothing was saved, because the file store did not take the file. Please try again in a few minutes.', 503, undefined, true)

@@ -18,6 +18,8 @@ next-env.d.ts
 /.house-numbers.json
 # A backup of the database holds customers.
 *.dump
+# What the house has written down of its pieces, with the photographs. docs/runbook.md, "Loading the first pieces".
+/first-pieces/
 
 # Working copies used by reviewing agents. Never part of the site.
 .claude/worktrees/

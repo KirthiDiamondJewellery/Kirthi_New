@@ -6,6 +6,7 @@ import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { pool } from '@/lib/database'
 import { markAsLive, whose } from '@/lib/liveDatabase'
+import { filled } from '../workbook'
 
 /** The live site marks its database. Whoever comes to it from elsewhere is stopped, however they open it. */
 const url = process.env.DATABASE_URL!, copyUrl = url.replace(/[^/]+$/, (name) => `${name}_copy`)
@@ -51,7 +52,7 @@ describe('the live database', () => {
     expect(tables.ok).toBe(false)
     expect(tables.said).toContain('This is the live database, and this is not the live site.')
   })
-  it('is open to the live site, and to the three commands that are made for it', async () => {
+  it('is open to the live site, and to the four commands that are made for it', async () => {
     vi.stubEnv('VERCEL_ENV', 'production')
     expect(await open()).toBe('open')
     vi.unstubAllEnvs()
@@ -62,7 +63,10 @@ describe('the live database', () => {
     fs.mkdirSync(path.join(texts, 'policies'))
     fs.writeFileSync(path.join(texts, 'policies', 'privacy.json'), JSON.stringify({ slug: 'privacy', title: 'Privacy', summary: 'What the house keeps.', body: 'The house keeps your name.' }))
     expect(run('load:texts', texts).said).toMatch(/1 to make, .*Nothing was written/s)
-  })
+    const pieces = fs.mkdtempSync(path.join(os.tmpdir(), 'pieces-'))
+    fs.writeFileSync(path.join(pieces, 'pieces.xlsx'), filled({ Pieces: [{ 'Reference number': 'KD-1', Name: 'Invented ring' }] }))
+    expect(run('load:pieces', pieces).said).toMatch(/1 piece to make, .*Nothing was written/s)
+  }, 120_000)
   it('is told apart from a copy, which is opened by nobody while customers are in it', async () => {
     expect(await on(url, whose)).toEqual({ empty: false, owner: 'live' })
     expect(await on(copyUrl, whose)).toEqual({ empty: false, owner: 'copy' })
