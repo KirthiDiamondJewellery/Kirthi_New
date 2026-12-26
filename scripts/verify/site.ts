@@ -10,6 +10,7 @@ import { provenanceProblems, type MediaLike } from '../../src/lib/mediaRules'
 import { check, closeWithCheck, isFault, key, openChromium, plan, sleep, until, withKey, type Say } from './lib'
 import { barriers, beneathHead, bigLetters, keptTogether, lowWindow, oneForm, oneWayHome, onPaper, sheetCloses, standsOut, staysPut, stopsInSight, wholeWords } from './look'
 import { reading, runTogether, tooSmall } from './reading'
+import { judge, sameEverywhere } from './vocabulary'
 
 export const WIDTHS = [360, 390, 414, 768, 1024, 1440]
 const JS_BUDGET = 170 * 1024
@@ -334,26 +335,35 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
   })
 
   await check('structured-data', 'Structured data: valid, and the same facts on every page', async ({ fail, note }) => {
-    const need: Record<string, string[]> = { Organization: ['name', 'url'], WebSite: ['name', 'url'], BreadcrumbList: ['itemListElement'], Product: ['name', 'url'], BlogPosting: ['headline', 'datePublished', 'author'], JewelryStore: ['name', 'address', 'telephone'], FAQPage: ['mainEntity'],
-      CollectionPage: ['name', 'mainEntity'], Article: ['headline', 'publisher'], VideoObject: ['name', 'thumbnailUrl', 'uploadDate'], Person: ['name'] }
-    const orgs = new Set<string>(); let n = 0
+    // What the house speaks of by itself. Other things stand inside these.
+    const ours = ['Organization', 'WebSite', 'BreadcrumbList', 'Product', 'BlogPosting', 'JewelryStore', 'FAQPage', 'CollectionPage', 'Article', 'VideoObject', 'Person'], ownPage = ['Product', 'BlogPosting', 'Article', 'CollectionPage', 'JewelryStore']
+    const orgs = new Set<string>(), named = new Set<string>(), meant = new Map<string, string>(), addresses = new Map<string, string>(), better = new Set<string>(); let n = 0
     for (const p of pages.values()) for (const raw of p.jsonld) {
       const j = raw as Record<string, unknown>; n++
       if (j['@invalid']) { fail(`${p.path}: a JSON-LD block is not valid JSON`); continue }
-      if (j['@context'] !== 'https://schema.org') fail(`${p.path}: JSON-LD without the schema.org context`)
       const type = String(j['@type'])
-      if (!need[type]) { fail(`${p.path}: unexpected type ${type}`); continue }
-      for (const k of need[type]) if (j[k] === undefined) fail(`${p.path}: ${type} is missing ${k}`)
+      if (!ours.includes(type)) { fail(`${p.path}: unexpected type ${type}`); continue }
+      const v = judge(j)
+      for (const w of v.wrong) fail(`${p.path}: ${w}`)
+      v.better.forEach((b) => better.add(b)); v.named.forEach((id) => named.add(id)); v.meant.forEach((id) => meant.set(id, p.path)); v.addresses.forEach((a) => addresses.set(a, p.path))
       if (type === 'Organization') orgs.add(JSON.stringify(j))
-      if (type === 'Product') {
-        const o = j.offers as { price?: number } | undefined
-        if (o && !(Number(o.price) > 0)) fail(`${p.path}: Product has an offer without a real price`)
-        if (j.aggregateRating || j.review) fail(`${p.path}: Product carries a rating or review`)
-      }
-      if (type === 'BreadcrumbList') for (const i of j.itemListElement as { item: string }[]) if (!i.item.startsWith(site)) fail(`${p.path}: breadcrumb ${i.item} is not an absolute address on this site`)
+      if (j.aggregateRating || j.review) fail(`${p.path}: ${type} carries a rating or review`)
+      if (type === 'BreadcrumbList') for (const i of j.itemListElement as { item: string }[]) if (!String(i.item).startsWith(site)) fail(`${p.path}: breadcrumb ${i.item} is not an absolute address on this site`)
+      if (ownPage.includes(type) && p.canonical && j.url !== p.canonical) fail(`${p.path}: ${type} says its page is ${String(j.url)}, and the page says ${p.canonical}`)
     }
     if (orgs.size > 1) fail('The Organization details differ between pages')
-    note(`${n} JSON-LD blocks checked on ${pages.size} pages.`)
+    for (const [id, path] of meant) if (!named.has(id)) fail(`${path}: the data speak of ${id}, which no page describes`)
+    // Every address of the house in the data opens: the pages, the photographs, the films.
+    const own = [...addresses].flatMap(([address, path]) => { const to = address.slice(site.length).replace(/#.*/, '') || '/'; return address.startsWith(site) && !pages.has(to) ? [{ to, path }] : [] })
+    for (let i = 0; i < own.length; i += 8) await Promise.all(own.slice(i, i + 8).map(async ({ to, path }) => {
+      const r = await fetch(base + to, { redirect: 'manual', headers: { range: 'bytes=0-1' } })
+      await r.body?.cancel()
+      if (!r.ok) fail(`${path}: the data name ${to}, which returned ${r.status}`)
+    }))
+    const facts = sameEverywhere([...pages.values()])
+    facts.wrong.forEach(fail)
+    note(`${n} JSON-LD blocks on ${pages.size} pages read by the vocabulary of schema.org and by what Google asks for, with ${own.length} addresses of files. ${facts.places ? `Name, address and number of ${facts.places} boutique(s) compared wherever they stand.` : 'No boutique is entered yet.'}`)
+    if (better.size) note(`Google would like to have as well, where the house has it: ${[...better].sort().join('; ')}.`)
   })
 
   await check('content-rules', 'Content rules: vocabulary, placeholder text, outside assets', async ({ fail, note }) => {
@@ -709,7 +719,7 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       const piece = await get(base, '/shop/verification-piece')
       if (piece.status !== 200) fail(`The piece page returned ${piece.status}`)
       const prod = piece.jsonld.find((j) => (j as { '@type'?: string })['@type'] === 'Product') as Record<string, unknown> | undefined
-      if (!prod) fail('The piece page has no Product data'); else if (prod.offers) fail('Product data carries an offer though the piece has no price')
+      if (prod) fail('The piece page has Product data though the piece has no price: a product without an offer is refused')
       const browser = await openChromium(); const pg = await (await browser.newContext({ viewport: { width: 360, height: 800 } })).newPage()
       for (const path of ['/shop', '/shop/verification-piece']) { await pg.goto(base + path); const { cut } = await reading(pg); if (cut.length) fail(`${path} cuts off words at 360px with a very long name: ${cut[0]}`) }
       await browser.close()

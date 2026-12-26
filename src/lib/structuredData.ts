@@ -53,15 +53,13 @@ export type PieceInfo = {
   price?: number | null; currency?: string | null; availability?: 'InStock' | 'InStoreOnly' | 'OutOfStock' | null
 }
 
-/** Product data with real attributes only. An offer appears only when the piece has a real price. */
+/** Product data with real attributes only. Without a price there is no offer, and Google takes no product without one: then there is none. */
 export const product = (site: SiteInfo, p: PieceInfo) =>
-  clean({
+  p.price != null && p.price > 0 && p.currency ? clean({
     '@context': 'https://schema.org', '@type': 'Product', name: p.name, url: abs(site, p.path), description: p.description, image: p.images, sku: p.sku, material: p.material,
     brand: { '@type': 'Brand', name: site.name },
-    offers: p.price != null && p.price > 0 && p.currency
-      ? { '@type': 'Offer', price: p.price, priceCurrency: p.currency, availability: p.availability ? `https://schema.org/${p.availability}` : undefined, url: abs(site, p.path) }
-      : undefined,
-  }) as Json & { offers?: Json }
+    offers: { '@type': 'Offer', price: p.price, priceCurrency: p.currency, availability: p.availability ? `https://schema.org/${p.availability}` : undefined, url: abs(site, p.path) },
+  }) as Json & { offers: Json } : null
 
 export type ArticleInfo = { title: string; path: string; description?: string; image?: string; author?: { name: string; path?: string }; published?: string; modified?: string }
 
