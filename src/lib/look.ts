@@ -75,24 +75,29 @@ async function reach(list: string, doc: Row, seen: boolean, shown: Shown): Promi
   return open.length ? { open } : { open, note: list === 'media' ? 'No page shows it, but whoever has the address of its file can open it.' : `No page shows it. ${STAFF}` }
 }
 
-/** What is held of somebody in one entry. `first` is the entry as it is on the site, and else as it was saved last, `older` in how many earlier versions they stand besides, and `ours` what only staff see of it. */
-type Held = { state: State; first: State; title: string; seen: boolean; ours: string[]; open: string[]; older: number; goes: boolean }
+/**
+ * What is held of somebody in one entry. `first` is the entry as it is on the site, and else as it was saved last, `waits`
+ * whether they stand in a change to it that is not published yet, `older` in how many earlier versions they stand
+ * besides, and `ours` what only staff see of it.
+ */
+type Held = { state: State; first: State; title: string; seen: boolean; ours: string[]; open: string[]; waits: boolean; older: number; goes: boolean }
 
 /**
  * The line for the answer to the person. An entry that is theirs is told with where everybody can see it and with all
  * that belongs to it, wherever in it they stand. Of one that only mentions them it is told what does.
  */
-function line(list: string, { state, first, title, seen, ours, open, older, goes }: Held): string {
+function line(list: string, { state, first, title, seen, ours, open, waits, older, goes }: Held): string {
   const { as, holds, beside, theirs, kept } = LOOKED_IN[list], { doc } = theirs ? first : state, filled = (v: unknown) => (Array.isArray(v) ? v.length > 0 : v !== null && v !== undefined && v !== '')
   const within = (path: string) => path.split('.').reduce<unknown>((v, box) => (v as Row | null | undefined)?.[box], doc)
   const named = (boxes: Record<string, string> = {}) => [...new Set(Object.entries(boxes).filter(([path]) => filled(within(path))).map(([, said]) => said))]
   const what = as.replace('{title}', () => title).replace('{day}', () => dayInWords(String(doc.createdAt)))
-  const times = older + Number(Boolean(state.old)), earlier = times === 1 ? 'an earlier version' : `${times} earlier versions`, waits = first.live && !state.live && !state.old
-  const under = ours.length && kept !== true && !state.old && !waits ? `under ${andList(ours.map((name) => `“${name}”`))}` : ''
+  const times = older + Number(Boolean(state.old)), earlier = times === 1 ? 'an earlier version' : `${times} earlier versions`
+  const under = ours.length && kept !== true && state === first ? `under ${andList(ours.map((name) => `“${name}”`))}` : ''
   const said = (words: string, ...more: string[]) => `${words[0].toUpperCase()}${words.slice(1)}${more.length ? `, with ${andList(more)}` : ''}.`
   if (kept !== true && !theirs && !seen && (first.live || state.old)) {
-    const it = state.old ? `${earlier} of ${what}` : waits ? `a change to ${what} that is not published yet` : `a note with ${what}${under && `, ${under}`}`, also = times > 0 && !state.old
-    return `${said(also ? `${it}, and ${earlier} of it` : it)} Only our staff can see ${also || times > 1 ? 'them' : 'it'}.`
+    const it = state.old ? `${earlier} of ${what}` : state.live ? `a note with ${what}${under && `, ${under}`}` : `a change to ${what} that is not published yet`
+    const also = [...(state.live && waits ? ['a change to it that is not published yet'] : []), ...(times && !state.old ? [`${earlier} of it`] : [])]
+    return `${said(also.length ? `${it}, and ${andList(also)}` : it)} Only our staff can see ${also.length || times > 1 ? 'them' : 'it'}.`
   }
   const of = named(holds), more = [...named(beside), ...(under ? [`what stands ${under}`] : []), ...(waits ? ['a change that is not published yet'] : []), ...(times ? [`${earlier} of it`] : [])]
   const told = open.length
@@ -113,18 +118,19 @@ async function told(list: string, config: Config, id: Id, states: State[], hit: 
   const read = states.map((state) => ({ state, ...placesIn(list, config, state, f) })), [first] = states
   const { state, places, ours } = read.find((r) => f.enough(r.bits)) ?? { state: { ...first, note: 'It stands in a part of it that cannot be shown here.' }, places: [], ours: [] }
   const { doc } = state, seen = places.some((p) => p.seen), { open, note } = first.live ? await reach(list, first.doc, seen, shown) : { open: [] as string[], note: undefined }
-  const goes = Boolean(doc.doNotUse && doc.goesOn)
-  // The last version is the entry itself, and beneath a change that waits there is one for what is on the site.
-  const same = Number(hit.last) + Number(Boolean(state.old || (state.live && f.enough(hit.now) && !hit.last))), older = first.doc.deletedAt ? 0 : Math.max(0, hit.times - same)
+  const goes = Boolean(doc.doNotUse && doc.goesOn), change = Boolean(first.live) && states.some((s) => !s.live && !s.old), waits = change && hit.last
+  // The last version is the entry as it was saved last, and beneath a change that waits there is one for what is on the site.
+  const same = Number(hit.last) + Number(Boolean(state.old) || (change && f.enough(hit.now))), older = first.doc.deletedAt && !state.old ? 0 : Math.max(0, hit.times - same)
   return {
     id, title: called(list, config, doc), href: state.href, sure: f.sure(hit.now | hit.then), places: places.slice(0, most), more: Math.max(0, places.length - most), seen, open, goes,
     notes: [
       state.note && (open.length ? state.note : `${state.note} ${STAFF}`),
       doc.doNotUse ? (goes ? `It is not used any more, and is deleted for good on ${dayInWords(String(doc.goesOn))}.` : 'It is not used any more. No day is set on which it is deleted.') : null,
       note,
+      waits && state.live ? 'It also stands in a change that is not published yet.' : null,
       older ? `It stands in ${older === 1 ? '1 earlier version' : `${older} earlier versions`} too.` : null,
     ].filter((n) => typeof n === 'string'),
-    says: line(list, { state, first, title: called(list, config, LOOKED_IN[list].theirs ? first.doc : doc), seen, ours, open, older, goes }), name: LOOKED_IN[list].person?.map((box) => doc[box]).find(Boolean) as string | undefined,
+    says: line(list, { state, first, title: called(list, config, LOOKED_IN[list].theirs ? first.doc : doc), seen, ours, open, waits, older, goes }), name: LOOKED_IN[list].person?.map((box) => doc[box]).find(Boolean) as string | undefined,
   }
 }
 
@@ -155,12 +161,15 @@ export async function lookFor(req: PayloadRequest, sought: Sought, most = { entr
     const first = may.slice(0, most.entries), stored = await read(first), here = first.filter((id) => stored.has(id)), newest = drafts ? await read(here, { draft: true }) : new Map<Id, Doc>()
     const states = new Map(here.map((id): [Id, State[]] => {
       const doc = stored.get(id)!, trash = doc.deletedAt ? `In the trash since ${dayInWords(String(doc.deletedAt))}.` : undefined, own = `${href}/${trash ? 'trash/' : ''}${id}`
-      const published = !drafts || doc._status === 'published', draft = newest.get(id), waits = published ? 'It stands in a change that is not published yet.' : 'It is a draft.'
+      // Where nothing waits, what was saved last is what is on the site.
+      const published = !drafts || doc._status === 'published', last = newest.get(id), draft = last?._status === 'draft' ? last : undefined, waits = published ? 'It stands in a change that is not published yet.' : 'It is a draft.'
       return [id, [...(published || !draft ? [{ doc, live: published && !trash, href: own, note: trash }] : []), ...(draft ? [{ doc: draft, href: own, note: trash ?? waits }] : [])]]
     }))
     const gone = here.filter((id) => hits.get(id)!.version && !states.get(id)!.some((s) => f.enough(placesIn(list, config, s, f).bits)))
-    if (gone.length) for (const v of (await payload.findVersions({ ...asked, where: { id: { in: gone.map((id) => hits.get(id)!.version!) } } })).docs as unknown as { id: Id; parent: Id; updatedAt: string; version: Row }[])
-      states.get(v.parent)!.push({ doc: v.version, old: true, href: `${states.get(v.parent)![0].href}/versions/${v.id}`, note: once(v.updatedAt) })
+    if (gone.length) for (const v of (await payload.findVersions({ ...asked, where: { id: { in: gone.map((id) => hits.get(id)!.version!) } } })).docs as unknown as { id: Id; parent: Id; updatedAt: string; version: Row }[]) {
+      const [now] = states.get(v.parent)!
+      states.get(v.parent)!.push({ doc: v.version, old: true, href: `${now.href}/versions/${v.id}`, note: [now.note, once(v.updatedAt)].filter(Boolean).join(' ') })
+    }
     const entries: Entry[] = []
     for (const id of here) entries.push(await told(list, config, id, states.get(id)!, hits.get(id)!, f, most.places, shown))
     lists.push({ list, name: String(config.labels.plural), href, count: ids.length, closed: ids.length - may.length, entries })

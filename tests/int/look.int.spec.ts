@@ -189,7 +189,7 @@ describe('every list', () => {
       want.push(`${c.slug} ${id} /admin/collections/${c.slug}/${id}/versions/${v.id}: ${names}`)
     }
     const got = await through(longer.join(' '))
-    for (const e of got) expect(e.notes.join(' ')).toMatch(/^Only in an earlier version, of 1 December 2026 at 11:30/)
+    for (const e of got) expect(e.notes.join(' ')).toMatch(/^It is a draft\. Only in an earlier version, of 1 December 2026 at 11:30/)
     expect(got.map((e) => `${e.list} ${e.id} ${e.href}: ${told(e)}`).sort()).toEqual(want.sort())
   })
   it('so are the settings, and the earlier versions of the home page', async () => {
@@ -238,6 +238,10 @@ describe('where visitors can see it', () => {
     const live = await story({ brideName: 'Initials only' })
     await change('bridal-stories', live.id, { brideName: 'Fatima Changename', _status: 'draft' }, { draft: true })
     expect(await only('bridal-stories', 'Fatima Changename')).toMatchObject({ id: live.id, seen: false, open: [`/brides/${live.slug}`], notes: ['It stands in a change that is not published yet.'], says: expect.stringMatching(/ Everybody can see it at .* With it we keep the signed consent paper and a change that is not published yet, which no page shows\.$/) })
+    // Such a change may hold the name as well as what is on the site. Neither of them is an earlier version.
+    const both = await story({ brideName: 'Fathima Bothname' })
+    await change('bridal-stories', both.id, { timeTaken: '4 weeks', _status: 'draft' }, { draft: true })
+    expect(await only('bridal-stories', 'Fathima Bothname')).toMatchObject({ seen: true, notes: ['It also stands in a change that is not published yet.'], says: expect.stringMatching(/ With it we keep the signed consent paper and a change that is not published yet, which no page shows\.$/) })
   })
   it('not a section that is hidden in such a change, nor one of a kind that the site no longer has', async () => {
     const live = await story({})
@@ -273,7 +277,11 @@ describe('where visitors can see it', () => {
     expect((await only('bridal-stories', 'Iravati Hiddenonce')).says).toMatch(/\. With it we keep the signed consent paper, our notes about the consent and an earlier version of it, which no page shows\.$/)
     // As long as the story is not on the site, its earlier versions are not either.
     await change('bridal-stories', renamed.id, { _status: 'draft' })
-    expect((await only('bridal-stories', 'Hemalatha Oldname'))).toMatchObject({ open: [], notes: [expect.stringMatching(/^Only in an earlier version, .* Only staff can see it\.$/), expect.anything()], says: `The bridal story “${renamed.title}”, with the signed consent paper and 2 earlier versions of it. Only our staff can see it.` })
+    const quiet = { open: [], says: `The bridal story “${renamed.title}”, with the signed consent paper and 2 earlier versions of it. Only our staff can see it.` }
+    expect((await only('bridal-stories', 'Hemalatha Oldname'))).toMatchObject({ ...quiet, notes: [expect.stringMatching(/^It is a draft\. Only in an earlier version, .* Only staff can see it\.$/), 'It stands in 1 earlier version too.'] })
+    // From the trash the story goes by itself, and its earlier versions with it.
+    await change('bridal-stories', renamed.id, { deletedAt: '2026-12-20T06:00:00.000Z' }, { context: { internal: true } })
+    expect(await only('bridal-stories', 'Hemalatha Oldname')).toMatchObject({ ...quiet, href: expect.stringContaining(`/trash/${renamed.id}/versions/`), notes: [expect.stringMatching(/^In the trash since 20 December 2026\. Only in an earlier version, .* Only staff can see it\.$/), 'It stands in 1 earlier version too.'] })
   })
   it('of an entry that only mentions somebody the answer names what does', async () => {
     vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://house.test')
@@ -281,14 +289,14 @@ describe('where visitors can see it', () => {
     expect(await only('journal', 'Fousiya Tagname')).toMatchObject({ ...at, places: [{ name: 'Tags', seen: false }], says: 'A note with the article “On light”, under “Tags”. Only our staff can see it.' })
     await change('journal', article.id, { subtitle: 'Told by Gowri Changename', _status: 'draft' }, { draft: true })
     expect(await only('journal', 'Gowri Changename')).toMatchObject({ ...at, says: 'A change to the article “On light” that is not published yet. Only our staff can see it.' })
+    expect((await only('journal', 'Fousiya Tagname')).says).toBe('A note with the article “On light”, under “Tags”, and a change to it that is not published yet. Only our staff can see them.')
     await change('journal', article.id, { subtitle: 'Told by Gowri Changename', _status: 'published' })
     expect(await only('journal', 'Gowri Changename')).toMatchObject({ seen: true, open: at.open, says: expect.stringMatching(/^The article “On light”\. Everybody can see it at https:\/\/house\.test\/journal\/on-light\./) })
     await change('journal', article.id, { subtitle: 'Told by nobody', tags: ['By Fousiya Tagname', 'Told by Gowri Changename'], _status: 'published' })
-    const noted = await only('journal', 'Gowri Changename')
-    expect(noted.says).toMatch(/^A note with the article “On light”, under “Tags”, and (an|\d+) earlier versions? of it\. Only our staff can see them\.$/)
+    expect((await only('journal', 'Gowri Changename')).says).toBe('A note with the article “On light”, under “Tags”, and 2 earlier versions of it. Only our staff can see them.')
     await change('journal', article.id, { tags: [], _status: 'published' })
-    expect(await only('journal', 'Gowri Changename')).toMatchObject({ ...at, says: expect.stringMatching(/^\d+ earlier versions of the article “On light”\. Only our staff can see them\.$/) })
-    expect((await only('journal', 'Fousiya Tagname')).says).toMatch(/^\d+ earlier versions of the article “On light”\. Only our staff can see them\.$/)
+    expect(await only('journal', 'Gowri Changename')).toMatchObject({ ...at, says: '3 earlier versions of the article “On light”. Only our staff can see them.' })
+    expect((await only('journal', 'Fousiya Tagname')).says).toBe('4 earlier versions of the article “On light”. Only our staff can see them.')
   })
   it('one earlier version is one, and an entry that is not on the site has no address', async () => {
     const quiet = await page({ title: 'Quiet hours', introduction: 'Kept by Jameela Onceonly.' })
