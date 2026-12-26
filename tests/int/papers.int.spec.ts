@@ -74,6 +74,17 @@ function inTheForm(name: string, data: Buffer, fields: object, as = who.editor, 
   form.append('_payload', JSON.stringify(fields))
   return call(`/api/documents${onto ? `/${onto}` : ''}`, { method: onto ? 'PATCH' : 'POST', headers: as, body: form })
 }
+/** The form of a file that was sent ahead. It can be sent more than once, as a connection that breaks off does. */
+async function formOf(name: string, data: Buffer, fields: object, type = 'image/png') {
+  const p = await permission(name, type, who.editor, 'Certificate')
+  await put(p.pathname, new Blob([new Uint8Array(data)], { type }), { access: now === locked ? 'private' : 'public', token: p.token, contentType: type })
+  return (onto?: number) => {
+    const form = new FormData()
+    form.append('file', JSON.stringify({ clientUploadContext: p.clientUploadContext, collectionSlug: 'documents', filename: p.filename, mimeType: type, size: data.length }))
+    form.append('_payload', JSON.stringify(fields))
+    return call(`/api/documents${onto ? `/${onto}` : ''}`, { method: onto ? 'PATCH' : 'POST', headers: who.editor, body: form })
+  }
+}
 const saved = async (r: Response) => { const { doc, errors } = (await r.json()) as { doc: Doc; errors?: { message: string }[] }; expect(errors).toBeUndefined(); return doc }
 const read = (doc: { filename: string }, headers: Record<string, string> = {}) => call(`/api/documents/file/${encodeURIComponent(doc.filename)}`, { headers })
 const bytes = async (r: Response) => Buffer.from(await r.arrayBuffer())
@@ -104,12 +115,11 @@ describe('a paper, once there is a locked store', () => {
   it('goes there and nowhere else: from the browser, with the form, and when it is exchanged', async () => {
     const data = await scan()
     const browser = await saved(await sent('consent.png', data, { title: 'Consent', kind: 'Consent' })), form = await saved(await inTheForm('report.png', data, { title: 'Report', kind: 'Certificate' }))
-    expect(lies()).toEqual({ open: [], locked: ['locked/<key>/consent.png', `locked/${form.filename}`] })
-    // The second is kept under a name that nobody can guess either.
-    expect(form.filename).toMatch(/^report-\w{20,}\.png$/)
+    // The second has a folder that nobody can guess either.
+    expect([form.filename, lies()]).toEqual(['report.png', { open: [], locked: ['locked/<key>/consent.png', 'locked/<key>/report.png'] }])
     const exchanged = await saved(await sent('consent new.png', await scan(90), {}, who.editor, { onto: browser.id, pretending: 'Consent' })), again = await saved(await inTheForm('report new.png', await scan(90), {}, who.editor, form.id))
-    expect(lies()).toEqual({ open: [], locked: ['locked/<key>/consent new.png', `locked/${again.filename}`] })
-    expect((await bytes(await read(exchanged, who.editor))).equals(await scan(90))).toBe(true)
+    expect(lies()).toEqual({ open: [], locked: ['locked/<key>/consent new.png', 'locked/<key>/report new.png'] })
+    for (const doc of [exchanged, again]) expect((await bytes(await read(doc, who.editor))).equals(await scan(90))).toBe(true)
     await remove(browser, form)
     expect(lies()).toEqual(NOTHING)
   })
@@ -117,7 +127,7 @@ describe('a paper, once there is a locked store', () => {
     const data = paper('nobody has signed this'), type = 'application/pdf'
     const browser = await saved(await sent('consent.pdf', data, { kind: 'Consent' }, who.editor, { type })), form = await saved(await inTheForm('report.pdf', data, { kind: 'Consent' }, who.editor, undefined, type))
     for (const doc of [browser, form]) { const r = await call(doc.url, { headers: who.editor }); expect([r.status, r.headers.get('content-type'), (await bytes(r)).equals(data)]).toEqual([200, type, true]) }
-    expect(lies()).toEqual({ open: [], locked: ['locked/<key>/consent.pdf', `locked/${form.filename}`] })
+    expect(lies()).toEqual({ open: [], locked: ['locked/<key>/consent.pdf', 'locked/<key>/report.pdf'] })
     await remove(browser, form)
     await vi.waitFor(() => expect(lies()).toEqual(NOTHING))
   })
@@ -183,15 +193,17 @@ describe('a paper, once there is a locked store', () => {
   it('lies where the site puts it, not where a form says', async () => {
     const mine = await saved(await sent('consent.png', await scan(), { kind: 'Consent' })), place = [...store.locked.keys()][0]
     const other = await saved(await inTheForm('consent.png', await scan(10), { kind: 'Certificate', prefix: place.split('/').slice(0, -1).join('/') } as object, who.contributor))
-    expect(lies().locked).toEqual([`locked/${other.filename}`, 'locked/<key>/consent.png'].sort())
+    expect(lies().locked).toEqual(['locked/<key>/consent-1.png', 'locked/<key>/consent.png'])
     expect((await bytes(await read(mine, who.editor))).equals(await scan())).toBe(true)
     // Nor by the other word of its place, nor afterwards. Whoever could choose the place could have any paper given out as their own.
     const [folder, key] = [place.split('/').slice(0, 2).join('/'), place.split('/')[2]], way = { prefix: folder, _objectKey: key, filename: 'consent.png' }
     const third = await saved(await inTheForm('consent.png', await scan(20), { kind: 'Certificate', ...way }, who.contributor)), wants = async () => (await read({ filename: 'consent.png' }, who.contributor)).status
-    expect([third.prefix, third._objectKey ?? null, await wants()]).toEqual(['locked', null, 403])
+    const own = /^locked\/[\da-f-]{36}$/
+    expect([third.prefix, third._objectKey ?? null, await wants()]).toEqual([expect.stringMatching(own), null, 403])
+    expect(third.prefix).not.toBe(folder)
     await post(`/api/documents/${third.id}`, { ...way, url: mine.url }, who.contributor, 'PATCH')
     const { docs } = await now.payload.find({ collection: 'documents', where: { id: { equals: third.id } }, depth: 0 }) as unknown as { docs: Doc[] }
-    expect([docs[0].prefix, docs[0]._objectKey ?? null]).toEqual(['locked', null])
+    expect([docs[0].prefix, docs[0]._objectKey ?? null]).toEqual([third.prefix, null])
     const got = await read({ filename: 'consent.png' }, who.contributor)
     expect(got.status === 200 && (await bytes(got)).equals(await scan()), 'a contributor is given the paper of an editor').toBe(false)
     await remove(mine, other, third)
@@ -232,6 +244,76 @@ describe('a paper, once there is a locked store', () => {
     await night(2)
     expect(lies()).toEqual(NOTHING)
   })
+  it('leaves nothing behind when the database fails after the store has it, at once or after the night', async () => {
+    const { db } = now.payload, data = await scan(), fields = { kind: 'Consent' }
+    // Once the store has taken it, the first is written down in one step and the second in another.
+    for (const [send, step] of [[() => sent('ahead.png', data, fields), 'create'], [() => inTheForm('within.png', data, fields), 'updateOne']] as const) {
+      const write = db[step].bind(db) as (args: unknown) => Promise<never>
+      vi.spyOn(db, step).mockImplementation(async (args: { collection: string }) => { if (args.collection === 'documents') throw new Error('The database is gone.'); return write(args) })
+      try { expect((await send()).status).toBe(500) } finally { vi.restoreAllMocks() }
+      expect(lies()).toEqual(NOTHING)
+      // Payload says nothing when the last step falls through.
+      vi.spyOn(db, 'commitTransaction').mockImplementationOnce((id) => db.rollbackTransaction!(id))
+      await send()
+      expect([lies().locked.length, (await now.payload.count({ collection: 'documents' })).totalDocs]).toEqual([1, 0])
+      await night()
+      expect(lies()).toEqual(NOTHING)
+    }
+  })
+  it('is saved once when its form arrives twice, and the second takes nothing from the first', async () => {
+    const TWICE = [400, 'This form arrived twice, and it is saved only once. Look in the list whether the file is there. If it is not, upload it again.'], data = await scan(), other = await saved(await sent('other.png', await scan(90), { kind: 'Certificate' }))
+    const whole = async (doc: Doc, as: Buffer) => { const r = await read(doc, who.editor); return r.status === 200 && (await bytes(r)).equals(as) }
+    // One after the other, and onto another paper.
+    const again = await formOf('once.png', data, { kind: 'Consent' }), once = await saved(await again())
+    expect([await said(await again()), await said(await again(other.id))]).toEqual([TWICE, TWICE])
+    // Both in the same moment.
+    const both = await formOf('both.png', data, { kind: 'Consent' }), answers = await Promise.all([both(), both()]), [first, second] = answers.sort((a, b) => a.status - b.status)
+    expect(await said(second)).toEqual(TWICE)
+    for (const [doc, as] of [[once, data], [await saved(first), data], [other, await scan(90)]] as const) expect(await whole(doc, as), doc.filename).toBe(true)
+    // The first was refused, and its file is gone. The second would be an entry without one.
+    const refused = await formOf('refused.png', data, { kind: 'Consent' })
+    store.busy.get = /refused/
+    await refused()
+    delete store.busy.get
+    expect(await said(await refused())).toEqual(TWICE)
+    await night()
+    expect([lies(), (await now.payload.count({ collection: 'documents' })).totalDocs]).toEqual([{ open: [], locked: ['locked/<key>/both.png', 'locked/<key>/once.png', 'locked/<key>/other.png'] }, 3])
+  })
+  it('gets a number behind its name when that is taken, and whoever saves in the same moment is told what to do', async () => {
+    const data = await scan(), names = [await saved(await sent('scan.png', data, { kind: 'Consent' })), await saved(await sent('scan.png', data, { kind: 'Consent' })), await saved(await inTheForm('scan.png', data, { kind: 'Consent' }))].map((d) => d.filename)
+    expect(names).toEqual(['scan.png', 'scan-1.png', 'scan-2.png'])
+    // Two that have asked before either is saved.
+    const [one, two] = [await formOf('new.png', data, { kind: 'Consent' }), await formOf('new.png', data, { kind: 'Consent' })]
+    await saved(await one())
+    expect(await said(await two())).toEqual([400, 'Nothing was saved, because another file of this name was saved in the same moment. Press “Save” once more, and this one gets a number behind its name.'])
+    expect((await saved(await sent('new.png', data, { kind: 'Consent' }))).filename).toBe('new-1.png')
+    expect(lies().locked).toHaveLength(5)
+  })
+  it('goes by the key of the day, when that for papers was taken away in between', async () => {
+    const report = await saved(await sent('report.png', await scan(), { kind: 'Certificate' })), form = await saved(await inTheForm('form.png', await scan(), { kind: 'Certificate' }))
+    withKeys(open)
+    try {
+      // Exchanged by a browser, and with the form. The old files cannot be deleted without the key.
+      await saved(await sent('newer.png', await scan(90), { kind: 'Certificate' }, who.editor, { onto: report.id }))
+      await saved(await inTheForm('newer form.png', await scan(90), { kind: 'Certificate' }, who.editor, form.id))
+      expect(lies()).toEqual({ open: ['<key>/newer form.png', '<key>/newer.png'], locked: ['locked/<key>/form.png', 'locked/<key>/report.png'] })
+    } finally { withKeys(locked) }
+    for (const [doc, name] of [[report, 'newer.png'], [form, 'newer form.png']] as const) {
+      expect((await bytes(await read({ filename: name }, who.editor))).equals(await scan(90)), name).toBe(true)
+      expect(await said(await post(`/api/documents/${doc.id}`, { kind: 'Consent' }, who.editor, 'PATCH'))).toEqual([400, expect.stringMatching(/^This paper still lies in the open file store/)])
+    }
+    await night()
+    expect(lies()).toEqual({ open: ['<key>/newer form.png', '<key>/newer.png'], locked: [] })
+    await remove(report, form)
+    expect(lies()).toEqual(NOTHING)
+  })
+  it('is limited by its permission, whatever else stands in the question', async () => {
+    const body = { collectionSlug: 'documents', filename: 'a.pdf', mimeType: 'application/pdf' }, { pathname, clientUploadContext: { signedReceipt } } = (await (await post(`${ROUTE}?issue-client-upload=1`, body, who.editor)).json()) as { pathname: string; clientUploadContext: { signedReceipt: string } }
+    for (const way of ['', '?issue-client-upload=2', '?issue-client-upload=']) {
+      const r = await post(`${ROUTE}${way}`, { type: 'blob.generate-client-token', payload: { pathname, clientPayload: JSON.stringify({ collectionSlug: 'documents', mimeType: body.mimeType, signedReceipt }), multipart: false } }, who.editor), given = (await r.json()) as { clientToken?: string }
+      expect([way, r.status, given.clientToken && permissionIn(given.clientToken)]).toEqual([way, 200, expect.objectContaining({ pathname, maximumSizeInBytes: 15 * MB, allowedContentTypes: ['application/pdf'] })])
+    }
+  })
 })
 
 describe('as long as there is only the open store', () => {
@@ -239,8 +321,7 @@ describe('as long as there is only the open store', () => {
   const KIND_FIRST = /^Choose the kind of each paper first, then save again\./
   it('a certificate goes where it went before, and is read as before', async () => {
     const data = await scan(), browser = await saved(await sent('report.png', data, { kind: 'Certificate' }, who.contributor)), form = await saved(await inTheForm('second.png', data, { kind: 'Other' }))
-    expect(lies()).toEqual({ open: ['<key>/report.png', form.filename], locked: [] })
-    expect(form.filename).toMatch(/^second-\w{20,}\.png$/)
+    expect(lies()).toEqual({ open: ['<key>/report.png', '<key>/second.png'], locked: [] })
     const part = await read(browser, { ...who.contributor, range: 'bytes=0-9' })
     expect([(await read(browser, stranger)).status, (await bytes(await read(browser, who.contributor))).equals(data), part.status, (await bytes(part)).equals(data.subarray(0, 10))]).toEqual([403, true, 206, true])
     await remove(browser, form)
@@ -437,14 +518,10 @@ describe('a paper from the time before there was a locked store', () => {
   })
   it('does not come in any more by a permission from that time', async () => {
     withKeys(open)
-    const p = await permission('late.pdf', 'application/pdf', who.editor, 'Certificate'), data = paper('late')
-    await put(p.pathname, new Blob([new Uint8Array(data)]), { access: 'public', token: p.token, contentType: 'application/pdf' })
+    const late = await formOf('late.pdf', paper('late'), { kind: 'Consent' }, 'application/pdf')
     withKeys(locked)
     expect(lies().open).toEqual(['<key>/late.pdf'])
-    const form = new FormData()
-    form.append('file', JSON.stringify({ clientUploadContext: p.clientUploadContext, collectionSlug: 'documents', filename: p.filename, mimeType: 'application/pdf', size: data.length }))
-    form.append('_payload', JSON.stringify({ kind: 'Consent' }))
-    expect(await said(await call('/api/documents', { method: 'POST', headers: who.editor, body: form }))).toEqual([400, 'Nothing was saved, because the locked file store was set up while this paper was on its way. Press “Save” once more.'])
+    expect(await said(await late())).toEqual([400, 'Nothing was saved, because the locked file store was set up while this paper was on its way. Press “Save” once more.'])
     expect([lies(), (await now.payload.count({ collection: 'documents' })).totalDocs]).toEqual([NOTHING, 0])
   })
   it('is asked for again every night with the right key, when its store did not delete it at once', async () => {

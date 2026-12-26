@@ -1,5 +1,5 @@
 import { BlobNotFoundError, head, type HeadBlobResult, put } from '@vercel/blob'
-import { APIError, type CollectionAfterOperationHook, type CollectionBeforeValidateHook, commitTransaction, type Config, type Endpoint, initTransaction, isolateObjectProperty, killTransaction, type UploadConfig } from 'payload'
+import { APIError, type CollectionBeforeValidateHook, commitTransaction, type Config, type Endpoint, initTransaction, isolateObjectProperty, killTransaction, type UploadConfig } from 'payload'
 import { getRangeRequestInfo } from 'payload/internal'
 import { isEditorOrOwner } from '@/access'
 import { write } from '@/hooks/audit'
@@ -25,13 +25,6 @@ export const signedOnlyLocked: CollectionBeforeValidateHook = ({ data, originalD
   if (req.file || data?.kind !== 'Consent' || originalDoc?.kind === 'Consent' || !liesOpen(originalDoc)) return data
   throw refuse(papersKey() ? 'This paper still lies in the open file store, where a signed one must not lie. Press “Move it into the locked store” first, then choose “Consent” again.'
     : 'Signed papers need the locked file store, and that is not set up yet. If this is a signed paper, delete it here and keep it in the house until whoever looks after the site has set the store up.')
-}
-
-/** A paper that came inside its form gets a name from the store that nobody can guess. The answer to the form still held the address of the old one, where nothing lies. */
-export const addressOfNow: CollectionAfterOperationHook = ({ operation, result }) => {
-  const paper = result as { filename?: string | null; url?: string | null }
-  if ((operation === 'create' || operation === 'updateByID') && paper.filename && paper.url) paper.url = fileAddress({ collection: { slug: 'documents' }, filename: paper.filename })
-  return result
 }
 
 /** The bytes of a paper. The key goes only to the store that has a lock, and nothing on the way may keep a copy. */
@@ -120,9 +113,9 @@ export const lockAway: Endpoint = { path: '/:id/lock-away', method: 'post', hand
   throw refuse('Somebody changed this paper while it was being moved, so it stays where it was. Open it again and press the button once more.', 409)
 } }
 
-/** How the storage plugin keeps papers: in the locked store once its key is there, and until then in the open one, under names that nobody can guess. */
+/** How the storage plugin keeps papers: in the locked store once its key is there, and until then in the open one. */
 export const papersStorage = () => ({
-  enabled: hasStore('documents'), token: papersKey() ?? process.env.BLOB_READ_WRITE_TOKEN, addRandomSuffix: true,
+  enabled: hasStore('documents'), token: papersKey() ?? process.env.BLOB_READ_WRITE_TOKEN,
   // The plugin hands this word on to the store, though its own list of words knows only the other one.
   ...(papersKey() ? { ...PRIVATE, access: PRIVATE.access as unknown as 'public' } : {}),
   collections: { documents: { generateFileURL: fileAddress, ...(papersKey() ? { prefix: LOCKED } : {}) } },

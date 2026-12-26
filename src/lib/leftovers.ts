@@ -1,6 +1,7 @@
-import { BlobError, del } from '@vercel/blob'
+import { BlobError, del, list } from '@vercel/blob'
 import { APIError, type CollectionAfterChangeHook, type CollectionAfterDeleteHook, type Config, type Payload, type PayloadRequest, type Where } from 'payload'
-import { hasStore, keyOf } from './stores'
+import { atOnce } from './oneAtATime'
+import { hasStore, keyOf, newFolder } from './stores'
 
 export type Shelf = 'media' | 'documents'
 type Left = { id: number; path: string; library: Shelf; tries?: number | null }
@@ -23,13 +24,37 @@ export async function remember(req: PayloadRequest, library: Shelf, paths: strin
   for (const path of new Set(paths)) if (!known.includes(path)) await db.create({ collection: 'leftovers', data: { path, library, tries: 0 }, req })
 }
 
-/** Takes the files on the list out of storage, papers first. What storage does not delete now stays on the list, and the owner sees it. */
-async function clearAway(payload: Payload, where: Where, { req, late }: { req?: PayloadRequest; late?: boolean } = {}) {
+const OWN = 'ownFolder'
+/** What the site itself sends gets a folder of its own, as an upload does. That stands on the list before anything is sent, and until the entry is stored. */
+export async function ownFolder(req: PayloadRequest, library: Shelf) {
+  const prefix = newFolder(library)
+  await atOnce(req, () => remember(req, library, [`${prefix}/`]))
+  req.context[OWN] = { prefix, _objectKey: null } satisfies Filed
+}
+export const placeInOwn = (req: PayloadRequest) => req.context[OWN] as Filed | undefined
+
+/** A permission to send a file ahead counts for some hours, but for one form. Its line on the list has a number until that form arrives, and none from then on, whatever becomes of it. */
+const isFirst = async ({ db }: Payload, path: string) => Boolean(await db.updateOne({ collection: 'leftovers', where: { and: [{ path: { equals: path } }, { tries: { equals: 0 } }] }, data: { tries: null }, options: { atomic: true } }))
+
+/**
+ * The list names the file that a browser has sent, or a folder. What the site makes of a photograph lies beside it, and stays
+ * there when the site is cut off before the entry is stored. Nothing of a form that is still on its way is an hour old.
+ */
+async function lyingAt({ path, library }: Left, before: number) {
+  const [folder] = path.match(/^.*[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}\//) ?? []
+  const beside = folder ? (await list({ prefix: folder, token: keyOf(library, path) })).blobs.filter((b) => b.uploadedAt.getTime() < before).map((b) => b.pathname) : []
+  return [...new Set(path === folder ? beside : [path, ...beside])]
+}
+
+/** Takes the files on the list out of storage, papers first. What storage does not delete now stays on the list, and the owner sees it. In the night it looks around them too. */
+async function clearAway(payload: Payload, where: Where, { req, late, night }: { req?: PayloadRequest; late?: boolean; night?: Date } = {}) {
   const { docs } = await payload.db.find<Left>({ collection: 'leftovers', where, sort: 'library', pagination: false, req })
   const gone: number[] = []
   for (let i = 0; i < docs.length; i += 20) await Promise.all(docs.slice(i, i + 20).map(async (left) => {
     try {
-      if (!(await inUse(payload, left, req))) await del(left.path, { token: keyOf(left.library, left.path) })
+      const unused: string[] = []
+      for (const path of night ? await lyingAt(left, night.getTime() - 36e5) : [left.path]) if (!(await inUse(payload, { ...left, path }, req))) unused.push(path)
+      if (unused.length) await del(unused, { token: keyOf(left.library, left.path) })
       gone.push(left.id)
     } catch (e) {
       payload.logger.error({ err: (e as Error).message, library: left.library }, 'Storage did not delete a file. It is written down, and tried again every night.')
@@ -54,11 +79,12 @@ export async function takeOut(req: PayloadRequest, library: Shelf, paths: string
 }
 
 /** Every night: what storage would not delete, and what a browser sent a day ago for a form that never came. */
-export const clearLeftovers = (payload: Payload, now: Date) => hasStore('documents') ? clearAway(payload, { or: [{ tries: { greater_than: 0 } }, { createdAt: { less_than: new Date(now.getTime() - 864e5).toISOString() } }] }) : 0
+export const clearLeftovers = (payload: Payload, now: Date) => hasStore('documents') ? clearAway(payload, { or: [{ tries: { greater_than: 0 } }, { createdAt: { less_than: new Date(now.getTime() - 864e5).toISOString() } }] }, { night: now }) : 0
 
-const SENT = 'sentToStorage'
+const SENT = 'sentToStorage', TWICE = 'cameTwice'
 /** The files the site itself was about to send to storage in this request. */
 export const sentIn = (req: PayloadRequest) => (req.context[SENT] as string[] | undefined) ?? []
+export const cameTwice = (req: PayloadRequest) => Boolean(req.context[TWICE])
 
 /**
  * The storage plugin deletes at once: the old photograph is gone although the change can still fall through, and a file
@@ -79,15 +105,18 @@ export const keepTrack = (config: Config): Config => ({
         throw e
       })
       const places = placesOf(now)
-      await req.payload.db.deleteMany({ collection: 'leftovers', where: { path: { in: places } }, req })
+      await req.payload.db.deleteMany({ collection: 'leftovers', where: { path: { in: [...places, `${(now as Filed).prefix}/`] } }, req })
       await takeOut(req, library, placesOf(previousDoc ?? {}).filter((p) => !places.includes(p)))
       return now
     }
     const afterDelete: CollectionAfterDeleteHook = async ({ doc, req }) => { await takeOut(req, library, placesOf(doc)); return doc }
-    // What a browser has sent ahead is read back from storage. The text of a refusal must not be taken for the photograph.
     const handlers = c.upload.handlers?.map((give): typeof give => async (req, asked) => {
+      const { clientUploadContext: ahead, filename } = asked.params
+      // A connection that breaks off can bring the same form a second time. That one is not saved: the file belongs to the entry of the first, or was taken out when that was refused.
+      if (ahead && !(await isFirst(req.payload, placesOf({ ...(ahead as Filed), filename })[0]))) { req.context[TWICE] = true; return undefined as never }
+      // What a browser has sent ahead is read back from storage. The text of a refusal must not be taken for the photograph.
       const answer = (await give(req, asked)) as Response
-      return !asked.params.clientUploadContext || [200, 206].includes(answer?.status) ? answer : (undefined as never)
+      return !ahead || [200, 206].includes(answer?.status) ? answer : (undefined as never)
     })
     // Whoever asks for a deletion may want only a few boxes in the answer. Where the files lie is read in any case.
     const forceSelect = { ...c.forceSelect, ...Object.fromEntries(['filename', 'prefix', '_objectKey', ...(c.upload.imageSizes ? ['sizes'] : [])].map((f) => [f, true as const])) }

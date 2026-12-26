@@ -4,10 +4,10 @@ import type { CollectionAfterErrorHook, CollectionAfterOperationHook, Collection
 import { APIError, Forbidden, isolateObjectProperty } from 'payload'
 import { kindOf, type Library, LIMITS, MB, MEDIA_TYPES, PAPER_TYPES } from './fileKinds'
 import { lookInto, type Read } from './filmPlace'
-import { remember, sentIn, type Shelf, takeOut } from './leftovers'
+import { cameTwice, type Filed, ownFolder, placeInOwn, remember, sentIn, type Shelf, takeOut } from './leftovers'
 import type { MediaLike } from './mediaRules'
 import { oneAtATime } from './oneAtATime'
-import { heldBack, isLocked, keyOf, newFolder, papersKey } from './stores'
+import { hasStore, heldBack, isLocked, keyOf, newFolder, papersKey } from './stores'
 
 /** Where files are kept on a machine without storage. Tests name a folder of their own, so that nothing of theirs stays behind. */
 export const folder = (name: string) => (process.env.FILES_DIR ? `${process.env.FILES_DIR}/${name}` : name)
@@ -67,14 +67,14 @@ export function plainName(name: string, kind: string) {
 
 /**
  * A photograph is kept as WebP, so “image.jpg” and “image.png” become the same name, and a phone calls every picture
- * “image.jpg”. In storage each lies in a folder of its own, where Payload sees no other. The library has one of each name.
+ * “image.jpg”. In storage each lies in a folder of its own, where Payload sees no other. A library has one of each name.
  */
-async function freeName(req: PayloadRequest, name: string) {
+export async function freeName(req: PayloadRequest, shelf: Shelf, name: string, keptAs?: string) {
   const dot = name.lastIndexOf('.'), stem = dot > 0 ? name.slice(0, dot) : name, end = name.slice(stem.length)
-  const { docs } = await req.payload.db.find<{ filename: string }>({ collection: 'media', where: { filename: { like: stem } }, select: { filename: true }, pagination: false, req })
+  const { docs } = await req.payload.db.find<{ filename: string }>({ collection: shelf, where: { filename: { like: stem } }, select: { filename: true }, pagination: false, req })
   const taken = new Set(docs.map((d) => d.filename))
   let n = 0
-  while (taken.has(`${stem}${n ? `-${n}` : ''}.webp`)) n++
+  while (taken.has(`${stem}${n ? `-${n}` : ''}${keptAs ?? end}`)) n++
   return n ? `${stem}-${n}${end}` : name
 }
 
@@ -119,33 +119,47 @@ async function afterOthers({ id, overrideAccess, where }: { id?: number | string
 export const uploadRules = (library: Library): CollectionBeforeOperationHook => async ({ args, collection, operation, overrideAccess, req }) => {
   // A paper stays as it was signed or given out. Payload would cut a scan, and keep nothing but the cut.
   if (library === 'papers') delete req.query?.uploadEdits
+  const shelf = collection.slug as Shelf, staff = req.user || overrideAccess
+  // A cut of the photograph that is there is sent by the site itself (edits.ts), and so is a copy, or a file that came inside its form.
+  let ours = operation === 'update' && Boolean(req.query?.uploadEdits)
   if (req.file && ['create', 'update', 'updateByID'].includes(operation)) {
     const sent = (req.file as { clientUploadContext?: { prefix?: string; _objectKey?: string } }).clientUploadContext
     const kind = kindOf(library, req.file.mimetype)
-    // Where a file lies is for the site to say, not for a form: of a paper it also tells which store has it.
-    if (!sent) delete (args as { data?: { prefix?: unknown } }).data?.prefix
+    ours = !sent
     // What a browser has sent ahead already lies in storage under a plain name (see limitUploads).
     if (!sent) req.file.name = plainName(req.file.name, kind)
     const path = sent && [sent.prefix, sent._objectKey, req.file.name].filter(Boolean).join('/')
     // Only a file under a new key of its own: one that takes the place of another is still in use.
     if (path && sent._objectKey) req.context[FRESH] = { path, name: req.file.name } satisfies Fresh
+    if (operation === 'update' && !(args as { id?: unknown }).id) throw new APIError('A file belongs to one entry, so nothing was saved. Open the entry it is for, and upload it there.', 400, undefined, true)
     // A permission counts for some hours. One from before there was a lock still leads into the open store.
     if (library === 'papers' && papersKey() && path && !isLocked('documents', path)) throw new APIError('Nothing was saved, because the locked file store was set up while this paper was on its way. Press “Save” once more.', 400, undefined, true)
     // Not 413, though that is what it means: the form for several files counts such an answer as a file that was saved.
     if (req.file.size > LIMITS[kind] * MB) throw new APIError(`This ${kind} has ${Math.ceil(req.file.size / MB)} MB. The largest that can be uploaded has ${LIMITS[kind]} MB.`, 400, undefined, true)
     // This comes before the question who may save. Whoever is not signed in is refused there, and the site does not work through a film for them.
-    if (library === 'media' && (req.user || overrideAccess)) await noPlace(req.file)
-    if (kind === 'photograph') req.file.name = await freeName(req, req.file.name)
+    if (library === 'media' && staff) await noPlace(req.file)
+    if (ours || kind === 'photograph') req.file.name = await freeName(req, shelf, req.file.name, kind === 'photograph' ? '.webp' : undefined)
+  }
+  if (ours && staff && hasStore(shelf)) await ownFolder(req, shelf)
+  if (ours && req.file) {
+    // Where a file lies is for the site to say, not for a form: of a paper it also tells which store has it. In the folder of the one it replaces it would be looked for in the wrong store, once the key for papers has been set or taken away in between.
+    const data = ((args as { data?: Filed }).data ??= {})
+    delete data.prefix
+    Object.assign(data, placeInOwn(req))
   }
   // Last, because whoever has waited too long is refused, and it must be known by then where the file lies. A new picture made from a photograph holds its name first and then that photograph, so everybody does.
-  if (operation === 'update' || operation === 'delete') await afterOthers(args, collection.slug as Shelf, req)
+  if (operation === 'update' || operation === 'delete') await afterOthers(args, shelf, req)
   return args
 }
 
 const freshIn = (req: PayloadRequest) => req.context[FRESH] as Fresh | undefined
-/** What Payload says when the form comes without its file, or storage does not give out what a browser has sent there, means nothing to anybody here. */
+/** What Payload says when the form comes without its file, storage does not give out what a browser has sent there, or two files get one name, means nothing to anybody here. */
 export const sayPlainly = (library: Library): CollectionAfterErrorHook => ({ error, req }) => {
+  const wrong = (error as { data?: { errors?: { message?: string; path?: string }[] } }).data?.errors ?? []
+  // Each was given its name before the other was saved. The next try gives this one another.
+  if (wrong.some((e) => e.path === 'filename' && /unique/i.test(e.message ?? ''))) return { response: { errors: [{ message: 'Nothing was saved, because another file of this name was saved in the same moment. Press “Save” once more, and this one gets a number behind its name.' }] }, status: 400 }
   if (!/client upload reference|response from the upload handler/i.test(error.message)) return
+  if (cameTwice(req)) return { response: { errors: [{ message: 'This form arrived twice, and it is saved only once. Look in the list whether the file is there. If it is not, upload it again.' }] }, status: 400 }
   // The browser did not even send it, because of its kind (see limitUploads).
   const held = library === 'papers' && req.user ? heldBack(req.data?.kind) : null
   if (held) return { response: { errors: [{ message: held }] }, status: 400 }
@@ -185,7 +199,7 @@ export const limitUploads = (library: Library) => (config: Config): Config => ({
     if (!e.path.startsWith(ROUTE) || e.custom?.limited) return e
     const shelf: Shelf = library === 'papers' ? 'documents' : 'media'
     return { ...e, custom: { ...e.custom, limited: true }, handler: async (req) => {
-      if (req.searchParams.has('issue-client-upload')) {
+      if (req.searchParams.get('issue-client-upload') === '1') {
         const asked = (await req.json?.().catch(() => null)) as { filename?: unknown; kind?: unknown; mimeType?: unknown } | null
         const held = library === 'papers' && req.user ? heldBack(asked?.kind) : null
         if (held) throw new APIError(held, 400, undefined, true)
