@@ -87,6 +87,16 @@ describe('a photograph sent straight to storage', () => {
     await call(`/api/media/${r.body.doc!.id}`, { method: 'DELETE', headers: editor })
     expect(kept()).toEqual([])
   })
+  it('keeps the colour of the sparks inside a stone, though they are only two points wide', async () => {
+    const side = 480, dots = Buffer.alloc(side * side * 3, Buffer.from([40, 30, 25])), at: number[] = []
+    for (let y = 5; y < side - 2; y += 7) for (let x = 5; x < side - 2; x += 7) for (const i of [0, 1, side, side + 1]) { const p = (y * side + x + i) * 3; dots.set([255, 170, 40], p); at.push(p) }
+    const r = await upload('media', 'stone.png', 'image/png', await sharp(dots, { raw: { width: side, height: side, channels: 3 } }).png().toBuffer(), ready, editor)
+    expect(r.body.errors).toBeUndefined()
+    const stored = await sharp(Buffer.from(await (await call('/api/media/file/stone.webp')).arrayBuffer())).removeAlpha().raw().toBuffer()
+    const colour = (points: Buffer) => at.reduce((sum, i) => sum + points[i] - points[i + 2], 0) / at.length
+    expect(colour(stored) / colour(dots)).toBeGreaterThan(0.65)
+    await call(`/api/media/${r.body.doc!.id}`, { method: 'DELETE', headers: editor })
+  })
   it('from a phone stands upright, and says nothing of the place where it was taken', async () => {
     const phone = await sharp(await photograph(800, 600)).withMetadata({ orientation: 6, exif: { IFD0: { Model: 'A phone' }, IFD3: { GPSLatitude: '10/1 0/1 0/1', GPSLatitudeRef: 'N' } } }).jpeg().toBuffer()
     expect((await sharp(phone).metadata()).exif!.toString('latin1')).toContain('A phone')

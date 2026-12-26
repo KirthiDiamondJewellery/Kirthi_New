@@ -5,7 +5,8 @@ import { langOf, tie } from '@/lib/text'
 import type { Media as MediaDoc } from '@/payload-types'
 
 type Size = { url?: string | null; width?: number | null; height?: number | null }
-const WIDTHS = [640, 828, 1200, 1920] as const
+/** 1200 is what most phones ask for, 1440 the largest of them and a column on a sharp screen. next.config.ts names the same widths: others are refused. */
+const WIDTHS = [640, 828, 1200, 1440, 1920] as const
 
 export const asMedia = (m: unknown): MediaDoc | null => (m && typeof m === 'object' && 'url' in m ? (m as MediaDoc) : null)
 export const isFilm = (m: MediaDoc | null) => Boolean(m?.mimeType?.startsWith('video/'))
@@ -53,7 +54,7 @@ export function Media({ media, sizes = '(min-width: 900px) 50vw, 100vw', priorit
   const img = <img src={sized(m.url, 1200)} srcSet={srcset(m)} sizes={sizes} alt={m.alt ?? ''} width={m.width ?? undefined} height={m.height ?? undefined} loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : undefined} decoding="async"
     style={m.focalX != null && m.focalY != null ? { objectPosition: `${m.focalX}% ${m.focalY}%` } : undefined} />
   return (
-    <span className={cls} style={style} {...(zoom ? { 'data-zoom': sized(m.url, 1920), 'data-caption': caption ?? m.caption ?? m.alt ?? '', 'data-credit': credit ?? m.credit ?? undefined, tabIndex: 0, role: 'button', 'aria-label': `Enlarge: ${m.alt ?? 'photograph'}` } : {})}>
+    <span className={cls} style={style} {...(zoom ? { 'data-zoom': sized(m.url, 1920, 90), 'data-caption': caption ?? m.caption ?? m.alt ?? '', 'data-credit': credit ?? m.credit ?? undefined, tabIndex: 0, role: 'button', 'aria-label': `Enlarge: ${m.alt ?? 'photograph'}` } : {})}>
       {/* React announces every picture that is not lazy, also for the pages that links lead to, and a phone would load the first picture of each. It leaves out what stands in a picture element. */}
       {priority ? <picture style={{ display: 'contents' }}>{img}</picture> : img}
     </span>
