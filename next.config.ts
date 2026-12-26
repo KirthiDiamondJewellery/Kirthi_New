@@ -49,4 +49,10 @@ const nextConfig: NextConfig = {
   turbopack: { root: path.resolve(dirname) },
 }
 
-export default withPayload(nextConfig, { devBundleServerPackages: false })
+const config = withPayload(nextConfig, { devBundleServerPackages: false })
+// The CMS has every address ask the browser whether its screen is dark or light. Only the admin has a dark look. Anywhere else
+// the question makes Chrome fetch the first page of a visit twice, and every photograph is kept once for each answer.
+const headers = config.headers!
+config.headers = async () => (await headers()).map((h) => (h.headers.some((x) => x.key === 'Critical-CH') ? { ...h, source: '/admin/:path*' } : h))
+
+export default config

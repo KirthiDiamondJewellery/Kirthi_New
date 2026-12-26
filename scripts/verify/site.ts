@@ -403,6 +403,7 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       const where = path === '/' ? 'The home page' : path
       for (const k of ['content-security-policy', 'strict-transport-security', 'x-content-type-options', 'referrer-policy', 'x-frame-options', 'permissions-policy']) if (!h.get(k)) fail(`${where} is missing the ${k} header`)
       if (h.get('x-powered-by')) fail(`The server announces what it runs on (x-powered-by), on ${path}`)
+      if (h.get('critical-ch')) fail(`${where} makes Chrome fetch it twice when a visit begins with it (critical-ch: ${h.get('critical-ch')})`)
       const csp = h.get('content-security-policy') ?? ''
       if (csp && csp !== POLICY) fail(`${where}: the security policy is not the one that was decided on${/https?:|\*/.test(csp) ? ', and lets something in from outside the site' : ''}: ${csp}`)
       if (h.get('strict-transport-security') && !(Number(h.get('strict-transport-security')!.match(/max-age=(\d+)/)?.[1]) >= 86400)) fail(`${where} does not tell browsers to use https for at least a day`)

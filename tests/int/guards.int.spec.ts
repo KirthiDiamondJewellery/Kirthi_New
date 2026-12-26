@@ -65,6 +65,10 @@ describe('what reaches a browser', () => {
     const policy = (await nextConfig.headers!()).flatMap((h) => h.headers).filter((h) => h.key === 'Content-Security-Policy').map((h) => h.value)[0]
     expect(policy).toContain("script-src 'self' 'unsafe-inline';")
   })
+  it('is asked for once: the question whether a screen is dark or light, which makes Chrome fetch the first page again, is for the admin alone', async () => {
+    const asks = (await nextConfig.headers!()).filter((h) => h.headers.some((x) => /-CH$/.test(x.key) || /Sec-CH/.test(x.value)))
+    expect(asks.map((h) => h.source)).toEqual(['/admin/:path*'])
+  })
   it('is no larger than a page can use, and no paper is a web page', async () => {
     const big = await make('media', { alt: 'x' }, { file: await picture(4000) }) as unknown as { width: number }
     expect(big.width).toBe(2880)
