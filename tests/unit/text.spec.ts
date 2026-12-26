@@ -38,6 +38,8 @@ describe('a number in a text', () => {
     expect(held('Open 10:00 am to 7:00 pm')).toBe('Open 10:00~am to 7:00~pm')
     expect(held('Sizes 6 7 8 9 10 11 12 13 14')).toBe('Sizes 6 7 8 9 10 11 12 13 14')
     expect(held('Thiruvananthapuram 695036 and Kozhikode 673001')).toBe('Thiruvananthapuram 695036 and Kozhikode~673001')
+    // No-break spaces that came with a pasted text, one at the start of a line and two in a row.
+    expect(held('\u00a0Open:\u00a0\u00a010:00 am to 7:00 pm')).toBe('~Open:~~10:00~am to 7:00~pm')
     for (const s of ['From ₹ 2,45,000 to 3,10,000', 'Sizes 6 7 8 9 10 11 12 13 14', 'Open 10:00 am to 7:00 pm']) expect(tie(tie(s))).toBe(tie(s))
   })
   // The largest letters leave room for fourteen of them on the narrowest phone, a word as long as "Thirumangalyam".

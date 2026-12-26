@@ -533,7 +533,10 @@ input, select, textarea { border-radius: 4px; }
   .menu-list .t { font-size: clamp(46px, 4.4vw, 70px); }
   .back-home { border-top: 1px solid var(--rule); padding-right: 0; }
   .years b { --size: clamp(64px, 6.4vw, 104px); font-size: var(--size); min-height: calc(0.86 * var(--size)); }
-  .years .words { display: flex; align-items: end; font-size: min(calc(var(--size) / 2), 3.4vw); line-height: 1; }
+  .years .words { display: flex; align-items: end; font-size: calc(var(--size) / 2); line-height: 1; }
+  /* Three dates beside each other, "20 years ago" on one line: on a small laptop the space between them gives way, and in an article, whose column does not grow with the window, the letters do not grow either. */
+  .years { column-gap: clamp(24px, 4vw - 12px, 40px); }
+  [data-ground="stone"] .years b { --size: 72px; }
   .card.lead h3 { font-size: min(46px, 5vw - 14px); line-height: 1.04; }
   .stories > :first-child h3 { font-size: min(44px, 5vw - 14px); }
   /* A long word stays whole on a small laptop too: the words of an article keep 140 px and its picture gives way, and people stand three in a row until four have 150 px each. */
@@ -685,7 +688,7 @@ figcaption > span, .byline > span { min-width: 0; }
 .story { display: block; }
 .story .media { margin-bottom: 10px; }
 .story, .commissions > a, .years b { min-width: 0; overflow-wrap: anywhere; }
-/* "1990s" is a hair wider than the narrowest column. It runs on into the space between two of them, and does not break. */
+/* "1990s" fills the narrowest column. Where it is a hair wider, it runs on into the space between two of them, and does not break. */
 .years b:not(.words) { white-space: nowrap; }
 .tiles > div h3 { font-size: 16px; font-weight: 500; padding-top: 4px; }
 .bench a { display: inline-block; min-height: 44px; margin-block: -10px; padding-block: 10px; text-decoration: underline; text-underline-offset: 3px; }
