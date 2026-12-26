@@ -607,10 +607,10 @@ describe('nothing is changed', () => {
       // One person has pressed three times, and each press gets the answer of the one that has done it.
       expect([name, said.map((s) => s.code), lines.length === new Set(lines).size, lines.filter((l) => l === `step ${name}`).length]).toEqual([name, [name, name, name], true, 1])
     }
-    // This one asks Razorpay in between: the other two come while it is not done yet, and hear that something has changed.
+    // This one asks Razorpay in between. Whoever comes before it is done hears that something has changed, and whoever comes a moment later that it is done.
     const o = await order(), said = await Promise.all([1, 2, 3].map(() => step(w.deps, o.id, 'by-transfer', {}, MEERA)))
     await w.quiet()
-    expect([said.map((s) => s.code).sort(), (await w.trail(o.id)).sort(), (await w.row(o.id)).byTransfer]).toEqual([['by-transfer', 'changed-meanwhile', 'changed-meanwhile'], ['mail transfer', 'step by-transfer'], true])
+    expect([said.some((s) => s.ok), said.filter((s) => !['by-transfer', 'changed-meanwhile'].includes(s.code)), (await w.trail(o.id)).sort(), (await w.row(o.id)).byTransfer]).toEqual([true, [], ['mail transfer', 'step by-transfer'], true])
   })
   it('by a second person who presses the same a moment later: he hears that it has changed, or that it cannot be done', async () => {
     const o = await bought(), [a, b] = await Promise.all([step(w.deps, o.id, 'pack', {}, MEERA), step(w.deps, o.id, 'pack', {}, OWNER)])

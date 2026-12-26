@@ -480,6 +480,12 @@ describe('an order ends', () => {
       const until = w.at(2 * DAY), meanwhile = { ...w.deps, fetcher: (async (...x: Parameters<typeof fetch>) => { if (String(x[0]).includes(o.linkId!) && ++looks === 2) await moveOrder(payload, { id: o.id, state: 'awaiting' }, { byTransfer: true, payBy: until, holdUntil: until }); return real(...x) }) as typeof fetch }
       expect((await settling(meanwhile, o.id, end ? 'staff' : 'timer', { end })).order).toMatchObject({ state: 'awaiting', byTransfer: true, holdUntil: until, holdsPiece: o.holdsPiece })
     }
+    // And at the very last: after the last look at the order, and before its end is written.
+    const o = await w.linked(await w.piece()), write = payload.db.updateOne.bind(payload.db)
+    w.clock.pass(46 * MINUTE)
+    let agreed = false
+    const spy = vi.spyOn(payload.db, 'updateOne').mockImplementation(async (x) => { if (!agreed && x.data.state === 'expired') { agreed = true; await moveOrder(payload, { id: o.id, state: 'awaiting' }, { byTransfer: true }) } return write(x) })
+    try { expect([(await settling(w.deps, o.id, 'timer', {})).order, agreed]).toMatchObject([{ state: 'awaiting', byTransfer: true, holdsPiece: o.holdsPiece }, true]) } finally { spy.mockRestore() }
   })
   it('a hold of the house and a sale in the boutique are nobody’s payment', async () => {
     for (const state of ['held', 'sold', 'released'] as const) { const o = await w.order(await w.piece(), { state }); expect((await settled(o)).state).toBe(state) }
