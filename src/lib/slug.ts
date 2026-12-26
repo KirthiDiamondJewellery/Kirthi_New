@@ -23,11 +23,14 @@ export const isFrame = (slug?: string | null) => (FRAMES as readonly string[]).i
 /** A page address that may contain slashes: each part tidied, empty parts dropped. */
 export const rootSlug = (input: string, max?: number) => input.split('/').map((part) => slugify(part, max)).filter(Boolean).join('/')
 
-/** The address given to an entry whose title has no Latin letters, or no title yet: its kind and a short code. */
+/**
+ * The address given to an entry whose title has no Latin letters, or no title yet: its kind and a short code. The code is
+ * drawn and not taken from the clock, because two entries that are begun in the same moment must not get the same one.
+ */
 export function codedSlug(kind: string) {
-  let at = Date.now()
-  while (!/\d/.test(at.toString(36))) at++ // a code holds a figure, so that no word is ever taken for one
-  return `${kind}-${at.toString(36)}`
+  let code = '' // eight signs, the first from m to z, and a figure among them, so that no word is ever taken for one
+  while (!/\d/.test(code)) code = Math.floor((22 + Math.random() * 14) * 36 ** 7).toString(36)
+  return `${kind}-${code}`
 }
 /** What an entry is called in the address the site makes for it, where that is not the name of its list. */
 const KIND: Record<string, string> = { 'bridal-stories': 'story', 'case-studies': 'commission', policies: 'policy' }
