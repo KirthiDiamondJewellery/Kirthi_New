@@ -219,20 +219,24 @@ describe('one way to read an order', () => {
     for (const id of [0, -1, NaN, 1.5, Infinity, 99_999_999_999]) expect(await orderNow(payload, { id })).toBeNull()
   })
   it('finds every order that may need somebody, and no other', async () => {
-    const done = { state: 'delivered' as const, deliveredAt: NOW, proofAt: NOW }, ended = { state: 'cancelled' as const, closedAt: NOW }
+    const done = { state: 'delivered' as const, deliveredAt: NOW, proofAt: NOW }, ended = { state: 'cancelled' as const, closedAt: NOW }, back = { refundDue: 100, refunded: 100, refundedAt: NOW, refundPaper: 'CN 1' }
     const open: Record<string, Partial<Order>> = {
       waiting: { holdsPiece: '61' }, held: { state: 'held', holdsPiece: '62' }, 'no proof of delivery': { ...done, proofAt: null, holdsPiece: '63', ...paid() }, 'in for repair': { ...done, repairSince: NOW, holdsPiece: '64', ...paid() },
       'lock left behind': { ...ended, holdsPiece: '65', ...paid() }, 'money owed': { ...ended, ...paid(), refundDue: 100 }, 'paper missing': { ...ended, ...paid(), refundDue: 100, refunded: 100, refundedAt: NOW }, 'money waits': { state: 'expired', paymentId: 'pay_waits', paidAmount: 24610000 },
       'paper missing for a part': { ...done, holdsPiece: '68', ...paid(), refundSeen: 100, refundOk: 100, refunded: 100 },
+      'papers for the bank': { ...done, holdsPiece: '70', ...paid(), dispute: 'open', disputeBy: NOW }, 'where is the piece': { ...ended, ...paid(), ...back, madeToOrder: true, workBegunAt: NOW },
     }
-    const closed: Record<string, Partial<Order>> = { delivered: { ...done, holdsPiece: '66', ...paid() }, sold: { state: 'sold', holdsPiece: '67' }, 'run out': { state: 'expired', closedAt: NOW }, refunded: { ...ended, ...paid(), refundDue: 100, refunded: 100, refundedAt: NOW, refundPaper: 'CN 1' }, 'a part refunded': { ...done, holdsPiece: '69', ...paid(), refundSeen: 100, refundOk: 100, refunded: 100, refundPaper: 'CN 2' } }
+    const closed: Record<string, Partial<Order>> = { delivered: { ...done, holdsPiece: '66', ...paid() }, sold: { state: 'sold', holdsPiece: '67' }, 'run out': { state: 'expired', closedAt: NOW }, refunded: { ...ended, ...paid(), ...back }, 'made for him, and in the house': { ...ended, ...paid(), ...back, madeToOrder: true, workBegunAt: NOW, pieceHereAt: NOW }, 'the bank has decided': { ...done, holdsPiece: '72', ...paid(), dispute: 'over', disputeBy: NOW }, 'a part refunded': { ...done, holdsPiece: '69', ...paid(), refundSeen: 100, refundOk: 100, refunded: 100, refundPaper: 'CN 2' } }
     const ids = new Map<number, string>()
     for (const [name, x] of [...Object.entries(open), ...Object.entries(closed)]) ids.set((await make(x))!.id, name)
     const alarm = await make({ state: 'expired', closedAt: NOW }, [{ kind: 'alarm', what: 'two-payments' }]), stuck = await make({ state: 'expired', closedAt: NOW }, [mail('time-over')]), quiet = await make({ state: 'expired', closedAt: NOW }, [{ kind: 'alarm', what: 'wish', doneAt: NOW }, mail('time-over')])
     await payload.update({ collection: 'order-events', where: { and: [{ order: { equals: stuck!.id } }] }, data: { tries: 3 } })
     ids.set(alarm!.id, 'alarm'); ids.set(stuck!.id, 'mail does not go out'); ids.set(quiet!.id, 'nothing open')
+    // The alarm about a return is closed as soon as the courier has been sent. The piece is still to come, and the wish stays in the row also after a repair.
+    const returns = { 'on its way back': ['return-wanted'], 'repaired, and wanted back again': ['return-wanted', 'repair-in', 'return-wanted'], 'repaired and with the buyer': ['return-wanted', 'repair-in'] }
+    for (const [name, steps] of Object.entries(returns)) ids.set((await make({ ...done, holdsPiece: `10${ids.size}`, ...paid(), returnAskedAt: NOW }, steps.map(step)))!.id, name)
     const found = (await openOrders(payload)).flatMap((x) => ids.get(x.order.id) ?? [])
-    expect(found.sort()).toEqual([...Object.keys(open), 'alarm', 'mail does not go out'].sort())
+    expect(found.sort()).toEqual([...Object.keys(open), 'alarm', 'mail does not go out', 'on its way back', 'repaired, and wanted back again'].sort())
   })
 })
 

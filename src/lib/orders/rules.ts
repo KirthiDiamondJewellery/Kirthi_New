@@ -62,6 +62,9 @@ export function isLate(o: Order, now: Date): boolean {
 export const returnUntil = (o: Order): Date | null => (o.deliveredAt && !o.madeToOrder ? new Date(Date.parse(dayBegins(new Date(o.deliveredAt), LIMITS.returnDays + 1)) - 1) : null)
 /** Whether the piece is in the house again, or never left it, so that money may go back. Never with the courier, and not while nobody has looked. */
 export const pieceIsBack = (o: Order) => Boolean(!o.number || o.pieceHereAt || o.returnWhy === 'lost' || (o.madeToOrder && !o.workBegunAt))
+/** Whether a piece that the buyer wants to return has still to come in. The wish stays in the row after a repair, because its day also counts for a second one (7.2), so the trail says it. */
+export const comesBack = ({ order: o, events }: Pick<OrderNow, 'order' | 'events'>) => ['sent', 'delivered'].includes(o.state) && Boolean(o.returnAskedAt) && !o.repairSince
+  && events.find((e) => e.kind === 'step' && ['return-wanted', 'repair-in'].includes(e.what))?.what !== 'repair-in'
 /** "2627" for the year from April 2026 to March 2027, as it is in India. */
 export function financialYear(at: Date): string {
   const [year, month] = indiaDate(at).split('-').map(Number), from = month < 4 ? year - 1 : year
@@ -304,19 +307,22 @@ export async function everOrdered(payload: Payload, pieces: (number | string)[],
   const { docs } = await payload.find({ collection: 'orders', where: { piece: { in: pieces } }, pagination: false, depth: 0, select: { piece: true }, overrideAccess: true, req })
   return [...new Set(docs.map((o) => idOf(o.piece)).filter((id) => id !== null))]
 }
-/** Every order that may need somebody: under way, held, by transfer, money owed or waiting, a paper missing, a lock left behind, an open alarm, a mail that does not go out. */
+/** Every order that may need somebody: under way, held, by transfer, money owed or waiting, a paper missing, a dispute, a piece that comes back or that nobody has seen, a lock left behind, an open alarm, a mail that does not go out. */
 export async function openOrders(payload: Payload): Promise<OrderNow[]> {
   const calls = (await payload.find({ collection: 'order-events', where: { and: [{ order: { exists: true } }, { doneAt: { exists: false } }, { or: [{ kind: { equals: 'alarm' } }, { and: [{ kind: { equals: 'mail' } }, { tries: { greater_than_equal: 3 } }] }] }] }, limit: 0, pagination: false, depth: 0, select: { order: true } })).docs
   const ids = [...new Set(calls.map((e) => idOf(e.order)).filter((id) => id !== null))]
-  return complete(payload, await find(payload, { or: [
-    { state: { in: ['awaiting', 'paid', 'making', 'sent', 'held'] } },
+  const open = await find(payload, { or: [
+    { state: { in: ['awaiting', 'paid', 'making', 'sent', 'held'] } }, { dispute: { equals: 'open' } },
     { and: [{ state: { equals: 'delivered' } }, { or: [{ proofAt: { exists: false } }, { repairSince: { exists: true } }] }] },
     { and: [{ state: { in: ['cancelled', 'returned'] } }, { holdsPiece: { exists: true } }] },
+    { and: [{ state: { equals: 'cancelled' } }, { workBegunAt: { exists: true } }, { pieceHereAt: { exists: false } }] },
     { and: [{ refundDue: { exists: true } }, { refundedAt: { exists: false } }] },
     { and: [{ or: [{ refundDue: { exists: true } }, { refunded: { greater_than: 0 } }] }, { refundPaper: { exists: false } }] },
     { and: [{ state: { in: ['expired', 'cancelled'] } }, { paymentId: { exists: true } }, { number: { exists: false } }, { refundDue: { exists: false } }] },
     ...(ids.length ? [{ id: { in: ids } }] : []),
-  ] }))
+  ] })
+  const asked = (await find(payload, { and: [{ state: { equals: 'delivered' } }, { returnAskedAt: { exists: true } }] })).filter((o) => !open.some((x) => x.id === o.id))
+  return (await complete(payload, [...open, ...asked])).filter((x) => !asked.includes(x.order) || comesBack(x))
 }
 async function complete(payload: Payload, orders: Order[]): Promise<OrderNow[]> {
   if (!orders.length) return []
