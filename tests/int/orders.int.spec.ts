@@ -1,7 +1,8 @@
+import { inspect } from 'node:util'
 import { getPayload, handleEndpoints, type Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import type { NewEvent, Order, State } from '@/lib/orders/contract'
-import { clashOf, holderOf, lockKey, moveOrder, newReference, newToken, openOrders, orderNow, together } from '@/lib/orders/rules'
+import type { AlarmCode, NewEvent, Order, State, T } from '@/lib/orders/contract'
+import { clashOf, holderOf, lockKey, moveOrder, newReference, newToken, openAlarms, openOrders, orderNow, together } from '@/lib/orders/rules'
 import config from '@/payload.config'
 
 vi.mock('next/cache', () => ({ revalidatePath: () => {} }))
@@ -61,6 +62,16 @@ describe('the database refuses', () => {
     expect(await says(() => moveOrder(payload, { id: w!.id, state: 'awaiting' }, { paymentId: 'pay_odd', paidAmount: 100, paidAt: NOW, attempt: 'wrong' }))).toBe('stored')
     expect(await says(() => moveOrder(payload, { id: w!.id, state: 'awaiting' }, { state: 'paid', number: 'W2627-0999' }))).toBe(no)
   })
+  it('“paid” with nothing written where the payment or the number stands, or with nothing paid', async () => {
+    const no = 'orders_money_has_payment', odd: Partial<Order>[] = [{ paymentId: '' }, { paymentId: ' ' }, { number: '' }, { amount: 0, paidAmount: 0 }, { amount: -1, paidAmount: -1 }]
+    for (const x of odd) expect([x, await says(() => make({ state: 'paid', holdsPiece: `5${++n}`, ...paid(x) }))]).toEqual([x, no])
+  })
+  it('a lock that names another piece than its row', async () => {
+    const piece = await payload.create({ collection: 'pieces', data: { name: 'Lotus ring', _status: 'draft' } as never }), no = 'orders_live_holds_piece', own = (mode: Order['mode']) => lockKey(mode, piece.id)
+    for (const [mode, holdsPiece] of [['live', `${piece.id + 1}`], ['live', ''], ['live', `0${piece.id}`], ['test', `test-${piece.id + 1}`], ['test', 'test-']] as const) expect([mode, holdsPiece, await says(() => make({ mode, piece: piece.id, holdsPiece }))]).toEqual([mode, holdsPiece, no])
+    const o = await make({ piece: piece.id, holdsPiece: own('live') })
+    expect([await says(() => make({ mode: 'test', piece: piece.id, holdsPiece: own('test') })), await says(() => moveOrder(payload, { id: o!.id, state: 'awaiting' }, { holdsPiece: `${piece.id + 1}` }))]).toEqual(['stored', no])
+  })
   it('a trial that holds a real piece or takes a real number, and the other way round', async () => {
     const no = 'orders_test_stays_test', test = { mode: 'test' as const }
     expect(await Promise.all([says(() => make({ ...test, holdsPiece: '501' })), says(() => make({ holdsPiece: 'test-501' })), says(() => make({ ...test, state: 'paid', holdsPiece: 'test-502', ...paid() })), says(() => make({ state: 'paid', holdsPiece: '503', ...paid({ number: 'TEST-0001' }) }))])).toEqual([no, no, no, no])
@@ -83,6 +94,15 @@ describe('the database refuses', () => {
     const ring = () => together(payload, (t) => t.write({ kind: 'alarm', what: 'dispute', key: 'alarm:dispute:disp_1', order: one!.id }))
     expect([await clash(ring), await clash(ring)]).toEqual(['stored', 'key'])
     expect([await clash(() => make({ holdsPiece: null })), clashOf(new Error('Something else')), clashOf(null)]).toEqual(['rule', null, null])
+  })
+  it('without a word about the buyer, whoever prints the refusal', async () => {
+    const o = await make({ state: 'expired', buyerName: 'Anitha Raman', buyerEmail: 'anitha@buyer.invalid', panSealed: 'sealed-pan' })
+    const refused = [await moveOrder(payload, { id: o!.id, state: 'expired' }, { state: 'paid' }).catch((e: Error) => e), await moveOrder(payload, { id: o!.id, state: 'expired' }, { token: (await make({ state: 'expired' }))!.token }).catch((e: Error) => e)]
+    expect(refused.map(clashOf)).toEqual(['rule', 'token'])
+    const printed = inspect(refused, { depth: 9 })
+    expect(printed).toContain('orders_live_holds_piece')
+    expect(['Anitha Raman', 'anitha@buyer.invalid', 'sealed-pan', o!.token].filter((word) => printed.includes(word))).toEqual([])
+    expect(printed).not.toMatch(/[0-9a-f]{40}/)
   })
 })
 
@@ -120,6 +140,20 @@ describe('what belongs together is written together', () => {
     expect([(await stored(o!.id)).state, await lines(o!.id)]).toEqual(['awaiting', ['step place']])
     expect(Object.keys((payload.db as unknown as { sessions: object }).sessions)).toEqual([])
   })
+  it('nothing at all, too, when the step itself has caught the refusal, and no line that stands alone', async () => {
+    const before = await count(), line: NewEvent = { kind: 'note', what: 'note' }
+    const caught = (refused: (t: T) => Promise<unknown>) => says(() => together(payload, async (t) => { const o = await t.make(row({ holdsPiece: `3${++n}` })); await refused(t).catch(() => null); await t.write(line).catch(() => null); return o }))
+    expect([await caught((t) => t.make(row({ holdsPiece: '31' }))), await caught((t) => t.move({ id: 0, state: 'paid' }, { state: 'sent' }))]).toEqual(['holdsPiece', 'somebody was faster'])
+    expect(await caught((t) => t.write({ ...line, what: null as never }))).toMatch(/invalid/)
+    // Two at once, of which the slower one comes when the step has failed already.
+    const wait = () => new Promise((r) => setTimeout(r, 300))
+    expect(await says(() => together(payload, (t) => Promise.all([t.move({ id: 0, state: 'paid' }, { state: 'sent' }), wait().then(() => t.write(line))])))).toBe('somebody was faster')
+    await wait(); await wait()
+    expect(await count()).toEqual(before)
+    // One that nobody waited for belongs to its step all the same.
+    await together(payload, async (t) => { void t.write(line); void t.write(line).then(() => t.write(line)) })
+    expect(await count()).toEqual([before[0], before[1] + 3])
+  })
   it('of two steps at the same moment one counts, and the other writes nothing', async () => {
     const o = await make({ holdsPiece: '33' })
     const both = await Promise.all([
@@ -135,6 +169,23 @@ describe('what belongs together is written together', () => {
     const swap = (how: 'move' | 'also') => together(payload, async (t) => { const o = await t.move({ id: a!.id, state: 'awaiting' }, { state: 'paid', ...paid() }); await t[how]({ id: b!.id, state: 'awaiting' }, { closedAt: NOW }); await t.write({ ...step('pay'), order: o.id }); return o })
     expect([await swap('move'), (await stored(a!.id)).state]).toEqual([null, 'awaiting'])
     expect([(await swap('also'))?.state, (await stored(a!.id)).state, (await stored(b!.id)).closedAt ?? null]).toEqual(['paid', 'paid', null])
+  })
+  it('an alarm with the step that ends it, and no other one', async () => {
+    const o = await make({ holdsPiece: '36', state: 'paid', ...paid() }), other = await make({ holdsPiece: '37', state: 'paid', ...paid() })
+    const ring = (what: AlarmCode, order?: number) => together(payload, (t) => t.write({ kind: 'alarm', what, order }))
+    const open = async (id: number) => openAlarms((await orderNow(payload, { id }))!.events).map((e) => e.what).sort()
+    for (const what of ['not-taken', 'wish', 'wish', 'dispute'] as const) await ring(what, o!.id)
+    await together(payload, (t) => t.write({ ...mail('hello'), order: o!.id }))
+    await ring('wish', other!.id); await ring('no-answer')
+    const pack = (then: State) => together(payload, async (t) => { const had = await t.close({ order: o!.id, codes: ['not-taken', 'wish', 'return'] }); await t.move({ id: o!.id, state: then }, { packingAt: NOW }); return had })
+    expect([await pack('making'), await open(o!.id)]).toEqual([null, ['dispute', 'not-taken', 'wish', 'wish']])
+    // A second time there is nothing left to end, and whoever asks is told so.
+    expect([await pack('paid'), await open(o!.id), await pack('paid'), await open(other!.id)]).toEqual([true, ['dispute'], false, ['wish']])
+    expect((await orderNow(payload, { id: o!.id }))!.events.find((e) => e.kind === 'mail')!.doneAt ?? null).toBeNull()
+    // By its number, as a person does it, and one that belongs to no order.
+    const { id } = (await orderNow(payload, { id: other!.id }))!.events[0], alone = () => payload.count({ collection: 'order-events', where: { and: [{ what: { equals: 'no-answer' } }, { doneAt: { exists: false } }] } })
+    expect([await together(payload, (t) => t.close({ id })), await together(payload, (t) => t.close({ id })), await open(other!.id), (await alone()).totalDocs]).toEqual([true, false, [], 1])
+    expect([await together(payload, (t) => t.close({ order: null, codes: ['no-answer'] })), (await alone()).totalDocs]).toEqual([true, 0])
   })
   it('a hold passes its lock to the order that comes from it, and takes it back', async () => {
     const hold = await make({ state: 'held', holdsPiece: '35', amount: null, holdUntil: '2026-12-28T08:30:00.000Z' })
@@ -164,6 +215,8 @@ describe('one way to read an order', () => {
     await moveOrder(payload, { id: other!.id, state: 'awaiting' }, { state: 'expired', holdsPiece: null })
     expect([await whoHas(over!.id), (await holderOf(payload, piece.id, 'test'))!.id, await whoHas(mine!.id), await holderOf(payload, piece.id, 'live')]).toEqual([trial!.id, trial!.id, undefined, null])
     for (const odd of ['', 'x'.repeat(40), mine!.token.toUpperCase(), `${mine!.token}0`, newToken()]) expect(await orderNow(payload, { token: odd })).toBeNull()
+    // A number out of an address can be anything.
+    for (const id of [0, -1, NaN, 1.5, Infinity, 99_999_999_999]) expect(await orderNow(payload, { id })).toBeNull()
   })
   it('finds every order that may need somebody, and no other', async () => {
     const done = { state: 'delivered' as const, deliveredAt: NOW, proofAt: NOW }, ended = { state: 'cancelled' as const, closedAt: NOW }
@@ -209,7 +262,8 @@ describe('the data interface', () => {
       expect(seen.map((r) => r.status)).toEqual([200, 200, 200, 200])
       expect(seen[0].text).toContain('Anitha Raman')
       for (const secret of [order.token, ...Object.values(secrets), '"holdsPiece"']) expect(seen.filter((r) => r.text.includes(secret))).toEqual([])
-      for (const field of ['token', 'panSealed', 'dobSealed', 'sender', 'holdsPiece']) expect([field, (await ask(who, 'GET', `/orders?where[${field}][exists]=true`)).status]).toEqual([field, 400])
+      for (const field of ['token', 'panSealed', 'dobSealed', 'sender', 'holdsPiece']) for (const asked of [`/orders?where[${field}][exists]=true`, `/orders?sort=${field}`, `/orders?where[cameFrom.${field}][exists]=true`, `/order-events?where[order.${field}][like]=a`, `/complaints?where[or][0][order.${field}][exists]=true`])
+        expect([asked, (await ask(who, 'GET', asked)).status]).toEqual([asked, 400])
     }
   })
   it('lets an editor write complaints and nothing else', async () => {
@@ -225,6 +279,9 @@ describe('the data interface', () => {
     const send = async (method: string, path: string, data: object) => (JSON.parse((await ask('editor', method, path, data)).text) as { doc: { id: number; settledAt: string | null } }).doc
     const told = await send('POST', '/complaints', { name: 'Anitha Raman', phone: '+91 98470 86990', text: 'The box came open.', state: 'settled', answer: 'We sent another box.', settledAt: '2020-01-01T00:00:00.000Z' })
     expect(Date.now() - Date.parse(told.settledAt ?? '')).toBeLessThan(60_000)
+    // A day that cannot be read is said beside its box. It is no fault of the site.
+    const odd = await ask('editor', 'POST', '/complaints', { name: 'Anitha Raman', phone: '+91 98470 86990', text: 'The box came open.', receivedAt: 'yesterday' })
+    expect([odd.status, odd.text]).toEqual([400, expect.stringContaining('Received')])
     // The three years until it is deleted begin with that day, whatever is changed afterwards.
     expect((await send('PATCH', `/complaints/${told.id}`, { copySentBy: 'whatsapp' })).settledAt).toBe(told.settledAt)
     expect((await send('PATCH', `/complaints/${told.id}`, { state: 'in-hand' })).settledAt).toBeNull()

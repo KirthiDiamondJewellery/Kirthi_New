@@ -4,7 +4,7 @@ import { refresh } from '@/hooks/revalidate'
 import { BOUTIQUES_IN_ORDER } from './contact'
 import { idOf } from './eachBox'
 import { dayInWords, indiaDate } from './india'
-import type { Boutique, Facts, Keys, Mode, Selling, Shop, Site, SiteSetting } from './orders/contract'
+import type { Boutique, Facts, Kept, Keys, Mode, Selling, Shop, Site, SiteSetting } from './orders/contract'
 import { waysOf } from './orders/quote'
 import { ownTerms } from './orders/texts'
 import { siteOrigin } from './site'
@@ -119,10 +119,14 @@ export async function pagesOf(payload: Payload, s: Selling, req?: PayloadRequest
 export const lackOf = async (payload: Payload, site: Site, req?: PayloadRequest) =>
   missing({ ...site, env: process.env, pages: Object.fromEntries((await pagesOf(payload, site.s, req)).map((p) => [p.field, true])) })
 
-// While the shop has closed itself, `pause` says since when and why. `refusals` counts how often Razorpay has refused to make a link.
-export const KV = { pause: 'shop:pause', refusals: 'shop:refusals' }
+/**
+ * What stands in `payload.kv`, each with its type in `Kept`. While the shop has closed itself, `pause` says since when and why.
+ * `refusals` counts how often in a row Razorpay has refused to make a link. `tidy` is the last run of the timer, and `number`
+ * the last number of an order that was used, typed in after a backup was restored.
+ */
+export const KV = { pause: 'shop:pause', refusals: 'shop:refusals', tidy: 'shop:tidy', number: 'shop:number' } as const satisfies Record<keyof Kept, string>
 export async function shopOf(payload: Payload, site: Site): Promise<Shop> {
-  const at = place(process.env), [lack, pause] = await Promise.all([lackOf(payload, site), payload.kv.get<NonNullable<Shop['pause']>>(KV.pause)])
+  const at = place(process.env), [lack, pause] = await Promise.all([lackOf(payload, site), payload.kv.get<Kept['pause']>(KV.pause)])
   // In a trial the lists are shown and nothing more, so that the way can be tried before the owner has answered.
   const open = site.s.on && at && !pause && (at === 'test' || !lack.missing.length)
   return { state: open ? at : 'closed', mode: modeNow(), ...lack, pause, s: site.s }
@@ -135,6 +139,6 @@ export async function pauseShop(payload: Payload, text: string) {
   await refresh()
 }
 export async function resumeShop(payload: Payload) {
-  for (const key of Object.values(KV)) await payload.kv.delete(key)
+  for (const key of [KV.pause, KV.refusals]) await payload.kv.delete(key)
   await refresh()
 }

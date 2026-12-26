@@ -23,11 +23,15 @@ const run = (...command: string[]) => {
   const r = spawnSync('pnpm', ['-s', ...command], { encoding: 'utf8', env: { ...process.env, VERCEL_ENV: '', NODE_ENV: 'production', NEXT_PUBLIC_SITE_URL: 'https://house.test' } })
   return { ok: r.status === 0, said: r.stdout + r.stderr }
 }
-const copy = url.split('/').pop() + '_copy'
+const copy = url.split('/').pop() + '_copy', isOpen = (address: string) => on(address, async (c) => (await c.query('SELECT "on" FROM selling')).rows[0].on)
 
 beforeAll(async () => {
   const payload = await (await import('payload')).getPayload({ config: (await import('@/payload.config')).default })
   await payload.create({ collection: 'users', data: { email: 'owner@test.invalid', password: 'a long enough pass phrase', role: 'owner' } })
+  // Online buying was tried here, and there it opens whatever is missing.
+  for (const name of ['RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET']) vi.stubEnv(name, 'rzp_test_made_up')
+  await payload.updateGlobal({ slug: 'selling', data: { on: true } })
+  vi.unstubAllEnvs()
   await on(url, markAsLive)
   // A database is copied only while nobody is in it.
   await payload.db.pool.end()
@@ -37,6 +41,7 @@ beforeAll(async () => {
 afterAll(async () => { vi.unstubAllEnvs(); await server(`DROP DATABASE IF EXISTS ${copy}`) })
 
 describe('the live database', () => {
+  it('keeps nothing of a trial that would open online buying before the owner says so there', async () => { expect(await isOpen(url)).toBe(false) })
   it('is opened by nobody else, neither for its tables nor for what is in them', async () => {
     expect(await open()).toMatch(/^This is the live database, and this is not the live site\./)
     vi.stubEnv('VERCEL_ENV', 'preview')
@@ -64,8 +69,9 @@ describe('the live database', () => {
     expect(await open(copyUrl)).toMatch(/still holds customers/)
   })
   it('may move: a backup that takes its place, or a new server, is the live one as soon as the live site has been there', async () => {
+    await on(copyUrl, (c) => c.query('UPDATE selling SET "on" = true'))
     await on(copyUrl, markAsLive)
-    expect(await on(copyUrl, whose)).toEqual({ empty: false, owner: 'live' })
+    expect([await on(copyUrl, whose), await isOpen(copyUrl)]).toEqual([{ empty: false, owner: 'live' }, true])
     // The mark from before the name of the database stood in it.
     await on(copyUrl, (c) => c.query(`COMMENT ON TABLE payload_migrations IS 'live'`))
     expect(await on(copyUrl, whose)).toEqual({ empty: false, owner: 'live' })

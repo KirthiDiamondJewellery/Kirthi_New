@@ -139,7 +139,11 @@ describe('the pause', () => {
     expect(refreshed).toEqual([['/', 'layout']])
     await resumeShop(payload)
     expect([await shopNow(payload), await payload.kv.get(KV.refusals), refreshed.length]).toMatchObject([{ state: 'live', pause: null }, null, 2])
+    // The last number that was used before a backup was restored has nothing to do with it: without it the next order would get a number that stands on a voucher already.
+    await payload.kv.set(KV.number, 'W2627-0042')
     await resumeShop(payload)
+    expect(await payload.kv.get(KV.number)).toBe('W2627-0042')
+    await payload.kv.delete(KV.number)
   })
 })
 

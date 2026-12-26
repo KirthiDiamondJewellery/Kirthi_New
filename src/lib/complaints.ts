@@ -12,7 +12,9 @@ export function monthLater(from: Date) {
 export const newComplaint: NewComplaint = ({ data, operation, originalDoc }) => {
   const now = new Date(), settledAt = data.state === 'settled' ? (originalDoc?.settledAt ?? now.toISOString()) : null
   if (operation === 'update') return { ...data, settledAt }
-  const told = data.receivedAt ? new Date(data.receivedAt) : now, received = told > now ? now : told
+  const told = new Date(data.receivedAt || now), received = told > now ? now : told
+  // The box itself says that this is no date.
+  if (Number.isNaN(told.getTime())) return data
   return { ...data, number: newReference(), receivedAt: received.toISOString(), settleBy: monthLater(received), settledAt }
 }
 
