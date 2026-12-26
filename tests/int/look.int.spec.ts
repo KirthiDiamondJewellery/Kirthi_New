@@ -349,8 +349,8 @@ describe('what is found', () => {
     await make('enquiries', { name: 'Ambika', phone: PHONE, notes: 'Of the other family.' })
     expect(all(await look('Ambika Longname'))).toHaveLength(1)
     // Two halves of a number in two boxes are no number, although one box stands right behind the other.
-    await make('enquiries', { name: 'Halves', phone: PHONE, message: 'My old one began with 91234', context: '56789 is the end of it' })
-    expect(all(await look('91234 56789'))).toEqual([])
+    await make('enquiries', { name: 'Halves', phone: PHONE, message: 'My old one began with 90000', context: '99998 is the end of it' })
+    expect(all(await look('90000 99998'))).toEqual([])
   })
   it('no more than fifty of one list are opened, and how many there are is said', async () => {
     await sql(`INSERT INTO enquiries (name, phone, status, created_at, updated_at) SELECT 'Manyperson Test', '+919000000004', 'new', now() - n * interval '1 minute', now() FROM generate_series(1, 60) AS n`)
@@ -402,8 +402,8 @@ describe('what is found', () => {
     for (const typed of ['Norma', 'Ali', '90000 77777']) expect(all(await look(typed)).filter((e) => e.list === 'pages').map((e) => [e.title, e.places.map((p) => p.text)]), typed).toEqual([['Loud', ['Norma was here. Ali too, at 90000 77777.']]])
   }, 240_000)
   it('the database reads a pattern as this program does', async () => {
-    const typed = ['Anita Test', 'Anu', 'José', 'അനു', '98470 86990', '2612251', 'anita.t+x%y@example.com', 'House 12345', "o'neil@example.com", 'anita-m_test@ex-ample.com', 'Strauß', 'İpek', '(0484) 261-2251']
-    const boxes = ['ANITA test', 'anu-raj', 'January', 'Ánu', 'Jose\u0301', 'JOSÉ', 'അനു', 'അനുപമ', '+91 (0)98470-86990', '൯൮൪൭൦ ൮൬൯൯൦', '98470869901', '0484 261 2251', 'Anita.T+x%y@EXAMPLE.com.', 'anita.t+x%y@example.com.au', 'xanita.t+x%y@example.com', '9123456', '12345', 'a\nAnu\tb', "O'Neil@example.com", '“Anu”', 'ANITA-M_TEST@ex-ample.com', 'anita-m_test@ex-ample.com.', 'x-anita-m_test@ex-ample.com', 'anita-m_test@ex-ample.com-pany', 'STRAUSS', 'Strauß', 'strauss', 'ipek', 'İPEK', 'i\u0307pek', 'ſtrauß']
+    const typed = ['Anita Test', 'Anu', 'José', 'അനു', '98470 86990', '1112251', 'anita.t+x%y@example.com', 'House 12345', "o'neil@example.com", 'anita-m_test@ex-ample.com', 'Strauß', 'İpek', '(0484) 111-2251']
+    const boxes = ['ANITA test', 'anu-raj', 'January', 'Ánu', 'Jose\u0301', 'JOSÉ', 'അനു', 'അനുപമ', '+91 (0)98470-86990', '൯൮൪൭൦ ൮൬൯൯൦', '98470869901', '0484 111 2251', 'Anita.T+x%y@EXAMPLE.com.', 'anita.t+x%y@example.com.au', 'xanita.t+x%y@example.com', '9123456', '12345', 'a\nAnu\tb', "O'Neil@example.com", '“Anu”', 'ANITA-M_TEST@ex-ample.com', 'anita-m_test@ex-ample.com.', 'x-anita-m_test@ex-ample.com', 'anita-m_test@ex-ample.com-pany', 'STRAUSS', 'Strauß', 'strauss', 'ipek', 'İPEK', 'i\u0307pek', 'ſtrauß']
     for (const t of typed) for (const p of finder(understood(t) as Sought).patterns) for (const b of boxes) expect((await sql('SELECT $1::text ~ $2::text AS yes', [b, p]))[0].yes, `${t} in ${b}`).toBe(new RegExp(p).test(b))
   })
 })
@@ -419,14 +419,14 @@ describe('what stays of a look', () => {
     for (const level of ['info', 'warn', 'error', 'debug', 'trace', 'fatal'] as const) vi.spyOn(payload.logger, level).mockImplementation(keep as never)
     for (const level of ['log', 'info', 'warn', 'error'] as const) vi.spyOn(console, level).mockImplementation(keep)
     const before = Date.now()
-    expect((await look('Quxandra Nowhereperson 98989 12121 quxandra@nowhere.invalid', 'editor')).lists).toEqual([])
+    expect((await look('Quxandra Nowhereperson 90000 99999 quxandra@nowhere.invalid', 'editor')).lists).toEqual([])
     const [line] = (await payload.find({ collection: 'audit-log', sort: '-id', limit: 1, depth: 0 })).docs
     expect(line).toMatchObject({ userEmail: 'editor@test.invalid', action: 'looked for a person', area: 'enquiries' })
     expect(line.document ?? '').toBe(''); expect(Date.parse(line.at!)).toBeGreaterThanOrEqual(before - 1000)
     const left: string[] = []
-    for (const { t } of await sql(`SELECT table_name AS t FROM information_schema.tables WHERE table_schema = 'public'`)) if ((await sql(`SELECT 1 FROM "${t}" r WHERE r::text ~* 'quxandra|nowhereperson|98989' LIMIT 1`)).length) left.push(t as string)
+    for (const { t } of await sql(`SELECT table_name AS t FROM information_schema.tables WHERE table_schema = 'public'`)) if ((await sql(`SELECT 1 FROM "${t}" r WHERE r::text ~* 'quxandra|nowhereperson|90000.?99999' LIMIT 1`)).length) left.push(t as string)
     expect(left).toEqual([])
-    expect(said.join('\n')).not.toMatch(/quxandra|nowhereperson|98989/i)
+    expect(said.join('\n')).not.toMatch(/quxandra|nowhereperson|90000.?99999/i)
   })
   it('without its line in the record no look is made', async () => {
     const create = payload.create.bind(payload)

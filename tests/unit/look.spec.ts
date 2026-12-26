@@ -13,8 +13,8 @@ const found = (typed: string, ...boxes: string[]) => { const f = finder(read(typ
 describe('what was typed', () => {
   it('is told apart: a name, a number, an address', () => {
     expect(read('Mrs Anita Nair-Test, +91 98470-86990 anita.test@example.com')).toEqual({ words: ['Anita', 'Nair', 'Test'], asOne: 'AnitaNairTest', numbers: ['9847086990'], addresses: ['anita.test@example.com'], aside: ['Mrs'] })
-    expect(read('  0484 261 2251 ')).toEqual({ words: [], asOne: '', numbers: ['4842612251'], addresses: [], aside: [] })
-    expect(read('+91 98470 86990 +971 50 123 4567, 2612251').numbers).toEqual(['9847086990', '01234567', '2612251'])
+    expect(read('  0484 111 2251 ')).toEqual({ words: [], asOne: '', numbers: ['4841112251'], addresses: [], aside: [] })
+    expect(read('+91 98470 86990 +971 50 123 4567, 1112251').numbers).toEqual(['9847086990', '01234567', '1112251'])
     expect(read('൯൮൪൭൦ ൮൬൯൯൦').numbers).toEqual(['9847086990'])
   })
   it('leaves titles and initials aside only when a name is there without them', () => {
@@ -26,7 +26,7 @@ describe('what was typed', () => {
   it('is sent back with what to do when nothing can be looked for', () => {
     for (const typed of ['', '   ', '...', '@']) expect(understood(typed)).toMatch(/^Type a name, a number or an e-mail address\.$/)
     expect(understood('A')).toMatch(/one letter/i)
-    expect(understood('98470 86990 98950 12345')).toMatch(/comma between two numbers/)
+    expect(understood('98470 86990 90000 12345')).toMatch(/comma between two numbers/)
     expect(understood('word '.repeat(9))).toMatch(/more than a name/i)
     expect(understood('x'.repeat(201))).toMatch(/more than a name/i)
   })
@@ -68,13 +68,13 @@ describe('a number', () => {
   it('is found by its last ten figures, however it was written', () => {
     for (const typed of ['98470 86990', '+91 98470 86990', '09847086990', '0091-9847086990'])
       for (const box of ['+919847086990', '98470 86990', '098470-86990', '(+91) 98470.86990', 'Call 98 47 08 69 90 after six', '98470/86990.', '൯൮൪൭൦ ൮൬൯൯൦', 'tel:+919847086990']) expect(found(typed, box), `${typed} in ${box}`).toBe(true)
-    expect(found('0484 2612251', '+91 484 261 2251')).toBe(true)
-    expect(found('2612251', '+91 484 261 2251')).toBe(true)
+    expect(found('0484 1112251', '+91 484 111 2251')).toBe(true)
+    expect(found('1112251', '+91 484 111 2251')).toBe(true)
   })
   it('from the Gulf is found with its country code and without, and with the zero that is dialled only there', () => {
     for (const typed of ['+971 50 123 4567', '00971501234567', '+971 (0)50 123 4567', '050 123 4567'])
       for (const box of ['+971501234567', '+971 (0)50-1234567', 'Has 050-123 4567 in Dubai']) expect(found(typed, box), `${typed} in ${box}`).toBe(true)
-    for (const typed of ['+974 5512 3456', '5512 3456']) for (const box of ['+97455123456', '5512 3456']) expect(found(typed, box), `${typed} in ${box}`).toBe(true)
+    for (const typed of ['+974 1112 3456', '1112 3456']) for (const box of ['+97411123456', '1112 3456']) expect(found(typed, box), `${typed} in ${box}`).toBe(true)
     for (const typed of ['+971 50 123 4567', '050 123 4567']) for (const box of ['+971501234568', '+971551234567', '+9715012345671']) expect(found(typed, box), `${typed} in ${box}`).toBe(false)
   })
   it('is not found in another, nor put together out of two', () => {
