@@ -105,6 +105,14 @@ describe('words that come from several boxes', () => {
     const { title, openGraph } = await aboutArticle(at('gia-or-igi'))
     expect([title, openGraph?.title]).toEqual([{ absolute: 'GIA or IGI: which should you choose? Kirthi Diamond Jewellery' }, 'GIA or IGI: which should you choose?'])
   })
+  it('pages that say nothing themselves are described by the sentence for the whole site, each behind its own name', async () => {
+    await payload.updateGlobal({ slug: 'site-settings', data: { defaultDescription: 'Diamond jewellery in Kochi and Calicut.' } as never })
+    await make('pages', { title: 'Kirthi Brides', slug: 'brides', layout: [{ blockType: 'bridalSelection', heading: 'Stories', mode: 'latest' }] }); await make('pages', { title: 'How long does it take?', slug: 'how-long' })
+    const about = async (slug: string) => (await aboutPage(page(slug))).description
+    expect([await about('brides'), await about('how-long')]).toEqual(['Kirthi Brides. Diamond jewellery in Kochi and Calicut.', 'How long does it take? Diamond jewellery in Kochi and Calicut.'])
+    await payload.updateGlobal({ slug: 'site-settings', data: { defaultDescription: null } as never })
+    expect(await about('how-long')).toBe('How long does it take? Kirthi Diamond Jewellery.')
+  })
   it('the lines of an address are told apart wherever it stands on one line', async () => {
     const shop = await make('boutiques', { name: 'Kirthi, Calicut', slug: 'calicut', streetAddress: '61/11508A, Opposite Federal Bank\nPuthiyara', locality: 'Calicut', postalCode: '673004', phone: '+91 98470 00002', hours: [{ days: ['Monday'], opens: '10:00', closes: '19:00' }] })
     await make('pages', { title: 'Visit', slug: 'visit', layout: [{ blockType: 'boutiqueCard' }, { blockType: 'map', boutique: shop.id }] })
