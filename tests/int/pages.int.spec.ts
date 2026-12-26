@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { prerenderToNodeStream } from 'react-dom/static'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import config from '@/payload.config'
+import { runTogether } from '../../scripts/verify/reading'
 
 vi.mock('next/headers', () => ({ draftMode: async () => ({ isEnabled: false }), headers: async () => new Headers() }))
 const { default: PiecePage } = await import('@/app/(frontend)/shop/[slug]/page')
@@ -60,6 +61,8 @@ describe('a piece', () => {
 describe('a list', () => {
   it('has a way to the pages beside it that is true of any order', async () => {
     for (let i = 0; i < 25; i++) await make('pieces', { name: `Piece ${i}` })
+    // Read without its styles, as assistants do, “Page 1 of 2” is not one word with “Next page”.
+    for (const page of [1, 2]) expect(runTogether(await draw(BoutiqueList({ page })))).toEqual([])
     const ways = async (page: number) => [...(await draw(BoutiqueList({ page }))).matchAll(/<a class="btn" [^>]*href="([^"]+)"[^>]*>([^<]*page)</g)].map((m) => `${m[2]}: ${m[1]}`)
     expect([await ways(1), await ways(2)]).toEqual([['Next page: /shop/page/2'], ['Previous page: /shop']])
   })
