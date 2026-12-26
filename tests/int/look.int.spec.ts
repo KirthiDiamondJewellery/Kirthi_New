@@ -252,7 +252,12 @@ describe('where visitors can see it', () => {
     expect(old.notes[0]).toMatch(/^Only in an earlier version, of \d+ \w+ \d{4} at .+\. Only staff can see it\.$/)
     // The same name in the entry as it is now, and in versions before it: both are said.
     await change('bridal-stories', renamed.id, { brideName: 'Hemalatha Oldname', timeTaken: '4 weeks' })
-    expect((await only('bridal-stories', 'Hemalatha Oldname'))).toMatchObject({ open: [expect.stringMatching(/^\/brides\//)], notes: ['It stands in 1 earlier version too.'] })
+    expect((await only('bridal-stories', 'Hemalatha Oldname'))).toMatchObject({ open: [expect.stringMatching(/^\/brides\//)], notes: ['It stands in 1 earlier version too.'], says: expect.stringMatching(/ With it we keep the signed consent paper and an earlier version of it, which no page shows\.$/) })
+    // Taken out once more, it is left in both of them.
+    await change('bridal-stories', renamed.id, { brideName: 'H.' })
+    const both = await only('bridal-stories', 'Hemalatha Oldname')
+    expect(both.notes).toEqual([expect.stringMatching(/^Only in an earlier version, of /), 'It stands in 1 earlier version too.'])
+    expect(both.says).toBe(`2 earlier versions of the bridal story “${renamed.title}”. With it we keep the signed consent paper, which no page shows.`)
   })
   it('a testimonial where a page shows it, and only once the person has agreed', async () => {
     const t = await make('testimonials', { source: 'Indira Quotename', text: 'Kind.', consentConfirmed: true })

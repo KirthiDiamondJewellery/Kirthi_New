@@ -71,13 +71,14 @@ async function reach(list: string, doc: Row, shown: Shown): Promise<{ open: stri
   return open.length ? { open } : { open, note: list === 'media' ? 'No page shows it, but whoever has the address of its file can open it.' : `No page shows it. ${STAFF}` }
 }
 
-/** The line for the answer to the person: what it is, what of theirs it holds, where it can be seen, what belongs to it and when it goes. */
-function line(list: string, { doc, old }: State, title: string, open: string[], goes: boolean): string {
+/** The line for the answer to the person: what it is, what of theirs it holds, where it can be seen, what belongs to it and when it goes. `older` is in how many earlier versions they stand too. */
+function line(list: string, { doc, old }: State, title: string, open: string[], older: number, goes: boolean): string {
   const { as, holds, beside } = LOOKED_IN[list], filled = (v: unknown) => (Array.isArray(v) ? v.length > 0 : v !== null && v !== undefined && v !== '')
   const within = (path: string) => path.split('.').reduce<unknown>((v, box) => (v as Row | null | undefined)?.[box], doc)
-  const named = (boxes: Record<string, string> = {}) => [...new Set(Object.entries(boxes).filter(([path]) => filled(within(path))).map(([, said]) => said))], of = named(holds), more = named(beside)
+  const named = (boxes: Record<string, string> = {}) => [...new Set(Object.entries(boxes).filter(([path]) => filled(within(path))).map(([, said]) => said))], of = named(holds)
+  const versions = (n: number) => (n === 1 ? 'an earlier version' : `${n} earlier versions`), more = [...named(beside), ...(older && !old ? [`${versions(older)} of it`] : [])]
   const what = as.replace('{title}', () => title).replace('{day}', () => dayInWords(String(doc.createdAt)))
-  const said = `${old ? 'an earlier version of ' : ''}${what}${of.length ? `, with ${andList(of)}` : ''}.`
+  const said = `${old ? `${versions(older + 1)} of ` : ''}${what}${of.length ? `, with ${andList(of)}` : ''}.`
   return `${said[0].toUpperCase()}${said.slice(1)}${open.length ? ` Everybody can see it at ${andList(open.map((path) => siteOrigin() + path))}.` : ''}${more.length ? ` With it we keep ${andList(more)}, which no page shows.` : ''}${goes ? ` We delete it on ${dayInWords(String(doc.goesOn))}.` : ''}`
 }
 
@@ -88,7 +89,7 @@ async function told(list: string, config: Config, id: Id, states: State[], hit: 
   const { doc } = state, { open, note } = state.live ? await reach(list, doc, shown) : { open: [] as string[], note: undefined }
   const goes = Boolean(doc.doNotUse && doc.goesOn)
   // The last version is the entry itself, and beneath a change that waits there is one for what is on the site.
-  const same = Number(hit.last) + Number(Boolean(state.live && f.enough(hit.now) && !hit.last)), older = state.old || states[0].doc.deletedAt ? 0 : hit.times - same
+  const same = Number(hit.last) + Number(Boolean(state.old || (state.live && f.enough(hit.now) && !hit.last))), older = states[0].doc.deletedAt ? 0 : Math.max(0, hit.times - same)
   const title = String((doc.filename ? doc.title || doc.filename : list === 'enquiries' ? doc.rightName || doc.name : null) || ('label' in config && typeof config.label === 'string' ? config.label : headingOf(doc)))
   return {
     id, title, href: state.href, sure: f.sure(hit.now | hit.then), places: places.slice(0, most), more: Math.max(0, places.length - most), open: seen ? open : [], goes,
@@ -96,9 +97,9 @@ async function told(list: string, config: Config, id: Id, states: State[], hit: 
       state.note,
       doc.doNotUse ? (goes ? `It is not used any more, and is deleted for good on ${dayInWords(String(doc.goesOn))}.` : 'It is not used any more. No day is set on which it is deleted.') : null,
       open.length && !seen ? 'Visitors can see this entry, but not the part of it where this stands.' : note,
-      older > 0 ? `It stands in ${older === 1 ? '1 earlier version' : `${older} earlier versions`} too.` : null,
+      older ? `It stands in ${older === 1 ? '1 earlier version' : `${older} earlier versions`} too.` : null,
     ].filter((n) => typeof n === 'string'),
-    says: line(list, state, title, seen ? open : [], goes), name: LOOKED_IN[list].person?.map((box) => doc[box]).find(Boolean) as string | undefined,
+    says: line(list, state, title, seen ? open : [], older, goes), name: LOOKED_IN[list].person?.map((box) => doc[box]).find(Boolean) as string | undefined,
   }
 }
 
