@@ -34,8 +34,8 @@ function smaller(a: PNG, b: PNG, side: number) {
  * Point by point: the sensitivity is the one that notices a photograph that has stayed blurred. At half of it a whole page
  * of them passed as unchanged. And made smaller, because point by point a price that is gone is a few hundred points of a
  * page, and a page on another ground differs nowhere enough to count. The limits stand between what must be noticed (three
- * digits of a price are gone: 61 at an eighth; another ground: from 14 at a fortieth) and letters that lie one point
- * beside where they were (29 and 8). tests/unit/pictures.spec.ts holds them there.
+ * digits of a price are gone: 108 at an eighth, the words beside it: 51; another ground: from 14 at a fortieth) and letters
+ * that lie one point beside where they were (25 and 4). tests/unit/pictures.spec.ts holds them there.
  */
 export function difference(a: PNG, b: PNG) {
   const { width, height } = a, diff = new PNG({ width, height })
