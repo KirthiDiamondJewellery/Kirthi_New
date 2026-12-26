@@ -89,7 +89,10 @@ const CHANGE = 'that is not published yet'
 const filled = (v: unknown) => (Array.isArray(v) ? v.length > 0 : v !== null && v !== undefined && v !== '')
 const within = (doc: Row, path: string) => path.split('.').reduce<unknown>((v, box) => (v as Row | null | undefined)?.[box], doc)
 const sentence = (words: string) => `${words[0].toUpperCase()}${words.slice(1)}.`
-const quoted = (names: string[]) => andList(names.map((name) => `“${name}”`))
+/** A bride may allow her initials alone, so her name can stand where that of a guest would. Nobody but the house knows. */
+const THEIR_OWN = ' [If it is their own story, add its title, its address and what we keep with it.]'
+/** The boxes in which somebody stands, by name, but no more than three. */
+const quoted = (names: string[]) => andList([...names.slice(0, 3).map((name) => `“${name}”`), ...(names.length > 3 ? [names.length === 4 ? 'one more box' : `${names.length - 3} more boxes`] : [])])
 /** In how many earlier versions they stand, the one in which they were found among them. */
 const versions = ({ state, older }: Held) => { const n = older + Number(Boolean(state.old)); return n ? [n === 1 ? 'an earlier version' : `${n} earlier versions`] : [] }
 
@@ -109,15 +112,14 @@ function line(list: string, held: Held): string {
   const { state, first, title, seen, ours, open, waits, goes } = held, { as, yours = as, holds, beside, theirs, kept } = LOOKED_IN[list], { doc } = theirs ? first : state
   // The moment, and not only the day: somebody can send two requests in one day.
   const what = (held.under ? as : yours).replace('{title}', () => title).replace('{day}', () => momentInWords(String(doc.createdAt)))
-  const everybody = ` Everybody can see it at ${andList(open.map((path) => siteOrigin() + path))}.`, until = goes ? ` We delete it on ${dayInWords(goes)}.` : ''
-  if (held.under) return `${sentence(`${what} that mentions you, under ${held.under}`)}${open.length && seen ? everybody : kept === true ? '' : ' Only our staff can see it.'}${until}`
   const under = ours.length && kept !== true && state === first ? `under ${quoted(ours)}` : ''
-  if (kept !== true && !theirs && !seen && (first.live || state.old)) return mention(what, under, held)
-  const named = (boxes: Record<string, string> = {}) => [...new Set(Object.entries(boxes).filter(([path]) => filled(within(doc, path))).map(([, said]) => said))]
+  const own = theirs && held.under ? THEIR_OWN : ''
+  if (kept !== true && (!theirs || held.under) && !seen && (first.live || state.old)) return mention(what, under, held) + own
+  const named = (boxes: Record<string, string> = {}) => (held.under ? [] : [...new Set(Object.entries(boxes).filter(([path]) => filled(within(doc, path))).map(([, said]) => said))])
   const of = named(holds), more = [...named(beside), ...(under ? [`what stands ${under}`] : []), ...(waits ? [`a change ${CHANGE}`] : []), ...versions(held).map((v) => `${v} of it`)]
-  const all = open.length ? of : [...of, ...more], told = sentence(`${what}${all.length ? `, with ${andList(all)}` : ''}`)
-  const seenBy = open.length ? everybody : kept === true ? '' : list === 'media' ? ' No page shows it.' : ' Only our staff can see it.'
-  return `${told}${seenBy}${open.length && more.length ? ` With it we keep ${andList(more)}, which no page shows.` : ''}${until}`
+  const all = open.length ? of : [...of, ...more], told = sentence(`${what}${held.under ? ` that mentions you, under ${held.under}` : ''}${all.length ? `, with ${andList(all)}` : ''}`)
+  const seenBy = open.length ? ` Everybody can see it at ${andList(open.map((path) => siteOrigin() + path))}.` : kept === true ? '' : list === 'media' ? ' No page shows it.' : ' Only our staff can see it.'
+  return `${told}${seenBy}${open.length && more.length ? ` With it we keep ${andList(more)}, which no page shows.` : ''}${goes ? ` We delete it on ${dayInWords(goes)}.` : ''}${own}`
 }
 
 /** What an entry is called: by its title, and where it has none that headingOf knows, such as an old address, by what its list takes for one. */
@@ -132,12 +134,12 @@ async function told(list: string, config: Config, id: Id, states: State[], hit: 
   const read = states.map((state) => ({ state, ...placesIn(list, config, state, f) })), [first] = states
   const { state, places, ours, mine } = read.find((r) => f.enough(r.bits)) ?? { state: { ...first, note: 'It stands in a part of it that cannot be shown here.' }, places: [], ours: [], mine: 0 }
   const { doc } = state, seen = places.some((p) => p.seen), { open, note } = first.live ? await reach(list, first.doc, seen, shown) : { open: [] as string[], note: undefined }
-  const { own, person = [] } = LOOKED_IN[list], under = own && !f.enough(mine) ? quoted([...new Set(places.map((p) => p.name))]) || 'a box that cannot be shown here' : null, another = Boolean(own) && !under && !f.named(mine)
+  const { as, yours = as, own, person = [] } = LOOKED_IN[list], under = own && !(person.length ? f.enough(mine) : mine) ? quoted([...new Set(places.map((p) => p.name))]) || 'a box that cannot be shown here' : null, another = person.length > 0 && !under && !f.named(mine)
   const day = doc.doNotUse && doc.goesOn ? String(doc.goesOn) : null, goes = day && nightOf(day), change = Boolean(first.live) && states.some((s) => !s.live && !s.old), waits = change && hit.last
   // The last version is the entry as it was saved last, and beneath a change that waits there is one for what is on the site.
   const same = Number(hit.last) + Number(Boolean(state.old) || (change && f.enough(hit.now))), older = first.doc.deletedAt && !state.old ? 0 : Math.max(0, hit.times - same)
   return {
-    id, title: called(list, config, doc), href: state.href, sure: own ? f.sure(mine) && !another : f.sure(hit.now | hit.then), mentions: Boolean(under), places: places.slice(0, most), more: Math.max(0, places.length - most), seen, open, goes: Boolean(goes), once: !LOOKED_IN[list].as.includes('{'),
+    id, title: called(list, config, doc), href: state.href, sure: own ? f.sure(mine) && !another : f.sure(hit.now | hit.then), mentions: Boolean(under), places: places.slice(0, most), more: Math.max(0, places.length - most), seen, open, goes: Boolean(goes), once: !yours.includes('{'),
     about: list === 'enquiries' ? `Sent on ${momentInWords(String(doc.createdAt))} with the number ${readable(String(doc.phone))}.${doc.rightPhone ? ` The right number is ${readable(String(doc.rightPhone))}.` : ''}` : null,
     careful: under ? `What you typed stands only under ${under}, so this may be about somebody else. Do not delete it for this person alone.` : another ? 'The name is not the one you typed. A family can share a number or an address, so make sure before you tick this.' : null,
     notes: [

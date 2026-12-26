@@ -72,7 +72,7 @@ function Letter({ theirs, look }: { theirs: Entry[]; look: Result }) {
   return (
     <section className="kd-card">
       <h2>An answer to this person</h2>
-      <p>First make sure that it is really this person who asks: call the number the house already has, not one given now.{found ? ' Then tick above what belongs to them. Two people can have the same name.' : ''}</p>
+      <p>First make sure that it is really this person who asks: call the number the house already has, not one given now.{found ? ' Then tick above what belongs to them.' : ''}</p>
       <div className="kd-letter" ref={text}>{letter.split(/(\[[^\]]*\])/).map((part, i) => (i % 2 ? <mark key={i}>{part}</mark> : part))}</div>
       <p>Fill in what stands in square brackets before you send it. Nothing is sent by the site.</p>
       <div className="kd-answer"><button type="button" className="btn btn--style-primary" onClick={copy}>Copy the answer</button><p role="status">{done.letter === letter ? done.says : ''}</p></div>
@@ -121,7 +121,7 @@ export function LookFor() {
       {result ? (
         <>
           <p>{result.aside.length ? `Left aside, because it stands in too many names: ${quoted(result.aside)}. ` : ''}A name is found only as it is spelt. Look for other spellings too, also in Malayalam, and for the number and the e-mail address.</p>
-          {result.lists.some((l) => l.entries.some((e) => !e.sure)) ? <p><strong>What is not ticked yet may belong to somebody else.</strong> Two people can have the same name. Compare the day and the number before you tick or delete anything.</p> : null}
+          {result.lists.some((l) => l.entries.some((e) => !e.sure)) ? <p><strong>What is not ticked yet may belong to somebody else.</strong> Several people can have the same name, or a part of the same number. Compare the day and the number before you tick or delete anything.</p> : null}
           {!result.lists.length && result.words.length > 1 ? (
             <div className="kd-answer"><p>No entry holds all of these words. Look for one of them:</p>{result.words.map((w) => <button key={w} type="button" className="btn btn--style-secondary" onClick={() => { box.current!.value = w; void look(w) }}>{w}</button>)}</div>
           ) : null}

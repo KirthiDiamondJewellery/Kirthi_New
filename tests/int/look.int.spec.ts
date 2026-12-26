@@ -213,6 +213,8 @@ describe('every list', () => {
 })
 
 describe('where visitors can see it', () => {
+  // Said wherever somebody is named in a story and it may be about somebody else.
+  const whose = ' [If it is their own story, add its title, its address and what we keep with it.]'
   it('a published story, while its consent and a hidden section are for staff only', async () => {
     vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://house.test')
     const { id } = await story({ title: 'By the water', brideName: 'Revathi Storyname', consent: { confirmed: true, document: paper.id, notes: 'Agreed by Bhavani Noteperson.' }, layout: [{ blockType: 'richText', hidden: true, body: text('With Chandrika Hiddenperson.') }, { blockType: 'pullQuote', quote: 'Said by Damayanti Quoteperson.' }] })
@@ -225,10 +227,11 @@ describe('where visitors can see it', () => {
     for (const [typed, place] of [['Bhavani Noteperson', 'Consent to publish, Notes'], ['Chandrika Hiddenperson', 'Content, section 1 (Text), Body']])
       expect(await only('bridal-stories', typed)).toMatchObject({ seen: false, open: ['/brides/by-the-water'], places: [{ name: place, seen: false }], notes: [] })
     expect((await only('bridal-stories', 'Bhavani Noteperson')).says).toBe(bride.says)
-    expect((await only('bridal-stories', 'Chandrika Hiddenperson')).says).toBe('The bridal story “By the water”. Everybody can see it at https://house.test/brides/by-the-water. With it we keep the signed consent paper, our notes about the consent and what stands under “Content, section 1 (Text), Body”, which no page shows.')
+    expect((await only('bridal-stories', 'Chandrika Hiddenperson')).says).toBe(`A note with a bridal story, under “Content, section 1 (Text), Body”. Only our staff can see it.${whose}`)
     expect((await only('bridal-stories', 'Damayanti Quoteperson')).open).toEqual(['/brides/by-the-water'])
     await make('case-studies', { title: 'A ring for two', clientQuote: 'Said by Gayathri Clientname.', finished: [{ item: (await picture()).id }], consent: { confirmed: true, document: paper.id, notes: 'Signed by Kousalya Consentname.' }, _status: 'published' })
-    for (const typed of ['Gayathri Clientname', 'Kousalya Consentname']) expect((await only('case-studies', typed)).says, typed).toBe('The story of a commission, “A ring for two”, with its pictures. Everybody can see it at https://house.test/bespoke/a-ring-for-two. With it we keep the signed consent paper and our notes about the consent, which no page shows.')
+    expect((await only('case-studies', 'Kousalya Consentname')).says).toBe('The story of a commission, “A ring for two”, with its pictures. Everybody can see it at https://house.test/bespoke/a-ring-for-two. With it we keep the signed consent paper and our notes about the consent, which no page shows.')
+    expect((await only('case-studies', 'Gayathri Clientname')).says).toMatch(/^The story of a commission that mentions you, under “[^”]+”\. Everybody can see it at https:\/\/house\.test\/bespoke\/a-ring-for-two\. \[/)
     // A section can have a name by which staff find it again. No page shows that name.
     const { slug } = await page({ title: 'About us', layout: [{ blockType: 'pullQuote', blockName: 'By Ezhil Sectionname', quote: 'Kind.' }] })
     expect(await only('pages', 'Ezhil Sectionname')).toMatchObject({ seen: false, open: [`/${slug}`], places: [{ seen: false }], says: 'A note with the page “About us”, under “Content, section 1 (Pull quote), Block Name”. Only our staff can see it.' })
@@ -247,7 +250,7 @@ describe('where visitors can see it', () => {
   it('not a section that is hidden in such a change, nor one of a kind that the site no longer has', async () => {
     const live = await story({})
     await change('bridal-stories', live.id, { layout: [{ blockType: 'richText', hidden: true, body: text('With Fareeda Hiddenchange.') }], _status: 'draft' }, { draft: true })
-    expect((await only('bridal-stories', 'Fareeda Hiddenchange')).says).toMatch(/\. With it we keep the signed consent paper and a change that is not published yet, which no page shows\.$/)
+    expect((await only('bridal-stories', 'Fareeda Hiddenchange')).says).toBe(`A change to a bridal story that is not published yet. Only our staff can see it.${whose}`)
     const old = (await payload.db.create({ collection: 'pages', data: { title: 'From before', slug: 'from-before', _status: 'published', layout: [{ blockType: 'noLongerHere', text: 'With Meenakshi Goneblock.' }] } })) as unknown as Doc
     expect(await only('pages', 'Meenakshi Goneblock')).toMatchObject({ id: old.id, seen: false, open: ['/from-before'], places: [], notes: ['It stands in a part of it that cannot be shown here.'], says: 'A note with the page “From before”. Only our staff can see it.' })
   })
@@ -272,9 +275,10 @@ describe('where visitors can see it', () => {
     expect(both.notes).toEqual([expect.stringMatching(/^Only in an earlier version, of /), 'It stands in 1 earlier version too.'])
     expect(both.says).toMatch(/^The bridal story “.*”\. Everybody can see it at .* With it we keep the signed consent paper and 2 earlier versions of it, which no page shows\.$/)
     // A box that is gone from the entry is not told as if it were still there: the earlier version is what is left of it.
-    const hid = await story({ layout: [{ blockType: 'richText', hidden: true, body: text('With Iravati Hiddenonce.') }] })
+    const hid = await story({ consent: { confirmed: true, notes: 'Signed by Iravati Hiddenonce.', document: paper.id }, layout: [{ blockType: 'richText', hidden: true, body: text('With Ishani Hiddenguest.') }] })
     // What belongs to the story is told as it is now.
     await change('bridal-stories', hid.id, { layout: [], consent: { confirmed: true, document: paper.id, notes: 'Signed.' } })
+    expect((await only('bridal-stories', 'Ishani Hiddenguest')).says).toBe(`An earlier version of a bridal story. Only our staff can see it.${whose}`)
     expect((await only('bridal-stories', 'Iravati Hiddenonce')).says).toMatch(/\. With it we keep the signed consent paper, our notes about the consent and an earlier version of it, which no page shows\.$/)
     // As long as the story is not on the site, its earlier versions are not either.
     await change('bridal-stories', renamed.id, { _status: 'draft' })
@@ -462,6 +466,25 @@ describe('what is found', () => {
     const mention = await only('people', 'Gopalan Teacher')
     expect(mention).toMatchObject({ mentions: true, sure: false, seen: true, says: expect.stringMatching(/^An entry among the people of our house that mentions you, under “Biography”\. Everybody can see it at /) }); expect(mention.says).toContain(`https://house.test/${slug}`)
     expect(await only('people', 'Janaki Elder')).toMatchObject({ mentions: false, name: 'Janaki Elder', says: expect.stringMatching(/^Your entry among the people of our house, with your name, your role and a text about you\. Everybody can see it at /) })
+  })
+  it('nor is somebody who is only named in the story or the quote of others, and they do not hear whose it is', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://house.test')
+    const { id, slug } = await story({ title: 'Devika and Arun', brideName: 'Devika', consent: { confirmed: true, document: paper.id, notes: 'Signed by her father, 98470 11223' }, credits: [{ role: 'Photographs', name: 'Suresh Lensname' }] })
+    const at = `Everybody can see it at https://house.test/brides/${slug}.`, whose = ' [If it is their own story, add its title, its address and what we keep with it.]'
+    expect(await only('bridal-stories', 'Suresh Lensname')).toMatchObject({ mentions: true, sure: false, careful: 'What you typed stands only under “Credits, row 1, Name”, so this may be about somebody else. Do not delete it for this person alone.', says: `A bridal story that mentions you, under “Credits, row 1, Name”. ${at}${whose}` })
+    // What belongs to the story is told to the bride, also when her whole name stands nowhere, and to whoever has signed.
+    for (const [typed, sure] of [['Devika', false], ['Devika Lensname', false], ['98470 11223', true], ['Devika Otherwise 98470 11223', true]] as const)
+      expect(await only('bridal-stories', typed), typed).toMatchObject({ mentions: false, sure, careful: null, says: `The bridal story “Devika and Arun”. ${at} With it we keep the signed consent paper and our notes about the consent, which no page shows.` })
+    await change('bridal-stories', id, { _status: 'draft' })
+    expect((await only('bridal-stories', 'Suresh Lensname')).says).toBe(`A bridal story that mentions you, under “Credits, row 1, Name”, with an earlier version of it. Only our staff can see it.${whose}`)
+    const kept = await make('case-studies', { title: 'For Ramesh Clientname', brief: text('The stones were set by Rajan Settername.'), consent: { confirmed: true, document: paper.id }, _status: 'published' })
+    expect((await only('case-studies', 'Rajan Settername')).says).toBe(`The story of a commission that mentions you, under “The client’s brief”. Everybody can see it at https://house.test/bespoke/${kept.slug}.${whose}`)
+    // Whoever is named all over a story hears of three places, and that there are more.
+    const often = await story({ title: 'By the river', layout: Array.from({ length: 6 }, () => ({ blockType: 'richText', body: text('With Lakshmi Oftenname.') })) }), boxes = [1, 2, 3].map((i) => `“Content, section ${i} (Text), Body”`).join(', ')
+    expect(await only('bridal-stories', 'Lakshmi Oftenname')).toMatchObject({ careful: expect.stringContaining(`only under ${boxes} and 3 more boxes, so`), says: `A bridal story that mentions you, under ${boxes} and 3 more boxes. Everybody can see it at https://house.test/brides/${often.slug}.${whose}` })
+    await make('testimonials', { source: 'Meera Quotingname', text: 'Rajan Settername was kind.', consentConfirmed: true })
+    expect((await only('testimonials', 'Rajan Settername')).says).toBe('A quote about our house that mentions you, under “Text or excerpt”. Only our staff can see it.')
+    expect((await only('testimonials', 'Meera Quotingname')).says).toBe('What “Meera Quotingname” has said about our house. Only our staff can see it.')
   })
   it('a family shares a number: with another name than the one that was typed nothing is ticked, and the answer greets nobody', async () => {
     await make('enquiries', { name: 'Suresh Familyname', phone: '+919000000007' })
