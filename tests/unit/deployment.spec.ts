@@ -93,7 +93,7 @@ describe('a version that waits to go live', () => {
   })
   it('has the same name at the host as the runbook says', () => {
     expect(readFileSync('docs/runbook.md', 'utf8')).toMatch(/`candidate` and `verify`/)
-    expect(readFileSync('.github/workflows/verify.yml', 'utf8')).toMatch(/^jobs:\n {2}verify:/m)
+    expect(readFileSync('.github/workflows/verify.yml', 'utf8')).toMatch(/^jobs:\n(?:.*\n)*? {2}verify:$/m)
   })
 })
 

@@ -1,12 +1,13 @@
 /**
  * verify: one command that runs all the checks and writes verify-report/index.html and report.json.
- * Not covered: many files uploaded at once, an article with pictures in its text built through the screens, and publishing at a set time.
+ * Not covered: many files uploaded at once, and an article with pictures in its text built through the screens.
  *
  *   pnpm verify                      build on a throwaway database, start the app, check it, clean up
  *   pnpm verify --url https://…      check production, or a deployment that waits to go live (no build, no test data).
  *                                    If the host has locked its address, the key belongs in VERCEL_AUTOMATION_BYPASS_SECRET.
  *   pnpm verify --skip performance   leave a named check out (it is reported as not run)
  *   pnpm verify --only a11y          run the named checks alone, and what they stand on
+ *   pnpm verify --part lists         do one of the parts that run beside each other on GitHub (parts.ts)
  */
 import 'dotenv/config'
 import { execSync } from 'node:child_process'
@@ -22,6 +23,7 @@ import { filmChecks } from './films'
 import { healthCheck } from './health'
 import { apart, check, NEEDED, plan, results, run, runBeside, startServer, tail, bringKey } from './lib'
 import { MARKERS, ONLY_HERE } from './onlyHere'
+import { PARTS } from './parts'
 import { plantedFaults } from './planted'
 import { outageCheck } from './outage'
 import { writeReport } from './report'
@@ -38,6 +40,10 @@ const remote = flag('--url')?.replace(/\/$/, '')
 const named = (name: string) => args.flatMap((a, i) => (a === name ? (args[i + 1] ?? '').split(',') : []))
 plan.skip = new Set(named('--skip'))
 if (args.includes('--only')) plan.only = new Set(named('--only'))
+if (args.includes('--part')) {
+  plan.part = flag('--part') ?? ''
+  if (!PARTS[plan.part]) { console.error(`There is no part “${plan.part}”. There are: ${Object.keys(PARTS).join(', ')}.`); process.exit(2) }
+}
 for (const id of NEEDED) if (plan.skip.has(id)) { console.error(`“${id}” cannot be left out: the other checks stand on it.`); process.exit(2) }
 const started = new Date()
 const PORT = 3210
@@ -72,7 +78,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => 
 let commit = 'no commit'
 try { commit = execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim() + (execSync('git status --porcelain', { encoding: 'utf8' }).trim() ? ' (with uncommitted changes)' : '') } catch { /* not a repository */ }
 const trial = Boolean(remote && trialAddress(remote))
-const report = (finished: boolean) => writeReport('verify-report', { target: remote ? `${remote}${trial ? ' (a trial address)' : ''}` : 'Local build on a throwaway database', when: started.toISOString().replace('T', ' ').slice(0, 16) + ' UTC', node: process.versions.node, commit }, results, finished)
+const report = (finished: boolean) => writeReport('verify-report', { target: remote ? `${remote}${trial ? ' (a trial address)' : ''}` : `Local build on a throwaway database${plan.part ? `, the part “${plan.part}”` : ''}`, when: started.toISOString().replace('T', ' ').slice(0, 16) + ' UTC', node: process.versions.node, commit }, results, finished)
 plan.after = () => { report(false) }
 
 async function main() {

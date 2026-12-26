@@ -5,16 +5,22 @@ on:
   push:
     branches: [main, phase-4-templates]
 jobs:
-  verify:
-    # Every pull request and every change to main is checked. A failure holds back a merge only if the repository's
-    # settings require this check; in a private repository that setting needs a paid plan. In any case the host lets
-    # no version go live whose check has failed (docs/runbook.md, "Every later deployment").
-    # On the working branch the checks run when the commit message contains [verify]. A failure is then written
-    # into the run's summary without failing the run, so nobody is sent an e-mail about work in progress.
+  # Every pull request and every change to main is checked. A failure holds back a merge only if the repository's
+  # settings require the check "verify"; in a private repository that setting needs a paid plan. In any case the host lets
+  # no version go live whose check has failed (docs/runbook.md, "Every later deployment").
+  # On the working branch the checks run when the commit message contains [verify]. A failure is then written
+  # into the run's summary without failing the run, so nobody is sent an e-mail about work in progress.
+  part:
+    # One after the other they take three quarters of an hour. scripts/verify/parts.ts says which check belongs where.
+    name: ${{ matrix.part }}
     if: github.event_name != 'push' || github.ref == 'refs/heads/main' || contains(github.event.head_commit.message, '[verify]')
     continue-on-error: ${{ github.event_name == 'push' && github.ref != 'refs/heads/main' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [code, lists, stories, site]
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 40
     permissions:
       contents: read
     services:
@@ -33,10 +39,34 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium webkit
-      - run: pnpm verify
+      - run: pnpm verify --part ${{ matrix.part }}
         env:
           VERIFY_ADMIN_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
           PAYLOAD_SECRET: ci-only
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: 'verify-report-${{ matrix.part }}', path: verify-report, retention-days: 7 }
+  verify:
+    # Makes one report of all parts. It fails when something failed, and when something was done by none of them.
+    needs: part
+    if: ${{ !cancelled() && needs.part.result != 'skipped' }}
+    continue-on-error: ${{ github.event_name == 'push' && github.ref != 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with: { version: 10 }
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v8
+        with: { pattern: verify-report-*, path: parts }
+      - run: pnpm exec tsx scripts/verify/join.ts parts
       - name: Write the result into the run's summary
         if: always()
         run: node scripts/verify/summary.mjs verify-report/report.json

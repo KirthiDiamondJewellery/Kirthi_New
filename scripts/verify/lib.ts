@@ -3,6 +3,7 @@ import { closeSync, mkdtempSync, openSync, readFileSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { chromium, type Browser } from '@playwright/test'
+import { partOf } from './parts'
 
 export type Status = 'pass' | 'fail' | 'waiting' | 'skipped'
 /** "apart" marks a check that has no place in this kind of run. It is listed like the others that did not run, but nobody has left it out. */
@@ -14,7 +15,7 @@ export const results: Result[] = []
  * What this run leaves out or is limited to, set from the command line; what happens after each check; and how long one may
  * take. A check that hangs must not take the others with it. The longest takes about seven minutes.
  */
-export const plan = { skip: new Set<string>(), only: null as Set<string> | null, after: () => {}, limit: 15 * 60_000 }
+export const plan = { part: null as string | null, skip: new Set<string>(), only: null as Set<string> | null, after: () => {}, limit: 15 * 60_000 }
 /** The other checks stand on these, so they always run. "engine" is the run itself. */
 export const NEEDED = ['build', 'first-account', 'crawl', 'engine']
 
@@ -64,7 +65,11 @@ export function closeWithCheck<T extends { close: () => unknown }>(thing: T): T 
 export type Say = { fail: (m: string) => void; note: (m: string) => void; wait: (m: string) => void; skip: (m: string) => void; stopped: () => boolean }
 
 /** Enters a check that has no place in this kind of run, so that the report never looks complete without it. */
-export function apart(id: string, title: string, why: string) { results.push({ id, title, status: 'skipped', ms: 0, notes: [], reason: why, apart: true }); plan.after() }
+export function apart(id: string, title: string, why: string): Result {
+  const r: Result = { id, title, status: 'skipped', ms: 0, notes: [], reason: why, apart: true }
+  results.push(r); plan.after()
+  return r
+}
 
 /**
  * Runs one check. A check passes unless it reports a failure.
@@ -73,6 +78,7 @@ export function apart(id: string, title: string, why: string) { results.push({ i
  * and never counted as a pass. On GitHub everything has to run, so there a check that cannot run has failed.
  */
 export async function check(id: string, title: string, fn: (c: Say) => Promise<void> | void, limit = plan.limit) {
+  if (plan.part && partOf(id) !== plan.part && !NEEDED.includes(id)) return apart(id, title, `It runs beside this one, in the part “${partOf(id)}”.`)
   const r: Result = { id, title, status: 'pass', ms: 0, notes: [] }
   const out = plan.skip.has(id) ? 'Left out with --skip.' : plan.only && !plan.only.has(id) && !NEEDED.includes(id) ? 'Left out with --only.' : null
   if (out) { r.status = 'skipped'; r.reason = out; results.push(r); return r }
@@ -110,9 +116,9 @@ export async function check(id: string, title: string, fn: (c: Say) => Promise<v
 
 /** Runs checks and gives back what they found without putting it into the report: for the test of the checks themselves. */
 export async function aside(only: string[], fn: () => Promise<unknown>) {
-  const before = { only: plan.only, after: plan.after }, kept = results.splice(0), log = console.log
-  plan.only = new Set(only); plan.after = () => {}; console.log = () => {}
-  try { await fn(); return results.filter((r) => r.status !== 'skipped') } finally { results.splice(0); results.push(...kept); plan.only = before.only; plan.after = before.after; console.log = log }
+  const before = { part: plan.part, only: plan.only, after: plan.after }, kept = results.splice(0), log = console.log
+  plan.part = null; plan.only = new Set(only); plan.after = () => {}; console.log = () => {}
+  try { await fn(); return results.filter((r) => r.status !== 'skipped') } finally { results.splice(0); results.push(...kept); Object.assign(plan, before); console.log = log }
 }
 
 /** The system's own "timeout" also stops whatever the command has started. Node alone would leave that running. */
