@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { writeFile } from 'node:fs/promises'
 import type { CollectionBeforeOperationHook } from 'payload'
 import { APIError } from 'payload'
@@ -47,12 +48,15 @@ export const edges: CollectionBeforeOperationHook = async ({ args, operation, re
 
 /** What belongs to one file, and to one decision about it. */
 const ITS_OWN = ['id', 'createdAt', 'updatedAt', 'url', 'thumbnailURL', 'filename', 'mimeType', 'filesize', 'width', 'height', 'sizes', 'prefix', '_objectKey', 'approved', 'approvedBy', 'approvedOn']
-/** A copy is made from the file as it lies here. Payload would fetch it from the site’s own address, which gives a stranger nothing that is not finished. */
+/**
+ * A copy is made from the file as it lies here. Payload would fetch it from the site’s own address, which gives a stranger
+ * nothing that is not finished. In storage it gets a folder of its own, as every upload does: nobody guesses where it lies.
+ */
 export const copyHere: CollectionBeforeOperationHook = async ({ args, operation, req }) => {
   const { duplicateFromID, ...rest } = args as { data?: object; duplicateFromID?: number | string }
   if (operation !== 'create' || !duplicateFromID || !req.user) return args
   const doc = await req.payload.findByID({ collection: 'media', id: duplicateFromID, depth: 0, req, overrideAccess: true })
   if (doc.withheld) throw new APIError('This was taken off the site, so no copy of it is made.', 400, undefined, true)
   req.file = { name: doc.filename!, data: await storedFile(req, 'media', doc.filename!), mimetype: doc.mimeType!, size: doc.filesize ?? 0 }
-  return { ...rest, data: { ...Object.fromEntries(Object.entries(doc).filter(([k]) => !ITS_OWN.includes(k))), ...rest.data } } as typeof args
+  return { ...rest, data: { ...Object.fromEntries(Object.entries(doc).filter(([k]) => !ITS_OWN.includes(k))), ...rest.data, ...(process.env.BLOB_READ_WRITE_TOKEN && { prefix: randomUUID() }) } } as typeof args
 }

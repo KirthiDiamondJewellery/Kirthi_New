@@ -263,6 +263,8 @@ describe('the edges and the middle of a photograph, set in the window of the adm
     const doc = await add('kept back.jpg', await photograph(), {}), original = await add('groom.jpg', await photograph())
     const copy = await save(`/api/media/${doc.id}/duplicate`, 'POST', {}, 'editor')
     expect([copy.errors, copy.doc?.width]).toEqual([undefined, 900])
+    // Like every other photograph it lies in a folder of its own: its name alone does not lead to it.
+    expect(kept().filter((f) => !f.startsWith('<key>/'))).toEqual([])
     const made = await add('groom wide.jpg', await photograph(1400, 1000), { alt: 'A groom', provenance: 'ai-extended', sourceOriginal: original.id, aiTool: 'A tool', aiNote: 'Wider' })
     await save(`/api/media/${made.id}`, 'PATCH', { approved: true }, 'owner')
     const second = await save(`/api/media/${made.id}/duplicate`, 'POST', {}, 'editor')
