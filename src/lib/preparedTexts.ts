@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto'
 import { sql } from '@payloadcms/db-postgres'
-import { APIError, beforeChangeTraverseFields, type CollectionSlug, commitTransaction, createLocalReq, type Field, initTransaction, killTransaction, type Payload, type ValidationFieldError, type Where } from 'payload'
+import { APIError, beforeChangeTraverseFields, type CollectionSlug, commitTransaction, createLocalReq, type Field, initTransaction, killTransaction, type Payload, type PayloadRequest, type ValidationFieldError, type Where } from 'payload'
 import { checkPublishable } from '@/hooks/publishRules'
 import { PREFIX } from './addresses'
+import { oneAtATime } from './oneAtATime'
 import { placeOf } from './placeOf'
 import { asQuestion, AT_ONCE, type AtOnce, formsOf, type PageText, type Row, type Texts } from './preparedFiles'
 
@@ -15,7 +16,7 @@ const drafted = (list: List): list is Drafted => (DRAFTS as readonly string[]).i
 /** What the report calls an entry: its address, or its words. */
 const nameOf = (list: List, d: Row) => (list === 'faqs' ? `Question: ${d.question}` : list === 'timeline' ? `Date: ${d.year}, ${d.title}` : list === 'techniques' ? `Technique: ${d.name}` : PREFIX[list] + d.slug)
 
-const markOf = (value: unknown) => createHash('sha256').update(JSON.stringify([1, value])).digest('hex').slice(0, 12)
+export const markOf = (value: unknown) => createHash('sha256').update(JSON.stringify([1, value])).digest('hex').slice(0, 12)
 /** The mark of an article that is only there so that the others can point at it. */
 const STUB = 'new'
 /** What stands in a date or a technique. Their lists do not note who saved them, so the words have to tell whether somebody has. */
@@ -26,11 +27,42 @@ const plainly = (s: string) => s.normalize('NFC').toLowerCase().replace(/[^\p{L}
 const fileOf = (name: string) => name.normalize('NFC').toLowerCase().replace(/\.(jpe?g|png|webp|avif|gif|heic|tiff?|mp4|mov|webm)$/, '').replace(/[\s_]+/g, '-')
 const isFilm = (name: string) => /\.(mp4|mov|webm)$/i.test(name)
 /** What a rule of the house finds wrong, one sentence for each. */
-const problemsOf = (ask: Promise<unknown>): Promise<string[]> => ask.then(() => [], (e) => { if (e instanceof APIError) return (e.data as { problems: string[] }).problems; throw e })
+export const problemsOf = (ask: Promise<unknown>): Promise<string[]> => ask.then(() => [], (e) => { if (e instanceof APIError) return (e.data as { problems: string[] }).problems; throw e })
 
 /** An entry as the texts find it. `why` says why it is left alone, and `out` that no page can show it. */
 type Known = { id: number; mark: string; what?: string; why?: string; out?: boolean }
-const GONE = 'it has been deleted for good', ONLINE = 'it is on the site, or has been', NEWER = 'What is prepared for it has changed since: put that in by hand'
+const ONLINE = 'it is on the site, or has been', CHANGED = 'somebody in the house has written or changed it', NEWER = 'What is prepared for it has changed since: put that in by hand'
+export const TRASHED = 'it is in the trash', GONE = 'it has been deleted for good', backWhen = (named: string) => `${GONE}. It is made again when “${named}” is written behind “write”`
+
+/** Why entries that were loaded are left alone from then on: somebody in the house has had them in hand. In a list without drafts only the trash tells. */
+export async function inHand(req: PayloadRequest, list: CollectionSlug, docs: { id: number; deletedAt?: unknown }[]) {
+  const { payload } = req, online = new Set<unknown>(), byHand = new Set<unknown>(), planned = new Set<string>()
+  if (docs.length && payload.collections[list].config.versions?.drafts) {
+    const { docs: versions } = await payload.findVersions({ collection: list as Drafted, where: { and: [{ parent: { in: docs.map((d) => d.id) } }, { or: [{ 'version._status': { equals: 'published' } }, { 'version.savedBy': { exists: true } }] }] }, select: { parent: true, version: { _status: true } }, pagination: false, depth: 0, trash: true, req })
+    for (const v of versions) (v.version._status === 'published' ? online : byHand).add(v.parent)
+    const { docs: plans } = await payload.find({ collection: 'payload-jobs', where: { and: [{ taskSlug: { equals: 'schedulePublish' } }, { completedAt: { exists: false } }] }, pagination: false, depth: 0, req })
+    for (const j of plans) { const { doc } = (j.input ?? {}) as { doc?: { relationTo: string; value: unknown } }; if (doc?.relationTo === list) planned.add(String(doc.value)) }
+  }
+  return (d: { id: number; deletedAt?: unknown }) => (d.deletedAt ? TRASHED : online.has(d.id) ? ONLINE : planned.has(String(d.id)) ? 'a day is planned for it' : byHand.has(d.id) ? CHANGED : undefined)
+}
+/**
+ * One short piece of work in the database, while nobody else who loads the same can write. What a rule of the house says
+ * against it is the reason to leave that entry alone, and then nothing of the work stays.
+ */
+export async function alone<T>(req: PayloadRequest, things: 'texts' | 'pieces', what: string, work: () => Promise<T>): Promise<T | { why: string }> {
+  try {
+    await initTransaction(req)
+    await oneAtATime(req, `prepared ${things}`)
+    const done = await work()
+    await commitTransaction(req)
+    return done
+  } catch (e) {
+    await killTransaction(req)
+    // A file store that is away says nothing against this one entry, and would not take the next one either.
+    if (!(e instanceof APIError) || e.status === 503) throw new Error(`It stopped at “${what}”`, { cause: e })
+    return { why: e.status === 423 ? `somebody has it open in the admin. Load the ${things} again later` : ((e.data as { errors?: ValidationFieldError[] } | null)?.errors?.map((x) => `${x.label ?? x.path}: ${x.message}`).join(' ') ?? e.message) }
+  }
+}
 export type Report = { made: string[]; renewed: string[]; same: string[]; left: { what: string; why: string }[]; waits: { what: string; for: string[] }[]; over: string[] }
 
 /**
@@ -49,15 +81,10 @@ export async function loadTexts(payload: Payload, texts: Texts, { write = false,
 
   /** Entries of an earlier run as they stand now, with the reason to leave one alone: somebody in the house has had it in hand. */
   const standing = async (list: List, where: Where) => {
-    const docs = await find(list, where, { draft: drafted(list) }), online = new Set<unknown>(), byHand = new Set<unknown>(), planned = new Set<string>()
-    if (drafted(list) && docs.length) {
-      const { docs: versions } = await payload.findVersions({ collection: list, where: { and: [{ parent: { in: docs.map((d) => d.id) } }, { or: [{ 'version._status': { equals: 'published' } }, { 'version.savedBy': { exists: true } }] }] }, select: { parent: true, version: { _status: true } }, pagination: false, depth: 0, trash: true, req })
-      for (const v of versions) (v.version._status === 'published' ? online : byHand).add(v.parent)
-      for (const j of await find('payload-jobs', { and: [{ taskSlug: { equals: 'schedulePublish' } }, { completedAt: { exists: false } }] })) { const { doc } = (j.input ?? {}) as { doc?: { relationTo: string; value: unknown } }; if (doc?.relationTo === list) planned.add(String(doc.value)) }
-    }
+    const docs = await find(list, where, { draft: drafted(list) }), whyLeft = await inHand(req, list, docs)
     return new Map(docs.map((d): [string, Known] => {
       const prepared = String(d.prepared), cut = prepared.lastIndexOf(' '), mark = prepared.slice(cut + 1)
-      const why = d.deletedAt ? 'it is in the trash' : online.has(d.id) ? ONLINE : planned.has(String(d.id)) ? 'a day is planned for it' : (drafted(list) ? byHand.has(d.id) : markOf(inside(list, d)) !== mark) ? 'somebody in the house has written or changed it' : undefined
+      const why = whyLeft(d) ?? (!drafted(list) && markOf(inside(list, d)) !== mark ? CHANGED : undefined)
       return [`${list}/${prepared.slice(0, cut)}`, { id: d.id, mark, what: nameOf(list, d), why, out: Boolean(d.deletedAt) }]
     }))
   }
@@ -110,7 +137,7 @@ export async function loadTexts(payload: Payload, texts: Texts, { write = false,
   const save = async (list: List, key: string, mark: string, data: Row): Promise<'made' | 'renewed' | 'same' | { why: string }> => {
     const name = `${list}/${key}`, what = nameOf(list, data)
     const judge = async (e?: Known) => {
-      if (e?.why === GONE) { if (!again.includes(what)) return { why: `${GONE}. It is made again when “${what}” is written behind “write”` } }
+      if (e?.why === GONE) { if (!again.includes(what)) return { why: backWhen(what) } }
       else if (e?.why) return { why: e.mark && e.mark !== mark && !e.out ? `${e.why}. ${NEWER}` : e.why }
       else if (e && (e.mark === mark || mark === STUB)) return 'same' as const
       return !drafted(list) && (await onSite(list, e?.id)) ? { why: 'a page of the site shows this list, and it would be seen there at once' } : null
@@ -120,15 +147,13 @@ export async function loadTexts(payload: Payload, texts: Texts, { write = false,
     const inItsPlace = async () => { const other = data.slug ? await holder(list, data.slug) : typed.get(plainly(what)); return other && ((await now()) ?? other) }
     seen.add(name)
     let had = known.get(name) ?? (await inItsPlace()), done: Awaited<ReturnType<typeof judge>> = await judge(had)
-    if (!done && write) try {
-      await initTransaction(req)
+    if (!done && write) done = await alone(req, 'texts', what, async () => {
       const db = payload.db.sessions![String(await req.transactionID)].db as { execute: (q: unknown) => Promise<unknown> }
-      await db.execute(sql`SELECT pg_advisory_xact_lock(hashtext('prepared texts'))`)
       // Somebody who saves this date or technique from here on waits until it is written, and has the last word.
       if (had?.id && !drafted(list)) await db.execute(sql`SELECT 1 FROM ${sql.identifier(list)} WHERE id = ${had.id} FOR UPDATE`)
       had = (await now()) ?? (had && !had.out ? { id: 0, mark: '', why: GONE, out: true } : await inItsPlace())
-      done = await judge(had)
-      if (!done) {
+      const left = await judge(had)
+      if (!left) {
         const all = { ...(form.finished(data) as Row), prepared: `${key} ${mark}` } as never, draft = drafted(list)
         const saved = (had?.id ? await payload.update({ collection: list as 'pages', id: had.id, data: all, draft, overrideLock: false, req }) : await payload.create({ collection: list as 'pages', data: all, draft, req })) as unknown as Entry
         if (data.slug && saved.slug !== data.slug) throw new APIError('there is already an entry with this address')
@@ -138,12 +163,8 @@ export async function loadTexts(payload: Payload, texts: Texts, { write = false,
         if (!noted.has(name)) await payload.db.upsert({ collection: 'payload-kv', data: { key: `prepared/${name}`, data: {} }, where: { key: { equals: `prepared/${name}` } }, select: {}, req })
         known.set(name, { id: saved.id, mark })
       }
-      await commitTransaction(req)
-    } catch (e) {
-      await killTransaction(req)
-      if (!(e instanceof APIError)) throw new Error(`It stopped at “${what}”`, { cause: e })
-      done = { why: e.status === 423 ? 'somebody has it open in the admin. Load the texts again later' : ((e.data as { errors?: ValidationFieldError[] } | null)?.errors?.map((x) => `${x.label ?? x.path}: ${x.message}`).join(' ') ?? e.message) }
-    }
+      return left
+    })
     if (done ? had : !write) known.set(name, done ? had! : { id: had?.id || -1, mark })
     return done ?? (had?.id && had.mark !== STUB ? 'renewed' : 'made')
   }
