@@ -132,7 +132,7 @@ Visitors see the total, its parts, and the day of the gold rate. From then on th
 
 If a page says **Price on request** although you entered everything, the gold rate is too old. The next part says what to do.
 
-**How it is sold** changes nothing on the page yet. Pieces cannot be bought on the website so far, and every page offers the enquiry, the call and WhatsApp. For a piece that is by enquiry only, search engines are not told the price.
+**How it is sold** changes nothing yet. Pieces cannot be bought on the website so far, and every page offers the enquiry, the call and WhatsApp. Search engines are told the price that stands on the page, as that of a piece sold in the boutiques. A piece without a price is not named to them as something for sale.
 
 ## The gold rate
 
