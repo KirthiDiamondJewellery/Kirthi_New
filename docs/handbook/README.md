@@ -254,6 +254,8 @@ A page may stand open on two screens: yours and a colleague's, or your phone and
 
 The same holds for photographs, for the lists without drafts and for the settings. There the admin may notice it at your first letter, and asks you to load the page again. When you go on writing in a colleague's draft, their words stay under **Versions**.
 
+Sometimes the admin says that something is still being saved from somewhere else, for example while a colleague changes many entries at once. What you typed is still on your screen. Wait a moment and save again.
+
 ## Changing several at once
 
 Tick the entries in a list. The buttons that appear then publish them, take them down, change one box in all of them, or delete them. An entry with a change that is still waiting stays as it is, and the admin names it. Publish it, or take it down, on its own page. An entry that is not on the website yet does not go there together with one changed box: choose **Save Draft** for it.

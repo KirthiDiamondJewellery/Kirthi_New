@@ -17,11 +17,21 @@ export const SAVER: Field[] = [
  * the rules below would let both pass, and Payload would mark both versions as the latest, so that the entry stood in its list
  * twice. The database lets go by itself when the save is written, or has failed. For that a save must never wait for a second
  * one of the same entry, so whatever the hooks change on the way is changed with their `req`.
+ *
+ * Nobody waits long. After four seconds, a second before the site gives up any question to its database, the person is told.
+ * And what was cut off in the middle, with a connection that nobody closed, lets go after five minutes, when the host has
+ * ended the request for certain.
  */
 async function itsTurn(req: PayloadRequest, list: string, id?: number | string) {
   const save = req.payload.db.sessions?.[String(await req.transactionID)]?.db as { execute: (question: unknown) => Promise<unknown> } | undefined
-  // One entry is held by its own row, as every other program holds it. Settings, and several entries of a list, are held by their name.
-  await save?.execute(id ? sql`SELECT 1 FROM ${sql.identifier(list.replaceAll('-', '_'))} WHERE id = ${id} FOR NO KEY UPDATE` : sql`SELECT pg_advisory_xact_lock(hashtext(${list}))`)
+  const limits = sql`set_config('lock_timeout', '4s', true), set_config('idle_in_transaction_session_timeout', '5min', true)`
+  try {
+    // One entry is held by its own row, as every other program holds it. Settings, and several entries of a list, are held by their name.
+    await save?.execute(id ? sql`SELECT ${limits} FROM ${sql.identifier(list.replaceAll('-', '_'))} WHERE id = ${id} FOR NO KEY UPDATE` : sql`SELECT ${limits}, pg_advisory_xact_lock(hashtext(${list}))`)
+  } catch (e) {
+    if (!['55P03', '40P01'].includes(String((e as { cause?: { code?: string } }).cause?.code))) throw e
+    throw new APIError('This is still being saved from somewhere else, so nothing was saved from this screen. Try once more in a moment.', 409, undefined, true)
+  }
 }
 
 /** How long an answer may be on its way before the same person counts as sitting at another screen, where no name of a screen tells. */
