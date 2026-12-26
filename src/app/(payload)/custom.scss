@@ -50,7 +50,23 @@ html[data-theme='dark'] .nav__link.active, html[data-theme='dark'] .nav__link:ho
 .collection-edit--users { overflow-x: clip; }
 
 /* The path to one version is longer than a phone is wide, and made the whole page wider with it. Here only the path can be pushed aside. The first screen has no path but a menu, which must not be cut off. */
-@media (max-width: 768px) { .app-header__step-nav-wrapper:has(a ~ a) { min-width: 0; overflow-x: auto; } }
+@media (max-width: 768px) { .app-header__step-nav-wrapper:has(a ~ a) { min-width: 0; overflow-x: auto; padding: 12px 8px; margin: -12px -8px; } }
+
+/* A finger needs 44 px. On a phone the small buttons keep their looks and answer beyond their edges as well, and in a list the whole cell leads to the entry. */
+@media (max-width: 1024px) {
+  .nav-toggler, .step-nav a, .app-header__account, button.array-field__header-action, button.blocks-field__header-action, .popup-button, .collapsible__drag, .array-field__add-row, .blocks-field__drawer-toggler, .upload__createNewToggler, .upload__listToggler, .list-create-new-doc__create-new-button, .default-list-view-tabs__button, .list-controls .pill, .clickable-arrow, .paginator__page, .card__actions .btn, .doc-controls .btn, .doc-tab {
+    position: relative; inset: auto;
+    &::after { content: ''; position: absolute; top: 50%; left: 50%; width: max(100%, 30px); height: max(100%, 44px); transform: translate(-50%, -50%); }
+  }
+  .checkbox-input__input input[type='checkbox'] { inset: -13px; width: 44px; height: 44px; margin: 0; }
+  tbody td > a:only-child::after { content: ''; position: absolute; inset: 0; }
+}
+/* The two arrows that sort a list stand side by side, and each is hit on its own with a mouse as well. */
+.sort-column__button { min-width: 24px; }
+
+/* The sign for one's own account is there to be seen. */
+.graphic-account__bg { stroke: var(--theme-elevation-500); }
+.graphic-account__head, .graphic-account__body { fill: var(--theme-elevation-500); }
 
 /* Dashboard */
 .kd { display: grid; gap: 20px; margin-bottom: 32px; }
