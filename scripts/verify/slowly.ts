@@ -17,16 +17,17 @@ const WORDS = 5000, ALL = 25_000, UNSEEN = 'words that cannot be seen: '
 type Box = { x: number; y: number; width: number; height: number }
 /** A picture of the screen as numbers. */
 async function pixels(picture: Buffer) { const { data, info } = await sharp(picture).removeAlpha().raw().toBuffer({ resolveWithObject: true }); return { data, width: info.width, height: info.height, k: info.width / SCREEN.width } }
-/** How far the light and the dark are apart at a place of it, from 0 to 255, and how much more red there is than blue. One plain colour is 0, and a place out of sight -1. */
+/** How far the light and the dark are apart at a place of it, from 0 to 255, how much more red there is than blue, and the largest step from one point to the next: a blurred stand-in has none. One plain colour is 0, and a place out of sight -1. */
 function inkAt({ data, width, height, k }: Awaited<ReturnType<typeof pixels>>, b: Box) {
   const tones = new Array<number>(256).fill(0), [left, top, right, bottom] = [b.x, b.y, b.x + b.width, b.y + b.height].map((v) => Math.round(v * k))
-  let all = 0, red = 0
-  for (let y = Math.max(0, top); y < Math.min(height, bottom); y++) for (let x = Math.max(0, left); x < Math.min(width, right); x++) {
-    const i = (y * width + x) * 3
-    tones[Math.round(data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114)]++; red += data[i] - data[i + 2]; all++
+  let all = 0, red = 0, step = 0
+  for (let y = Math.max(0, top); y < Math.min(height, bottom); y++) for (let x = Math.max(0, left), last = -1; x < Math.min(width, right); x++) {
+    const i = (y * width + x) * 3, now = Math.round(data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114)
+    if (last >= 0) step = Math.max(step, Math.abs(now - last))
+    last = now; tones[now]++; red += data[i] - data[i + 2]; all++
   }
   const tone = (part: number) => { let sum = 0; return tones.findIndex((n) => { sum += n; return sum >= all * part }) }
-  return all ? { light: tone(0.98) - tone(0.02), red: red / all } : { light: -1, red: 0 }
+  return all ? { light: tone(0.98) - tone(0.02), red: red / all, step } : { light: -1, red: 0, step: 0 }
 }
 /** Pictures of the screen beside each other, for the report. */
 const board = async (name: string, frames: Buffer[]) => {
@@ -256,7 +257,7 @@ const TRIALS: [name: string, what: string, run: (t: Trial) => Promise<void>][] =
     await open(page, door.base + PIECE); await shot()
     await push(-270)
     let was = NaN; const rests = async () => { const last = was; was = Math.round((await second.boundingBox())!.x); return was === last && was >= 0 && was < 60 }
-    if (!(await until(rests, 4000, 150))) say('a push of the finger does not bring it into sight')
+    if (!(await until(rests, 4000, 150))) return say('a push of the finger does not bring it into sight')
     if (!(await until(async () => (await count.textContent()) === '2', 2000, 100))) say(`it is in sight, and the words beneath it say that number ${await count.textContent()} is`)
     const state = async () => JSON.stringify([await second.boundingBox(), await count.textContent()]), before = await state(), { light } = await ink(second); await shot()
     if (light < 25) say(`its place is empty (${light})`)
@@ -295,7 +296,7 @@ const TRIALS: [name: string, what: string, run: (t: Trial) => Promise<void>][] =
     const { light } = await ink(stage)
     if (light < 60) say(`it is dark and empty (${light}), although the page behind it has a stand-in`)
     late.letGo()
-    if (!(await until(async () => (await inView(page)).file.includes('w=1920'), 8000, 100))) say('the picture never comes into it'); await sleep(400); await shot()
+    if (!(await until(async () => (await ink(stage)).step > 40, 8000, 200))) say('the picture never comes into it'); await shot()
   }],
   ['compare', 'A comparison of which one side has come', async ({ page, door, say, shot, ink }) => {
     const late = later(), both = page.locator('.compare').first(), slide = both.locator('input')
@@ -359,7 +360,7 @@ const TRIALS: [name: string, what: string, run: (t: Trial) => Promise<void>][] =
     await open(page, door.base + '/journal')
     const link = page.locator('main a[href="/journal/slow-article"]').first(), began = await here(page), arrives = (path: string) => until(async () => (await here(page)).path === path, 8000, 100)
     await link.tap(); await sleep(900); await link.tap(); await sleep(400); await shot()
-    article.letGo(); if (!(await arrives(ARTICLE))) say('tapped twice, a link does not lead on'); await sleep(400); await shot()
+    article.letGo(); if (!(await arrives(ARTICLE))) return say('tapped twice, a link does not lead on'); await sleep(400); await shot()
     if ((await here(page)).steps !== began.steps + 1) say(`tapped twice, a link makes ${(await here(page)).steps - began.steps} steps, so the way back seems to do nothing`)
     const next = page.locator('main a[href="/shop/slow-list-1"]').first(); await middle(next)
     await next.tap(); await sleep(900); await shot()
