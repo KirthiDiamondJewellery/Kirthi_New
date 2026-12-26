@@ -165,6 +165,30 @@ export async function staysOpen(page: Page, url: string, fail: Say) {
   if (gone) fail('the enquiry sheet is gone before it has moved away, as soon as something in it has finished a small movement of its own')
 }
 
+/** On a slow line somebody taps a link, and before the page has come opens the request form and writes. The page must not shut it. */
+export async function staysWhileComing(page: Page, base: string, fail: Say) {
+  let held: (() => void)[] | null = []
+  await page.route((url) => url.origin === new URL(base).origin, async (r) => { if (held && r.request().headers().rsc) await new Promise<void>((go) => held!.push(go)); await r.continue().catch(() => {}) })
+  try {
+    await page.goto(base + '/shop', { waitUntil: 'load' })
+    await page.waitForTimeout(600)
+    await page.locator('main a[href="/"]').first().click()
+    await page.waitForTimeout(600)
+    if (new URL(page.url()).pathname !== '/shop') return fail('the page comes although the line stands still, so this test says nothing')
+    await page.locator('[data-open="enquire"]:visible').first().click()
+    if (!(await until(page, 'enquire'))) return fail('while a page is on its way the enquiry sheet does not open')
+    await page.locator('#enquire [name="name"]').click()
+    await page.keyboard.type('Half a na')
+    const waiting = held; held = null; waiting.forEach((go) => go())
+    await page.waitForURL(base + '/')
+    await page.waitForTimeout(500)
+    if ((await open(page)) !== 'enquire') return fail('a page that was asked for before shuts the enquiry sheet while somebody writes in it')
+    await page.keyboard.type('me')
+    const name = await page.locator('#enquire [name="name"]').inputValue()
+    if (name !== 'Half a name') fail(`while somebody writes, a page that comes takes the keyboard away: the field holds “${name}”`)
+  } finally { held = null; await page.unrouteAll({ behavior: 'ignoreErrors' }) }
+}
+
 /** On a computer whose scrollbar takes room of its own, opening a window must not push the page sideways. */
 export async function noJump(base: string, fail: Say) {
   const browser = withKey(await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] }))
