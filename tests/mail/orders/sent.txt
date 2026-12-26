@@ -1,0 +1,73 @@
+=== to the buyer, with the PAN on the bill
+Subject: Order W2627-0001: your piece is on its way
+
+Dear Test Buyer,
+
+Your piece left us on 25 December 2026 with Test Courier, parcel number TC 100200. You sign for it. Please keep the parcel number to yourself. Please have a photo identity card ready. Only the courier at your door asks for the code of the parcel. Refuse the parcel if the seal is broken, and film the opening. It helps us both if something is wrong; your rights do not depend on it.
+
+The bill is inside. By law your PAN is printed on it. If you would like a copy with the PAN covered, tell us. Until the piece is in your hands it travels at our risk. You can still return it within 7 days after it has arrived.
+
+When it has arrived, please press “It has arrived” in your order:
+https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== to somebody else
+Subject: Order W2627-0001: your piece is on its way
+
+Dear Test Buyer,
+
+Your piece left us on 25 December 2026 with Test Courier, parcel number TC 100200. Deepa signs for it. Please keep the parcel number to yourself.
+
+The bill is inside, in a closed envelope with your name on it. Until the piece is in Deepa’s hands it travels at our risk. You can still return it within 7 days after it has arrived.
+
+A text you can pass on to Deepa: “A parcel for you comes with Test Courier in the next days. Please have a photo identity card ready. Only the courier at your door asks for the code of the parcel. Refuse the parcel if the seal is broken, and film the opening. It helps us both if something is wrong; your rights do not depend on it.”
+
+When it has arrived, please press “It has arrived” in your order:
+https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== made to order
+Subject: Order W2627-0001: your piece is on its way
+
+Dear Test Buyer,
+
+Your piece left us on 25 December 2026 with Test Courier, parcel number TC 100200. You sign for it. Please keep the parcel number to yourself. Please have a photo identity card ready. Only the courier at your door asks for the code of the parcel. Refuse the parcel if the seal is broken, and film the opening. It helps us both if something is wrong; your rights do not depend on it.
+
+The bill is inside. Until the piece is in your hands it travels at our risk.
+
+When it has arrived, please press “It has arrived” in your order:
+https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== again, after a repair
+Subject: Order W2627-0001: your piece is on its way
+
+Dear Test Buyer,
+
+Your piece left us on 26 December 2026 with Test Courier, parcel number TC 100201. You sign for it. Please keep the parcel number to yourself. Please have a photo identity card ready. Only the courier at your door asks for the code of the parcel. Refuse the parcel if the seal is broken, and film the opening. It helps us both if something is wrong; your rights do not depend on it.
+
+Until the piece is in your hands it travels at our risk.
+
+When it has arrived, please press “It has arrived” in your order:
+https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints

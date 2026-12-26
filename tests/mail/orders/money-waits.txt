@@ -1,0 +1,38 @@
+=== until later today
+Subject: Your payment reached us late: we write to you again today
+
+Dear Test Buyer,
+
+It is about Lotus ring. Your bank confirmed your payment of ₹2,46,099 to us only at 11:40 on 26 December, after the time had ended. Someone else is buying the piece at the moment, until 12:30. If it becomes free again, it is yours. If not, the full amount goes back to you. We write to you as soon as we know. Please do not pay again.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== until tomorrow
+Subject: Your payment reached us late: we write to you again tomorrow
+
+Dear Test Buyer,
+
+It is about Lotus ring. Your bank confirmed your payment of ₹2,46,099 to us only at 11:40 on 26 December, after the time had ended. Someone else is buying the piece at the moment, until 11:59 on 27 December. If it becomes free again, it is yours. If not, the full amount goes back to you. We write to you as soon as we know. Please do not pay again.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== nobody knows until when
+Subject: Your payment reached us late: we write to you again
+
+Dear Test Buyer,
+
+It is about Lotus ring. Your bank confirmed your payment of ₹2,46,099 to us only at 11:40 on 26 December, after the time had ended. Someone else is buying the piece at the moment. If it becomes free again, it is yours. If not, the full amount goes back to you. We write to you as soon as we know. Please do not pay again.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints

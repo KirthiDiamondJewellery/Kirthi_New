@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'fs'
 import type { Field } from 'payload'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { blocks } from '@/blocks'
 import * as content from '@/collections/content'
 import * as library from '@/collections/Media'
@@ -9,10 +9,12 @@ import * as globals from '@/globals'
 import * as selling from '@/globals/selling'
 import { placeOf } from '@/lib/placeOf'
 
+// The library the admin is made of brings stylesheets, which only a browser reads.
+vi.mock('@payloadcms/ui', () => ({ SetStepNav: () => null }))
 /** Read by staff, or by the admin itself. */
 const STAFF = ['enquiries', 'audit-log', 'problems', 'redirects', 'documents', 'verification', 'gold-rate', 'orders', 'order-events', 'complaints']
-/** Boxes of “Selling online” that are read by what is still being built: mails and staff, buying and the timer, the pages. When these are there, this list goes. */
-const COMING = ['alertsTo', 'courierClaim'].map((name) => `selling.${name}`)
+/** Boxes of “Selling online” that are read by what is still being built. */
+const COMING: string[] = []
 const SAYS = /not (yet )?(shown|used)|not on a page|for your own records|for finding it/i
 
 const files = ['src/app/(frontend)', 'src/app', 'src/components', 'src/lib', 'src/hooks', 'src/jobs']

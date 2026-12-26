@@ -1,0 +1,149 @@
+import { describe, expect, it } from 'vitest'
+import type { AlarmCode, Order, OrderEvent, PieceCopy } from '@/lib/orders/contract'
+import { DEFAULT_BANNED, findBanned, UNLAWFUL } from '@/lib/bannedVocabulary'
+import { alarmSays, isAlarm, isPressing, needs } from '@/lib/orders/needs'
+import { can, DONE_BY_HAND } from '@/lib/orders/rules'
+import { alarm, anOrder, aSite, asNow, COLLECT, days, later, paidThenEnded } from '../shop'
+
+const COPY = { name: 'Lotus ring', liesAt: 1, days: 14 } as PieceCopy, ANU = { handler: { id: 5, name: 'Anu' } as Order['handler'], handlerAt: 1 }
+const order = (x: Partial<Order>) => anOrder({ pieceCopy: COPY, ...x }), ended = (x: Partial<Order> = {}) => paidThenEnded({ pieceCopy: COPY, ...x })
+const AT_KOCHI = { delivery: 'collect', collectAt: 1 } as const, AT_CALICUT = { delivery: 'collect', collectAt: 2 } as const, MADE = { madeToOrder: true, holdsPiece: null } as const
+const mail = (what: string, x: Partial<OrderEvent>) => alarm(what, { kind: 'mail', ...x })
+/** "today: Check the PAN. [show-pan]" */
+const lines = (o: Order, events: OrderEvent[] = [], site = aSite()) => needs(asNow(o, events), site).map((n) => `${n.level}: ${n.text}${n.step ? ` [${n.step}]` : ''}`)
+
+const SITUATIONS: [string, Order, string[], OrderEvent[]?][] = [
+  // Before payment
+  ['somebody is paying', order({}), ['info: Waits for payment until 12:10.']],
+  ['the bank is silent', order({ attempt: 'pending' }), ['info: The bank has not answered yet, and the piece stays held. The site asks again by itself. [look]']],
+  ['Razorpay is silent', order({ attempt: 'unknown' }), ['info: Razorpay does not answer at the moment. The site asks again by itself. [look]']],
+  ['the time to pay is over', order({ payBy: later(-1) }), ['info: The time to pay is over. The site asks Razorpay once more, then the order ends by itself.']],
+  ['a transfer is on its way', order({ byTransfer: true, payBy: '2026-12-28T18:29:59.000Z', linkId: null }), ['info: Waits for a bank transfer until the end of Monday, 28 December.']],
+  ['the day of the transfer is over', order({ byTransfer: true, payBy: later(-1), linkId: null }), ['today: Has the transfer of ₹2,46,100 arrived? Look into the account. [paid-by-transfer]']],
+  ['late money waits', order({ state: 'expired', paymentId: 'pay_1', paidAmount: 24610000, nextAskAt: later(31) }), ['info: ₹2,46,100 has arrived late and waits until 12:30. Do nothing.']],
+  ['late money that cannot be used', order({ state: 'expired', paymentId: 'pay_1', refundDue: 24610000, refundBy: days(3) }), ['today: Refund ₹2,46,100 in Razorpay by 29 December.']],
+  ['an order that ended unpaid', order({ state: 'expired' }), []],
+  ['a hold for a client', order({ state: 'held', holdUntil: later(120) }), ['info: Held for the client until 14:00.']],
+  ['a hold whose time is over', order({ state: 'held', holdUntil: later(-1) }), ['today: The time of the hold is over. Is Lotus ring still in the showcase?']],
+  // A ready piece, from payment to the door
+  ['paid, and nobody has taken it', order({ state: 'paid' }), ['urgent: Take it out of the showcase now. [take]']],
+  ['the PAN has to be checked first', order({ state: 'paid', needsPan: true, panSealed: 'x', ...ANU }), ['today: Check the PAN. [show-pan]']],
+  ['there is no PAN any more', order({ state: 'paid', needsPan: true, ...ANU }), ['today: Check the PAN. [pan-ok]']],
+  ['the buyer was asked for his PAN today', order({ state: 'paid', needsPan: true, panWanted: true, ...ANU }), ['today: Waiting for the buyer’s PAN since 26 December. Call the buyer.'], [mail('pan-ask', { kind: 'step' })]],
+  ['two days ago', order({ state: 'paid', needsPan: true, panWanted: true, ...ANU }), ['urgent: Waiting for the buyer’s PAN since 24 December. Call the buyer.'], [mail('pan-ask', { kind: 'step', at: days(-2) })]],
+  ['ready to be packed', order({ state: 'paid', ...ANU }), ['today: Write the bill and send it. [pack]']],
+  ['on the day of payment', order({ state: 'paid', paidAt: later(-60), knownAt: later(-60), ...ANU }), ['today: Write the bill and send it tomorrow, not on the day of payment. [pack]']],
+  ['being packed', order({ state: 'paid', packingAt: later(-5), ...ANU }), ['today: Write the bill and send it. [send]']],
+  ['to be collected where it lies', order({ state: 'paid', ...AT_KOCHI, ...ANU }), ['today: Write the bill and put it aside. [ready]']],
+  ['to be collected in the other boutique', order({ state: 'paid', ...AT_CALICUT, ...ANU }), ['today: Bring it from Kochi to Calicut, with a delivery challan.', 'today: Write the bill and put it aside. [ready]']],
+  ['it has reached the other boutique', order({ state: 'paid', ...AT_CALICUT, ...ANU, handlerAt: 2 }), ['today: Write the bill and put it aside. [ready]']],
+  ['the promised day is near', order({ state: 'paid', ...ANU, promisedFirst: days(3), promisedBy: days(3) }), ['today: Write the bill and send it. [pack]', 'info: Promised by 29 December, in 3 days.']],
+  ['the promised day is tomorrow', order({ state: 'paid', ...ANU, promisedFirst: days(1), promisedBy: days(1) }), ['today: Write the bill and send it. [pack]', 'info: Promised by 27 December, that is tomorrow.']],
+  ['the promised day has passed', order({ state: 'paid', ...ANU, promisedFirst: days(-1), promisedBy: days(5) }), ['urgent: Late since 25 December. Call the buyer. [new-date]', 'today: Write the bill and send it. [pack]']],
+  ['sent yesterday', order({ state: 'sent' }), ['info: On its way since 25 December. When the courier has delivered it, say so here. [deliver]']],
+  ['sent three days ago', order({ state: 'sent', sentAt: days(-3) }), ['today: Sent 3 days ago. Ask the courier. [deliver]']],
+  ['waits at the boutique', order({ state: 'sent', ...AT_KOCHI }), ['info: Ready to collect since 25 December. When the buyer takes it, say so here. [deliver]']],
+  ['waits at the boutique for three days', order({ state: 'sent', ...AT_KOCHI, sentAt: days(-3) }), ['today: Waits to be collected since 23 December. Call the buyer. [deliver]']],
+  ['the buyer says that it has arrived', order({ state: 'delivered' }), ['today: The buyer says that it has arrived. The courier’s proof is missing. [proof]']],
+  ['delivered, and the proof is there', order({ state: 'delivered', proofAt: days(-1) }), []],
+  ['collected', order({ state: 'delivered', ...AT_KOCHI }), []],
+  // Made to order
+  ['made to order, paid an hour ago', order({ state: 'paid', ...MADE, paidAt: later(-60), knownAt: later(-60), wishes: 'Not sure,\nperhaps 12' }), ['today: Call about the size: “Not sure, perhaps 12”. Work can begin from 11:00 on 27 December. [take]']],
+  ['somebody has taken it', order({ state: 'paid', ...MADE, paidAt: later(-60), knownAt: later(-60), ...ANU }), ['today: Call about the size. Work can begin from 11:00 on 27 December.']],
+  ['a day later', order({ state: 'paid', ...MADE, ...ANU }), ['today: Work can begin. [begin]']],
+  ['a day later, and the PAN is not checked', order({ state: 'paid', ...MADE, ...ANU, needsPan: true, panSealed: 'x' }), ['today: Check the PAN. [show-pan]', 'today: Call about the size.']],
+  ['work has begun, and the e-mail is on its way', order({ state: 'making', ...MADE, ...ANU, workBegunAt: later(-5) }), ['info: The e-mail that work has begun is on its way to the buyer. Until it has left, he can still cancel.'], [mail('work-begun', { to: 'buyer', dueAt: later(-5) })]],
+  ['the e-mail does not go out', order({ state: 'making', ...MADE, ...ANU, workBegunAt: later(-15) }), ['today: Tell the buyer that work has begun: the e-mail does not go out. [told]'], [mail('work-begun', { to: 'buyer', tries: 1 })]],
+  ['an hour has passed', order({ state: 'making', ...MADE, ...ANU, workBegunAt: later(-61) }), ['today: Tell the buyer that work has begun: the e-mail does not go out. [told]']],
+  ['being made', order({ state: 'making', ...MADE, ...ANU, workBegunAt: days(-1), workToldAt: days(-1) }), ['info: Being made. Promised by 7 January. When it is finished, write the bill and send it. [pack]']],
+  ['the day it is promised for is near', order({ state: 'making', ...MADE, ...ANU, workToldAt: days(-9), promisedFirst: days(2), promisedBy: days(2) }), ['today: Write the bill and send it. [pack]', 'info: Promised by 28 December, in 2 days.']],
+  // Back in the house, and money that goes back
+  ['cancelled, and nobody knows where it is', ended({ refundBy: days(3) }), ['today: Where is the piece? Then the refund of ₹2,46,100 can start. [here]']],
+  ['cancelled while it was packed', ended({ refundBy: days(3), packingAt: later(-90) }), ['urgent: Where is the piece? Then the refund of ₹2,46,100 can start. [here]']],
+  ['cancelled, and it is here', ended({ refundBy: days(3), pieceHereAt: later(-5) }), ['today: Refund ₹2,46,100 in Razorpay by 29 December.']],
+  ['cancelled after a transfer', ended({ refundBy: days(3), pieceHereAt: later(-5), byTransfer: true }), ['today: Pay ₹2,46,100 back by bank transfer by 29 December. [refunded-otherwise]']],
+  ['a part has gone back', ended({ refundBy: days(3), pieceHereAt: later(-5), refundSeen: 10000000 }), ['today: Refund ₹1,46,100 in Razorpay by 29 December.']],
+  ['the refund is under way', ended({ pieceHereAt: later(-5), refundSeen: 24610000 }), ['today: Lotus ring is still marked as sold. Put it back on sale, or take it off the site. [back-on-sale]', 'info: The refund of ₹2,46,100 is on its way. The site sees by itself when it has gone out, and tells the buyer.']],
+  ['refunded', ended({ pieceHereAt: later(-5), refundSeen: 24610000, refunded: 24610000, refundedAt: later(-5) }), ['today: Lotus ring is still marked as sold. Put it back on sale, or take it off the site. [back-on-sale]', 'today: The number of the refund voucher or credit note is missing. [paper]']],
+  ['refunded, and back on sale', ended({ holdsPiece: null, pieceHereAt: later(-5), refundSeen: 24610000, refunded: 24610000, refundedAt: later(-5), refundPaper: 'RV 1' }), []],
+  ['the buyer returns it, and the courier is on his way', order({ state: 'delivered', proofAt: days(-1), returnAskedAt: days(-1), returnWhy: 'mind' }), ['info: The buyer returns the piece. When it is here, press “Take the piece back” or “It is here for repair or replacement”. [take-back]']],
+  ['it is not here after a week', order({ state: 'delivered', proofAt: days(-9), returnAskedAt: days(-8), returnWhy: 'mind' }), ['today: The buyer returns the piece. When it is here, press “Take the piece back” or “It is here for repair or replacement”. [take-back]']],
+  ['in for repair', order({ state: 'delivered', proofAt: days(-9), returnAskedAt: days(-5), returnWhy: 'fault', repairSince: days(-2) }), ['today: In for repair since 24 December. [send]']],
+  ['did not arrive', order({ state: 'returned', returnWhy: 'lost', refundDue: 24610000, refundSeen: 24610000, refunded: 24610000, refundPaper: 'RV 1' }), []],
+  // Things that go wrong
+  ['a mail does not go out', order({ state: 'delivered', proofAt: days(-1) }), ['today: A mail to the buyer does not go out.'], [mail('delivered', { to: 'buyer', tries: 3 }), mail('house-order', { to: 'house', tries: 9 })]],
+  ['the buyer wants to cancel while it is packed', order({ state: 'paid', ...ANU, packingAt: later(-60) }), ['urgent: The buyer asked at 12:00 to cancel. Where is the piece? Stop it if you can, and call the buyer today. [end-paid]'], [alarm('cancel-wish')]],
+  ['he has written something', order({ state: 'paid', ...ANU, wishes: 'Please engrave “A”.' }), ['urgent: Answer the buyer before sending: “Please engrave “A”.”', 'today: Write the bill and send it. [pack]'], [alarm('wish')]],
+  ['his bank questions the payment', order({ state: 'paid', ...ANU, dispute: 'open', disputeBy: days(5) }), ['urgent: The buyer’s bank questions this payment (chargeback). Do not send the piece, and do not refund. The papers must be with Razorpay by 31 December. Open Razorpay, Disputes. What to send is in the handbook.'], [alarm('dispute', { ids: { phase: 'chargeback' } })]],
+  ['the payment is lost, and the piece still here', order({ state: 'paid', ...ANU, dispute: 'lost', refundSeen: 24610000 }), ['urgent: The payment was lost in the dispute. ₹2,46,100 has been taken from the balance. Do not send the piece. [end-paid]']],
+  ['money has gone back to him', order({ state: 'paid', ...ANU, refundSeen: 100000 }), ['urgent: ₹1,000 has gone back to this buyer. Do not send. Press “Cancel this order”, or confirm that “It was only a part”. [end-paid]'], [alarm('money-back')]],
+  ['several at once stand in the order of their weight', order({ state: 'sent', sentAt: days(-8), needsPan: true, promisedFirst: days(-1), promisedBy: days(-1) }), [
+    'urgent: Paid twice. Refund payment pay_2, ₹2,46,100, in Razorpay today. Leave pay_1 alone, it belongs to the order.',
+    'urgent: Sent 8 days ago and not reported as delivered. Call the courier now. The last day for a claim is 5 January. An insurer wants to hear of a loss within 24 hours, and wants the claim form and a police report within 7 days. [deliver]',
+    'urgent: Late since 25 December. Call the buyer. [new-date]'], [alarm('parcel-missing'), alarm('two-payments', { ids: { payment: 'pay_2', amount: 24610000 } }), alarm('wish', { doneAt: later(-9) })]],
+]
+describe('what is needed', () => {
+  it.each(SITUATIONS)('%s', (_, o, expected, events) => { expect(lines(o, events)).toEqual(expected) })
+  it('names only buttons that are really there', () => {
+    const owner = { kind: 'staff', id: 5, name: 'Anu', role: 'owner' } as const
+    for (const [title, o, , events = []] of SITUATIONS) for (const { step } of needs(asNow(o, events), aSite())) if (step) expect(can(asNow(o, events), step, owner, aSite()), `${title}: ${step}`).not.toBe('not-now')
+  })
+  it('the daily mail leaves out what only tells how things stand', () => {
+    expect(needs(asNow(order({})), aSite()).some(isPressing)).toBe(false)
+    expect(needs(asNow(order({ state: 'paid' })), aSite()).some(isPressing)).toBe(true)
+  })
+})
+
+describe('what an alarm says', () => {
+  const says = (code: AlarmCode, o: Order | null = null, ids: OrderEvent['ids'] = {}, site = aSite()) => alarmSays(code, alarm(code, { ids }), o, site)
+  it('is the sentence of the document, with what is known filled in', () => {
+    const paid = order({ state: 'paid' })
+    expect([
+      says('dispute', order({ state: 'paid', disputeBy: days(5) }), { phase: 'pre_arbitration' }), says('dispute', paid, { phase: 'fraud' }), says('dispute', null, { phase: 'retrieval', respondBy: Date.parse(days(5)) / 1000 }), says('dispute', order({ state: 'sent', dispute: 'lost', refundSeen: 24610000 })),
+      says('wrong-amount', order({ attempt: 'wrong', paidAmount: 100 })), says('wrong-amount', order({ attempt: 'wrong' }), { amount: 24610000, currency: 'USD' }),
+      says('not-collected', order({ attempt: 'taken' }), { payment: 'pay_1' }), says('refund-failed', paid), says('refund-late', ended({ refundBy: days(-1) })), says('refund-late', ended({ refundBy: days(-1), byTransfer: true })),
+      says('paid-back', ended({ refundedAt: days(-1) })), says('paid-back-twice', paid), says('return', order({ state: 'delivered', returnWhy: 'fault', returnWish: 'replace' })), says('return', order({ state: 'delivered', returnWhy: 'mind' }), {}, aSite({ s: COLLECT })),
+      says('unknown-money', null, { payment: 'pay_9', amount: 1200000 }), says('unknown-money', null, { payment: 'pay_9', amount: 12050, currency: 'USD' }), says('bank-waiting', paid), says('no-answer'), says('key-refused'),
+      says('no-links', null, { code: 'BAD_REQUEST_ERROR', text: 'The amount is too high.', count: 1 }), says('no-links', null, { count: 2 }), says('closed-itself', null, { missing: ['The GSTIN is missing.', 'Razorpay refused to make payment links: The amount is too high'] }), says('closed-itself'), says('signature'), says('many-holds', null, { count: 6 }), says('messages-off'),
+    ]).toEqual([
+      'The buyer’s bank questions this payment (pre arbitration). Do not send the piece, and do not refund. The papers must be with Razorpay by 31 December. Open Razorpay, Disputes. What to send is in the handbook.',
+      'Razorpay asks the house to refund this payment itself. Do not send the piece. Open Razorpay, Disputes, today.',
+      'The buyer’s bank questions this payment (retrieval). Do not send the piece, and do not refund. The papers must be with Razorpay by 31 December. Open Razorpay, Disputes. What to send is in the handbook.',
+      'The payment was lost in the dispute. ₹2,46,100 has been taken from the balance.',
+      'Razorpay reports ₹1 for an order of ₹2,46,100. Do not send the piece. Press “End it and refund”, refund ₹1 in Razorpay, and call the person who looks after the site.',
+      'Razorpay reports USD 246100.00 for an order of ₹2,46,100. Do not send the piece. Press “End it and refund”, refund USD 246100.00 in Razorpay, and call the person who looks after the site.',
+      'The buyer has paid, but Razorpay has not collected the money. Open Razorpay, Payments, pay_1, and press Capture before 29 December. Then look at the capture setting: it must be automatic.',
+      'A refund did not go through. Do not start it again. Write to Razorpay’s support.',
+      'The refund of ₹2,46,100 has not been started. The buyer was told: by 25 December. Open Razorpay today.',
+      'The refund of ₹2,46,100 has not been started. The buyer was told: by 25 December. Pay it back by bank transfer today.',
+      'Paid back by bank transfer on 25 December. Do not refund pay_1 in Razorpay any more.',
+      'This payment was paid back by bank transfer, and now Razorpay reports a refund as well. Call Razorpay’s support today.',
+      'The buyer returns the piece: it is faulty. Wanted: another one. Send the courier for it, and agree the day.',
+      'The buyer returns the piece: a change of mind. Agree with the buyer how it comes back.',
+      '₹12,000 has arrived at Razorpay (pay_9) and fits no order. Is it for a piece you hold? Then press “Sold to this client” there and enter this number.',
+      'USD 120.50 has arrived at Razorpay (pay_9) and fits no order. Is it for a piece you hold? Then press “Sold to this client” there and enter this number.',
+      'The bank has not answered yet. The piece stays held. If this lasts until tomorrow, call the buyer.',
+      'Razorpay does not answer. Open orders stay as they are.',
+      'Razorpay does not accept our key. Nothing can be paid, and open orders stay as they are. Was the key changed? Enter the new one at the host.',
+      'Razorpay refused to make a payment link: BAD_REQUEST_ERROR, The amount is too high.',
+      'Razorpay refused to make a payment link. Online buying has closed itself. When the matter is settled, press “Try again” on the first screen.',
+      'Online buying has closed itself: The GSTIN is missing. Razorpay refused to make payment links: The amount is too high.',
+      'Online buying has closed itself. What is missing stands in the settings, under Selling online.',
+      'A message with a wrong signature came to the address for Razorpay’s messages. If this repeats, compare the webhook secret at Razorpay and at the host.',
+      '6 pieces are held by unpaid orders at the same time. Somebody may be holding pieces without wanting to buy. Look under Held now.',
+      'Razorpay’s messages may be switched off. Open Razorpay, Account & Settings, Webhooks.',
+    ])
+  })
+  it('is a whole sentence for every alarm there is, also when nothing is known', () => {
+    const all: AlarmCode[] = [...DONE_BY_HAND, 'dispute', 'wrong-amount', 'not-taken', 'not-collected', 'two-payments', 'money-back', 'refund-late', 'parcel-missing', 'bank-waiting', 'no-answer', 'closed-itself']
+    expect(new Set(all).size).toBe(23)
+    for (const code of all) for (const o of [null, order({ state: 'paid', pieceCopy: null })]) {
+      const line = says(code, o)
+      expect(isAlarm(code)).toBe(true)
+      expect(line, code).toMatch(/^[A-Z₹\d].*[.”]$/)
+      expect(line, code).not.toMatch(/undefined|null|NaN|Invalid|!|—|–|  /)
+      expect(findBanned(line, [...DEFAULT_BANNED, ...UNLAWFUL])).toEqual([])
+    }
+    expect(['odd', undefined, 'toString'].map(isAlarm)).toEqual([false, false, false])
+  })
+})

@@ -1,0 +1,14 @@
+=== three orders, one of which needs nothing
+Subject: 2 orders need something today
+
+W2627-0001, Lotus ring: Take it out of the showcase now. Check the PAN.
+https://test.invalid/admin/collections/orders/100
+
+W2627-0002, Lotus ring: Sent 4 days ago. Ask the courier.
+https://test.invalid/admin/collections/orders/101
+
+=== one order
+Subject: 1 order needs something today
+
+HLD2M9XRTW, Lotus ring: The time of the hold is over. Is Lotus ring still in the showcase?
+https://test.invalid/admin/collections/orders/103

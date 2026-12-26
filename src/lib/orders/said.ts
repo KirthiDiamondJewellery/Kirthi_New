@@ -34,7 +34,7 @@ const SAID: Record<SaidCode, { buyer?: Line; staff?: Line }> = {
   end: { staff: of((o) => `The order has ended.${o.refundDue ? ` ${refundNow(o)}` : ''}`) },
   'by-transfer': { staff: 'The page of the order now shows the account.' },
   'paid-by-transfer': { staff: 'Paid. The buyer gets the receipt.' },
-  take: { staff: 'You look after this order. The buyer gets an e-mail with your name.' },
+  take: { staff: (x) => `You look after this order${x.again ? ' from now on.' : '. The buyer gets an e-mail with your name.'}` },
   'show-pan': { staff: 'It is written down that you opened it.' },
   'pan-ok': { staff: 'Noted. The date of birth has been deleted.' },
   'pan-ask': { staff: 'The buyer gets an e-mail with a link.' },
@@ -82,7 +82,7 @@ export const isSaid = (code: unknown, who: 'buyer' | 'staff'): code is SaidCode 
 /**
  * The sentence for a code. `order` is the row as it is after the step, and for `buyer-paying` the one that has the piece.
  * What the row does not say comes in `x`, always optional: `fields` (missing), `call` (cancel-wish: `callDay`), `state` (correct:
- * the State has changed), `by: 'house'` (stop-parcel: the house ended the order), `name` and `link` (hold). A contributor is never given `name`.
+ * the State has changed), `by: 'house'` (stop-parcel: the house ended the order), `again` (take: not the first who does), `name` and `link` (hold). A contributor is never given `name`.
  */
 export function said(code: SaidCode, who: 'buyer' | 'staff', order: Order | null, x: Record<string, string> = {}): string {
   const line = SAID[code][who] ?? (who === 'buyer' ? 'This is noted.' : NOTED)

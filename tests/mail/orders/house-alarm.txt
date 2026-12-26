@@ -1,0 +1,20 @@
+=== about an order
+Subject: Please look today: W2627-0001
+
+Sold online: Lotus ring. Take it out of the showcase now and press “The piece is with me, I take this order”.
+
+https://test.invalid/admin/collections/orders/100
+
+=== about money without an order
+Subject: Please look today: money without an order
+
+₹12,000 has arrived at Razorpay (pay_9) and fits no order. Is it for a piece you hold? Then press “Sold to this client” there and enter this number.
+
+https://test.invalid/admin
+
+=== about the key
+Subject: Please look today: Razorpay does not accept our key
+
+Razorpay does not accept our key. Nothing can be paid, and open orders stay as they are. Was the key changed? Enter the new one at the host.
+
+https://test.invalid/admin

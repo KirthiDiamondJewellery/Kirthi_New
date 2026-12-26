@@ -1,0 +1,67 @@
+=== a ready piece, still in the house
+Subject: Order W2627-0001: a later date
+
+Dear Test Buyer,
+
+We cannot keep the date we gave you, and we are sorry. Your piece will be with you by 15 January 2027 at the latest, instead of by 7 January 2027. The stone setter is ill.
+
+If this is too late for you, you can cancel the order on its page, or by calling us, and we refund you in full. Your right to cancel because of the first date stays.
+
+Your order: https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== work has begun
+Subject: Order W2627-0001: a later date
+
+Dear Test Buyer,
+
+We cannot keep the date we gave you, and we are sorry. Your piece will be with you by 15 January 2027 at the latest, instead of by 7 January 2027. The stone setter is ill.
+
+If this is too late for you, you can cancel the order on its page from 8 January on, or now by calling us, and we refund you in full. Your right to cancel because of the first date stays.
+
+Your order: https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== work has begun, and the first day has passed
+Subject: Order W2627-0001: a later date
+
+Dear Test Buyer,
+
+We cannot keep the date we gave you, and we are sorry. Your piece will be with you by 2 January 2027 at the latest, instead of by 25 December 2026. The stone setter is ill.
+
+If this is too late for you, you can cancel the order on its page, or by calling us, and we refund you in full. Your right to cancel because of the first date stays.
+
+Your order: https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== on its way
+Subject: Order W2627-0001: a later date
+
+Dear Test Buyer,
+
+We cannot keep the date we gave you, and we are sorry. Your piece will be with you by 15 January 2027 at the latest, instead of by 7 January 2027. The courier has lost a day.
+
+If this is too late for you, refuse the parcel or call us, and we refund you in full. Your right to cancel because of the first date stays.
+
+Your order: https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints

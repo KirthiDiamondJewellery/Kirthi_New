@@ -1,0 +1,68 @@
+=== a ready piece, still in the house
+Subject: Order W2627-0001: we have not kept our date
+
+Dear Test Buyer,
+
+We promised your piece by 25 December 2026 and have not kept that date. You can wait for it, or cancel and get the full amount back. We are sorry.
+
+To cancel, press “Cancel and refund” in your order:
+https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+If you wait, you need do nothing. We will call you today.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== being packed
+Subject: Order W2627-0001: we have not kept our date
+
+Dear Test Buyer,
+
+We promised your piece by 25 December 2026 and have not kept that date. You can wait for it, or cancel and get the full amount back. We are sorry.
+
+To cancel, press “I want to cancel” in your order:
+https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+If you wait, you need do nothing. We will call you today.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== made to order, with a new date
+Subject: Order W2627-0001: we have not kept our date
+
+Dear Test Buyer,
+
+We promised your piece by 25 December 2026 and have not kept that date. You can wait for it, or cancel and get the full amount back. We are sorry. The new date is 2 January 2027.
+
+To cancel, press “Cancel and refund” in your order:
+https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+If you wait, you need do nothing. We will call you today.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== on its way
+Subject: Order W2627-0001: we have not kept our date
+
+Dear Test Buyer,
+
+We promised your piece by 25 December 2026 and have not kept that date. You can wait for it, or cancel and get the full amount back. We are sorry.
+
+Your piece is on its way. If you no longer want it, refuse the parcel or call us, and you get the full amount back. If you wait, you need do nothing. We will call you today.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints

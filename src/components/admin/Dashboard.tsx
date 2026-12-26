@@ -8,6 +8,7 @@ import { checkInWords, checkIsLate } from '@/lib/lastCheck'
 import { originalProblems, provenanceProblems } from '@/lib/mediaRules'
 import { comingPlans, missedPlans } from '@/lib/plans'
 import { isFile, normalisePath } from '@/lib/redirects'
+import { ShopCards } from './ShopCards'
 
 const when = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })
 const DRAFTABLE = [['pieces', 'Piece', 'name'], ['collections', 'Collection', 'name'], ['journal', 'Article', 'title'], ['bridal-stories', 'Bridal story', 'title'], ['case-studies', 'Commission', 'title'], ['pages', 'Page', 'title'], ['boutiques', 'Boutique', 'name'], ['policies', 'Policy', 'title'], ['faqs', 'Question', 'question']] as const
@@ -53,13 +54,14 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
 
   const warning = warningAbout(rate)
   // Old addresses whose new page is not there. Visitors who come by them find "This page is not here".
-  const live = await addressesNow(payload)
+  const live = await addressesNow(payload), selling = await ShopCards({ payload, user })
   const resting = answers ? (await payload.find({ collection: 'redirects', where: { gone: { not_equals: true } }, limit: 0, pagination: false, depth: 0, sort: 'from' })).docs.filter((r) => r.to && !/^https?:/.test(r.to) && !isFile(r.to) && !live.has(normalisePath(r.to))) : []
 
   return (
     <div className="kd">
       <h2>{user?.name ? `Good day, ${user.name}.` : 'Good day.'}</h2>
       <div className="kd-grid">
+        {selling}
         <section className="kd-card">
           <h3>Gold rate <b>{rate.rate22 ? `Rs ${rate.rate22.toLocaleString('en-IN')}` : 'Not set'}</b></h3>
           {rate.rate22 ? <p>22kt per gram{rate.rateDate ? `, for ${when(rate.rateDate)}` : ''}. 18kt: Rs {(rate.rate18 ?? 0).toLocaleString('en-IN')}.</p> : <p>No rate yet, so no piece shows a worked-out price.</p>}
