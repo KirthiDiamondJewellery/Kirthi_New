@@ -53,8 +53,8 @@ async function press(page: Page, button: string, fill: (form: Locator) => Promis
   await step.getByRole('button', { name: button, exact: true }).tap()
   return (await Promise.race([anew, no.waitFor({ timeout: 20000 }).then(() => false, () => false)])) ? page.locator('.ko-said').innerText() : no.innerText()
 }
-/** These may stand there at once: they send nothing, end nothing, and write to nobody but the buyer whose order somebody takes. */
-const AT_ONCE = ['I take this order', 'The piece is with me, I take this order', 'Show the PAN', 'Ask Razorpay now', '30 minutes more']
+/** These may stand there at once: they send nothing, end nothing, and write to nobody but the house itself and the buyer whose order somebody takes. */
+const AT_ONCE = ['I take this order', 'The piece is with me, I take this order', 'Show the PAN', 'Ask Razorpay now', '30 minutes more', 'Send a test mail', 'Run it now', 'Compare']
 /** A screen for staff on a phone: nothing sticks out at the side, everything to press has room for a finger, no single tap sells, sends or ends anything, and the accessibility engine finds nothing in it. */
 async function easyByFinger(page: Page, name: string, fail: (m: string) => void) {
   for (const width of [320, 390]) {
@@ -81,7 +81,7 @@ async function easyByFinger(page: Page, name: string, fail: (m: string) => void)
  * nothing leaves the house on the day of payment. The checks of online buying make such an order and call this.
  */
 export async function staffWalk(page: Page, base: string, order: number, fail: (m: string) => void, shotsDir?: string) {
-  const now = page.locator('.ko-now li').first(), state = () => page.locator('.ko-head .ko-state').innerText()
+  const now = page.locator('.ko-now :is(li, h2 + p)').first(), state = () => page.locator('.ko-head .ko-state').innerText()
   const step = async (button: string, says: RegExp, then: string, next: RegExp, fill?: (form: Locator) => Promise<unknown>) => {
     const said = await press(page, button, fill), stands = await state(), what = await now.innerText()
     if (!says.test(said)) fail(`After “${button}” staff read “${said}”`)
