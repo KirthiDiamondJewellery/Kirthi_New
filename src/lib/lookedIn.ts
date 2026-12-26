@@ -10,6 +10,8 @@ export type Looked = {
   person?: string[]
   /** Boxes that only staff see, `true` for all of them. One whose note says that it is not shown yet does not have to be named. */
   kept?: true | string[]
+  /** What the page says instead of “Only staff can see it.”, when no page leads to an entry and somebody else can open it all the same. */
+  note?: string
   /** An entry is about whoever stands in it, and not only a mention. They hear where everybody can see it, also when their name stands only in what visitors do not see. */
   theirs?: true
   /** Boxes in which nobody has written anything: the site fills them for itself. */
@@ -38,7 +40,7 @@ export const LOOKED_IN: Record<string, Looked> = {
   authors: { as: 'your entry among the authors of our articles', person: ['name'], holds: { name: 'your name', ...YOU } },
   users: { as: 'your account for our website and what signing in needs', person: ['name'], holds: { name: 'your name', email: 'your e-mail address', role: 'your role' }, kept: true, skip: ['salt', 'hash', 'resetPasswordToken', 'sessions'] },
   media: { as: 'the photograph or film “{title}”', theirs: true, beside: { peopleShown: 'a note of who can be seen in it', location: 'a note of where it was taken', consentPaper: 'the signed consent paper' }, kept: ['peopleShown', 'source', 'aiTool', 'aiNote', 'approvedBy', 'location', 'album', 'tags', 'usageRights'], skip: [...FILE, 'sizes'] },
-  documents: { as: 'the paper “{title}”', kept: true, skip: FILE },
+  documents: { as: 'the paper “{title}”', kept: true, skip: FILE, note: 'No page leads to it. As long as the store for papers is an open one, whoever has the exact address of the file can open it.' },
   boutiques: { as: 'the page of our boutique “{title}”', kept: ['enquiryEmail'] },
   pages: { as: 'the page “{title}”' },
   policies: { as: 'the page “{title}”' },

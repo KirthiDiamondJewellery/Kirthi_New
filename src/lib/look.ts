@@ -64,9 +64,8 @@ function placesIn(list: string, { fields, admin }: Config, { doc, live = false }
 
 /** Where everybody can see an entry that is on the site, or what is to be said instead. A setting and an old address are no page: they are seen there only when what was found is. */
 async function reach(list: string, doc: Row, seen: boolean, shown: Shown): Promise<{ open: string[]; note?: string }> {
-  const { at, kept } = LOOKED_IN[list], own = pathOf(list, doc)
-  if (list === 'documents') return { open: [], note: 'No page leads to it. As long as the store for papers is an open one, whoever has the exact address of the file can open it.' }
-  if (kept === true) return { open: [] }
+  const { at, kept, note } = LOOKED_IN[list], own = pathOf(list, doc)
+  if (kept === true) return { open: [], note }
   if (list === 'redirects') return { open: seen ? [String(doc.from)] : [] }
   if (!PAGELESS.includes(list)) return { open: own ? [own] : seen ? [at ?? '/'] : [] }
   if (list === 'media' && !mayBeShown(doc)) return { open: [], note: `${doc.withheld ? 'It was taken off the site.' : 'It may not be shown at present.'} ${STAFF}` }

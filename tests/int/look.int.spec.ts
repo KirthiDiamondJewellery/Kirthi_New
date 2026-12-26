@@ -89,7 +89,7 @@ describe('who may look', () => {
 })
 
 /** Every box for words, with the way to it. It is written anew here, so that what the look has forgotten cannot be forgotten here as well. */
-type Box = { path: string; type: string; block?: string }
+type Box = { path: string; type: string; many?: boolean; block?: string }
 const WORDS = ['text', 'textarea', 'email', 'richText', 'json', 'code']
 const boxesOf = (fields: Field[], at = '', block?: string): Box[] => fields.flatMap((f): Box[] =>
   f.type === 'tabs' ? f.tabs.flatMap((t) => boxesOf(t.fields, 'name' in t && t.name ? `${at}${t.name}.` : at, block))
@@ -97,18 +97,18 @@ const boxesOf = (fields: Field[], at = '', block?: string): Box[] => fields.flat
   : f.type === 'array' ? boxesOf(f.fields, `${at}${f.name}.0.`, block)
   : f.type === 'group' && 'name' in f && f.name ? boxesOf(f.fields, `${at}${f.name}.`, block)
   : 'fields' in f ? boxesOf(f.fields, at, block)
-  : 'name' in f && WORDS.includes(f.type) && f.name !== 'id' && f.name !== 'blockType' ? [{ path: at + f.name, type: f.type, block }] : [])
+  : 'name' in f && WORDS.includes(f.type) && f.name !== 'id' && f.name !== 'blockType' ? [{ path: at + f.name, type: f.type, many: 'hasMany' in f && f.hasMany, block }] : [])
 /** Eight words that stand nowhere else. An entry has each of them in a box of its own, so it is found only when all of these boxes are searched. */
 const EIGHT = ['Ambujam', 'Bhanumathi', 'Chellamma', 'Devaki', 'Ettikutty', 'Fathimabi', 'Gomathi', 'Haimavathi']
 const byEight = (boxes: Box[]) => Array.from({ length: Math.ceil(boxes.length / 8) }, (_, i) => boxes.slice(i * 8, i * 8 + 8))
 /** An entry with these boxes and nothing else in it, and what the boxes are called. The last box takes the words that are left. */
 const filled = (fields: Field[], boxes: Box[], eight = EIGHT) => {
   const data: Record<string, unknown> = {}, kinds = [...new Set(boxes.flatMap((b) => b.block ?? []))], isRow = (step?: string) => /^\d+$/.test(step ?? '')
-  const paths = boxes.map(({ path, type, block }, i) => {
+  const paths = boxes.map(({ path, type, many, block }, i) => {
     const words = i === boxes.length - 1 ? eight.slice(i).join(' ') : eight[i], steps = path.replace('layout.0', `layout.${kinds.indexOf(block!)}`).split('.')
     let here = data
     steps.forEach((step, s) => {
-      if (s === steps.length - 1) here[step] = type === 'richText' ? text(words) : ['services', 'languages', 'tags', 'allowedEmbedHosts'].includes(step) ? [words] : words
+      if (s === steps.length - 1) here[step] = type === 'richText' ? text(words) : many ? [words] : words
       else here = (here[step] ??= isRow(steps[s + 1]) ? [] : isRow(step) ? { id: (++n).toString(16).padStart(24, '0'), ...(steps[s - 1] === 'layout' ? { blockType: block } : {}) } : {}) as Record<string, unknown>
     })
     return steps.join('.')
