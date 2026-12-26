@@ -80,12 +80,12 @@ function PanAgain({ o, site }: { o: Order; site: Site }) {
   )
 }
 
-/** The first promised day has passed. Then the buyer reads it here, and can end the order himself, also a piece that is made for him. */
+/** The first promised day has passed. Then the buyer reads it here, and can end the order himself, also a piece that is made for him. Whoever has `told` us that he does not want it any more is not asked again. */
 function Late({ o, site, may, told }: { o: Order; site: Site; may: (step: string) => boolean; told: boolean }) {
   const parcel = o.state === 'sent' && o.delivery === 'courier', moved = o.promisedBy && o.promisedFirst && o.promisedBy > o.promisedFirst && new Date(o.promisedBy) > site.now
   return (
     <section className="wrap">
-      <p className="says">{tie(text('late', site, o))}</p>
+      <p className="says">{tie(told ? text('late', site, o).split(' You can wait')[0] : text('late', site, o))}</p>
       {told ? null : parcel ? <p>If you no longer want it, refuse the parcel or call us. You get the full amount back.</p>
         : o.state !== 'sent' ? <p>{tie(`If you wait, you need do nothing.${moved ? ` The new date is ${day(new Date(o.promisedBy!))}. Your right to cancel because of the first date stays.` : ''}`)}</p> : null}
       {may('cancel') ? <Step order={o} name="cancel">Cancel and refund {money(o.paidAmount ?? 0)}</Step> : null}
