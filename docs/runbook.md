@@ -19,7 +19,7 @@ Every setting is listed in `.env.example`. In the project at the host they are t
 
 - Secrets are typed in there and nowhere else: not into a file, a chat or an e-mail. The one exception is the short time described under [Commands against the live site](#commands-against-the-live-site).
 - Keep a copy of `DATABASE_URL` and `PAYLOAD_SECRET` in a password manager. The host never shows a setting of the kind "Secret" again.
-- **A changed setting counts only from the next deployment.** Open **Deployments**, press the three dots beside the newest one and choose **Redeploy**.
+- **A changed setting counts only from the next deployment.** Open **Deployments**, press the three dots beside the newest one and choose **Redeploy**. Its code has passed the [two checks](#every-later-deployment) already, so it goes live at once. Look at `/health` and the home page then.
 
 | Setting | What it is, and what happens without it |
 |---|---|
@@ -99,7 +99,7 @@ Switch that on once, after the move and after the nightly check. In the project 
 5. When it is live, look at the same pages at the real address, and sign in to the admin.
 6. If something is wrong: [Back to the version before](#back-to-the-version-before).
 
-When a check fails, the site stays as it was. The run at GitHub says what is wrong. If the fault was not in the site, press **Re-run jobs** there. **Force Promote** at the host lets a version go live past both checks: only when leaving the site as it is would be worse.
+When a check fails, the site stays as it was. The run at GitHub says what is wrong. If the fault was not in the site, press **Re-run jobs** there. If no run has begun, GitHub's free minutes may be used up: there are about 2,000 a month, and a version takes about 40 of them. **Force Promote** at the host lets a version go live past both checks: only when leaving the site as it is would be worse.
 
 The host describes it here: https://vercel.com/docs/deployment-checks
 
@@ -210,7 +210,7 @@ When a deployment has broken something, go back first and look for the reason af
 1. On the host's project page, on the tile of the live deployment: **Instant Rollback**, choose the last good one, confirm. It takes a few seconds. Never choose one from before the change of the domain (see [Moving the domain](#moving-the-domain)).
 2. Look at `/health`, the home page and a piece.
 3. The database is not turned back. Texts and photographs that were changed since stay changed. The settings and the timed calls are those of the older deployment.
-4. New versions do not go live by themselves any more. When the repair is deployed and looked at, press **Manage** on the same tile and choose it.
+4. New versions do not go live by themselves any more, whatever their checks say. When the repair is deployed and both checks have passed, press **Manage** on the same tile and choose it. From then on they do again.
 
 This works because a new version only ever *adds* to the tables. What is no longer used is taken out of the tables one version later, when nobody will go back any more. A migration that removes or renames something in use has to wait for that.
 
