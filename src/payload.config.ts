@@ -16,7 +16,7 @@ import { houseFields } from './fields/house'
 import { Announcements, BannedVocabulary, Facts, GoldRate, Home, Navigation, SiteSettings, Verification } from './globals'
 import { auditChange, auditDelete, auditGlobal } from './hooks/audit'
 import { withoutTheGone, withoutTheGoneInSettings } from './hooks/gone'
-import { listNotOverNewer, noteSaver, notOverNewer, SAVER, settingsNotOverNewer } from './hooks/olderScreen'
+import { listNotCovered, listNotOverNewer, noteSaver, notOverNewer, SAVER, settingsNotOverNewer } from './hooks/olderScreen'
 import { revalidateGlobal, revalidateOnChange, revalidateOnDelete } from './hooks/revalidate'
 import { nameTheRefused, UNKNOWN, wholeSentence } from './hooks/wholeSentence'
 import { mailEnquiry, mailHeldBack } from './jobs/mailEnquiry'
@@ -49,16 +49,17 @@ const storage = {
 /** Every collection and global is audited, and every published change refreshes the public pages. Staff see no technical tab. */
 const withHouseRules = (c: CollectionConfig): CollectionConfig => {
   // What is written over hours, by more than one person: nobody's work is lost, by them or by another screen.
-  const written = typeof c.versions === 'object' && Boolean(c.versions.drafts)
+  const written = typeof c.versions === 'object' && Boolean(c.versions.drafts), before = c.hooks?.beforeOperation ?? []
   return {
     ...c, fields: houseFields([...c.fields, ...(written ? SAVER : []), ...(['faqs', 'journal', 'pages', 'policies', 'boutiques', 'timeline', 'techniques'].includes(c.slug) ? [prepared] : [])]),
     admin: { ...c.admin, hideAPIURL: true, ...(written ? { components: { ...c.admin?.components, edit: { ...c.admin?.components?.edit, beforeDocumentControls: ['@/components/admin/KeepWork#KeepWork'] } } } : {}) },
     hooks: {
       ...c.hooks,
-      beforeOperation: [written ? notOverNewer : listNotOverNewer, ...(c.hooks?.beforeOperation ?? [])],
+      // The library notes first what a browser has sent ahead of the form. Refused before that, the file would lie in storage for ever.
+      beforeOperation: written ? [notOverNewer, ...before] : [...before, listNotOverNewer],
       afterOperation: [...(c.hooks?.afterOperation ?? []), nameTheRefused],
       beforeValidate: [...(c.hooks?.beforeValidate ?? []), ...(written ? [withoutTheGone] : [])],
-      beforeChange: [...(c.hooks?.beforeChange ?? []), ...(written ? [noteSaver] : [])],
+      beforeChange: [...(c.hooks?.beforeChange ?? []), written ? noteSaver : listNotCovered],
       afterChange: [...(c.hooks?.afterChange ?? []), auditChange, ...(['audit-log', 'enquiries', 'problems', 'users'].includes(c.slug) ? [] : [revalidateOnChange])],
       afterDelete: [...(c.hooks?.afterDelete ?? []), auditDelete, revalidateOnDelete],
     },

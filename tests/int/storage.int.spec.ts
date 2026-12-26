@@ -131,6 +131,14 @@ describe('a photograph sent straight to storage', () => {
     expect(r.body.errors![0].message).toMatch(/concierge/)
     expect(kept()).toEqual([])
   })
+  it('nor when somebody else has changed that photograph since it was opened', async () => {
+    const doc = (await upload('media', 'ring six.webp', 'image/webp', await sharp(await photograph()).webp().toBuffer(), ready, editor)).body.doc!, before = kept()
+    await call(`/api/media/${doc.id}`, { method: 'PATCH', headers: { ...contributor, 'content-type': 'application/json' }, body: JSON.stringify({ alt: 'A gold ring' }) })
+    const r = await upload('media', 'ring seven.jpg', 'image/jpeg', await photograph(), { updatedAt: '2026-01-01T00:00:00.000Z' }, editor, doc.id)
+    expect(r.body.errors![0].message).toMatch(/changed this on .* Nothing was saved from this screen/)
+    expect(kept()).toEqual(before)
+    await call(`/api/media/${doc.id}`, { method: 'DELETE', headers: editor })
+  })
 })
 
 describe('the address of a file in storage', () => {
