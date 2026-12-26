@@ -107,6 +107,11 @@ describe('an old address that somebody types in the admin', () => {
     expect(await add('/partner', 'https://elsewhere.test/Page?a=1')).toBe('/partner > https://elsewhere.test/Page?a=1')
     expect(await follow('/partner')).toBe('301 https://elsewhere.test/Page?a=1')
   })
+  it('leads to another site as well when a telephone began the address with a capital letter, and not to half an address', async () => {
+    expect(await add('/friends', 'Https://Elsewhere.test/Page')).toBe('/friends > https://elsewhere.test/Page')
+    expect(await follow('/friends')).toBe('301 https://elsewhere.test/Page')
+    for (const half of ['https://', 'https://else where.test/page', '//elsewhere.test/page']) expect(await add('/half', half)).toBe('To send visitors to another site, write its full address, starting with https://.')
+  })
   it('does not go round when a rule is older than the site’s name', async () => {
     const rule = (from: string, to: string) => payload.create({ collection: 'redirects', data: { from, to }, context: { skipChecks: true } })
     vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://kirthi-new.vercel.app')
