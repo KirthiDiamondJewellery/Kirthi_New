@@ -1,11 +1,13 @@
 import config from '@payload-config'
 import { getPayload, handleEndpoints, type Payload, type PayloadRequest, type Where } from 'payload'
 import { fileOrStaff } from '@/access'
+import type { Kept } from './orders/contract'
 import { afterwards, catchUp, failedHere } from './problems'
+import { KV, place } from './selling'
 import { ago, timedCallsLate } from './timedCall'
 
-/** One word for each part of the site's work. When the database does not answer, nothing is known about the others. */
-export type Health = { ok: boolean; database: 'ok' | 'read-only' | 'down'; signIn?: 'ok' | 'down'; requests?: 'ok' | 'lost'; mail?: 'ok' | 'stuck'; photographs?: 'ok' | 'down'; timed?: 'ok' | 'late' }
+/** One word for each part of the site's work. When the database does not answer, nothing is known about the others. `orders` is there only when the timer of online buying does not do its work. */
+export type Health = { ok: boolean; database: 'ok' | 'read-only' | 'down'; signIn?: 'ok' | 'down'; requests?: 'ok' | 'lost'; mail?: 'ok' | 'stuck'; photographs?: 'ok' | 'down'; timed?: 'ok' | 'late'; orders?: 'did not run' | 'could not finish' }
 const MINUTE = 60_000, HOUR = 60 * MINUTE
 
 async function within<T>(ms: number, work: Promise<T>): Promise<T> {
@@ -24,6 +26,17 @@ async function failed(payload: Payload, page: string) {
 const mailStuck = async (payload: Payload) =>
   (await payload.count({ collection: 'enquiries', where: { and: [{ status: { equals: 'new' } }, { mail: { not_in: ['sent', 'off', 'doubtful', 'many'] } }, { createdAt: { less_than: ago(HOUR) } }, { createdAt: { greater_than: ago(72 * HOUR) } }] } })).totalDocs > 0
 
+/**
+ * The timer of online buying comes every ten minutes (src/lib/orders/tidy.ts). It cannot ring its own alarm when it is dead,
+ * and nobody reads another one while Razorpay is silent. While nothing can be bought for real nobody waits for it. Whether
+ * the shop has closed itself does not matter here: whoever has ordered before that still has to be looked after.
+ */
+async function ordersLate(payload: Payload): Promise<Health['orders']> {
+  if (place(process.env) !== 'live' || !(await payload.findGlobal({ slug: 'selling', depth: 0, select: { on: true } })).on) return undefined
+  const last = await payload.kv.get<Kept['tidy']>(KV.tidy), old = (at?: string) => !at || at < ago(HOUR)
+  return old(last?.startedAt) ? 'did not run' : old(last?.wholeAt) ? 'could not finish' : undefined
+}
+
 let seen: { until: number; ok: boolean } | null = null
 /** The newest photograph that visitors may see is asked for as a visitor would, at its own address and to the last byte: every five minutes, or until it is there again. A store that gives out nothing is answered with 204, which sounds like success. */
 async function photographsShown(payload: Payload): Promise<boolean> {
@@ -39,11 +52,11 @@ async function photographsShown(payload: Payload): Promise<boolean> {
 async function look(): Promise<Health> {
   try {
     const payload = await within(4000, getPayload({ config }))
-    const [readOnly, signIn, requests, mail, photographs, late] = await within(4000, Promise.all([takesNothingNew(payload), failed(payload, '/api/users/login'), failed(payload, '/enquire'), mailStuck(payload), photographsShown(payload), timedCallsLate(payload)]))
+    const [readOnly, signIn, requests, mail, photographs, late, orders] = await within(4000, Promise.all([takesNothingNew(payload), failed(payload, '/api/users/login'), failed(payload, '/enquire'), mailStuck(payload), photographsShown(payload), timedCallsLate(payload), ordersLate(payload)]))
     afterwards(catchUp)
     return {
-      ok: !readOnly && !signIn && !requests && !mail && photographs && !late,
-      database: readOnly ? 'read-only' : 'ok', signIn: signIn ? 'down' : 'ok', requests: requests ? 'lost' : 'ok', mail: mail ? 'stuck' : 'ok', photographs: photographs ? 'ok' : 'down', timed: late ? 'late' : 'ok',
+      ok: !readOnly && !signIn && !requests && !mail && photographs && !late && !orders,
+      database: readOnly ? 'read-only' : 'ok', signIn: signIn ? 'down' : 'ok', requests: requests ? 'lost' : 'ok', mail: mail ? 'stuck' : 'ok', photographs: photographs ? 'ok' : 'down', timed: late ? 'late' : 'ok', ...(orders ? { orders } : {}),
     }
   } catch {
     return { ok: false, database: 'down' }

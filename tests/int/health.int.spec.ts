@@ -267,6 +267,26 @@ describe('the health address', () => {
       await ill({ timed: 'late' })
     } finally { await payload.delete({ collection: 'payload-jobs' as never, where: { id: { exists: true } } }) }
   })
+  it('says when the timer of online buying does not come or cannot finish, and only once people can buy for real', async () => {
+    const REAL = { VERCEL_ENV: 'production', RAZORPAY_KEY_ID: 'rzp_live_made_up', RAZORPAY_KEY_SECRET: 'made-up', RAZORPAY_WEBHOOK_SECRET: 'made-up' }
+    const open = (on: boolean) => payload.updateGlobal({ slug: 'selling', data: { on }, context: { internal: true } })
+    const ran = (startedAt: number, wholeAt?: number) => payload.kv.set('shop:tidy', { startedAt: hoursAgo(startedAt), finishedAt: hoursAgo(startedAt), ...(wholeAt === undefined ? {} : { wholeAt: hoursAgo(wholeAt) }) })
+    const exactly = async () => { const { body } = await ask(); expect(body).toEqual(WELL) }
+    await exactly()
+    for (const [k, v] of Object.entries(REAL)) vi.stubEnv(k, v)
+    await exactly() // The keys are there, and the owner has not opened yet.
+    await open(true)
+    try {
+      await ill({ orders: 'did not run' })
+      await ran(0, 0); await exactly()
+      await ran(0.9, 0.9); await exactly()
+      await ran(1.1, 1.1); await ill({ orders: 'did not run' })
+      // It comes every ten minutes and had to give something up each time.
+      await ran(0, 0.9); await exactly()
+      await ran(0, 1.1); await ill({ orders: 'could not finish' })
+      vi.stubEnv('VERCEL_ENV', 'preview'); vi.stubEnv('RAZORPAY_KEY_ID', 'rzp_test_made_up'); await exactly()
+    } finally { await open(false) }
+  })
   it('asks the database once in ten seconds, however often it is called', async () => {
     const asked = vi.spyOn(payload.db.pool, 'query')
     await health()
