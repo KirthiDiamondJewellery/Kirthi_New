@@ -46,7 +46,7 @@ const READ = 'The buyer reads this.'
 const reason = (label: string) => long('reason', label, { must: true, hint: READ })
 const PROOF = tick('proof', 'The courier’s proof of delivery is stored')
 const BANK = text('bankRef', 'Reference of the bank', { must: true })
-const PAYMENT = text('payment', 'Payment number (optional)', { hint: 'Only if it was paid through a Razorpay link that was made by hand. It begins with pay_.', like: ['\\s*pay_[A-Za-z0-9]+\\s*', 'A payment number begins with pay_, then come letters and digits.'] })
+const PAYMENT = text('payment', 'Payment number (optional)', { hint: 'Only if it was paid through a Razorpay link that was made by hand. It begins with pay_.', like: ['\\s*pay_[A-Za-z0-9]{14,40}\\s*', 'A payment number begins with pay_, followed by at least 14 letters and digits. Please copy the whole of it.'] })
 const WHY: Choice[] = [['fault', 'It is faulty'], ['different', 'It is not as described'], ['late', 'It came after the promised date']]
 const MIND: Choice = ['mind', 'He has changed his mind'], LOST: Choice = ['lost', 'It did not arrive']
 
@@ -184,5 +184,7 @@ export type More = { step?: string; fields?: string; state?: string }
 /** What staff read after a step on an order: the same beside its button and on the page that comes anew. */
 export function saidOf(code: SaidCode, x: OrderNow, site: Site, more: More = {}): string {
   const ended = x.events.find((e) => e.kind === 'step' && ['cancel', 'end-paid'].includes(e.what))
-  return said(code, 'staff', x.order, { ...(more.fields ? { fields: labelled(askOrder(more.step ?? '', x, site), more.fields) } : {}), ...(more.state ? { state: more.state } : {}), ...(ended?.what === 'end-paid' ? { by: 'house' } : {}) })
+  // Only the first who takes an order is introduced to the buyer.
+  const taken = x.events.filter((e) => e.kind === 'step' && e.what === 'take').length
+  return said(code, 'staff', x.order, { ...(more.fields ? { fields: labelled(askOrder(more.step ?? '', x, site), more.fields) } : {}), ...(more.state ? { state: more.state } : {}), ...(ended?.what === 'end-paid' ? { by: 'house' } : {}), ...(taken > 1 ? { again: '1' } : {}) })
 }
