@@ -246,8 +246,9 @@ export async function buyingPages(base: string, admin: { email: string; password
     const busy = await aPage(390), left = () => busy.evaluate(() => !(window as { same?: true }).same).catch(() => true)
     await busy.goto(site + at('waiting'), { waitUntil: 'load' }); await busy.evaluate(() => { (window as { same?: true }).same = true })
     await busy.getByRole('button', { name: 'I need more time' }).focus()
+    // The site answers with its own words. What the clock shows where the reader is has been added here.
     const stands = await busy.locator('#now').innerText(), first = await busy.locator('#now p').first().innerText()
-    answer = { mark: 'another', says: first.replace(/\s/g, ' ') }
+    answer = { mark: 'another', says: first.replace(/\s/g, ' ').replace(/ \([\d:]+ where you are\)/, '') }
     await busy.waitForResponse((r) => r.url().endsWith('/step'), { timeout: 12_000 }); await busy.waitForTimeout(300)
     if ((await busy.locator('#now').innerText()) !== stands || (await left())) fail('The page of an order says twice what stands there already')
     answer = { mark: 'another', says: 'Your payment has arrived.' }
