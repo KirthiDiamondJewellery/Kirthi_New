@@ -7,9 +7,9 @@ import { signTime, verifyTime } from './enquiry'
 
 /** What everybody hears who does not get in, so that nobody can find out which addresses have an account. */
 const REFUSED = 'You could not be signed in. The address or the password is not right, or there were too many tries. Check both, or try again in a quarter of an hour.'
-/** No refusal comes sooner than this, whatever was wrong. */
-const REFUSED_AFTER = 1000
-export const notBefore = (from: number) => new Promise((r) => setTimeout(r, from + REFUSED_AFTER - Date.now()))
+/** A refusal comes after a second, or at the next full one when the site is slow, whatever was wrong: its time would tell. */
+const SECOND = 1000
+export const notBefore = (from: number) => new Promise((r) => setTimeout(r, SECOND - ((Date.now() - from) % SECOND)))
 const YEAR = 365 * 24 * 3600
 
 /**
@@ -84,7 +84,7 @@ export const noteUnlock: CollectionAfterOperationHook = async ({ args, operation
   const user = operation === 'unlock' && (await account(req.payload, (args as { data: { email?: string } }).data.email))
   if (user) {
     await req.payload.db.updateOne({ collection: 'users', id: user.id, data: { strangersLockedUntil: null }, returning: false })
-    await req.payload.db.updateOne({ collection: 'second-steps', where: { account: { equals: user.id } }, data: { wrong: null }, returning: false })
+    await req.payload.db.updateOne({ collection: 'second-steps', where: { account: { equals: user.id } }, data: { wrong: null }, req, returning: false })
     await write(req, { action: 'lock lifted', area: 'users', document: String(user.id) })
   }
   return result

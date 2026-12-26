@@ -149,13 +149,13 @@ describe('between the password and the code', () => {
     again.jar.set(pass, used)
     expect(await again.page()).toBeNull()
     expect((await again.code(now(key))).status).toBe(403)
-    // Another number in it, another time, another mark.
+    // Another number in it, another time, another mark, and a signature with as many letters as a true one has but more bytes.
     const fresh = browser()
     await fresh.signIn(OWNER)
     const [id, nonce, at, mark] = fresh.jar.get(pass)!.split('.'), other = (await row(EDITOR)).id
     // Even somebody with the very same password in the database cannot use the pass of another.
     await payload.db.pool.query('UPDATE users SET hash = o.hash, salt = o.salt FROM users o WHERE o.email = $1 AND users.email = $2', [OWNER, EDITOR])
-    for (const made of [`${other}.${nonce}.${at}.${mark}`, `${id}.${nonce.replace(/./, (c) => (c === 'a' ? 'b' : 'a'))}.${at}.${mark}`, `${id}.${nonce}.${Number(at) + 1}.${mark}`, `${id}.${nonce}.${at}.${'0'.repeat(32)}`, `${id}.${nonce}`, id, '', '..', `${id}'.a.b.c`]) {
+    for (const made of [`${other}.${nonce}.${at}.${mark}`, `${id}.${nonce.replace(/./, (c) => (c === 'a' ? 'b' : 'a'))}.${at}.${mark}`, `${id}.${nonce}.${Number(at) + 1}.${mark}`, `${id}.${nonce}.${at}.${'0'.repeat(32)}`, `${id}.${nonce}.${at}.${encodeURIComponent('é'.repeat(32))}`, `${id}.${nonce}`, id, '', '..', `${id}'.a.b.c`]) {
       const forger = browser()
       forger.jar.set(pass, made)
       expect(await forger.page(), made).toBeNull()
@@ -359,6 +359,23 @@ describe('wrong codes', () => {
     expect(JSON.stringify(line)).not.toContain(typed)
     expect(await b.inside()).toBeNull()
   })
+  it('are refused at the next full second when the site is slow, as a wrong password is, because the time would tell then too', async () => {
+    await ask('everybody')
+    const { key } = await setUp(browser(), OWNER), b = browser(), find = payload.db.findOne
+    await b.signIn(OWNER)
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    payload.db.findOne = (async (asked: never) => { await new Promise((r) => setTimeout(r, 600)); return find.call(payload.db, asked) }) as typeof find
+    const over = async (asked: () => Promise<Response>) => { const from = performance.now(); expect((await asked()).status).toBe(401); return (performance.now() - from) % 1000 }
+    try {
+      for (const asked of [() => b.code(wrongCode(key)), () => browser().signIn(OWNER, 'not the right pass phrase'), () => browser().signIn('nobody@test.invalid', 'not the right pass phrase')]) {
+        // A busy machine can hold one answer up. What really tells would do so every time.
+        let least = await over(asked)
+        for (let again = 0; again < 3 && least >= 150; again++) least = Math.min(least, await over(asked))
+        expect(least).toBeLessThan(150)
+      }
+    } finally { payload.db.findOne = find }
+  }, 60_000)
   it('close the account for a quarter of an hour like wrong passwords do, together with them, and the password does not begin the count anew', async () => {
     await ask('everybody')
     const { key } = await setUp(browser(), OWNER), b = browser()
