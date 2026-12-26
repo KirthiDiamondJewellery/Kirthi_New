@@ -146,6 +146,8 @@ describe('from payment to delivery', () => {
 
 it('a return is noted while the piece is away. One that waits here, or is here for repair, is cancelled or taken back', () => {
   expect(([{ state: 'sent' }, { state: 'delivered' }, { state: 'sent', ...collected }, { state: 'delivered', repairSince: days(-1) }] as Partial<Order>[]).map((x) => allows('return-wanted', x))).toEqual([true, true, 'not-now', 'not-now'])
+  // Only what somebody had, or what was on its way to him, can be taken back.
+  expect(([{ state: 'sent' }, { state: 'delivered' }, { state: 'sent', ...collected }, { state: 'sent', ...collected, deliveredAt: days(-9) }, { state: 'delivered', repairSince: days(-1) }] as Partial<Order>[]).map((x) => allows('take-back', x))).toEqual([true, true, 'not-now', true, true])
 })
 
 describe('the right to cancel, and money back', () => {
