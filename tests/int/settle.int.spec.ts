@@ -1,6 +1,7 @@
 import { getPayload, type Payload } from 'payload'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Deps, Order, Piece } from '@/lib/orders/contract'
+import { ensureLink } from '@/lib/orders/link'
 import { lockKey, moveOrder, orderNow, together } from '@/lib/orders/rules'
 import { settle, settling } from '@/lib/orders/settle'
 import { KV } from '@/lib/selling'
@@ -47,6 +48,8 @@ const asked = async (path: string) => (await w.rzp.fetch(`https://api.razorpay.c
 /** What was paid on the link of this order, the first payment first. */
 const paymentsOf = async (o: Order) => ((await asked(`payment_links/${o.linkId}`)) as { payments: { payment_id: string }[] }).payments.map((p) => p.payment_id)
 const linkSays = async (id: string) => ((await asked(`payment_links/${id}`)) as { status: string }).status
+/** What became of every link that was ever made for this order. */
+const linksOf = async (o: Order) => ((await asked(`payment_links/?reference_id=${o.reference}`)) as { payment_links: { status: string }[] }).payment_links.map((l) => l.status)
 const PAID = ['step pay', 'mail paid', 'mail house-order']
 
 describe('somebody pays', () => {
@@ -312,6 +315,12 @@ describe('late money', () => {
       expect(await justBefore((data) => data.state === 'cancelled', approved, () => settled(o, 'message'))).toMatchObject({ state: 'expired', paidAmount: o.amount, refundDue: null })
       expect(await w.row(second.id)).toMatchObject({ state: 'awaiting', attempt: 'taken', holdsPiece: lockKey('test', piece.id) })
     })
+    it('and the second one gets its link at the very last: that link is closed as well', async () => {
+      const piece = await w.piece(), { o, late } = await ranOut(piece), second = await w.order(piece)
+      late()
+      expect(await justBefore((data) => data.state === 'cancelled', () => ensureLink(w.deps, second), () => settled(o, 'message'))).toMatchObject({ state: 'paid', holdsPiece: lockKey('test', piece.id) })
+      expect([(await w.row(second.id)).state, await linksOf(second)]).toEqual(['cancelled', ['cancelled']])
+    })
     it('and a payment was under way on the second one, which the list does not show at the moment: that one is not put aside', async () => {
       const piece = await w.piece(), { o, late } = await ranOut(piece), second = await w.linked(piece), p = w.rzp.pay(second.linkId!, 'silent-bank')
       expect((await settled(second)).attempt).toBe('pending')
@@ -514,6 +523,17 @@ describe('an order ends', () => {
       expect([row.state, (await w.trail(o.id)).filter((l) => l !== 'step end').join(), (await w.events(o.id)).filter((e) => e.what === 'end').at(-1)]).toMatchObject(['cancelled', 'mail ended', { byWhom: 'Meera', text: 'The stone has a flaw.' }])
     }
   }, LONG)
+  it('with its link closed, also when it gets one in this very moment, whichever moment that is', async () => {
+    // Razorpay is asked three times about an order without a link: is there one, is there one to close, and is there one now?
+    for (const nth of [1, 2, 3]) {
+      const o = await w.order(await w.piece()), real = w.deps.fetcher; let n = 0
+      const meanwhile = { ...w.deps, fetcher: (async (...x: Parameters<typeof fetch>) => { const said = await real(...x); if (++n === nth) await ensureLink(w.deps, o); return said }) as typeof fetch }
+      expect([nth, (await settle(meanwhile, o.id, 'staff', { end: 'cancelled' })).state, await linksOf(o)]).toEqual([nth, 'cancelled', ['cancelled']])
+    }
+    // And at the very last: after the last question, and before its end is written.
+    const o = await w.order(await w.piece())
+    expect([(await justBefore((data) => data.state === 'cancelled', () => ensureLink(w.deps, o), () => settle(w.deps, o.id, 'staff', { end: 'cancelled' }))).state, await linksOf(o)]).toEqual(['cancelled', ['cancelled']])
+  })
   it('and gives the piece back to the hold from which it came, with the time that hold had', async () => {
     const piece = await w.piece(), until = w.at(2 * DAY), hold = await w.order(piece, { state: 'released', holdUntil: until }), o = await w.linked(piece, { cameFrom: hold.id })
     w.clock.pass(46 * MINUTE)

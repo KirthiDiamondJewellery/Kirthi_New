@@ -67,6 +67,11 @@ describe('a new link', () => {
     await moveOrder(payload, { id: o.id, state: 'awaiting' }, { state: 'cancelled', holdsPiece: null })
     expect(await ensureLink(w.deps, o)).toMatchObject({ state: 'cancelled', linkId: null })
     expect(done()).toEqual([POST, CANCEL])
+    // Also when Razorpay is at something else with it just then: it is looked at afterwards, and tried once more.
+    const p = await waiting(), real = w.deps.fetcher, busy = { ...w.deps, fetcher: (async (...x: Parameters<typeof fetch>) => { const said = await real(...x); w.rzp.mood = /cancel$/.test(String(x[0])) ? 'well' : x[1]?.method === 'POST' ? 'change-in-progress' : w.rzp.mood; return said }) as typeof fetch }
+    await moveOrder(payload, { id: p.id, state: 'awaiting' }, { state: 'cancelled', holdsPiece: null })
+    await ensureLink(busy, p)
+    expect([done().slice(2), await closeLink(w.deps, p), done().length]).toEqual([[POST, CANCEL, CANCEL], 'closed', 5])
   })
   it('made later gives the whole time from that moment, and Razorpay the same end', async () => {
     const o = await waiting()
