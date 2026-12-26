@@ -39,6 +39,7 @@ export interface Config {
     enquiries: Enquiry;
     redirects: Redirect;
     users: User;
+    'second-steps': SecondStep;
     'audit-log': AuditLog;
     problems: Problem;
     leftovers: Leftover;
@@ -69,6 +70,7 @@ export interface Config {
     enquiries: EnquiriesSelect<false> | EnquiriesSelect<true>;
     redirects: RedirectsSelect<false> | RedirectsSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
+    'second-steps': SecondStepsSelect<false> | SecondStepsSelect<true>;
     'audit-log': AuditLogSelect<false> | AuditLogSelect<true>;
     problems: ProblemsSelect<false> | ProblemsSelect<true>;
     leftovers: LeftoversSelect<false> | LeftoversSelect<true>;
@@ -6138,6 +6140,45 @@ export interface Redirect {
   createdAt: string;
 }
 /**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "second-steps".
+ */
+export interface SecondStep {
+  id: number;
+  account: number;
+  sealed: string;
+  last: number;
+  spares:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  passes?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  wrong?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * Who changed what, who signed in, and who opened a request. It cannot be edited. How long a line stays is set in the site settings, under “Signing in and the record”.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -10731,6 +10772,20 @@ export interface UsersSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "second-steps_select".
+ */
+export interface SecondStepsSelect<T extends boolean = true> {
+  account?: T;
+  sealed?: T;
+  last?: T;
+  spares?: T;
+  passes?: T;
+  wrong?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "audit-log_select".
  */
 export interface AuditLogSelect<T extends boolean = true> {
@@ -11768,6 +11823,10 @@ export interface SiteSetting {
    */
   allowedEmbedHosts?: string[] | null;
   /**
+   * After the password, the site then asks for a code from an app on the phone. So a password that somebody has found out opens nothing. It is set up at the next sign-in, which takes about two minutes. Nobody is signed out by a change here. So leave this page open and sign in once on your phone: if something is in the way, you can still choose “Nobody”. “The owner” means everybody whose role is Owner. As soon as somebody is no longer asked, what they have set up is forgotten. If a phone is lost, an owner takes the second step off that person’s account, under Users.
+   */
+  secondStep: 'nobody' | 'owner' | 'everybody';
+  /**
    * Older lines are deleted every night. Empty: they stay for good. It cannot be fewer than 12, because the rules on personal data ask for a year.
    */
   recordMonths?: number | null;
@@ -12571,6 +12630,7 @@ export interface SiteSettingsSelect<T extends boolean = true> {
   googleVerification?: T;
   bingVerification?: T;
   allowedEmbedHosts?: T;
+  secondStep?: T;
   recordMonths?: T;
   updatedAt?: T;
   createdAt?: T;

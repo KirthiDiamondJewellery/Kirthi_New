@@ -2,6 +2,7 @@ import { addDataAndFileToRequest, APIError, type CollectionConfig, type PayloadR
 import { isOwner, ownerField, roleOf } from '@/access'
 import { mailLink, TEN_MINUTES } from '@/lib/ownerLink'
 import { afterwards } from '@/lib/problems'
+import { askSecondStep, forgetWithAccount, forgetWithRole, leadOn, noteSignIn, noteWhatIsKept, secondStepDoors } from '@/lib/secondStep'
 import { beforeSignIn, knowDevice, noteUnlock, refuseAlike, signedIn } from '@/lib/signIn'
 import { siteOrigin } from '@/lib/site'
 
@@ -33,7 +34,7 @@ export const Users: CollectionConfig = {
       afterwards(() => mailLink(req.payload, email, siteOrigin()).catch((e) => req.payload.logger.error({ err: e }, 'A link for a new password could not be made.')))
       return Response.json({ message: req.t('general:success') })
     },
-  }],
+  }, ...secondStepDoors],
   access: {
     read: ({ req }) => (roleOf(req) === 'owner' ? true : req.user ? { id: { equals: req.user.id } } : false),
     create: isOwner,
@@ -51,11 +52,14 @@ export const Users: CollectionConfig = {
         if (typeof password === 'string' && /kirthi/i.test(password)) refuse('A password must not hold the name of the house: it is the first thing a stranger tries.')
         return args
       },
-      beforeSignIn,
+      beforeSignIn, noteWhatIsKept,
     ],
-    afterLogin: [knowDevice],
+    beforeLogin: [askSecondStep],
+    afterLogin: [knowDevice, noteSignIn],
     afterOperation: [noteUnlock],
-    afterError: [refuseAlike],
+    afterError: [refuseAlike, leadOn],
+    afterChange: [forgetWithRole],
+    afterDelete: [forgetWithAccount],
     beforeChange: [
       async ({ data, operation, originalDoc, req }) => {
         // The very first account is the owner's. After that, only the owner sets roles.
@@ -82,6 +86,7 @@ export const Users: CollectionConfig = {
       options: [{ label: 'Owner: everything', value: 'owner' }, { label: 'Editor: writes and publishes', value: 'editor' }, { label: 'Contributor: writes drafts', value: 'contributor' }],
       access: { create: ownerField, update: ownerField },
     },
+    { name: 'secondStep', type: 'ui', admin: { disableListColumn: true, components: { Field: '@/components/admin/SecondStep#SecondStepOf' } } },
     // Until then only a device that is known is let through (src/lib/signIn.ts).
     { name: 'strangersLockedUntil', type: 'date', hidden: true, access: { create: () => false, update: () => false } },
   ],

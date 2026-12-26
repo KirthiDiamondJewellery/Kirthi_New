@@ -100,6 +100,21 @@ describe('a line about an entry', () => {
   })
 })
 
+describe('who signed in', () => {
+  it('is written down with the kind of device in words, and nothing else of what the browser says', async () => {
+    const lines = (await stored('users', `AND action = 'signed in'`))
+    expect(lines.map((l) => [l.user_email, l.title])).toEqual([[OWNER, 'a phone with Android'], [EDITOR, 'a computer with Windows'], [OTHER, 'a phone with Android'], [WRITER, 'a phone with Android']])
+    expect(JSON.stringify(lines)).not.toMatch(/Mozilla|Chrome|Pixel|Win64/)
+    expect((await seen('users')).find((l) => l.action === 'signed in')).toMatchObject({ userEmail: OWNER, about: 'a phone with Android' })
+  })
+  it('does not count as a change of the account, so nobody is told that somebody else has saved', async () => {
+    const { id, updatedAt } = await payload.find({ collection: 'users', where: { email: { equals: EDITOR } } }).then((r) => r.docs[0])
+    later(60)
+    await asBrowser(config).signIn(EDITOR, PASSWORD)
+    expect((await owner.ask(`/api/users/${id}`, { name: 'Made Up', updatedAt }, 'PATCH')).status).toBe(200)
+  })
+})
+
 describe('who opened a request', () => {
   const opened = (id: number) => stored('enquiries', `AND action = 'opened' AND document = '${id}'`)
   it('is one line for each person, request and day in India', async () => {

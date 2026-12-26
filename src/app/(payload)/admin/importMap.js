@@ -1,4 +1,5 @@
 import { AddressField as AddressField_0d2249c5178fa27c7768c9b2fcc98ed8 } from '@/components/admin/AddressField'
+import { Nothing as Nothing_d7912b8554b5952d3ff95a3a27ab8f05 } from '@/components/admin/Nothing'
 import { RscEntryLexicalCell as RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
 import { RscEntryLexicalField as RscEntryLexicalField_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
 import { LexicalDiffComponent as LexicalDiffComponent_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
@@ -23,24 +24,27 @@ import { ItalicFeatureClient as ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0
 import { RowName as RowName_4bc5b34265e34b6c90d42272753cf8e8 } from '@/components/admin/RowName'
 import { PricePreview as PricePreview_62c9ed86e01e0d5e98c416d305cead20 } from '@/components/admin/PricePreview'
 import { SeoPreview as SeoPreview_4c7afb572ddc29943378234c0fe6a0ae } from '@/components/admin/SeoPreview'
-import { Nothing as Nothing_d7912b8554b5952d3ff95a3a27ab8f05 } from '@/components/admin/Nothing'
 import { KeepWork as KeepWork_2f14c839f3c17fda09a4bb1944d79321 } from '@/components/admin/KeepWork'
 import { Consent as Consent_ee9975c864956d38473dec623bd9a2e5 } from '@/components/admin/Consent'
 import { WhyNot as WhyNot_ead102fb4b7f16feaabe907a5e853669 } from '@/components/admin/WhyNot'
 import { CaptionsFile as CaptionsFile_7394843ac277fa32e2f8e0bb89d7a10a } from '@/components/admin/CaptionsFile'
 import { Answer as Answer_34762def7b1e87ebb84d1d2b9d8724c6 } from '@/components/admin/Answer'
 import { Remark as Remark_1ea4fbc643ee8043814fbbd7d16b4aa1 } from '@/components/admin/Remark'
+import { SecondStepOf as SecondStepOf_135c0c66ba1109f9d08300508374489a } from '@/components/admin/SecondStep'
 import { WordsInUse as WordsInUse_8feea8418209888c555954a937f56ee7 } from '@/components/admin/WordsInUse'
 import { Icon as Icon_a44df17d0fc3dcd873dae43dc3bf66bd } from '@/components/admin/Logo'
 import { Logo as Logo_a44df17d0fc3dcd873dae43dc3bf66bd } from '@/components/admin/Logo'
 import { Dashboard as Dashboard_0e7b23c75ea046975e1784ba01f82886 } from '@/components/admin/Dashboard'
+import { LeadOn as LeadOn_135c0c66ba1109f9d08300508374489a } from '@/components/admin/SecondStep'
 import { Uploads as Uploads_d416eb3c7a4c8fd134f1d1bcf280f6fb } from '@/components/admin/Uploads'
+import { SecondStep as SecondStep_135c0c66ba1109f9d08300508374489a } from '@/components/admin/SecondStep'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 import { VercelBlobClientUploadHandler as VercelBlobClientUploadHandler_16c82c5e25f430251a3e3ba57219ff4e } from '@payloadcms/storage-vercel-blob/client'
 
 /** @type import('payload').ImportMap */
 export const importMap = {
   "@/components/admin/AddressField#AddressField": AddressField_0d2249c5178fa27c7768c9b2fcc98ed8,
+  "@/components/admin/Nothing#Nothing": Nothing_d7912b8554b5952d3ff95a3a27ab8f05,
   "@payloadcms/richtext-lexical/rsc#RscEntryLexicalCell": RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e,
   "@payloadcms/richtext-lexical/rsc#RscEntryLexicalField": RscEntryLexicalField_44fe37237e0ebf4470c9990d8cb7b07e,
   "@payloadcms/richtext-lexical/rsc#LexicalDiffComponent": LexicalDiffComponent_44fe37237e0ebf4470c9990d8cb7b07e,
@@ -65,18 +69,20 @@ export const importMap = {
   "@/components/admin/RowName#RowName": RowName_4bc5b34265e34b6c90d42272753cf8e8,
   "@/components/admin/PricePreview#PricePreview": PricePreview_62c9ed86e01e0d5e98c416d305cead20,
   "@/components/admin/SeoPreview#SeoPreview": SeoPreview_4c7afb572ddc29943378234c0fe6a0ae,
-  "@/components/admin/Nothing#Nothing": Nothing_d7912b8554b5952d3ff95a3a27ab8f05,
   "@/components/admin/KeepWork#KeepWork": KeepWork_2f14c839f3c17fda09a4bb1944d79321,
   "@/components/admin/Consent#Consent": Consent_ee9975c864956d38473dec623bd9a2e5,
   "@/components/admin/WhyNot#WhyNot": WhyNot_ead102fb4b7f16feaabe907a5e853669,
   "@/components/admin/CaptionsFile#CaptionsFile": CaptionsFile_7394843ac277fa32e2f8e0bb89d7a10a,
   "@/components/admin/Answer#Answer": Answer_34762def7b1e87ebb84d1d2b9d8724c6,
   "@/components/admin/Remark#Remark": Remark_1ea4fbc643ee8043814fbbd7d16b4aa1,
+  "@/components/admin/SecondStep#SecondStepOf": SecondStepOf_135c0c66ba1109f9d08300508374489a,
   "@/components/admin/WordsInUse#WordsInUse": WordsInUse_8feea8418209888c555954a937f56ee7,
   "@/components/admin/Logo#Icon": Icon_a44df17d0fc3dcd873dae43dc3bf66bd,
   "@/components/admin/Logo#Logo": Logo_a44df17d0fc3dcd873dae43dc3bf66bd,
   "@/components/admin/Dashboard#Dashboard": Dashboard_0e7b23c75ea046975e1784ba01f82886,
+  "@/components/admin/SecondStep#LeadOn": LeadOn_135c0c66ba1109f9d08300508374489a,
   "@/components/admin/Uploads#Uploads": Uploads_d416eb3c7a4c8fd134f1d1bcf280f6fb,
+  "@/components/admin/SecondStep#SecondStep": SecondStep_135c0c66ba1109f9d08300508374489a,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1,
   "@payloadcms/storage-vercel-blob/client#VercelBlobClientUploadHandler": VercelBlobClientUploadHandler_16c82c5e25f430251a3e3ba57219ff4e
 }

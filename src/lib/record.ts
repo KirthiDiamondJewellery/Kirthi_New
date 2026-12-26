@@ -3,7 +3,7 @@ import { dayBegins, indiaDate } from './india'
 import { afterwards } from './problems'
 
 /** Lines that tell of something without anything having been changed that stands in a form. Nobody's save is held up by them. */
-export const ONLY_NOTED = ['opened', 'lock lifted']
+export const ONLY_NOTED = ['opened', 'signed in', 'new password by link', 'wrong code refused', 'lock lifted', 'second step set up', 'second step taken off', 'new spare codes']
 
 type Line = { area?: string | null; document?: string | null; title?: string | null; about?: string }
 

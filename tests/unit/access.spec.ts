@@ -17,6 +17,7 @@ const lists: Record<string, Record<string, string>> = {
   documents: { read: '-pyy', create: '-yyy', update: '-pyy', delete: '--yy' },
   enquiries: { read: '--yy', create: '----', update: '--yy', delete: '---y' },
   users: { read: '-ppy', create: '---y', update: '-ppy', delete: '---y' },
+  'second-steps': { read: '----', create: '----', update: '----', delete: '----' },
   'audit-log': { read: '---y', create: '----', update: '----', delete: '----' },
   problems: { read: '---y', create: '----', update: '----', delete: '---y' },
   leftovers: { read: '---p', create: '----', update: '----', delete: '----' },

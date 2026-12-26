@@ -107,6 +107,19 @@ describe('somebody who may not come in', () => {
   })
 })
 
+describe('a new password', () => {
+  it('signs out every other device, so a phone or a computer that was lost opens nothing', async () => {
+    const lost = browser(), own = browser(), inside = async (b: ReturnType<typeof browser>) => ((await (await b.ask('/api/users/me', undefined, 'GET')).json()) as { user?: { email: string } | null }).user?.email ?? null
+    for (const b of [lost, own]) await b.signIn(COLLEAGUE)
+    expect([await inside(lost), await inside(own)]).toEqual([COLLEAGUE, COLLEAGUE])
+    expect((await own.ask(`/api/users/${(await user(COLLEAGUE)).id}`, { password: PASSWORD }, 'PATCH')).status).toBe(200)
+    expect([await inside(lost), await inside(own)]).toEqual([null, COLLEAGUE])
+    const { link } = await ownerLink(payload, COLLEAGUE, 'https://house.test')
+    expect((await lost.ask('/api/users/reset-password', { token: link.split('/').pop(), password: PASSWORD })).status).toBe(200)
+    expect([await inside(lost), await inside(own)]).toEqual([COLLEAGUE, null])
+  })
+})
+
 describe('a forgotten password', () => {
   beforeEach(() => { vi.stubEnv('SMTP_HOST', 'mail.test.invalid') })
   afterEach(() => { vi.unstubAllEnvs() })
@@ -228,5 +241,5 @@ describe('what a stranger learns by asking for one number after another', () => 
 })
 const SAMPLE: Record<string, Record<string, unknown>> = {
   authors: { name: 'Somebody', credentials: 'A goldsmith' }, people: { name: 'Somebody', role: 'Goldsmith' }, testimonials: { source: 'Somebody', text: 'A sentence.' }, timeline: { year: '2006', title: 'A year' }, techniques: { name: 'A technique', explanation: 'A sentence.' },
-  enquiries: { name: 'Somebody', phone: '+910000000000' }, redirects: { from: '/old', to: '/new' }, leftovers: { path: 'media/sample.webp', library: 'media' }, users: { email: 'sample@test.invalid', role: 'contributor' }, 'payload-kv': { key: 'sample', data: {} },
+  enquiries: { name: 'Somebody', phone: '+910000000000' }, redirects: { from: '/old', to: '/new' }, leftovers: { path: 'media/sample.webp', library: 'media' }, users: { email: 'sample@test.invalid', role: 'contributor' }, 'second-steps': { account: 999_998, sealed: 'x', last: 1, spares: [] }, 'payload-kv': { key: 'sample', data: {} },
 }

@@ -7,7 +7,7 @@ type Box = { name?: string; relationTo?: unknown; flattenedFields?: Box[]; block
 type Library = 'media' | 'documents'
 
 /** What is taken out of a copy altogether. A preview needs none of it, and each of these can hold a name, a number or a key. */
-const EMPTIED = ['enquiries', 'audit-log', 'users', 'problems', 'leftovers', 'payload-jobs', 'payload-kv', 'payload-preferences', 'payload-locked-documents']
+const EMPTIED = ['enquiries', 'audit-log', 'users', 'second-steps', 'problems', 'leftovers', 'payload-jobs', 'payload-kv', 'payload-preferences', 'payload-locked-documents']
 /** What people have to agree to. Only what visitors see on this day is left of it. */
 const TOLD = ['bridal-stories', 'case-studies']
 const THINNED = [...TOLD, 'testimonials', 'documents', 'media']
