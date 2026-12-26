@@ -5,6 +5,7 @@ import { chromium, webkit, type Browser, type BrowserType } from '@playwright/te
 import sharp from 'sharp'
 import { AI_AGENTS } from '../../src/lib/aiAgents'
 import { DEFAULT_BANNED, findBanned } from '../../src/lib/bannedVocabulary'
+import { lookInto } from '../../src/lib/filmPlace'
 import { backCloses, menuByKeys, noJump } from './keys'
 import { provenanceProblems, type MediaLike } from '../../src/lib/mediaRules'
 import { check, closeWithCheck, key, openChromium, plan, sleep, until, withKey, type Say } from './lib'
@@ -379,8 +380,16 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       if (files.length && !(kind === 'img' ? /\salt="\s*[^"\s]/ : /\saria-label="\s*[^"\s]/).test(tag)) fail(`${p.path}: a ${kind === 'img' ? 'photograph' : 'film'} (${files[0].name}) has no words for those who cannot see it`)
     }
     if (!shown.size) return wait('No page shows a photograph or film yet.')
-    // One byte is enough to know that a file is there. A film is not fetched whole for that.
-    for (const [name, { path, page }] of shown) { const r = await fetch(base + path, { headers: { range: 'bytes=0-0' } }); await r.body?.cancel(); if (!r.ok) fail(`${page} shows ${name}, which does not open (${r.status})`) }
+    // One byte is enough to know that a file is there. A film is not fetched whole for that, nor to see that it does not say where it was taken: that stands in its table.
+    for (const [name, { path, page }] of shown) {
+      const piece = (at: number, length: number) => fetch(base + path, { headers: { range: `bytes=${at}-${at + length - 1}` } }), r = await piece(0, 1)
+      await r.body?.cancel()
+      if (!r.ok) fail(`${page} shows ${name}, which does not open (${r.status})`)
+      else if (r.headers.get('content-type')?.startsWith('video/')) {
+        const film = await lookInto(async (at, length) => { const p = await piece(at, length), b = new Uint8Array(await p.arrayBuffer()); return p.status === 206 ? b : b.subarray(at, at + length) }, Number(r.headers.get('content-range')?.split('/')[1] ?? r.headers.get('content-length')))
+        if (!film?.readable || (await film.tells())) fail(`${page} shows ${name}, a film that ${film?.readable ? 'says where it was taken' : 'cannot be read'}`)
+      }
+    }
     if (!opts.admin) return note(`${shown.size} photographs and films on ${pages.size} pages have their words, and open. Their origin is known only inside the admin, and was not looked at.`)
     const { token } = (await (await fetch(base + '/api/users/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(opts.admin) })).json()) as { token?: string }
     // The rule itself is asked, not the mark “ready”: that one was worked out when the file was last saved.

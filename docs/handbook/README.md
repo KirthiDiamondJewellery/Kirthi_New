@@ -77,11 +77,15 @@ An original that other items were made from cannot be deleted, and nothing in us
 
 **Edit Image** cuts the edges of a photograph, and sets the point that stays in sight where a page shows only a part of it. What you cut off is gone from the library. To keep both, choose **Duplicate** first, in the menu with the three dots. A picture that was approved has to be approved again after a cut, but not when only the point is moved.
 
-**What the library keeps:** the version made for the site, up to 2,880 pixels long, without the place and the hour a phone writes into its pictures. It does not keep the camera's own file. Keep the photographer's files where the house keeps them. A film is kept as it came, with the place and the hour if they are in it.
+**What the library keeps:** the version made for the site, up to 2,880 pixels long, without the place and the hour a phone writes into its pictures. It does not keep the camera's own file. Keep the photographer's files where the house keeps them. What becomes of a film stands under [Films](#films).
 
 ### Films
 
 A film is shown whole, in the proportions of its **poster frame**. That is the still picture people see before the film plays: a real frame of it, chosen in the record of the film. The **alt text** of a film is its name for someone who cannot see it.
+
+**The place where a film was taken** does not reach the site. Unless that is switched off, a phone writes it into every film, with the hour and its own name. The admin takes all of it out before the film is sent. Picture, sound and length stay as they are. Whatever else lies in the file beside picture and sound goes as well, also captions, so those belong into the box **Captions**.
+
+A film that still says where it was taken, or that cannot be read, is refused. Save it anew in a film programme, as MP4 and without its location, then upload that one. In a WebM the admin only looks for a place and takes nothing out. A film that is in the library already is not changed: to take the place out of it, upload it again.
 
 **Captions** are what is said in the film, for someone who cannot hear it. In the record of the film, above the box **Captions**, choose the file that a film programme or a transcriber saves (.vtt or .srt). Once you have saved, the words stand on the film wherever it is shown. If a line of the file is wrong, the admin says which. A film in which somebody speaks needs captions.
 

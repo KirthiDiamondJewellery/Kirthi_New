@@ -3,6 +3,8 @@ import os from 'node:os'
 import path from 'node:path'
 import sharp from 'sharp'
 import { LIMITS, MB } from '../../src/lib/fileKinds'
+import { lookInto } from '../../src/lib/filmPlace'
+import { paper as pdf } from '../../tests/paper'
 import { check, openChromium, until } from './lib'
 import type { Stores } from './papers'
 
@@ -107,6 +109,14 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
     await page.locator('.kd').waitFor({ timeout: 20000 })
     if (!(await page.locator('.kd').innerText()).includes('verification-ring')) fail('The incomplete image is not listed on the dashboard')
 
+    /** Saves what stands on the upload screen, and gives the number of the new entry or what the admin says instead. A message is gone after a few seconds. */
+    const save = async (list: string) => {
+      let said = ''
+      await page.locator('#action-save').click()
+      const id = () => page.url().match(new RegExp(`/${list}/(\\d+)`))?.[1]
+      await until(async () => id() || (said = (await page.locator('[data-sonner-toast][data-type="error"]').allInnerTexts()).join(' | ').replace(/\s+/g, ' ')), 40000, 150)
+      return { id: id(), said: said.slice(0, 300) || 'it says nothing' }
+    }
     // A photograph as a phone makes it, through the upload screen itself: large, lying on its side, with a day typed the Indian way.
     const photograph = await sharp({ create: { width: 4000, height: 3000, channels: 3, background: '#8a6a2c', noise: { type: 'gaussian', mean: 128, sigma: 25 } } }).withMetadata({ orientation: 6 }).jpeg({ quality: 88 }).toBuffer()
     await page.setViewportSize({ width: 390, height: 844 })
@@ -117,11 +127,10 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
     await page.fill('#field-source', 'Verification')
     await page.locator('#field-takenOn input').fill('05/03/2026')
     await page.keyboard.press('Escape')
-    await page.locator('#action-save').click()
-    const saved = await page.waitForURL(/\/media\/\d+/, { timeout: 40000 }).then(() => true, () => false)
-    if (!saved) fail('A photograph chosen on the upload screen could not be saved: ' + (await page.locator('.payload-toast-item').allInnerTexts()).join(' | ').slice(0, 300))
+    const taken = await save('media')
+    if (!taken.id) fail('A photograph chosen on the upload screen could not be saved: ' + taken.said)
     else {
-      const { body: own } = await call('GET', `/api/media/${page.url().match(/media\/(\d+)/)?.[1]}`)
+      const { body: own } = await call('GET', `/api/media/${taken.id}`)
       if (!String(own.takenOn).startsWith('2026-03-05')) fail(`A day typed as 05/03/2026 was kept as ${own.takenOn}`)
       if (!(own.height > own.width) || own.mimeType !== 'image/webp') fail(`The photograph was kept as ${own.width} × ${own.height}, ${own.mimeType}, and not upright in the format of the site`)
       if (!own.readyToPublish) fail('A photograph with all its details is not ready to appear')
@@ -140,23 +149,58 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
       }
     }
 
+    // A film from the same phone. The place and the hour that the phone wrote into it stay there, and it plays as before.
+    const film = fs.readFileSync('tests/films/plays.mp4'), says = (b: Buffer) => /\+10\.0000|2026-01-02|loci|\xa9xyz/.test(b.toString('latin1'))
+    await page.goto(base + '/admin/collections/media/create')
+    await page.locator('input[type="file"]').first().setInputFiles({ name: 'IMG 2032.mp4', mimeType: 'video/mp4', buffer: film })
+    await page.fill('#field-alt', 'The bench')
+    const filmed = await save('media')
+    if (!filmed.id) fail('A film chosen on the upload screen could not be saved: ' + filmed.said)
+    else {
+      const { body: own } = await call('GET', `/api/media/${filmed.id}`)
+      const kept = Buffer.from(await page.evaluate(async (src) => btoa(Array.from(new Uint8Array(await (await fetch(src)).arrayBuffer()), (c) => String.fromCharCode(c)).join('')), own.url), 'base64'), look = await lookInto(async (at, length) => kept.subarray(at, at + length), kept.length)
+      if (kept.length !== film.length || !look?.readable) fail(`A film of ${film.length} bytes was kept with ${kept.length}, and ${look?.readable ? 'can' : 'cannot'} be read`)
+      if (!says(film) || says(kept) || look?.patches.length || (await look?.tells())) fail('A film from the upload screen still says where or when it was taken')
+      const played = await page.evaluate(async (src) => {
+        const v = document.body.appendChild(Object.assign(document.createElement('video'), { muted: true, src }))
+        await new Promise((ok) => { v.onloadeddata = ok; v.onerror = ok })
+        const length = v.duration
+        if (v.error) return { length, at: 0, ended: false }
+        v.currentTime = 1.7; await new Promise((ok) => { v.onseeked = ok })
+        const at = v.currentTime
+        await v.play(); await new Promise((ok) => { v.onended = ok; setTimeout(ok, 10000) })
+        return { length, at, ended: v.ended }
+      }, own.url)
+      if (played.length !== 3 || played.at !== 1.7 || !played.ended) fail(`A film of three seconds from the upload screen does not play as it did: ${JSON.stringify(played)}`)
+      if (stores && ![...stores.files].some(([name, f]) => name.endsWith('IMG 2032.mp4') && f.data.equals(kept))) fail('The browser did not send the film straight into the storage')
+      await call('DELETE', `/api/media/${own.id}`)
+      note(`A film from the upload screen of a phone left its place and its hour behind${stores ? ' before it was sent' : ''}. It has the same length, plays, and can be wound on.`)
+    }
+    // A film that the browser cannot clean is refused, and says what to do.
+    await page.goto(base + '/admin/collections/media/create')
+    await page.locator('input[type="file"]').first().setInputFiles({ name: 'IMG 2033.webm', mimeType: 'video/webm', buffer: fs.readFileSync('tests/films/place.webm') })
+    await page.fill('#field-alt', 'The bench')
+    const refused = await save('media')
+    if (refused.id || !refused.said.includes('This film still says where it was taken, so nothing was saved. Save it anew in a film programme, as MP4 and without its location, then upload that one.')) fail(`A film that says where it was taken is ${refused.id ? 'kept' : 'refused with other words: ' + refused.said}`)
+    if (shotsDir) await page.screenshot({ path: `${shotsDir}/admin-film-refused-phone.png` })
+    if (stores && [...stores.files.keys()].some((name) => name.includes('IMG 2033'))) fail('A film that was refused is still in the storage')
+
     // A signed paper on the same phone. The browser sends it straight into the locked store, with a permission for this one file.
     if (stores) {
       const sent: string[] = [], hear = (r: { method: () => string; url: () => string; headers: () => Record<string, string> }) => { if (r.method() === 'PUT' && r.url().startsWith(stores.base)) sent.push(`${r.headers()['x-vercel-blob-access']} ${r.headers().authorization}`) }
       page.on('request', hear)
       await page.goto(base + '/admin/collections/documents/create')
-      await page.locator('input[type="file"]').first().setInputFiles({ name: 'signed on a phone.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n% nobody has signed this\n%%EOF\n') })
+      await page.locator('input[type="file"]').first().setInputFiles({ name: 'signed on a phone.pdf', mimeType: 'application/pdf', buffer: pdf('nobody has signed this') })
       await page.locator('#field-kind .rs__control').click()
       await page.getByRole('option', { name: 'Consent' }).click()
       if (shotsDir) await page.screenshot({ path: `${shotsDir}/admin-paper-phone.png` })
-      await page.locator('#action-save').click()
-      const kept = await page.waitForURL(/\/documents\/\d+/, { timeout: 40000 }).then(() => true, () => false), lies = (store: Map<string, unknown>) => [...store.keys()].filter((name) => name.includes('signed on a phone'))
+      const kept = await save('documents'), lies = (store: Map<string, unknown>) => [...store.keys()].filter((name) => name.includes('signed on a phone'))
       page.off('request', hear)
-      if (!kept) fail('A signed paper chosen on the upload screen could not be saved: ' + (await page.locator('.payload-toast-item').allInnerTexts()).join(' | ').slice(0, 300))
+      if (!kept.id) fail('A signed paper chosen on the upload screen could not be saved: ' + kept.said)
       else {
         if (lies(stores.locked).length !== 1 || lies(stores.files).length) fail(`A signed paper from the upload screen lies ${lies(stores.locked).length} times in the locked store and ${lies(stores.files).length} times in the open one`)
         if (sent.length !== 1 || !/^private Bearer vercel_blob_client_/.test(sent[0])) fail('The browser sent a signed paper with something else than a permission for this one file: ' + (sent.join(', ').slice(0, 60) || 'it sent none itself'))
-        await call('DELETE', `/api/documents/${page.url().match(/documents\/(\d+)/)?.[1]}`)
+        await call('DELETE', `/api/documents/${kept.id}`)
         if (!(await until(async () => !lies(stores.locked).length, 5000, 100))) fail('A deleted paper is still in the locked store')
       }
     }
@@ -288,6 +332,6 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
     note('Driven through the screens: the public form, sign-in, the dashboard, the piece edit screen at desktop and phone width, preview and leaving it, also of a piece that was never published.')
     note('Driven through the same API the screens use: upload, blocked publish, publish, usage and delete guard, drafts, version restore, unpublish.')
     note('A bridal story: refused without consent, published with it, and taken off the site with its photograph by the button for a client who no longer agrees, on a phone.')
-    note('Not covered yet: a film chosen on the upload screen, and building an article with inline media.')
+    note('Not covered yet: building an article with inline media.')
   })
 }

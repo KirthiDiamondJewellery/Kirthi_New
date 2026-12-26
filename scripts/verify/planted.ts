@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import http from 'node:http'
 import { DEFAULT_BANNED } from '../../src/lib/bannedVocabulary'
 import { aside, check } from './lib'
@@ -77,6 +78,8 @@ const faults = (site: string, secret: string, store: Stores): [string, Fault[]][
     { what: 'a film without words', at: '/journal', says: /\/journal: a film \(silent\.mp4\) has no words/, change: add('<video src="/api/media/file/silent.mp4"></video>') },
     { what: 'a photograph that is gone, made smaller by the image service', at: '/contact', says: /\/contact shows two words\.webp, which does not open \(40[34]\)/, change: add('<img alt="A ring" src="/_next/image?url=%2Fapi%2Fmedia%2Ffile%2Ftwo%2520words.webp&amp;w=640&amp;q=75">') },
     { what: 'a photograph the library does not know', at: '/', says: /\/ shows stranger\.webp, which is not in the library/, change: add('<img alt="A ring" src="/api/media/file/stranger.webp">') },
+    { what: 'a film with its place', at: '/journal', says: /\/journal shows placed\.mp4, a film that says where it was taken/, change: add('<video src="/api/media/file/placed.mp4" aria-label="A ring"></video>') },
+    { what: '', at: '/api/media/file/placed.mp4', says: /./, change: (a) => { a.status = 200; a.headers['content-type'] = 'video/mp4'; a.body = readFileSync('tests/films/table-first.mp4') } },
     { what: 'a photograph nobody has said where it is from', at: '/api/media?limit=0&depth=0', says: /shows silent\.webp: .*source/i, change: (a) => { a.body = Buffer.from(JSON.stringify({ docs: [{ filename: 'silent.webp', mimeType: 'image/webp', alt: 'A ring', provenance: 'original' }] })) } },
   ]],
   ['structured-data', [

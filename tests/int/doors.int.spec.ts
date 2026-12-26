@@ -1,4 +1,4 @@
-import { rmSync } from 'node:fs'
+import { readFileSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { getPayload, handleEndpoints, type Payload } from 'payload'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -158,6 +158,14 @@ describe('what may be uploaded', () => {
     const editor = await signIn('editor@test.invalid'), jpg = await sharp({ create: { width: 40, height: 50, channels: 3, background: '#8a6a2c' } }).jpeg().toBuffer()
     const named = async (name: string) => ((await (await upload('/api/media', name, 'image/jpeg', jpg, {}, editor)).json()) as { doc: { filename: string } }).doc.filename
     expect([await named('വിവാഹം.jpg'), await named('മോതിരം.jpg'), await named('Café ring.jpg')]).toEqual(['photograph.webp', 'photograph-1.webp', 'Cafe ring.webp'])
+  })
+  it('is a film without its place and its hour, also when it comes with its form', async () => {
+    const editor = await signIn('editor@test.invalid'), told = readFileSync(new URL('../films/table-last.mov', import.meta.url)), SAYS = /\+10\.0000|ISO6709|Nobody|2026-01-02/i
+    const { doc } = (await (await upload('/api/media', 'IMG 2031.MOV', 'video/quicktime', told, { alt: 'The bench' }, editor)).json()) as { doc: { filename: string; filesize: number } }
+    const film = readFileSync(path.join(process.env.FILES_DIR!, 'media', doc.filename))
+    expect([doc.filesize, film.length, SAYS.test(told.toString('latin1')), SAYS.test(film.toString('latin1'))]).toEqual([told.length, told.length, true, false])
+    const web = await upload('/api/media', 'walk.webm', 'video/webm', readFileSync(new URL('../films/place.webm', import.meta.url)), { alt: 'The bench' }, editor)
+    expect([web.status, await web.text()]).toEqual([400, expect.stringContaining('This film still says where it was taken')])
   })
   it('has a size limit, said in plain words', async () => {
     const big = { data: Buffer.from(await sharp({ create: { width: 40, height: 50, channels: 3, background: '#8a6a2c' } }).jpeg().toBuffer()), mimetype: 'image/jpeg', name: 'big.jpg', size: 61 * 1024 * 1024 }

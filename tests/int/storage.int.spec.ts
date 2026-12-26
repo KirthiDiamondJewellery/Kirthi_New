@@ -275,6 +275,24 @@ describe('a film sent straight to storage', () => {
     await call(`/api/media/${r.body.doc!.id}`, { method: 'DELETE', headers: editor })
     expect(kept()).toEqual([])
   })
+  const told = (name: string) => readFileSync(new URL(`../films/${name}`, import.meta.url)), looks = { ...ready, alt: 'The bench' }
+  it('is refused when it still says where it was taken, whatever it calls itself, and nothing of it stays', async () => {
+    const says = 'This film still says where it was taken, so nothing was saved. Save it anew in a film programme, as MP4 and without its location, then upload that one.'
+    for (const [file, name, type] of [['table-last.mov', 'IMG 2031.MOV', 'video/quicktime'], ['table-first.mov', 'walk.mov', 'video/quicktime'], ['table-first.mp4', 'walk.mp4', 'video/mp4'], ['drone.mp4', 'above.mp4', 'video/mp4'], ['place.webm', 'walk.webm', 'video/webm'], ['table-last.mp4', 'walk.jpg', 'image/jpeg']]) {
+      const r = await upload('media', name, type, told(file), looks, editor)
+      expect([file, r.status, r.body.errors?.map((e) => e.message)]).toEqual([file, 400, [says]])
+    }
+    // The same when it takes the place of a film that is there. That one stays.
+    const doc = (await upload('media', 'bench.mp4', 'video/mp4', readFileSync(new URL('../film.mp4', import.meta.url)), looks, editor)).body.doc!, before = kept()
+    expect((await upload('media', 'again.mp4', 'video/mp4', told('table-last.mp4'), {}, editor, doc.id)).body.errors?.map((e) => e.message)).toEqual([says])
+    expect(kept()).toEqual(before)
+    await remove('media', doc)
+    expect(kept()).toEqual([])
+  })
+  it('is refused when nobody can read its table', async () => {
+    const r = await upload('media', 'half.mp4', 'video/mp4', told('table-last.mp4').subarray(0, 2700), looks, editor)
+    expect([r.status, r.body.errors?.map((e) => e.message), kept()]).toEqual([400, ['This film cannot be read, so nothing was saved. Save it anew in a film programme, as MP4, then upload that one.'], []])
+  })
   it('gives what is said in it to whoever may see it, and takes no captions that a browser could not show', async () => {
     const still = (await upload('media', 'talk still.jpg', 'image/jpeg', await photograph(), ready, editor)).body.doc!
     const doc = (await upload('media', 'talk.mp4', 'video/mp4', readFileSync(new URL('../film.mp4', import.meta.url)), { ...ready, alt: 'A talk', poster: still.id }, editor)).body.doc!
@@ -476,6 +494,18 @@ describe('a file that does not arrive', () => {
   const again = 'If yours is one of these, please try again in a few minutes.'
   const picture = `Nothing was saved, because the file did not arrive. Photographs can be JPEG, PNG, WebP, AVIF or TIFF files, and film MP4, MOV or WebM. ${again}`
 
+  it('is not what becomes of a film from a phone: it leaves its place and its hour behind in the browser, and arrives', async () => {
+    const told = (name: string) => readFileSync(new URL(`../films/${name}`, import.meta.url)), looks = { ...ready, alt: 'The bench' }, SAYS = /\+10\.0000|GPS|\xa9xyz|loci|ISO6709|Nobody|2026-01-02/i
+    for (const [name, type] of [['table-last.mov', 'video/quicktime'], ['table-first.mov', 'video/quicktime'], ['table-last.mp4', 'video/mp4'], ['table-first.mp4', 'video/mp4'], ['drone.mp4', 'video/mp4']]) {
+      expect(await saveWith('media', name, type, told(name), looks), name).toEqual([201, undefined, [told(name).length]])
+      const [[place, film]] = store.files
+      expect([place.endsWith(name), film.data.length, SAYS.test(told(name).toString('latin1')), SAYS.test(film.data.toString('latin1'))], name).toEqual([true, told(name).length, true, false])
+      await payload.delete({ collection: 'media', where: { filename: { equals: name } }, overrideAccess: true })
+      expect(kept()).toEqual([])
+    }
+    // One that cannot be read does not travel either.
+    expect(await saveWith('media', 'half.mp4', 'video/mp4', told('table-last.mp4').subarray(0, 2700), looks)).toEqual([400, 'This film cannot be read, so nothing was saved. Save it anew in a film programme, as MP4, then upload that one.', [1]])
+  })
   // With 413 the form for several files says that it was saved.
   it('because it is too large, is refused before it has travelled, with its size', async () => {
     const before = await count(), heavy = async (mb: number) => Buffer.concat([await photograph(), Buffer.alloc(mb * MB)])

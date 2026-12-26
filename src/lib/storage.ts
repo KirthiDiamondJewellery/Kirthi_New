@@ -1,7 +1,9 @@
+import { open } from 'node:fs/promises'
 import { generateClientTokenFromReadWriteToken, getPayloadFromClientToken } from '@vercel/blob/client'
 import type { CollectionAfterErrorHook, CollectionAfterOperationHook, CollectionBeforeOperationHook, Config, Endpoint, PayloadRequest } from 'payload'
 import { APIError, Forbidden, isolateObjectProperty } from 'payload'
 import { kindOf, type Library, LIMITS, MB, MEDIA_TYPES, PAPER_TYPES } from './fileKinds'
+import { lookInto, type Read } from './filmPlace'
 import { remember, sentIn, type Shelf, takeOut } from './leftovers'
 import { heldBack, keyOf, newFolder } from './stores'
 
@@ -74,6 +76,26 @@ async function freeName(req: PayloadRequest, name: string) {
   return n ? `${stem}-${n}${end}` : name
 }
 
+/**
+ * A film that came inside its form leaves the place and the hour behind here. One that a browser has sent ahead lies in
+ * storage already, so it did that in the browser, or it is refused. Payload has laid it on the disk of this machine, where
+ * its table is read in small pieces. What a file calls itself does not count, only what is in it.
+ */
+async function noPlace({ data, tempFilePath, mimetype }: NonNullable<PayloadRequest['file']>) {
+  const disk = tempFilePath ? await open(tempFilePath) : null
+  const read: Read = disk ? async (at, length) => { const { buffer, bytesRead } = await disk.read(new Uint8Array(length), 0, length, at); return buffer.subarray(0, bytesRead) } : async (at, length) => data.subarray(at, at + length)
+  const anew = (how: string) => `so nothing was saved. Save it anew in a film programme, as MP4${how}, then upload that one.`
+  try {
+    let film = await lookInto(read, disk ? (await disk.stat()).size : data.length)
+    if (film ? !film.readable : mimetype.startsWith('video/')) throw new APIError(`This film cannot be read, ${anew('')}`, 400, undefined, true)
+    if (film?.patches.length && !disk) {
+      for (const { at, to, says } of film.patches) data.fill(0, at, to).set(says, at)
+      film = await lookInto(read, data.length)
+    }
+    if (await film?.tells()) throw new APIError(`This film still says where it was taken, ${anew(' and without its location')}`, 400, undefined, true)
+  } finally { await disk?.close() }
+}
+
 const FRESH = 'freshUpload'
 type Fresh = { path: string; name: string }
 
@@ -90,6 +112,7 @@ export const uploadRules = (library: Library): CollectionBeforeOperationHook => 
     if (sent?._objectKey) req.context[FRESH] = { path: [sent.prefix, sent._objectKey, req.file.name].filter(Boolean).join('/'), name: req.file.name } satisfies Fresh
     // Not 413, though that is what it means: the form for several files counts such an answer as a file that was saved.
     if (req.file.size > LIMITS[kind] * MB) throw new APIError(`This ${kind} has ${Math.ceil(req.file.size / MB)} MB. The largest that can be uploaded has ${LIMITS[kind]} MB.`, 400, undefined, true)
+    if (library === 'media') await noPlace(req.file)
     if (kind === 'photograph') req.file.name = await freeName(req, req.file.name)
   }
   return args
@@ -115,7 +138,7 @@ export const forgetUpload: CollectionAfterErrorHook = async ({ collection, req }
 }
 /**
  * A photograph is kept as the version made for the site, under its own name. What the camera wrote, often with the place
- * and the hour in it, goes. A film is kept as it came, so nothing of it is removed.
+ * and the hour in it, goes. A film is kept as the browser sent it, which has left the same out of it (filmPlace.ts).
  */
 export const keepOnlyOurs: CollectionAfterOperationHook = async ({ collection, operation, req, result }) => {
   const kept = result as { filename?: string | null; mimeType?: string | null } | null, fresh = freshIn(req)
