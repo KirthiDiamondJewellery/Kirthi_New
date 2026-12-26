@@ -52,6 +52,11 @@ html[data-theme='dark'] .nav__link.active, html[data-theme='dark'] .nav__link:ho
 /* The path to one version is longer than a phone is wide, and made the whole page wider with it. Here only the path can be pushed aside. The first screen has no path but a menu, which must not be cut off. */
 @media (max-width: 768px) { .app-header__step-nav-wrapper:has(a ~ a) { min-width: 0; overflow-x: auto; padding: 12px 8px; margin: -12px -8px; } }
 
+/* An iPhone enlarges the whole page as soon as somebody touches a box with letters smaller than 16 px, and leaves it enlarged. */
+@media (pointer: coarse) {
+  input:not([type='checkbox'], [type='radio']), textarea, select, .rich-text-lexical .ContentEditable__root { font-size: 16px !important; }
+}
+
 /* A finger needs 44 px. On a phone and a tablet the small buttons keep their looks and answer beyond their edges as well, and in a list the whole cell leads to the entry. */
 @media (max-width: 1024px), (pointer: coarse) {
   .nav-toggler, .step-nav a, .app-header__account, button.array-field__header-action, button.blocks-field__header-action, .popup-button, .collapsible__drag, .array-field__add-row, .blocks-field__drawer-toggler, .upload__createNewToggler, .upload__listToggler, .list-create-new-doc__create-new-button, .list-header__create-new-button, .default-list-view-tabs__button, .list-controls .pill, .clickable-arrow, .paginator__page, .card__actions .btn, .doc-controls .btn, .live-preview-toggler, .confirmation-modal .btn, .doc-tab {

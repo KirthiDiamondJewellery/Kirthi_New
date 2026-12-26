@@ -30,8 +30,10 @@ export async function storageStandIn(port = 0) {
       const f = files.get(pathOf(base + url.pathname))
       if (busy.get?.test(url.pathname)) return tired()
       if (!f) return refuse(404, 'not_found')
-      res.writeHead(200, { 'content-type': f.type, 'content-length': f.data.length })
-      return res.end(f.data)
+      // A film is asked for in pieces. Safari plays none that comes in others than it wanted.
+      const [, from, to] = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? '') ?? [], piece = from ? f.data.subarray(Number(from), to ? Number(to) + 1 : undefined) : f.data
+      res.writeHead(from ? 206 : 200, { 'content-type': f.type, 'content-length': piece.length, ...(from && { 'content-range': `bytes ${from}-${Number(from) + piece.length - 1}/${f.data.length}` }) })
+      return res.end(piece)
     }
     const token = String(req.headers.authorization ?? '').replace('Bearer ', ''), browser = token.startsWith('vercel_blob_client_')
     if (!browser && !token.startsWith('vercel_blob_rw_')) return refuse(403, 'forbidden')
