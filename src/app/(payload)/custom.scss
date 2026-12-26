@@ -177,7 +177,7 @@ html[data-theme='dark'] .ko { --ko-gold: #d9b06a; --ko-red: #ff9c8f; }
 .ko-first > summary { border: 2px solid var(--ko-gold); font-weight: 600; }
 .ko-step[open] > form { padding: 16px 0 12px 18px; margin-left: 4px; border-left: 1px solid var(--ko-line); }
 .ko-step form { display: grid; gap: 16px; }
-.ko-step + .ko-step { margin-top: 0; }
+.ko-step > p { margin-bottom: 12px; }
 .ko-no { color: var(--ko-red); font-weight: 600; }
 .ko-no:empty { display: none; }
 .ko-box { display: grid; gap: 6px; }
@@ -190,8 +190,9 @@ html[data-theme='dark'] .ko { --ko-gold: #d9b06a; --ko-red: #ff9c8f; }
 .ko-pick input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--ko-gold); }
 /* A question that belongs to one answer only is asked with that answer. A browser that cannot tell shows it always. */
 @supports selector(:has(*)) {
-  .ko-when-other, .ko-when-courier, .ko-when-collect, .ko-when-mind, form:has([name='why'][value='lost']:checked) .ko-when-not-lost { display: none; }
-  form:has([name='tookIt'][value='other']:checked) .ko-when-other, form:has([name='delivery'][value='courier']:checked) .ko-when-courier, form:has([name='delivery'][value='collect']:checked) .ko-when-collect, form:has([name='why'][value='mind']:checked) .ko-when-mind { display: grid; }
+  .ko-when-other, .ko-when-courier, .ko-when-collect, .ko-when-recipient, .ko-when-own, .ko-when-mind, form:has([name='why'][value='lost']:checked) .ko-when-not-lost { display: none; }
+  form:has([name='tookIt'][value='other']:checked) .ko-when-other, form:has([name='delivery'][value='courier']:checked) .ko-when-courier, form:has([name='delivery'][value='collect']:checked) :is(.ko-when-collect, .ko-when-own),
+  form:has([name='delivery'][value='courier']:checked):has([name='who'][value='other']:checked) :is(.ko-when-recipient, .ko-when-own), form:has([name='why'][value='mind']:checked) .ko-when-mind { display: grid; }
 }
 
 /* What is needed seldom is closed. */

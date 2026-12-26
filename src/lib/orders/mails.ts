@@ -47,7 +47,7 @@ export function paidBy(o: Order): string {
  * payment. The PAN stands on it only where it is printed for the house's own file: no mail ever has it.
  */
 export function voucher(o: Order, site: Site, pan?: string): string {
-  const { s } = site, there = boutique(site, o.collectAt), line = (label: string, paise: number, more?: string | null) => `${label}: ${money(paise)}${more ? ` (${more})` : ''}`
+  const { s } = site, there = boutique(site, o.collectAt), customers = some([s.mobile, s.customerEmail || site.house.email], ', '), line = (label: string, paise: number, more?: string | null) => `${label}: ${money(paise)}${more ? ` (${more})` : ''}`
   return some([
     'RECEIPT VOUCHER',
     `Number: ${o.number} (until you paid: ${o.reference})`,
@@ -66,7 +66,7 @@ export function voucher(o: Order, site: Site, pan?: string): string {
     o.stateCode && `Place of supply: ${placeOfSupply(o)}`,
     'Reverse charge: no',
     paidBy(o),
-    `Issued electronically by ${legalName(s)}. Customers: ${some([s.mobile, s.customerEmail || site.house.email], ', ')}`,
+    `Issued electronically by ${legalName(s)}.${customers && ` Customers: ${customers}`}`,
   ], '\n')
 }
 

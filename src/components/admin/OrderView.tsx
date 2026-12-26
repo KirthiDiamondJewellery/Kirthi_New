@@ -78,7 +78,7 @@ async function alsoOf(payload: Payload, o: Order): Promise<Order[]> {
 /** The screen of one order, in place of Payload's form (15.3): what it is, what to do now, and beneath that everything else, closed. */
 export async function OrderView({ doc, payload, searchParams, user }: DocumentViewServerProps) {
   const who = staffOf(user), [x, site] = await Promise.all([orderNow(payload, { id: Number(doc.id) }), siteNow(payload, new Date())])
-  if (!who || !x) return null
+  if (!who || who.role === 'contributor' || !x) return null
   const o = x.order, c = o.pieceCopy, until = returnUntil(o), also = await alsoOf(payload, o), action = `/api/orders/${o.id}/step`, name = o.number ?? o.reference
   const code = searchParams?.said, given = (key: string) => { const v = searchParams?.[key]; return typeof v === 'string' ? v : undefined }
 

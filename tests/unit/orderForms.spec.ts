@@ -15,7 +15,7 @@ const order = (x: Partial<Order>) => anOrder({ pieceCopy: COPY, ...x }), now = (
 /** "billNumber, huid, (note)": what must be filled in, and in brackets what need not be. */
 const boxes = (a: Ask) => a.boxes.map((b) => (b.must ? b.name : `(${b.name})`)).join(', ')
 const asks = (step: string, x: Partial<Order>, events: OrderEvent[] = []) => askOrder(step, now(x, events), site)
-const DETAILS = 'name, email, phone, (reach), delivery, (boutique), (otherCollects), (addressLine), (locality), (landmark), (pin), (town), state, (recipientName), (recipientPhone), (ownAddress)'
+const DETAILS = 'name, email, phone, (reach), delivery, (boutique), (otherCollects), (addressLine), (locality), (landmark), (pin), (town), state, (who), (recipientName), (recipientPhone), (ownAddress)'
 
 /** Each step of the table 7.2 with an order it belongs to, and the boxes that the table names. */
 const FORMS: [string, Partial<Order>, string[]][] = [

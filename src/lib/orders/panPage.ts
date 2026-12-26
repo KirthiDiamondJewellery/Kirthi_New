@@ -14,8 +14,8 @@ a { color: inherit; text-underline-offset: .2em } a, button { min-height: 48px }
 .back { display: inline-flex; align-items: center }
 dl { margin: 0; border-top: 1px solid #8b867d } dl div { padding: .75rem 0; border-bottom: 1px solid #8b867d }
 dt { font-size: .9rem } dd { margin: 0; font-size: 1.35rem; font-weight: 600; letter-spacing: .04em; user-select: all; overflow-wrap: anywhere }
-li { margin: .75rem 0 } li a { display: inline-block; padding: .7rem 0 }
-button { font: inherit; padding: 0 1.5rem; border: 1px solid #1c1a17; border-radius: 999px; background: none; color: inherit }
+li { margin: 1rem 0 } li a { padding: .75rem 0 } li p { margin: .5rem 0 0 }
+button { font: inherit; line-height: 1.3; padding: .6rem 1.5rem; border: 1px solid #1c1a17; border-radius: 999px; background: none; color: inherit }
 .trial { padding: .75rem; border: 2px solid #8a1c1c; font-weight: 600 }
 .voucher { display: none; white-space: pre-line }
 @media print { main { display: none } .voucher { display: block; font-size: 11pt } @page { margin: 18mm } }`
@@ -44,7 +44,7 @@ export function panPage({ order: o, site, pan, born }: { order: Order; site: Sit
 <p>It is written down that you opened it.</p>
 ${o.panProof ? '' : `<h2>What to do now</h2>
 <ol>
-<li><a href="${DEPARTMENT}" target="_blank" rel="noopener noreferrer">Open the page of the Income Tax Department</a><br>It wants the PAN, the name and the date of birth exactly as they stand here, and sends a code to your own mobile phone. One phone can do this five times a day.</li>
+<li><a href="${DEPARTMENT}" target="_blank" rel="noopener noreferrer">Open the page of the Income Tax Department</a><p>It wants the PAN, the name and the date of birth exactly as they stand here, and sends a code to your own mobile phone. One phone can do this five times a day.</p></li>
 <li>Then go back to the order. If everything agrees, press “PAN checked”. If not, call the buyer first, then press “Ask for the PAN again”.</li>
 </ol>`}
 ${o.number ? '<h2>For the file of the house</h2>\n<p>On paper this is the receipt voucher with the PAN. It is never sent by e-mail or WhatsApp.</p>\n<p><button type="button" id="print">Print the receipt voucher with the PAN</button></p>' : ''}`

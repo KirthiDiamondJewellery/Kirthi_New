@@ -81,7 +81,8 @@ export async function ShopCards({ payload, user }: { payload: Payload; user?: un
     openOrders(payload), shopOf(payload, site), payload.find({ collection: 'complaints', where: { state: { not_equals: 'settled' } }, sort: 'receivedAt', limit: TWELVE, depth: 0, overrideAccess: true }), shopTroubles(payload, site),
     payload.find({ collection: 'pieces', where: { and: [{ _status: { equals: 'published' } }, { sellingMode: { not_equals: 'enquire' } }] }, pagination: false, depth: 0, select: ASKED }),
   ])
-  const urgent = (x: OrderNow) => Number(needs(x, site)[0]?.level !== 'urgent'), pressing = open.flatMap((x) => { const [need] = needs(x, site).filter(isPressing); return need ? [{ o: x.order, need, late: urgent(x) }] : [] }).sort((a, b) => a.late - b.late || a.o.id - b.o.id)
+  // A hold whose time is over is asked about in the card beneath, with its buttons.
+  const urgent = (x: OrderNow) => Number(needs(x, site)[0]?.level !== 'urgent'), pressing = open.flatMap((x) => { const [need] = needs(x, site).filter(isPressing); return need && x.order.state !== 'held' ? [{ o: x.order, need, late: urgent(x) }] : [] }).sort((a, b) => a.late - b.late || a.o.id - b.o.id)
   const lacking = pieces.docs.filter((p) => gapsOf(p, null).length), sells = shop.state !== 'closed', why = whyClosed(shop), check = shop.warnings.find((w) => w.includes('yearly check'))
   return (
     <>

@@ -22,7 +22,7 @@ export function staffOf(user: unknown): Staff | null {
  * boxes are those of 7.2 and 13.5. A tick is "on" or missing, a day is `YYYY-MM-DD`.
  */
 type Choice = [value: string, label: string]
-export type Box = { name: string; label: string; hint?: string; value?: string; must?: boolean; /** Shown only beside one answer to another question; `not-lost`: beside every answer but that one. */ when?: 'other' | 'courier' | 'collect' | 'mind' | 'not-lost' } & (
+export type Box = { name: string; label: string; hint?: string; value?: string; must?: boolean; /** Shown only beside one answer to another question; `not-lost`: beside every answer but that one. */ when?: 'other' | 'courier' | 'collect' | 'recipient' | 'own' | 'mind' | 'not-lost' } & (
   | { kind: 'text'; keys?: 'numeric' | 'tel' | 'email'; /** What the browser takes, and what it says otherwise. */ like?: [pattern: string, says: string] }
   | { kind: 'long' } | { kind: 'tick' } | { kind: 'day'; from?: string; to?: string } | { kind: 'one'; options: Choice[] } | { kind: 'list'; options: Choice[] })
 export type Ask = { step: string; button: string; says: string[]; /** What nobody may overlook. */ mind?: string; boxes: Box[]; /** Sent along unseen. */ send?: Record<string, string> }
@@ -69,8 +69,9 @@ const details = ({ o, site }: C): Box[] => [
   text('addressLine', 'House or flat, and street', { when: 'courier', value: words(o.addressLine) }), text('locality', 'Area or locality', { when: 'courier', value: words(o.locality) }), text('landmark', 'Landmark (optional)', { when: 'courier', value: words(o.landmark) }),
   text('pin', 'PIN code', { when: 'courier', keys: 'numeric', value: words(o.pin) }), text('town', 'Town or city', { when: 'courier', value: words(o.town) }),
   { kind: 'list', name: 'state', label: 'State or union territory', hint: 'Of the address for the courier. If the buyer collects the piece: where he lives.', must: true, options: STATES.map((s) => [s.code, s.name]), value: words(o.stateCode) },
-  text('recipientName', 'Name of the person who receives it (optional)', { when: 'courier', hint: 'Only if it is not the buyer himself.', value: words(o.recipientName) }), text('recipientPhone', 'Mobile number of that person (optional)', { when: 'courier', keys: 'tel', value: words(o.recipientPhone) }),
-  long('ownAddress', 'The buyer’s own address, for the papers (optional)', { hint: 'Needed when somebody else receives the piece, or when it is collected.', value: words(o.ownAddress) }),
+  one('who', 'Who receives it?', [['self', 'The buyer'], ['other', 'Somebody else']], { when: 'courier', must: false, value: o.recipientName?.trim() ? 'other' : 'self' }),
+  text('recipientName', 'Name of the person who receives it', { when: 'recipient', value: words(o.recipientName) }), text('recipientPhone', 'Mobile number in India of that person', { when: 'recipient', keys: 'tel', value: words(o.recipientPhone) }),
+  long('ownAddress', 'The buyer’s own address, for the papers', { when: 'own', value: words(o.ownAddress) }),
   long('wishes', o.madeToOrder ? 'Size and wishes' : 'What the courier should know (optional)', { must: Boolean(o.madeToOrder), value: words(o.wishes) }),
 ]
 
