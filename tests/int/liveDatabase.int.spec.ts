@@ -5,7 +5,7 @@ import path from 'node:path'
 import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { pool } from '@/lib/database'
-import { markAsLive, whose } from '@/lib/liveDatabase'
+import { markAsLive, shutSecondDoor, whose } from '@/lib/liveDatabase'
 
 /** The live site marks its database. Whoever comes to it from elsewhere is stopped, however they open it. */
 const url = process.env.DATABASE_URL!, copyUrl = url.replace(/[^/]+$/, (name) => `${name}_copy`)
@@ -77,5 +77,30 @@ describe('the live database', () => {
       ALTER TABLE payload_migrations RENAME TO away; CREATE TABLE payload_migrations (LIKE away INCLUDING ALL); EXECUTE format('COMMENT ON TABLE payload_migrations IS %L', mark); END $$`))
     expect(await on(copyUrl, whose)).toEqual({ empty: false, owner: 'copy' })
     expect(await open(copyUrl)).toMatch(/still holds customers/)
+  })
+})
+
+describe('the second door of a database at Supabase', () => {
+  // A role as Supabase makes them: every new table is open to it by itself.
+  const stranger = `${copy}_stranger`
+  const reads = (table: string) => on(copyUrl, async (c) => { await c.query(`SET ROLE ${stranger}`); return c.query(`SELECT * FROM ${table}`).then((r) => `${r.rowCount} read`, (e: Error) => e.message) })
+  beforeAll(() => on(copyUrl, (c) => c.query(`CREATE ROLE ${stranger}; ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO ${stranger}; GRANT ALL ON ALL TABLES IN SCHEMA public TO ${stranger}`)))
+  afterAll(() => on(copyUrl, (c) => c.query(`DROP OWNED BY ${stranger}; DROP ROLE ${stranger}`)))
+
+  it('is shut for the tables that are there and for those that come later, and the site itself goes on reading', async () => {
+    expect(await reads('users')).toBe('1 read')
+    // Something in the same place that belongs to somebody else must not stop it.
+    await on(copyUrl, (c) => c.query('CREATE TABLE of_another (id int); ALTER TABLE of_another OWNER TO pg_monitor'))
+    await on(copyUrl, (c) => shutSecondDoor(c, [stranger, 'nobody_of_this_name']))
+    await on(copyUrl, (c) => c.query('CREATE TABLE a_later_one (id int)'))
+    expect(await reads('users')).toBe('permission denied for table users')
+    expect(await reads('a_later_one')).toBe('permission denied for table a_later_one')
+    expect((await on(copyUrl, (c) => c.query('SELECT email FROM users'))).rowCount).toBe(1)
+  })
+  it('is left alone where nobody of these names is known', async () => {
+    const asked: string[] = []
+    await shutSecondDoor({ query: async (sql) => { asked.push(sql); return { rows: [{ who: null }] } } })
+    expect(asked).toHaveLength(1)
+    expect(asked[0]).toContain(`'anon','authenticated','service_role'`)
   })
 })

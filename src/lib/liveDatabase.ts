@@ -33,6 +33,22 @@ export async function markAsLive(db: Asks) {
 }
 
 /**
+ * Supabase gives out the tables of a database over the net by itself, to whoever has the public key of the project. It
+ * calls this the Data API, and the site does not use it. The three roles behind it lose every right here, to the tables
+ * that are there and to those that come later, so that the door is shut although nobody has switched it off. A server
+ * without these roles stays as it is. Takes no lock on a table, so visitors notice nothing.
+ */
+export async function shutSecondDoor(db: Asks, roles = ['anon', 'authenticated', 'service_role']) {
+  const { who } = (await db.query(`SELECT string_agg(quote_ident(rolname), ', ') AS who FROM pg_roles WHERE rolname IN (${roles.map((r) => `'${r}'`).join()})`)).rows[0]
+  if (!who) return
+  for (const what of ['TABLES', 'SEQUENCES', 'FUNCTIONS']) await db.query(`ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON ${what} FROM ${who}`)
+  // Only what is ours: something that another program has put there may not be touched, and would stop all the rest.
+  await db.query(`DO $$ DECLARE ours text; BEGIN
+    FOR ours IN SELECT oid::regclass FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relowner = current_user::regrole AND relkind IN ('r', 'p', 'v', 'm', 'S')
+    LOOP EXECUTE 'REVOKE ALL ON ' || ours || ' FROM ${who}'; END LOOP; END $$`)
+}
+
+/**
  * Why a deployment, or a program on somebody's machine, may not touch the database it was given, or null when it may.
  * Whoever finds the mark and is not the live site has the wrong address.
  */

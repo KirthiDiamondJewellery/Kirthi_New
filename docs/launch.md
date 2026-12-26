@@ -63,9 +63,10 @@ Tick a box when somebody has seen the result. How things are done stands in `doc
 By whoever looks after the site, unless the owner is named.
 
 1. [ ] **The owner** invites whoever looks after the site into the team. With a private repository only members can deploy ([Vercel](https://vercel.com/docs/deployments/troubleshoot-project-collaboration)). Both set up an authenticator app, which Vercel asks of everybody by 20 January 2027 ([Vercel](https://vercel.com/docs/two-factor-authentication)), and keep the recovery codes.
-2. [ ] Two settings of the team, so that nothing is bought or paused by itself:
+2. [ ] Three settings of the team, so that nothing is bought or paused unnoticed:
    - Members: "Automatically add private repository committers as Developers" off ([Vercel](https://vercel.com/docs/plans/pro-plan)).
    - Billing, Spend Management: a budget that warns, with "Pause production deployments" off. A pause takes the site down ([Vercel](https://vercel.com/docs/spend-management)).
+   - Billing, "Observability Plus": on by itself in a new team, at US$1.20 for a million events, and every file that is sent counts as one ([Vercel](https://vercel.com/docs/observability/observability-plus)). Leave it on for the first months. It keeps the host's log for 30 days instead of one, and ten thousand visits should cost one or two US dollars.
 3. [ ] Make the project from the GitHub repository. Type in no build command and choose no version of Node.js: both stand in the code, and what stands there counts ([Vercel](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions)). The first attempt stops and names the settings that are missing. That is meant to be.
 4. [ ] Make the database from the project's Storage page: Supabase, in Mumbai, for Production alone, which is the host's word for the live site. The region cannot be changed later ([Supabase](https://supabase.com/docs/guides/platform/regions)).
    - Switch off its Data API, a second way into the data, before any content goes in: at Supabase, Integrations, Data API, "Enable Data API" ([how](https://supabase.com/docs/guides/api/securing-your-api)).
@@ -84,7 +85,7 @@ By whoever looks after the site, unless the owner is named.
    - `/health` says "ok" for every part. Look again two days later: only after 26 hours has it noticed every timed call that does not come.
    - Observability, Schedules, Cron Jobs lists the three timed calls that stand in `vercel.json` ([Vercel](https://vercel.com/docs/schedules/cron-jobs/manage-cron-jobs)).
    - The admin shows a gold rate. It is read every hour from 8:45 to 18:45, India time.
-   - On the next morning, open the host's log, which is kept for one day. The call to `/housekeeping`, ten minutes past midnight in India, must have answered 200. If it does not, `/health` says `timed: late` after 26 hours.
+   - On the next morning, open the host's log. The call to `/housekeeping`, ten minutes past midnight in India, must have answered 200. If it does not, `/health` says `timed: late` after 26 hours.
 8. [ ] Make the owner's account (same section, and "Commands against the live site") and send the link to the owner alone. **The owner** opens it on their phone within a day and chooses a long password. Then they add everybody else in the admin under Settings, Users, each with a role and a password of at least 12 characters without the word Kirthi. Only the role "Owner: everything" sees the faults that the site notes, which Part 6 asks for.
 9. [ ] Load the drafts from the files that Part 1 names under "Where the drafts are", as the runbook says under "Commands against the live site": `pnpm load:texts <folder>` only looks, and says what it would do; `pnpm load:texts <folder> write` puts the texts into the admin, unpublished. It can be run again and leaves alone what somebody has changed.
 

@@ -9,7 +9,7 @@ import { spawnSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import pg from 'pg'
 import { notReached, notReady, worthKnowing } from '../src/lib/deployment'
-import { markAsLive, refusal, whose } from '../src/lib/liveDatabase'
+import { markAsLive, refusal, shutSecondDoor, whose } from '../src/lib/liveDatabase'
 import { lookAtStore } from '../src/lib/liveStore'
 
 const stop = (why: string): never => { console.error(why); process.exit(1) }
@@ -31,6 +31,8 @@ async function main() {
   const token = process.env.BLOB_READ_WRITE_TOKEN, store = token ? await lookAtStore(stage, token) : {}
   if (store.refused) stop(store.refused)
   if (store.note) console.warn(`Note: ${store.note}`)
+  // Before the tables are made, so that no new one is open even for a moment.
+  await ask(shutSecondDoor).catch((e: Error) => console.warn(`Note: The tables could not be closed to the Data API of the database (${e.message}). See that it is switched off: docs/runbook.md, Before the first deployment.`))
   const migrated = spawnSync('pnpm', ['payload', 'migrate'], { stdio: 'inherit' })
   if (migrated.status !== 0) stop('The tables could not be brought up to date. The site that is running now stays as it is.')
   // For the page that is shown when the database is gone: the build writes these numbers into it.
