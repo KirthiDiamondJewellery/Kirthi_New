@@ -64,6 +64,8 @@ export const returnUntil = (o: Order): Date | null => (o.deliveredAt && !o.madeT
 export const pieceIsBack = (o: Order) => Boolean(!o.number || o.pieceHereAt || o.returnWhy === 'lost' || (o.madeToOrder && !o.workBegunAt))
 /** The piece has left the house. One that is in for repair, or waits to be collected, has not. */
 export const isAway = (o: Order) => (o.state === 'delivered' && !o.repairSince) || (o.state === 'sent' && o.delivery === 'courier')
+/** The buyer wants to return the piece, and it has not gone out to him again since he said so. */
+export const comesBack = (o: Order) => Boolean(o.returnAskedAt && !(o.sentAt && o.sentAt > o.returnAskedAt))
 /** Nothing of the money is left: all of it has gone back, or a bank has taken it. */
 export const allGone = (o: Order) => o.dispute === 'lost' || (o.refundSeen ?? 0) >= (o.paidAmount ?? Infinity)
 /** What the house itself still has to refund of an order that has ended. Nothing while a bank may still take it, nor before it is known how much a bank has taken. */

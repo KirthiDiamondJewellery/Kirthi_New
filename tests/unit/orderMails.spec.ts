@@ -252,6 +252,7 @@ describe('a mail that is no longer true is not sent', () => {
     'all of his money has gone back, or the bank has taken it': [['late', o({ state: 'paid', ...LATE, refundSeen: READY.amount })], ['late', o({ state: 'making', ...MADE, ...LATE, dispute: 'lost' })], ['hello', o({ state: 'paid', ...ANU, refundSeen: READY.amount })]],
     'it has arrived': [['arrived-ask', o({ state: 'delivered' })], ['sent', o({ state: 'delivered' })], ['ready', o({ state: 'delivered', ...AT_KOCHI })], ['late', o({ state: 'delivered', ...LATE })]],
     'it came back': [['sent', o({ state: 'paid' })], ['arrived-ask', o({ state: 'paid' })], ['delivered', o({ state: 'returned' })], ['return-noted', o({ state: 'returned', returnAskedAt: NOW.toISOString() })]],
+    'it was repaired and has left again': [['return-noted', o({ state: 'sent', sentAt: later(-5), deliveredAt: days(-20), returnAskedAt: days(-15), returnWhy: 'fault', returnWish: 'repair' })]],
     'it lies at a boutique, or goes by courier': [['sent', o({ state: 'sent', ...AT_KOCHI })], ['ready', o({ state: 'sent' })], ['arrived-ask', o({ state: 'sent', ...AT_KOCHI })]],
     'it was ready in time': [['late', o({ state: 'sent', ...AT_KOCHI, promisedFirst: days(-1), sentAt: days(-3) })]],
     'he has typed the PAN': [['pan-again', o({ state: 'paid', panWanted: false })]],

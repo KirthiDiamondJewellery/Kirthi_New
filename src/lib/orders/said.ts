@@ -49,7 +49,8 @@ const SAID: Record<SaidCode, { buyer?: Line; staff?: Line }> = {
   pack: { staff: 'Noted. From now on the buyer can only ask to cancel.' },
   send: { staff: MAIL }, ready: { staff: MAIL },
   'came-back': { staff: 'Noted. Correct the address if it was wrong, then send it again.' },
-  deliver: { staff: of((o) => { const until = returnUntil(o); return `Done.${until ? ` The buyer can return the piece until ${shortDay(until)}.` : ''}` }) },
+  // The seven days are those of the first time, also when a repaired piece has gone out to him again.
+  deliver: { staff: of((o) => { const until = returnUntil(o); return `Done.${until && !(o.sentAt && o.sentAt > o.deliveredAt!) ? ` The buyer can return the piece until ${shortDay(until)}.` : ''}` }) },
   proof: { staff: NOTED },
   'new-date': { staff: 'The buyer gets an e-mail. His right to cancel because of the first date stays.' },
   'end-paid': { staff: of((o) => `The buyer gets an e-mail. ${pieceIsBack(o) ? refundNow(o) : 'Now see where the piece is.'}`) },

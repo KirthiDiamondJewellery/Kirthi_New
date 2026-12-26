@@ -101,7 +101,9 @@ describe('every code has a sentence', () => {
       ['not-extended', 'buyer', o, {}, 'The time could not be extended. Please pay by 14:35, or call us.'],
       ['moved', 'buyer', { ...o, buyerEmail: 'anitha@example.com' }, {}, 'Your details are changed. The link in the first e-mail no longer works; the new one is on its way to an…@example.com.'],
       ['cancel-wish', 'buyer', o, { call: 'on Monday' }, 'We see where the piece is and call you on Monday.'], ['look', 'buyer', o, {}, 'We looked again. Nothing has reached us yet.'], ['look', 'buyer', anOrder({ state: 'paid' }), {}, 'Paid.'],
-      ['deliver', 'staff', anOrder({ state: 'delivered', deliveredAt: '2027-01-08T06:00:00.000Z' }), {}, 'Done. The buyer can return the piece until 15 January.'], ['deliver', 'staff', anOrder({ state: 'delivered', madeToOrder: true }), {}, 'Done.'],
+      ['deliver', 'staff', anOrder({ state: 'delivered', deliveredAt: '2027-01-08T06:00:00.000Z' }), {}, 'Done. The buyer can return the piece until 15 January.'],
+      // Repaired, and with him again. The seven days are not counted anew.
+      ['deliver', 'staff', anOrder({ state: 'delivered', deliveredAt: '2027-01-08T06:00:00.000Z', sentAt: '2027-02-01T06:00:00.000Z' }), {}, 'Done.'], ['deliver', 'staff', anOrder({ state: 'delivered', madeToOrder: true }), {}, 'Done.'],
       ['here', 'staff', ended, {}, 'Now refund ₹2,46,100 in Razorpay.'], ['take-back', 'staff', { ...ended, byTransfer: true }, {}, 'Now pay ₹2,46,100 to the account the money came from.'],
       // What a bank has taken, or may still take, is not refunded as well.
       ['here', 'staff', { ...ended, refundSeen: 10000000 }, {}, 'Now refund ₹1,46,100 in Razorpay.'], ['here', 'staff', { ...ended, dispute: 'open' }, {}, 'Refund nothing before the bank has decided, unless Razorpay itself asks for it.'], ['here', 'staff', { ...ended, dispute: 'open', refundSeen: 24610000 }, {}, 'Nothing more has to be refunded.'],

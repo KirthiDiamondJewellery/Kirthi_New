@@ -5,7 +5,7 @@ import { addressLine, oneLine, street } from '../text'
 import type { AlarmCode, Complaint, Ids, MailContext, MailKind, Order, Site, TextName } from './contract'
 import { addWorkingDays, callDay, openWhen } from './days'
 import { alarmSays, alarmsOf, isAlarm, isPressing, needs } from './needs'
-import { allGone, can, isLate, keepUnpaidDays, LABEL, pieceIsBack, returnUntil, stillOwed } from './rules'
+import { allGone, can, comesBack, isLate, keepUnpaidDays, LABEL, pieceIsBack, returnUntil, stillOwed } from './rules'
 import { boutique, legalName, pieceName, text, toCall } from './texts'
 import { day, hour, money, near, shortDay, weekday } from './words'
 
@@ -187,7 +187,7 @@ const TO_BUYER = {
   },
   'stands-again': ({ o, ids, number, piece, link, says }) => ['paid', 'making'].includes(o.state) && [`Order ${number} stands again`,
     `As we agreed${how(ids)}, your order for ${piece} stands again. Nothing has gone back to you, and nothing more is to be paid. The piece is ${says('by')}.`, yours(link)],
-  'return-noted': ({ o, number, says }) => Boolean(o.returnAskedAt) && !o.repairSince && ['sent', 'delivered'].includes(o.state) && [`Order ${number}: we have noted your message`, says('returning')],
+  'return-noted': ({ o, number, says }) => comesBack(o) && !o.repairSince && ['sent', 'delivered'].includes(o.state) && [`Order ${number}: we have noted your message`, says('returning')],
   'repair-in': ({ o, number, says }) => o.state === 'delivered' && Boolean(o.repairSince) && [`Order ${number}: your piece has reached us`, says('repair')],
   'taken-back': ({ o, number, says }) => {
     const lost = o.returnWhy === 'lost'
