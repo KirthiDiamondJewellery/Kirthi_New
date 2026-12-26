@@ -45,7 +45,8 @@ jobs:
           PAYLOAD_SECRET: ci-only
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: 'verify-report-${{ matrix.part }}', path: verify-report, retention-days: 7 }
+        # When only a part that failed is run again, its new report takes the place of the old one.
+        with: { name: 'verify-report-${{ matrix.part }}', path: verify-report, retention-days: 7, overwrite: true }
   verify:
     # Makes one report of all parts. It fails when something failed, and when something was done by none of them.
     needs: part
