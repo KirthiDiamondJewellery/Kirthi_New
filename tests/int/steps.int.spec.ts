@@ -10,6 +10,9 @@ import config from '@/payload.config'
 import { DAY, HOUR, MINUTE, shopOpen, TRIAL, type World } from '../shopOpen'
 
 vi.mock('next/cache', () => ({ revalidatePath: () => {} }))
+/** A fault that is put in on purpose, for one test: the look at the money says yes to everything. */
+const blind = vi.hoisted(() => ({ on: false }))
+vi.mock('@/lib/orders/money', async (real) => { const all = await real<typeof import('@/lib/orders/money')>(); return { ...all, moneyIsHere: (...x: Parameters<typeof all.moneyIsHere>) => (blind.on ? Promise.resolve(true as const) : all.moneyIsHere(...x)) } })
 
 /** Every step of an order, pressed as the pages and the screens of staff press it (tests 18, 19, 21, 22 and 25, and what of 15 a person does). */
 let payload: Payload, w: World, MEERA: Extract<Actor, { kind: 'staff' }>, OWNER: typeof MEERA, HELP: typeof MEERA
@@ -316,6 +319,11 @@ describe('no piece without its money (test 22)', () => {
     expect((await refused(silent, name, now))?.code).toBe('no-answer')
     await moveOrder(payload, { id: silent.id, state: (await w.row(silent.id)).state }, { moneyLookedAt: w.at(-DAY + 1000) })
     expect((await press(silent, name, now)).code).toBe(`ok ${name}`)
+  }, LONG)
+  it('and nothing else would hold it back: with a look that always says yes the parcel leaves, so the tests above would notice one', async () => {
+    const o = await ready()
+    w.rzp.refund(o.paymentId!, FULL, 'processed'); blind.on = true
+    try { expect((await press(o, 'send', today(PARCEL))).code).toBe('ok send') } finally { blind.on = false }
   }, LONG)
   it('that a courier has delivered is written down whatever has become of the money', async () => {
     const o = await ready()
