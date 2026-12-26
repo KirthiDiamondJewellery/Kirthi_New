@@ -20,6 +20,8 @@ type Order = { id: number; token: string; state: string; holds_piece: string | n
 const SHOTS = 'verify-report/screens', HOUSE = 'house@test.invalid', PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }
 /** A form that comes back within three seconds was filled in by a machine, and is not taken. */
 const A_PERSON = 3300
+/** For the same buyer the site asks Razorpay once in five seconds. Until then it says what it knew. */
+const ASKED_AGAIN = 5200
 const NOT_YET = 'The pages of a buyer and the screens of staff are built beside this, and are not here yet.'
 const notYet = () => ['src/app/(frontend)/buy/[slug]/page.tsx', 'src/components/admin/OrderView.tsx'].some((f) => readFileSync(f, 'utf8').includes('Not built yet'))
 
@@ -238,7 +240,7 @@ async function bare(w: World, browser: Browser, engine: string, fail: Say) {
   await mustRead(page, '#now', /We have not yet heard from your bank\. Please do not pay a second time\./, 'While the bank says nothing')
   if (await pay(page).count()) say('While the bank says nothing the page offers to pay a second time')
   const link = (await w.known(`payment_links/${o.link_id}`)) as { order_id: string }, { items: [first] } = (await w.known(`orders/${link.order_id}/payments`)) as { items: { id: string }[] }
-  razorpay.pay(o.link_id, 'captured', first.id); await w.hear('missing'); await button('Look again')
+  razorpay.pay(o.link_id, 'captured', first.id); await w.hear('missing'); await page.waitForTimeout(ASKED_AGAIN); await button('Look again')
   await mustRead(page, 'h1', /^Paid\.$/, 'After the bank has answered')
   const receipt = await until(async () => w.letters.find((m) => m.to === me.email && /received your payment/.test(m.subject))?.text, 20_000, 250), wrong = receiptFaults(receipt ?? '', (await w.orders(piece.id))[0], 'Tamil Nadu', ['IGST'])
   if (wrong.length || /CGST|SGST/.test(receipt ?? '')) say(`The receipt of a buyer in another State: ${wrong.join('; ') || 'it names the taxes of Kerala'}`)
