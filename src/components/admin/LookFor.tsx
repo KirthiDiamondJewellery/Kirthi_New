@@ -6,7 +6,7 @@ import { answer } from '@/lib/lookAnswer'
 import { understood } from '@/lib/lookFor'
 import { andList, langOf } from '@/lib/text'
 
-type Result = Look & { words: string[]; aside: string[]; complete: boolean }
+type Result = Look & { words: string[]; aside: string[] }
 /** So many entries of a list stand open. The rest is folded away beneath them. */
 const OPEN = 5
 const entries = (n: number) => (n === 1 ? '1 entry' : `${n} entries`)
@@ -59,7 +59,7 @@ function List({ of: { list, name, href, count, closed, entries: here }, ticked, 
 function Letter({ theirs, look }: { theirs: Entry[]; look: Result }) {
   const text = useRef<HTMLDivElement>(null), [done, setDone] = useState({ letter: '', says: '' })
   const found = look.lists.reduce((n, l) => n + l.entries.length, 0)
-  const letter = answer(theirs, { found, complete: look.complete, rest: look.lists.flatMap((l) => (l.rest ? [{ name: l.name, n: l.rest }] : [])), closed: look.lists.flatMap((l) => (l.closed ? [l.name] : [])), contact: look.contact, now: new Date() })
+  const letter = answer(theirs, { found, rest: look.lists.flatMap((l) => (l.rest ? [{ name: l.name, n: l.rest }] : [])), closed: look.lists.flatMap((l) => (l.closed ? [l.name] : [])), contact: look.contact, now: new Date() })
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(letter)
@@ -99,7 +99,7 @@ export function LookFor() {
       const { errors, ...found } = (await r.json()) as Look & { errors?: { message?: string }[] }
       if (r.ok) {
         const n = found.lists.reduce((sum, l) => sum + l.count, 0)
-        setResult({ ...found, words: sought.words, aside: sought.aside, complete: Boolean(sought.words.length && (sought.numbers.length || sought.addresses.length)) })
+        setResult({ ...found, words: sought.words, aside: sought.aside })
         // A whole number or an address belongs to one person, a name to many.
         setTheirs(found.lists.flatMap((l) => l.entries.filter((e) => e.sure)))
         setSays(n ? `Found ${entries(n)} in ${found.lists.length === 1 ? 'one list' : `${found.lists.length} lists`}.` : 'Nothing was found.')
@@ -120,7 +120,7 @@ export function LookFor() {
       <p role="status" className="kd-says">{says}</p>
       {result ? (
         <>
-          <p>{result.aside.length ? `Left aside, because it stands in too many names: ${quoted(result.aside)}. ` : ''}A name is found only as it is spelt. Look for other spellings too, also in Malayalam, and for the number and the e-mail address.</p>
+          <p>{result.aside.length ? `Left aside, because too much would be found with it: ${quoted(result.aside)}. ` : ''}A name is found only where all of it stands, spelt as you typed it. Look for the first name alone too, for other spellings, also in Malayalam, and for the number and the e-mail address.</p>
           {result.lists.some((l) => l.entries.some((e) => !e.sure)) ? <p><strong>What is not ticked yet may belong to somebody else.</strong> Several people can have the same name, or a part of the same number. Compare the day and the number before you tick or delete anything.</p> : null}
           {!result.lists.length && result.words.length > 1 ? (
             <div className="kd-answer"><p>No entry holds all of these words. Look for one of them:</p>{result.words.map((w) => <button key={w} type="button" className="btn btn--style-secondary" onClick={() => { box.current!.value = w; void look(w) }}>{w}</button>)}</div>

@@ -3,11 +3,12 @@ import { figures, fullNumber, plain } from './contact'
 /**
  * What was typed, told apart. `asOne` is the name the way somebody writes it in one word, `numbers` are whole ones, `ends`
  * how these look without their country or area code, and `parts` what is no whole number. An end or a part can stand in the
- * number of somebody else too. What stands in too many names is left `aside`.
+ * number of somebody else too. What says nothing of who it is, or stands in too many names, is left `aside`.
  */
 export type Sought = { words: string[]; asOne: string; numbers: string[]; ends: string[]; parts: string[]; addresses: string[]; aside: string[] }
 
-const TITLE = /^(and|mr|mrs|ms|miss|dr|doctor|prof|professor|adv|advocate|rev|capt|captain|col|colonel|maj|major|smt|shri|sri|ശ്രീ|ശ്രീമതി|ഡോ)$/i
+/** What stands before a name and is no part of it: a title, or the name of a box, as in a mail about a request. */
+const BEFORE = /^(and|mr|mrs|ms|miss|dr|doctor|prof|professor|adv|advocate|rev|capt|captain|col|colonel|maj|major|smt|shri|sri|ശ്രീ|ശ്രീമതി|ഡോ|name|contact|phone|telephone|tel|ph|mobile|mob|number|e?mail|whatsapp|sent|typed)$/i
 const MUCH = 'This is more than a name, a number and an address. Look for one person at a time.'
 
 /**
@@ -40,8 +41,8 @@ export function understood(typed: string): Sought | string {
   if (two) return 'These are too many figures for one number. Put a comma between two numbers.'
   const all = [...new Set(rest.split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean))]
   if (rest.split(/\s+/).filter(Boolean).length > 8) return MUCH
-  const real = all.filter((w) => !TITLE.test(w)), short = (real.length ? real : all).filter((w) => w.length === 2), long = (real.length ? real : all).filter((w) => w.length > 2)
-  const words = long.length ? long : short, noNumber = !numbers.length && !parts.length && !addresses.length
+  const noNumber = !numbers.length && !parts.length && !addresses.length, real = all.filter((w) => !BEFORE.test(w)), kept = real.length || !noNumber ? real : all
+  const long = kept.filter((w) => w.length > 2), words = long.length ? long : kept.filter((w) => w.length === 2)
   if (noNumber && all.length && all.every((w) => /^\d+$/.test(w))) return 'Type at least six figures of a number. Fewer stand in the numbers of too many others.'
   if (!words.length && noNumber) return all.length ? 'One letter is not enough to look for somebody. Type the name as it is written.' : 'Type a name, a number or an e-mail address.'
   return { words, asOne: real.length > 1 ? real.join('') : '', numbers, ends, parts, addresses, aside: all.filter((w) => !words.includes(w)) }

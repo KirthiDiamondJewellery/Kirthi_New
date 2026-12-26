@@ -24,6 +24,10 @@ describe('what was typed', () => {
     expect(read('Shri')).toMatchObject({ words: ['Shri'], aside: [] })
     for (const title of ['Adv.', 'Advocate', 'Prof', 'Prof.', 'Rev.', 'Capt', 'Col.', 'Maj', 'Doctor', 'ശ്രീ', 'ശ്രീമതി', 'ഡോ.']) expect(read(`${title} Anita Nair`), title).toMatchObject({ words: ['Anita', 'Nair'], asOne: 'AnitaNair' })
   })
+  it('leaves aside what stands before a name or a number in a mail about a request, and takes none of it for a name', () => {
+    expect(read('Name: Anita Test Phone: +91 98470 86990 Email: anita.test@example.com')).toMatchObject({ words: ['Anita', 'Test'], asOne: 'AnitaTest', numbers: ['9847086990'], aside: ['Name', 'Phone', 'Email'] })
+    for (const before of ['Phone:', 'Tel.', 'Ph:', 'Mob-', 'Mobile', 'WhatsApp', 'Dr']) expect(read(`${before} 98470 86990`), before).toMatchObject({ words: [], numbers: ['9847086990'] })
+  })
   it('of fewer than six figures is no telephone number, and alone it is sent back, since nothing found would mean nothing', () => {
     expect(read('Anita 12345')).toMatchObject({ words: ['Anita', '12345'], numbers: [], parts: [] })
     for (const typed of ['86990', '6990', '98470 ', '12']) expect(understood(typed), typed).toMatch(/^Type at least six figures of a number\./)
@@ -171,22 +175,19 @@ describe('the answer to the person', () => {
   it('leaves a gap for what was found and not shown', () => {
     expect(answer([request], { found: 50, rest: [{ name: 'Enquiries', n: 10 }], now })).toContain(`${request.says}\n• [And 10 more under Enquiries, which are not shown here. Look with more words to see which of them belong to this person.]\n• [What there is in the mailbox`)
   })
-  it('waits for somebody to say which of them it is, and says so when nothing was found at all', () => {
-    expect(answer([], { found: 2, now })).toContain('This is what we hold:\n• [Tick above what belongs to this person. If nothing does, write that we hold nothing about them on our website.]')
-    const nothing = answer([], { found: 0, complete: true, now })
-    expect(nothing).toMatch(/^Dear \[name\],/)
-    expect(nothing).toContain('We hold nothing about you on our website.\n[What there is in the mailbox, on WhatsApp and on paper. If there is nothing, take this line out.]')
-    expect(nothing).not.toMatch(/We use this|These companies|We delete/)
+  it('waits for somebody to say which of them it is', () => {
+    expect(answer([], { found: 2, now })).toContain('This is what we hold:\n• [Tick above what belongs to this person. If nothing does, look for the first name alone, for the number and for the e-mail address too, before you write: We hold nothing about you on our website.]')
   })
-  it('does not say that there is nothing as long as only a name or only a number was looked for', () => {
-    const open = answer([], { found: 0, now })
-    expect(open.replace(/\[[^\]]*\]/g, '')).not.toMatch(/nothing/)
-    expect(open).toContain('[Nothing was found with this. Look for the name, the number and the e-mail address of this person before you write that we hold nothing about them on our website.]')
+  it('does not say by itself that nothing is held, because a story can carry the first name alone', () => {
+    const nothing = answer([], { found: 0, now })
+    expect(nothing).toMatch(/^Dear \[name\],/)
+    expect(nothing.replace(/\[[^\]]*\]/g, '')).not.toMatch(/nothing|We use this|These companies|We delete/)
+    expect(nothing).toContain('[Nothing was found with this. Look for the first name alone, for the number and for the e-mail address too, before you write: We hold nothing about you on our website.]\n[What there is in the mailbox, on WhatsApp and on paper. If there is nothing, take this line out.]')
   })
   it('leaves a gap for what only the owner can open, also when nothing else was found', () => {
     const gap = '[What the owner finds under Team and Record of changes, which only they can open.]'
     expect(answer([request], { found: 1, closed: ['Team', 'Record of changes'], now })).toContain(`your message.\n• ${gap}\n• [What there is in the mailbox`)
-    const alone = answer([], { found: 0, complete: true, closed: ['Team', 'Record of changes'], now })
+    const alone = answer([], { found: 0, closed: ['Team', 'Record of changes'], now })
     expect(alone).toContain(`This is what we hold:\n• ${gap}\n`); expect(alone).not.toMatch(/nothing about|Tick above/)
   })
   it('names the Data Protection Board from the day on which it can be asked, not before', () => {
