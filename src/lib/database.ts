@@ -100,7 +100,15 @@ export function lookAfter(made: Payload['db']['pool']) {
 
 /**
  * A question that fails repeats all that was to be written, a customer's name or a colleague's password, in its text and
- * in a list beside it. From there it would go into the host's log, whoever writes the line. So it is left out right where
- * the error is made, and so is most of a long question, which would hide the cause behind it.
+ * in a list beside it, and a rule that refuses a row repeats all of that row. From there it would go into the host's log,
+ * whoever writes the line. So it is left out right where the error is made, and so is most of a long question, which would
+ * hide the cause behind it.
  */
-Object.defineProperty(DrizzleQueryError.prototype, 'params', { configurable: true, set(this: Error) { this.message = this.message.split('\nparams: ')[0].slice(0, 500) } })
+Object.defineProperties(DrizzleQueryError.prototype, {
+  params: { configurable: true, set(this: Error) { this.message = this.message.split('\nparams: ')[0].slice(0, 500) } },
+  cause: { configurable: true, set(this: Error, value?: { detail?: string }) {
+    // The name of the box stays, without what stood in it: Payload reads there what has to be unique.
+    if (value?.detail) value.detail = `${/^Key \([^)]+\)=/.exec(value.detail)?.[0] ?? ''}(…)`
+    Object.defineProperty(this, 'cause', { value, configurable: true, enumerable: true, writable: true })
+  } },
+})

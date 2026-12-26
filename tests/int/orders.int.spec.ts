@@ -1,3 +1,4 @@
+import { inspect } from 'node:util'
 import { getPayload, handleEndpoints, type Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { NewEvent, Order, State, T } from '@/lib/orders/contract'
@@ -93,6 +94,15 @@ describe('the database refuses', () => {
     const ring = () => together(payload, (t) => t.write({ kind: 'alarm', what: 'dispute', key: 'alarm:dispute:disp_1', order: one!.id }))
     expect([await clash(ring), await clash(ring)]).toEqual(['stored', 'key'])
     expect([await clash(() => make({ holdsPiece: null })), clashOf(new Error('Something else')), clashOf(null)]).toEqual(['rule', null, null])
+  })
+  it('without a word about the buyer, whoever prints the refusal', async () => {
+    const o = await make({ state: 'expired', buyerName: 'Anitha Raman', buyerEmail: 'anitha@buyer.invalid', panSealed: 'sealed-pan' })
+    const refused = [await moveOrder(payload, { id: o!.id, state: 'expired' }, { state: 'paid' }).catch((e: Error) => e), await moveOrder(payload, { id: o!.id, state: 'expired' }, { token: (await make({ state: 'expired' }))!.token }).catch((e: Error) => e)]
+    expect(refused.map(clashOf)).toEqual(['rule', 'token'])
+    const printed = inspect(refused, { depth: 9 })
+    expect(printed).toContain('orders_live_holds_piece')
+    expect(['Anitha Raman', 'anitha@buyer.invalid', 'sealed-pan', o!.token].filter((word) => printed.includes(word))).toEqual([])
+    expect(printed).not.toMatch(/[0-9a-f]{40}/)
   })
 })
 

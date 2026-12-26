@@ -195,7 +195,7 @@ describe('a database that takes nothing new', () => {
     await full('enquiries')
     const e = (await payload.update({ collection: 'enquiries', id: request, data: { notes: 'Rang her\n    at home, budget four lakh' } }).catch((x) => x)) as Error & { cause: { code: string } }
     expect(e.cause.code).toBe('53100')
-    for (const word of WORDS) expect(`${e.message} ${e.stack} ${inspect({ ...e, cause: undefined }, { depth: 9 })}`).not.toContain(word)
+    for (const word of WORDS) expect(`${e.message} ${e.stack} ${inspect(e, { depth: 9 })}`).not.toContain(word)
   })
 })
 
