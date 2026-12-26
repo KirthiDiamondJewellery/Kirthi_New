@@ -249,21 +249,21 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
     case 'callToAction': {
       const [shops, s, nav] = await Promise.all([allBoutiques(), settings(), navigation()])
       const label = b.label || (b.action === 'consultation' ? nav.primaryActionLabel || 'Request a consultation' : 'Read more')
-      // A button whose page is not there yet is left out, and with it an invitation that says nothing else.
-      const waits = b.action === 'link' && !b.link
-      if (waits && !b.heading && !b.text) return null
+      const buttons: ReactNode[] =
+        b.action === 'consultation' ? [<a key="ask" className="btn primary" href="/contact" data-open="enquire" data-context={b.context || 'Consultation request'}>{label}</a>]
+        : b.action === 'link' && b.link ? [<Link key="link" className="btn primary" href={b.link}>{label}</Link>]
+        : b.action === 'whatsapp' ? chats(shops, s.whatsapp).map((c) => <a key={c.key} className="btn" href={c.href}>{c.label}</a>)
+        : b.action === 'call' ? shops.map((s) => <a key={s.id} className="btn" href={tel(s.phone)}>Call {s.locality}</a>)
+        : b.action === 'directions' ? shops.filter((s) => s.directionsUrl).map((s) => <a key={s.id} className="btn" href={s.directionsUrl!}>Directions to {s.locality}</a>)
+        : []
+      // A button that leads nowhere yet is left out (its page is not there, no boutique has a link to its map), and with it an invitation of which only the heading would remain.
+      if (!buttons.length && !b.text) return null
       return (
         <Section b={b}>
           <div className="empty cta">
             {b.heading ? <h2>{b.heading}</h2> : null}
             {b.text ? <p className="sub">{b.text}</p> : null}
-            {waits ? null : <p className="actions">
-              {b.action === 'consultation' ? <a className="btn primary" href="/contact" data-open="enquire" data-context={b.context || 'Consultation request'}>{label}</a> : null}
-              {b.action === 'link' && b.link ? <Link className="btn primary" href={b.link}>{label}</Link> : null}
-              {b.action === 'whatsapp' ? chats(shops, s.whatsapp).flatMap((c) => [<a key={c.key} className="btn" href={c.href}>{c.label}</a>, ' ']) : null}
-              {b.action === 'call' ? shops.flatMap((s) => [<a key={s.id} className="btn" href={tel(s.phone)}>Call {s.locality}</a>, ' ']) : null}
-              {b.action === 'directions' ? shops.filter((s) => s.directionsUrl).flatMap((s) => [<a key={s.id} className="btn" href={s.directionsUrl!}>Directions to {s.locality}</a>, ' ']) : null}
-            </p>}
+            {buttons.length ? <p className="actions">{buttons.flatMap((x, i) => (i ? [' ', x] : [x]))}</p> : null}
           </div>
         </Section>
       )

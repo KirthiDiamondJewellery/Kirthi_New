@@ -81,6 +81,11 @@ async function shared(page: Page, path: string, width: number, fail: (m: string)
     junk: (document.querySelector('main') as HTMLElement).innerText.match(/\bundefined\b|\bnull\b|\[object Object\]|NaN/)?.[0] ?? null,
     emptyHeads: [...document.querySelectorAll('main h1, main h2, main h3')].filter((h) => !(h.textContent ?? '').trim()).length,
     emptySections: [...document.querySelectorAll('main section')].filter((s) => (s as HTMLElement).innerText.trim().length === 0 && !s.querySelector('img, video')).length,
+    // The title of a page and an opening may stand alone. Any other heading has something to announce.
+    lonely: [...document.querySelectorAll('main section:not(.page-head, .hero, [data-block="hero"])')].flatMap((s) => {
+      const said = (s as HTMLElement).innerText.trim(), heads = [...s.querySelectorAll('h2, h3')].map((h) => (h as HTMLElement).innerText.trim()).join('')
+      return said && said.replace(/\s/g, '') === heads.replace(/\s/g, '') && !s.querySelector('img, video, iframe, a, button, input') ? [said.slice(0, 40)] : []
+    }),
     // A section ends where the last of its parts ends. A strip of nothing after it looks like a larger distance to the next one.
     strips: [...document.querySelectorAll('main section:not(.page-head, .hero)')].flatMap((s) => {
       const inner = s.getBoundingClientRect().bottom - parseFloat(getComputedStyle(s).paddingBottom), last = Math.max(...[...s.children].filter((e) => e.getClientRects().length && getComputedStyle(e).position !== 'absolute').map((e) => e.getBoundingClientRect().bottom + parseFloat(getComputedStyle(e).marginBottom)))
@@ -110,6 +115,7 @@ async function shared(page: Page, path: string, width: number, fail: (m: string)
   if (info.junk) fail(`${path} @${width}: the page prints “${info.junk}”`)
   if (info.emptyHeads) fail(`${path} @${width}: ${info.emptyHeads} empty heading(s)`)
   if (info.emptySections) fail(`${path} @${width}: ${info.emptySections} empty section(s) left on the page`)
+  if (info.lonely.length) fail(`${path} @${width}: nothing stands beneath the heading “${info.lonely.slice(0, 3).join('”, “')}”`)
 }
 
 /** A text of these paragraphs with a photograph and a quotation beneath them. */

@@ -159,6 +159,20 @@ describe('words that come from several boxes', () => {
   })
 })
 
+describe('an invitation', () => {
+  it('whose button leads nowhere yet is left out when nothing but its heading would remain', async () => {
+    const ask = (heading: string, action: string, more = {}) => ({ blockType: 'callToAction', heading, action, ...more }), doors = page('two-doors')
+    await payload.update({ collection: 'boutiques', where: { id: { exists: true } }, data: { directionsUrl: null } })
+    await make('pages', { title: 'Two doors', slug: 'two-doors', layout: [ask('Choose a door', 'directions'), ask('Read on', 'link', { label: 'Read' }), ask('Both are open', 'directions', { text: 'Monday to Saturday.' })] })
+    const without = await draw(AnyPage(doors))
+    expect(words(without)).not.toMatch(/Choose a door|Read on/)
+    expect(words(without)).toContain('Both are open Monday to Saturday.')
+    expect(without).not.toMatch(/<p class="actions">\s*<\/p>/)
+    await payload.update({ collection: 'boutiques', where: { slug: { equals: 'calicut' } }, data: { directionsUrl: 'https://maps.app.goo.gl/AbCdEf123' } })
+    expect(words(await draw(AnyPage(doors)))).toMatch(/Choose a door Directions to Calicut .*Both are open Monday to Saturday\. Directions to Calicut/)
+  })
+})
+
 describe('The Boutique without a piece', () => {
   it('still leads to a collection, because nothing else does', async () => {
     await make('collections', { name: 'Before the first piece' })
