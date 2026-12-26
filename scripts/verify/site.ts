@@ -600,7 +600,7 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       await staysOpen(page, base + '/shop', fail)
       await comesUp(page, base + '/shop', fail)
       await byHand(page, base + '/shop', 'menu', 'header [data-open="menu"]', fail)
-      await byHand(page, base + '/shop', 'enquire', '.dock [data-open="enquire"]', fail)
+      await byHand(page, base + '/shop', 'enquire', '[data-open="enquire"]', fail)
       await staysWhileComing(page, base, fail)
       await noJump(base, fail)
       // How the pages look when nobody compares a picture: with the keyboard, with large letters, on paper. The rules are the same in both engines, so they are measured in one.
