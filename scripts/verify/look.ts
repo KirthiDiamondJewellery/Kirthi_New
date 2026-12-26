@@ -413,6 +413,37 @@ export async function seenWhole(page: Page, url: string, fail: Say) {
   }
 }
 
+/**
+ * A photograph is fetched as large as it is shown. Smaller, and it is soft: a phone needs two points for each pixel, a wide screen
+ * those it has, also of a photograph whose sides are cut off by its frame. Two sizes larger, and somebody on a slow line waits for
+ * points that nobody sees.
+ */
+export async function asLargeAsShown(page: Page, url: string, fail: Say) {
+  let seen = 0
+  for (const [width, height, points] of [[390, 844, 3], [820, 1180, 2], [1366, 768, 1], [1920, 1080, 1]] as const) {
+    const ctx = await page.context().browser()!.newContext({ viewport: { width, height }, deviceScaleFactor: points }), eye = await ctx.newPage()
+    await eye.goto(url, { waitUntil: 'load' })
+    // Which copy is fetched is settled as soon as a picture comes near. It need not have arrived.
+    const all = await eye.evaluate(async () => {
+      for (let y = 0; y < document.documentElement.scrollHeight; y += innerHeight / 2) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 40)) }
+      return [...document.querySelectorAll<HTMLImageElement>('main .media img')].flatMap((i) => {
+        const at = i.getBoundingClientRect(), own = Number(i.getAttribute('width')), got = Number(new URL(i.currentSrc || location.href).searchParams.get('w'))
+        return got && own && at.width ? [{ own, got, needs: Math.max(at.width, (at.height * own) / Number(i.getAttribute('height'))), where: i.closest('[data-block]')?.getAttribute('data-block') ?? i.closest('.media')!.parentElement!.className }] : []
+      })
+    })
+    await ctx.close()
+    seen += all.length
+    const wrong = new Set<string>()
+    for (const { own, got, needs, where } of all) {
+      const least = needs * Math.min(points, 2) * 0.95, sizes = [640, 828, 1200, 1440, 1920]
+      if (got < Math.min(least, own, 1920)) wrong.add(`${where} ${got} instead of ${Math.round(least)}, so it is soft`)
+      else if (sizes.filter((s) => s < got && s >= needs * points).length > 1) wrong.add(`${where} ${got} instead of ${Math.round(needs * points)}, for nothing`)
+    }
+    if (wrong.size) fail(`at ${width} px, with ${points} points to a pixel, these photographs are not fetched as large as they are shown: ${[...wrong].join('; ')}`)
+  }
+  if (!seen) fail('no photograph stands here')
+}
+
 /** Address, hours, number and buttons of the boutiques beside each other stand on the same lines, however long one address is. So do those in the foot. */
 export async function onOneLevel(page: Page, url: string, fail: Say) {
   for (const width of [900, 1366]) {

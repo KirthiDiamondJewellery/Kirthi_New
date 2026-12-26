@@ -7,13 +7,11 @@ import { opensAtOnce, weighsAhead, whereItWasLeft } from './ahead'
 import { check, openChromium, until } from './lib'
 import { filled } from './filled'
 import { byHand, viewerByFingers, viewerByKeys, viewerWhole } from './keys'
-import { barriers, beneathBar, beneathHead, besidePictures, bigLetters, bothEnds, keptTogether, linesToPress, lowWindow, oneFace, oneMainButton, onOneLevel, onPaper, seenWhole, standsOut, staysPut, stopsInSight, toldClosely, wholeWords, widthSettings, yearsWhole } from './look'
+import { asLargeAsShown, barriers, beneathBar, beneathHead, besidePictures, bigLetters, bothEnds, keptTogether, linesToPress, lowWindow, movedWhole, oneFace, oneMainButton, onOneLevel, onPaper, roomForWords, seenWhole, standsOut, staysPut, stopsInSight, toldClosely, wholeWords, widthSettings, yearsWhole } from './look'
 import { difference, whole } from './pictures'
 import { namedButGone, reading, tooSmall } from './reading'
 import { lighthouseBudgets, WIDTHS } from './site'
 import { templatesInWebKit, type ByTap } from './webkit'
-import { roomForWords } from './look'
-import { movedWhole } from './look'
 
 const BASELINES = 'tests/visual'
 
@@ -336,7 +334,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
     await viewerWhole(browser, base + '/shop/template-full', fail)
     await besidePictures(await browser.newPage(), base + '/shop/template-long', (m) => fail(`The very long piece: ${m}`))
     const eye = await browser.newPage()
-    for (const look of [besidePictures, bigLetters, lowWindow, oneFace, onPaper, standsOut, staysPut]) await look(eye, base + '/shop/template-full', (m) => fail(`The full piece: ${m}`))
+    for (const look of [asLargeAsShown, besidePictures, bigLetters, lowWindow, oneFace, onPaper, standsOut, staysPut]) await look(eye, base + '/shop/template-full', (m) => fail(`The full piece: ${m}`))
     // Without JavaScript the whole piece is still there to read.
     const plain = await (await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 800 } })).newPage()
     await plain.goto(base + '/shop/template-full')
@@ -547,6 +545,18 @@ export async function templateChecks(base: string, admin: { email: string; passw
       { blockType: 'comparisonTable', columns: [{ label: 'GIA' }, { label: 'IGI' }], rows: [{ label: 'Founded', cells: [{ value: '1931' }, { value: '1975' }] }] }, { blockType: 'embed', url: base + '/', title: 'A film' }, { blockType: 'gallery', style: 'sequence', items: [{ item: photo }, { item: upright }], width: 'full' }].map((b) => ({ ...b, alignment }))).concat({ blockType: 'techniques', mode: 'manual', techniques: [technique, both], width: 'full' } as never) })
     if (!(await until(async () => (await read('/template-middle')).status === 200, 20000, 500))) return fail('The page set to the middle and to the end did not appear')
     for (const path of ['/template-looks', '/journal/template-article-looks', '/template-middle']) await movedWhole(eye, base + path, (m) => fail(`${path}: ${m}`))
+    // Photographs beside each other, at every width that can be chosen: lying, upright, and cut by their frame.
+    const lying = await upload('pages-lying.jpg', 30, { alt: 'A lying picture' }, 2400, 1600)
+    made.push(['media', lying])
+    const [setter, polisher] = [await need('a setter', '/api/people', { name: 'First Person', role: 'Setter', portrait: lying }), await need('a polisher', '/api/people', { name: 'Second Person', role: 'Polisher', portrait: photo })]
+    const year = await need('a year with a photograph', '/api/timeline', { year: '2006', title: 'The house is established.', media: lying })
+    const of = (...items: number[]) => items.map((item) => ({ item }))
+    await need('a page with photographs beside each other', '/api/pages', { title: 'Photographs beside each other', slug: 'template-beside', _status: 'published', layout: ['text', 'wide', 'full'].flatMap((width) => [
+      { blockType: 'hero', heading: 'One photograph', media: lying }, { blockType: 'imagePair', first: photo, second: lying }, { blockType: 'gallery', style: 'grid', items: of(photo, lying) }, { blockType: 'gallery', style: 'grid', items: of(photo, second, lying, photo) }, { blockType: 'gallery', style: 'swipe', items: of(lying, photo) }, { blockType: 'gallery', style: 'sequence', items: of(photo, lying) },
+      { blockType: 'imageText', heading: 'Beside words', body: rich('What the photograph shows.'), media: photo }, { blockType: 'processSteps', heading: 'Steps', steps: [{ title: 'Drawing', text: 'By hand.', media: lying }, { title: 'Setting', text: 'Under the loupe.', media: photo }] }, { blockType: 'beforeAfter', before: lying, after: photo }, { blockType: 'people', mode: 'manual', people: [setter, polisher] }, { blockType: 'timeline', mode: 'manual', entries: [year] },
+    ].map((b) => ({ ...b, width }))) })
+    if (!(await until(async () => (await read('/template-beside')).status === 200, 20000, 500))) return fail('The page with photographs beside each other did not appear')
+    for (const path of ['/template-beside', '/template-looks', '/template-kochi', '/shop', '/shop/collections/template-collection', '/journal', '/journal/template-article']) await asLargeAsShown(eye, base + path, (m) => fail(`${path}: ${m}`))
     await widthSettings(eye, base + '/template-middle', (m) => fail(`/template-middle: ${m}`))
     await need('the words of The Boutique', '/api/pages', { title: 'What we make', slug: 'shop', kicker: 'From the bench', introduction: 'Words written for the list of pieces.', layout: [{ blockType: 'callToAction', heading: 'Ask beneath the list', action: 'whatsapp' }], _status: 'published' })
     await need('the words of The Journal', '/api/pages', { title: 'Notes from the bench', slug: 'journal', introduction: 'Words written for the list of articles.', _status: 'published' })
@@ -878,6 +888,7 @@ export async function storyChecks(base: string, admin: { email: string; password
     const eye = await browser.newPage()
     for (const path of ['/brides', '/bespoke', '/template-house']) await roomForWords(eye, base + path, (m) => fail(`${path}: ${m}`))
     for (const look of [widthSettings, movedWhole]) await look(eye, base + '/bespoke/template-commission-blocks', (m) => fail(`/bespoke/template-commission-blocks: ${m}`))
+    for (const path of ['/brides/template-story', '/bespoke/template-commission', '/brides', '/bespoke', '/template-house']) await asLargeAsShown(eye, base + path, (m) => fail(`${path}: ${m}`))
     // Without JavaScript everything is there to read and to see, and a film can still be played.
     const plain = await (await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 800 } })).newPage()
     for (const [path, wants] of expect) {
