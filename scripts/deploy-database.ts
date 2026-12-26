@@ -1,6 +1,6 @@
 /**
  * The first half of "pnpm build:deploy", which the host runs for every deployment (vercel.json says so): it makes sure that
- * the settings are there and that this is the right database and the right file store, and then brings the tables up to
+ * the settings are there and that this is the right database and the right file stores, and then brings the tables up to
  * date. Nothing is changed when it refuses. Each change of the tables is a step of its own: when a later one fails, the
  * earlier ones stay. The site that is running stays in every case.
  */
@@ -10,7 +10,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import pg from 'pg'
 import { notReached, notReady, worthKnowing } from '../src/lib/deployment'
 import { markAsLive, refusal, whose } from '../src/lib/liveDatabase'
-import { lookAtStore } from '../src/lib/liveStore'
+import { lookAtLock, lookAtStore } from '../src/lib/liveStore'
 
 const stop = (why: string): never => { console.error(why); process.exit(1) }
 const gaps = notReady(process.env, { running: process.versions.node, pinned: readFileSync('.nvmrc', 'utf8') })
@@ -31,6 +31,8 @@ async function main() {
   const token = process.env.BLOB_READ_WRITE_TOKEN, store = token ? await lookAtStore(stage, token) : {}
   if (store.refused) stop(store.refused)
   if (store.note) console.warn(`Note: ${store.note}`)
+  const papers = process.env.PAPERS_READ_WRITE_TOKEN, open = papers && (await lookAtLock(stage, papers))
+  if (open) stop(open)
   const migrated = spawnSync('pnpm', ['payload', 'migrate'], { stdio: 'inherit' })
   if (migrated.status !== 0) stop('The tables could not be brought up to date. The site that is running now stays as it is.')
   // For the page that is shown when the database is gone: the build writes these numbers into it.

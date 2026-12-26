@@ -6,7 +6,9 @@ export const PAPER_TYPES = ['application/pdf', 'image/jpeg', 'image/png']
 export type Library = 'media' | 'papers'
 export const kindOf = (library: Library, type: string): keyof typeof LIMITS => (library === 'papers' ? 'paper' : type.startsWith('video/') ? 'film' : 'photograph')
 
-export type Send = (asked: { file: File; docPrefix?: string; updateFilename: (name: string) => void }) => Promise<unknown>
+export type Send = (asked: { file: File; docPrefix?: string; kind?: unknown; updateFilename: (name: string) => void }) => Promise<unknown>
+/** What kind of paper each chosen file is said to be (PaperKind.tsx). The admin sends a file ahead of its form and does not hand this over. */
+export const kindsChosen = new WeakMap<File, unknown>()
 const siteAnswers = () => fetch('/robots.txt', { cache: 'no-store' }).then(() => true, () => false)
 /**
  * Stands in the browser around the storage plugin's own way of sending a file ahead of its form. Of a file that is too large
@@ -17,7 +19,7 @@ const siteAnswers = () => fetch('/robots.txt', { cache: 'no-store' }).then(() =>
 export const sending = (library: Library, send: Send, reachable: () => Promise<boolean> = siteAnswers): Send => async (asked) => {
   const { name, size, type } = asked.file, tooLarge = size > LIMITS[kindOf(library, type)] * MB
   try {
-    return await send(tooLarge ? { ...asked, file: new File([' '], name, { type }) } : asked)
+    return await send({ ...asked, kind: kindsChosen.get(asked.file), ...(tooLarge ? { file: new File([' '], name, { type }) } : {}) })
   } catch {
     while (!(await reachable())) await new Promise((r) => setTimeout(r, 2000))
     return null

@@ -7,7 +7,7 @@ import path from 'node:path'
 import { getPayload, handleEndpoints, type Payload, type SanitizedConfig } from 'payload'
 import sharp from 'sharp'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { lookAtStore, STORE_MARK } from '@/lib/liveStore'
+import { lookAtLock, lookAtStore, STORE_MARK } from '@/lib/liveStore'
 import { storageStandIn } from '../storageStandIn'
 
 /** The files of the live site: that a preview cannot touch them, and that a copy of them can be kept and brought back. */
@@ -65,14 +65,54 @@ describe('the store of the live site', () => {
   }, 20_000)
 })
 
+describe('the store for papers', () => {
+  const PAPERS = 'vercel_blob_rw_testpapers_secret', MARK = `locked/${STORE_MARK}`
+  it('is used when it gives out nothing without its key, and is refused to a preview when it is that of the live site', async () => {
+    const own = await storageStandIn()
+    try {
+      Object.assign(process.env, own.env)
+      expect([await lookAtLock('preview', PAPERS), await lookAtLock(undefined, PAPERS), [...own.locked.keys()]]).toEqual([null, null, ['locked/a-look-at-the-lock.txt']])
+      expect([await lookAtLock('production', PAPERS), await lookAtLock('production', PAPERS)]).toEqual([null, null])
+      expect(own.locked.has(MARK)).toBe(true)
+      for (const stage of ['preview', undefined]) expect(await lookAtLock(stage, PAPERS)).toMatch(/^This is the store for papers of the live site, and this is not the live site\./)
+      // The live site itself goes on.
+      expect(await lookAtLock('production', PAPERS)).toBeNull()
+      expect([...own.files.keys()]).toEqual([])
+    } finally { Object.assign(process.env, live.env); await own.close() }
+  })
+  it('stops every deployment when it is not locked, is an open one, does not know the key or does not answer clearly', async () => {
+    const own = await storageStandIn()
+    try {
+      Object.assign(process.env, own.env)
+      for (const stage of ['production', 'preview']) {
+        own.busy.lock = 'broken'
+        expect(await lookAtLock(stage, PAPERS)).toMatch(/^The store for papers is not locked: it gave out a file to somebody without its key\./)
+        delete own.busy.lock
+        own.busy.get = /private/
+        expect(await lookAtLock(stage, PAPERS)).toMatch(/^The store for papers does not say clearly whether it is locked: .*Try again in a few minutes\./)
+        delete own.busy.get
+        own.busy.put = /./
+        expect(await lookAtLock(stage, PAPERS)).toMatch(/does not say clearly whether it is locked/)
+        delete own.busy.put
+        own.locked.clear()
+        // The key of an open store, and one that nobody knows.
+        expect(await lookAtLock(stage, KEY)).toMatch(/^The store for papers does not take them: .*It has to be a private store, and PAPERS_READ_WRITE_TOKEN its key\.$/)
+        expect(await lookAtLock(stage, 'vercel_blob_rw_testpapers_wrong')).toMatch(/PAPERS_READ_WRITE_TOKEN its key\.$/)
+      }
+      expect([[...own.files.keys()], [...own.locked.keys()]]).toEqual([[], []])
+    } finally { Object.assign(process.env, live.env); await own.close() }
+  }, 30_000)
+})
+
 describe('a copy of the photographs, films and papers', () => {
   it('holds every file of the store, and is brought up to date by the same command', async () => {
     // One question to the store is answered with a thousand files at most.
     for (let i = 0; i < 1001; i++) live.files.set(`many/${i}.txt`, { data: Buffer.from(String(i)), type: 'text/plain', at: '2026-01-01T00:00:00.000Z' })
     const first = await run(live, 'keep:files', folder)
-    expect(first).toMatchObject({ ok: true, said: expect.stringContaining(`The store has ${live.files.size} files. ${live.files.size} of them were fetched now`) })
-    expect(inFolder()).toEqual([...live.files.keys()].sort())
-    for (const [place, f] of live.files) expect(readFileSync(path.join(folder, place)).equals(f.data), place).toBe(true)
+    expect(first).toMatchObject({ ok: true, said: expect.stringContaining(`The open store has ${live.files.size} files. ${live.files.size} of them were fetched now`) })
+    expect(first.said).toContain('The locked store has 1 file. 1 of them was fetched now')
+    expect(inFolder()).toEqual([...live.files.keys(), ...live.locked.keys()].sort())
+    for (const [place, f] of [...live.files, ...live.locked]) expect(readFileSync(path.join(folder, place)).equals(f.data), place).toBe(true)
     expect(statSync(folder).mode & 0o077).toBe(0)
 
     for (let i = 1; i < 1001; i++) live.files.delete(`many/${i}.txt`)
@@ -85,6 +125,10 @@ describe('a copy of the photographs, films and papers', () => {
     expect(second.said).toMatch(/no longer in the store[\s\S]*- many\/1000\.txt/)
     live.files.delete('many/0.txt')
     rmSync(path.join(folder, 'many'), { recursive: true })
+    // Without the second key nobody may think that this copy is whole, nor delete the papers that are in it.
+    const third = await run({ ...live, env: { ...live.env, PAPERS_READ_WRITE_TOKEN: '' } }, 'keep:files', folder)
+    expect(third).toMatchObject({ ok: true, said: expect.stringContaining('this copy is without them') })
+    expect(third.said).not.toMatch(/no longer in the store/)
   }, 60_000)
   it('is not put where the whole world could read it', async () => {
     expect(await run(live, 'keep:files', './papers')).toMatchObject({ ok: false, said: expect.stringContaining('The repository is public') })
@@ -92,7 +136,7 @@ describe('a copy of the photographs, films and papers', () => {
   })
   it('goes back into an empty store, and the site shows its photographs again', async () => {
     const empty = await storageStandIn(), ask = async (name: string) => { const r = await handleEndpoints({ config, request: new Request(`http://localhost/api/media/file/${encodeURIComponent(name)}`) }); return { status: r.status, type: r.headers.get('content-type'), bytes: (await r.arrayBuffer()).byteLength } }
-    const place = [...live.files.keys()].find((k) => k.endsWith('ring.webp') && !k.includes('second'))!, whole = await ask('ring.webp')
+    const [paper] = live.locked.keys(), place = [...live.files.keys()].find((k) => k.endsWith('ring.webp') && !k.includes('second'))!, whole = await ask('ring.webp')
     expect(whole).toMatchObject({ status: 200, type: 'image/webp' })
     // The only file that is in neither.
     const lost = [...live.files.keys()].find((k) => k.includes('second') && k.includes('blur') || /second.*-\d+x\d+/.test(k))!
@@ -102,12 +146,17 @@ describe('a copy of the photographs, films and papers', () => {
     const wanted = [...live.files.keys()].filter((k) => ![lost, STORE_MARK].includes(k)).sort()
     try {
       const { ok, said } = await run(empty, 'bring:files', folder)
-      expect(said).toContain(`${wanted.length} files brought back. 0 were in the store already.`)
-      expect(said).toMatch(new RegExp(`neither in the store nor in the folder:\\n- ${lost.replace(/[()]/g, '\\$&')}\\n$`))
+      expect(said).toContain(`${wanted.length + 1} files brought back. 0 were in their store already.`)
+      expect(said).toMatch(new RegExp(`neither in their store nor in the folder:\\n- ${lost.replace(/[()]/g, '\\$&')}\\n$`))
       expect(ok).toBe(false)
       expect([...empty.files.keys()].sort()).toEqual(wanted)
+      // The paper goes back behind its lock, and nowhere else.
+      expect([...empty.locked]).toEqual([[paper, expect.objectContaining({ type: 'image/png', data: live.locked.get(paper)!.data })]])
       expect(empty.files.get(place)).toMatchObject({ type: 'image/webp', data: live.files.get(place)!.data })
       expect((await run(empty, 'bring:files', folder)).said).toContain('0 files brought back.')
+      empty.locked.clear()
+      expect((await run({ ...empty, env: { ...empty.env, PAPERS_READ_WRITE_TOKEN: '' } }, 'bring:files', folder)).said).toContain(`${paper}: The key of the locked file store is not set.`)
+      expect([[...empty.files.keys()].sort(), empty.locked.size]).toEqual([wanted, 0])
     } finally { await empty.close() }
   }, 60_000)
 })

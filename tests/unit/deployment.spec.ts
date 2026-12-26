@@ -5,6 +5,7 @@ import { notReached, notReady, worthKnowing } from '@/lib/deployment'
 
 const node = { running: '22.30.1', pinned: '22.23.5\n' }
 const live = { VERCEL_ENV: 'production', DATABASE_URL: 'postgres://house:word@db.example.com:6543/postgres?sslmode=require&uselibpqcompat=true', PAYLOAD_SECRET: 'x'.repeat(32), NEXT_PUBLIC_SITE_URL: 'https://kirthidiamonds.com', CRON_SECRET: 'y'.repeat(16), BLOB_READ_WRITE_TOKEN: 'z' }
+const PAPERS = 'vercel_blob_rw_papersstore_def'
 const named = (settings: Record<string, string | undefined>, n = node) => notReady(settings, n).map((g) => g.split(' ')[0])
 
 describe('a deployment', () => {
@@ -33,13 +34,25 @@ describe('a deployment', () => {
     expect(at('postgres://a:b@127.0.0.1:5432/x')).toEqual([])
     expect(at('db.example.com')).toEqual(['DATABASE_URL'])
   })
+  it('wants a key of another store for papers, wherever it is set', () => {
+    const OPEN = 'vercel_blob_rw_openstore_abc'
+    for (const VERCEL_ENV of ['production', 'preview']) {
+      const gaps = (PAPERS_READ_WRITE_TOKEN: string) => notReady({ ...live, VERCEL_ENV, BLOB_READ_WRITE_TOKEN: OPEN, PAPERS_READ_WRITE_TOKEN }, node)
+      expect(gaps(PAPERS)).toEqual([])
+      expect(gaps(OPEN)).toEqual([expect.stringMatching(/^PAPERS_READ_WRITE_TOKEN opens the same store as BLOB_READ_WRITE_TOKEN/)])
+      expect(gaps('vercel_blob_rw_openstore_another')).toEqual([expect.stringMatching(/opens the same store/)])
+      expect(gaps('a password')).toEqual([expect.stringMatching(/^PAPERS_READ_WRITE_TOKEN is not the key of a file store/)])
+      // What is said is read by whoever sees the log of the host, so no key stands in it.
+      expect(gaps(OPEN).join()).not.toContain('_abc')
+    }
+  })
   it('says how the address has to end when the database signs for itself', () => {
     expect(notReached(new Error('self-signed certificate in certificate chain'))).toBe('The database cannot be reached: self-signed certificate in certificate chain. Write ?sslmode=require&uselibpqcompat=true behind its address.')
     expect(notReached(new Error('timeout expired'))).toBe('The database cannot be reached: timeout expired')
   })
   it('says what will be missing without stopping for it', () => {
-    expect(worthKnowing(live)).toHaveLength(2)
-    expect(worthKnowing({ ...live, SMTP_HOST: 'm', INDEXNOW_KEY: 'k', NEW_DATABASE: 'yes' })).toEqual([expect.stringMatching(/^NEW_DATABASE/)])
+    expect(worthKnowing(live)).toEqual([expect.stringMatching(/^SMTP_HOST/), expect.stringMatching(/^PAPERS_READ_WRITE_TOKEN.*no signed papers/), expect.stringMatching(/^INDEXNOW_KEY/)])
+    expect(worthKnowing({ ...live, SMTP_HOST: 'm', INDEXNOW_KEY: 'k', PAPERS_READ_WRITE_TOKEN: PAPERS, NEW_DATABASE: 'yes' })).toEqual([expect.stringMatching(/^NEW_DATABASE/)])
     expect(worthKnowing({ VERCEL_ENV: 'preview' })).toEqual([])
     expect(worthKnowing({ VERCEL_ENV: 'preview', SMTP_HOST: 'm' })).toEqual([expect.stringMatching(/^SMTP_HOST is set for this trial/)])
   })

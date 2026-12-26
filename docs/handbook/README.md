@@ -73,7 +73,7 @@ An approval is for one picture. When its file, its original, the tool or the not
 
 An original that other items were made from cannot be deleted, and nothing in use on a page can be deleted. The admin tells you where it is used. Something that is on the site can be exchanged, but it cannot be saved without its alt text or its provenance.
 
-**Which files the site takes:** photographs as JPEG, PNG, WebP, AVIF or TIFF, up to 60 MB each; films as MP4, MOV or WebM, up to 200 MB; certificates and other papers as PDF, JPEG or PNG, up to 15 MB. Anything else is refused before it has travelled, and the admin says why. A file may be called anything, but its name on the site keeps only Latin letters and figures. If the library has a file of that name already, the new one gets a number behind it.
+**Which files the site takes:** photographs as JPEG, PNG, WebP, AVIF or TIFF, up to 60 MB each; films as MP4, MOV or WebM, up to 200 MB; certificates and other papers as PDF, JPEG or PNG, up to 15 MB. Anything else is refused before it has travelled, and the admin says why. A file may be called anything, but its name on the site keeps only Latin letters and figures. If the library has a file of that name already, the new one gets a number behind it. For consent forms see [Signed papers](#signed-papers).
 
 **Edit Image** cuts the edges of a photograph, and sets the point that stays in sight where a page shows only a part of it. What you cut off is gone from the library. To keep both, choose **Duplicate** first, in the menu with the three dots. A picture that was approved has to be approved again after a cut, but not when only the point is moved.
 
@@ -90,6 +90,16 @@ In the section **Film** of a page you can tick **Play silently in a loop**. The 
 ### When people can be recognised
 
 Open **Details**, write who is shown, and choose **the paper in which they agree**. Both stay in the admin. The paper is then kept as long as the photograph is there.
+
+### Signed papers
+
+A consent form carries a name, an address and a signature. It belongs under **Documents**, with the kind **Consent**. There it lies in a file store with a lock: only the owner and the editors can open it, after signing in.
+
+Whoever looks after the site sets that store up once. The words above the list **Documents** say whether it is there. As long as it is not, the admin refuses signed papers before they have travelled, so keep them in the house. Certificates can be uploaded all the same.
+
+Always choose the kind of a paper: **Consent**, **Certificate** or **Other**.
+
+Papers that were uploaded before there was a lock do not move by themselves. The list **Documents** names them. An editor or the owner opens each one, the signed ones first, and presses **Move it into the locked store**.
 
 ### Taking a picture off the site
 
@@ -169,7 +179,7 @@ The owner or an editor is needed only when one of these happens. The first scree
 
 1. Open **Bridal stories** and choose **Create new**.
 2. Give it a **title**. The address is made from it. If the title is in Malayalam, choose **Write my own** under **Address** and type a short one in Latin letters, for example `wedding-in-thrissur`. Otherwise the address is a code.
-3. Under **Consent to publish**, tick the confirmation and attach the signed document. A story cannot be published without both. If the story shows a picture extended with AI, the paper has to cover that as well, and there is a second tick for it. The ticks, the document and your notes stay in the admin: they are never sent to the website. The document cannot be deleted while a story, a commission or a photograph names it.
+3. Under **Consent to publish**, tick the confirmation and attach the signed document. A story cannot be published without both, so it waits until the house can upload [signed papers](#signed-papers). If the story shows a picture extended with AI, the paper has to cover that as well, and there is a second tick for it. The ticks, the document and your notes stay in the admin: they are never sent to the website. The document cannot be deleted while a story, a commission or a photograph names it.
 4. Write the bride's name exactly as she permits it, or leave it empty. Write the date of the wedding with the day first: `15/08/2026`. The page shows the month and the year, never the day. Look at the month under the title before you publish.
 5. **Hero image or film** is the picture at the top of the page, and the one shown wherever the story is listed or shared. A story without one is listed by its title alone.
 6. Under **Photographs and film**, add the photographs in the order they should be seen. The page lays them out by itself and never crops them: a wide one has a row to itself, two upright ones stand side by side, a single upright one on its own. In a long run of one shape the page changes between one and two. To make a pair, put two upright photographs one after the other.
@@ -262,7 +272,7 @@ The admin stops a page from being published and tells you why, in a sentence:
 
 - **A word the house does not use.** It names the word, the box it stands in and what to write instead. Nothing is changed by itself. The owner keeps the list, under Settings, Banned vocabulary.
 - **An image without alt text or complete provenance.** It names the file and what is missing.
-- **A bridal story or commission without consent.** Tick the confirmation and attach the consent document. That paper is then kept as long as the story is there. If it shows a picture extended with AI, the second tick is needed as well. While a day stands under **Taken back on**, it cannot be published.
+- **A bridal story or commission without consent.** Tick the confirmation and attach the consent document. Until the store for [signed papers](#signed-papers) is set up, that is not possible yet. That paper is then kept as long as the story is there. If it shows a picture extended with AI, the second tick is needed as well. While a day stands under **Taken back on**, it cannot be published.
 - **A gap in square brackets.** Texts that were prepared for the house hold gaps such as [amount]. Fill them in, or take the brackets away.
 - **A link that leads nowhere.** It names the address and the place of the link. A page that is still a draft counts as there: the link waits for it. An entry that was deleted does not, nor does a file that is not in the media library.
 - **You are a contributor.** Save the draft and ask an editor or the owner.

@@ -24,6 +24,7 @@ import { pathOf, PREFIX } from './lib/addresses'
 import { lookAfter, pool } from './lib/database'
 import { forTheLog, guarded, sayWhatFailed } from './lib/failed'
 import { LIMITS, MB } from './lib/fileKinds'
+import { closedStore, papersStorage } from './lib/closedStore'
 import { noteCheck } from './lib/lastCheck'
 import { noteOn } from './lib/leadsToNote'
 import { keepTrack } from './lib/leftovers'
@@ -175,9 +176,9 @@ export default buildConfig({
   plugins: [
     vercelBlobStorage({ ...storage, collections: { media: { generateFileURL: fileAddress } } }),
     limitUploads('media'),
-    // Certificates and consent forms are kept under names that nobody can guess.
-    vercelBlobStorage({ ...storage, collections: { documents: { generateFileURL: fileAddress } }, addRandomSuffix: true }),
+    vercelBlobStorage({ ...storage, ...papersStorage() }),
     limitUploads('papers'),
+    closedStore,
     keepTrack,
   ],
 }).then(withGuardedDoors)

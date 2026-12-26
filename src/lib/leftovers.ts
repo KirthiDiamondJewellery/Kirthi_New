@@ -1,12 +1,13 @@
 import { BlobError, del } from '@vercel/blob'
 import { APIError, type CollectionAfterChangeHook, type CollectionAfterDeleteHook, type Config, type Payload, type PayloadRequest, type Where } from 'payload'
+import { hasStore, keyOf } from './stores'
 
 export type Shelf = 'media' | 'documents'
 type Left = { id: number; path: string; library: Shelf; tries?: number | null }
-type Filed = { filename?: string | null; prefix?: string | null; _objectKey?: string | null; sizes?: Record<string, { filename?: string | null } | null> | null }
+export type Filed = { filename?: string | null; prefix?: string | null; _objectKey?: string | null; sizes?: Record<string, { filename?: string | null } | null> | null }
 
 /** Where the file of an entry and its smaller sizes lie in storage. */
-const placesOf = (d: Filed) => [d.filename, ...Object.values(d.sizes ?? {}).map((s) => s?.filename)].filter(Boolean).map((name) => [d.prefix, d._objectKey, name].filter(Boolean).join('/'))
+export const placesOf = (d: Filed) => [d.filename, ...Object.values(d.sizes ?? {}).map((s) => s?.filename)].filter(Boolean).map((name) => [d.prefix, d._objectKey, name].filter(Boolean).join('/'))
 
 /** No file of an entry is ever taken away, whatever the list says. */
 async function inUse(payload: Payload, { path, library }: Left, req?: PayloadRequest) {
@@ -28,7 +29,7 @@ async function clearAway(payload: Payload, where: Where, { req, late }: { req?: 
   const gone: number[] = []
   for (let i = 0; i < docs.length; i += 20) await Promise.all(docs.slice(i, i + 20).map(async (left) => {
     try {
-      if (!(await inUse(payload, left, req))) await del(left.path, { token: process.env.BLOB_READ_WRITE_TOKEN })
+      if (!(await inUse(payload, left, req))) await del(left.path, { token: keyOf(left.library, left.path) })
       gone.push(left.id)
     } catch (e) {
       payload.logger.error({ err: (e as Error).message, library: left.library }, 'Storage did not delete a file. It is written down, and tried again every night.')
@@ -45,7 +46,7 @@ async function clearAway(payload: Payload, where: Where, { req, late }: { req?: 
  * was broken off can still arrive a moment later: those stay on the list until the night.
  */
 export async function takeOut(req: PayloadRequest, library: Shelf, paths: string[], late = false) {
-  if (!process.env.BLOB_READ_WRITE_TOKEN || !paths.length) return
+  if (!hasStore(library) || !paths.length) return
   await remember(req, library, paths)
   const { payload } = req, where = { path: { in: paths } }, { after } = await import('next/server')
   // Outside a request, in a script or a test, there is no "after": the work is done at once.
@@ -53,7 +54,7 @@ export async function takeOut(req: PayloadRequest, library: Shelf, paths: string
 }
 
 /** Every night: what storage would not delete, and what a browser sent a day ago for a form that never came. */
-export const clearLeftovers = (payload: Payload, now: Date) => process.env.BLOB_READ_WRITE_TOKEN ? clearAway(payload, { or: [{ tries: { greater_than: 0 } }, { createdAt: { less_than: new Date(now.getTime() - 864e5).toISOString() } }] }) : 0
+export const clearLeftovers = (payload: Payload, now: Date) => hasStore('documents') ? clearAway(payload, { or: [{ tries: { greater_than: 0 } }, { createdAt: { less_than: new Date(now.getTime() - 864e5).toISOString() } }] }) : 0
 
 const SENT = 'sentToStorage'
 /** The files the site itself was about to send to storage in this request. */

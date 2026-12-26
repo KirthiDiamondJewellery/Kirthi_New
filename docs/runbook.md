@@ -26,8 +26,9 @@ Every setting is listed in `.env.example`. In the project at the host they are t
 | `DATABASE_URL` | The pooled address of the database, see [Before the first deployment](#before-the-first-deployment). Without it nothing works. Production and Preview get different databases. |
 | `PAYLOAD_SECRET` | A long random value: `openssl rand -hex 32` makes one. Without it nobody can sign in. A new one signs everybody out, and their passwords stay. A request from a page that was open at that moment arrives with the remark that its time stamp is not one of ours, and is mailed like every other. |
 | `NEXT_PUBLIC_SITE_URL` | The one address of the site: with `https://`, in small letters, without `www`, and nothing behind it. The sitemap, shared links and mails are made from it. Until the domain is moved it is the address the host has given the site, `https://<project>.vercel.app`. At every other address the pages tell search engines to stay away. |
-| `BLOB_READ_WRITE_TOKEN` | The key of the store for photographs, films and papers. Without it none can be uploaded. The store of the live site is for Production alone. |
+| `BLOB_READ_WRITE_TOKEN` | The key of the store for photographs and films. Without it none can be uploaded. The store of the live site is for Production alone. |
 | `CRON_SECRET` | A long random value too, made the same way. The host proves its timed calls with it. Without it nothing is published at a set time, the gold rate is not read (every hour from 8:45 to 18:45, India time), the nightly round does not run, a mail that failed is not tried again, and the nightly check cannot say what it has found. |
+| `PAPERS_READ_WRITE_TOKEN` | The key of a second store, for papers. It gives out nothing without this key, see [The locked store for papers](#the-locked-store-for-papers). Without it certificates go into the first store, the site takes no signed papers, and no new story of a client can be published. The store of the live site is for Production alone. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | The mail server. Without it the site sends no mail: no requests to the boutiques, no warnings about the gold rate, no result of the nightly check, no links for a forgotten password. Requests are still stored in the admin. Those that came before a mail server was set are not mailed later. |
 | `INDEXNOW_KEY` | 32 characters, the figures and the letters a to f. Without it Bing hears of changes later. It stays empty until the domain has moved. |
 | `DATABASE_POOL_MAX` | The connections that each running copy of the site may open, five when nothing is typed in. Lower it when the database says that it has too many. |
@@ -50,8 +51,9 @@ The live site refuses to be deployed without the first five, or when one of them
    - **Session pooler**, port 5432, is for backups. Below it is called `BACKUP_ADDRESS`, with `?sslmode=require` behind it. The tools for backups refuse the word `uselibpqcompat`.
 
    Both endings ask for an encrypted connection, and without one the site is not deployed. The connection between the two hosts brings settings with other names, such as `POSTGRES_URL`. The site does not read them. In the password, signs such as `@`, `/`, `?`, `#` and `&` are written `%40`, `%2F`, `%3F`, `%23` and `%26`.
-6. **The store for photographs, films and papers.** On the page **Storage**: **Create Storage**, **Blob**, access **Public**, region Mumbai. Neither can be changed later, and the site cannot use a private store. Tick **Add a read-write token env var to this connection**, or there is no `BLOB_READ_WRITE_TOKEN`. The host connects a new store to Preview as well. Take that away on the page of the store, under **Projects**, **Update Project Connection**.
-7. **The other settings** of the table above.
+6. **The store for photographs and films.** On the page **Storage**: **Create Storage**, **Blob**, access **Public**, region Mumbai. Neither can be changed later, and the site cannot show photographs from a private store. Tick **Add a read-write token env var to this connection**, or there is no `BLOB_READ_WRITE_TOKEN`. The host connects a new store to Preview as well. Take that away on the page of the store, under **Projects**, **Update Project Connection**.
+7. **The store for papers.** A second one with a lock, see [The locked store for papers](#the-locked-store-for-papers). The site can go online without it, and then takes no signed papers.
+8. **The other settings** of the table above.
 8. **The tables.** The files in `src/migrations` make them. `pnpm verify` must find nothing missing under `schema`.
 9. **The domain comes last**, when everything works at the address of the host: [Moving the domain](#moving-the-domain).
 
@@ -146,14 +148,30 @@ It never changes what that person may do.
 
 ## What a deployment does to the database
 
-`pnpm build:deploy` first looks at the settings, the database and the store, then brings the tables up to date, then builds.
+`pnpm build:deploy` first looks at the settings, the database and the stores, then brings the tables up to date, then builds.
 
 - The live site leaves a mark in its database. A trial version or a laptop that was given the live address finds the mark and stops. Nothing is changed.
 - It leaves one in its store too, a small file called `this-is-the-store-of-the-live-site.txt`. A trial version that was given the key of that store is not deployed: a photograph deleted there would be gone from the live site. Leave the file where it is.
+- The store for papers gets such a file too, in the folder `locked`. Every deployment asks for one there, once with the key and once without. When the store gives it out without the key, or does not answer clearly, the deployment stops.
 - When the tables cannot be brought up to date, the deployment stops and the site that is running stays as it is. Each change of the tables is a step of its own: when a later one fails, the earlier ones stay.
 - Before a deployment that changes tables, make a backup with `pg_dump` (see [Backups](#backups)). At Supabase the daily ones come by themselves, and there is no button for one by hand.
 - To go back, bring that backup into a new database and give its address to the live site. `pnpm payload migrate:down` is refused at the live database like every other command.
 - Only a database on the same machine is altered while developing. Every other one changes by migration.
+
+## The locked store for papers
+
+A signed consent form carries a name, an address and a signature. In the store for photographs whoever has the exact address of a file can open it. So papers lie in a store of their own, which gives out nothing without its key. Staff open them in the admin, where the site looks who is asking.
+
+1. On the page **Storage** of the project: **Create Storage**, **Blob**, access **Private**, region Mumbai. Neither can be changed later.
+2. Tick **Add a read-write token env var to this connection**, and type `PAPERS` under **Custom Environment Variable Prefix**, so that this key does not take the name of the first one. Then look under **Settings**, **Environment Variables**: the key has to be called `PAPERS_READ_WRITE_TOKEN`. If it has another name there, copy its value into a setting with this one. The names of these buttons were read in the host's documents, and nobody has pressed them yet.
+3. Take the store away from Preview: on its page, under **Projects**, **Update Project Connection**. A trial version gets a private store of its own, or none.
+4. Deploy. The deployment stops when this key opens the first store, when the store is not locked, or when a trial version has the store of the live site.
+
+From then on every new paper goes there, whatever its kind, and the admin says so above the list **Documents**.
+
+**Papers from before** stay in the open store until somebody in the house moves them. Nothing is moved by itself. The list **Documents** names them. An editor or the owner opens each one, the signed ones first, and presses **Move it into the locked store**. The site writes the paper into the locked store, reads it there once more, and only then deletes the old file. The audit log notes it. When the list names none any more, all have been moved.
+
+Whoever loses this key or takes it away cannot open the papers any more, and neither can the site: it says so instead of showing one. They are still there. A new key of the same store goes into the same setting.
 
 ## When something breaks
 
@@ -226,13 +244,13 @@ pg_dump --format=custom --schema=public --no-owner --no-privileges "$BACKUP_ADDR
 
 `--schema=public` takes the tables of the site alone. The database host keeps parts of its own beside them, and every new database there has those already.
 
-**The files.** With the line `BLOB_READ_WRITE_TOKEN` in the file `.env`:
+**The files.** With the lines `BLOB_READ_WRITE_TOKEN` and `PAPERS_READ_WRITE_TOKEN` in the file `.env`:
 
 ```bash
 pnpm keep:files ../kirthi-files
 ```
 
-This fetches every photograph, film and paper from the store into that folder, and the next time only what is new. It names what the store no longer has.
+This fetches every photograph, film and paper from both stores into that folder, and the next time only what is new. It names what a store no longer has. Without the second key the copy lacks what lies in the locked store, and the command says so.
 
 Both hold names and telephone numbers of customers, and their papers. Keep them where the house keeps such things, never in this repository, and delete them when they are no longer needed. What somebody has asked the house to delete has to go there too. The files are those of the site, not of the camera: the site makes a version of its own from every photograph, and one that was exchanged is gone. The house has to keep its originals itself.
 
@@ -244,7 +262,7 @@ pg_restore --schema=public --no-owner --no-privileges --exit-on-error --dbname "
 
 Give the pooled address of the new database to the live site as `DATABASE_URL`, and deploy. The old database stays untouched until everybody is content. What came in after the backup stands only there.
 
-When files are missing in the store, `pnpm bring:files ../kirthi-files` puts back those that the database names. It needs `BLOB_READ_WRITE_TOKEN` and `DATABASE_URL` in the file `.env`, and overwrites nothing.
+When files are missing in a store, `pnpm bring:files ../kirthi-files` puts back those that the database names, each into the store it belongs in. It needs the keys of both stores and `DATABASE_URL` in the file `.env`, and overwrites nothing.
 
 **A database for trial versions.** A new, empty one is enough: the first trial version makes its tables. To see the pieces and pages of the live site there, bring a backup into it as above, and then take every person out of it. The site's own commands need the longer ending:
 
@@ -254,9 +272,9 @@ COPY_DATABASE_URL="$NEW_ADDRESS&uselibpqcompat=true" pnpm clean:copy
 
 This takes out the requests, the accounts, the record of changes, and every paper, story, commission, testimonial and photograph that visitors do not see. The live database is refused, and until the copy has been cleaned no trial version may use it. Always make such a copy with `pg_dump`. One that the database host makes by itself, by restoring into a new project, cannot be told from the live database and is refused like it.
 
-Then, for Preview alone: its pooled address as `DATABASE_URL`, a `PAYLOAD_SECRET` of its own, a store of its own or none, and no mail server, so that a trial writes to nobody. `pnpm owner:link` makes the first account there. It takes the same three lines in `.env` as for the live site, but those of the trial version.
+Then, for Preview alone: its pooled address as `DATABASE_URL`, a `PAYLOAD_SECRET` of its own, stores of its own or none, and no mail server, so that a trial writes to nobody. `pnpm owner:link` makes the first account there. It takes the same three lines in `.env` as for the live site, but those of the trial version.
 
-**Rehearsed** on 25 December 2026 on a computer, with a small database that held parts of its own like one at Supabase: backup, bringing it back, the same content in every table, the trial version refused until the copy was cleaned. The files the same way, against a stand-in for the store. Before the launch, do all of it once at the two hosts with a third database, and delete that one afterwards.
+**Rehearsed** on 25 December 2026 on a computer, with a small database that held parts of its own like one at Supabase: backup, bringing it back, the same content in every table, the trial version refused until the copy was cleaned. The files the same way, against stand-ins for the two stores. Before the launch, do all of it once at the two hosts with a third database, and delete that one afterwards.
 
 ## Safe connections (HSTS)
 

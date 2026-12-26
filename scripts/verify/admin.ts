@@ -4,11 +4,12 @@ import path from 'node:path'
 import sharp from 'sharp'
 import { LIMITS, MB } from '../../src/lib/fileKinds'
 import { check, openChromium, until } from './lib'
+import type { Stores } from './papers'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64')
 
 /** The journeys staff make in the admin, driven through the real screens and the same API the screens use. */
-export async function adminJourneys(base: string, admin: { email: string; password: string }, shotsDir?: string, stored?: Map<string, unknown>) {
+export async function adminJourneys(base: string, admin: { email: string; password: string }, shotsDir?: string, stores?: Stores) {
   await check('admin-journeys', 'Admin journeys: sign in, enquiry, upload, blocked publish, publish, edit, preview, restore, unpublish, consent', async ({ fail, note }) => {
     const browser = await openChromium()
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } })
@@ -127,15 +128,36 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
       // A page shows it through the image service, which refuses an address that is not exactly as it expects.
       const at = new URL(own.url, base), drawn = await fetch(`${base}/_next/image?url=${encodeURIComponent(at.pathname + at.search)}&w=640&q=75`)
       if (!drawn.ok) fail(`A photograph from the upload screen cannot be shown on a page: the image service answers ${drawn.status} for ${at.pathname}${at.search}`)
-      if (stored) {
-        const left = [...stored.keys()].filter((name) => name.includes('IMG'))
+      if (stores) {
+        const left = [...stores.files.keys()].filter((name) => name.includes('IMG'))
         if (!left.length) fail('The photograph did not reach the storage')
         if (left.some((name) => !name.endsWith('.webp'))) fail('The file from the phone, with the place and hour it was taken, is still in the storage: ' + left.join(', '))
         await call('DELETE', `/api/media/${own.id}`)
         // Its files go a moment after the answer.
-        const after = () => [...stored.keys()].filter((name) => name.includes('IMG'))
+        const after = () => [...stores.files.keys()].filter((name) => name.includes('IMG'))
         if (!(await until(async () => !after().length, 5000, 100))) fail('A deleted photograph is still in the storage: ' + after().join(', '))
         note(`A photograph of ${(photograph.length / 1048576).toFixed(1)} MB went from the upload screen of a phone to a stand-in for the storage. ${left.length} files of the site's own remained, the phone's file did not, and deleting it left nothing.`)
+      }
+    }
+
+    // A signed paper on the same phone. The browser sends it straight into the locked store, with a permission for this one file.
+    if (stores) {
+      const sent: string[] = [], hear = (r: { method: () => string; url: () => string; headers: () => Record<string, string> }) => { if (r.method() === 'PUT' && r.url().startsWith(stores.base)) sent.push(`${r.headers()['x-vercel-blob-access']} ${r.headers().authorization}`) }
+      page.on('request', hear)
+      await page.goto(base + '/admin/collections/documents/create')
+      await page.locator('input[type="file"]').first().setInputFiles({ name: 'signed on a phone.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n% nobody has signed this\n%%EOF\n') })
+      await page.locator('#field-kind .rs__control').click()
+      await page.getByRole('option', { name: 'Consent' }).click()
+      if (shotsDir) await page.screenshot({ path: `${shotsDir}/admin-paper-phone.png` })
+      await page.locator('#action-save').click()
+      const kept = await page.waitForURL(/\/documents\/\d+/, { timeout: 40000 }).then(() => true, () => false), lies = (store: Map<string, unknown>) => [...store.keys()].filter((name) => name.includes('signed on a phone'))
+      page.off('request', hear)
+      if (!kept) fail('A signed paper chosen on the upload screen could not be saved: ' + (await page.locator('.payload-toast-item').allInnerTexts()).join(' | ').slice(0, 300))
+      else {
+        if (lies(stores.locked).length !== 1 || lies(stores.files).length) fail(`A signed paper from the upload screen lies ${lies(stores.locked).length} times in the locked store and ${lies(stores.files).length} times in the open one`)
+        if (sent.length !== 1 || !/^private Bearer vercel_blob_client_/.test(sent[0])) fail('The browser sent a signed paper with something else than a permission for this one file: ' + (sent.join(', ').slice(0, 60) || 'it sent none itself'))
+        await call('DELETE', `/api/documents/${page.url().match(/documents\/(\d+)/)?.[1]}`)
+        if (!(await until(async () => !lies(stores.locked).length, 5000, 100))) fail('A deleted paper is still in the locked store')
       }
     }
     await page.setViewportSize({ width: 1280, height: 900 })

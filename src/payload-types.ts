@@ -1836,8 +1836,6 @@ export interface Media {
   };
 }
 /**
- * Consent forms and certificate files. No page leads to them, but whoever has the exact address of a file can open it. Contributors see and add certificates only.
- *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "documents".
  */

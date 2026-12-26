@@ -1,9 +1,9 @@
-import { randomUUID } from 'node:crypto'
 import { generateClientTokenFromReadWriteToken, getPayloadFromClientToken } from '@vercel/blob/client'
 import type { CollectionAfterErrorHook, CollectionAfterOperationHook, CollectionBeforeOperationHook, Config, Endpoint, PayloadRequest } from 'payload'
 import { APIError, Forbidden, isolateObjectProperty } from 'payload'
 import { kindOf, type Library, LIMITS, MB, MEDIA_TYPES, PAPER_TYPES } from './fileKinds'
 import { remember, sentIn, type Shelf, takeOut } from './leftovers'
+import { heldBack, keyOf, newFolder } from './stores'
 
 /** Where files are kept on a machine without storage. Tests name a folder of their own, so that nothing of theirs stays behind. */
 export const folder = (name: string) => (process.env.FILES_DIR ? `${process.env.FILES_DIR}/${name}` : name)
@@ -82,6 +82,8 @@ export const uploadRules = (library: Library): CollectionBeforeOperationHook => 
   if (req.file && ['create', 'update', 'updateByID'].includes(operation)) {
     const sent = (req.file as { clientUploadContext?: { prefix?: string; _objectKey?: string } }).clientUploadContext
     const kind = kindOf(library, req.file.mimetype)
+    // Where a file lies is for the site to say, not for a form: of a paper it also tells which store has it.
+    if (!sent) delete (args as { data?: { prefix?: unknown } }).data?.prefix
     // What a browser has sent ahead already lies in storage under a plain name (see limitUploads).
     if (!sent) req.file.name = plainName(req.file.name, kind)
     // Only a file under a new key of its own: one that takes the place of another is still in use.
@@ -97,6 +99,9 @@ const freshIn = (req: PayloadRequest) => req.context[FRESH] as Fresh | undefined
 /** What Payload says when the form comes without its file, or storage does not give out what a browser has sent there, means nothing to anybody here. */
 export const sayPlainly = (library: Library): CollectionAfterErrorHook => ({ error, req }) => {
   if (!/client upload reference|response from the upload handler/i.test(error.message)) return
+  // The browser did not even send it, because of its kind (see limitUploads).
+  const held = library === 'papers' && req.user ? heldBack(req.data?.kind) : null
+  if (held) return { response: { errors: [{ message: held }] }, status: 400 }
   const kinds = library === 'papers' ? 'Papers can be PDF, JPEG or PNG files.' : 'Photographs can be JPEG, PNG, WebP, AVIF or TIFF files, and film MP4, MOV or WebM.'
   const why = req.user ? `the file did not arrive. ${kinds} If yours is one of these, please try again in a few minutes.` : 'you are no longer signed in. Please sign in, then upload the file again.'
   return { response: { errors: [{ message: `Nothing was saved, because ${why}` }] }, status: req.user ? 400 : 401 }
@@ -131,15 +136,18 @@ export const limitUploads = (library: Library) => (config: Config): Config => ({
   ...config,
   endpoints: config.endpoints?.map((e) => {
     if (!e.path.startsWith(ROUTE) || e.custom?.limited) return e
+    const shelf: Shelf = library === 'papers' ? 'documents' : 'media'
     return { ...e, custom: { ...e.custom, limited: true }, handler: async (req) => {
       if (req.searchParams.has('issue-client-upload')) {
-        const asked = (await req.json?.().catch(() => null)) as { filename?: unknown; mimeType?: unknown } | null
+        const asked = (await req.json?.().catch(() => null)) as { filename?: unknown; kind?: unknown; mimeType?: unknown } | null
+        const held = library === 'papers' && req.user ? heldBack(asked?.kind) : null
+        if (held) throw new APIError(held, 400, undefined, true)
         const own = isolateObjectProperty(req, 'json')
         const named = typeof asked?.filename === 'string' ? { filename: plainName(asked.filename, kindOf(library, String(asked.mimeType))) } : {}
-        own.json = async () => ({ ...asked, ...named, docPrefix: randomUUID() })
+        own.json = async () => ({ ...asked, ...named, docPrefix: newFolder(shelf) })
         const answer = await e.handler(own), { pathname } = (await answer.clone().json()) as { pathname: string }
         // From here on a file can arrive for which no form ever comes: a line breaks, somebody closes the window.
-        await remember(req, library === 'papers' ? 'documents' : 'media', [pathname])
+        await remember(req, shelf, [pathname])
         return answer
       }
       const answer = await e.handler(req)
@@ -147,7 +155,7 @@ export const limitUploads = (library: Library) => (config: Config): Config => ({
       if (!given?.clientToken) return answer
       const allowed = getPayloadFromClientToken(given.clientToken), type = allowed.allowedContentTypes?.[0]
       if (!type || !(library === 'papers' ? PAPER_TYPES : MEDIA_TYPES).includes(type)) throw new APIError('This kind of file is not used here.', 400, undefined, true)
-      return Response.json({ ...given, clientToken: await generateClientTokenFromReadWriteToken({ ...allowed, maximumSizeInBytes: LIMITS[kindOf(library, type)] * MB, token: process.env.BLOB_READ_WRITE_TOKEN }) })
+      return Response.json({ ...given, clientToken: await generateClientTokenFromReadWriteToken({ ...allowed, maximumSizeInBytes: LIMITS[kindOf(library, type)] * MB, token: keyOf(shelf, allowed.pathname) }) })
     } }
   }),
 })

@@ -24,6 +24,8 @@ const photograph = (w = 900, h = 1100, tone = 120) => sharp({ create: { width: w
 const ready = { alt: 'A ring', provenance: 'original', source: 'House', takenOn: '2026-01-01' }
 
 const route = { media: '/api/vercel-blob-client-upload-route', documents: '/api/vercel-blob-client-upload-route-1' }
+/** Photographs lie in an open store, papers in a locked one (papers.int.spec.ts). */
+const ACCESS = { media: 'public', documents: 'private' } as const
 async function permission(collection: keyof typeof route, name: string, type: string, who: Record<string, string>) {
   const asked = await post(`${route[collection]}?issue-client-upload=1`, { collectionSlug: collection, filename: name, mimeType: type }, who)
   if (!asked.ok) return { status: asked.status }
@@ -33,16 +35,16 @@ async function permission(collection: keyof typeof route, name: string, type: st
 }
 async function upload(collection: keyof typeof route, name: string, type: string, data: Buffer, fields: object, who: Record<string, string>, onto?: number) {
   const p = await permission(collection, name, type, who)
-  await put(p.pathname!, new Blob([new Uint8Array(data)], { type }), { access: 'public', token: p.token!, contentType: type })
+  await put(p.pathname!, new Blob([new Uint8Array(data)], { type }), { access: ACCESS[collection], token: p.token!, contentType: type })
   const form = new FormData()
   form.append('file', JSON.stringify({ clientUploadContext: { signedReceipt: p.clientUploadContext!.signedReceipt }, collectionSlug: collection, filename: p.filename, mimeType: type, size: data.length }))
   form.append('_payload', JSON.stringify(fields))
   const r = await call(`/api/${collection}${onto ? `/${onto}` : ''}`, { method: onto ? 'PATCH' : 'POST', headers: who, body: form })
   return { status: r.status, body: (await r.json()) as { doc?: { id: number; filename: string; url: string; sizes?: Record<string, { filename?: string }> }; errors?: { message: string }[] } }
 }
-const kept = () => [...store.files.keys()].map((k) => k.replace(/^([0-9a-f]{8}-[0-9a-f-]{27}\/)+/, '<key>/')).sort()
+const kept = () => [...store.files.keys(), ...store.locked.keys()].map((k) => k.replace(/^(locked\/)?([0-9a-f]{8}-[0-9a-f-]{27}\/)+/, '$1<key>/')).sort()
 const remove = async (c: string, ...docs: ({ id: number } | undefined)[]) => { for (const d of docs) if (d) await call(`/api/${c}/${d.id}`, { method: 'DELETE', headers: editor }) }
-afterEach(() => { store.files.clear(); for (const k of ['put', 'delete', 'get'] as const) delete store.busy[k] })
+afterEach(() => { store.files.clear(); store.locked.clear(); for (const k of ['put', 'delete', 'get'] as const) delete store.busy[k] })
 
 beforeAll(async () => {
   store = await storageStandIn()
@@ -321,7 +323,7 @@ describe('a second file with the same name', () => {
     const scan = async (tone: number, fields: object, who = editor) => (await upload('documents', 'scan.png', 'image/png', await sharp(await photograph(300, 400, tone)).png().toBuffer(), fields, who)).body
     const one = await scan(10, { title: 'One', kind: 'Consent' }), two = await scan(240, { title: 'Two', kind: 'Consent' }), certificate = await scan(120, { title: 'Three', kind: 'Certificate' }, contributor)
     expect([one.errors, two.errors, certificate.errors]).toEqual([undefined, undefined, undefined])
-    expect(kept().filter((k) => !k.startsWith('<key>/'))).toEqual([])
+    expect(kept().filter((k) => !/^(locked\/)?<key>\//.test(k))).toEqual([])
     expect([await open('documents', one.doc!.filename), await open('documents', two.doc!.filename), await open('documents', certificate.doc!.filename)]).toEqual([200, 200, 200])
     await remove('documents', one.doc, two.doc, certificate.doc)
     expect(kept()).toEqual([])
@@ -332,7 +334,7 @@ describe('a paper sent straight to storage', () => {
   it('lies where nobody can guess it, and is opened by staff only', async () => {
     const r = await upload('documents', 'consent.png', 'image/png', await sharp(await photograph()).png().toBuffer(), { title: 'Consent', kind: 'Consent' }, editor)
     expect(r.body.errors).toBeUndefined()
-    expect(kept()).toEqual(['<key>/consent.png'])
+    expect(kept()).toEqual(['locked/<key>/consent.png'])
     expect((await call(r.body.doc!.url.replace(/^https?:\/\/[^/]+/, ''))).status).toBeGreaterThanOrEqual(401)
     const own = await call('/api/documents/file/consent.png', { headers: editor })
     expect([own.status, own.headers.get('cache-control')]).toEqual([200, 'private, no-store'])
@@ -349,7 +351,7 @@ describe('a paper sent straight to storage', () => {
 describe('while storage is busy', () => {
   const remove = (c: string, id: number) => call(`/api/${c}/${id}`, { method: 'DELETE', headers: owner })
   const night = async (days = 0) => (await import('@/lib/housekeeping')).keepHouse(payload, new Date(Date.now() + days * 864e5))
-  const left = async () => (await payload.db.find<{ path: string; library: string; tries: number }>({ collection: 'leftovers', pagination: false, sort: 'path' })).docs.map((d) => `${d.library} ${d.path.replace(/^([0-9a-f]{8}-[0-9a-f-]{27}\/)+/, '')} ${d.tries}`).sort()
+  const left = async () => (await payload.db.find<{ path: string; library: string; tries: number }>({ collection: 'leftovers', pagination: false, sort: 'path' })).docs.map((d) => `${d.library} ${d.path.replace(/^(locked\/)?([0-9a-f]{8}-[0-9a-f-]{27}\/)+/, '')} ${d.tries}`).sort()
   const paper = async () => (await upload('documents', 'consent.png', 'image/png', await sharp(await photograph()).png().toBuffer(), { title: 'Consent', kind: 'Consent' }, editor)).body.doc!
   const seen = async (name: string) => (await call(`/api/media/file/${encodeURIComponent(name)}`)).status
   beforeEach(async () => { await payload.db.deleteMany({ collection: 'leftovers', where: {} }) })
@@ -412,8 +414,8 @@ describe('while storage is busy', () => {
   it('a file that a browser sent, and for which no form ever came, is gone after a day', async () => {
     store.busy.get = /./
     const type = 'application/pdf', issued = await (await post(`${route.documents}?issue-client-upload=1`, { collectionSlug: 'documents', filename: 'Consent of a client.pdf', mimeType: type }, editor)).json()
-    store.files.set(issued.pathname, { data: Buffer.from('%PDF-1.4'), type, at: new Date().toISOString() })
-    expect([(await night()).filesLeft, kept()]).toEqual([0, ['<key>/Consent of a client.pdf']])
+    store.locked.set(issued.pathname, { data: Buffer.from('%PDF-1.4'), type, at: new Date().toISOString() })
+    expect([(await night()).filesLeft, kept()]).toEqual([0, ['locked/<key>/Consent of a client.pdf']])
     await night(2)
     expect([kept(), await left()]).toEqual([[], []])
   })
@@ -458,7 +460,7 @@ describe('a file that does not arrive', () => {
       const p = await permission(collection, file.name, file.type, who)
       if (!p.token) throw new Error('Vercel Blob: Failed to retrieve the client token')
       updateFilename(p.filename!); sent.push(file.size)
-      await put(p.pathname!, file, { access: 'public', token: p.token, contentType: file.type })
+      await put(p.pathname!, file, { access: ACCESS[collection], token: p.token, contentType: file.type })
       return p.clientUploadContext
     }
     const context = await sending(collection === 'media' ? 'media' : 'papers', plugin, async () => ++asked > 1)({ file, updateFilename: (n) => { filename = n } })
