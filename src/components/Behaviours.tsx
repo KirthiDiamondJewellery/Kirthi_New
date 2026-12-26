@@ -365,6 +365,20 @@ export function Behaviours() {
     }
   }, [])
 
+  // Once: a picture that was lost on its way is asked for again, after 2 seconds, 4, 8, 16 and 32, and at once when the line is back.
+  // Until it comes, what stands beneath it is seen, and not the browser's sign for a broken picture (styles.css).
+  useEffect(() => {
+    const ask = (img: HTMLImageElement) => { if (img.isConnected && img.complete && img.dataset.lost) img.src = img.getAttribute('src')! }
+    const lose = (img: HTMLImageElement) => { const n = Number(img.dataset.lost ?? 0) + 1; img.dataset.lost = String(n); if (n < 6) setTimeout(ask, 1000 * 2 ** n, img) }
+    const onLost = (e: Event) => { if (e.target instanceof HTMLImageElement) lose(e.target) }
+    const onCome = (e: Event) => { if (e.target instanceof HTMLImageElement) delete e.target.dataset.lost }
+    const onLine = () => document.querySelectorAll<HTMLImageElement>('img[data-lost]').forEach((img) => { img.dataset.lost = '0'; ask(img) })
+    // Some may have been lost before this script was there.
+    for (const img of document.images) if (img.complete && !img.naturalWidth && img.currentSrc) lose(img)
+    document.addEventListener('error', onLost, true); document.addEventListener('load', onCome, true); addEventListener('online', onLine)
+    return () => { document.removeEventListener('error', onLost, true); document.removeEventListener('load', onCome, true); removeEventListener('online', onLine) }
+  }, [])
+
   // On every page: nothing of the page before stays open, and the current menu entry is marked. Nothing fades in as you scroll.
   useEffect(() => {
     clearTimeout(way.menu)
