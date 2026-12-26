@@ -1,0 +1,17 @@
+--- a/src/motion/main.js
++++ b/src/motion/main.js
+@@ -194,9 +194,13 @@
+     fresh = false; opening = true;
+     Promise.all([stones.open().then(finish), acts.first?.(about('whole', null, false))]).then(() => (opening = false));
+   } else {
++    const soft = stones && state !== 'whole' && 'drawing' in picture.dataset;      // this page was open before the stones had come: its drawing turns into the necklace, and not from one frame to the next
+     stones?.want(state, { how: calm.matches || 'drawing' in picture.dataset ? 'cut' : 'travel' });
+-    requestAnimationFrame(finish);
+     if (frame()) acts.cut?.(about(state, null, false, 'cut'));
++    requestAnimationFrame(() => {                                                // after the stones and the gold have drawn themselves in this same frame
++      finish();
++      if (soft) { for (const c of $$('canvas')) c.animate({ opacity: [0, 1] }, 350); lines.animate([{ visibility: 'visible' }, { visibility: 'visible', opacity: 0 }], 350); }
++    });
+   }
+ }
+ 

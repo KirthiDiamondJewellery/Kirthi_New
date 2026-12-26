@@ -1,0 +1,151 @@
+/* The heads of the pages, the one necklace, and the light page that begins under them. Only how things stand: what moves is moved by layer.js and main.js.
+
+   WHERE THE NECKLACE STANDS is said by the .frame in each head, an empty box as large as the picture. The layer measures it and brings the necklace there.
+     --x, --y   where the middle of its ring lies in the head
+     --size     its size against the one on home
+     --words    how far down the words may reach before they push it: the room they have is taken off its margin again. Only words that need more, because somebody has made all text larger, move it
+   A version may give every page its own, for instance  .frame[data-necklace="maison"] { --size: 1; --y: calc(var(--mid) + 60px); }
+   The head ends --air below its frame, and there the light page begins. */
+:root {
+  --dock: calc(71px + env(safe-area-inset-bottom));     /* the bar at the foot of a phone's screen */
+  --side: var(--pad);
+  --title: clamp(36px, 11.3vw, 60px); --title-y: 72px;  /* one size and one place for the heading on home and on all seven pages */
+  --tall: min(110vw, 51.5svh, max(38svh, 100svh - var(--dock) - var(--title-y) - 2.04 * var(--title) - 116px));     /* the height of the necklace on home. 116 px are for the name of a part and two lines under it, above the bar. 38svh: a phone zoomed by its browser */
+  --mid: calc(var(--title-y) + 2.04 * var(--title) + 10px + 0.3885 * var(--tall));   /* the middle of its ring: on home the necklace begins under two lines of heading */
+  --air: 21px;
+}
+/* Text made larger by the visitor: a word that is wider than its column is broken, not cut off. The large ones, the headings on the dark, the names in the menu and the years, are set as large as they fit
+   instead (--fit, see fits() in sheets.js); a button keeps its words whole and takes a line of its own. test/bigtext.mjs */
+body { overflow-wrap: anywhere; }
+.words h1, [data-page="article"] h1, .menu-names, .years b, .across, button, .btn, .wordmark { overflow-wrap: normal; }
+[data-page="article"] h1 { font-size: calc(38px * var(--fit, 1)); }
+main { position: relative; overflow: clip; }            /* a page that was just left may lie in it, and must not make it longer */
+
+.head { position: relative; z-index: 3; display: grid; grid: auto-flow max-content / minmax(0, 1fr); align-content: start; align-items: start; padding: 0; overflow: clip; }
+/* A rim that nobody sees round the two bars that stay. Where a solid bar covers a part of it, a browser without a graphics chip shows the canvas with the pieces cut off in the wrong place:
+   the one our films are made with does, on every page that is scrolled a little. Not solid to its very edge, a bar does not count as solid. test/covered.mjs */
+.bar.top, .dock { box-shadow: 0 0 0 1px transparent; }
+[data-layer] .head { background: none; }                /* as soon as the ground lies under it */
+.hero-home { --words: calc(var(--title-y) + 2.04 * var(--title) + 10px); min-height: calc(100svh - var(--dock)); }
+.page-head { --words: calc(var(--title-y) + 1.02 * var(--title) + 66px); padding-bottom: var(--air); }
+.words { position: relative; min-height: var(--words); margin: 0 var(--side); padding-top: var(--title-y); }
+.words h1 { margin: 0; font-size: calc(var(--title) * var(--fit, 1)); line-height: 1.02; }
+.bar.top { gap: 12px; }
+.wordmark { min-width: 0; -webkit-text-size-adjust: none; text-size-adjust: none; }      /* the name belongs to the mark: it keeps its size, and wraps before it runs into the word beside it */
+@media (max-width: 259px) { .wordmark { gap: 0; font-size: 0; } }          /* a phone zoomed to twice its size: the mark alone. Read out it is as before */
+.wordmark > img, .menu-btn { flex: none; }
+@media (min-width: 900px) { .menu-btn { flex-wrap: wrap; align-content: center; row-gap: 2px; max-width: 88px; } }      /* a tablet with larger text: the two lines go beneath the word, before the word goes under the button beside it */
+.dock { flex-wrap: wrap; }
+.words .sub { margin-top: 10px; }
+h1:focus, [data-quiet]:focus { outline: none; }         /* the focus is put there after a page change, for screen readers. A finger that led there needs no ring */
+
+.frame {
+  --x: 50%; --y: var(--mid); --size: 1; --h: calc(var(--tall) * var(--size));
+  position: relative; height: var(--h); width: calc(var(--h) * 900 / 1206); margin: calc(var(--y) - 0.3885 * var(--h) - var(--words)) 0 0 calc(var(--x) - 0.3735 * var(--h));
+  touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.frame::before { content: ""; position: absolute; inset: -24px; }      /* it is felt a little way round it, too */
+@media (max-width: 899px) {                              /* on a page the loose sketch is gone, and the lowest sixth of the picture is empty: the light page begins there already */
+  .page-head .frame { --size: 0.9; --y: calc(var(--mid) + 8px); margin-bottom: calc(-0.16 * var(--h)); }
+  .page-head [data-necklace="boutique"] { --size: 0.82; margin-bottom: calc(-0.08 * var(--h)); }      /* laid out on the tray it reaches further down */
+}
+.frame img { position: absolute; inset: 0; width: 100%; height: 100%; }     /* without script */
+html:not([data-layer]) .frame { background: var(--drawing) 0 0 / 100% 100% no-repeat; }      /* until the script has brought the necklace, its drawing stands there: it belongs to the first paint, on a slow connection too */
+html[data-stands]:not([data-layer]) .hero-home .frame { background-image: var(--necklace); }      /* a version without an opening: home begins with the necklace itself */
+.frame a { position: absolute; border-radius: 50%; cursor: pointer; --focus: #d9b06a; }
+.frame .homeward { inset: 0; border-radius: 0; }
+.pn-dot { width: 48px; height: 48px; margin: -24px; }
+.pn-dot[data-near]::after { content: ""; position: absolute; inset: -100vmax; }  /* the part nearest to the mouse takes its clicks, the right button's too */
+
+/* What a part is called. It has room for two lines from the start, so that a longer sentence moves nothing. */
+.pn-cap { padding: 14px var(--side) 18px; }
+.pn-cap h2 { margin: 0; font-size: min(30px, 6.9vw); min-height: 1.08em; }
+.pn-cap .sub { margin-top: 6px; font-size: 16px; min-height: 3.1em; }
+.pn-cap .note { margin-top: 8px; font-size: 14px; }
+
+.paper { padding-top: 26px; background: var(--bg); }
+
+/* One necklace on one ground, outside the pages: two pictures in exact register, and the canvas that takes over from them while the pieces are handled. */
+.ground { position: absolute; z-index: 1; left: 0; width: 100%; overflow: clip; background: var(--plate); color: #edf1f2; pointer-events: none; }
+.ground[data-bare] { background: none; }                /* a small dark square is growing into it */
+.ground > .plate { position: absolute; transform-origin: 0 0; background: var(--plate); }
+.ground > .picture { position: absolute; left: 0; top: 0; transform-origin: 0 0; width: 450px; height: 603px; }   /* 900 x 1206 in whole numbers; larger than it is ever shown */
+.picture > img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
+.picture > .lines, .picture > .pieces, .picture[data-drawing] > .plain { visibility: hidden; }
+.picture[data-drawing] > .lines, .picture[data-pieces] > .pieces { visibility: visible; }
+.picture[data-pieces] > .lines, .picture[data-pieces] > .plain { visibility: hidden; }
+
+/* On a page the loose sketch is gone, and the light page begins where it lay (see .frame). The stones see to that. Until they have come, and where there is no WebGL, the two pictures are cut out along the
+   necklace for it, or the edge would run through the sketch. As many points in both, so that one goes over into the other: main.js, stand() */
+.picture:not([data-pieces]) > img { clip-path: polygon(0 0, 100% 0, 100% 57%, 100% 70%, 100% 80%, 100% 90%, 100% 100%, 85% 100%, 70% 100%, 53% 100%, 0 100%); }
+.picture:not([data-pieces], [data-state="whole"]) > img { clip-path: polygon(0 0, 100% 0, 100% 57%, 90.6% 60.8%, 85.5% 65.3%, 80.4% 70.1%, 73.7% 73.5%, 68.6% 75%, 61.6% 79.4%, 53% 81.4%, 0 81.4%); }
+
+/* The page that was just left: for as long as its words go out or its light part is on its way, it lies where it was. */
+[data-page][data-leaf] { display: block !important; position: absolute; left: 0; width: 100%; pointer-events: none; }
+[data-leaf="page"]:not(:has(> .paper)) { background: var(--bg); }             /* or the new page would be seen through it */
+[data-leaf="page"][data-page="article"] { --bg: var(--paper); }
+[data-leaf="page"] > .paper { position: relative; z-index: 1; }
+[data-leaf="words"] > .paper { visibility: hidden; }
+[data-leaf="beneath"] { z-index: 0; }                   /* not yet covered by the growing square: under that, and under the new light page */
+main:has(> [data-leaf="beneath"]) > :not([data-leaf]) > .paper { position: relative; z-index: 1; }
+
+/* A photograph on its way between a list and its own page. */
+.flight { position: absolute; z-index: 5; left: 0; top: 0; overflow: clip; transform-origin: 0 0; pointer-events: none; }
+.flight img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; }
+.slot[data-own][data-away] { background: none !important; }     /* its frame is empty until it lands: the paper of the page, no dark block */
+[data-away] > * { visibility: hidden; }
+
+/* The foot of every page. */
+[data-view="home"] main > .end > .back-home { display: none; }
+.back-home img { object-fit: contain; padding: 4px; }
+.proto-switch { display: flex; width: fit-content; margin: 0 var(--side) 24px; border: 1px solid var(--rule); border-radius: 4px; }
+.proto-switch button { min-height: 44px; padding: 0 14px; font: 500 13.5px/1 var(--sans); color: var(--mute); }
+.proto-switch button[data-on="true"] { color: var(--ink); background: var(--card-2); }
+
+/* A phone held sideways: the necklace beside the words. */
+@media (min-width: 500px) and (max-width: 899px) and (max-height: 500px) {
+  :root { --title: 38px; --title-y: 74px; --tall: 66svh; --mid: calc(64px + 0.3885 * var(--tall)); --air: 12px; }
+  .frame, .page-head .frame { --x: 76%; }
+  .hero-home, .page-head { --words: 0px; grid-template-rows: max-content 1fr; }      /* beside one another they do not push */
+  .frame { grid-area: 1 / 1 / 3 / 2; }
+  .words { grid-area: 1 / 1; min-height: calc(var(--title-y) + 2.04 * var(--title)); margin-right: 45%; }
+  .pn-cap { grid-area: 2 / 1; width: 55%; }
+}
+
+@media (min-width: 900px) {
+  :root {
+    --dock: 0px; --side: max(var(--pad), calc((100vw - 1360px) / 2)); --title: clamp(44px, min(5.6vw, 9.4svh), 84px); --title-y: 130px;
+    --tall: min(39.6vw, 43.9vw - 62px, 63.3svh); --mid: calc(36px + 44.5svh); --air: 27px;
+  }
+  .hero-home, .page-head { --words: 0px; }
+  .hero-home { min-height: max(100svh, 600px); }
+  .frame { --x: calc(54% - max(0px, 36px - 3vw)); }        /* as far from the heading as its loose sketch is from the caption, in every window (test/caption-gap.mjs) */
+  .page-head .frame { --x: 71%; --size: 0.98; }
+  .words, .frame { grid-area: 1 / 1; }
+  .words { margin-right: 45%; }
+  .words h1 { line-height: 0.98; }
+  .hero-home h1 { width: min-content; max-width: calc(6.6 * var(--title)); }      /* two lines, and never into the necklace */
+  .words .sub { margin-top: 20px; font-size: 21px; line-height: 1.4; max-width: 40ch; text-wrap: balance; }
+  .pn-cap { position: absolute; right: var(--side); bottom: 36px; width: min(24.5vw, 320px); padding: 16px 0 0; border-top: 1px solid var(--rule); }
+  .pn-cap h2 { font-size: clamp(18px, 1.8vw, 26px); }
+  .paper { padding-top: 56px; }
+  /* The page of a piece: its name stands beside its photograph. Under it, half the screen was empty and the name below the edge of the window. */
+  [data-page="piece"]:not([hidden]), [data-page="piece"][data-leaf] { display: grid !important; grid-template-columns: calc(var(--side) + min(42vw, 600px)) minmax(0, 1fr); }
+  [data-page="piece"] > * { grid-column: 1 / -1; }
+  [data-page="piece"] > .gallery { grid-column: 1; max-width: none; padding-right: 0; }
+  [data-page="piece"] > .gallery + section.wrap:not(.foot, .prose) { grid-column: 2; display: block; padding: 0 var(--side) 0 clamp(32px, 5vw, 80px) !important; }
+  [data-page="piece"] > .gallery + section.wrap > .sec:first-child { position: static; padding: 0; border: 0; font-size: 17px; color: var(--mute); }
+  [data-page="piece"] > .gallery + section.wrap > .sec:first-child + * { margin-top: 18px !important; }
+  [data-page="piece"] > .gallery ~ section.wrap ~ section.wrap { padding-top: 72px !important; }
+  .ground > .picture { width: 750px; height: 1005px; }
+  [data-page="article"] h1 { font-size: calc(clamp(48px, 4.6vw, 72px) * var(--fit, 1)); }
+  .proto-switch button { cursor: pointer; }
+}
+/* A large phone held sideways: wide enough for the layout above, but not high enough for it. The caption stands under the heading, where it can be seen */
+@media (min-width: 900px) and (max-height: 500px) {
+  :root { --title: 44px; --title-y: 84px; }
+  .hero-home { min-height: 100svh; }
+  .hero-home .frame { --x: 72%; }
+  .page-head .frame { margin-bottom: calc(-0.1 * var(--h)); }      /* or nothing of the light page could be seen */
+  .pn-cap { left: var(--side); right: auto; top: calc(var(--title-y) + 2.04 * var(--title) + 14px); bottom: auto; width: 42%; padding: 0; border: 0; }
+}

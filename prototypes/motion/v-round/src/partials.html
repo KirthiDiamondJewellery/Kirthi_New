@@ -1,0 +1,68 @@
+<!--menu-->
+<!-- Not a modal dialog: it lies under the header, so the logo, the name and the button stay the very same elements. The button says Close while it is down. -->
+<dialog id="menu" aria-label="Menu">
+  <div class="menu-window">
+    <div class="menu-sheet">
+      <div class="menu-words">
+        <nav aria-label="Main">
+          <a class="menu-first" href="#/home" data-nav="home">Home</a>
+          <ol class="menu-names">
+            <li><a href="#/boutique" data-nav="boutique"><span class="name">The Boutique</span><span class="about">Pieces to buy or enquire about</span></a></li>
+            <li><a href="#/custom" data-nav="custom"><span class="name">Custom Jewellery</span><span class="about">Designed with you, made for you</span></a></li>
+            <li><a href="#/brides" data-nav="brides"><span class="name">Kirthi Brides</span><span class="about">Bridal commissions and their stories</span></a></li>
+            <li><a href="#/methodology" data-nav="methodology"><span class="name">Our Methodology</span><span class="about">Five stages, from stone to finished piece</span></a></li>
+            <li><a href="#/heritage" data-nav="heritage"><span class="name">The Heritage</span><span class="about">A family in diamonds since 1975</span></a></li>
+            <li><a href="#/maison" data-nav="maison"><span class="name">The Maison</span><span class="about">The people and the two boutiques</span></a></li>
+            <li><a href="#/journal" data-nav="journal"><span class="name">The Journal</span><span class="about">Ten articles on diamonds and craft</span></a></li>
+          </ol>
+        </nav>
+        <div class="menu-foot">
+          <button class="btn primary" data-open="enquire" data-context="Bespoke consultation">Request a consultation</button>
+          <a class="btn" href="tel:+919847086990">Call Kochi</a>
+          <a class="btn" href="tel:+919847086002">Call Calicut</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</dialog>
+<!--/menu-->
+<!--sheet-->
+<dialog id="enquire" aria-labelledby="enquire-title">
+  <div class="scrim" data-close></div>
+  <div class="sheet" tabindex="-1" autofocus>
+    <div class="sheet-head">
+      <p data-context-out data-default="Bespoke consultation">Bespoke consultation</p>
+      <button type="button" data-close>Close</button>
+    </div>
+    <div class="sheet-words">
+      <form>
+        <h2 id="enquire-title">Request a consultation</h2>
+        <label><span>Name</span><input name="name" autocomplete="name" required></label>
+        <label><span>Phone or WhatsApp</span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" required pattern="[0-9+ \(\)\-]{8,}"></label>
+        <label><span>Boutique</span><select name="boutique"><option>Kochi, Palarivattom</option><option>Calicut, Puthiyara</option><option>Either</option></select></label>
+        <label><span>What would you like to discuss (optional)</span><textarea name="message" rows="3"></textarea></label>
+        <button class="btn primary" type="submit">Send request</button>
+        <p class="sheet-note">Prototype. Nothing is sent or stored.</p>
+      </form>
+      <div class="thanks" role="status" tabindex="-1">
+        <h2>Request noted, <span data-sent-name></span>.</h2>
+        <p>On the real site the boutique you chose receives this and replies during opening hours.</p>
+        <button class="btn" type="button" data-close>Close</button>
+      </div>
+    </div>
+    <div class="sheet-calls">
+      <a class="btn" href="https://wa.me/919847086990">WhatsApp</a>
+      <a class="btn" href="tel:+919847086990">Call Kochi</a>
+      <a class="btn" href="tel:+919847086002">Call Calicut</a>
+    </div>
+  </div>
+</dialog>
+<!--/sheet-->
+<!--viewer-->
+<dialog id="viewer" aria-label="Photograph">
+  <div class="viewer-ground"></div>
+  <div class="viewer-window" tabindex="-1" autofocus><div class="viewer-picture"></div></div>
+  <div class="viewer-bar viewer-head"><button type="button" class="viewer-zoom">100%</button><button type="button" data-close>Close</button></div>
+  <p class="viewer-bar viewer-foot"><span class="viewer-label"></span><span class="viewer-hint"><span class="by-hand">Pinch or double-tap to zoom. Drag to move.</span><span class="by-mouse">Scroll or double-click to zoom. Drag to move.</span></span></p>
+</dialog>
+<!--/viewer-->

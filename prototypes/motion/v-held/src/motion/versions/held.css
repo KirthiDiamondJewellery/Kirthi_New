@@ -1,0 +1,19 @@
+/* Version 1, "Held". On a phone the necklace keeps its place and its size: the light page comes up under it.
+   The empty foot of its frame, where the loose sketch lay, goes under the light page: so that begins high enough to be seen */
+@media (max-width: 899px) and (min-height: 501px) {
+  .page-head .frame { --size: 1; --y: max(var(--mid), calc(var(--words) - 1px + 0.342 * var(--h))); margin-bottom: calc(-0.115 * var(--h)); }      /* on a very narrow phone a little lower: its ring begins below the room of a sentence of two lines */
+  .frame[data-necklace="maison"] { --y: calc(var(--words) + 2px + 0.4 * var(--h)); }      /* hung up it comes down by its own weight, and the hook has room under the sentence */
+}
+/* Wide it goes to the right, at the size it had */
+@media (min-width: 900px) { .page-head .frame { --size: 1; margin-bottom: calc(-0.07 * var(--h)); } }
+/* Without WebGL the loose sketch stays where it is: then nothing of it is covered */
+html[data-plain] .page-head .frame { margin-bottom: 0; }
+
+/* Our Methodology on a phone: the dark with the necklace stops under the header while the five stages pass beneath it. By the browser itself, so nothing is held or slowed.
+   The pages and the ground share one cell of a grid; there the ground may be sticky. --high, --after: see follow() in held.js */
+@media (max-width: 899px) and (min-height: 501px) and (prefers-reduced-motion: no-preference) {
+  html[data-view="methodology"]:not([data-plain]) { scroll-padding-top: calc(36svh + 12px); }      /* a link reached by keyboard comes to lie below it, not under it */
+  [data-view="methodology"]:not([data-plain]) body { display: grid; grid-template-columns: minmax(0, 1fr); }
+  [data-view="methodology"]:not([data-plain]) :is(main, .ground) { grid-area: 1 / 1; }
+  [data-view="methodology"]:not([data-plain]) .ground { position: sticky; align-self: start; top: calc(36svh - var(--high, 0px)) !important; margin: -1500px 0 var(--after, 0px); pointer-events: auto; }
+}

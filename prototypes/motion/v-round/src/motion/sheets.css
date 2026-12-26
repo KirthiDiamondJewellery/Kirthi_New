@@ -1,0 +1,137 @@
+/* The menu, the enquiry sheet, the picture viewer, the five stages, and the quiet answers of whatever can be pressed.
+   Comes after all older rules and needs none of them. What moves here is moved by sheets.js and viewer.js; this file says how things look when they are still. */
+
+/* A page keeps its width when a sheet takes the scroll bar away. */
+html { scrollbar-gutter: stable; }
+html:has(#menu[open], dialog:modal) { overflow: hidden; }
+/* What stays of the bar's own strip looks like the sheet beside it. */
+html:has(#menu[open], #viewer[open]) { background: var(--plate); }
+
+/* ---- What every sheet shares ---- */
+#menu, #enquire, #viewer { position: fixed; z-index: 12; inset: 0; width: 100%; height: auto; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; color: var(--ink); overflow: clip; }
+dialog::backdrop { background: none; }
+/* On its way out: closed already, still to be seen. Only what is left of it on the screen can be touched; everything else is the page again. */
+dialog[data-leaving] { display: block; pointer-events: none; }
+:is(.menu-window, .sheet, .viewer-window) { pointer-events: auto; }
+:is(#enquire, #viewer) button[data-close], .viewer-zoom { min-width: 44px; min-height: 44px; color: var(--ink); font: 500 15px/1 var(--sans); }
+:is(#enquire, #viewer) [data-close]:not(.btn, .scrim) { text-align: right; }
+
+/* ---- Menu ----
+   A window comes down from under the header, and what is in it goes up by as much: the entries stand still and are uncovered.
+   The window is 2 px higher than the screen, so that its gold edge comes to rest just out of sight. */
+#menu { --ink: #edf1f2; --mute: #a7b4ba; --focus: #d9b06a; top: 58px; }                    /* the header's lower edge, set exactly when it opens */
+.menu-window, .menu-sheet { position: absolute; inset: 0; will-change: transform; }
+.menu-window { bottom: -2px; overflow: clip; }
+.menu-window::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: #d9b06a; }
+/* The last row, just below the screen, is left open. Whatever lies wholly under a layer it knows to be opaque Chromium paints last; the new page has to be ready before it is uncovered. */
+.menu-sheet { overflow: hidden auto; overscroll-behavior: contain; background: linear-gradient(var(--plate), var(--plate)) no-repeat 0 0 / 100% calc(100% - 1px); }
+.menu-words { box-sizing: border-box; min-height: 100%; display: grid; grid-template: 1fr auto / minmax(0, 1fr); padding: 6px var(--pad) calc(30px + env(safe-area-inset-bottom)); }
+.menu-first { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; font: 500 15px/1 var(--sans); color: var(--mute); }
+.menu-names a { display: block; padding-block: clamp(4px, 1.05dvh, 9px); }
+.menu-names .name { display: block; position: relative; width: fit-content; font: 400 calc(min(38px, 11vw) * var(--fit, 1))/1.04 var(--serif); letter-spacing: -0.012em; }
+.menu-names .about { display: block; margin-top: 2px; color: var(--mute); font-size: 14.5px; }
+#menu [data-here], #menu [data-here] .name { color: #e2bd7c; }
+.menu-foot { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 22px; }
+.menu-foot .btn { color: #edf1f2; border-color: rgba(237, 241, 242, 0.4); }
+.menu-foot .btn.primary { flex-basis: 100%; background: #f1efe7; border-color: #f1efe7; color: var(--plate); }
+/* The name on its way to the heading. It lies on a piece of the ground, so that the gold edge passes behind it and does not strike it through. */
+.menu-word { position: absolute; z-index: 1; left: 0; top: 0; white-space: pre; will-change: transform; pointer-events: none; background: var(--plate); box-shadow: 0.3em 0 var(--plate); }
+/* The two lines beside the word cross while it says Close. */
+.menu-btn i { display: block; position: relative; width: 22px; height: 8px; border: 0; }
+.menu-btn i::before, .menu-btn i::after { content: ""; position: absolute; inset: 0 0 auto; height: 1.5px; background: currentColor; }
+.menu-btn i::after { inset: auto 0 0; }
+.menu-btn[aria-expanded="true"] i::before { transform: translateY(3.25px) rotate(38deg); }
+.menu-btn[aria-expanded="true"] i::after { transform: translateY(-3.25px) rotate(-38deg); }
+
+/* ---- Enquiry ---- */
+#enquire { --ink: #1e150d; --mute: #54463a; --rule: rgba(30, 21, 13, 0.24); --focus: #1e150d; }
+.scrim { position: absolute; inset: 0; background: rgba(26, 18, 11, 0.6); opacity: 0; touch-action: none; }      /* the ground's own colour: over the dark it only quiets what lies on it */
+.sheet { position: absolute; inset: auto 0 0; max-height: 88dvh; overflow: hidden auto; overscroll-behavior: contain; padding: 0 var(--pad) calc(24px + env(safe-area-inset-bottom)); background: var(--paper); border-radius: 18px 18px 0 0; box-shadow: 0 60px 0 var(--paper); outline: none; will-change: transform; }
+.sheet-head { position: sticky; z-index: 1; top: 0; display: flex; justify-content: space-between; align-items: center; margin-inline: calc(var(--pad) * -1); padding: 20px var(--pad) 0; background: var(--paper); touch-action: none; user-select: none; -webkit-user-select: none; }
+.sheet-head::before { content: ""; position: absolute; left: 50%; top: 10px; width: 40px; height: 4px; margin-left: -20px; border-radius: 4px; background: currentColor; opacity: 0.25; }
+.sheet-head p { color: #654710; font: 500 13.5px/1.4 var(--sans); }
+/* The form and the thanks share one place, so that the sheet keeps its height and the words change where they stand. */
+.sheet-words { display: grid; }
+.sheet-words > * { grid-area: 1 / 1; min-width: 0; }
+#enquire form { margin: 0; transition: opacity 80ms linear, visibility 0s 80ms; }
+#enquire form h2 { margin-bottom: 4px; }
+#enquire label span { font-size: 14px; }
+.sheet-note { font-size: 13px; color: var(--mute); }
+.thanks { align-self: start; position: sticky; top: 64px; display: grid; gap: 14px; justify-items: start; outline: none; }
+.thanks .btn { min-width: 120px; margin-top: 6px; }
+#enquire[data-sent] form, #enquire:not([data-sent]) .thanks { opacity: 0; visibility: hidden; }
+#enquire[data-sent] .thanks { transition: opacity 140ms linear 80ms; }
+.sheet-calls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--rule); }
+.sheet-calls .btn { padding: 0 8px; font-size: 14px; text-align: center; }
+
+/* ---- Picture viewer ---- */
+#viewer { --ink: #edf1f2; --mute: #a7b4ba; --focus: #d9b06a; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#viewer > * { position: absolute; }
+.viewer-ground { inset: 0; background: var(--plate); transform-origin: 0 0; }
+.viewer-window { overflow: clip; transform-origin: 0 0; outline: none; }
+.viewer-picture, .viewer-picture img { width: 100%; height: 100%; transform-origin: 0 0; pointer-events: none; }
+.viewer-bar { left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 0 var(--pad); background: var(--plate); color: var(--mute); font: 500 13.5px/1.4 var(--sans); }
+.viewer-head { top: 0; height: 58px; }
+.viewer-foot { bottom: 0; min-height: calc(52px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); pointer-events: none; }
+.viewer-zoom { text-align: left; font-variant-numeric: tabular-nums; }
+.viewer-hint { margin-left: auto; text-align: right; text-wrap: balance; }
+.viewer-hint .by-mouse { display: none; }
+
+/* ---- The five stages: five plates in the flow of the page ---- */
+.making ol { display: grid; gap: 40px; }
+.making .slot { --ratio: 4 / 3; max-width: none; }
+.making h3 { margin-top: 16px; font: 400 27px/1.1 var(--serif); letter-spacing: -0.012em; }
+.making p { margin-top: 6px; max-width: 36ch; color: var(--mute); }
+
+/* ---- Quiet answers ----
+   [data-press] is on whatever a finger or the mouse is holding down (rest.js): "line" for photographs, rows and names, "tone" for all else. */
+.gold-line { position: absolute; z-index: 2; bottom: 0; left: calc(var(--x) - 64px); width: 128px; height: 2px; background: #d9b06a; pointer-events: none; }
+/* Under it can lie any photograph. On a dark one the gold is seen, on a light one the hairline above it. */
+.slot > .gold-line { box-shadow: 0 -1px var(--plate); }
+.name > .gold-line { bottom: -3px; left: 0; width: 100%; height: 1.5px; transform-origin: var(--x) 0; }
+/* On the page's own light ground: along the rule under the row, in the gold of a shadow side, or it would not be seen. */
+a.card, .back-home { position: relative; }
+a.card:not(.lead) > .gold-line, .back-home > .gold-line { bottom: -1px; background: #a5762a; }
+.btn { transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 120ms linear, background-color 150ms linear, color 150ms linear, border-color 150ms linear; }
+.btn[data-press] { transform: scale(0.97); box-shadow: inset 0 0 0 40px rgba(138, 119, 95, 0.24); }
+a, button { --press: #8a5f17; transition: color 120ms linear; }
+:is(.bar, #menu, #viewer) :is(a, button) { --press: #e2bd7c; }
+[data-press="tone"]:not(.btn) { color: var(--press) !important; }                            /* whatever colour it has */
+@media (prefers-reduced-motion: reduce) { .btn[data-press] { transform: none; } }
+.gallery .slot, .btn, .dock, .bar { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+
+@media (hover: hover) and (pointer: fine) {
+  .menu-names a:hover .name, .menu-first:hover, .menu-btn:hover, #viewer button:hover { color: #e2bd7c; }
+  .menu-foot .btn:hover { background: #f4eddd; border-color: #f4eddd; color: var(--plate); }
+  .menu-foot .btn.primary:hover { background: #e6dbc4; border-color: #e6dbc4; }
+  #enquire button[data-close]:not(.btn):hover { color: #8a5f17; }
+  .viewer-hint .by-hand { display: none; }
+  .viewer-hint .by-mouse { display: inline; }
+  #viewer { cursor: grab; }
+}
+
+@media (min-width: 640px) {
+  .menu-names { columns: 2; column-gap: 72px; }
+  .menu-names li { break-inside: avoid; }
+}
+@media (min-width: 900px) {
+  #menu { top: 72px; }
+  .menu-words { padding: 12px var(--pad) 48px; }
+  .menu-names a { padding-block: clamp(6px, 1.5dvh, 14px); }
+  .menu-names .name { font-size: clamp(46px, 4.4vw, 70px); }
+  .menu-names .about { margin-top: 6px; font-size: 16px; }
+  .menu-foot { max-width: 420px; }
+  .menu-foot .btn.primary { display: none; }                                               /* it stands in the header, and stays there */
+  /* The enquiry comes from the side. It has no grip, because it cannot be drawn. */
+  html:has(#enquire[open]) { background: var(--paper); }
+  .sheet { inset: 0 0 0 auto; width: min(520px, 100%); max-height: none; padding: 0 40px 40px; border-radius: 0; box-shadow: 60px 0 0 var(--paper); scrollbar-width: thin; scrollbar-color: rgba(30, 21, 13, 0.3) transparent; }
+  .sheet-head { margin-inline: -40px; padding: 24px 40px 4px; touch-action: auto; }
+  .sheet-head::before { content: none; }
+  .viewer-head { height: 72px; }
+  .making ol { gap: 72px; }
+  .making .slot { --ratio: 3 / 2; }
+  .making li { display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px; align-items: baseline; }
+  .making .slot { grid-column: 1 / -1; }
+  .making h3 { margin-top: 20px; font-size: clamp(30px, 2.6vw, 40px); }
+  .making p { margin-top: 0; }
+}

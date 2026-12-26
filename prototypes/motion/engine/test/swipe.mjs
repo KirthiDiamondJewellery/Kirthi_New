@@ -1,0 +1,7 @@
+// When is what heard during a swipe? usage: URL=... node test/swipe.mjs
+import { chromium, phone } from './lib.mjs';
+setTimeout(() => process.exit(2), 40000).unref();
+const b = await chromium.launch(), t = await phone(b);
+await t.page.evaluate(() => { window.__log = []; const cap = document.querySelector('[data-pn-title]'); for (const k of ['pointerdown', 'pointermove', 'pointercancel', 'pointerup', 'touchmove']) addEventListener(k, (e) => __log.push([k, Math.round(e.timeStamp), Math.round(performance.now()), Math.round(e.clientY ?? e.touches[0]?.clientY)]), { capture: true, passive: true }); new MutationObserver(() => __log.push(['name', cap.textContent, Math.round(performance.now())])).observe(cap, { childList: true, characterData: true, subtree: true }); let n = 0; const f = () => { if (n++ < 40) { __log.push(['frame', Math.round(performance.now())]); requestAnimationFrame(f); } }; addEventListener('pointerdown', () => requestAnimationFrame(f), { capture: true }); });
+const p = await t.at('boutique'); t.finger.down(...p); await t.finger.sleep(20); await t.finger.slide(p, [p[0] + 6, p[1] - 240], 14); await t.finger.up(); await t.wait(600);
+const log = await t.page.evaluate(() => __log), t0 = log.find((l) => l[0] === 'pointerdown')[1]; console.log(log.map((l) => l.map((x) => (typeof x === 'number' && x > 700 ? x - t0 : x)).join(' ')).join('\n')); await b.close(); process.exit(0);

@@ -1,0 +1,18 @@
+/* Version 2, "Once round". On its pages the necklace stands nearly as large as on home. A little smaller, so that there is air on both sides for the gold that swings round it.
+   The lowest sixth of the picture is empty there, for the loose sketch is gone: the light page begins in it. The gold finds its way in what room is left: see figure() in round.js.
+   Only on Custom the sketch stays, with the flower set down on it, and the gold passes below: there the light page begins under all three */
+@media (max-width: 899px) {
+  .page-head .frame { --size: 0.9; --y: calc(var(--mid) + 8px); margin-bottom: calc(-0.16 * var(--h)); }
+  .page-head [data-necklace="boutique"] { --size: 0.86; margin-bottom: calc(-0.125 * var(--h)); }      /* its flowers have parted, and reach further down */
+  .page-head [data-necklace="custom"] { --size: 0.82; --y: calc(var(--mid) + 2px); margin-bottom: 0; }
+}
+@media (min-width: 900px) and (min-height: 501px) {
+  .page-head .frame { --size: 0.98; margin-bottom: calc(-0.06 * var(--h)); }
+  .page-head [data-necklace="custom"] { --size: 0.89; margin-bottom: 0; }
+}
+/* Without WebGL there is no gold, and the loose sketch stays where it is: nothing of it is covered */
+html[data-plain] .page-head .frame { margin-bottom: 0; }
+/* On a slow line a page may be open before the stones have come. Then the drawing stands there alone, and the loose sketch would lie cut through under the light page: it goes, as it does with them */
+@property --loose { syntax: '<percentage>'; inherits: false; initial-value: 200%; }
+.picture[data-drawing] > .lines { transition: --loose 0.25s ease-out; }
+.picture:not([data-state="whole"], [data-state="custom"]) > .lines { --loose: 105%; mask-image: radial-gradient(45.6% 37.1% at 49.2% 41.5%, #000 calc(var(--loose) - 3%), transparent var(--loose)); }

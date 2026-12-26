@@ -1,0 +1,20 @@
+--- a/src/motion/sheets.js
++++ b/src/motion/sheets.js
+@@ -230,8 +230,8 @@
+       if (carried.length) {                                                     // asked for again while the name was on its way: it is back first, then the others come
+         const { color } = getComputedStyle(lent[0]);
+         carried.forEach((w) => (w.el.style.color = color));
+-        others.run([1], { ms: 140, ease: even, wait: 150 });
+       }
++      if (above.length) others.run([1], { ms: 140, ease: even, wait: carried.length ? 150 : 0 });      // also when a page that came in between has put the name down
+       if (window.CloseWatcher) (back = new CloseWatcher()).onclose = () => menu.open && close();
+     },
+   };
+@@ -257,6 +257,7 @@
+     const far = how() === 'move' && name && h1 ? carry(name, h1) : 0;
+     if (far) {                                                                  // the name passes over what stands above it: that goes out. What is below stays where it is until the edge takes it, or there would be nothing on the screen but one line of type
+       const low = name.closest('li').getBoundingClientRect().bottom;
++      above.forEach((el) => (el.style.opacity = ''));                           // chosen anew before the sheet had come to rest: what the last name passed over is there again
+       above = $$('.menu-first, .menu-names li', menu).filter((el) => el.getBoundingClientRect().top < low);
+       others.run([0], { ms: 70, ease: even });
+     }

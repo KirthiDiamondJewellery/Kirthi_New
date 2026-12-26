@@ -1,0 +1,81 @@
+/* Version 3, "The stroke". How the seven pages stand: one close view of the necklace on each, under the words on a phone, beside them on a wide screen */
+
+/* Room between the heading and the sentence for the stroke that comes to rest there, and for its bend at the margin */
+.page-head .sub { margin-top: 28px; }
+
+/* The place --px, --py of the picture stands at --X, --Y of the head. The frame may be larger than the head: its foot lies under the light page, which begins at --end */
+.page-head { min-height: var(--end); padding-bottom: 0; }
+.page-head .frame { --x: calc(var(--X) - (var(--px) - 450.5) / 1206 * var(--h)); --y: calc(var(--Y) - (var(--py) - 468.5) / 1206 * var(--h)); margin-bottom: calc(-1 * var(--h)); }
+.frame[data-necklace="boutique"] { --size: 2.35; --px: 440; --py: 988; }
+.frame[data-necklace="custom"] { --size: 1.7; --px: 560; --py: 957; }
+.frame[data-necklace="brides"] { --size: 1.28; --px: 437; --py: 957; }
+.frame[data-necklace="methodology"] { --size: 2.6; --px: 776; --py: 365; }
+.frame[data-necklace="heritage"] { --size: 2.1; --px: 190; --py: 640; }
+.frame[data-necklace="maison"] { --size: 1.15; --px: 440; --py: 56; }
+.frame[data-necklace="journal"] { --size: 2.5; --px: 553; --py: 712; }
+
+/* On a phone. --low is the foot of the sentence with some air, --up the share of the height by which the light of a page reaches above its place: so on a low screen the necklace is a little smaller and
+   never comes under the words. The light page takes a quarter of the height, less on a low screen */
+@media (max-width: 899px) {
+  .page-head { --end: calc(100svh - var(--dock) - clamp(104px, 40.7svh - 132px, 211px)); --words: calc(var(--title-y) + 1.02 * var(--title) + 82px); }
+  .page-head .frame { --low: calc(var(--title-y) + 1.02 * var(--title) + 92px); --h: max(0.75 * var(--tall), min(var(--size) * var(--tall), (var(--Y) - var(--low)) / var(--up, 0.001))); }
+  .page-head .frame[data-necklace="boutique"] { --up: 0.264; --X: 50%; --Y: calc(var(--end) - 24px); }
+  .page-head .frame[data-necklace="custom"] { --up: 0.371; --X: 52%; --Y: calc(var(--end) - 40px); }
+  .page-head .frame[data-necklace="brides"] { --up: 0.532; --X: 50%; --Y: calc(var(--end) - clamp(28px, 5.45svh, 46px)); }
+  .page-head .frame[data-necklace="methodology"] { --up: 0.149; --low: calc(var(--title-y) + 1.02 * var(--title) + 68px); --X: 54%; --Y: calc(var(--end) - 0.5 * var(--tall)); }
+  .page-head .frame[data-necklace="heritage"] { --up: 0.208; --low: calc(var(--title-y) + 1.02 * var(--title) + 68px); --X: 42%; --Y: calc(var(--end) - 0.42 * var(--tall)); }
+  .page-head .frame[data-necklace="maison"] { --X: 50%; --Y: calc(var(--end) - 0.65 * var(--tall)); }
+  .page-head .frame[data-necklace="journal"] { --up: 0.073; --X: 52%; --Y: calc(var(--end) - 0.5 * var(--tall)); }
+}
+@media (min-width: 500px) and (max-width: 899px) and (max-height: 500px) {      /* turned on its side the words stand beside it */
+  .page-head { --end: calc(100svh - var(--dock) - 44px); --words: 0px; }
+  .page-head .frame[data-necklace] { --h: calc(var(--size) * var(--tall)); --X: 76%; }
+}
+@media (min-width: 900px) {
+  .page-head { --end: calc(100svh - 126px); }
+  .page-head .sub { margin-top: 38px; }
+  .ground > .picture { opacity: 0.999; }      /* where a browser has scrollbars and no graphics chip, it shows a WebGL canvas that hangs over the foot of the window upside down in what it cuts off: as much was missing at the top. Not if it is put together apart first */
+  .page-head .frame { --X: 74.5%; }
+  .frame[data-necklace="boutique"] { --size: 2.85; --Y: calc(var(--mid) + 0.4 * var(--tall)); }
+  .frame[data-necklace="custom"] { --size: 2.1; --Y: calc(var(--mid) + 0.4 * var(--tall)); }
+  .frame[data-necklace="brides"] { --size: 1.4; --Y: calc(var(--end) - 62px); }
+  .frame[data-necklace="methodology"] { --size: 3; --Y: var(--mid); }
+  .frame[data-necklace="heritage"] { --size: 2.4; --px: 250; --Y: calc(var(--mid) + 0.02 * var(--tall)); }
+  .frame[data-necklace="maison"] { --size: 1.5; --Y: calc(var(--end) - 0.88 * var(--tall)); }
+  .frame[data-necklace="journal"] { --size: 2.8; --Y: calc(var(--mid) + 0.02 * var(--tall)); }
+}
+@media (min-width: 900px) and (max-height: 500px) {      /* a large phone turned on its side: all of the close view above the light page, as on a phone */
+  .page-head { --end: calc(100svh - 72px); }
+  .page-head .frame[data-necklace="boutique"] { --size: 2.6; --Y: calc(var(--end) - 24px); }
+  .page-head .frame[data-necklace="custom"] { --size: 2; --Y: calc(var(--end) - 28px); }
+  .page-head .frame[data-necklace="brides"] { --size: 1.6; --Y: calc(var(--end) - 28px); }
+  .page-head .frame[data-necklace="methodology"] { --size: 2.6; --Y: calc(var(--end) - 0.5 * var(--tall)); }
+  .page-head .frame[data-necklace="heritage"] { --size: 2.1; --Y: calc(var(--end) - 0.42 * var(--tall)); }
+  .page-head .frame[data-necklace="maison"] { --size: 1.45; --Y: calc(var(--end) - 0.86 * var(--tall)); }
+  .page-head .frame[data-necklace="journal"] { --size: 2.5; --Y: calc(var(--end) - 0.5 * var(--tall)); }
+}
+/* On a page that is opened by its own address the drawing stands until the stones have come. So near it would run under the words: it is seen only where the light of that page falls */
+html:not([data-layer]) .page-head .frame, .picture[data-drawing]:not([data-state="whole"]) > .lines { -webkit-mask-image: var(--light); mask-image: var(--light); }
+[data-necklace="boutique"], [data-state="boutique"] { --light: radial-gradient(28% 21% at 48.6% 71%, #000 45%, transparent); }
+[data-necklace="custom"], [data-state="custom"] { --light: radial-gradient(35% 26% at 62% 65%, #000 45%, transparent); }
+[data-necklace="brides"], [data-state="brides"] { --light: radial-gradient(56% 45% at 48.9% 66%, #000 55%, transparent); }
+[data-necklace="methodology"], [data-state="methodology"] { --light: radial-gradient(26% 15.5% at 86% 30.5%, #000 35%, transparent); }
+[data-necklace="heritage"], [data-state="heritage"] { --light: radial-gradient(36% 20% at 20% 53%, #000 40%, transparent); }
+[data-necklace="maison"], [data-state="maison"] { --light: radial-gradient(55% 36% at 48.9% 22%, #000 60%, transparent); }
+[data-necklace="journal"], [data-state="journal"] { --light: radial-gradient(22% 16.5% at 63% 60.6%, #000 35%, transparent); }
+
+/* Without pieces there is only the plain picture, evenly bright: it stands whole, as in the engine */
+html[data-plain] .page-head .frame[data-necklace] { --size: 0.9; --x: 50%; --y: calc(var(--mid) + 8px); }
+@media (min-width: 900px) { html[data-plain] .page-head .frame[data-necklace] { --size: 0.98; --x: 71%; --y: var(--mid); } }
+@media (min-width: 500px) and (max-width: 899px) and (max-height: 500px) { html[data-plain] .page-head .frame[data-necklace] { --x: 76%; } }
+
+/* The necklace is so large that its frame reaches under the words and past the head. The words come first, and the ring for the keyboard goes round what can be seen of it */
+.page-head .words { z-index: 1; }
+@supports selector(:has(a)) {
+  .page-head .homeward:focus-visible { outline: none; }
+  .page-head:has(.homeward:focus-visible)::after { content: ""; position: absolute; z-index: 1; inset: 66px 8px 8px; outline: 2px solid #d9b06a; pointer-events: none; }
+  @media (min-width: 900px) { .page-head:has(.homeward:focus-visible)::after { inset-block-start: 82px; } }      /* the bar at the top is higher there */
+}
+
+/* The seven small rings. They lie on the necklace and go with it */
+.picture > .marks { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; overflow: visible; }
