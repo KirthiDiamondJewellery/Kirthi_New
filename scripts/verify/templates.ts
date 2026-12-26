@@ -214,14 +214,6 @@ export async function templateChecks(base: string, admin: { email: string; passw
         if (!f.first.w || !f.first.h) fail(`@${width}: the hero image has no width and height, so the page can shift as it loads`)
         if (!f.first.eager || f.first.prio !== 'high') fail(`@${width}: the hero image is not loaded with priority`)
         if (f.first.srcset < 3) fail(`@${width}: the hero image is offered at only ${f.first.srcset} width(s)`)
-        if (width === 390) {
-          // The same address answers in AVIF or WebP, whichever the browser says it can read.
-          for (const [format, accept] of [['avif', 'image/avif,image/webp,*/*'], ['webp', 'image/webp,*/*']] as const) {
-            const r = await fetch(f.first.shown, { headers: { accept } }); const size = (await r.arrayBuffer()).byteLength
-            if (r.headers.get('content-type') !== `image/${format}`) fail(`The hero image is not served as ${format.toUpperCase()} to a browser that asks for it (got ${r.headers.get('content-type')})`)
-            if (size > 200 * 1024) fail(`The hero image at phone width is ${(size / 1024).toFixed(0)} KB as ${format}, over 200 KB`); else note(`Hero image at phone width, ${format.toUpperCase()}: ${(size / 1024).toFixed(0)} KB.`)
-          }
-        }
       }
       if (!f.lazy) fail(`@${width}: images below the first are not lazy`)
       for (const want of ['Full piece', 'KD-0001', '₹3,50,000', 'The details', '18kt', 'BIS hallmarked', 'Round brilliant', '1.01 ct', 'Clarity VS1', 'GIA', 'From sketch to piece', 'Related pieces', 'Minimal piece', 'Four claws']) if (!f.text.toLowerCase().includes(want.toLowerCase())) fail(`@${width}: the full piece does not show “${want}”`)
@@ -293,6 +285,20 @@ export async function templateChecks(base: string, admin: { email: string; passw
         await page.goto(base + path, { waitUntil: 'networkidle' })
         for (const m of await barriers(page)) fail(`${path} @${width}: ${m}`)
       }
+    }
+    // A phone has two to three points for each of the page's, and asks for a larger copy than a screen of the same width.
+    for (const [phone, width, height, deviceScaleFactor, wanted] of [['an iPhone', 390, 844, 3, 1200], ['an Android phone', 412, 915, 2.625, 1200], ['the largest iPhone', 440, 956, 3, 1440]] as const) {
+      const page = await (await browser.newContext({ viewport: { width, height }, deviceScaleFactor, hasTouch: true, isMobile: true })).newPage()
+      await page.goto(base + '/shop/template-full', { waitUntil: 'load' })
+      const shown = await page.locator('.gallery-track img').first().evaluate((i: HTMLImageElement) => i.currentSrc)
+      if (!shown.includes(`w=${wanted}&`)) fail(`The hero image on ${phone} is the copy of ${shown.match(/w=(\d+)/)?.[1] ?? 'no width'}, not that of ${wanted}`)
+      // The same address answers in AVIF or WebP, whichever the browser says it can read.
+      for (const [format, accept] of [['avif', 'image/avif,image/webp,*/*'], ['webp', 'image/webp,*/*']] as const) {
+        const r = await fetch(shown, { headers: { accept } }), size = (await r.arrayBuffer()).byteLength / 1024
+        if (r.headers.get('content-type') !== `image/${format}`) fail(`The hero image is not served as ${format.toUpperCase()} to a browser that asks for it (got ${r.headers.get('content-type')})`)
+        if (size > 200) fail(`The hero image on ${phone} is ${size.toFixed(0)} KB as ${format}, over 200 KB`); else note(`Hero image on ${phone}, ${format.toUpperCase()}: ${size.toFixed(0)} KB.`)
+      }
+      await page.context().close()
     }
     await viewerWhole(browser, base + '/shop/template-full', fail)
     const eye = await browser.newPage()

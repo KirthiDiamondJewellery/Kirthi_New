@@ -5,7 +5,7 @@ const SITE = (process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/$/, '')
 /** The address under which a page asks the image service for a photograph. */
 export const sourceOf = (url: string) => (SITE && url.startsWith(SITE + '/') ? url.slice(SITE.length) : url)
 /** The image service makes each width on first request, in AVIF or WebP as the browser prefers and as JPEG for whoever asks for neither, and keeps it. */
-export const sized = (url: string, w: number) => `/_next/image?url=${encodeURIComponent(sourceOf(url))}&w=${w}&q=75`
+export const sized = (url: string, w: number, q: 75 | 90 = 75) => `/_next/image?url=${encodeURIComponent(sourceOf(url))}&w=${w}&q=${q}`
 
 type Purge = { dangerouslyDeleteBySrcImage: (source: string[]) => Promise<void> }
 /** What the host offers a running function. Its own package for this, @vercel/functions, reads the same place and brings 17 others with it. */

@@ -87,7 +87,8 @@ export const Media: CollectionConfig = {
     focalPoint: true,
     adminThumbnail: 'thumb',
     resizeOptions: LONGEST,
-    formatOptions: { format: 'webp', options: { quality: 86 } },
+    // Careful colour: the sparks inside a stone are two or three points wide, and without it they keep four tenths of their colour instead of eight. This copy is the only one the house has here.
+    formatOptions: { format: 'webp', options: { quality: 86, smartSubsample: true } },
     imageSizes: [
       // Only two small sizes are made at upload. Every width a page needs is made on first request, in AVIF or WebP
       // as the browser prefers, and kept. That keeps an upload to a second or two instead of half a minute.

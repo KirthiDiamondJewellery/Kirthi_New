@@ -382,6 +382,20 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
     if (!shown.size) return wait('No page shows a photograph or film yet.')
     // One byte is enough to know that a file is there. A film is not fetched whole for that.
     for (const [name, { path, page }] of shown) { const r = await fetch(base + path, { headers: { range: 'bytes=0-0' } }); await r.body?.cancel(); if (!r.ok) fail(`${page} shows ${name}, which does not open (${r.status})`) }
+    // A visitor waits for the first photograph of a page. A phone has two to three points for each of the page's, so most of them ask for the copy of 1200.
+    const first = new Map<string, string>()
+    for (const p of pages.values()) for (const [tag] of p.html.matchAll(/<img\b[^>]*\sfetchpriority="high"[^>]*>/gi)) {
+      const copies = attr(tag, /\ssrcset="([^"]*)"/i).replace(/&#x27;/g, "'").split(', ').map((c) => c.split(' ')).filter(([address, w]) => address && parseInt(w) <= 1200 && libraryFile(address, base))
+      if (copies.length && !first.has(copies.at(-1)![0])) first.set(copies.at(-1)![0], p.path)
+    }
+    let heaviest = 0
+    for (const [copy, page] of first) {
+      const r = await fetch(new URL(copy, base), { headers: { accept: 'image/avif,image/webp,*/*' } }), weight = (await r.arrayBuffer()).byteLength / 1024
+      if (!r.ok) { fail(`${page}: the copy of its first photograph that a phone asks for does not open (${r.status})`); continue }
+      heaviest = Math.max(heaviest, weight)
+      if (weight > 200) fail(`${page}: its first photograph weighs ${Math.round(weight)} KB on a phone, over 200`)
+    }
+    if (first.size) note(`The first photograph of a page weighs at most ${Math.round(heaviest)} KB on a phone (${first.size} looked at).`)
     if (!opts.admin) return note(`${shown.size} photographs and films on ${pages.size} pages have their words, and open. Their origin is known only inside the admin, and was not looked at.`)
     const { token } = (await (await fetch(base + '/api/users/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(opts.admin) })).json()) as { token?: string }
     // The rule itself is asked, not the mark “ready”: that one was worked out when the file was last saved.

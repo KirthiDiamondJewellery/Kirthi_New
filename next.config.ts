@@ -31,7 +31,8 @@ const nextConfig: NextConfig = {
   // The proxy sends every spelling of an address to its one true form in a single step.
   skipTrailingSlashRedirect: true,
   // Every new picture costs the house a conversion, so only its own are made, and a question mark after the address makes no new one.
-  images: { formats: ['image/avif', 'image/webp'], localPatterns: [{ pathname: '/api/media/file/**', search: '' }, { pathname: '/logo.png', search: '' }], remotePatterns: [] },
+  // The widths are those of src/components/Media.tsx. The finer quality, 90, is for the close look at a photograph, where somebody enlarges a stone.
+  images: { formats: ['image/avif', 'image/webp'], deviceSizes: [640, 828, 1200, 1440, 1920], qualities: [75, 90], localPatterns: [{ pathname: '/api/media/file/**', search: '' }, { pathname: '/logo.png', search: '' }], remotePatterns: [] },
   async headers() {
     return [
       { source: '/:path*', headers: security },
