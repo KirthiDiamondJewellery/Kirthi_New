@@ -35,6 +35,11 @@ describe('the admin', () => {
       expect((await payload.count({ collection: 'timeline' })).totalDocs).toBe(before)
     }
   })
+  it('takes nothing from a page of its own name that came over an open line, where anybody on the way can write it', async () => {
+    const cookie = await signIn(HOUSE), save = (origin: string) => send(HOUSE, '/api/timeline', { year: '1986', title: 'A year', text: 'Words' }, { cookie, origin, 'x-forwarded-proto': 'https' })
+    expect((await save('http://house.test')).status).toBe(403)
+    expect((await save(HOUSE)).status).toBe(201)
+  })
   it('names no address, so that its pages speak to the one they were opened at', async () => {
     const { serverURL, admin } = await config as unknown as { serverURL: string; admin: { livePreview: { url: (a: object) => string } } }
     expect(serverURL).toBeFalsy()
