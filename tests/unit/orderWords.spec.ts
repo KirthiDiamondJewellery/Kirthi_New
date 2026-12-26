@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Actor, Boutique, Order, SaidCode, State, TextName } from '@/lib/orders/contract'
+import { timeLeft } from '@/components/admin/DaysLeft'
 import { addWorkingDays, callDay, endOfNextWorkingDay, opensAt, openWhen, workingDay } from '@/lib/orders/days'
 import { can, canClaim, LABEL, ON_PIECE, STEPS } from '@/lib/orders/rules'
 import { isSaid, said } from '@/lib/orders/said'
@@ -188,4 +189,13 @@ describe('the sentences that stand in several places', () => {
     // With a courier they do, so that this test can find something.
     expect([says('parcel', o()), says('next', o({ state: 'paid' }))].every((s) => /courier/.test(s))).toBe(true)
   })
+})
+
+it('a complaint says how much time is left: two days for the copy, then a month for the answer', () => {
+  const left = (now: string, x = {}) => timeLeft({ state: 'new', receivedAt: '2026-12-26T06:30:00.000Z', settleBy: '2027-01-26T00:00:00.000Z', copySentAt: '2026-12-26T07:00:00.000Z', ...x }, at(now))
+  expect(left('2026-12-26T08:00:00.000Z', { copySentAt: null })).toBe('Confirm by 28 December 2026 at 12:00 pm')
+  // The last day is a day in India: it begins there while it is still the day before in London.
+  expect(['2026-12-26T08:00:00.000Z', '2027-01-25T18:29:00.000Z', '2027-01-25T18:30:00.000Z', '2027-01-26T18:29:00.000Z', '2027-01-26T18:30:00.000Z', '2027-01-28T06:00:00.000Z'].map((now) => left(now)))
+    .toEqual(['31 days left', '1 day left', 'To be settled today', 'To be settled today', '1 day late', '2 days late'])
+  expect([left('2027-03-01T06:00:00.000Z', { state: 'settled' }), left('2027-03-01T06:00:00.000Z', { receivedAt: null })]).toEqual([null, null])
 })

@@ -6,8 +6,8 @@ import { modeNow } from '@/lib/selling'
 
 /** On the page of a piece, first in the side column: whether it is free, held or sold, as a link to the tab “Sold or held”. Not built yet (builder D). */
 export const PieceNow = (_: UIFieldServerProps) => null
-/** The same in the list of pieces. Not built yet (builder D). */
-export const PieceNowCell = (_: DefaultServerCellComponentProps) => null
+/** The same in the list of pieces. Payload draws it in the form too, where there is no `rowData`. Not built yet (builder D). */
+export const PieceNowCell = (_: Partial<DefaultServerCellComponentProps>) => null
 /** The tab “Sold or held” with its buttons. Only the one that Payload's own button sends people to is here so far; the others are not built yet (builder D). */
 export async function PieceNowTab({ doc, hasPublishedDoc, payload, searchParams, user }: DocumentViewServerProps) {
   const id = Number(doc.id), holder = await holderOf(payload, id, modeNow()), code = searchParams?.said

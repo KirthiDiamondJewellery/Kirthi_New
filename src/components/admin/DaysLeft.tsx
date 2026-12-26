@@ -10,6 +10,6 @@ export function timeLeft(c: Pick<Complaint, 'state' | 'receivedAt' | 'copySentAt
   const days = Math.round((Date.parse(indiaDate(new Date(c.settleBy))) - Date.parse(indiaDate(now))) / DAY), counted = `${Math.abs(days)} ${Math.abs(days) === 1 ? 'day' : 'days'}`
   return days > 0 ? `${counted} left` : days ? `${counted} late` : 'To be settled today'
 }
-/** The column “Time left” in the list of complaints. */
-export const DaysLeft = ({ rowData }: DefaultServerCellComponentProps) => timeLeft(rowData as Complaint)
+/** The column “Time left” in the list of complaints. Payload draws such a column in the form too, where there is no row. */
+export const DaysLeft = ({ rowData }: Partial<DefaultServerCellComponentProps>) => (rowData ? timeLeft(rowData as Complaint) : null)
 export default DaysLeft

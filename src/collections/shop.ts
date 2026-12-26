@@ -31,7 +31,8 @@ export const Orders: CollectionConfig = {
   slug: 'orders',
   labels: { singular: 'Order', plural: 'Orders' },
   admin: {
-    useAsTitle: 'title', group: 'Enquiries', hidden, defaultColumns: ['number', 'title', 'state', 'needed', 'promisedBy'], listSearchableFields: ['number', 'reference', 'paymentId', 'phoneClean', 'buyerPhone', 'buyerName'],
+    // The piece comes first, because the first column is the link and most rows have no number: only what was paid gets one.
+    useAsTitle: 'title', group: 'Enquiries', hidden, defaultColumns: ['title', 'number', 'state', 'needed', 'promisedBy'], listSearchableFields: ['number', 'reference', 'paymentId', 'phoneClean', 'buyerPhone', 'buyerName'],
     description: 'Every order on the site, and every piece that is held for a client or was sold in a boutique. Open one to see what to do next.',
     components: { views: { edit: { root: { Component: '@/components/admin/OrderView#OrderView' } } } },
   },
@@ -59,7 +60,7 @@ export const Orders: CollectionConfig = {
     tick('needsPan', 'Needs a PAN'),
     text('huid', 'HUID'),
     // The buyer
-    text('buyerName', 'Buyer'), text('buyerEmail', 'E-mail'), text('buyerPhone', 'Phone, as typed'), text('phoneClean', 'Phone', { index: true }), text('reach', 'When to reach the buyer'),
+    text('buyerName', 'Buyer'), text('buyerEmail', 'E-mail'), text('buyerPhone', 'Phone as typed'), text('phoneClean', 'Phone', { index: true }), text('reach', 'When to reach the buyer'),
     choice('delivery', 'How it is received', [['courier', 'By courier'], ['collect', 'Collected at a boutique']]),
     to('collectAt', 'Collected at', 'boutiques'), text('otherCollects', 'Somebody else may collect it'),
     text('addressLine', 'House or flat, and street'), text('locality', 'Area or locality'), text('landmark', 'Landmark'), text('pin', 'PIN code'), text('town', 'Town or city'),
