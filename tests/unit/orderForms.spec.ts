@@ -126,6 +126,10 @@ describe('the forms of staff', () => {
     const x = now({ state: 'paid' }, codes.map((what, i) => alarm(what, { id: i + 1 })))
     expect(codes.filter((_, i) => askDone(x, site, i + 1).length)).toEqual(DONE_BY_HAND)
     expect(askDone(x, site, codes.indexOf('wish') + 1)).toEqual([{ step: 'done', button: 'Done', says: ['Press this when the buyer has an answer. The line then goes.'], boxes: [], send: { alarm: String(codes.indexOf('wish') + 1) } }])
+    // While the piece is away its way back is agreed. Once it is here, only his change of mind is left to be settled.
+    const says = (o: Partial<Order>) => askDone(now(o, [alarm('return')]), site, 1)[0].says[0]
+    expect([says({ state: 'delivered' }), says({ state: 'sent' }), says({ state: 'paid' }), says({ state: 'delivered', repairSince: days(-1) })])
+      .toEqual([...Array(2).fill('Press this when the way back is agreed with the buyer. The line then goes.'), ...Array(2).fill('Press this when the buyer wants the piece after all. The line then goes.')])
   })
   it('are plain', () => {
     const texts = all.flatMap((a) => [a.button, a.mind ?? '', ...a.says, ...a.boxes.flatMap((b) => [b.label, b.hint ?? '', ...('options' in b ? b.options.map(([, label]) => label) : [])])]).filter(Boolean)

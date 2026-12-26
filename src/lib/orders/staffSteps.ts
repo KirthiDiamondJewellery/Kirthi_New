@@ -4,7 +4,7 @@ import { STATES } from '../states'
 import type { Actor, AlarmCode, Order, OrderNow, SaidCode, Site } from './contract'
 import { endOfNextWorkingDay } from './days'
 import { alarmsOf } from './needs'
-import { allGone, comesBack, DONE_BY_HAND, returnUntil, stillOwed } from './rules'
+import { allGone, comesBack, DONE_BY_HAND, isAway, returnUntil, stillOwed } from './rules'
 import { said } from './said'
 import { AS_ASKED, boutique } from './texts'
 import { money, shortDay, weekday } from './words'
@@ -166,7 +166,7 @@ const ON_ORDER: Record<string, (c: C) => Draft | Draft[]> = {
   resend: ({ o }) => ({ button: 'Send the link again', says: [`${o.state === 'held' ? 'The client gets the e-mail with the link' : 'The buyer gets the e-mail with the link to the order'} once more, at ${o.buyerEmail}.`], boxes: [] }),
   note: ({ o }) => ({ button: 'Add a note', says: [], boxes: [long('text', 'Note', { must: true, hint: 'No names, no numbers of cards or papers.' }), ...(o.buyerEmail && o.state !== 'held' && o.state !== 'sold' ? [tick('toBuyer', 'It belongs to the order: the buyer gets it by e-mail and reads it on the page of the order', { must: false })] : [])] }),
   // Every line that a person may close has a button of its own.
-  done: ({ x }) => alarmsOf(x.events).filter(({ code }) => DONE_BY_HAND.includes(code)).map(({ code, e }) => ({ button: 'Done', says: [`Press this when ${DEALT[code] ?? 'it has been dealt with'}. The line then goes.`], boxes: [], send: { alarm: String(e.id) } })),
+  done: ({ o, x }) => alarmsOf(x.events).filter(({ code }) => DONE_BY_HAND.includes(code)).map(({ code, e }) => ({ button: 'Done', says: [`Press this when ${code === 'return' && !isAway(o) ? 'the buyer wants the piece after all' : (DEALT[code] ?? 'it has been dealt with')}. The line then goes.`], boxes: [], send: { alarm: String(e.id) } })),
 }
 /** The steps that staff can find on the screen of an order, in the order in which they come there. */
 export const ORDER_STEPS = Object.keys(ON_ORDER)

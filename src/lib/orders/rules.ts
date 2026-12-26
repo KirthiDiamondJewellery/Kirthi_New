@@ -200,7 +200,7 @@ function conditions(name: string, x: OrderNow, who: Actor, site: Site): boolean 
     case 'send':
       if (o.state === 'cancelled') return courier && o.number && !o.pieceHereAt ? 'stop-parcel' : false
       if (!courier || !goesOut) return false
-      if (openAlarms(x.events, 'wish', 'cancel-wish').length) return 'answer-first'
+      if (openAlarms(x.events, 'wish', 'cancel-wish', 'return').length) return 'answer-first'
       return indiaDate(site.now) <= indiaDate(new Date(paid)) ? 'too-early' : panProven
     case 'ready': return o.delivery === 'collect' && goesOut && panProven
     case 'came-back': case 'arrived': return courier
