@@ -15,6 +15,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import pg from 'pg'
+import { everyKindAhead } from './ahead'
 import { addressChecks } from './addresses'
 import { adminJourneys } from './admin'
 import { requestForm } from './ask'
@@ -190,6 +191,7 @@ async function main() {
         if (!set.ok) throw new Error('The link does not set the password: ' + (await set.text()).slice(0, 300))
         note('Registration was refused; the link from “pnpm owner:link” set the password.')
       })
+      await check('ahead', 'A tap opens the page at once: every kind of page can be fetched while its link is in view', async ({ fail, note }) => everyKindAhead(fail, note))
       await healthCheck(local, admin, store!.files)
     }
 

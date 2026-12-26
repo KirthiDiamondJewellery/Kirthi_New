@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import { webkit, type Page } from '@playwright/test'
+import { opensAtOnce } from './ahead'
 import { closeWithCheck, withKey } from './lib'
 import { WIDTHS } from './site'
 
@@ -12,7 +13,7 @@ export const hasWebKit = () => fs.existsSync(webkit.executablePath())
  * The page templates in the engine of Safari, which every browser on an iPhone uses.
  * Each page is opened at every width; what a visitor does with a finger on a piece page is done once on a phone.
  */
-export async function templatesInWebKit(base: string, paths: string[], piece: string | null, look: (page: Page, path: string, width: number, fail: Say) => Promise<void>, fail: Say, note: Say) {
+export async function templatesInWebKit(base: string, paths: string[], piece: string | null, look: (page: Page, path: string, width: number, fail: Say) => Promise<void>, fail: Say, note: Say, ways: readonly (readonly [string, string])[]) {
   if (!hasWebKit()) return (process.env.CI ? fail : note)('Safari’s engine is not installed on this machine, so these pages were not opened in it.')
   const say = (m: string) => fail('WebKit: ' + m)
   const browser = withKey(closeWithCheck(await webkit.launch()))
@@ -33,6 +34,7 @@ export async function templatesInWebKit(base: string, paths: string[], piece: st
       await ctx.close()
     }
     if (piece) await pieceByHand(await (await browser.newContext({ viewport: { width: 390, height: 664 }, hasTouch: true })).newPage(), base + piece, say)
+    await opensAtOnce(browser, base, ways, say, (m) => note('WebKit: ' + m))
     note(`WebKit: ${paths.length} page(s) at ${WIDTHS.join(', ')} px${piece ? '; on a phone the gallery, the viewer, the compare slider and the enquiry sheet were used by touch' : ''}.`)
   } finally { await browser.close() }
 }
