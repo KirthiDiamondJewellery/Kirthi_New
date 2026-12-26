@@ -1,11 +1,16 @@
 import type { CollectionAfterChangeHook, CollectionAfterDeleteHook, GlobalAfterChangeHook } from 'payload'
 import { savesDraft } from '@/lib/draftSave'
 
-/** Published changes appear within seconds, without a deploy. Outside Next (tests, scripts) this is a no-op. */
+/**
+ * Published changes appear within seconds, without a deploy. Outside Next (tests, scripts) this is a no-op.
+ * A page that somebody asks for while the change is being stored still reads the old state, and Next.js keeps it as if it
+ * were newer than the change, for five minutes or longer. So a little later everything is made new once more.
+ */
 export async function refresh(path = '/', type: 'page' | 'layout' = 'layout') {
   try {
-    const { revalidatePath } = await import('next/cache')
+    const { revalidatePath } = await import('next/cache'), { after } = await import('next/server')
     revalidatePath(path, type)
+    after(async () => { await new Promise((done) => setTimeout(done, 5000)); revalidatePath(path, type) })
   } catch {
     /* not running inside Next */
   }

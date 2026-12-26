@@ -9,6 +9,8 @@ export async function outageCheck(base: string, database: string, sql: (statemen
     const get = async (path: string, init?: RequestInit) => { const r = await fetch(base + path, { redirect: 'manual', ...init }); return { status: r.status, text: await r.text() } }
     const well = await get('/health')
     if (well.status !== 200) fail(`/health answers ${well.status} while all is well: ${well.text.slice(0, 200)}`)
+    // Five seconds after the last change every page is made new a second time. Only what is asked for after that stays.
+    await sleep(6000)
     await get('/')
     await sql(`ALTER DATABASE ${database} WITH ALLOW_CONNECTIONS false`)
     const browser = await openChromium()
