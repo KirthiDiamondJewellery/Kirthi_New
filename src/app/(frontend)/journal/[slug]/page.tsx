@@ -6,10 +6,11 @@ import { JsonLd } from '@/components/JsonLd'
 import { asMedia, Figure, isFilm, stillOf } from '@/components/Media'
 import { NO_ENTRY } from '@/lib/ahead'
 import { bySlug, journalTitle, publishedArticles, siteInfo } from '@/lib/cms'
+import { filmsIn } from '@/lib/films'
 import { dayInWords } from '@/lib/india'
 import { pageMeta } from '@/lib/meta'
 import { entries } from '@/lib/shown'
-import { blogPosting, breadcrumbList, faqPage, person } from '@/lib/structuredData'
+import { blogPosting, breadcrumbList, faqPage, person, videoObject } from '@/lib/structuredData'
 import { absoluteUrl, langOf, tie } from '@/lib/text'
 
 // Built on first visit, then kept and refreshed when its content changes. Never worked out afresh for every visitor.
@@ -96,6 +97,7 @@ export default async function ArticlePage({ params }: Props) {
         blogPosting(site, { title: a.title, path, description: a.summary, image: stillOf(cover)?.url ? absoluteUrl(site.url, stillOf(cover)!.url!) : undefined, author: author ? { name: author.name } : undefined, published, modified }),
         author ? person(site, { name: author.name, credentials: author.credentials, image: asMedia(author.portrait)?.url ? absoluteUrl(site.url, asMedia(author.portrait)!.url!) : undefined }) : null,
         faqPage(faqs.map((f) => ({ question: f.question, answer: f.answer }))),
+        ...filmsIn([cover, a.layout, films], a).map((f) => videoObject(site, f)),
         breadcrumbList(site, [{ name: 'Home', path: '/' }, { name: journal, path: '/journal' }, { name: a.title, path }]),
       ]} />
     </article>
