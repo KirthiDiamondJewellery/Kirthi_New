@@ -4,6 +4,7 @@ import { gzipSync } from 'node:zlib'
 import type { Browser, Locator, Page } from '@playwright/test'
 import sharp from 'sharp'
 import { check, closeWithCheck, openChromium, sleep, until } from './lib'
+import { few } from './many'
 import { type Fault, script, style, swap } from './planted'
 import { workbench } from './templates'
 
@@ -11,7 +12,7 @@ import { workbench } from './templates'
 const LINE = { offline: false, latency: 800, downloadThroughput: 400_000 / 8, uploadThroughput: 150_000 / 8 }, SLOWER = 4
 const SCREEN = { width: 390, height: 800 }, PHONE = { viewport: SCREEN, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, SCREENS = 'verify-report/screens'
 /** How long the first words may take on that line, in ms, and how long everything in sight. They take about 3 and 10 seconds. */
-const WORDS = 5000, ALL = 25_000
+const WORDS = 5000, ALL = 25_000, UNSEEN = 'words that cannot be seen: '
 
 type Box = { x: number; y: number; width: number; height: number }
 /** A picture of the screen as numbers. */
@@ -146,14 +147,16 @@ async function comes(browser: Browser, base: string, path: string, say: (m: stri
   await sleep(450)
   const { origin, faults, shift, shifts, lines, words } = await page.evaluate(() => ({ ...(window as unknown as { coming: Coming }).coming, origin: performance.timeOrigin })), shown = (ms: number) => frames.filter((f) => f.at <= origin + ms).at(-1)?.picture
   await context.close()
-  for (const [what, at] of Object.entries(faults)) say(`${path}, ${(at / 1000).toFixed(1)} s after the tap: ${what}`)
+  const told = Object.entries(faults).filter(([what]) => !what.startsWith(UNSEEN)), unseen = Object.entries(faults).filter(([what]) => what.startsWith(UNSEEN))
+  if (unseen.length) told.push([UNSEEN + few(unseen.map(([what]) => what.slice(UNSEEN.length))), unseen[0][1]])
+  for (const [what, at] of told) say(`${path}, ${(at / 1000).toFixed(1)} s after the tap: ${what}`)
   if (shift > 0.1) say(`${path} jumps while it comes, by ${shift.toFixed(2)}, and 0.1 is allowed. Most of all ${shifts.sort(([a], [b]) => b - a).slice(0, 2).map(([, what]) => what).join(' and ')}`)
   if (words > WORDS) say(`${path}: the first words come only after ${(words / 1000).toFixed(1)} s`)
   // Words may have their place and still not be drawn, while their typeface is coming. So the pictures of the screen are asked too.
   for (const { as, from, to } of lines) {
     const picture = to - from >= 400 && shown(to), px = picture && (await pixels(picture))
     const blank = px ? (JSON.parse(as) as [number, number, number, number, string][]).filter(([x, y, width, height]) => inkAt(px, { x, y, width, height }).light < 30).map(([, , , , what]) => what) : []
-    if (blank.length) say(`${path}, ${(from / 1000).toFixed(1)} s after the tap: words are there and not drawn: ${blank.slice(0, 3).join(', ')}${blank.length > 3 ? ` and ${blank.length - 3} more` : ''}`)
+    if (blank.length) say(`${path}, ${(from / 1000).toFixed(1)} s after the tap: words are there and not drawn: ${few(blank)}`)
   }
   if (name) await board(name, [1000, 3000, 4000, 5000, 6000, 60_000].flatMap((ms) => shown(ms) ?? []))
   return { words, took, shift }
@@ -279,7 +282,7 @@ const TRIALS: [name: string, what: string, run: (t: Trial) => Promise<void>][] =
     await wants('Turned on once more,', 'drawing', '3 of 3', 'The drawing', false)
     await page.locator('#viewer [data-close]').tap(); await sleep(600)
     await come('drawing'); if ((await inView(page)).open) say('closed before the fine picture has come, it opens by itself when that comes')
-    if ((await page.locator('.gallery [data-count]').textContent()) !== '3') say('closed at the third picture, it leaves the page at another'); await shot()
+    await shot(); if ((await page.locator('.gallery [data-count]').textContent()) !== '3') return say('closed at the third picture, it leaves the page at another')
     await page.locator('.gallery [data-zoom]').nth(2).tap(); await sleep(600)
     await wants('Opened again,', 'drawing', '3 of 3', 'The drawing', true)
     if ((await ink(page.locator('.viewer-stage'))).light < 60) say('opened again, it is empty')
@@ -330,16 +333,16 @@ const TRIALS: [name: string, what: string, run: (t: Trial) => Promise<void>][] =
     late.letGo(); await sleep(1200); if (!(await still())) say('stopped before it has come, it begins all the same when it comes')
     await button.tap(); if (!(await until(async () => !(await still()) && (await says()) === 'Pause the film', 5000, 100))) say(`started again when it has come, it stands still, and its button says “${await says()}”`); await shot()
   }],
-  ['second-tap', 'A link is tapped, its page is slow, and another is tapped', async ({ page, door, say, shot, push }) => {
+  ['second-tap', 'A link is tapped, its page is slow, and another is tapped', async ({ page, door, say, shot, ink, push }) => {
     const pages: Record<string, ReturnType<typeof later>> = { 'slow-piece': later(), 'slow-list-8': later(), 'slow-list-7': later(), 'slow-list-6': later() }
     door.fate = (asked) => (/for the next page/.test(asked) ? pages[asked.match(/\/shop\/([\w-]+)/)?.[1] ?? '']?.comes : undefined)
     await open(page, door.base + '/shop')
     const link = (slug: string) => page.locator(`main a[href="/shop/${slug}"]`).first(), arrives = (title: string) => until(async () => (await here(page)).title === title, 8000, 100)
     await link('slow-piece').tap(); await sleep(1200); await shot()
-    const waits = await here(page); if (waits.title !== 'The Boutique') say(`the old page is gone before the new one is there: “${waits.title}”`)
+    const waits = await here(page), looks = (await ink({ x: 0, y: 70, width: 390, height: 500 })).light; if (waits.title !== 'The Boutique' || looks < 60) say(`the old page is gone before the new one is there: “${waits.title}” (${looks})`)
     await push(0, -160); if ((await here(page)).y < waits.y + 60) say('the old page cannot be pushed on while the new one is coming')
-    await page.locator('header [data-open="menu"]').tap(); await sleep(500); if (!(await page.locator('#menu').evaluate((d: HTMLDialogElement) => d.open))) say('the menu does not open while a page is coming'); await shot()
-    await page.locator('#menu [data-close]').first().tap(); await sleep(600)
+    await page.locator('header [data-open="menu"]').tap(); await sleep(500); await shot()
+    if (await page.locator('#menu').evaluate((d: HTMLDialogElement) => d.open)) { await page.locator('#menu [data-close]').first().tap(); await sleep(600) } else say('the menu does not open while a page is coming')
     await link('slow-list-8').tap(); await sleep(300)
     const stood = await here(page); pages['slow-piece'].letGo(); await sleep(1200); await shot()
     if ((await here(page)).title !== 'The Boutique') say(`the page of the first link comes after all: “${(await here(page)).title}”`)
