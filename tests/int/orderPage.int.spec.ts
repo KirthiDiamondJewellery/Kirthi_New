@@ -148,7 +148,7 @@ describe('the order page after payment and other endings (13.7)', () => {
     ['collected', () => ({ ...here, ...collect() }), [], 'Collected.', `${MIND} ${FAULT}`, [SEND_BACK]],
     ['delivered, after the 7 days', () => ({ ...here, sentAt: days(-12), deliveredAt: days(-10) }), [], 'Delivered.', FAULT, [SEND_BACK]],
     ['delivered, made to order', () => ({ ...here, ...MADE }), [], 'Delivered.', FAULT, [SEND_BACK]],
-    ['delivered, return asked for', () => ({ ...here, returnAskedAt: later(-30), returnWhy: 'fault', returnWish: 'repair' }), [], 'Delivered.', 'You told us on 26 December 2026 that the piece is faulty, and that you would like a repair. We send an insured courier to collect it and call you today to agree the day. It costs you nothing. Please send no jewellery by ordinary post: it is not insured.', []],
+    ['delivered, return asked for', () => ({ ...here, returnAskedAt: later(-30), returnWhy: 'fault', returnWish: 'repair' }), [['alarm', 'return']], 'Delivered.', 'You told us on 26 December 2026 that the piece is faulty, and that you would like a repair. We send an insured courier to collect it and call you today to agree the day. It costs you nothing. Please send no jewellery by ordinary post: it is not insured.', []],
     ['delivered, in repair', () => ({ ...here, ...taken(), returnAskedAt: days(-1), returnWhy: 'fault', returnWish: 'repair', repairSince: later(-60) }), [], 'Your piece is with us.', 'Your piece came to us on 26 December 2026 to be repaired. It costs you nothing. Deepa looks after it: +91 98000 00001. We will write to you when it leaves us again.', []],
     ['returned', () => ({ ...here, state: 'returned', returnWhy: 'mind', holdsPiece: null, ...REFUND_BY }), [], 'We have taken the piece back.', REFUND + NOT_YET, []],
     ['lost', () => ({ ...sent, state: 'returned', returnWhy: 'lost', holdsPiece: null, ...REFUND_BY }), [], 'Your piece did not arrive.', `We are sorry. ${REFUND}${NOT_YET}`, []],
@@ -243,6 +243,32 @@ describe('the order page after payment and other endings (13.7)', () => {
     await payload.update({ collection: 'orders', id: buyer.id, data: { state: 'paid', number: `TEST2627-9${++n}`, paymentId: `pay_b${n}`, paidAmount: SUM, paidAt: later(-1), knownAt: later(-1) } as never })
     expect(await page(o)).toMatchObject({ says: `Nothing has reached us. The piece has been sold in the meantime.${LINK} ${RUN_OUT}`, does: [] })
     await setUp({ on: false }); expect((await page(await order({ state: 'expired' }))).does).toEqual([]); await setUp({ on: true })
+  })
+  it('promises a call only until somebody has called, or until that day is over', async () => {
+    const asked = { ...here, returnAskedAt: days(-1), returnWhy: 'mind' } as Row, too = { state: 'cancelled', holdsPiece: null, number: null, paidAmount: SUM, paidAt: days(-5), knownAt: days(-4), ...REFUND_BY } as Row, says = async (x: Row, ...events: NonNullable<Parameters<typeof order>[1]>) => (await page(await order({ ...x, ...('number' in x ? { paymentId: `pay_c${++n}` } : {}) }, events))).says
+    expect(await says(asked, ['alarm', 'return'])).toContain('We send an insured courier to collect it and call you today to agree the day. It costs you nothing.')
+    expect(await says(asked, ['alarm', 'return', { doneAt: later(-5) }])).toContain('We send an insured courier to collect it. It costs you nothing.')
+    // Saturday, 26 December: on Friday evening he was told “tomorrow”. What was promised for Thursday is over.
+    const late = (at: string): [string, string, Partial<OrderEvent>] => ['step', 'late', { ids: { why: 'sold' }, at }]
+    for (const at of [later(-5), '2026-12-25T13:30:00.000Z']) expect(await says(too, late(at)), at).toContain('We will call you today. We are sorry.')
+    const over = await says(too, late('2026-12-24T06:00:00.000Z')); expect(over).toContain('We are sorry.'); expect(over).not.toContain('call you')
+  })
+  it('goes on holding the piece for a client whose order ends unpaid, and says so', async () => {
+    const hold = async (x: Row = {}) => order({ state: 'held', holdUntil: days(2), ...x }), STILL = 'We still hold the piece for you until 12:00 on 28 December, India time.'
+    const one = await hold(), ended = await order({ state: 'cancelled', holdsPiece: null, cameFrom: one.id }, [['step', 'cancel', { byWhom: 'Buyer' }]], one.piece)
+    expect(await page(ended)).toMatchObject({ h1: 'This order has ended.', says: `Nothing has been charged. ${STILL}`, does: ['Begin again'] })
+    const two = await hold(), late = await order({ state: 'expired', cameFrom: two.id }, [], two.piece)
+    expect(await page(late)).toMatchObject({ says: `Nothing has reached us. ${STILL} You can begin again; your details are kept for 7 days. ${RUN_OUT}`, does: ['Begin again'] })
+    // While he orders, the hold has passed the piece on. It gets it back when the order ends.
+    const three = await hold({ state: 'released' }), waits = await page(await order({ state: 'awaiting', payBy: later(30), holdUntil: later(45), cameFrom: three.id }, [], three.piece))
+    expect(waits.text).toContain('Nothing is charged, and we go on holding the piece for you until 12:00 on 28 December, India time.'); expect(waits.text).not.toContain('becomes free again')
+  })
+  it('tells a client who has bought what we held for him that he has ordered it, and not that the hold has ended', async () => {
+    const hold = await order({ state: 'released', closedAt: later(-5) }), his = await order({ ...paid, cameFrom: hold.id }, [], hold.piece), p = await page(hold)
+    expect(p).toMatchObject({ h1: 'You have ordered this piece.', says: 'The link to your order is in your e-mail.', does: [] }); expect(p.title).toMatch(/^You have ordered this piece\. /); expect(p.html).not.toContain(his.token!)
+    // Somebody else has bought it after the hold.
+    const over = await order({ state: 'released', closedAt: days(-1) }); await order(paid, [], over.piece)
+    expect(await page(over)).toMatchObject({ h1: 'This hold has ended.', says: 'Please ask us if you would still like the piece.' })
   })
   it('leads from a hold to the order that came of it, never from an order that ran out', async () => {
     const hold = await order({ state: 'released' }), next = await order({ state: 'awaiting', cameFrom: hold.id }, [], hold.piece), p = await page(hold)
