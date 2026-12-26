@@ -1,5 +1,22 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { connect } from 'node:net'
 import sharp from 'sharp'
 import { check, until } from './lib'
+
+/** What nobody of the house sends: a phone that loses its connection in the middle of a sign-in, and requests that make no sense. */
+async function strangers(base: string) {
+  const { hostname, port, host } = new URL(base), json = { 'content-type': 'application/json' }
+  await new Promise<void>((done) => {
+    const line = connect(Number(port), hostname, () => { line.write(`POST /api/users/login HTTP/1.1\r\nHost: ${host}\r\nContent-Type: application/json\r\nContent-Length: 500\r\n\r\n{"email":`); setTimeout(() => { line.destroy(); done() }, 700) }).on('error', () => done())
+  })
+  const names = '.next/server/server-reference-manifest.json', functions = existsSync(names) ? Object.keys((JSON.parse(readFileSync(names, 'utf8')) as { node: object }).node) : []
+  await Promise.all([
+    fetch(`${base}/enquire`, { method: 'POST', headers: { ...json, accept: 'application/json' }, body: 'null' }),
+    fetch(`${base}/api/pieces`, { method: 'POST', headers: { ...json, 'X-HTTP-Method-Override': 'GET' }, body: '{"words of a stranger' }),
+    fetch(`${base}/api/pieces?where=words`), fetch(`${base}/api/pieces/%E0`), fetch(`${base}/contact`, { headers: { RSC: '1', 'Next-Router-State-Tree': 'words' } }),
+    ...functions.flatMap((id) => ['[{"name":"words of a stranger"}]', '[{"name":"render-list","args":{}}]', '{"words'].map((body) => fetch(`${base}/admin/login`, { method: 'POST', headers: { 'Next-Action': id, 'content-type': 'text/plain;charset=UTF-8' }, body }))),
+  ])
+}
 
 /**
  * A service outside asks /health every few minutes, and wakes somebody when it does not say that all is well. So it has to
@@ -7,7 +24,7 @@ import { check, until } from './lib'
  * look at the photographs that went well counts for five minutes.
  */
 export async function healthCheck(base: string, admin: { email: string; password: string }, stored: Map<string, unknown>) {
-  await check('health', '/health: all is well with a photograph on the site, and not when the storage has lost it', async ({ fail, note }) => {
+  await check('health', '/health: all is well with a photograph on the site, not when the storage has lost it, and whatever strangers send', async ({ fail, note }) => {
     const { token } = (await (await fetch(base + '/api/users/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(admin) })).json()) as { token: string }
     const headers = { authorization: `JWT ${token}` }, form = new FormData()
     form.append('file', new Blob([new Uint8Array(await sharp({ create: { width: 640, height: 800, channels: 3, background: '#8a6a2c' } }).jpeg().toBuffer())], { type: 'image/jpeg' }), 'health.jpg')
@@ -23,6 +40,12 @@ export async function healthCheck(base: string, admin: { email: string; password
     // The answer is kept for ten seconds.
     if (!(await until(async () => (await says()).startsWith('200 '), 14_000, 2000))) fail(`The photograph is on the site, and /health says ${await says()}`)
     await fetch(`${base}/api/media/${made.doc.id}`, { method: 'DELETE', headers })
-    note('With the photograph gone from the storage it answered 503, and 200 as soon as it was there again.')
+    const faults = async () => ((await (await fetch(`${base}/api/problems?limit=50&depth=0`, { headers })).json()) as { docs: { page: string; message: string; times: number }[] }).docs.map((d) => `${d.page}: ${d.message} (${d.times})`).sort()
+    const before = await faults()
+    await strangers(base)
+    await new Promise((r) => setTimeout(r, 11_000))
+    const more = (await faults()).filter((f) => !before.includes(f)), then = await says()
+    if (more.length || !then.startsWith('200 ')) fail(`What strangers sent was noted as a fault of the site: ${more.join('; ') || 'nothing on the list'}. /health says ${then}`)
+    note('With the photograph gone from the storage it answered 503, and 200 as soon as it was there again. A sign-in that broke off and requests that make no sense left no trace.')
   })
 }

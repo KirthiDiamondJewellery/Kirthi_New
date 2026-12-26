@@ -15,10 +15,19 @@ export function forTheLog(error: unknown): Record<string, unknown> {
  * address, a phone that lost its connection. A stranger can send that all day, and it is no fault of the site. Most of
  * these errors say so only until the request has been read. After that they would come from the site's own code.
  */
-export const unreadable = (error: unknown, read = false) => {
+const unreadable = (error: unknown, read = false) => {
   const e = (error ?? {}) as Broken
   if (/^(22021|22P05)$/.test(String(e.code ?? (e.cause as Broken | undefined)?.code))) return true
   return !read && (/^(SyntaxError|URIError)$/.test(e.name ?? '') || /^(aborted$|Upload timeout|Unexpected end of (form|file)|Malformed |Multipart: |Missing Content-Type|Unsupported content type|Request is not eligible)/i.test(e.message ?? ''))
+}
+
+/**
+ * Next hears of some errors that are no fault of the site either: a request that Payload reads before it minds its own
+ * errors, and a call of the admin's functions by somebody who is not signed in, often from a page left open overnight.
+ */
+export function isNoFault(error: unknown, { routePath, routeType }: { routePath: string; routeType: string }) {
+  const message = String((error as Broken | undefined)?.message), called = routeType === 'action'
+  return /^The router state header/.test(message) || (called && /^(Unauthorized|Unknown Server Function)/.test(message)) || ((called || routePath.includes('/api/')) && unreadable(error))
 }
 
 /** A visitor's request that could not be stored. The owner finds it on the first screen, and /health says it for an hour. */

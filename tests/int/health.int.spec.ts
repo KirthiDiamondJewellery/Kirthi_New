@@ -3,7 +3,7 @@ import { inspect } from 'node:util'
 import { NextRequest } from 'next/server'
 import pg from 'pg'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { getPayload, handleEndpoints, type Payload } from 'payload'
+import { getPayload, handleEndpoints, type Payload, UnauthorizedError } from 'payload'
 import sharp from 'sharp'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Dashboard } from '@/components/admin/Dashboard'
@@ -51,6 +51,15 @@ describe('a fault of the site', () => {
     expect(JSON.stringify(all)).not.toMatch(/Anita|anita@|90000|secret/)
     expect(await seen('owner')).toMatch(/Faults the site noted/)
     for (const role of ['editor', 'contributor']) expect(await seen(role)).not.toMatch(/Faults the site noted/)
+  })
+  it('is not that the admin turned somebody away, whose page was left open overnight, nor what a stranger writes into a call of its functions', async () => {
+    const admin = (error: unknown, routeType = 'action') => onRequestError(error, { path: '/admin', method: 'POST', headers: {} }, { ...where, routePath: '/(payload)/admin/[[...segments]]', routeType } as never)
+    for (const refused of [new UnauthorizedError(), new Error('Unauthorized'), new Error('Unknown Server Function: words of a stranger'), new SyntaxError('Unexpected token \'w\', "words of a stranger" is not valid JSON')]) await admin(refused)
+    await admin(new Error('The router state header was sent but could not be parsed.'), 'render')
+    expect(await noted()).toEqual([])
+    await admin(new TypeError('x is undefined'))
+    await admin(new SyntaxError('y is not valid JSON'), 'render')
+    expect((await noted()).map((p) => [p.page, p.message])).toEqual([['/admin/[[...segments]]', 'x is undefined'], ['/admin/[[...segments]]', 'y is not valid JSON']])
   })
   it('is for the owner alone, who may take it away', async () => {
     await fails(new Error('x'))
