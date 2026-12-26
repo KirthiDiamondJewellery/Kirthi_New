@@ -112,6 +112,7 @@ const faults = (site: string, secret: string): [string, Fault[]][] => [
     { what: 'a word the house does not use', at: '/contact', says: new RegExp(`/contact uses “${DEFAULT_BANNED[0]}”`), change: add(`<p>${DEFAULT_BANNED[0]}</p>`) },
     { what: 'a gap that somebody still has to fill in', at: '/shop', says: /\/shop has a gap that nobody has filled in: \[number of days\]/, change: add('<p>It is ready within [number of days].</p>') },
     { what: 'a picture loaded from somewhere else', at: '/', says: /loads or links https:\/\/example\.com\/pixel/, change: add('<img src="https://example.com/pixel.gif">') },
+    { what: 'a long number that an iPhone would call', at: '/shop', says: /\/shop lets an iPhone make a link to call/, change: swap(/<meta name="format-detection"[^>]*>/, '') },
   ]],
   ['security', [
     { what: 'a missing security header', at: '/', says: /missing the referrer-policy header/, change: (a) => { delete a.headers['referrer-policy'] } },

@@ -376,6 +376,8 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       for (const re of [/lorem ipsum/i, /\bTODO\b/, /\bplaceholder\b/i, /\bcoming soon\b/i, /\bsample (piece|product)\b/i, /!/]) {
         const m = t.match(re); if (m) fail(`${p.path} contains “${m[0]}”${m[0] === '!' ? ' (the house does not use exclamation marks)' : ''}`)
       }
+      // An iPhone makes a link to call out of every number that is long enough, unless the page says no. The number of a certificate has ten digits.
+      if (p.status === 200 && !/<meta name="format-detection" content="[^"]*telephone=no/.test(p.html)) fail(`${p.path} lets an iPhone make a link to call out of any long number`)
       // The words of a page may link anywhere: a photographer in the credits, a source under an article. Everything the page loads, and its header and footer, stays on the list.
       const main = p.html.slice(p.html.indexOf('<main'), p.html.indexOf('</main>'))
       for (const m of p.html.replace(main, () => main.replace(/<a\s[^>]*>/g, '')).matchAll(/(?:src|href)="(https?:\/\/[^"]+)"/g)) {

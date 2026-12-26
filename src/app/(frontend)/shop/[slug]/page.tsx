@@ -130,7 +130,7 @@ export default async function PiecePage({ params }: Props) {
       {piece.certificateLab || piece.certificateNumber ? (
         <section className="wrap" style={{ paddingTop: 0 }}>
           <h2 className="sec">Certificate</h2>
-          <h3>{[piece.certificateLab ? `${piece.certificateLab} report` : 'Report', piece.certificateNumber].filter(Boolean).join(' ')}</h3>
+          <p className="report">{[piece.certificateLab ? `${piece.certificateLab} report` : 'Report', piece.certificateNumber].filter(Boolean).join(' ')}</p>
           {f.certification ? <p className="sub" style={{ fontSize: 15, marginTop: 4 }}>{tie(f.certification)}</p> : null}
         </section>
       ) : null}

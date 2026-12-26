@@ -147,9 +147,11 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
         </Section>
       )
     }
-    case 'certificate':
-      if (!b.laboratory && !b.number && !asMedia(b.image) && !b.text) return null
-      return <Section b={b} label={b.heading || 'Certificate'}><div className={asMedia(b.image) ? 'cert' : undefined}>{asMedia(b.image) ? <Media media={b.image} ratio="3 / 4" zoom priority={priority} /> : null}<div><h3>{[b.laboratory ? `${b.laboratory} report` : null, b.number].filter(Boolean).join(' ')}</h3>{b.text ? <p className="sub" style={{ fontSize: 15, marginTop: 4 }}>{b.text}</p> : null}</div></div></Section>
+    case 'certificate': {
+      const report = [b.laboratory ? `${b.laboratory} report` : null, b.number].filter(Boolean).join(' ')
+      if (!report && !asMedia(b.image) && !b.text) return null
+      return <Section b={b} label={b.heading || 'Certificate'}><div className={asMedia(b.image) ? 'cert' : undefined}>{asMedia(b.image) ? <Media media={b.image} ratio="3 / 4" zoom priority={priority} /> : null}<div>{report ? <p className="report">{report}</p> : null}{b.text ? <p className="sub" style={{ fontSize: 15, marginTop: 4 }}>{b.text}</p> : null}</div></div></Section>
+    }
     case 'specTable': {
       const rows = ((b.rows ?? []) as any[]).filter((r) => r.label && r.value)
       return rows.length ? <Section b={b} label={b.heading}><dl className="bench">{rows.map((r, i) => <div key={r.id ?? i}><dt className="mono">{r.label}</dt><dd>{r.value}</dd></div>)}</dl></Section> : null

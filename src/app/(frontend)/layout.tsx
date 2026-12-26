@@ -26,6 +26,8 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { default: s.defaultTitle || s.name, template: `%s. ${s.name}` },
     verification: { google: s.googleVerification || undefined, other: s.bingVerification ? { 'msvalidate.01': s.bingVerification } : undefined },
     robots: OPEN,
+    // An iPhone makes a link to call out of every long number, and the number of a certificate is one. The boutiques' own numbers are links already.
+    formatDetection: { telephone: false },
     alternates: { types: { 'application/rss+xml': [{ url: '/journal/feed.xml', title: searchTitle(journal, s.name) }] } },
   }
 }
