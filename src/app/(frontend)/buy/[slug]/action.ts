@@ -16,5 +16,7 @@ export async function sendOrder(slug: string, _before: FormState, form: FormData
   const answer = await placeOrder(depsNow(await cms()), { slug, form, sender: senderOf(await headers()) })
   if ('go' in answer) redirect(answer.go)
   refresh()
-  return answer.state
+  // The State stands on the page once it is chosen how the piece is received. Until then nobody is led to a field that he cannot see.
+  const { state } = answer, { state: _unseen, ...errors } = state.errors
+  return errors.delivery ? { ...state, errors } : state
 }

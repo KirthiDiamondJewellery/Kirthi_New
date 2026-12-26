@@ -198,5 +198,8 @@ describe('the answer to the form', () => {
     expect(sent.mock.calls[0][1]).toMatchObject({ slug: 'x', form })
     sent.mockRestore()
     expect((await sendOrder('x', {} as FormState, form)).values).toEqual({ name: 'Anitha' })
+    // The State stands on the page once it is chosen how the piece is received. Nobody is led to a field that he cannot see.
+    const wrong = async (errors: Record<string, string>) => { vi.spyOn(place, 'placeOrder').mockResolvedValueOnce({ state: { values: {}, errors, form: null, quote: null, seal: null, n: 1 } }); return Object.keys((await sendOrder('x', {} as FormState, form)).errors) }
+    expect([await wrong({ name: 'a', delivery: 'b', state: 'c', agree: 'd' }), await wrong({ state: 'c', agree: 'd' })]).toEqual([['name', 'delivery', 'agree'], ['state', 'agree']])
   })
 })
