@@ -51,14 +51,14 @@ describe('a collection', () => {
 describe('a piece', () => {
   it('says that it is sold, whatever else is known of it', async () => {
     const line = async (slug: string) => (await draw(PiecePage(at(slug)))).match(/<\/h1><p class="meta">([^<]*)</)?.[1]
-    await make('pieces', { name: 'Sold ring', category: 'Ring', reference: 'KD-0301', availability: 'sold' }); await make('pieces', { name: 'Sold and no more', availability: 'sold' })
-    expect([await line('sold-ring'), await line('sold-and-no-more'), await line('a')]).toEqual(['Ring, ref. KD-0301, sold', 'Sold', undefined])
+    await make('pieces', { name: 'Sold ring', category: 'Ring', reference: 'KD-0301', availability: 'sold' }); await make('pieces', { name: 'Sold and no more', availability: 'sold' }); await make('pieces', { name: 'To be had' })
+    expect([await line('sold-ring'), await line('sold-and-no-more'), await line('to-be-had')]).toEqual(['Ring, ref. KD-0301, sold', 'Sold', undefined])
   })
 })
 
 describe('a list', () => {
   it('has a way to the pages beside it that is true of any order', async () => {
-    for (let i = 0; i < 24; i++) await make('pieces', { name: `Piece ${i}` })
+    for (let i = 0; i < 25; i++) await make('pieces', { name: `Piece ${i}` })
     const ways = async (page: number) => [...(await draw(BoutiqueList({ page }))).matchAll(/<a class="btn" [^>]*href="([^"]+)"[^>]*>([^<]*page)</g)].map((m) => `${m[2]}: ${m[1]}`)
     expect([await ways(1), await ways(2)]).toEqual([['Next page: /shop/page/2'], ['Previous page: /shop']])
   })
@@ -88,8 +88,8 @@ describe('questions', () => {
     expect(few).not.toContain('<details')
   })
   it('in three groups or more have links to them, each to its own, also when two have the same heading', async () => {
-    const asked = (await payload.find({ collection: 'faqs', limit: 9 })).docs.map((f) => f.id), group = (heading: string, from: number) => ({ blockType: 'faqGroup', heading, faqs: asked.slice(from, from + 3) })
-    await make('pages', { title: 'Groups', slug: 'groups', layout: [group('Visiting us', 0), group('Price', 3), group('Price', 6)] })
+    const group = async (heading: string) => { const faqs: number[] = []; for (const n of [1, 2, 3]) faqs.push((await make('faqs', { question: `${heading}, question ${n}?`, answer: 'An answer.' })).id); return { blockType: 'faqGroup', heading, faqs } }
+    await make('pages', { title: 'Groups', slug: 'groups', layout: [await group('Visiting us'), await group('Price'), await group('Price')] })
     const html = await draw(AnyPage(page('groups'))), places = [...html.matchAll(/<section[^>]* id="([^"]+)"/g)].map((m) => m[1])
     expect([...html.matchAll(/<a href="#([^"]+)">([^<]+)</g)].map((m) => [m[1], m[2]])).toEqual([[places[0], 'Visiting us'], [places[1], 'Price'], [places[2], 'Price']])
     expect(places.slice(0, 2)).toEqual(['questions-visiting-us', 'questions-price'])
