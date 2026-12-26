@@ -352,7 +352,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
     })
     await need('the minimal boutique', '/api/boutiques', { name: 'Minimal boutique', slug: 'template-boutique-minimal', streetAddress: '1 Test Road', locality: 'Calicut', phone: '+91 98470 86002', hours: [{ days: ['Monday', 'Wednesday', 'Friday'], opens: '10:00', closes: '19:00' }], _status: 'published' })
     await need('the full page', '/api/pages', { title: 'The Heritage', slug: 'template-heritage', kicker: 'Since 1975', introduction: 'Dealing in diamonds since 1975.', layout: [{ blockType: 'processSteps', heading: 'Three dates', steps: [{ title: 'Nineteen seventy-five', text: 'The family enters the trade.' }, { title: 'Two thousand and six' }] }, { blockType: 'facts' }, { blockType: 'callToAction', heading: 'Start with a conversation', action: 'consultation' }], _status: 'published' })
-    // A page that says nothing at all is described by the sentence for the whole site.
+    // A page that says nothing at all is described by its name and the sentence for the whole site.
     const spoken = await fetch(`${base}/api/globals/site-settings`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ defaultDescription: 'What this test site is about.' }) })
     if (!spoken.ok) throw new Error(`Could not set the sentence for the whole site: ${(await spoken.text()).slice(0, 300)}`)
     await need('the minimal page', '/api/pages', { title: 'Minimal page', slug: 'template-page-minimal', _status: 'published' })
@@ -475,7 +475,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
       ...['Visiting', 'Price', 'Certificates', 'Price', 'Repairs'].map((heading) => ({ blockType: 'faqGroup', heading, faqs: [faq, long] })),
     ]
     await need('a page with every ground and width', '/api/pages', { title: 'Every ground and width', slug: 'template-looks', layout: [...looks, ...inText], _status: 'published' })
-    await need('an article with every ground and width', '/api/journal', { title: 'Every ground and width', slug: 'template-article-looks', summary: 'A test of the looks.', directAnswer: 'A test of the looks.', author, publishedOn: '2020-01-01T00:00:00.000Z', layout: [...looks, ...inText], sources: [{ title: 'A source whose title is so long that it takes more than one line of an article, on a wide screen as well as on a phone', url: 'https://example.com/report' }, { title: 'A short source' }], _status: 'published' })
+    await need('an article with every ground and width', '/api/journal', { title: 'Every ground and width in an article', slug: 'template-article-looks', summary: 'A test of the looks.', directAnswer: 'A test of the looks.', author, publishedOn: '2020-01-01T00:00:00.000Z', layout: [...looks, ...inText], sources: [{ title: 'A source whose title is so long that it takes more than one line of an article, on a wide screen as well as on a phone', url: 'https://example.com/report' }, { title: 'A short source' }], _status: 'published' })
     if (!(await until(async () => (await read('/template-looks')).status === 200 && (await read('/journal/template-article-looks')).status === 200, 20000, 500))) return fail('The pages with every ground and width did not appear')
     const eye = await browser.newPage()
     for (const [look, at] of [[standsOut, ['/template-looks', '/journal/template-article-looks']], [widthSettings, ['/template-looks', '/journal/template-article-looks']], [beneathHead, ['/shop', '/journal', '/contact', '/template-heritage', '/template-boutique-minimal']], [beneathBar, ['/pages/template-policy']], [stopsInSight, ['/template-kochi']], [oneMainButton, ['/template-heritage']], [wholeWords, ['/shop']],
@@ -634,6 +634,10 @@ export async function storyChecks(base: string, admin: { email: string; password
     for (const path of ['/brides/template-story', '/bespoke/template-commission']) if ((await back(path)) !== '/') fail(`${path} should lead back to the home page while the page that lists it does not exist`)
     await house('brides', 'Kirthi Brides', [{ blockType: 'bridalSelection', heading: 'Stories', mode: 'latest', limit: 24 }])
     await house('bespoke', 'Custom Jewellery', [{ blockType: 'commissionSelection', heading: 'Commissions', mode: 'latest', limit: 24 }])
+    // Whoever publishes a page goes to see it at once.
+    const since = Date.now(), there = async (path: string) => (await read(path)).status === 200
+    if (await until(async () => (await there('/brides')) && (await there('/bespoke')), 30000, 500)) note(`A page could be opened ${((Date.now() - since) / 1000).toFixed(1)} s after it was published.`)
+    else fail('A page that was published half a minute ago still cannot be opened')
     if (!(await until(async () => (await back('/brides/template-story')) === '/brides' && (await back('/bespoke/template-commission')) === '/bespoke', 30000, 500))) fail('The way back does not lead to the page that lists the stories, or the commissions, once it is published')
 
     // What each page must show, in this order from top to bottom, and what it must not show.

@@ -25,7 +25,7 @@ export function SearchPreview({ house, host, before, home }: { house: string; ho
       <div className="seo-preview" aria-label="How this page may appear in a search result">
         <div className="u">{[host, ...`${before}${v.slug}`.split('/').filter(Boolean)].join(' › ')}</div>
         <div className="t">{cut(searchTitle(own, house, alone), SHOWN + 1)}</div>
-        <div className="d">{cut(description || 'The first words of the page stand here, or the description from the site settings if the page has none.', 158)}</div>
+        <div className="d">{cut(description || 'The first words of the page stand here. If it has none: its name, and the description from the site settings.', 158)}</div>
       </div>
     </div>
   )

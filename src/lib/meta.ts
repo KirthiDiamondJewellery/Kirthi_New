@@ -3,7 +3,7 @@ import { stillOf } from '@/components/Media'
 import { journalTitle, settings, SITE_URL } from './cms'
 import { sized } from './pictures'
 import { searchTitle } from './searchTitle'
-import { clip, oneLine, safeCanonical } from './text'
+import { clip, oneLine, safeCanonical, sentences } from './text'
 
 /** Search engines may show full snippets and large image and film previews. */
 export const OPEN = { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1, 'max-video-preview': -1, googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1, 'max-video-preview': -1 } } as const
@@ -17,8 +17,9 @@ type Fallback = { title: string; description?: string | null; image?: { url: str
 export async function pageMeta(path: string, fallback: Fallback, seo?: Seo): Promise<Metadata> {
   const [s, journal] = await Promise.all([settings(), journalTitle()])
   const title = clip(oneLine(seo?.title || fallback.title), 110)
-  // A page of photographs alone, on a site without a description of its own, still says what it is and whose.
-  const description = clip(oneLine(seo?.description || fallback.description || s.defaultDescription || `${title}. ${s.name}.`), 300)
+  // A page that says nothing itself, one of photographs alone for instance, is described by the sentence for the whole
+  // site. Its own name stands before it: a search engine takes two pages with one description for the same page twice.
+  const description = clip(oneLine(seo?.description || fallback.description || sentences(title, s.defaultDescription || `${s.name}.`)), 300)
   const self = SITE_URL + (path === '/' ? '' : path)
   // A canonical is honoured only when it stays on this site.
   const url = safeCanonical(SITE_URL, seo?.canonical) ?? self
