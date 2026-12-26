@@ -54,6 +54,43 @@ export async function menuByKeys(page: Page, url: string, fail: Say) {
   if (!(await until(page, ''))) fail('the menu does not close with its own button')
 }
 
+/**
+ * A window opened by a finger or a mouse. Safari puts the ring of the keyboard round whatever a window gives the focus to, after a tap as well:
+ * the wordmark in the menu, the grip of the sheet, “Close” above a photograph. Whoever then presses a key has to see it.
+ * And an iPhone fills the strip beneath its own bar with the colour of what is fixed or sticky at the lower edge. From something as large
+ * as the screen it takes none, so the strip beneath a dark window stayed as pale as the page.
+ */
+export async function byHand(page: Page, url: string, id: string, opener: string, fail: Say) {
+  const size = page.viewportSize()!
+  await page.setViewportSize({ width: 390, height: 700 })
+  await page.goto(url, { waitUntil: 'load' })
+  await page.waitForTimeout(400)
+  // As a finger does it there: a tap on a button that is given no focus.
+  await page.evaluate((opener) => [...document.querySelectorAll<HTMLElement>(opener)].find((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden')!.dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true, cancelable: true })), opener)
+  if (!(await until(page, id))) return fail(`a tap does not open “${id}”`)
+  await page.waitForTimeout(500)
+  const ring = () => page.evaluate(() => { const a = document.activeElement!; return a !== document.body && getComputedStyle(a).outlineStyle !== 'none' ? a.getAttribute('aria-label') || a.textContent!.trim().slice(0, 40) || a.tagName : '' })
+  const worn = await ring()
+  if (worn) fail(`after a tap that opens “${id}”, the ring of the keyboard lies round “${worn}”`)
+  const edge = await page.evaluate((id) => {
+    const none = 'rgba(0, 0, 0, 0)', ground = getComputedStyle(document.querySelector(`#${id} .panel`)!).backgroundColor
+    let colour = none
+    for (let e = document.elementFromPoint(innerWidth / 2, innerHeight - 4); e; e = e.parentElement) {
+      const s = getComputedStyle(e), r = e.getBoundingClientRect()
+      if (r.width < innerWidth * 0.9 || r.height <= 10) continue
+      if (colour === none) colour = s.backgroundColor
+      if (s.position === 'fixed' || s.position === 'sticky') return r.height < innerHeight * 0.9 && colour === ground
+    }
+    return false
+  }, id)
+  if (!edge) fail(`beneath the bar of an iPhone “${id}” ends in the colour of the page`)
+  await page.keyboard.press('Shift')
+  if (!(await ring())) fail(`after a tap and then a key, nothing shows where the keyboard is in “${id}”`)
+  await page.keyboard.press('Escape')
+  await until(page, '')
+  await page.setViewportSize(size)
+}
+
 /** What lies open when the visitor goes back does not stay on top of the page before. */
 export async function backCloses(page: Page, base: string, fail: Say) {
   await page.goto(base + '/shop', { waitUntil: 'load' })
