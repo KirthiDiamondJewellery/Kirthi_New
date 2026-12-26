@@ -21,7 +21,8 @@ export async function noteProblem(error: unknown, at: { page: string; path: stri
   // The folder names in brackets are for the people who build the site.
   const page = at.page.replace(/\/\([^)]*\)/g, '').replace(/\/(page|route)$/, '') || '/'
   const kind = [e.name ?? 'Error', e.code ?? e.cause?.code, e.digest].filter(Boolean).join(' ')
-  const fault: Fault = { page, example: at.path.split('?')[0].slice(0, 200), kind, message: plain(String(e.message ?? error ?? '')) }
+  // The owner shows this list to whoever looks after the site, and what stands behind /reset/ is the key to somebody's account.
+  const fault: Fault = { page, example: at.path.split('?')[0].replace(/(\/reset\/).+/, '$1…').slice(0, 200), kind, message: plain(String(e.message ?? error ?? '')) }
   const key = `${page} ${kind} ${fault.message}`.slice(0, 400)
   const seen = pending.get(key) ?? { fault, times: 0, writtenAt: 0, at: 0 }
   seen.times++

@@ -85,6 +85,10 @@ describe('a fault of the site', () => {
     await another.noteProblem(new Error('x'), { page: '/api/users/login', path: '/api/users/login' })
     expect(failedHere('/api/users/login', Date.now() - HOUR)).toBe(true)
   })
+  it('holds no key to an account, because the owner shows the list to others', async () => {
+    await fails(new Error('x'), '/admin/reset/0123456789abcdef0123456789abcdef01234567')
+    expect((await noted()).map((p) => p.example)).toEqual(['/admin/reset/…'])
+  })
   it('is for the owner alone, who may take it away', async () => {
     await fails(new Error('x'))
     const [p] = await noted()
