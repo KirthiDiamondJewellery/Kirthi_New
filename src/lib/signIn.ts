@@ -1,6 +1,6 @@
 import { pbkdf2 } from 'node:crypto'
 import { promisify } from 'node:util'
-import { type AuthStrategy, type CollectionAfterErrorHook, type CollectionAfterLoginHook, type CollectionAfterOperationHook, type CollectionBeforeOperationHook, commitTransaction, initTransaction, JWTAuthentication, LockedAuth, type Payload } from 'payload'
+import { type AuthStrategy, type CollectionAfterErrorHook, type CollectionAfterLoginHook, type CollectionAfterOperationHook, type CollectionBeforeOperationHook, commitTransaction, initTransaction, JWTAuthentication, LockedAuth, type Payload, type PayloadRequest } from 'payload'
 import { generateCookie, parseCookies } from 'payload/shared'
 import { write } from '@/hooks/audit'
 import { signTime, verifyTime } from './enquiry'
@@ -14,14 +14,16 @@ const YEAR = 365 * 24 * 3600
 /**
  * Payload takes a sign-in only from pages of the address in the setting. The site has others, which the host gives it, and
  * there everything could be read and nothing saved. So a sign-in counts as well when the page and the request have the
- * same address: a browser says so by itself, and no other site can make it.
+ * same address: a browser says so by itself, and no other site can make it. Only a page that came over an open line can
+ * be anybody's under that name.
  * It stands in the place of the one Payload brings along, which would only ask a silent database a second time.
  */
 export const signedIn: AuthStrategy = {
   name: 'local-jwt',
   authenticate: (args) => {
-    const headers = new Headers(args.headers), from = headers.get('origin')
-    if (from && URL.canParse(from) && new URL(from).host === headers.get('host')) { headers.delete('origin'); headers.set('sec-fetch-site', 'same-origin') }
+    const headers = new Headers(args.headers), from = headers.get('origin') ?? '', page = URL.canParse(from) ? new URL(from) : null
+    const open = page?.protocol === 'http:' && headers.get('x-forwarded-proto')?.startsWith('https')
+    if (page?.host === headers.get('host') && !open) { headers.delete('origin'); headers.set('sec-fetch-site', 'same-origin') }
     // A person who could not be looked up is nobody to Payload. That the database failed is kept, so that they are told so.
     const findByID: Payload['findByID'] = (asked) => args.payload.findByID(asked).catch((e) => { if (args.req && e.status !== 404) args.req.context.unanswered = e; throw e })
     return JWTAuthentication({ ...args, headers, payload: Object.create(args.payload, { findByID: { value: findByID } }) })
@@ -29,7 +31,7 @@ export const signedIn: AuthStrategy = {
 }
 
 type Account = { id: number; email: string; name?: string | null; lockUntil?: string | null; strangersLockedUntil?: string | null }
-const account = (payload: Payload, email?: string) => (email ? payload.db.findOne<Account>({ collection: 'users', where: { email: { equals: email.trim().toLowerCase() } } }) : null)
+const account = (payload: Payload, email?: string, req?: PayloadRequest) => (email ? payload.db.findOne<Account>({ collection: 'users', where: { email: { equals: email.trim().toLowerCase() } }, req }) : null)
 const closed = (until?: string | null) => Boolean(until) && new Date(until!) > new Date()
 const mark = (id: number) => `payload-device-${id}`
 const markKey = (payload: Payload, id: number) => `${payload.secret}:device:${id}`
@@ -80,7 +82,7 @@ export const beforeUnlock: CollectionBeforeOperationHook = async ({ args, operat
 /** A lock that somebody lifts is lifted for everybody, and it stands in the record of changes. */
 export const noteUnlock: CollectionAfterOperationHook = async ({ args, operation, req, result }) => {
   if (operation !== 'unlock') return result
-  const user = await account(req.payload, (args as { data: { email?: string } }).data.email)
+  const user = await account(req.payload, (args as { data: { email?: string } }).data.email, req)
   if (user) {
     await req.payload.db.updateOne({ collection: 'users', id: user.id, data: { strangersLockedUntil: null }, req, returning: false })
     await write(req, { action: 'lock lifted', area: 'users', document: String(user.id), title: user.name || user.email })
