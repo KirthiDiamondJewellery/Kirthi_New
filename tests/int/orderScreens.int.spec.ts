@@ -4,7 +4,7 @@ import { prerenderToNodeStream } from 'react-dom/static'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { signTime } from '@/lib/enquiry'
 import type { Actor, NewEvent, Order, Said } from '@/lib/orders/contract'
-import { orderNow, together } from '@/lib/orders/rules'
+import { lockKey, newReference, newToken, orderNow, together } from '@/lib/orders/rules'
 import { RAN } from '@/lib/orders/staffEndpoints'
 import { near } from '@/lib/orders/words'
 import { KV, mailServer } from '@/lib/selling'
@@ -43,8 +43,9 @@ async function press(who: string | null, path: string, fields: Input, { json, lo
 const make = async (collection: string, data: object) => ((await payload.create({ collection: collection as 'orders', data: data as never, overrideAccess: true, showHiddenFields: true, depth: 0 })) as { id: number }).id
 let n = 0
 const piece = (name: string, x: object = {}) => { const { id: _, ...p } = aPiece({ name, slug: `piece-${++n}`, huid: `SC${`${n}`.padStart(4, '0')}`, liesAt: null, ...x }); return make('pieces', p) }
+/** Each has a buyer of its own, unless it says otherwise: the screen looks for more orders of the same person. */
 const order = async (name: string, x: Partial<Order>, events: NewEvent[] = []) => {
-  const id = await piece(name), made = await make('orders', { ...orderFor(id, x), title: name, pieceCopy: { id, slug: `piece-${n}`, name, days: 14, stones: [], hallmark: 'huid' } })
+  const id = await piece(name), made = await make('orders', { ...orderFor(id, { buyerEmail: `buyer-${n}@screens.invalid`, phoneClean: `9198${`${n}`.padStart(8, '0')}`, ...x }), title: name, pieceCopy: { id, slug: `piece-${n}`, name, days: 14, stones: [], hallmark: 'huid' } })
   await together(payload, async (t) => { for (const e of events) await t.write({ ...e, order: made }) })
   return { id: made, piece: id }
 }
@@ -217,12 +218,14 @@ describe('the tab “Check”', () => {
   })
   it('runs the timer and the comparison, and keeps what came of them for the next who looks', async () => {
     theirs.tidy.mockResolvedValue({ done: { 'E-mails sent': 2, 'Orders asked about': 0 }, left: ['Orders: Razorpay does not answer.'] })
-    theirs.books.mockResolvedValue({ seen: 14, odd: ['pay_9: ₹5,000 without an order.'] })
+    theirs.books.mockResolvedValueOnce({ seen: 0, odd: ['Razorpay has not answered.'] }).mockResolvedValue({ seen: 14, odd: ['pay_9: ₹5,000 without an order.'] })
+    const check = async () => lines(await draw(await SellingCheck({ payload, searchParams: { said: 'books' }, user: users.editor } as never)))
     expect([said(await press('editor', RUN, { do: 'tidy' })), said(await press('editor', RUN, { do: 'books', days: '999' })), theirs.books.mock.calls[0][1]]).toEqual(['tidy', 'books', 60])
+    // Where nobody answered, no number of payments claims to have been counted.
+    expect(await check()).toEqual(expect.arrayContaining([expect.stringMatching(/^Asked at .*, 60 days back\.$/), 'What was found', 'Razorpay has not answered.']))
     await press('editor', RUN, { do: 'books', days: 'x' })
     expect([theirs.books.mock.calls[1][1], Object.keys((await payload.kv.get(RAN)) as object).sort()]).toEqual([7, ['books', 'tidy']])
-    const html = lines(await draw(await SellingCheck({ payload, searchParams: { said: 'books' }, user: users.editor } as never)))
-    expect(html).toEqual(expect.arrayContaining(['The two lists were compared. The result stands below.', expect.stringMatching(/^Run by hand at .*: E-mails sent: 2\.$/), 'Orders: Razorpay does not answer.', expect.stringMatching(/, 7 days back: 14 payments\.$/), 'pay_9: ₹5,000 without an order.']))
+    expect(await check()).toEqual(expect.arrayContaining(['Done. What was found stands below.', expect.stringMatching(/^Run by hand at .*: E-mails sent: 2\.$/), 'Orders: Razorpay does not answer.', expect.stringMatching(/, 7 days back: 14 payments\.$/), 'pay_9: ₹5,000 without an order.']))
     expect(await draw(await SellingCheck({ payload, searchParams: {}, user: users.contributor } as never))).toContain('This is for the owner and for editors.')
   })
   it('takes the last number of an order from the owner alone', async () => {
@@ -302,6 +305,11 @@ describe('what stands on the screens', () => {
     expect([side, lines(await draw(PieceNowCell({ rowData: { id: held.piece, availability: 'available' } } as never))), PieceNow({ data: {} } as never), PieceNowCell({})]).toEqual([[expect.stringMatching(/^Held for a client until .*$/), 'Sold or held'], [expect.stringMatching(/^Held for a client until /)], null, null])
     expect([lines(await draw(OrderNeedsCell({ payload, rowData: { id: late } } as never))), lines(await draw(OrderNeedsCell({ payload, rowData: { id: held.id } } as never))), OrderNeedsCell({})]).toEqual([[expect.stringMatching(/^Late since /)], [expect.stringMatching(/^Held for the client until /)], null])
   })
+  it('a sale whose papers were deleted after their time still says that the piece is sold', async () => {
+    const p = await piece('Old ring'), id = await make('orders', { mode: 'live', state: 'sold', reference: newReference(), token: newToken(), title: 'Old ring', piece: p, madeToOrder: false, holdsPiece: lockKey('live', p), pieceCopy: { id: p, slug: 'old-ring', name: 'Old ring', days: 0, stones: [], hallmark: 'huid' } }), html = await tab(p, 'editor')
+    // Nobody is named there, so no part of the screen is called after anybody.
+    expect([lines(html).slice(0, 2), buttons(html), lines(await view(id, 'editor')).slice(1, 7)]).toEqual([['Sold in the boutique.', 'Open the sale'], ['Back on sale'], ['Old ring', 'Sold in the boutique', 'What to do now', 'Nothing to do.', 'Other steps', 'Back on sale']])
+  })
   it('the screen of an order begins with what to do now, and has a button for whatever is possible', async () => {
     const html = await view(fresh.id, 'editor'), read = lines(html), { order: o } = await row(fresh.id)
     expect(read.slice(0, 9)).toEqual([`Order ${o.number}`, expect.stringContaining('Quiet ring'), 'Paid', expect.stringMatching(/^Promised by /), 'Anitha Secret, +91 98000 00009', 'Meera looks after it', expect.stringMatching(/^Reference until it was paid: /), 'What to do now', 'Write the bill and send it.'])
@@ -312,6 +320,17 @@ describe('what stands on the screens', () => {
     expect(buttons(atOnce)).toEqual([])
     // Nobody is brought here who looks after texts. If he is, he finds nothing.
     expect(await view(fresh.id, 'contributor')).toBe('')
+  })
+  it('two orders of one person within a week that pass the limit together ask for the PAN, as long as it can be asked for', async () => {
+    const twin = { state: 'paid', handler: users.editor.id, buyerEmail: 'twin@screens.invalid', amount: 15000000, paidAmount: 15000000 } as const, one = await order('Twin ring', twin), two = await order('Twin chain', twin)
+    const says = async ({ id }: { id: number }) => { const html = await view(id, 'editor'), all = lines(html); return [all[all.indexOf('What to do now') + 1], all.some((l) => l.startsWith('Together these orders come to ₹3,00,000, more than ₹2,00,000.')), buttons(html).includes('Ask for the PAN again')] }
+    const now = (id: number, data: Partial<Order>) => payload.db.updateOne({ collection: 'orders', id, data } as never), first = 'This buyer has more orders from the same 7 days, together ₹3,00,000. The law then asks for the PAN, as for one order. They stand below, under The buyer.'
+    expect([await says(one), await says(two)]).toEqual([[first, true, true], [first, true, true]])
+    // What has been handed over can no longer wait for it, and an order that has ended is no sale.
+    await now(two.id, { state: 'delivered', deliveredAt: ago(60) })
+    expect(await says(two)).toEqual([expect.not.stringContaining('more orders'), true, false])
+    await now(two.id, { state: 'cancelled', closedAt: ago(10) })
+    expect([await says(one), await says(two)]).toEqual([[expect.not.stringContaining('more orders'), false, true], [expect.not.stringContaining('more orders'), false, false]])
   })
   it('the screen of an order does not repeat what an address claims', async () => {
     const top = async (said: string) => lines(await view(fresh.id, 'editor', { said }))[0], { number } = (await row(fresh.id)).order

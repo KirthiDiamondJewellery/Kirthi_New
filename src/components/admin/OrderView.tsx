@@ -21,7 +21,7 @@ import { Block, type Row, Rows, Step } from './Steps'
 
 const ORDERS = '/admin/collections/orders', RAZORPAY = 'https://dashboard.razorpay.com/'
 /** They tell nobody anything and take nothing away, so their button stands there at once. */
-const HARMLESS = ['take', 'show-pan', 'look', 'more-time'], OUT = ['pack', 'send', 'ready']
+const HARMLESS = ['take', 'show-pan', 'look', 'more-time'], OUT = ['pack', 'send', 'ready'], GONE = ['cancelled', 'returned', 'expired', 'released']
 /** The other answers to the same question: beside an alarm, or beside the button that a line names. */
 const BESIDE: Record<string, string[]> = { 'show-pan': ['pan-ok', 'pan-ask'], 'pan-ok': ['pan-ask'], 'take-back': ['repair-in'], deliver: ['came-back'], 'paid-by-transfer': ['end'] }
 const AT_ALARM: Partial<Record<AlarmCode, string[]>> = { 'money-back': ['part-ok'], return: ['repair-in'], 'parcel-missing': ['came-back', 'take-back'] }
@@ -93,6 +93,10 @@ export async function OrderView({ doc, payload, searchParams, user }: DocumentVi
     // Where several answers are possible none of them is the next thing to do. Nor is another date, as long as the piece can still go.
     return { need, plain: step !== 'new-date' && !(alarm && AT_ALARM[alarm.code]), asks: fresh([...asks, ...(alarm ? askDone(x, site, alarm.e.id) : [])]), why: answer && answer !== true && !['not-now', 'too-early'].includes(answer) ? saidOf(answer, x, site) : null }
   })
+  // Whoever writes the bill has to know of the other orders. The PAN is asked for before the piece goes.
+  const together = also.filter((a) => a.number && !GONE.includes(a.state)), sum = [o, ...together].reduce((n, a) => n + (a.amount ?? 0), 0), counted = together.length > 0 && !GONE.includes(o.state) && sum > (site.facts.idThreshold ?? 200000) * 100
+  const askPan = counted && !o.needsPan && !['open', 'lost'].includes(o.dispute ?? '') ? fresh(asked('pan-ask')) : [], goesOut = now.findIndex((n) => OUT.includes(n.need.step ?? ''))
+  if (askPan.length) now.splice(goesOut < 0 ? now.length : goesOut, 0, { need: { level: 'today', text: `This buyer has more orders from the same ${LIMITS.togetherDays} days, together ${money(sum)}. The law then asks for the PAN, as for one order. They stand below, under The buyer.` }, plain: true, asks: askPan, why: null })
   const stop = o.packingAt && can(x, 'send', who, site) === 'stop-parcel' ? saidOf('stop-parcel', x, site) : null
   const first = now.find((n) => n.plain && n.asks.length)?.asks[0]
   // Everything else that can be done, and what cannot be done yet, with the reason.
@@ -103,8 +107,10 @@ export async function OrderView({ doc, payload, searchParams, user }: DocumentVi
   const claims = ['held', 'sold'].includes(o.state) && c ? PIECE_STEPS.filter((s) => canClaim(o, s, who, site.now) === true).flatMap((s) => askPiece(s, { holder: o, site, needsPan: Boolean(o.needsPan), staff: true })) : []
   const onPiece = (a: Ask) => <Step key={a.step} ask={{ ...a, send: { from: 'order' } }} action={`/api/pieces/${c?.id}/now`} />
 
+  const person: Row[] = [['Name', oneLine(o.buyerName)], ['Phone', o.buyerPhone && readable(o.buyerPhone)], ['E-mail', o.buyerEmail], ['When to reach the buyer', oneLine(o.reach)]]
+  const wanted: Row[] = [['How it is received', o.delivery && (o.delivery === 'collect' ? `Collected at ${boutique(site, o.collectAt)?.name ?? 'a boutique'}` : 'By insured courier')], ['Somebody else may collect it', oneLine(o.otherCollects)], ['Received by', oneLine(o.recipientName)], ['The buyer’s own address', ownAddress(o)],
+    [o.madeToOrder ? 'Size and wishes' : 'Wishes', o.wishes?.trim() && <span className="ko-asTyped">{o.wishes.trim()}</span>], ['Agreed', o.agreed?.trim() && <span className="ko-asTyped">{o.agreed.trim()}</span>]]
   const paid = Boolean(o.number), goes = paid && o.delivery === 'courier' && (['paid', 'making', 'sent'].includes(o.state) || Boolean(o.repairSince)), bill = paid ? forTheBill(o, site) : [], parcel = goes ? forTheCourier(o) : []
-  const together = also.filter((a) => a.number && !['cancelled', 'returned'].includes(a.state)), sum = [o, ...together].reduce((n, a) => n + (a.amount ?? 0), 0), limit = (site.facts.idThreshold ?? 200000) * 100
   const link = `${site.url}/order/${o.token}`, step = (a: Ask, open = true) => <Step key={keyOf(a)} ask={a} action={action} open={open && HARMLESS.includes(a.step)} first={a === first} />
 
   return (
@@ -157,17 +163,17 @@ export async function OrderView({ doc, payload, searchParams, user }: DocumentVi
         <Rows rows={parcel} />
         {o.pin && o.stateCode && !pinFits(o.pin, o.stateCode) ? <p><strong>The PIN code and the State do not match our table. Please ask the buyer.</strong></p> : null}
       </Block> : null}
-      <Block title={['held', 'sold', 'released'].includes(o.state) && !o.placedAt ? 'The client' : 'The buyer'}>
-        <Rows rows={[['Name', oneLine(o.buyerName)], ['Phone', o.buyerPhone && readable(o.buyerPhone)], ['E-mail', o.buyerEmail], ['When to reach the buyer', oneLine(o.reach)]]} />
+      {/* A sale in the boutique names nobody. */}
+      {[...person, ...wanted].some(([, value]) => value) ? <Block title={['held', 'sold', 'released'].includes(o.state) && !o.placedAt ? 'The client' : 'The buyer'}>
+        <Rows rows={person} />
         <Answer data={{ phone: o.buyerPhone ?? '', email: o.buyerEmail ?? '' }} />
-        <Rows rows={[['How it is received', o.delivery && (o.delivery === 'collect' ? `Collected at ${boutique(site, o.collectAt)?.name ?? 'a boutique'}` : 'By insured courier')], ['Somebody else may collect it', oneLine(o.otherCollects)], ['Received by', oneLine(o.recipientName)], ['The buyer’s own address', ownAddress(o)],
-          [o.madeToOrder ? 'Size and wishes' : 'Wishes', o.wishes?.trim() && <span className="ko-asTyped">{o.wishes.trim()}</span>], ['Agreed', o.agreed?.trim() && <span className="ko-asTyped">{o.agreed.trim()}</span>]]} />
+        <Rows rows={wanted} />
         {also.length ? <>
           <h3>Other orders of the same person within {LIMITS.togetherDays} days</h3>
           <ul>{also.map((a) => <li key={a.id}><a href={`${ORDERS}/${a.id}`}>{a.number ?? a.reference}, {pieceName(a)}</a>: {LABEL[a.state](a).staff}, {money(a.amount ?? 0)}</li>)}</ul>
-          {together.length && sum > limit ? <p><strong>Together these orders come to {money(sum)}, more than {money(limit)}. The law then asks for the PAN, as for one order.</strong>{o.needsPan ? '' : ' Call the buyer, and press “Ask for the PAN again” under Other steps.'}</p> : null}
+          {counted ? <p><strong>Together these orders come to {money(sum)}, more than {money((site.facts.idThreshold ?? 200000) * 100)}. The law then asks for the PAN, as for one order.</strong></p> : null}
         </> : null}
-      </Block>
+      </Block> : null}
       {o.priceCopy ? <Block title="Price">
         <Rows rows={[...partsOf(o).map((p): Row => [p.label, `${money(p.paise)}${p.from ? ` (${p.from})` : ''}`]), ['Value before GST', money(o.priceCopy.taxable)], ...taxOf(o).map((t): Row => [t.label, money(t.paise)]), ['Total', money(o.priceCopy.total)],
           ['Gold rate', o.priceCopy.gold && [`${money(o.priceCopy.gold.perGram)} per gram, for ${day(new Date(o.priceCopy.gold.rateDate))}`, o.priceCopy.gold.readAt && `read at ${moment(new Date(o.priceCopy.gold.readAt))}`, o.priceCopy.gold.source].filter(Boolean).join(', ')]]} />

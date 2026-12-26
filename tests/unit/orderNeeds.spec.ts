@@ -104,7 +104,7 @@ describe('what an alarm says', () => {
       says('not-collected', order({ attempt: 'taken' }), { payment: 'pay_1' }), says('refund-failed', paid), says('refund-late', ended({ refundBy: days(-1) })), says('refund-late', ended({ refundBy: days(-1), byTransfer: true })),
       says('paid-back', ended({ refundedAt: days(-1) })), says('paid-back-twice', paid), says('return', order({ state: 'delivered', returnWhy: 'fault', returnWish: 'replace' })), says('return', order({ state: 'delivered', returnWhy: 'mind' }), {}, aSite({ s: COLLECT })),
       says('unknown-money', null, { payment: 'pay_9', amount: 1200000 }), says('unknown-money', null, { payment: 'pay_9', amount: 12050, currency: 'USD' }), says('bank-waiting', paid), says('no-answer'), says('key-refused'),
-      says('no-links', null, { code: 'BAD_REQUEST_ERROR', text: 'The amount is too high.', count: 1 }), says('no-links', null, { count: 2 }), says('closed-itself', null, { missing: ['The GSTIN is missing.'] }), says('closed-itself'), says('signature'), says('many-holds', null, { count: 6 }), says('messages-off'),
+      says('no-links', null, { code: 'BAD_REQUEST_ERROR', text: 'The amount is too high.', count: 1 }), says('no-links', null, { count: 2 }), says('closed-itself', null, { missing: ['The GSTIN is missing.', 'Razorpay refused to make payment links: The amount is too high'] }), says('closed-itself'), says('signature'), says('many-holds', null, { count: 6 }), says('messages-off'),
     ]).toEqual([
       'The buyer’s bank questions this payment (pre arbitration). Do not send the piece, and do not refund. The papers must be with Razorpay by 31 December. Open Razorpay, Disputes. What to send is in the handbook.',
       'Razorpay asks the house to refund this payment itself. Do not send the piece. Open Razorpay, Disputes, today.',
@@ -127,7 +127,7 @@ describe('what an alarm says', () => {
       'Razorpay does not accept our key. Nothing can be paid, and open orders stay as they are. Was the key changed? Enter the new one at the host.',
       'Razorpay refused to make a payment link: BAD_REQUEST_ERROR, The amount is too high.',
       'Razorpay refused to make a payment link. Online buying has closed itself. When the matter is settled, press “Try again” on the first screen.',
-      'Online buying has closed itself: The GSTIN is missing.',
+      'Online buying has closed itself: The GSTIN is missing. Razorpay refused to make payment links: The amount is too high.',
       'Online buying has closed itself. What is missing stands in the settings, under Selling online.',
       'A message with a wrong signature came to the address for Razorpay’s messages. If this repeats, compare the webhook secret at Razorpay and at the host.',
       '6 pieces are held by unpaid orders at the same time. Somebody may be holding pieces without wanting to buy. Look under Held now.',

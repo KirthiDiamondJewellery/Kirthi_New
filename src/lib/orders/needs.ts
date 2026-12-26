@@ -50,7 +50,7 @@ const ALARMS: Record<AlarmCode, (a: Alarm) => string> = {
   'no-answer': () => 'Razorpay does not answer. Open orders stay as they are.',
   'key-refused': () => 'Razorpay does not accept our key. Nothing can be paid, and open orders stay as they are. Was the key changed? Enter the new one at the host.',
   'no-links': ({ ids }) => `Razorpay refused to make a payment link${ids.code || ids.text ? `: ${[ids.code, ids.text].filter(Boolean).join(', ').replace(/\.$/, '')}` : ''}.${(ids.count ?? 0) > 1 ? ' Online buying has closed itself. When the matter is settled, press “Try again” on the first screen.' : ''}`,
-  'closed-itself': ({ ids }) => (ids.missing?.length ? `Online buying has closed itself: ${ids.missing.join(' ')}` : 'Online buying has closed itself. What is missing stands in the settings, under Selling online.'),
+  'closed-itself': ({ ids }) => (ids.missing?.length ? `Online buying has closed itself: ${ids.missing.map((m) => (/[.!?]$/.test(m) ? m : `${m}.`)).join(' ')}` : 'Online buying has closed itself. What is missing stands in the settings, under Selling online.'),
   signature: () => 'A message with a wrong signature came to the address for Razorpay’s messages. If this repeats, compare the webhook secret at Razorpay and at the host.',
   'many-holds': ({ ids }) => `${ids.count ?? 'Many'} pieces are held by unpaid orders at the same time. Somebody may be holding pieces without wanting to buy. Look under Held now.`,
   'messages-off': () => 'Razorpay’s messages may be switched off. Open Razorpay, Account & Settings, Webhooks.',

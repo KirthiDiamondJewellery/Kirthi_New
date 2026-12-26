@@ -38,6 +38,9 @@ const TIDY: Ask = { step: 'tidy', button: 'Run it now', says: [], boxes: [] }
 const BOOKS: Ask = { step: 'books', button: 'Compare', says: [], boxes: [{ kind: 'text', keys: 'numeric', name: 'days', label: 'How many days back?', value: '7', must: true, hint: 'At most 60.', like: ['\\s*[0-9]{1,2}\\s*', 'Please give a number of days, at most 60.'] }] }
 const numbered = (value?: string | null): Ask => ({ step: 'number', button: 'Set the last order number', says: ['Only after a backup was restored. The orders between the backup and today are not in the list any more, and their numbers must not be given out again. The buyers have them on their papers.'], boxes: [{ kind: 'text', name: 'number', label: 'The last order number that was used', value: value ?? undefined, hint: 'It stands on the last receipt that was sent. Leave it empty to take the entry away.' }] })
 
+/** How many payments there were. Where none was seen, a line beneath says why, and a number would claim more than is known. */
+const found = ({ seen, odd }: { seen: number; odd: string[] }) => (seen || !odd.length ? `: ${seen} ${seen === 1 ? 'payment' : 'payments'}${seen && !odd.length ? ', all known' : ''}` : '')
+
 /** The tab “Check” of the settings: whether mail, timer and Razorpay do their work, each with its button. */
 export async function SellingCheck({ payload, searchParams, user }: DocumentViewServerProps) {
   const who = staffOf(user)
@@ -77,7 +80,7 @@ export async function SellingCheck({ payload, searchParams, user }: DocumentView
         <h2>Do our orders and Razorpay’s payments agree?</h2>
         <p>This compares every payment at Razorpay with the orders here. The site does it once a night by itself.</p>
         <Step ask={BOOKS} action={RUN} open />
-        {ran?.books ? <><p>Compared at {moment(new Date(ran.books.at))}, {ran.books.days} {ran.books.days === 1 ? 'day' : 'days'} back: {ran.books.seen} {ran.books.seen === 1 ? 'payment' : 'payments'}{ran.books.odd.length ? '.' : ran.books.seen ? ', all known.' : '.'}</p><List title="This does not fit" lines={ran.books.odd} /></> : null}
+        {ran?.books ? <><p>Asked at {moment(new Date(ran.books.at))}, {ran.books.days} {ran.books.days === 1 ? 'day' : 'days'} back{found(ran.books)}.</p><List title="What was found" lines={ran.books.odd} /></> : null}
         {who.role === 'owner' ? <Step ask={numbered(number)} action={RUN} /> : null}
       </section>
       <section>

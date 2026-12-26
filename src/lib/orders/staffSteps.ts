@@ -138,7 +138,9 @@ const ON_ORDER: Record<string, (c: C) => Draft | Draft[]> = {
   end: ({ o }) => (o.attempt === 'wrong'
     ? { button: 'End it and refund', says: [`The order ends, and ${money(o.paidAmount ?? 0)} has to go back. This screen then says how.`], boxes: [reason('Why it ends')] }
     : { button: 'End this order', says: [`The buyer can then no longer pay${o.madeToOrder ? '' : ', and the piece is free again'}. The site asks Razorpay first whether a payment is under way.`], boxes: [reason('Why it ends')] }),
-  'end-paid': () => ({ button: 'Cancel this order', mind: 'Do not cancel because gold has become dearer.', says: ['Call the buyer first. Then he gets an e-mail, and the full amount back.'], boxes: [reason('Why the house cancels'), HOW] }),
+  // While the bank questions a payment, a refund by the house would come on top of what the bank takes. Once that is lost, the money has gone back.
+  'end-paid': ({ o }) => ({ button: 'Cancel this order', mind: o.dispute === 'open' ? 'The buyer’s bank questions this payment. Cancel only if Razorpay itself asks for the refund. Otherwise the house may pay twice.' : 'Do not cancel because gold has become dearer.',
+    says: [o.dispute === 'lost' ? 'Call the buyer first. The money has gone back through the dispute already, so nothing more is refunded.' : 'Call the buyer first. Then he gets an e-mail, and the full amount back.'], boxes: [reason('Why the house cancels'), HOW] }),
   here: ({ o }) => ({ button: 'The piece lies in front of me', says: [`Press this only when you hold the piece in your hand. ${o.refundDue ? 'After that its money is refunded, and a refund cannot be taken back.' : ''}`.trim()], boxes: [] }),
   'stands-again': () => ({ button: 'The buyer wants it after all', says: ['The order then stands as before, and nothing goes back. The buyer gets an e-mail.'], boxes: [HOW] }),
   'part-ok': ({ o }) => ({ button: 'It was only a part', says: [`${money((o.refundSeen ?? 0) - (o.refundOk ?? 0))} has gone back to the buyer. Press this if the house agreed to give back only this part. The order then goes on.`], boxes: [] }),
@@ -147,7 +149,7 @@ const ON_ORDER: Record<string, (c: C) => Draft | Draft[]> = {
   'back-on-sale': ({ o }) => ({ button: 'Back on sale', says: ['Press this when the piece is in the showcase again. Then anybody can buy it.'], boxes: o.returnWhy === 'lost' ? [tick('found', 'The parcel has been found')] : [] }),
   look: () => ({ button: 'Ask Razorpay now', says: [], boxes: [] }),
   resend: ({ o }) => ({ button: 'Send the link again', says: [`The buyer gets the e-mail with the link to the order once more, at ${o.buyerEmail}.`], boxes: [] }),
-  note: () => ({ button: 'Add a note', says: [], boxes: [long('text', 'Note', { must: true, hint: 'No names, no numbers of cards or papers.' }), tick('toBuyer', 'It belongs to the order: the buyer gets it by e-mail and reads it on the page of the order', { must: false })] }),
+  note: ({ o }) => ({ button: 'Add a note', says: [], boxes: [long('text', 'Note', { must: true, hint: 'No names, no numbers of cards or papers.' }), ...(o.buyerEmail ? [tick('toBuyer', 'It belongs to the order: the buyer gets it by e-mail and reads it on the page of the order', { must: false })] : [])] }),
   // Every line that a person may close has a button of its own.
   done: ({ x }) => alarmsOf(x.events).filter(({ code }) => DONE_BY_HAND.includes(code)).map(({ code, e }) => ({ button: 'Done', says: [`Press this when ${DEALT[code] ?? 'it has been dealt with'}. The line then goes.`], boxes: [], send: { alarm: String(e.id) } })),
 }

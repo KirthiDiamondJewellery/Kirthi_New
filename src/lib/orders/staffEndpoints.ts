@@ -83,7 +83,7 @@ export const pieceNow: StaffEndpoint = async (req) => {
 export const CHECKED = {
   sent: 'A mail with a code is on its way. When it has arrived, type the code below.',
   proven: 'The site can send mail. This is noted.',
-  tidy: 'Done. What has come of it stands below.', books: 'The two lists were compared. The result stands below.',
+  tidy: 'Done. What has come of it stands below.', books: 'Done. What was found stands below.',
   resume: 'Noted. The top of this page says whether online buying is open now.',
   number: 'Noted.', done: 'The line is gone.',
   'no-server': 'The site cannot send mail yet. The mail server is entered at the host, not here.',

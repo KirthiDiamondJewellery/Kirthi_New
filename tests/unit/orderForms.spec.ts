@@ -37,7 +37,7 @@ const FORMS: [string, Partial<Order>, string[]][] = [
   ['end-paid', { state: 'paid' }, ['reason, how']], ['here', { state: 'cancelled' }, ['']], ['stands-again', { state: 'cancelled' }, ['how']], ['part-ok', { state: 'paid', refundSeen: 100 }, ['']],
   ['refunded-otherwise', { state: 'cancelled' }, ['bankRef']], ['paper', { state: 'cancelled' }, ['refundPaper']],
   ['back-on-sale', { state: 'cancelled' }, ['']], ['back-on-sale', { state: 'returned', returnWhy: 'lost' }, ['found']],
-  ['resend', {}, ['']], ['note', {}, ['text, (toBuyer)']],
+  ['resend', {}, ['']], ['note', {}, ['text, (toBuyer)']], ['note', { state: 'sold', buyerEmail: null }, ['text']],
 ]
 const all = [...FORMS.flatMap(([step, x]) => asks(step, x)), ...PIECE_STEPS.flatMap((step) => askPiece(step, { holder: order({ state: 'held' }), site, needsPan: true, staff: true }))]
 
@@ -64,7 +64,10 @@ describe('the forms of staff', () => {
     const says = (step: string, x: Partial<Order>) => asks(step, x).map((a) => [a.mind, ...a.says].filter(Boolean).join(' ')).join(' | ')
     expect(says('send', { state: 'paid' })).toMatch(/^A piece leaves the house only when this order says Paid\. Never on a screenshot, a slip, a text message or a call\./)
     expect(says('paid-by-transfer', { byTransfer: true })).toMatch(/^Look into the account yourself\./)
-    expect(says('end-paid', { state: 'paid' })).toMatch(/^Do not cancel because gold has become dearer\./)
+    expect(says('end-paid', { state: 'paid' })).toMatch(/^Do not cancel because gold has become dearer\. .* the full amount back\.$/)
+    // While a bank questions the payment it could go back twice, and afterwards it has gone back.
+    expect(says('end-paid', { state: 'paid', dispute: 'open' })).toMatch(/^The buyer’s bank questions this payment\. .* may pay twice\. /)
+    expect(says('end-paid', { state: 'paid', dispute: 'lost' })).toMatch(/nothing more is refunded\.$/)
     expect(says('here', { state: 'cancelled', refundDue: 24610000 })).toMatch(/a refund cannot be taken back/)
     expect(says('take-back', { state: 'delivered' })).toBe('The buyer then gets ₹2,46,100 back, and an e-mail about it.')
     // Whoever gets an e-mail by a step is named beside its button.
