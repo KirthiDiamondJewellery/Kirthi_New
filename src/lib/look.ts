@@ -82,28 +82,35 @@ async function reach(list: string, doc: Row, seen: boolean, shown: Shown): Promi
  */
 type Held = { state: State; first: State; title: string; seen: boolean; ours: string[]; open: string[]; waits: boolean; older: number; goes: boolean }
 
+const CHANGE = 'that is not published yet'
+const filled = (v: unknown) => (Array.isArray(v) ? v.length > 0 : v !== null && v !== undefined && v !== '')
+const within = (doc: Row, path: string) => path.split('.').reduce<unknown>((v, box) => (v as Row | null | undefined)?.[box], doc)
+const sentence = (words: string) => `${words[0].toUpperCase()}${words.slice(1)}.`
+/** In how many earlier versions they stand, the one in which they were found among them. */
+const versions = ({ state, older }: Held) => { const n = older + Number(Boolean(state.old)); return n ? [n === 1 ? 'an earlier version' : `${n} earlier versions`] : [] }
+
+/** An entry that only mentions somebody, in what visitors do not see: what does, a note, a change that waits or an earlier version. */
+function mention(what: string, under: string, held: Held): string {
+  const { state, waits } = held, [earlier] = versions(held)
+  const it = state.old ? `${earlier} of ${what}` : state.live ? `a note with ${what}${under && `, ${under}`}` : `a change to ${what} ${CHANGE}`
+  const also = state.old ? [] : [...(state.live && waits ? [`a change to it ${CHANGE}`] : []), ...(earlier ? [`${earlier} of it`] : [])]
+  return `${sentence(also.length ? `${it}, and ${andList(also)}` : it)} Only our staff can see ${also.length || (state.old && held.older) ? 'them' : 'it'}.`
+}
+
 /**
  * The line for the answer to the person. An entry that is theirs is told with where everybody can see it and with all
  * that belongs to it, wherever in it they stand. Of one that only mentions them it is told what does.
  */
-function line(list: string, { state, first, title, seen, ours, open, waits, older, goes }: Held): string {
-  const { as, holds, beside, theirs, kept } = LOOKED_IN[list], { doc } = theirs ? first : state, filled = (v: unknown) => (Array.isArray(v) ? v.length > 0 : v !== null && v !== undefined && v !== '')
-  const within = (path: string) => path.split('.').reduce<unknown>((v, box) => (v as Row | null | undefined)?.[box], doc)
-  const named = (boxes: Record<string, string> = {}) => [...new Set(Object.entries(boxes).filter(([path]) => filled(within(path))).map(([, said]) => said))]
+function line(list: string, held: Held): string {
+  const { state, first, title, seen, ours, open, waits, goes } = held, { as, holds, beside, theirs, kept } = LOOKED_IN[list], { doc } = theirs ? first : state
   const what = as.replace('{title}', () => title).replace('{day}', () => dayInWords(String(doc.createdAt)))
-  const times = older + Number(Boolean(state.old)), earlier = times === 1 ? 'an earlier version' : `${times} earlier versions`
   const under = ours.length && kept !== true && state === first ? `under ${andList(ours.map((name) => `“${name}”`))}` : ''
-  const said = (words: string, ...more: string[]) => `${words[0].toUpperCase()}${words.slice(1)}${more.length ? `, with ${andList(more)}` : ''}.`
-  if (kept !== true && !theirs && !seen && (first.live || state.old)) {
-    const it = state.old ? `${earlier} of ${what}` : state.live ? `a note with ${what}${under && `, ${under}`}` : `a change to ${what} that is not published yet`
-    const also = [...(state.live && waits ? ['a change to it that is not published yet'] : []), ...(times && !state.old ? [`${earlier} of it`] : [])]
-    return `${said(also.length ? `${it}, and ${andList(also)}` : it)} Only our staff can see ${also.length || times > 1 ? 'them' : 'it'}.`
-  }
-  const of = named(holds), more = [...named(beside), ...(under ? [`what stands ${under}`] : []), ...(waits ? ['a change that is not published yet'] : []), ...(times ? [`${earlier} of it`] : [])]
-  const told = open.length
-    ? `${said(what, ...of)} Everybody can see it at ${andList(open.map((path) => siteOrigin() + path))}.${more.length ? ` With it we keep ${andList(more)}, which no page shows.` : ''}`
-    : `${said(what, ...of, ...more)}${kept === true ? '' : list === 'media' ? ' No page shows it.' : ' Only our staff can see it.'}`
-  return `${told}${goes ? ` We delete it on ${dayInWords(String(doc.goesOn))}.` : ''}`
+  if (kept !== true && !theirs && !seen && (first.live || state.old)) return mention(what, under, held)
+  const named = (boxes: Record<string, string> = {}) => [...new Set(Object.entries(boxes).filter(([path]) => filled(within(doc, path))).map(([, said]) => said))]
+  const of = named(holds), more = [...named(beside), ...(under ? [`what stands ${under}`] : []), ...(waits ? [`a change ${CHANGE}`] : []), ...versions(held).map((v) => `${v} of it`)]
+  const all = open.length ? of : [...of, ...more], told = sentence(`${what}${all.length ? `, with ${andList(all)}` : ''}`)
+  const seenBy = open.length ? ` Everybody can see it at ${andList(open.map((path) => siteOrigin() + path))}.` : kept === true ? '' : list === 'media' ? ' No page shows it.' : ' Only our staff can see it.'
+  return `${told}${seenBy}${open.length && more.length ? ` With it we keep ${andList(more)}, which no page shows.` : ''}${goes ? ` We delete it on ${dayInWords(String(doc.goesOn))}.` : ''}`
 }
 
 /** What an entry is called: by its title, and where it has none that headingOf knows, such as an old address, by what its list takes for one. */
