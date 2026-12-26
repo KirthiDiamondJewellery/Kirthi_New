@@ -82,7 +82,8 @@ dialog.viewer[data-closing] .panel { opacity: 0; }
 }
 h1 { font: 500 44px/0.94 var(--sans); text-wrap: balance; }
 h2 { font: 500 30px/1.02 var(--sans); text-wrap: balance; }
-p { text-wrap: pretty; }
+/* No short word alone on the last line, as far as the browser can help it. */
+p, h3, li, td, dt, dd, figcaption, .d { text-wrap: pretty; }
 .wrap { padding-inline: var(--pad); }
 section { padding-block: var(--space); }
 .note { color: var(--mute); }
