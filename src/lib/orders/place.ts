@@ -99,7 +99,9 @@ export async function placeOrder(deps: Deps, { slug, form, sender }: { slug: str
     return (await orderNow(payload, { token })) ? to(token) : back(SAYS.held)
   } catch (e) {
     payload.logger.error(fault(e), 'An order could not be made.')
-    return back(e instanceof Unsure ? SAYS.unsure : SAYS.fault)
+    // Perhaps this form has made one all the same, now or with an earlier press. That nothing is ordered is only said when that is certain.
+    const token = /^v1\.([0-9a-f]{40})\./.exec(sent)?.[1], none = !(e instanceof Unsure) && (!token || (await orderNow(payload, { token }).then((x) => !x, () => false)))
+    return back(none ? SAYS.fault : SAYS.unsure)
   }
 }
 

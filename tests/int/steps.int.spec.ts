@@ -5,6 +5,7 @@ import type { Actor, NewEvent, Order, OrderEvent, Piece } from '@/lib/orders/con
 import { can, lockKey, moveOrder, orderNow, STEPS } from '@/lib/orders/rules'
 import { settle } from '@/lib/orders/settle'
 import { step } from '@/lib/orders/steps'
+import { tidy } from '@/lib/orders/tidy'
 import { siteNow } from '@/lib/selling'
 import config from '@/payload.config'
 import { DAY, HOUR, MINUTE, shopOpen, TRIAL, type World } from '../shopOpen'
@@ -553,9 +554,34 @@ describe('before payment', () => {
       expect([await press(pays, 'by-transfer'), await linkSays(pays.linkId!)]).toMatchObject([{ code: 'under-way', row: { byTransfer: null, payBy: pays.payBy, holdUntil: pays.holdUntil, attempt: 'pending' }, lines: [] }, 'created'])
       // The bank begins only while the link is being closed: he may have paid, so nobody asks him for a transfer.
       const late = await w.linked(await w.piece()), real = w.deps.fetcher, meanwhile = { ...w.deps, fetcher: (async (...x: Parameters<typeof fetch>) => { if (String(x[0]).endsWith('/cancel')) w.rzp.pay(late.linkId!, 'silent-bank'); return real(...x) }) as typeof fetch }
-      expect(await press(late, 'by-transfer', {}, MEERA, meanwhile)).toMatchObject({ code: 'under-way', row: { byTransfer: false, payBy: late.payBy, attempt: 'pending' }, lines: [] })
+      expect(await press(late, 'by-transfer', {}, MEERA, meanwhile)).toMatchObject({ code: 'under-way', row: { byTransfer: false, payBy: late.payBy, holdUntil: late.holdUntil, nextAskAt: null, attempt: 'pending' }, lines: [] })
       w.rzp.mood = 'silent'
       expect(await press(unknown, 'by-transfer')).toMatchObject({ code: 'under-way', row: { byTransfer: null, payBy: unknown.payBy }, lines: [] })
+    })
+    describe('when it is cut off in the middle, nobody says that nothing was changed, and the timer finishes it', () => {
+      const cutOff = async (how: 'answer' | 'read') => {
+        const o = await w.linked(await w.piece()), broken = w.breaks(how)
+        try { expect(await step(w.deps, o.id, 'by-transfer', {}, MEERA)).toEqual({ ok: false, code: 'changed-meanwhile' }) } finally { broken.mockRestore() }
+        expect([await w.row(o.id), await w.trail(o.id)]).toMatchObject([{ state: 'awaiting', byTransfer: true, payBy: MONDAY }, []])
+        return o
+      }
+      const timer = async (o: Order) => { w.clock.pass(3 * MINUTE); await tidy(w.deps); await w.quiet(); return [await w.row(o.id), (await w.trail(o.id)).sort(), await linkSays(o.linkId!)] }
+      const DONE = [{ state: 'awaiting', byTransfer: true, payBy: MONDAY, holdUntil: MONDAY, nextAskAt: null }, ['mail transfer', 'step by-transfer'], 'cancelled']
+      it('once, and also when the link was closed already', async () => {
+        for (const how of ['answer', 'read'] as const) { const o = await cutOff(how); for (let i = 0; i < 2; i++) expect(await timer(o)).toMatchObject(DONE) }
+      })
+      it('not before Razorpay has said that nobody is paying', async () => {
+        const o = await cutOff('answer'), p = w.rzp.pay(o.linkId!, 'silent-bank')
+        w.rzp.mood = 'silent'; w.clock.pass(3 * MINUTE); await tidy(w.deps); w.rzp.mood = 'well'
+        for (let i = 0; i < 2; i++) expect(await timer(o)).toMatchObject([{ state: 'awaiting', byTransfer: true }, [], 'cancelled'])
+        w.rzp.pay(o.linkId!, 'failed', p.id)
+        expect(await timer(o)).toMatchObject(DONE)
+      })
+      it('and if he has paid on the link meanwhile, that is what counts', async () => {
+        const o = await cutOff('answer')
+        w.rzp.pay(o.linkId!, 'captured')
+        expect(await timer(o)).toMatchObject([{ state: 'paid', byTransfer: false }, ['mail house-order', 'mail paid', 'step pay'], 'paid'])
+      })
     })
     it('the money has arrived: paid, with a number and the reference of the bank', async () => {
       const o = await order({ byTransfer: true, wishes: 'A little larger.' })
@@ -642,17 +668,30 @@ describe('nothing is changed', () => {
     expect(JSON.stringify(log, (_, v) => (v instanceof Error ? { ...v, message: v.message, stack: v.stack } : v))).not.toMatch(/anitha|menon|9876|new@|1980|marine/i)
   })
   it('when it is written and only the answer of the database is lost: it says that it is done, because it is', async () => {
-    const o = await order({ state: 'paid' }), lost = w.answerLost()
+    const o = await order({ state: 'paid' }), lost = w.breaks('answer')
     try { expect(await press(o, 'take', { boutique: `${w.boutiques[0].id}` })).toMatchObject({ code: 'ok take', row: { handler: { id: MEERA.id } }, lines: ['mail hello', 'step take'] }) } finally { lost.mockRestore() }
   })
   it('and when nobody can say whether it is written, nobody says that nothing was changed: he is asked to look again', async () => {
     // The first is written by the step itself, the second by the part that has asked Razorpay.
     for (const [was, name, typed, by] of [[{ state: 'paid' }, 'take', { boutique: `${w.boutiques[0].id}` }, MEERA], [{}, 'cancel', {}, BUYER]] as const) {
-      const o = await order(was as Partial<Order>), lost = w.answerLost(true)
+      const o = await order(was as Partial<Order>), lost = w.breaks('gone')
       try { expect(await step(w.deps, o.id, name, typed as Typed, by)).toEqual({ ok: false, code: 'changed-meanwhile' }) } finally { lost.mockRestore() }
       await w.quiet()
       expect(await w.trail(o.id)).toContain(`step ${name}`)
     }
+  })
+  it('and when nothing can be read at all, the same: he may have pressed a moment before', async () => {
+    const o = await order({ state: 'paid' }), log = vi.spyOn(payload.logger, 'error').mockImplementation((() => {}) as never), find = vi.spyOn(payload, 'find').mockRejectedValue(new Error('made up'))
+    try { expect(await step(w.deps, o.id, 'pack', {}, MEERA)).toEqual({ ok: false, code: 'changed-meanwhile' }) } finally { find.mockRestore(); log.mockRestore() }
+  })
+  it('when it is written and the next look at the order fails: it is done as well', async () => {
+    const o = await w.linked(await w.piece()), broken = w.breaks('read')
+    try { expect(await step(w.deps, o.id, 'cancel', {}, BUYER)).toMatchObject({ ok: true, code: 'cancel', order: { state: 'cancelled' } }) } finally { broken.mockRestore() }
+  })
+  it('when somebody has paid, and what comes after that fails: nobody says that nothing was changed', async () => {
+    const o = await w.linked(await w.piece()), broken = (w.rzp.pay(o.linkId!, 'captured'), w.breaks('read'))
+    try { expect(await step(w.deps, o.id, 'end', { reason: 'It is damaged.' }, MEERA)).toEqual({ ok: false, code: 'changed-meanwhile' }) } finally { broken.mockRestore() }
+    expect((await w.row(o.id)).state).toBe('paid')
   })
   it('but when only what follows fails, the step stands and says so', async () => {
     const o = await order({ state: 'cancelled', number: 'TEST2627-9002', paymentId: 'pay_x', paidAmount: FULL, refundDue: FULL, refundBy: TUESDAY, closedAt: NOON, pieceHereAt: NOON }), spy = vi.spyOn(payload.logger, 'error').mockImplementation((() => {}) as never)

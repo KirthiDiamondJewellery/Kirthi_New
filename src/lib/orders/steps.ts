@@ -89,17 +89,27 @@ async function ends(x: X, as: 'expired' | 'cancelled', lines: NewEvent[]): Promi
 export const follow = async ({ deps, o, name }: Pick<X, 'deps' | 'o' | 'name'>, work: () => unknown) => { try { await work() } catch (e) { deps.payload.logger.error({ order: o.id, step: name, ...fault(e) }, 'What follows a step could not be done.') } }
 const held = (x: X) => follow(x, () => x.deps.refresh({ piece: x.o.pieceCopy!.slug }))
 
+/** Agreed, and not finished yet: the link may still be open. `nextAskAt` says until when it is being done. If it is cut off, the timer finishes it then. */
+const half = (o: Order): Where[] => [{ byTransfer: { equals: true } }, { nextAskAt: { equals: o.nextAskAt } }]
+/** The second half of a bank transfer: the link is closed, and nobody has paid on it. Only then the buyer hears of it. Null: not now, somebody may be paying. */
+export async function agreed(deps: Deps, o: Order, lines: NewEvent[]): Promise<Order | null> {
+  const row = (await nobodyPays(deps, o)) === 'closed' ? await moveOrder(deps.payload, { id: o.id, state: 'awaiting', and: half(o) }, { attempt: null, nextAskAt: null }, lines) : null
+  if (row) mailsOut(deps)
+  return row
+}
 /** He pays by bank transfer instead. First the order says so, or the news that its link is closed would end it; then the link is closed. If somebody is paying just now, it all goes back. */
 async function byTransfer(x: X): Promise<Said> {
   const { deps, o, at, site } = x, { payload } = deps, { order, heard } = await settling(deps, o.id, 'staff')
   if (order.state !== 'awaiting' || order.attempt === 'wrong') return no('changed-meanwhile')
   if (!heard || (order.attempt && order.attempt !== 'failed')) return no('under-way')
-  const until = endOfNextWorkingDay(at, site.boutiques).toISOString(), mine: Where[] = [{ byTransfer: { equals: true } }, { payBy: { equals: until } }]
-  const row = await moveOrder(payload, { id: o.id, state: 'awaiting', and: [{ byTransfer: { not_equals: true } }, { paymentId: { exists: false } }] }, { byTransfer: true, payBy: until, holdUntil: until })
+  const until = endOfNextWorkingDay(at, site.boutiques).toISOString()
+  const row = await moveOrder(payload, { id: o.id, state: 'awaiting', and: [{ byTransfer: { not_equals: true } }, { paymentId: { exists: false } }] }, { byTransfer: true, payBy: until, holdUntil: until, nextAskAt: new Date(at.getTime() + 2 * MINUTE).toISOString() })
   if (!row) return no('changed-meanwhile')
-  const closed = (await nobodyPays(deps, row)) === 'closed' && (await moveOrder(payload, { id: o.id, state: 'awaiting', and: mine }, { attempt: null, nextAskAt: null }, [lineOf(x), { ...mailLine('transfer', 'buyer', at), ...sign(x.by) }]))
-  if (closed) { await follow(x, () => mailsOut(deps)); await held(x); return yes(x, closed) }
-  await moveOrder(payload, { id: o.id, state: 'awaiting', and: mine }, { byTransfer: false, payBy: order.payBy, holdUntil: order.holdUntil })
+  try {
+    const done = await agreed(deps, row, [lineOf(x), { ...mailLine('transfer', 'buyer', at), ...sign(x.by) }])
+    if (done) { await held(x); return yes(x, done) }
+    await moveOrder(payload, { id: o.id, state: 'awaiting', and: half(row) }, { byTransfer: false, payBy: order.payBy, holdUntil: order.holdUntil, nextAskAt: null })
+  } catch (e) { throw new Unsure('It was cut off in the middle.', { cause: e }) }
   return no((await settling(deps, o.id, 'staff')).order.state === 'awaiting' ? 'under-way' : 'changed-meanwhile')
 }
 
@@ -313,13 +323,7 @@ async function write({ deps, now: { order: o, events }, name, rule, by, at }: X,
       if (boxes.refundDue && o.cameFrom) await t.also({ id: plain(o.cameFrom) as number, state: 'released', and: [{ closedAt: { exists: false } }] }, { closedAt: at.toISOString() })
       return row
     })
-  } catch (e) {
-    if (clashOf(e) === 'key') return 'again'
-    // The last answer of the database was lost. If the line of this very press stands there, it is done.
-    const since = e instanceof Unsure ? await orderNow(deps.payload, { id: o.id }).catch(() => null) : null
-    if (since?.events.some((e) => e.what === name && e.at === at.toISOString())) return since.order
-    throw e
-  }
+  } catch (e) { if (clashOf(e) !== 'key') throw e; return 'again' }
 }
 
 async function press(deps: Deps, id: number, name: string, typed: Typed, by: Actor): Promise<Said> {
@@ -359,11 +363,23 @@ async function press(deps: Deps, id: number, name: string, typed: Typed, by: Act
   }
 }
 
+/**
+ * What a press can say after a fault. It can be done all the same: only the answer of the database was lost, or what failed came
+ * after it. The lines written since then know. That nothing was changed is only said when that is certain.
+ */
+export async function afterFault(deps: Deps, e: unknown, about: Where, name: string, by: Actor, from: Date): Promise<Said> {
+  const all = { and: [about, { at: { greater_than_equal: from.toISOString() } }] }, lines = await deps.payload.find({ collection: 'order-events', where: all, sort: '-id', pagination: false, depth: 0, overrideAccess: true }).then((r) => r.docs as OrderEvent[], () => null)
+  const own = lines?.find((l) => ['step', 'note', 'shown'].includes(l.kind) && l.what === name && (by.kind === 'staff' ? plain(l.by) === by.id : l.byWhom === 'Buyer')), order = own && (await orderNow(deps.payload, { id: plain(own.order) as number }).catch(() => null))?.order
+  if (!order) return no(!lines || lines.length || e instanceof Unsure ? 'changed-meanwhile' : 'fault')
+  await follow({ deps, o: order, name }, () => { mailsOut(deps); deps.refresh('site') })
+  return yes({ name }, order)
+}
 /** One step of an order. `input` has the names of the boxes of 7.2. It never throws for something a person can meet. */
 export async function step(deps: Deps, orderId: number, name: string, input: Record<string, string>, by: Actor): Promise<Said> {
+  const from = deps.now()
   try { return await press(deps, orderId, name, input, by) } catch (e) {
     // The message of such a fault can repeat what was typed. Its kind is enough.
     deps.payload.logger.error({ order: orderId, step: STEPS.find((r) => r.step === name)?.step, ...fault(e) }, 'A step of an order could not be made.')
-    return no(e instanceof Unsure ? 'changed-meanwhile' : 'fault')
+    return afterFault(deps, e, { order: { equals: orderId } }, name, by, from)
   }
 }
