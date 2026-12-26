@@ -36,7 +36,7 @@ const ofOnePiece = { beforeDuplicate: [() => null] }
 export const Pieces: CollectionConfig = {
   slug: 'pieces',
   labels: { singular: 'Piece', plural: 'Pieces' },
-  admin: { useAsTitle: 'name', group: 'The Boutique', defaultColumns: ['name', 'reference', 'availability', '_status'], description: 'Every piece here is added by the house. The Boutique shows nothing until a piece is published.' },
+  admin: { useAsTitle: 'name', group: 'The Boutique', defaultColumns: ['name', 'reference', 'availability', '_status'], listSearchableFields: ['name', 'reference'], description: 'Every piece here is added by the house. The Boutique shows nothing until a piece is published.' },
   ...page((s) => `/shop/${s}`),
   fields: [
     { name: 'name', type: 'text', required: true },

@@ -109,6 +109,8 @@ Open **Details**, write who is shown, and choose **the paper in which they agree
 
 The Boutique shows nothing until a piece is published. Nothing was put there for you.
 
+The box above the list of pieces finds a piece by its name and by its reference number.
+
 To put a piece into a collection, choose the **Collection** in the tab **The piece**, and publish. The page of the collection then shows it by itself, and the piece leads there. To decide which pieces come first, open the collection and choose them under **Pieces, in order**: they stand at the front in that order, and the others follow.
 
 ## What a piece costs
