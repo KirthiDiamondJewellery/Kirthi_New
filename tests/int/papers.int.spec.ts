@@ -121,7 +121,8 @@ describe('a paper, once there is a locked store', () => {
   })
   it('cannot be copied, so no second one is made anywhere', async () => {
     const doc = await saved(await sent('once.png', await scan(), { kind: 'Consent' })), before = lies()
-    expect((await post(`/api/documents/${doc.id}/duplicate`, {}, who.owner)).ok).toBe(false)
+    expect((await post(`/api/documents/${doc.id}/duplicate`, {}, who.owner)).status, 'there is no such way').toBe(404)
+    await expect(now.payload.duplicate({ collection: 'documents', id: doc.id })).rejects.toThrow('cannot be duplicated')
     expect([lies(), (await now.payload.count({ collection: 'documents' })).totalDocs]).toEqual([before, 1])
     await remove(doc)
   })
@@ -364,17 +365,19 @@ describe('what the browser itself does', () => {
       res.writeHead(answer.status, { 'content-type': 'application/json' }); res.end(await answer.text())
     })
     await new Promise<void>((ready) => door.listen(0, '127.0.0.1', ready))
-    const route = `http://127.0.0.1:${(door.address() as AddressInfo).port}${ROUTE}`, file = (name: string, kind: string) => { const f = new File(['%PDF-1.4'], name, { type: 'application/pdf' }); kindsChosen.set(f, kind); return f }
-    const names: string[] = [], ask = (f: File, access: 'public' | 'private') => sending('papers', sendPaper(route, access), async () => true)({ file: f, updateFilename: (n) => names.push(n) })
+    // Where it asks, and what kind of store it is told of, stand in what the admin hands over.
+    const told = () => now.config.admin.components!.providers!.flatMap((p) => (typeof p === 'object' && p.path.endsWith('#PapersUpload') ? [p.clientProps as { locked: boolean; serverHandlerPath: string }] : []))[0]
+    const at = `http://127.0.0.1:${(door.address() as AddressInfo).port}/api`, file = (name: string, kind: string) => { const f = new File(['%PDF-1.4'], name, { type: 'application/pdf' }); kindsChosen.set(f, kind); return f }
+    const names: string[] = [], ask = (f: File) => sending('papers', sendPaper(at + told().serverHandlerPath, told().locked ? 'private' : 'public'), async () => true)({ file: f, updateFilename: (n) => names.push(n) })
     try {
       withKeys(locked)
-      expect(await ask(file('consent.pdf', 'Consent'), 'private')).toEqual({ signedReceipt: expect.any(String) })
+      expect(await ask(file('consent.pdf', 'Consent'))).toEqual({ signedReceipt: expect.any(String) })
       expect([names, lies()]).toEqual([['consent.pdf'], { open: [], locked: ['locked/<key>/consent.pdf'] }])
       store.locked.clear()
       withKeys(open)
-      expect(await ask(file('consent.pdf', 'Consent'), 'public')).toBeNull()
+      expect(await ask(file('consent.pdf', 'Consent'))).toBeNull()
       expect(lies()).toEqual(NOTHING)
-      expect(await ask(file('report.pdf', 'Certificate'), 'public')).toEqual({ signedReceipt: expect.any(String) })
+      expect(await ask(file('report.pdf', 'Certificate'))).toEqual({ signedReceipt: expect.any(String) })
       expect(lies()).toEqual({ open: ['<key>/report.pdf'], locked: [] })
     } finally { door.closeAllConnections(); await new Promise((done) => door.close(done)) }
   })
