@@ -13,9 +13,10 @@ const fill = () => document.querySelectorAll<HTMLFormElement>('.ask form').forEa
  * From page to page: where and when the last tap was and which window was open then, until when another one there does not count, which
  * page is shown, the link by which each page was left, whether this is the way back, when a page was asked for and when a window was
  * opened, on which page and how far down, the timer that shuts the menu when the chosen page is slow to come, and what Next.js has
- * written into the browser's history for the address at which the last tap was.
+ * written into the browser's history for the address at which the last tap was. On the way back also how far down the page was when
+ * it was left, and whether it had to be fetched first.
  */
-const way = { x: 0, y: 0, at: 0, open: undefined as string | undefined, deaf: 0, asked: 0, shown: 0, stood: ['', 0] as [string, number], page: '', by: {} as Record<string, string | null>, back: false, menu: undefined as ReturnType<typeof setTimeout> | undefined, entry: ['', null] as [string, unknown] }
+const way = { x: 0, y: 0, at: 0, open: undefined as string | undefined, deaf: 0, asked: 0, shown: 0, stood: ['', 0] as [string, number], page: '', by: {} as Record<string, string | null>, back: false, menu: undefined as ReturnType<typeof setTimeout> | undefined, entry: ['', null] as [string, unknown], down: undefined as number | undefined, late: false }
 
 /**
  * The site's interactions, kept small and free of libraries: the menu and the enquiry sheet, the swipe
@@ -163,9 +164,17 @@ export function Behaviours() {
       if (!link) return
       way.asked = at
       if (link.closest('main')) way.by[location.pathname] = link.getAttribute('href')
+      // How far down the page is, for whoever comes back to it.
+      if (history.state) history.replaceState({ ...history.state, down: scrollY }, '')
     }
-    // Whoever goes back has tapped nothing on the page that comes, and the next tap counts at once.
-    const onBack = () => { way.back = true; way.deaf = 0 }
+    // Whoever goes back has tapped nothing on the page that comes, and the next tap counts at once. A page that this tab still holds is
+    // there before the next picture is drawn, and the browser puts it where it was. One that has to be fetched first, because the phone
+    // had thrown the tab away meanwhile, comes later: the browser has then moved the page before it instead.
+    const onBack = (e: PopStateEvent) => {
+      const old = $('main > *')
+      Object.assign(way, { back: true, deaf: 0, late: false, down: e.state?.down })
+      requestAnimationFrame(() => { way.late = old === $('main > *') })
+    }
     // For a jump to a place in the same page the browser makes an entry of its own, which Next.js does not know. Whoever came back to it
     // from another page saw the address change and the page stay. So it gets what stands in the entry the jump was made from.
     const onJump = (e: HashChangeEvent) => { if (!history.state && e.oldURL === way.entry[0]) history.replaceState(way.entry[1], '') }
@@ -380,6 +389,7 @@ export function Behaviours() {
       if (to && !led) to.tabIndex = -1
       to?.focus({ preventScroll: true })
     }
+    if (way.back && way.late && way.down !== undefined && way.page !== location.pathname) scrollTo({ top: way.down, behavior: 'instant' })
     way.page = location.pathname
     document.querySelectorAll<HTMLAnchorElement>('dialog.menu a[href]').forEach((a) => {
       const to = a.getAttribute('href')!
