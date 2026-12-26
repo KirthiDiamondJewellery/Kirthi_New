@@ -30,7 +30,7 @@ export async function oneAtATime(req: PayloadRequest, ...things: string[]) {
  * small database has no second connection to give for it, so it is stored over this one, and the change goes on in a new
  * transaction. That is only right for the first thing of a change: when something was written before, all of it waits.
  */
-export async function atOnce(req: PayloadRequest, write: () => Promise<void>) {
+export async function atOnce(req: PayloadRequest, write: () => Promise<unknown>) {
   const step = await stepOf(req), before = step && (await step.execute(sql`SELECT txid_current_if_assigned() AS written`)).rows[0].written
   await write()
   if (step && !before) await step.execute(sql`COMMIT AND CHAIN`)

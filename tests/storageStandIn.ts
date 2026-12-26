@@ -1,4 +1,4 @@
-import { createHmac, randomBytes } from 'crypto'
+import { createHmac } from 'crypto'
 import { createServer, type IncomingMessage } from 'http'
 import type { AddressInfo } from 'net'
 
@@ -51,9 +51,7 @@ export async function storageStandIn(port = 0, keys = KEYS) {
     const shut = storeIn(token) === storeIn(keys.PAPERS_READ_WRITE_TOKEN), kept = shut ? locked : files, named = shut ? 'private' : 'files'
     if (shut && (browser ? createHmac('sha256', keys.PAPERS_READ_WRITE_TOKEN).update(partsOf(token)[1]).digest('hex') !== partsOf(token)[0] : token !== keys.PAPERS_READ_WRITE_TOKEN)) return refuse(403, 'forbidden')
     if (req.method === 'PUT') {
-      const asked = url.searchParams.get('pathname')!, type = String(req.headers['x-content-type'] ?? 'application/octet-stream'), data = await whole(req), access = String(req.headers['x-vercel-blob-access'])
-      // When it is asked to, the store gives a file a name that nobody can guess.
-      const path = req.headers['x-add-random-suffix'] === '1' ? asked.replace(/(\.\w+)?$/, (end) => `-${randomBytes(15).toString('hex')}${end}`) : asked
+      const path = url.searchParams.get('pathname')!, type = String(req.headers['x-content-type'] ?? 'application/octet-stream'), data = await whole(req), access = String(req.headers['x-vercel-blob-access'])
       if (busy.put?.test(path)) return tired()
       await busy.meanwhile?.()
       if (access !== (shut ? 'private' : 'public')) return refuse(400, 'bad_request', `Cannot use ${access} access on a ${shut ? 'private' : 'public'} store.`)

@@ -481,7 +481,7 @@ describe('whatever goes wrong with an upload', () => {
   const open = async (c: string, name: string) => (await call(`/api/${c}/file/${encodeURIComponent(name)}`, { headers: editor })).status
   const first = (r: { status: number; body: Answer }) => [r.status, r.body.errors?.[0].message]
 
-  it('nothing is left in either store after the night when the site is cut off before the entry is stored, however the file came', async () => {
+  it('nothing is left in either store after the night when the entry was not stored after all, however the file came', async () => {
     const jpeg = await photograph(), png = await sharp(jpeg).png().toBuffer(), looks = { ...ready, alt: 'The bench' }, { db } = payload
     const ring = (await upload('media', 'ring there.jpg', JPEG, jpeg, ready, editor)).body.doc!, paper = (await upload('documents', 'paper there.png', PNG, png, { kind: 'Consent' }, editor)).body.doc!, before = kept()
     const count = async () => [(await payload.count({ collection: 'media' })).totalDocs, (await payload.count({ collection: 'documents' })).totalDocs], entries = await count()
@@ -491,11 +491,11 @@ describe('whatever goes wrong with an upload', () => {
       'another photograph for an entry': () => upload('media', 'new.jpg', JPEG, jpeg, {}, editor, ring.id), 'another paper for an entry': () => send('documents', of(png, PNG), {}, editor, paper.id, 'new.png'),
       'a copy': () => post(`/api/media/${ring.id}/duplicate`, {}, editor), 'a cut': () => call(`/api/media/${ring.id}?uploadEdits[crop][x]=0&uploadEdits[crop][y]=0&uploadEdits[crop][width]=50&uploadEdits[crop][height]=50`, { method: 'PATCH', headers: { 'content-type': 'application/json', ...editor }, body: '{}' }),
     }
-    for (const [way, go] of Object.entries(ways)) {
+    // Either the site is cut off then, or only the database is, and the site still does what it puts off until its answer is given.
+    for (const [way, go, cutOff] of Object.entries(ways).flatMap(([w, g]) => [[w, g, true], [`${w}, and the site goes on`, g, false]] as const)) {
       const last = vi.spyOn(db, 'commitTransaction').mockImplementationOnce((id) => db.rollbackTransaction!(id))
-      // Neither is anything done of what the site puts off until its answer is given.
       later.work = []
-      try { await go() } finally { later.work = null; last.mockRestore() }
+      try { await go(); if (!cutOff) for (const w of later.work) await w() } finally { later.work = null; last.mockRestore() }
       expect([way, kept().length > before.length, await count()]).toEqual([way, true, entries])
       await night()
       expect([way, kept(), await open('media', ring.filename), await open('documents', paper.filename)]).toEqual([way, before, 200, 200])

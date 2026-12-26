@@ -17,11 +17,12 @@ async function inUse(payload: Payload, { path, library }: Left, req?: PayloadReq
   return (await payload.db.find<Filed>({ collection: library, where, pagination: false, req })).docs.some((d) => placesOf(d).includes(path))
 }
 
-/** Writes down files in storage that no entry uses, or not yet, so that none of them can lie there forgotten. */
+/** Writes down files in storage that no entry uses, or not yet, so that none of them can lie there forgotten. Gives back their lines on the list. */
 export async function remember(req: PayloadRequest, library: Shelf, paths: string[]) {
   const { db } = req.payload
-  const known = (await db.find<Left>({ collection: 'leftovers', where: { path: { in: paths } }, pagination: false, req })).docs.map((d) => d.path)
-  for (const path of new Set(paths)) if (!known.includes(path)) await db.create({ collection: 'leftovers', data: { path, library, tries: 0 }, req })
+  const lines = (await db.find<Left>({ collection: 'leftovers', where: { path: { in: paths } }, pagination: false, req })).docs
+  for (const path of new Set(paths)) if (!lines.some((l) => l.path === path)) lines.push((await db.create({ collection: 'leftovers', data: { path, library, tries: 0 }, req })) as unknown as Left)
+  return lines.map((l) => l.id)
 }
 
 const OWN = 'ownFolder'
@@ -72,8 +73,8 @@ async function clearAway(payload: Payload, where: Where, { req, late, night }: {
  */
 export async function takeOut(req: PayloadRequest, library: Shelf, paths: string[], late = false) {
   if (!hasStore(library) || !paths.length) return
-  await remember(req, library, paths)
-  const { payload } = req, where = { path: { in: paths } }, { after } = await import('next/server')
+  // By their lines, not by their names: what was written down for a change that fell through is not there any more.
+  const { payload } = req, where = { id: { in: await remember(req, library, paths) } }, { after } = await import('next/server')
   // Outside a request, in a script or a test, there is no "after": the work is done at once.
   try { after(async () => { await clearAway(payload, where, { late }) }) } catch { await clearAway(payload, where, { req, late }) }
 }
