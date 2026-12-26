@@ -88,14 +88,20 @@ The whole day, with the way back, stands in [launch.md](launch.md). For the site
 
 ## Every later deployment
 
-1. Once, after the move: in the project at the host open **Settings**, **Environments**, **Production**, **Branch Tracking**, and switch off **Auto-assign Custom Production Domains**. From then on a new version waits until somebody lets it through.
-2. Before a version that changes tables, make a [backup](#backups). The tables are changed while the version is built, not when it goes live.
-3. Merge into `main`. The host builds the version with the live settings and the live database.
-4. Open **Deployments**, then the new version at its own address. That address is locked, so sign in at the host. Look at `/health`, the home page, a piece and an article. The admin works there too, with the live content: whatever is saved there is on the site.
-5. Press the three dots, then **Promote**. Look at the same pages at the real address, and sign in to the admin.
+A new version goes live by itself once two checks at GitHub have passed, and never before. `verify` tests the code on a copy of the site. `candidate` opens the version that waits and looks at it like the [nightly check](#the-nightly-check).
+
+Switch that on once, after the move and after the nightly check. In the project at the host open **Settings**, **Build and Deployment**, **Deployment Checks**, press **Add Checks**, choose **GitHub**, and pick `candidate` and `verify`. A name that is not offered has not run yet: deploy once and look again. **Auto-assign Custom Production Domains** (**Settings**, **Environments**, **Production**, **Branch Tracking**) stays on. Then deploy something small, and see for yourself that it waits.
+
+1. Before a version that changes tables, make a [backup](#backups). The tables are changed while the version is built, not when it goes live.
+2. Merge into `main`. The host builds the version with the live settings and the live database, and the checks begin. They take twenty minutes to half an hour.
+3. Look at it yourself in the meantime. Open **Deployments**, then the new version at its own address. That address is locked, so sign in at the host. Look at `/health`, the home page, a piece and an article. The admin works there too, with the live content: whatever is saved there is on the site.
+4. If it must not go live, cancel its run at GitHub under **Actions**, **live**. A check that was broken off holds the version as one that failed does.
+5. When it is live, look at the same pages at the real address, and sign in to the admin.
 6. If something is wrong: [Back to the version before](#back-to-the-version-before).
 
-The host describes it here: https://vercel.com/docs/deployments/promoting-a-deployment
+When a check fails, the site stays as it was. The run at GitHub says what is wrong. If the fault was not in the site, press **Re-run jobs** there. **Force Promote** at the host lets a version go live past both checks: only when leaving the site as it is would be worse.
+
+The host describes it here: https://vercel.com/docs/deployment-checks
 
 ## A change of the tables
 
@@ -193,7 +199,7 @@ It does nothing until it is switched on, once the site is live, the repository i
 | It stopped before the end | The same page shows how far it came and why. Start it again there |
 | It has not reported since | At GitHub under **Actions**, **live**: did it run? If a run is red at **Tell the site**, one of the two values of steps 1 and 2 is wrong or missing |
 
-**A version that waits to go live** is checked in the same place before it is let through: **Run workflow**, with its address, `https://….vercel.app`. The result stands in the summary of that run alone, never in the admin. In the project folder it is `pnpm verify --url https://….vercel.app`, with the secret of step 3 in `VERCEL_AUTOMATION_BYPASS_SECRET`. The check wants such an address to keep search engines away, and says so when it does not.
+**A version that waits to go live** is checked in the same way, as soon as the host has built it ([Every later deployment](#every-later-deployment)). Any other version can be checked by hand: **Run workflow**, with its address, `https://….vercel.app`. The result stands in the summary of that run alone, never in the admin. In the project folder it is `pnpm verify --url https://….vercel.app`, with the secret of step 3 in `VERCEL_AUTOMATION_BYPASS_SECRET`. The check wants such an address to keep search engines away, and says so when it does not.
 
 One page of every kind is measured for speed each night, and at least two others; the others take turns.
 

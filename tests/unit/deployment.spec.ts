@@ -1,4 +1,6 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { notReached, notReady, worthKnowing } from '@/lib/deployment'
@@ -53,6 +55,45 @@ describe('what the host is told', () => {
   })
   it('is to call addresses that exist', () => {
     for (const { path: p } of vercel.crons) if (p !== '/api/payload-jobs/run') expect(existsSync(`src/app/(frontend)${p}/route.ts`), p).toBe(true)
+  })
+})
+
+describe('a version that waits to go live', () => {
+  const live = readFileSync('.github/workflows/live.yml', 'utf8'), sent = { GITHUB_EVENT_NAME: 'repository_dispatch', ADDRESS: 'https://kirthi-new-a1b2c3.vercel.app', COMMIT: 'c0ffee', RUN: 'https://github.test/run/7' }
+  /** The lines of a step, as GitHub hands them to bash, run beside a stand-in for GitHub's own command that notes what it is asked. */
+  const step = (name: string, env: Record<string, string>, answer = 'true') => {
+    const lines = live.split(`- name: ${name}\n`)[1].split('\n'), from = lines.indexOf('        run: |') + 1, to = lines.findIndex((l, i) => i >= from && !/^( {10}|$)/.test(l))
+    const bin = mkdtempSync(path.join(tmpdir(), 'live-'))
+    try {
+      writeFileSync(path.join(bin, 'gh'), `#!/bin/sh\necho "$*" >> "${bin}/asked"\necho ${answer}\n`, { mode: 0o755 })
+      const r = spawnSync('bash', ['-e', '-o', 'pipefail', '-c', lines.slice(from, to).join('\n')], { env: { PATH: `${bin}:${process.env.PATH}`, GITHUB_REPOSITORY: 'house/site', ...env } as never, encoding: 'utf8' })
+      return { code: r.status, said: r.stdout + r.stderr, asked: existsSync(`${bin}/asked`) ? readFileSync(`${bin}/asked`, 'utf8') : '' }
+    } finally { rmSync(bin, { recursive: true }) }
+  }
+  const FIRST = 'Is there an address, and does the report stay in the house', LAST = 'Tell the host how it ended'
+
+  it('is checked as soon as the host has built it, with the tests of its own commit', () => {
+    expect(live).toMatch(/repository_dispatch:\n +types: \['vercel\.deployment\.ready'\]/)
+    expect(live).toContain("github.event.client_payload.environment == 'production'")
+    expect(live).toContain('ref: ${{ env.COMMIT }}')
+    expect(step(FIRST, sent)).toMatchObject({ code: 0, said: expect.stringContaining('Checking https://kirthi-new-a1b2c3.vercel.app') })
+  })
+  it('and nothing but a version at the host is, because the key of the house goes with every question', () => {
+    for (const ADDRESS of ['https://example.com', 'https://example.com/a.vercel.app', 'https://a.vercel.app.example.com', 'https://a.vercel.app@example.com', 'http://a.vercel.app', 'https://a.vercel.app/x', '']) expect(step(FIRST, { ...sent, ADDRESS }).code, ADDRESS).toBe(1)
+    // A person who starts the check may name any address.
+    expect(step(FIRST, { ...sent, GITHUB_EVENT_NAME: 'workflow_dispatch', ADDRESS: 'https://kirthidiamonds.com' }).code).toBe(0)
+  })
+  it('is not checked while everybody could read what is wrong with it', () => { expect(step(FIRST, sent, 'false')).toMatchObject({ code: 1, said: expect.stringContaining('This repository is public') }) })
+  it('is let through only by a check that passed: one that failed or was broken off holds it', () => {
+    const told = (RESULT: string) => step(LAST, { ...sent, RESULT }).asked
+    expect(told('success')).toMatch(/repos\/house\/site\/statuses\/c0ffee .*state=success .*context=candidate/)
+    for (const how of ['failure', 'cancelled', '']) expect(told(how), how).toMatch(/state=failure .*context=candidate/)
+    expect(live.split(`- name: ${LAST}\n`)[1].split('\n')[0]).toBe("        if: always() && github.event_name == 'repository_dispatch'")
+    expect(live).toMatch(/permissions:\n +contents: read\n +statuses: write/)
+  })
+  it('has the same name at the host as the runbook says', () => {
+    expect(readFileSync('docs/runbook.md', 'utf8')).toMatch(/`candidate` and `verify`/)
+    expect(readFileSync('.github/workflows/verify.yml', 'utf8')).toMatch(/^jobs:\n {2}verify:/m)
   })
 })
 

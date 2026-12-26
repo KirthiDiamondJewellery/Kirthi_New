@@ -7,9 +7,13 @@ name: live
 #   secret    CRON_SECRET    the same value as at the host
 # With the secret VERCEL_AUTOMATION_BYPASS_SECRET, also the same as at the host, the host does not take the check for an attack.
 #
-# Started by hand it also checks a version that waits to go live: give its address, https://….vercel.app. The host locks
-# such an address, so this needs VERCEL_AUTOMATION_BYPASS_SECRET. What it finds there is not told to the site.
+# It also checks each version that the host has built for the live site and that waits to go live. The host says so by
+# itself, and hears under the name "candidate" how it ended: docs/runbook.md, "Every later deployment". Such an address
+# is locked, so this needs VERCEL_AUTOMATION_BYPASS_SECRET. What is found there is not told to the site. A person can
+# start the same check with the address of a version, https://….vercel.app.
 on:
+  repository_dispatch:
+    types: ['vercel.deployment.ready']
   schedule:
     - cron: '17 2 * * *'
       timezone: 'Asia/Kolkata'
@@ -20,22 +24,28 @@ on:
         required: false
         type: string
 concurrency:
-  group: live
+  group: live ${{ github.event.client_payload.url || inputs.address }}
   cancel-in-progress: false
 jobs:
   live:
-    if: github.event_name == 'workflow_dispatch' || vars.LIVE_URL != ''
+    if: github.event_name == 'workflow_dispatch' || (vars.LIVE_URL != '' && (github.event_name == 'schedule' || github.event.client_payload.environment == 'production'))
     runs-on: ubuntu-latest
     timeout-minutes: 100
     permissions:
       contents: read
+      statuses: write
     env:
-      ADDRESS: ${{ inputs.address || vars.LIVE_URL }}
+      ADDRESS: ${{ github.event.client_payload.url || inputs.address || vars.LIVE_URL }}
+      COMMIT: ${{ github.event.client_payload.git.sha || github.sha }}
+      RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - name: Is there an address, and does the report stay in the house
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if [ "$GITHUB_EVENT_NAME" = repository_dispatch ] && ! [[ "$ADDRESS" =~ ^https://[a-z0-9-]+\.vercel\.app$ ]]; then
+            echo "::error title=live site::“$ADDRESS” is not the address of a version at the host."; exit 1
+          fi
           case "$ADDRESS" in
             https://?*) echo "Checking $ADDRESS" ;;
             *) echo "::error title=live site::There is no address to check. Give one, or set the variable LIVE_URL to https://…"; exit 1 ;;
@@ -43,7 +53,10 @@ jobs:
           if [ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" != true ]; then
             echo "::error title=live site::This repository is public, so everybody could read what is wrong with the site. Make it private first."; exit 1
           fi
+      # Its own tests, not those of the newest commit.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.COMMIT }}
       - uses: pnpm/action-setup@v4
         with: { version: 10 }
       - uses: actions/setup-node@v4
@@ -64,9 +77,18 @@ jobs:
         if: always()
         with: { name: verify-report, path: verify-report, if-no-files-found: ignore }
       - name: Tell the site
-        if: always() && vars.LIVE_URL != '' && (inputs.address == '' || inputs.address == vars.LIVE_URL)
+        if: always() && vars.LIVE_URL != '' && env.ADDRESS == vars.LIVE_URL
         run: node scripts/verify/tell.mjs verify-report/report.json
         env:
           SITE: ${{ vars.LIVE_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
-          REPORT_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          REPORT_URL: ${{ env.RUN }}
+      # As long as nothing is said, the host lets the version wait.
+      - name: Tell the host how it ended
+        if: always() && github.event_name == 'repository_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ job.status }}
+        run: |
+          if [ "$RESULT" = success ]; then STATE=success WORDS='Nothing is wrong with it.'; else STATE=failure WORDS='Something is wrong, or the check was broken off. It does not go live.'; fi
+          gh api --silent --method POST "repos/$GITHUB_REPOSITORY/statuses/$COMMIT" -f state=$STATE -f context=candidate -f target_url="$RUN" -f description="$WORDS"
