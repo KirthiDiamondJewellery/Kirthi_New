@@ -63,6 +63,8 @@ describe('a fault of the site', () => {
     const house = { cookie: `payload-token=${(await payload.login({ collection: 'users', data })).token}`, origin: 'https://a.test', host: 'a.test' }, stranger = { ...house, cookie: 'payload-token=eyJhbGciOiJIUzI1NiJ9.e30.x' }
     const admin = (error: unknown, routeType = 'action', headers: object = house, method = routeType === 'action' ? 'POST' : 'GET') => onRequestError(error, { path: '/admin', method, headers } as never, { ...where, routePath: '/(payload)/admin/[[...segments]]', routeType } as never)
     for (const refused of [new UnauthorizedError(), new Error('Unauthorized'), new Error('Unknown Server Function: words of a stranger'), new SyntaxError('Unexpected token \'w\', "words of a stranger" is not valid JSON')]) await admin(refused)
+    // From a page that was opened before the last deployment: its sealed part can no longer be read.
+    for (const sealed of [new Error('Invalid Server Action payload: failed to decrypt.'), new DOMException('The operation failed for an operation-specific reason', 'OperationError'), new DOMException('Invalid character', 'InvalidCharacterError')]) await admin(sealed)
     await admin(new Error('The router state header was sent but could not be parsed.'), 'render')
     // Whatever a stranger writes breaks somewhere else in Next, and says something else. Of a form of the old kind Next only says that a page could not be drawn.
     for (const headers of [{}, stranger]) for (const words of ['Invalid character', 'Connection closed.', 'x is undefined', 'Cannot read properties of null (reading \'length\')', 'Failed to parse body as FormData.']) for (const routeType of ['action', 'render']) await admin(new TypeError(words), routeType, headers, 'POST')
