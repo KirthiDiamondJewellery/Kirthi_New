@@ -5,7 +5,7 @@ import { chromium, webkit, type Browser, type BrowserType } from '@playwright/te
 import sharp from 'sharp'
 import { AI_AGENTS } from '../../src/lib/aiAgents'
 import { DEFAULT_BANNED, findBanned } from '../../src/lib/bannedVocabulary'
-import { backCloses, menuByKeys, noJump, staysOpen } from './keys'
+import { backCloses, goesOn, menuByKeys, noJump, staysOpen } from './keys'
 import { provenanceProblems, type MediaLike } from '../../src/lib/mediaRules'
 import { check, closeWithCheck, key, openChromium, plan, sleep, until, withKey, type Say } from './lib'
 import { barriers, beneathHead, bigLetters, keptTogether, oneForm, oneWayHome, onPaper, sheetCloses, standsOut, staysPut, stopsInSight } from './look'
@@ -576,6 +576,7 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       if ((await page.evaluate(() => document.activeElement?.className)) !== 'skip') fail('The first Tab does not reach “Skip to content”')
       await menuByKeys(page, base + '/', fail)
       await backCloses(page, base, fail)
+      await goesOn(page, base, fail)
       await staysOpen(page, base + '/shop', fail)
       await noJump(base, fail)
       // How the pages look when nobody compares a picture: with the keyboard, with large letters, on paper. The rules are the same in both engines, so they are measured in one.
