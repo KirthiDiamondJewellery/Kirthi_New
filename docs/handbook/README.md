@@ -77,6 +77,8 @@ A film is shown whole, in the proportions of its **poster frame**. That is the s
 
 **Captions** are what is said in the film, for someone who cannot hear it. In the record of the film, above the box **Captions**, choose the file that a film programme or a transcriber saves (.vtt or .srt). Once you have saved, the words stand on the film wherever it is shown. If a line of the file is wrong, the admin says which. A film in which somebody speaks needs captions.
 
+An iPhone films in one of two ways, and what it films in **High Efficiency** does not play in every browser. Before you film for the site, choose **Most Compatible** on the phone, under Settings, Camera, Formats. A film you have already can be saved anew as H.264 in a film programme.
+
 In the section **Film** of a page you can tick **Play silently in a loop**. The film then starts by itself without sound, and a button beneath it stops it. On a device that is set to show less movement it waits for that button.
 
 ### When people can be recognised
