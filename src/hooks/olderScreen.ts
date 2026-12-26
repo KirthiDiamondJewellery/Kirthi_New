@@ -12,6 +12,8 @@ export const SAVER: Field[] = [
 
 /** How long an answer may be on its way before the same person counts as sitting at another screen, where no name of a screen tells. */
 const onItsWay = (since: string) => Date.now() - Date.parse(since) < 30_000
+/** The name that KeepWork.tsx gives to a window. After “Unpublish” a time stands in its place (see below). */
+const namesWindow = (from: unknown) => typeof from === 'string' && !/^\d{4}-\d\d-\d\dT/.test(from)
 const plain = (v: unknown) => JSON.parse(JSON.stringify(v ?? null)) as Record<string, unknown> | null
 
 /**
@@ -36,8 +38,9 @@ export const notOverNewer: CollectionBeforeOperationHook = async ({ args, collec
   if (typeof sent?.updatedAt !== 'string' || Date.parse(newest.updatedAt) <= Date.parse(sent.updatedAt)) {
     // Payload writes what saves itself over what saved itself before. When that was somebody else's, their words would be in no
     // version any more, and the log would not say who went on from there. So theirs is kept, and this begins a version of its own.
+    // “Unpublish” puts whoever pressed it in the place of whoever wrote the draft that waits, so nothing is written over that either.
     req.context.takesOver = !own && Boolean(newest.savedBy) && newest._status === 'draft'
-    return autosave && !own && newest.savedItself ? { ...args, autosave: false } : args
+    return autosave && newest.savedItself && !(own && namesWindow(newest.savedFrom)) ? { ...args, autosave: false } : args
   }
   // “Revert to published” sends the entry back exactly as it is on the site, with the time of that. It is meant to go over
   // what was saved since, also over what the same person has typed. The window that published it does not count as this one.
