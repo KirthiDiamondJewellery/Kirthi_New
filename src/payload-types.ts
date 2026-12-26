@@ -1877,7 +1877,7 @@ export interface Journal {
   subtitle?: string | null;
   summary: string;
   /**
-   * The question answered plainly in 40 to 60 words. Answer engines quote this.
+   * The question answered plainly in 40 to 60 words. AI assistants quote it.
    */
   directAnswer: string;
   cover?: (number | null) | Media;

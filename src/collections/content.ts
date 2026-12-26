@@ -120,7 +120,7 @@ export const Journal: CollectionConfig = {
       { label: 'Article', fields: [
         { name: 'subtitle', type: 'text' },
         { name: 'summary', type: 'textarea', required: true },
-        { name: 'directAnswer', type: 'textarea', required: true, admin: { description: 'The question answered plainly in 40 to 60 words. Answer engines quote this.' } },
+        { name: 'directAnswer', type: 'textarea', required: true, admin: { description: 'The question answered plainly in 40 to 60 words. AI assistants quote it.' } },
         media('cover', 'Cover image or film'),
         gallery('films', 'Films', 'Films for this article. They can also be placed anywhere in the text below.'),
         layout('The article itself. Text, images, galleries and film in any order.'),

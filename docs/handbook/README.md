@@ -60,7 +60,7 @@ What the customer sent cannot be changed. Only the owner can delete a request.
 
 ## Adding a photograph or film
 
-1. Open **Media library** and choose **Create new**, or drop several files at once.
+1. Open **Media library** and choose **Create new**. For several files at once see [below](#several-at-once).
 2. Write the **alt text**: what the picture shows, for someone who cannot see it.
 3. Choose its **provenance**:
    - **Original**: a real photograph or film of Kirthi's work, people or premises. Give the photographer or source, and the date.
@@ -78,6 +78,13 @@ An original that other items were made from cannot be deleted, and nothing in us
 **Edit Image** cuts the edges of a photograph, and sets the point that stays in sight where a page shows only a part of it. What you cut off is gone from the library. To keep both, choose **Duplicate** first, in the menu with the three dots. A picture that was approved has to be approved again after a cut, but not when only the point is moved.
 
 **What the library keeps:** the version made for the site, up to 2,880 pixels long, without the place and the hour a phone writes into its pictures. It does not keep the camera's own file. Keep the photographer's files where the house keeps them. A film is kept as it came, with the place and the hour if they are in it.
+
+### Several at once
+
+1. In the **Media library** choose **Upload several at once**, then **Choose from this device**. On a phone that opens its photographs.
+2. What is the same for all of them, such as the provenance, the photographer and the date, is written once: press **The same for all**, choose the boxes, fill them in, and press **Apply changes**.
+3. Give each one its own alt text. On a computer the files stand at the left. On a phone two arrows lead from one to the next.
+4. Press **Save**. A file that is refused stays in the window, and the message names it and says why. The others are in the library and need not be chosen again.
 
 ### Films
 
