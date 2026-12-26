@@ -6,8 +6,9 @@ let numbers: string | undefined
 /** Whether they were read since this copy of the site began. */
 export const numbersKnown = () => numbers !== undefined
 /**
- * The numbers to call when something cannot be taken. Often the database is what failed, so they are kept from the last
- * time they were read, and until then they are those the site was built with. A visitor does not wait long for newer ones.
+ * “Please call Kochi +91 … or Calicut +91 ….”, a whole sentence, for when something cannot be taken. Often the database is
+ * what failed, so the numbers are kept from the last time they were read, and until then they are those the site was built
+ * with. A visitor does not wait long for newer ones.
  */
 export async function numbersToCall(payload?: Payload): Promise<string> {
   try {
