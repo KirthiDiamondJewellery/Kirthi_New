@@ -173,13 +173,14 @@ export async function widthSettings(page: Page, url: string, fail: Say) {
   }
 }
 
-/** Beside the pictures of a piece the words have the whole column, on the narrowest wide screen too, and the page is no wider than the window. */
+/** Beside the pictures of a piece the words have the whole column, on the narrowest wide screen too, and take none of the room of the pictures. The page is no wider than the window. */
 export async function besidePictures(page: Page, url: string, fail: Say) {
   for (const width of [900, 911, 1024, 1366, 1920]) {
     await visit(page, url, width)
-    const { whole, inset, words, column } = await page.evaluate(() => { const [box, h1] = [document.querySelector('.piece-info')!, document.querySelector('.piece-info h1')!].map((e) => e.getBoundingClientRect()); return { whole: document.documentElement.scrollWidth, inset: Math.round(h1.left - box.left), words: Math.round(h1.width), column: Math.round(box.width) } })
+    const { whole, inset, words, column, pictures } = await page.evaluate(() => { const [box, h1, gallery] = [document.querySelector('.piece-info')!, document.querySelector('.piece-info h1')!, document.querySelector('.piece-top .gallery')!].map((e) => e.getBoundingClientRect()); return { whole: document.documentElement.scrollWidth, inset: Math.round(h1.left - box.left), words: Math.round(h1.width), column: Math.round(box.width), pictures: Math.round(gallery.width) } })
     if (whole > width) fail(`at ${width} px the page is ${whole} px wide`)
     if (inset > 1 || words < column - 1) fail(`at ${width} px the words beside the pictures have ${words} of the ${column} px of their column`)
+    if (pictures < column) fail(`at ${width} px the pictures have ${pictures} px, and the words beside them ${column}`)
   }
 }
 

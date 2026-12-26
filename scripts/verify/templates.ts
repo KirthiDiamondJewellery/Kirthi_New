@@ -299,6 +299,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
       }
     }
     await viewerWhole(browser, base + '/shop/template-full', fail)
+    await besidePictures(await browser.newPage(), base + '/shop/template-long', (m) => fail(`The very long piece: ${m}`))
     const eye = await browser.newPage()
     for (const look of [besidePictures, bigLetters, oneFace, onPaper, standsOut]) await look(eye, base + '/shop/template-full', (m) => fail(`The full piece: ${m}`))
     // Without JavaScript the whole piece is still there to read.

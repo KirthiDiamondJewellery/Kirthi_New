@@ -652,6 +652,8 @@ dialog.menu .stagger > * { transition: opacity 200ms ease-out, transform 260ms c
 .page-head:not([data-ground="stone"] *) + :is(section, div:has(> section)) .empty:first-child { border-top: 0; padding-top: 0; }
 section > .form:first-child, section > .ask:first-child > .form { margin-top: 0; }
 main > :has(> div:nth-last-child(1 of :not(script)) > [class*="tone-"]) + .back-home { margin-top: var(--space); }
+/* A very long word breaks in its own column. It does not take the photographs' room. */
+.piece-info { min-width: 0; }
 .piece-info h1 + .meta { margin-top: 8px; }
 @media (hover: hover) and (pointer: fine) {
   .tile:hover .media, .story:hover .media, .strip a:hover .media, a.card:hover .media { filter: brightness(1.06); }
