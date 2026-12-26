@@ -89,11 +89,12 @@ async function ends(x: X, as: 'expired' | 'cancelled', lines: NewEvent[]): Promi
 export const follow = async ({ deps, o, name }: Pick<X, 'deps' | 'o' | 'name'>, work: () => unknown) => { try { await work() } catch (e) { deps.payload.logger.error({ order: o.id, step: name, ...fault(e) }, 'What follows a step could not be done.') } }
 const held = (x: X) => follow(x, () => x.deps.refresh({ piece: x.o.pieceCopy!.slug }))
 
-/** Agreed, and not finished yet: the link may still be open. `nextAskAt` says until when it is being done. If it is cut off, the timer finishes it then. */
-const half = (o: Order): Where[] => [{ byTransfer: { equals: true } }, { nextAskAt: { equals: o.nextAskAt } }]
-/** The second half of a bank transfer: the link is closed, and nobody has paid on it. Only then the buyer hears of it. Null: not now, somebody may be paying. */
-export async function agreed(deps: Deps, o: Order, lines: NewEvent[]): Promise<Order | null> {
-  const row = (await nobodyPays(deps, o)) === 'closed' ? await moveOrder(deps.payload, { id: o.id, state: 'awaiting', and: half(o) }, { attempt: null, nextAskAt: null }, lines) : null
+/** Agreed on a transfer by halves: the link may still be open. `nextAskAt`, which an order by transfer has at no other time, says until when somebody is at it. */
+const byHalves = (o: Order) => Boolean(o.byTransfer && o.nextAskAt), asIs = (o: Order): Where[] => [{ byTransfer: { equals: true } }, { nextAskAt: { equals: o.nextAskAt } }]
+/** The second half: the link is closed, and nobody has paid on it. Only then the buyer gets the account. What was cut off before that, the timer finishes. Null: not now, somebody may be paying. */
+export async function agreed(deps: Deps, o: Order, by: Actor = { kind: 'site' }): Promise<Order | null> {
+  const at = deps.now()
+  const row = (await nobodyPays(deps, o)) === 'closed' ? await moveOrder(deps.payload, { id: o.id, state: 'awaiting', and: asIs(o) }, { attempt: null, nextAskAt: null }, [{ kind: 'step', what: 'by-transfer', at: at.toISOString(), ...sign(by) }, { ...mailLine('transfer', 'buyer', at), ...sign(by) }]) : null
   if (row) mailsOut(deps)
   return row
 }
@@ -106,9 +107,9 @@ async function byTransfer(x: X): Promise<Said> {
   const row = await moveOrder(payload, { id: o.id, state: 'awaiting', and: [{ byTransfer: { not_equals: true } }, { paymentId: { exists: false } }] }, { byTransfer: true, payBy: until, holdUntil: until, nextAskAt: new Date(at.getTime() + 2 * MINUTE).toISOString() })
   if (!row) return no('changed-meanwhile')
   try {
-    const done = await agreed(deps, row, [lineOf(x), { ...mailLine('transfer', 'buyer', at), ...sign(x.by) }])
+    const done = await agreed(deps, row, x.by)
     if (done) { await held(x); return yes(x, done) }
-    await moveOrder(payload, { id: o.id, state: 'awaiting', and: half(row) }, { byTransfer: false, payBy: order.payBy, holdUntil: order.holdUntil, nextAskAt: null })
+    await moveOrder(payload, { id: o.id, state: 'awaiting', and: asIs(row) }, { byTransfer: false, payBy: order.payBy, holdUntil: order.holdUntil, nextAskAt: null })
   } catch (e) { throw new Unsure('It was cut off in the middle.', { cause: e }) }
   return no((await settling(deps, o.id, 'staff')).order.state === 'awaiting' ? 'under-way' : 'changed-meanwhile')
 }
@@ -151,6 +152,8 @@ const DO: Record<string, (x: X) => Made | Promise<Made>> = {
   'paid-by-transfer': async (x) => {
     const { deps, now, o, typed, iso } = x, bankRef = reference(typed.bankRef), bad = wrong({ bankRef, seen: ticked(x, 'seen') }), paymentId = `bank:${bankRef}`
     if (bad.length) return bad
+    // Nobody is to pay twice.
+    if (byHalves(o) && (await nobodyPays(deps, o)) !== 'closed') return no('under-way')
     const row = await markPaid(deps, now, { paymentId, paidAmount: o.amount, paidAt: iso }, 'staff', lineOf(x, { ids: { bankRef: bankRef!, amount: o.amount! } }))
     // One transfer pays one order: the database takes its reference once.
     if (!row) return (await deps.payload.count({ collection: 'orders', where: { and: [{ paymentId: { equals: paymentId } }, { id: { not_equals: o.id } }] }, overrideAccess: true })).totalDocs ? ['bankRef'] : no('changed-meanwhile')

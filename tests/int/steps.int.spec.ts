@@ -553,9 +553,11 @@ describe('before payment', () => {
       w.rzp.pay(pays.linkId!, 'silent-bank')
       expect([await press(pays, 'by-transfer'), await linkSays(pays.linkId!)]).toMatchObject([{ code: 'under-way', row: { byTransfer: null, payBy: pays.payBy, holdUntil: pays.holdUntil, attempt: 'pending' }, lines: [] }, 'created'])
       // The bank begins only while the link is being closed: he may have paid, so nobody asks him for a transfer.
-      const late = await w.linked(await w.piece()), real = w.deps.fetcher, meanwhile = { ...w.deps, fetcher: (async (...x: Parameters<typeof fetch>) => { if (String(x[0]).endsWith('/cancel')) w.rzp.pay(late.linkId!, 'silent-bank'); return real(...x) }) as typeof fetch }
+      const late = await w.linked(await w.piece()), real = w.deps.fetcher, whileItCloses = (happens: () => unknown) => ({ ...w.deps, fetcher: (async (...x: Parameters<typeof fetch>) => { if (String(x[0]).endsWith('/cancel')) happens(); return real(...x) }) as typeof fetch }), meanwhile = whileItCloses(() => w.rzp.pay(late.linkId!, 'silent-bank'))
       expect(await press(late, 'by-transfer', {}, MEERA, meanwhile)).toMatchObject({ code: 'under-way', row: { byTransfer: false, payBy: late.payBy, holdUntil: late.holdUntil, nextAskAt: null, attempt: 'pending' }, lines: [] })
-      w.rzp.mood = 'silent'
+      // Razorpay falls silent only then: whether it is closed nobody knows, and the house hears of the silence after an hour, not sooner.
+      const cut = await w.linked(await w.piece())
+      expect(await press(cut, 'by-transfer', {}, MEERA, whileItCloses(() => { w.rzp.mood = 'silent' }))).toMatchObject({ code: 'under-way', row: { byTransfer: false, payBy: cut.payBy, attempt: 'unknown', nextAskAt: w.at(HOUR) }, lines: [] })
       expect(await press(unknown, 'by-transfer')).toMatchObject({ code: 'under-way', row: { byTransfer: null, payBy: unknown.payBy }, lines: [] })
     })
     describe('when it is cut off in the middle, nobody says that nothing was changed, and the timer finishes it', () => {
@@ -577,10 +579,25 @@ describe('before payment', () => {
         w.rzp.pay(o.linkId!, 'failed', p.id)
         expect(await timer(o)).toMatchObject(DONE)
       })
-      it('and if he has paid on the link meanwhile, that is what counts', async () => {
+      it('and if he has paid on the link meanwhile, that is what counts, and nobody waits for the comparison of the next day', async () => {
+        await tidy(w.deps)
         const o = await cutOff('answer')
         w.rzp.pay(o.linkId!, 'captured')
         expect(await timer(o)).toMatchObject([{ state: 'paid', byTransfer: false }, ['mail house-order', 'mail paid', 'step pay'], 'paid'])
+      })
+      it('and whoever writes meanwhile that the money has arrived closes the link first, or hears that somebody is paying on it', async () => {
+        const o = await cutOff('answer'), p = w.rzp.pay(o.linkId!, 'silent-bank'), arrived = { bankRef: 'UTR 0077', seen: 'on' }
+        expect(await refused(o, 'paid-by-transfer', arrived)).toEqual({ ok: false, code: 'under-way' })
+        w.rzp.pay(o.linkId!, 'failed', p.id)
+        expect([(await press(o, 'paid-by-transfer', arrived)).row.state, await linkSays(o.linkId!)]).toEqual(['paid', 'cancelled'])
+      })
+      it('but one that was finished long ago does not send him the account again, when an earlier payment moves and comes to nothing', async () => {
+        const o = await w.linked(await w.piece()), p = w.rzp.pay(o.linkId!, 'failed')
+        expect((await press(o, 'by-transfer')).code).toBe('ok by-transfer')
+        w.rzp.pay(o.linkId!, 'authorized', p.id)
+        for (let i = 0; i < 2; i++) expect(await timer(o)).toMatchObject(DONE)
+        w.rzp.pay(o.linkId!, 'failed', p.id)
+        expect(await timer(o)).toMatchObject(DONE)
       })
     })
     it('the money has arrived: paid, with a number and the reference of the bank', async () => {
@@ -683,6 +700,16 @@ describe('nothing is changed', () => {
   it('and when nothing can be read at all, the same: he may have pressed a moment before', async () => {
     const o = await order({ state: 'paid' }), log = vi.spyOn(payload.logger, 'error').mockImplementation((() => {}) as never), find = vi.spyOn(payload, 'find').mockRejectedValue(new Error('made up'))
     try { expect(await step(w.deps, o.id, 'pack', {}, MEERA)).toEqual({ ok: false, code: 'changed-meanwhile' }) } finally { find.mockRestore(); log.mockRestore() }
+  })
+  it('what a colleague has done in the same moment, or he himself an hour ago, is not taken for what has failed', async () => {
+    const o = await order({ state: 'paid' }), log = vi.spyOn(payload.logger, 'error').mockImplementation((() => {}) as never)
+    const fails = async () => { const create = vi.spyOn(payload, 'create').mockRejectedValue(new Error('made up')); try { return await step(w.deps, o.id, 'note', { text: 'He comes on Tuesday.' }, MEERA) } finally { create.mockRestore() } }
+    try {
+      await press(o, 'note', { text: 'She has called.' }, OWNER)
+      expect(await fails()).toEqual({ ok: false, code: 'changed-meanwhile' })
+      w.clock.pass(HOUR); await press(o, 'note', { text: 'She has called again.' }, MEERA); w.clock.pass(HOUR)
+      expect(await fails()).toEqual({ ok: false, code: 'fault' })
+    } finally { log.mockRestore() }
   })
   it('when it is written and the next look at the order fails: it is done as well', async () => {
     const o = await w.linked(await w.piece()), broken = w.breaks('read')
