@@ -4,6 +4,9 @@ import type { Browser, Request } from '@playwright/test'
 type Say = (m: string) => void
 type Ways = readonly (readonly [from: string, to: string])[]
 
+/** Pages that are worked out for every visitor on purpose. There is nothing to fetch of them before the tap. */
+const FRESH = ['/contact']
+
 /**
  * Next.js fetches the page behind a link in view only for kinds of pages of which it made one during the build, and says nothing
  * about the others. This compares what the site has with what the build wrote down.
@@ -13,8 +16,7 @@ export function everyKindAhead(fail: Say, note: Say) {
   const pages = Object.entries(read('.next/app-path-routes-manifest.json') as Record<string, string>).filter(([file]) => file.startsWith('/(frontend)/') && file.endsWith('/page')).map(([, address]) => address)
   const known = read('.next/server/prefetch-hints.json'), kinds = pages.filter((p) => p.includes('['))
   if (kinds.length < 8) fail(`The build names only ${kinds.length} kinds of pages with an address of their own (${kinds.join(', ')}), so this check no longer reads it rightly`)
-  // Worked out afresh for every visitor, so there is nothing to fetch in advance.
-  for (const p of pages) if (p !== '/contact' && !known[p]) fail(`Pages of the kind ${p} are not fetched before the tap: every tap on a link to one waits for the line. Make one of them in the build (src/lib/ahead.ts).`)
+  for (const p of pages) if (!FRESH.includes(p) && !known[p]) fail(`Pages of the kind ${p} are not fetched before the tap: every tap on a link to one waits for the line. Make one of them in the build (src/lib/ahead.ts). If they are worked out for every visitor on purpose, name them in FRESH.`)
   note(`${kinds.length} kinds of pages with an address of their own can be fetched before the tap.`)
 }
 
