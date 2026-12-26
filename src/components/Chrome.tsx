@@ -8,7 +8,11 @@ import { addressLine, tie } from '@/lib/text'
 /** What the button that leads to the house is called, everywhere. */
 const STANDARD_ACTION = 'Request a consultation'
 
-/** Everything that frames a page: header, menu, the action dock, the enquiry sheet, the image viewer and the footer. */
+/**
+ * Everything that frames a page: header, menu, the action dock, the enquiry sheet, the image viewer and the footer.
+ * Where parts stand in boxes of their own, a space stands between them all the same. It changes nothing to be seen, and
+ * whoever reads the page without its styles (a search engine, an assistant, a reading view) does not run them together.
+ */
 export async function Header() {
   const s = await settings()
   return (
@@ -32,21 +36,21 @@ export async function Menu() {
       <dialog className="menu" id="menu" aria-label="Menu">
         <div className="panel">
           <div className="menu-top">
-            <Link className="wordmark" href="/"><Image className="mark" src="/logo.png" alt="" width={507} height={640} sizes="52px" />{s.name}</Link>
+            <Link className="wordmark" href="/"><Image className="mark" src="/logo.png" alt="" width={507} height={640} sizes="52px" />{s.name}</Link>{' '}
             <button className="menu-close" data-close aria-label="Close menu"><span aria-hidden="true">Close</span></button>
           </div>
           <nav aria-label="Main">
             <Link className="menu-home" href="/">{nav.homeLabel || 'Home'}</Link>
             <ol className="menu-list stagger">
               {menu.map((m, i) => (
-                <li key={m.link} style={{ ['--i' as string]: i }}><Link href={m.link}><span className="t">{m.label}</span>{m.description ? <span className="d">{m.description}</span> : null}</Link></li>
+                <li key={m.link} style={{ ['--i' as string]: i }}><Link href={m.link}><span className="t">{m.label}</span>{' '}{m.description ? <span className="d">{m.description}</span> : null}</Link></li>
               ))}
             </ol>
           </nav>
           <div className="menu-foot stagger">
             <div style={{ ['--i' as string]: menu.length + 1 }} className="menu-actions">
-              <a className="btn primary" href="/contact" data-close data-open="enquire" data-context="Consultation request">{action}</a>
-              {shops.map((b) => <a key={b.id} className="btn" href={tel(b.phone)}>Call {b.locality}</a>)}
+              <a className="btn primary" href="/contact" data-close data-open="enquire" data-context="Consultation request">{action}</a>{' '}
+              {shops.flatMap((b) => [<a key={b.id} className="btn" href={tel(b.phone)}>Call {b.locality}</a>, ' '])}
             </div>
           </div>
         </div>
@@ -68,8 +72,8 @@ export async function Dock({ place = 'dock' }: { place?: 'dock' | 'bar-actions' 
   return (
     <nav className={place} aria-label="Actions">
       {/* The bar is the same on every page, so without JavaScript the contact page sees from where somebody comes which piece is meant. */}
-      <a className="btn" href="/contact?piece=here" rel="nofollow" data-only="piece" data-open="enquire" data-context="piece">Enquire</a>
-      <a className="btn primary" href="/contact" data-open="enquire" data-context="Consultation request"><span className="long">{action}</span><span className="short">{action === STANDARD_ACTION ? 'Consultation' : action}</span></a>
+      <a className="btn" href="/contact?piece=here" rel="nofollow" data-only="piece" data-open="enquire" data-context="piece">Enquire</a>{' '}
+      <a className="btn primary" href="/contact" data-open="enquire" data-context="Consultation request"><span className="long">{action}</span>{' '}<span className="short">{action === STANDARD_ACTION ? 'Consultation' : action}</span></a>
     </nav>
   )
 }
@@ -88,8 +92,8 @@ export async function Sheet() {
           {(chat.length > 0 || shops.length > 0) && (
             <div className="sheet-alt">
               {/* Opened for a piece, the chat begins with its name and its page (Behaviours.tsx). */}
-              {chat.map((c) => <a key={c.key} className="btn" data-chat href={c.href}>{c.label}</a>)}
-              {shops.map((b) => <a key={b.id} className="btn" href={tel(b.phone)}>Call {b.locality}</a>)}
+              {chat.flatMap((c) => [<a key={c.key} className="btn" data-chat href={c.href}>{c.label}</a>, ' '])}
+              {shops.flatMap((b) => [<a key={b.id} className="btn" href={tel(b.phone)}>Call {b.locality}</a>, ' '])}
             </div>
           )}
         </div>
@@ -102,11 +106,11 @@ export function Viewer() {
   return (
     <dialog className="viewer" id="viewer" aria-label="Image viewer">
       <div className="panel">
-        <div className="viewer-top"><span className="viewer-zoom">100%</span><span className="viewer-count" /><button data-close aria-label="Close viewer">Close</button></div>
+        <div className="viewer-top"><span className="viewer-zoom">100%</span>{' '}<span className="viewer-count" />{' '}<button data-close aria-label="Close viewer">Close</button></div>
         <div className="viewer-stage"><div className="viewer-img" /></div>
         <div className="viewer-bottom">
           <button data-turn="-1">Previous</button>
-          <p><span aria-live="polite"><span className="viewer-caption" /> <span className="viewer-credit" /></span> <span className="viewer-hint"><span className="by-finger">Pinch or double-tap to zoom. Drag to move.</span><span className="by-mouse">Scroll or double-click to zoom. Drag to move.</span></span></p>
+          <p><span aria-live="polite"><span className="viewer-caption" /> <span className="viewer-credit" /></span> <span className="viewer-hint"><span className="by-finger">Pinch or double-tap to zoom. Drag to move.</span>{' '}<span className="by-mouse">Scroll or double-click to zoom. Drag to move.</span></span></p>
           <button data-turn="1">Next</button>
         </div>
       </div>
@@ -118,7 +122,7 @@ export async function BackHome() {
   const nav = await navigation()
   return (
     <Link className="back-home" href="/">
-      <span><b>{nav.backHomeLabel || 'Back to the home page'}</b><span>Choose another part of the house.</span></span>
+      <span><b>{nav.backHomeLabel || 'Back to the home page'}</b>{' '}<span>Choose another part of the house.</span></span>
     </Link>
   )
 }
@@ -132,8 +136,8 @@ export async function Footer() {
         <div className="foot-places">
           {shops.map((b) => (
             <address key={b.id}>
-              <strong>{b.name}</strong>
-              <span>{tie(addressLine(b))}</span>
+              <strong>{b.name}</strong>{' '}
+              <span>{tie(addressLine(b))}</span>{' '}
               <a href={tel(b.phone)}>{tie(b.phone)}</a>
             </address>
           ))}

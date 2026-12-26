@@ -31,7 +31,7 @@ async function Empty({ list, words, title, text }: { list: 'boutique' | 'journal
         <h2>{tie(words?.title || title)}</h2>
         <p className="sub">{tie(words?.text || text)}</p>
         <p className="actions">
-          <a className="btn primary" href="/contact" data-open="enquire" data-context="Consultation request">{nav.primaryActionLabel || 'Request a consultation'}</a>
+          <a className="btn primary" href="/contact" data-open="enquire" data-context="Consultation request">{nav.primaryActionLabel || 'Request a consultation'}</a>{' '}
           <Link className="btn" href="/contact">Contact</Link>
         </p>
       </div>

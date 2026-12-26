@@ -64,10 +64,10 @@ export default async function ArticlePage({ params }: Props) {
         <h1>{tie(a.title)}</h1>
         {a.subtitle ? <p className="sub" style={{ marginTop: 10, fontSize: 19 }}>{tie(a.subtitle)}</p> : null}
         <p className="byline mono">
-          {a.category ? <span>{a.category}</span> : null}
-          {author ? <span>{author.name}</span> : null}
-          <time dateTime={published}>{dayInWords(published)}</time>
-          {updated ? <span>Updated <time dateTime={updated}>{dayInWords(updated)}</time></span> : null}
+          {a.category ? <span>{a.category}</span> : null}{' '}
+          {author ? <span>{author.name}</span> : null}{' '}
+          <time dateTime={published}>{dayInWords(published)}</time>{' '}
+          {updated ? <span>Updated <time dateTime={updated}>{dayInWords(updated)}</time></span> : null}{' '}
           <span>{minutes} min</span>
         </p>
       </div></section>

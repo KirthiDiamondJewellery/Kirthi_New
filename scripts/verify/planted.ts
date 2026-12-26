@@ -70,6 +70,7 @@ const faults = (site: string, secret: string): [string, Fault[]][] => [
   ]],
   ['crawlers', [
     { what: 'a home page that asks Bing not to list it', at: '/', says: /The home page tells search engines to stay away/, change: add('<meta name="bingbot" content="noindex">') },
+    { what: 'two parts of a link that only the styles keep apart', at: '/journal', says: /\/journal: whoever reads it without its styles runs these together: “The Boutique” and “Finished pieces”/, change: add('<a href="/shop"><span>The Boutique</span><span>Finished pieces</span></a>') },
   ]],
   ['media-rules', [
     { what: 'a photograph without words', at: '/shop', says: /\/shop: a photograph \(silent\.webp\) has no words/, change: add('<img alt="" src="/api/media/file/silent.webp">') },

@@ -80,12 +80,12 @@ async function BoutiqueView({ b, site, path }: { b: Boutique; site: Awaited<Retu
       <section className="page-head"><div className="wrap">
         <h1>{b.name}</h1>
         <address className="sub" style={{ margin: '12px 0 0', fontStyle: 'normal', whiteSpace: 'pre-line' }}>
-          {tie(`${b.streetAddress}\n${[b.locality, b.region].filter(Boolean).join(', ')}${b.postalCode ? ` ${b.postalCode}` : ''}`)}
+          {tie(`${b.streetAddress}\n${[b.locality, b.region].filter(Boolean).join(', ')}${b.postalCode ? ` ${b.postalCode}` : ''}`)}{' '}
           {b.email ? <a href={`mailto:${b.email}`}>{b.email}</a> : null}
         </address>
         <p className="actions" style={{ margin: '18px 0' }}>
-          <a className="btn primary" href={tel(b.phone)}>Call {tie(b.phone)}</a>
-          {chat ? <a className="btn" href={chat}>WhatsApp</a> : null}
+          <a className="btn primary" href={tel(b.phone)}>Call {tie(b.phone)}</a>{' '}
+          {chat ? <a className="btn" href={chat}>WhatsApp</a> : null}{' '}
           {b.directionsUrl ? <a className="btn" href={b.directionsUrl}>Directions</a> : b.mapUrl ? <a className="btn" href={b.mapUrl}>Open the map</a> : null}
         </p>
         {b.introduction ? <p className="sub" style={{ margin: '0 0 18px' }}>{tie(b.introduction)}</p> : null}

@@ -28,8 +28,8 @@ export async function EnquiryForm({ page, context, piece, boutique, sent = false
       <form className={inSheet ? undefined : 'form'} method="post" action="/enquire" hidden={sent}>
         {known.length > 0 && <p className="errors" role="alert" data-marked={whole ? undefined : ''}>{whole ? `${whole} ${call}` : 'Please check what is marked below.'}</p>}
         {piece ? <p className="meta">{context}</p> : null}
-        <label><span>Name</span><input name="name" autoComplete="name" required maxLength={120} aria-invalid={bad('name')} />{wrong('name')}</label>
-        <label><span>Phone or WhatsApp</span><input name="phone" type="tel" inputMode="tel" autoComplete="tel" required aria-invalid={bad('phone')} />{wrong('phone')}</label>
+        <label><span>Name</span><input name="name" autoComplete="name" required maxLength={120} aria-invalid={bad('name')} />{wrong('name')}</label>{' '}
+        <label><span>Phone or WhatsApp</span><input name="phone" type="tel" inputMode="tel" autoComplete="tel" required aria-invalid={bad('phone')} />{wrong('phone')}</label>{' '}
         {shops.length > 0 && (
           <label><span>Boutique</span>
             <select name="boutique" defaultValue={boutique ?? ''}>
@@ -37,7 +37,7 @@ export async function EnquiryForm({ page, context, piece, boutique, sent = false
               {shops.map((b) => <option key={b.id} value={b.slug}>{b.name}</option>)}
             </select>
           </label>
-        )}
+        )}{' '}
         <label><span>What would you like to discuss (optional)</span><textarea name="message" rows={inSheet ? 3 : 4} aria-invalid={bad('message')} />{wrong('message')}</label>
         {/* Left empty by people; filled by scripts. */}
         <div className="hp" aria-hidden="true"><label>Website<input name="website" tabIndex={-1} autoComplete="off" /></label></div>

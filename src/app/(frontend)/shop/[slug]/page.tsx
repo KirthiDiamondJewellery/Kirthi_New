@@ -103,8 +103,8 @@ export default async function PiecePage({ params }: Props) {
             </div>
           ) : onRequest ? <p className="price" style={{ marginTop: 18 }}>Price on request</p> : null}
           <p className="actions" style={{ marginTop: 18 }}>
-            <a className="btn primary" href={`/contact?piece=${piece.id}`} rel="nofollow" data-open="enquire" data-context="piece">{piece.availability === 'sold' ? 'Ask for one like it' : 'Enquire about this piece'}</a>
-            {chats(shops, s.whatsapp, ask).map((c) => <a key={c.key} className="btn" href={c.href}>{c.label}</a>)}
+            <a className="btn primary" href={`/contact?piece=${piece.id}`} rel="nofollow" data-open="enquire" data-context="piece">{piece.availability === 'sold' ? 'Ask for one like it' : 'Enquire about this piece'}</a>{' '}
+            {chats(shops, s.whatsapp, ask).flatMap((c) => [<a key={c.key} className="btn" href={c.href}>{c.label}</a>, ' '])}
           </p>
           <Rich data={piece.description} style={{ marginTop: 22 }} />
         </section>
