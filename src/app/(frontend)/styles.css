@@ -450,7 +450,8 @@ h1, h2, h3, .mono, dd, .lede, .sub, .quote, .note, .rows p { overflow-wrap: anyw
 }
 body { font: 400 17px/1.55 var(--sans); }
 h1, h2, .menu-list .t, .quote, .answer, .card.lead h3, .story h3, .years b { font-family: var(--serif); font-weight: 400; letter-spacing: -0.012em; }
-h1 { font-size: 46px; line-height: 1.02; }
+/* On the narrowest phones a little smaller, so that a long word of the headline is not broken in two. */
+h1 { font-size: min(46px, 14vw); line-height: 1.02; }
 h2 { font-size: 31px; line-height: 1.08; }
 h3 { font: 600 17px/1.3 var(--sans); letter-spacing: 0; }
 /* Labels: small, quiet, in the text face. Not capitals, not a code face. */
@@ -721,6 +722,25 @@ section.wrap.full > :is(.richtext, blockquote) { grid-column: 2; }
   .viewer-bottom p { grid-area: 2 / 1 / auto / -1; }
   .viewer-bottom button:last-child { justify-self: end; }
 }
+/* A window with little height: a phone on its side, or a page enlarged to four times its size. Bars that stay at both edges would leave half of it for reading, so there they go with the page. */
+@media (max-height: 420px) {
+  html { scroll-padding: 12px 0; }
+  .bar.top, .dock { position: static; }
+}
+/* On its side a phone is wide enough for the buttons at the top and for a menu in two columns. Photographs are seen whole, and a piece stands beside its words. */
+@media (min-width: 600px) and (max-height: 420px) {
+  .dock { display: none; }
+  .bar-actions { display: flex; flex: none; gap: 8px; }
+  .menu-list { columns: 2; column-gap: 40px; }
+  .menu-list li { break-inside: avoid; }
+  .gallery.wrap, .gallery { max-width: calc(0.8 * 84svh); }
+  .compare, .ends { max-width: calc(var(--across, 1) * 84svh); }
+  .natural:not(.bleed *, .photos *) { width: calc(86svh * var(--ratio)); max-width: 100%; }
+  .piece-top { display: grid; grid-template-columns: calc(0.8 * (100svh - 60px)) minmax(0, 1fr); gap: clamp(28px, 5vw, 56px); align-items: start; padding-inline: var(--pad); }
+  .piece-top .gallery { position: sticky; top: 8px; max-width: none; padding: 0; }
+  .piece-top section.piece-info { padding: 0; }
+}
+
 /* On paper: dark letters on white, all pictures of a piece, and nothing that only works on a screen. The bar stands once, at the head of the first sheet. */
 @media print {
   :root { --bg: #fff; --behind: #fff; }
