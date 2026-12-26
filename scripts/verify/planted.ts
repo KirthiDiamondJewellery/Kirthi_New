@@ -9,10 +9,10 @@ import { siteChecks, WIDTHS } from './site'
  * notice every one of them and name it. A check that stays quiet here would stay quiet about the real thing too.
  */
 type Answer = { status: number; headers: http.IncomingHttpHeaders; body: Buffer }
-type Fault = { what: string; at: string | RegExp; says: RegExp; change: (a: Answer, agent: string, method: string) => void }
+export type Fault = { what: string; at: string | RegExp; says: RegExp; change: (a: Answer, agent: string, method: string) => void }
 
 /** A fault that finds nothing to change has gone out of date, and says so instead of pretending. */
-const swap = (from: string | RegExp, to: string) => (a: Answer) => {
+export const swap = (from: string | RegExp, to: string) => (a: Answer) => {
   const before = a.body.toString('utf8'), after = before.replace(from, to)
   if (after === before) throw new Error(`there is no ${from} to change`)
   a.body = Buffer.from(after)
@@ -20,8 +20,8 @@ const swap = (from: string | RegExp, to: string) => (a: Answer) => {
 /** At the end of the page, where React leaves strange elements alone. Inside the page it would tidy them away. */
 const add = (html: string) => swap('</body>', html.replaceAll('$', '$$$$') + '</body>')
 const answer = (status: number) => (a: Answer) => { a.status = status }
-const script = (code: string) => add(`<script>${code}</script>`)
-const style = (rules: string) => add(`<style>${rules}</style>`)
+export const script = (code: string) => add(`<script>${code}</script>`)
+export const style = (rules: string) => add(`<style>${rules}</style>`)
 const data = (json: object) => add(`<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', ...json })}</script>`)
 const ANY = /^\/(shop|journal|contact)?$/
 /** Words that stand on the home page, and so in a file of the build. They play the part of a secret there. */
