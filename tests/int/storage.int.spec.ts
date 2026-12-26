@@ -700,6 +700,22 @@ describe('two at the same moment', () => {
     for (const d of [original, made]) expect(await payload.findByID({ collection: 'media', id: d.id })).toMatchObject({ caption: 'In the hall', credit: d === made ? 'Studio' : null })
     await remove('media', made, original)
   })
+  it('one gives an original a new file while another adds a picture made from it, of the same name: neither waits for ever, and the first hears the reason', async () => {
+    const original = await add('original.jpg'), find = payload.db.find.bind(payload.db)
+    // The second is in the middle of its save, just when it looks for a free name, when the first begins.
+    let goOn = () => {}
+    const begun = new Promise<void>((yes) => { vi.spyOn(payload.db, 'find').mockImplementation(async (asked) => {
+      if (asked.collection === 'media' && asked.where && 'filename' in asked.where) { vi.mocked(payload.db.find).mockRestore(); yes(); await new Promise<void>((r) => { goOn = r }) }
+      return find(asked) as never
+    }) })
+    const made = upload('media', 'hall.jpg', 'image/jpeg', await photograph(), { ...ready, provenance: 'ai-extended', sourceOriginal: original.id, aiTool: 'A tool', aiNote: 'A new ground' }, editor)
+    await begun
+    const exchange = upload('media', 'hall.jpg', 'image/jpeg', await photograph(), {}, editor, original.id)
+    await wait(1500); goOn()
+    const both = [await made, await exchange]
+    expect(both.map((r) => r.body.doc?.filename ?? r.body.errors?.[0].message)).toEqual(['hall.webp', 'This is the original of “hall.webp”, so its file stays as it is. Upload the new photograph as an item of its own.'])
+    await remove('media', both[0].body.doc, original)
+  })
   it('whoever has waited for four seconds is told so, and nothing of a file that came with it stays in storage', async () => {
     const one = await add('held.jpg'), holds = (await payload.db.beginTransaction())!
     await payload.update({ collection: 'media', id: one.id, data: { caption: 'In the hall' }, file: await jpeg('new.jpg'), req: { transactionID: holds } as never })

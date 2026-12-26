@@ -97,19 +97,19 @@ async function afterOthers({ id, overrideAccess, where }: { id?: number | string
 
 /** Says plainly when a file is too large, and notes where a file lies that the browser has sent to storage ahead of the form. */
 export const uploadRules = (library: Library): CollectionBeforeOperationHook => async ({ args, collection, operation, req }) => {
-  const file = ['create', 'update', 'updateByID'].includes(operation) ? req.file : undefined
-  const sent = (file as { clientUploadContext?: { prefix?: string; _objectKey?: string } } | undefined)?.clientUploadContext
-  // Only a file under a new key of its own: one that takes the place of another is still in use. It is noted before anybody waits, because whoever has waited too long is refused.
-  if (file && sent?._objectKey) req.context[FRESH] = { path: [sent.prefix, sent._objectKey, file.name].filter(Boolean).join('/'), name: file.name } satisfies Fresh
-  if (operation === 'update' || operation === 'delete') await afterOthers(args, collection.slug as Shelf, req)
-  if (file) {
-    const kind = kindOf(library, file.mimetype)
+  if (req.file && ['create', 'update', 'updateByID'].includes(operation)) {
+    const sent = (req.file as { clientUploadContext?: { prefix?: string; _objectKey?: string } }).clientUploadContext
+    const kind = kindOf(library, req.file.mimetype)
     // What a browser has sent ahead already lies in storage under a plain name (see limitUploads).
-    if (!sent) file.name = plainName(file.name, kind)
+    if (!sent) req.file.name = plainName(req.file.name, kind)
+    // Only a file under a new key of its own: one that takes the place of another is still in use.
+    if (sent?._objectKey) req.context[FRESH] = { path: [sent.prefix, sent._objectKey, req.file.name].filter(Boolean).join('/'), name: req.file.name } satisfies Fresh
     // Not 413, though that is what it means: the form for several files counts such an answer as a file that was saved.
-    if (file.size > LIMITS[kind] * MB) throw new APIError(`This ${kind} has ${Math.ceil(file.size / MB)} MB. The largest that can be uploaded has ${LIMITS[kind]} MB.`, 400, undefined, true)
-    if (kind === 'photograph') file.name = await freeName(req, file.name)
+    if (req.file.size > LIMITS[kind] * MB) throw new APIError(`This ${kind} has ${Math.ceil(req.file.size / MB)} MB. The largest that can be uploaded has ${LIMITS[kind]} MB.`, 400, undefined, true)
+    if (kind === 'photograph') req.file.name = await freeName(req, req.file.name)
   }
+  // Last, because whoever has waited too long is refused, and it must be known by then where the file lies. A new picture made from a photograph holds its name first and then that photograph, so everybody does.
+  if (operation === 'update' || operation === 'delete') await afterOthers(args, collection.slug as Shelf, req)
   return args
 }
 
