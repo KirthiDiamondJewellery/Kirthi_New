@@ -18,7 +18,7 @@ import path from 'node:path'
 import pg from 'pg'
 import { isLocalDatabase } from '../src/lib/liveDatabase'
 import { storageStandIn } from '../tests/storageStandIn'
-import { run, runBeside, startServer, tail, until } from './verify/lib'
+import { runBeside, startServer, tail, until } from './verify/lib'
 import { MARKERS } from './verify/onlyHere'
 
 const given = (name: string) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : undefined }
@@ -62,7 +62,7 @@ async function main() {
     if (dev) running = await working(env)
     else {
       console.log('Building. This takes a minute or two.')
-      const built = run('pnpm', ['run', 'build'], env)
+      const built = await runBeside('pnpm', ['run', 'build'], env)
       if (!built.ok) throw new Error(tail(built.out, 40))
       running = await startServer(port, env)
     }

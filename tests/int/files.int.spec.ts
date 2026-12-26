@@ -74,6 +74,17 @@ describe('the store of the live site', () => {
       expect((await lookAtStore('preview', KEY)).refused).toMatch(/does not say whether it belongs to the live site/)
     } finally { process.env.VERCEL_BLOB_API_URL = live.base; server.closeAllConnections(); server.close() }
   }, 20_000)
+  it('keeps nobody waiting when it takes a question and says nothing', async () => {
+    const silent = createServer(() => undefined)
+    await new Promise<void>((ready) => silent.listen(0, '127.0.0.1', ready))
+    process.env.VERCEL_BLOB_API_URL = `http://127.0.0.1:${(silent.address() as AddressInfo).port}`
+    try {
+      const from = performance.now()
+      expect((await lookAtStore(undefined, KEY, 300)).refused).toMatch(/does not say whether it belongs to the live site: it has not answered for 0\.3 seconds\./)
+      expect(await lookAtStore('production', KEY, 300)).toEqual({ note: expect.stringMatching(/^The file store does not answer at the moment: it has not answered for 0\.3 seconds\./) })
+      expect(performance.now() - from).toBeLessThan(3000)
+    } finally { process.env.VERCEL_BLOB_API_URL = live.base; silent.closeAllConnections(); silent.close() }
+  }, 10_000)
 })
 
 describe('a copy of the photographs, films and papers', () => {
