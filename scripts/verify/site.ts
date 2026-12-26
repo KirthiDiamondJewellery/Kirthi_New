@@ -9,7 +9,7 @@ import { backCloses, goesOn, menuByKeys, noJump, staysOpen, staysWhileComing } f
 import { provenanceProblems, type MediaLike } from '../../src/lib/mediaRules'
 import { check, closeWithCheck, key, openChromium, plan, sleep, until, withKey, type Say } from './lib'
 import { barriers, beneathHead, bigLetters, keptTogether, oneForm, oneWayHome, onPaper, sheetCloses, standsOut, staysPut, stopsInSight } from './look'
-import { reading, tooSmall } from './reading'
+import { reading, runTogether, tooSmall } from './reading'
 
 export const WIDTHS = [360, 390, 414, 768, 1024, 1440]
 const JS_BUDGET = 170 * 1024
@@ -288,6 +288,7 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
     const paths = [...pages.values()].filter((p) => p.status === 200 && !p.noindex).map((p) => p.path)
     // A page may ask not to be listed. If the home page does, the whole site is on its way out of every search.
     if (!paths.includes('/')) fail('The home page tells search engines to stay away')
+    for (const p of paths) for (const two of runTogether(pages.get(p)!.html)) fail(`${p}: whoever reads it without its styles runs these together: ${two}`)
     const asBrowser = new Map(paths.map((p) => [p, words(pages.get(p)!.html)]))
     const agents = [...AI_AGENTS.map((a) => a.agent), 'Slurp', 'YandexBot', 'facebookexternalhit', 'Twitterbot', 'LinkedInBot', 'WhatsApp']
     // On a large site Google, Bing and ChatGPT read every page, and the others three of every kind.

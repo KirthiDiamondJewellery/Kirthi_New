@@ -58,3 +58,25 @@ export async function namedButGone(base: string, html: string) {
   const asked = await Promise.all([...named].map(async (url) => { const r = await fetch(url.replace(/^https?:\/\/[^/]+/, base)); await r.body?.cancel(); return r.ok && /^(image|video)\//.test(r.headers.get('content-type') ?? '') ? [] : `${url} (${r.status})` }))
   return asked.flat()
 }
+
+/** Tags that a reader without styles takes for the end of a line. All others stand in the line. */
+const ENDS_LINE = new Set('address article aside blockquote body br caption dd details dialog div dl dt fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 header hr legend li main nav ol optgroup option p pre section select summary table tbody td textarea tfoot th thead tr ul'.split(' '))
+/** Tags that may stand in the middle of a word: a letter set higher, half a word in bold. */
+const IN_A_WORD = new Set(['b', 'em', 'i', 's', 'strong', 'sub', 'sup', 'u', 'wbr'])
+
+/**
+ * Two parts of a page that only its styles keep apart. A search engine or an assistant that reads the page without them
+ * runs them together ("The BoutiqueFinished pieces"), and so does whoever copies a line. A space between them cures it.
+ */
+export function runTogether(html: string): string[] {
+  const found: string[] = [], body = html.slice(Math.max(0, html.indexOf('<body'))).replace(/<(script|style|template|noscript|svg)\b[\s\S]*?<\/\1>/gi, '')
+  let last = '', apart = true, tags: string[] = []
+  for (const [, comment, tag, words] of body.matchAll(/(<!--[\s\S]*?-->)|<\/?([a-z][a-z0-9-]*)\b(?:"[^"]*"|'[^']*'|[^>"'])*>|([^<]+)/gi)) {
+    if (comment) continue
+    if (tag) { if (ENDS_LINE.has(tag.toLowerCase())) apart = true; else tags.push(tag.toLowerCase()); continue }
+    const line = words.replace(/&#x27;|&rsquo;|&#39;/g, '\u2019').replace(/&quot;/g, '"').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')
+    if (!apart && tags.length && !tags.every((t) => IN_A_WORD.has(t)) && /[\p{L}\p{N}.,:;!?%)\u201d\u2019"]$/u.test(last) && /^[\p{L}\p{N}(\u201c\u20b9+"]/u.test(line)) found.push(`\u201c${last.trim().slice(-30)}\u201d and \u201c${line.trim().slice(0, 30)}\u201d`)
+    last = line; apart = false; tags = []
+  }
+  return [...new Set(found)]
+}

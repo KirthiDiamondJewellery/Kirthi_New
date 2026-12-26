@@ -8,6 +8,7 @@ import config from '@/payload.config'
 import { addressChecks } from '../../scripts/verify/addresses'
 import { apart, check, closeWithCheck, key, plan, results, bringKey, withKey, type Result } from '../../scripts/verify/lib'
 import { MARKERS, ONLY_HERE } from '../../scripts/verify/onlyHere'
+import { runTogether } from '../../scripts/verify/reading'
 import { writeReport } from '../../scripts/verify/report'
 import { doors, measuredFirst, ofEachKind, photographed, secretNames, siteChecks, without } from '../../scripts/verify/site'
 import { result } from '../../scripts/verify/tell.mjs'
@@ -24,6 +25,20 @@ it('tells a card with a photograph from one that has only the logo and the name'
   // A dark photograph with little in it, as pale as the card shows it.
   const photo = await sharp({ create: { width: 1200, height: 630, channels: 3, background: '#000', noise: { type: 'gaussian', mean: 40, sigma: 6 } } }).png().toBuffer()
   expect([await photographed(await card([])), await photographed(await card([{ input: photo, left: 0, top: 0 }]))]).toEqual([false, true])
+})
+
+describe('a page that is read without its styles', () => {
+  const said = (inside: string) => runTogether(`<html><head><title>One</title></head><body>${inside}</body></html>`)
+  it('has parts that run into one another, and they are named', () => {
+    expect(said('<a href="/shop"><span class="t">The Boutique</span><span class="d">Finished pieces</span></a>')).toEqual(['“The Boutique” and “Finished pieces”'])
+    expect(said('<p>₹3,17,180<!-- --><span class="note">including GST</span></p>')).toEqual(['“₹3,17,180” and “including GST”'])
+    expect(said('<p><b title="a > b">Name</b><span>Phone</span></p>')).toEqual(['“Name” and “Phone”'])
+    expect(said('<label><span>Name</span><input name="name"/></label><label><span>Phone</span><input/></label>')).toEqual(['“Name” and “Phone”'])
+  })
+  it('or stand apart by a space, a line or a mark of their own', () => {
+    for (const good of ['<a><span>The Boutique</span> <span>Finished pieces</span></a>', '<p>9<!-- --> pieces</p>', '<p>9<!-- -->pieces</p>', '<li>One</li><li>Two</li>', '<p>One<br/>Two</p>', '<h3>One</h3><span>Two</span>', '<p>A <b>half</b>word, the 1<sup>st</sup></p>',
+      '<p><a href="/a">Read this</a>, and that</p>', '<p>“<em>Quiet</em>”</p>', '<span>One</span><script>two()</script> <span>Three</span>', '<span>One</span><svg><title>Two</title></svg> <span>Three</span>']) expect(said(good), good).toEqual([])
+  })
 })
 
 describe('a run against a site that is online', () => {

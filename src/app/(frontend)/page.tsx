@@ -24,7 +24,7 @@ export default async function HomePage() {
           <ol>
             {parts.map((p) => (
               <li key={p.link}>
-                <Link href={p.link}><span className="t">{p.label}</span>{p.caption ? <span className="d">{p.caption}</span> : null}</Link>
+                <Link href={p.link}><span className="t">{p.label}</span>{' '}{p.caption ? <span className="d">{p.caption}</span> : null}</Link>
               </li>
             ))}
           </ol>

@@ -243,9 +243,9 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
             {waits ? null : <p className="actions">
               {b.action === 'consultation' ? <a className="btn primary" href="/contact" data-open="enquire" data-context={b.context || 'Consultation request'}>{label}</a> : null}
               {b.action === 'link' && b.link ? <Link className="btn primary" href={b.link}>{label}</Link> : null}
-              {b.action === 'whatsapp' ? chats(shops, s.whatsapp).map((c) => <a key={c.key} className="btn" href={c.href}>{c.label}</a>) : null}
-              {b.action === 'call' ? shops.map((s) => <a key={s.id} className="btn" href={tel(s.phone)}>Call {s.locality}</a>) : null}
-              {b.action === 'directions' ? shops.filter((s) => s.directionsUrl).map((s) => <a key={s.id} className="btn" href={s.directionsUrl!}>Directions to {s.locality}</a>) : null}
+              {b.action === 'whatsapp' ? chats(shops, s.whatsapp).flatMap((c) => [<a key={c.key} className="btn" href={c.href}>{c.label}</a>, ' ']) : null}
+              {b.action === 'call' ? shops.flatMap((s) => [<a key={s.id} className="btn" href={tel(s.phone)}>Call {s.locality}</a>, ' ']) : null}
+              {b.action === 'directions' ? shops.filter((s) => s.directionsUrl).flatMap((s) => [<a key={s.id} className="btn" href={s.directionsUrl!}>Directions to {s.locality}</a>, ' ']) : null}
             </p>}
           </div>
         </Section>
@@ -284,9 +284,9 @@ async function Films({ parts }: { parts: { title: string; media: unknown }[] }) 
 /** Beneath a gallery: which picture this is, and the way to the others. A finger swipes; a mouse or a keyboard has two buttons. */
 export const GalleryMeta = ({ count }: { count: number }) => (count > 1 ? (
   <div className="gallery-meta mono">
-    <span><span data-count>1</span> of {count}</span>
-    <span className="by-finger">Swipe. Tap to enlarge</span>
-    <span className="turns"><button type="button" data-turn="-1">Previous</button><button type="button" data-turn="1">Next</button></span>
+    <span><span data-count>1</span> of {count}</span>{' '}
+    <span className="by-finger">Swipe. Tap to enlarge</span>{' '}
+    <span className="turns"><button type="button" data-turn="-1">Previous</button>{' '}<button type="button" data-turn="1">Next</button></span>
   </div>
 ) : null)
 
@@ -301,7 +301,7 @@ export function Compare({ before, after, names: [left, right], ratio = '1', prio
         <span className="divider" aria-hidden="true" />
         <input type="range" min={4} max={96} defaultValue={50} aria-label={`Slide between ${left} and ${right}`} />
       </div>
-      <p className="ends" aria-hidden="true" style={across}><span>{left}</span><span>{right}</span></p>
+      <p className="ends" aria-hidden="true" style={across}><span>{left}</span>{' '}<span>{right}</span></p>
     </>
   )
 }

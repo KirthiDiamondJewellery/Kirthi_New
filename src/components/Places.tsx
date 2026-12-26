@@ -20,7 +20,7 @@ export function Places({ shops }: { shops: Boutique[] }) {
               {specialDays(s.exceptions, now, 14).map((d, i) => <p className="note" key={d.id ?? i}>{tie(longDay(d.date))}: {tie(specialTimes(d).toLowerCase())}{d.note ? `. ${tie(d.note)}` : ''}</p>)}
             </div>
             <a href={tel(s.phone)}>{tie(s.phone)}</a>
-            {chat || s.directionsUrl || s.mapUrl ? <p className="map-links">{chat ? <a className="btn" href={chat}>WhatsApp</a> : null}{s.directionsUrl ? <a className="btn" href={s.directionsUrl}>Directions</a> : null}{s.mapUrl ? <a className="btn" href={s.mapUrl}>Open the map</a> : null}</p> : null}
+            {chat || s.directionsUrl || s.mapUrl ? <p className="map-links">{chat ? <a className="btn" href={chat}>WhatsApp</a> : null}{' '}{s.directionsUrl ? <a className="btn" href={s.directionsUrl}>Directions</a> : null}{' '}{s.mapUrl ? <a className="btn" href={s.mapUrl}>Open the map</a> : null}</p> : null}
           </div>
         )
       })}
