@@ -21,9 +21,10 @@ export async function Consent({ payload, id, collectionSlug, data, user }: Props
   return (
     <div className="kd-card kd-consent">
       <h3>This may no longer be shown</h3>
-      <p>The page is off the site{open.length ? '' : ', and so is every photograph and film of it that no other page shows'}. {trash ?? 'If the client signs a new paper, choose it above and clear the date. Then untick “Take it off the site” on each photograph, and publish.'}</p>
-      {left.length ? <><p>These are also shown elsewhere, and stay there until you decide:</p>{list(left)}</> : null}
+      <p>The page is off the site{open.length ? '' : ', and so is every photograph and film of it that no other page shows'}.</p>
       {open.length ? <><p>No page shows these any more, but whoever kept the address of one can still open it:</p>{list(open)}{button ?? <p>An editor or the owner takes them off the site. Tell one of them now.</p>}</> : null}
+      {left.length ? <><p>These are also shown elsewhere, and stay there until you decide:</p>{list(left)}</> : null}
+      <p>{trash ?? 'If the client signs a new paper, choose it above and clear the date. Then untick “Take it off the site” on each photograph, and publish.'}</p>
     </div>
   )
 }
