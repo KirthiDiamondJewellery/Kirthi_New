@@ -18,8 +18,8 @@ export const Said = ({ step }: { step: Step }) => <><h3>{step.title}</h3>{step.t
 export function Telling({ steps, room, priority, numbered = true }: { steps: Step[]; room: Room; priority?: boolean; numbered?: boolean }) {
   const pictures = steps.map((s) => { const m = asMedia(s.media); return m?.url ? m : null }), first = pictures.find(Boolean)
   const held = oneShape(pictures.map((m) => (isFilm(m) ? 'film' : m))), shape = ratioOf(first)
-  // On a phone and a tablet the picture leaves 360 px of the window's height for the bars and the words, on a wide screen 136.
-  const phone = held ? `clamp(20vw, ${Math.round(shape * 100)}vh - ${Math.round(shape * 360)}px, 95vw)` : 100
+  // On a phone and a tablet the picture leaves 350 px of the window's height for the bars and the words, on a wide screen 136.
+  const phone = held ? `clamp(20vw, ${Math.round(shape * 100)}vh - ${Math.round(shape * 350)}px, 95vw)` : 100
   const sizes = drawn(room, { share: 0.56, high: held ? shape * 87 : undefined, phone }), List = numbered ? 'ol' : 'ul'
   return (
     <div className="telling">

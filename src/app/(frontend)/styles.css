@@ -699,7 +699,7 @@ figcaption > span, .byline > span { min-width: 0; }
 @supports (grid-template-rows: subgrid) and (width: 1cqi) {
   @media screen and (min-height: 560px) and (prefers-reduced-motion: no-preference) {
     /* How far from the top of the window the picture stands, and how high it is: on a phone beneath the bar, with room for some lines of words beneath it. "--n" are the steps and one row more: on a phone the last words have a row of their own, beneath the last picture. */
-    .steps[data-held] { --at: 58px; --high: min(100cqi / var(--ratio), 100svh - 360px); row-gap: 0; grid-template-rows: repeat(var(--n), auto); }
+    .steps[data-held] { --at: 58px; --high: min(100cqi / var(--ratio), 100svh - 350px); row-gap: 0; grid-template-rows: repeat(var(--n), auto); }
     .steps[data-held] > li { grid-area: var(--k) / 1 / -1 / 2; grid-template-rows: subgrid; row-gap: 0; align-items: start; pointer-events: none; scroll-margin-top: calc(var(--at) - 84px); }
     .steps[data-held] > li + li::before { content: ""; grid-area: 1 / 1 / 2 / -1; height: 1px; background: var(--line); }
     .steps[data-held] > li:has(.shot)::before { z-index: 2; }

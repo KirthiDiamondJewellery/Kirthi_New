@@ -26,7 +26,7 @@ describe('a story told while scrolling', () => {
     const html = told(photo(1600, 2000), photo(1600, 1960, 2))
     expect(html).toContain('style="--n:3;--ratio:0.8"')
     expect(html.match(/style="--ratio:1600 \/ 2000"/g)).toHaveLength(2)
-    expect(html).toContain('sizes="(min-width: 900px) min(36vw, 544px, 70vh), clamp(20vw, 80vh - 288px, 95vw)"')
+    expect(html).toContain('sizes="(min-width: 900px) min(36vw, 544px, 70vh), clamp(20vw, 80vh - 280px, 95vw)"')
     expect(told(photo(1600, 2000), photo(2000, 1600, 2))).toContain('sizes="(min-width: 900px) min(36vw, 544px), 100vw"')
   })
   it('names every step once, with its number, its title and its words', () => {
