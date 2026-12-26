@@ -94,13 +94,13 @@ A new version goes live by itself once two checks at GitHub have passed, and nev
 Switch that on once, after the move and after the nightly check. In the project at the host open **Settings**, **Build and Deployment**, **Deployment Checks**, press **Add Checks**, choose **GitHub**, and pick `candidate` and `verify`. A name that is not offered has not run yet: deploy once and look again. **Auto-assign Custom Production Domains** (**Settings**, **Environments**, **Production**, **Branch Tracking**) stays on. Then deploy something small, and see for yourself that it waits.
 
 1. Before a version that changes tables, make a [backup](#backups). The tables are changed while the version is built, not when it goes live.
-2. Merge into `main`. The host builds the version with the live settings and the live database, and the checks begin. They take twenty minutes to half an hour.
+2. Merge into `main`. The host builds the version with the live settings and the live database, and the checks begin. They take about three quarters of an hour.
 3. Look at it yourself in the meantime. Open **Deployments**, then the new version at its own address. That address is locked, so sign in at the host. Look at `/health`, the home page, a piece and an article. The admin works there too, with the live content: whatever is saved there is on the site.
 4. If it must not go live, cancel its run at GitHub under **Actions**, **live**. A check that was broken off holds the version as one that failed does.
 5. When it is live, look at the same pages at the real address, and sign in to the admin.
 6. If something is wrong: [Back to the version before](#back-to-the-version-before).
 
-When a check fails, the site stays as it was. The run at GitHub says what is wrong. If the fault was not in the site, press **Re-run jobs** there. If no run has begun, GitHub's free minutes may be used up: there are about 2,000 a month, and a version takes about 40 of them. **Force Promote** at the host lets a version go live past both checks: only when leaving the site as it is would be worse.
+When a check fails, the site stays as it was. The run at GitHub says what is wrong. If the fault was not in the site, press **Re-run jobs** there. If no run has begun, GitHub's free minutes may be used up: there are about 2,000 a month. For one version `verify` takes about 45 of them, and `candidate` comes on top. **Force Promote** at the host lets a version go live past both checks: only when leaving the site as it is would be worse.
 
 The host describes it here: https://vercel.com/docs/deployment-checks
 
