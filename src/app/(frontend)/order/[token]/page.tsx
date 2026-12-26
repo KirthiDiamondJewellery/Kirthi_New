@@ -22,6 +22,8 @@ import { street, tie } from '@/lib/text'
 export const dynamic = 'force-dynamic'
 type Props = { params: Promise<{ token: string }>; searchParams: Promise<{ said?: string | string[] }> }
 
+/** In these cases the buyer is asked to pay, now or in a moment. In the others he has perhaps paid already, so nothing is said of the time that is left. */
+const ASKED: Case[] = ['waiting', 'failed', 'no-link']
 const read = cache(async (token: string) => orderNow(await cms(), { token }))
 /**
  * The title stands in the history of the browser, so it says how far the order is, and neither a name nor a piece. An iPhone
@@ -76,14 +78,14 @@ async function Waiting({ x, site, kind }: { x: OrderNow; site: Site; kind: Case 
           <p>{tie(o.delivery === 'collect' ? `You collect it${at ? ` at ${at.locality}` : ''}` : `${o.recipientName?.trim() || o.buyerName}, ${address(o)}`)}</p>
           <p className="price">{sum} <span className="note">including GST</span></p>
         </ThePiece>
-        {byLink || kind === 'no-link' ? <p>{tie(`If you pay today, the piece is ${text('by', site, o)}.`)}</p> : null}
+        {ASKED.includes(kind) ? <p>{tie(`If you pay today, the piece is ${text('by', site, o)}.`)}</p> : null}
         {button ? <div className="actions">{button}</div> : null}
         {byLink ? <>
           <p className="note">Razorpay&rsquo;s page opens. It asks for your phone number and e-mail once more. When you have paid, it brings you back here. If it gives you trouble, for example with a screen reader, call us.</p>
           <noscript><p className="note">Razorpay&rsquo;s page may need JavaScript. If it does not open, call us or write to us before the time ends. We take your payment another way.</p></noscript>
           <p className="note">By paying you confirm that you are 18 or older.</p>
         </> : null}
-        {(byLink || kind === 'no-link') && may('more-time') ? <div className="or"><p className="note">You get {LIMITS.moreTime / 60_000} minutes more. You can press this up to ten times.</p><Step order={o} name="more-time">I need more time</Step></div> : null}
+        {ASKED.includes(kind) && may('more-time') ? <div className="or"><p className="note">You get {LIMITS.moreTime / 60_000} minutes more. You can press this up to ten times.</p><Step order={o} name="more-time">I need more time</Step></div> : null}
         {byLink ? <div className="or"><p className="note">Have you paid already?</p><Step order={o} name="look">Look again</Step></div>
           : ['taken', 'pending', 'no-link', 'over'].includes(kind) ? <div className="actions"><Step order={o} name="look">Look again</Step></div> : null}
       </section>
@@ -163,7 +165,7 @@ export default async function TheOrder({ params, searchParams }: Props) {
       </div>
       {over ? <section className="wrap"><p>Order {o.number}, {day(new Date(o.knownAt ?? o.paidAt ?? o.createdAt))}</p><p>For a copy of the papers, please ask us.</p></section>
         : waits ? <Waiting x={x} site={site} kind={kind} /> : o.number ? <OrderCard x={x} site={site} /> : <Other x={x} site={site} kind={kind} offer={offer} />}
-      {waits && !o.byTransfer && kind !== 'wrong' ? <OrderWatch payBy={o.payBy ?? null} mark={markOf(x, now)} more={can(x, 'more-time', { kind: 'buyer' }, site) === true} /> : null}
+      {waits && !o.byTransfer && kind !== 'wrong' ? <OrderWatch payBy={o.payBy ?? null} mark={markOf(x, now)} more={ASKED.includes(kind) ? can(x, 'more-time', { kind: 'buyer' }, site) === true : null} /> : null}
       <AskUs />
     </article>
   )

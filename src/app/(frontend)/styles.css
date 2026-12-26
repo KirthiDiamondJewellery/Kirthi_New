@@ -779,7 +779,7 @@ html:has(.buying) :is(.dock, .bar-actions) { display: none; }
 @media (max-width: 899px) { .buying h1.long { font-size: min(40px, 9.4vw); line-height: 1.06; } }
 .buying section.wrap { padding-block: 26px; }
 .buying section.wrap:last-child { padding-bottom: var(--space); }
-.buying :is(.note, .meta, .mono, .applies) { font-size: 16px; }
+.buying :is(.note, .meta, .mono, .applies, .breakdown, .btn) { font-size: 16px; }
 .buying :is(.note, .applies) { max-width: 40em; }
 .buying a:not(.btn, .back) { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
 .applies p + p { margin-top: 8px; }
