@@ -20,17 +20,27 @@ const set = (names: string) => new Set(names.split(' '))
 
 /** What a film needs to be played as it was made, by the box in which it stands. */
 const NEEDED = {
-  film: set('ftyp styp moov moof mdat sidx ssix mfra wide'),
+  film: set('ftyp styp moov moof mdat sidx ssix mfra'),
   moov: set('mvhd trak mvex iods clip ctab'),
+  mvex: set('mehd trex leva trep'),
   trak: set('tkhd edts tref trgr mdia tapt clip matt load imap'),
   mdia: set('mdhd hdlr minf elng'),
+  minf: set('vmhd smhd hmhd sthd nmhd gmhd hdlr dinf stbl'),
+  stbl: set('stsd stts ctts cslg stss stps stsh stsc stsz stz2 stco co64 sdtp stdp padb sbgp sgpd subs saiz saio'),
+  moof: set('mfhd traf'),
+  traf: set('tfhd tfdt trun sdtp sbgp sgpd subs saiz saio senc'),
 }
+/** Of every other box a player takes the first, and the next one could say anything. */
+const MANY = set('styp moof mdat sidx ssix trak trex trep traf trun sbgp sgpd subs saiz saio')
 /** Picture, sound, and what belongs to a picture. Every other track holds notes: the time of day, words, the way a drone flew. */
 const SHOWN = set('vide soun auxv')
+/** How a film of today packs its pictures. A track packed in another way beside such a one is its cover: a photograph, with a place of its own. */
+const FILMED = set('avc1 avc3 hvc1 hev1 dvh1 dvhe av01 vp09')
 const FIRST = set('ftyp moov mdat free skip wide'), PICTURE = /^(avi[fs]|he[iv]|mif1|msf1|miaf|crx )/
 /** Tracks that hold a place without a word that says so. */
 const TELLING = /camm|gpmd|rtmd|djmd/
-const PLACE = /\0[^]{3}(?:\xa9xyz|loci)|(?:^|[^a-z0-9+/])gps[\w (:=]|location|iso ?6709|(?:lat|long)itude|[+-]\d{2,6}\.\d+[+-]\d{3,7}/i
+/** The last two are how a photograph says it, whose numbers can stand in either order. */
+const PLACE = /\0[^]{3}(?:\xa9xyz|loci)|(?:^|[^a-z0-9+/])gps[\w (:=]|location|iso ?6709|(?:lat|long)itude|[+-]\d{2,6}\.\d+[+-]\d{3,7}|[\x88\u02c6]%\0\x04\0\0\0\x01|%[\x88\u02c6]\x04\0\x01\0\0\0/i
 
 /** Small questions are answered from one piece of the film, so that a film on another computer is not asked for sixteen bytes at a time. */
 function inPieces(read: Read, size: number): Read {
@@ -86,17 +96,17 @@ async function intoTable(read: Read, size: number, tellsIn: (parts: Part[]) => P
   }
   const free = async ({ type, at, from, to, cut }: Box) => {
     const short = to - at < 8
-    if ((short || (/free|skip/.test(type) && !cut)) && (await empty(from, to))) return
+    if ((short || (/free|skip|wide/.test(type) && !cut)) && (await empty(from, to))) return
     const says = short ? NOTHING : new Uint8Array([...[24, 16, 8, 0].map((n) => ((to - at) >>> n) & 255), ...'free'].map((c) => (typeof c === 'string' ? c.charCodeAt(0) : c)))
     notes.push([at, to]); patches.push({ at, to, says })
   }
-  const freeOthers = async (list: Box[], needed: Set<string>) => { for (const b of list) if (!needed.has(b.type)) await free(b) }
-  /** When it was made and when it was changed stand at the beginning of a box that the film needs. */
-  const noTime = async (b?: Box) => {
-    if (!b) return
-    const at = b.from + 4, to = at + ((await read(b.from, 1))[0] === 1 ? 16 : 8)
-    if (to <= b.to && !(await empty(at, to))) patches.push({ at, to, says: NOTHING })
-  }
+  const freeOthers = async (list: Box[], needed: Set<string>) => { for (const [i, b] of list.entries()) if (!needed.has(b.type) || (!MANY.has(b.type) && list.findIndex((o) => o.type === b.type) < i)) await free(b) }
+  /** Within a box that the film needs only zeros can stand for nothing. */
+  const blank = async (at: number, to: number, end: number) => { if (at < to && to <= end && !(await empty(at, to))) patches.push({ at, to, says: NOTHING }) }
+  /** When it was made and when it was changed stand at the beginning of such a box. */
+  const noTime = async (b?: Box) => { if (b) await blank(b.from + 4, b.from + 4 + ((await read(b.from, 1))[0] === 1 ? 16 : 8), b.to) }
+  /** A camera writes its maker into each track, as four letters and as a name. */
+  const noName = async (b?: Box) => { if (b) await blank(b.from + 12, b.to, b.to) }
 
   const all = await boxes(read, 0, size), last = all.at(-1), table = await inside(named(all, 'moov')), inFragments = all.some((b) => b.type === 'moof'), stored = all.filter((b) => b.type === 'mdat')
   // A film that breaks off, and one that ends with a few bytes too many: the admin takes neither.
@@ -104,13 +114,22 @@ async function intoTable(read: Read, size: number, tellsIn: (parts: Part[]) => P
   if (!named(table, 'trak') || table.some((b) => /cmov|rmra/.test(b.type))) throw new RangeError('This film has no table that can be read.')
   await freeOthers(all, NEEDED.film)
   await freeOthers(table, NEEDED.moov)
+  await freeOthers(await inside(named(table, 'mvex')), NEEDED.mvex)
   await noTime(named(table, 'mvhd'))
-  const kept: Box[][] = [], gone = new Set<number>()
+  for (const moof of all.filter((b) => b.type === 'moof')) {
+    const list = await inside(moof)
+    await freeOthers(list, NEEDED.moof)
+    for (const traf of list.filter((b) => b.type === 'traf')) await freeOthers(await inside(traf), NEEDED.traf)
+  }
+  const kept: Box[][] = [], gone = new Set<number>(), tracks = []
   for (const trak of table.filter((b) => b.type === 'trak')) {
-    const parts = await inside(trak), mdia = await inside(named(parts, 'mdia')), hdlr = named(mdia, 'hdlr'), tkhd = named(parts, 'tkhd')
-    if (!SHOWN.has(hdlr && hdlr.to - hdlr.from >= 12 ? words(await read(hdlr.from + 8, 4)) : '')) {
-      const own = await inside(named(await inside(named(mdia, 'minf')), 'stbl')), stsd = named(own, 'stsd')
-      if (stsd) { kinds.push(words(await read(stsd.from + 12, 4))); notes.push([stsd.at, stsd.to]) }
+    const parts = await inside(trak), mdia = await inside(named(parts, 'mdia')), hdlr = named(mdia, 'hdlr'), minf = await inside(named(mdia, 'minf')), own = await inside(named(minf, 'stbl')), stsd = named(own, 'stsd')
+    tracks.push({ trak, parts, mdia, hdlr, minf, own, stsd, tkhd: named(parts, 'tkhd'), hands: hdlr && hdlr.to - hdlr.from >= 12 ? words(await read(hdlr.from + 8, 4)) : '', kind: stsd ? words(await read(stsd.from + 12, 4)) : '' })
+  }
+  const filmed = tracks.some((t) => t.hands === 'vide' && FILMED.has(t.kind))
+  for (const { trak, parts, mdia, hdlr, minf, own, stsd, tkhd, hands, kind } of tracks) {
+    if (!SHOWN.has(hands) || (filmed && hands === 'vide' && !FILMED.has(kind))) {
+      if (stsd) { kinds.push(kind); notes.push([stsd.at, stsd.to]) }
       // Where its notes lie is then written all over the film. Such a track stays, and the site refuses the film if it tells a place.
       if (!inFragments) {
         for (const [at, to] of await notesOf(read, own)) if (to > at && stored.some((b) => at >= b.from && to <= b.to)) { notes.push([at, to]); patches.push({ at, to, says: NOTHING }) }
@@ -121,8 +140,14 @@ async function intoTable(read: Read, size: number, tellsIn: (parts: Part[]) => P
     }
     await freeOthers(parts, NEEDED.trak)
     await freeOthers(mdia, NEEDED.mdia)
+    await freeOthers(minf, NEEDED.minf)
+    await freeOthers(own, NEEDED.stbl)
     await noTime(tkhd)
     await noTime(named(mdia, 'mdhd'))
+    await noName(hdlr)
+    await noName(named(minf, 'hdlr'))
+    // And once more where the track says how it is packed.
+    for (const { at, to } of stsd ? await boxes(read, stsd.from + 8, stsd.to) : []) { await blank(at + 20, at + 24, to); if (FILMED.has(kind)) await blank(at + 50, at + 82, to) }
     kept.push(parts)
   }
   if (!kept.length) throw new RangeError('This film has neither picture nor sound.')
@@ -168,10 +193,10 @@ export async function lookInto(from: Read, size: number): Promise<Film | null> {
   }
 }
 
-/** In the browser: the same film without its place and time, put together from parts of the file, which stays where it lies. Nothing when it cannot be read. */
+/** In the browser: the same film without its place and time, put together from parts of the file, which stays where it lies. Nothing when it cannot be read, or only calls itself a film. */
 export async function withoutPlace(file: File): Promise<File | null> {
   const film = await lookInto(async (at, length) => new Uint8Array(await file.slice(at, at + length).arrayBuffer()), file.size)
-  if (!film?.patches.length) return film && !film.readable ? null : file
+  if (!film?.patches.length) return (film ? film.readable : !file.type.startsWith('video/')) ? file : null
   const zeros = new Blob([new Uint8Array(PIECE)]), parts: BlobPart[] = []
   let at = 0
   for (const p of film.patches) {

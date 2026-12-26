@@ -40,6 +40,8 @@ function putInto(d: Buffer, way: string, more: Buffer) {
   for (const b of boxes(d)) if (way === b.path && b.at === into.at || way.startsWith(`${b.path}/`) && b.at < into.at && b.to >= into.to) out.writeUInt32BE(b.to - b.at + more.length, b.at)
   return out
 }
+/** Who hands on each track, who has packed it, and the name of what has packed its pictures. */
+const namesOf = (all: Box[], d: Buffer) => all.flatMap((b) => (b.type === 'hdlr' ? [[b.at + 20, b.to]] : b.type === 'stsd' ? [[b.at + 36, b.at + 40], ...(/^(avc1|hvc1|vp09|av01)$/.test(d.toString('latin1', b.at + 20, b.at + 24)) ? [[b.at + 66, b.at + 98]] : [])] : []))
 /** Where two films of the same length differ, as places from … to. */
 function changes(a: Buffer, b: Buffer) { const out: [number, number][] = []; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) { const last = out.at(-1); if (last && last[1] === i) last[1]++; else out.push([i, i + 1]) } return out }
 
@@ -56,17 +58,42 @@ describe('a film from a phone', () => {
     expect(after.length).toBe(before.length)
     expect(is.filter((b) => !/free/.test(b.path)).length).toBeGreaterThan(20)
     for (const b of is) expect(was.find((w) => w.at === b.at), b.path).toMatchObject({ head: b.head, to: b.to })
-    // What was changed lies in boxes that a player passes over, in the times of the table, or in what the camera noted beside picture and sound.
-    const times = is.filter((b) => ['mvhd', 'tkhd', 'mdhd'].includes(b.type)).map((b) => [b.at + b.head + 4, b.at + b.head + 12]), free = is.filter((b) => b.type === 'free').map((b) => [b.at, b.to])
+    // What was changed lies in boxes that a player passes over, in the times and the names of the table, or in what the camera noted beside picture and sound.
+    const names = namesOf(is, after), times = is.filter((b) => ['mvhd', 'tkhd', 'mdhd'].includes(b.type)).map((b) => [b.at + b.head + 4, b.at + b.head + 12]), free = is.filter((b) => b.type === 'free').map((b) => [b.at, b.to])
     const noted = was.filter((b) => b.type === 'trak' && at.get(b.at)?.type === 'free').flatMap((t) => { const [stco] = was.filter((b) => b.type === 'stco' && b.at > t.at && b.to <= t.to), n = before.readUInt32BE(stco.at + 12); return Array.from({ length: n }, (_, i) => before.readUInt32BE(stco.at + 16 + 4 * i)) }).map((from) => [from, from + 200])
-    for (const [from, to] of changes(before, after)) expect([...times, ...free, ...noted].some(([a, b]) => from >= a && to <= b), `${from} to ${to}`).toBe(true)
-    for (const [from, to] of times) expect(after.subarray(from, to).equals(Buffer.alloc(to - from))).toBe(true)
+    for (const [from, to] of changes(before, after)) expect([...times, ...names, ...free, ...noted].some(([a, b]) => from >= a && to <= b), `${from} to ${to}`).toBe(true)
+    for (const [from, to] of [...times, ...names]) expect(after.subarray(from, to).equals(Buffer.alloc(to - from))).toBe(true)
   })
   it('loses what the camera noted beside picture and sound, and the way that led there', async () => {
     const drone = await clean(film('drone.mp4')), timed = await clean(film('table-last.mov'))
     for (const after of [drone, timed]) expect(boxes(after).filter((b) => b.path === '/moov/trak')).toHaveLength(2)
     expect(boxes(film('table-last.mov')).map((b) => b.path)).toContain('/moov/trak/tref/tmcd')
     expect(boxes(timed).map((b) => b.path).filter((p) => p.includes('tmcd') || p.includes('tref'))).toEqual([])
+  })
+  it('no longer says which camera made it: that stands in names and letters which no player needs', async () => {
+    const before = Buffer.from(film('table-last.mov')), all = boxes(before), own = namesOf(all, before)
+    for (const [from, to] of own) before.fill(0, from, to).write('Nobody AVC encoder'.slice(0, to - from), from, 'latin1')
+    const after = await clean(before)
+    expect([before.toString('latin1').match(/Nobo/g)!.length >= own.length, after.toString('latin1').match(/Nobo/)?.[0]]).toEqual([true, undefined])
+  })
+  it('loses the picture that somebody has given it as its cover, for a camera writes its place into that too', async () => {
+    // As a film programme keeps it: a track of its own that holds one picture. Here the notes of the drone become such a picture.
+    const place = Buffer.from('ffd8ffe100404578696600004d4d002a000000080001882500040000000100000026', 'hex'), other = Buffer.from('ffd8ffe100404578696600004949002a00080000000100258804000100000026000000', 'hex')
+    for (const [kind, exif] of [['jpeg', place], ['png ', other], ['mp4v', place]] as const) {
+      const before = Buffer.from(await clean(film('drone.mp4'))), told = film('drone.mp4'), third = boxes(told).filter((b) => b.path === '/moov/trak')[2]
+      told.copy(before, third.at, third.at, third.to)
+      const inside = boxes(before).filter((b) => b.at >= third.at && b.to <= third.to), of = (type: string) => inside.find((b) => b.type === type)!
+      before.write('vide', of('hdlr').at + 16, 'latin1')
+      before.write(kind, of('stsd').at + 20, 'latin1')
+      const note = before.readUInt32BE(of('stco').at + 16)
+      exif.copy(before, note)
+      expect([await tells(before), before.includes(exif)], kind).toEqual([true, true])
+      const after = await clean(before)
+      expect([await tells(after), after.includes(exif), after.length, boxes(after).filter((b) => b.path === '/moov/trak').length], kind).toEqual([false, false, before.length, 2])
+      // A film that is made of such pictures only is not emptied.
+      for (const b of boxes(before).filter((x) => x.type === 'stsd' && x.at < third.at)) if (before.toString('latin1', b.at + 20, b.at + 24) === 'avc1') before.write(kind, b.at + 20, 'latin1')
+      expect(boxes(await clean(before)).filter((b) => b.path === '/moov/trak').length, `${kind} alone`).toBe(3)
+    }
   })
   it('keeps its name and its kind, and is sent as it came when it tells nothing', async () => {
     const told = await withoutPlace(asFile(film('table-last.mov'), 'IMG 2031.MOV', 'video/quicktime')), quiet = asFile(await clean(film('table-last.mov')))
@@ -86,11 +113,25 @@ describe('a film that is put together in another way', () => {
     ['a few bytes too many at the end of a track', putInto(last, '/moov/trak', Buffer.from('GPS\0'))],
     ['something in a box that says it is empty', Buffer.concat([last, box('free', 'GPS +10.0000+070.0000/')])],
     ['the hour of a live picture', Buffer.concat([last, box('prft', 'GPS')])],
+    ['words in a box that only keeps a place free', Buffer.concat([last, box('wide', 'GPS +10.0000+070.0000/')])],
+    ['a second table', Buffer.concat([last, box('moov', box('udta', box('\xa9xyz', '\0\x12\x15\xc7+10.0000+070.0000/')))])],
+    ...['/moov/mvhd', '/moov/trak/tkhd', '/moov/trak/mdia', '/moov/trak/mdia/hdlr', '/moov/trak/mdia/minf', '/moov/trak/mdia/minf/stbl', '/moov/trak/mdia/minf/stbl/stsd'].map((way) => [`a second ${way.split('/').at(-1)}`, putInto(last, way.slice(0, way.lastIndexOf('/')), box(way.split('/').at(-1)!, Buffer.alloc(120, 'GPS +10.0000+070.0000/')))] as [string, Buffer]),
+    ...['/moov/trak/mdia/minf', '/moov/trak/mdia/minf/stbl'].flatMap((way) => [['notes', box('udta', box('\xa9xyz', '\0\x12\x15\xc7+10.0000+070.0000/'))], ['a box of a film programme', box('uuid', 'exif:GPSLatitude="10,0N"')]].map(([what, more]) => [`${what} in ${way.split('/').at(-1)}`, putInto(last, way, more as Buffer)] as [string, Buffer])),
   ])('is found and cleaned: %s', async (_, before) => {
     const after = await clean(before)
     expect([await tells(before), await tells(after), after.length, after.toString('latin1').match(SAYS)?.[0], (await look(after))!.patches]).toEqual([true, false, before.length, undefined, []])
     // The admin refuses a film whose boxes do not end where the film ends.
     expect(boxes(after).filter((b) => !b.path.slice(1).includes('/')).at(-1)!.to).toBe(before.length)
+  })
+  it('in pieces, with notes in one of them', async () => {
+    const pieces = await clean(film('in-pieces.mp4')), all = boxes(pieces), moof = all.filter((b) => b.path === '/moof').at(-1)!, traf = all.filter((b) => b.path === '/moof/traf').at(-1)!, more = box('udta', box('\xa9xyz', '\0\x12\x15\xc7+10.0000+070.0000/'))
+    expect([await tells(pieces), all.filter((b) => b.path === '/moof').length > 1, traf.to === moof.to]).toEqual([false, true, true])
+    for (const into of [[moof], [traf, moof]]) {
+      const before = Buffer.concat([pieces.subarray(0, moof.to), more, pieces.subarray(moof.to)])
+      for (const b of into) before.writeUInt32BE(b.to - b.at + more.length, b.at)
+      const after = await clean(before)
+      expect([await tells(before), await tells(after), after.length, after.toString('latin1').match(SAYS)?.[0], changes(before, after).every(([a, b]) => a >= moof.to && b <= moof.to + more.length)]).toEqual([true, false, before.length, undefined, true])
+    }
   })
   it('with long numbers for its lengths and times', async () => {
     const long = (type: string, body: Buffer) => { const head = Buffer.alloc(16); head.writeUInt32BE(1); head.write(type, 4, 'latin1'); head.writeBigUInt64BE(BigInt(body.length + 16), 8); return Buffer.concat([head, body]) }
@@ -132,8 +173,9 @@ describe('a film that is put together in another way', () => {
 })
 
 describe('what cannot be cleaned', () => {
+  const last = film('table-last.mp4')
   it('is a film without its table, one that is packed, and one that breaks off: it is not sent at all', async () => {
-    const last = film('table-last.mp4'), moov = boxes(last).find((b) => b.path === '/moov')!, packed = Buffer.concat([last.subarray(0, moov.at), box('moov', box('cmov', 'x'))])
+    const moov = boxes(last).find((b) => b.path === '/moov')!, packed = Buffer.concat([last.subarray(0, moov.at), box('moov', box('cmov', 'x'))])
     for (const broken of [last.subarray(0, moov.at), last.subarray(0, last.length - 700), packed, box('ftyp', 'isom'), film('table-first.mp4').subarray(0, -300), Buffer.concat([last, Buffer.from('GPS')])]) {
       expect((await look(broken))!.readable).toBe(false)
       expect(await withoutPlace(asFile(broken))).toBeNull()
@@ -152,15 +194,20 @@ describe('what cannot be cleaned', () => {
     expect(await withoutPlace(file)).toBe(file)
     // A browser that records a film does not know how long it will be, and says so. What stands behind it is found all the same.
     const live = Buffer.from(before), segment = live.indexOf(Buffer.from('18538067', 'hex')), cluster = live.indexOf(Buffer.from('1f43b675', 'hex'))
+    // A picture that hangs on it tells its place in another language than words.
+    const said = Buffer.from('4d4d002a0000000800018825000400000001', 'hex'), hung = (exif: Buffer) => Buffer.concat([quiet, Buffer.from('1941a469', 'hex'), Buffer.from([0x80 | exif.length]), exif])
+    expect([await tells(hung(said)), await tells(hung(Buffer.from('4949002a00080000000100258804000100000026', 'hex'))), await tells(hung(Buffer.alloc(18)))]).toEqual([true, true, false])
     for (const at of [segment, cluster]) { const length = Math.clz32(live[at + 4]) - 23; live.fill(0xff, at + 4, at + 4 + length); live[at + 4] = 0xff >> (length - 1) }
     expect(await tells(live)).toBe(true)
   })
-  it('is no film at all: a picture, a paper, nothing', async () => {
+  it('is no film at all: a picture, a paper, nothing. It is sent as it is, unless it calls itself a film', async () => {
     const still = sharp({ create: { width: 40, height: 40, channels: 3, background: '#8a6a2c' } })
-    for (const other of [await still.clone().avif().toBuffer(), await still.clone().jpeg().toBuffer(), await still.clone().webp().toBuffer(), await still.clone().tiff().toBuffer(), Buffer.from('%PDF-1.4\n'), Buffer.from(' '), Buffer.alloc(0), Buffer.alloc(64)]) {
-      const file = asFile(other)
-      expect([await look(other), await withoutPlace(file) === file], other.toString('latin1', 0, 12)).toEqual([null, true])
+    for (const [type, other] of [['image/avif', await still.clone().avif().toBuffer()], ['image/jpeg', await still.clone().jpeg().toBuffer()], ['image/webp', await still.clone().webp().toBuffer()], ['image/tiff', await still.clone().tiff().toBuffer()], ['application/pdf', Buffer.from('%PDF-1.4\n')], ['', Buffer.from(' ')], ['image/png', Buffer.alloc(0)], ['image/png', Buffer.alloc(64)]] as const) {
+      const file = asFile(other, 'x', type)
+      expect([await look(other), await withoutPlace(file) === file, await withoutPlace(asFile(other))], type).toEqual([null, true, null])
     }
+    // Nor does a film that begins with something nobody knows travel with its place.
+    expect(await withoutPlace(asFile(Buffer.concat([box('uuid', Buffer.alloc(16, 7), 'exif:GPSLatitude="10,0N"'), last])))).toBeNull()
   })
 })
 
@@ -204,10 +251,10 @@ describe('a film of 200 MB', () => {
     expect(read).toBeLessThan(1024 * 1024)
   })
   it('nor by the site, when its form arrives: it looks into the table on its disk, and refuses the film or takes it as it is', async () => {
-    const arrives = async (small: Buffer) => { const req = { context: {}, user: { role: 'editor' }, file: { data: Buffer.alloc(0), mimetype: 'video/quicktime', name: 'large.mov', size: SIZE, tempFilePath: await large(small) } }; return uploadRules('media')({ args: {}, operation: 'create', req } as never) }
+    const arrives = async (small: Buffer) => { const req = { context: {}, payload: { db: { find: async () => ({ docs: [] }) } }, user: { role: 'editor' }, file: { data: Buffer.alloc(0), mimetype: 'video/quicktime', name: 'large.mov', size: SIZE, tempFilePath: await large(small) } }; return uploadRules('media')({ args: {}, collection: { slug: 'media' }, operation: 'create', req } as never) }
     const before = room(), told = film('table-last.mov')
     await expect(arrives(told)).rejects.toThrow(/^This film still says where it was taken/)
-    await expect(arrives(await clean(told))).resolves.toEqual({})
+    await expect(arrives(await clean(told))).resolves.toEqual({ data: {} })
     expect(room() - before).toBeLessThan(5 * 1024 * 1024)
   }, 60_000)
 })
