@@ -5,7 +5,7 @@ import { editorField, fileOrStaff, isEditorOrOwner, isStaff, nobody, ownerField,
 import { wordProblems } from '@/hooks/publishRules'
 import { captions, captionsDoor } from '@/lib/captions'
 import { copyHere, edges, LONGEST } from '@/lib/edits'
-import { MEDIA_TYPES, PAPER_TYPES } from '@/lib/fileKinds'
+import { kindOf, MEDIA_TYPES, PAPER_TYPES } from '@/lib/fileKinds'
 import { detailProblems, mayBeShown, standing } from '@/lib/mediaRules'
 import { mediaUsage, paperUsage, restingOn, type Usage } from '@/lib/mediaUsage'
 import { oneAtATime } from '@/lib/oneAtATime'
@@ -33,9 +33,10 @@ const approval: CollectionBeforeChangeHook = async ({ data, originalDoc: before,
   const now = { ...(before ?? {}), ...data }
   const newFile = operation === 'update' && (Boolean(req.file) || ['filename', 'filesize', 'width', 'height'].some((k) => (now[k] ?? null) !== (before?.[k] ?? null)))
   if (newFile && before?.id) {
-    const resting = await restingOn(req.payload, before.id, req), made = resting.find((r) => r.as === 'original'), film = resting.find((r) => r.as === 'poster')
-    if (made) throw new APIError(`This is the original of “${made.filename}”, so its file stays as it is. Upload the new photograph as an item of its own.`, 400, undefined, true)
-    if (film && now.mimeType?.startsWith('video/')) throw new APIError(`This is the poster frame of the film “${film.filename}”, so it stays a photograph. Upload the new film as an item of its own.`, 400, undefined, true)
+    const from = (await restingOn(req.payload, before.id, req)).filter((r) => r.as === 'original')
+    if (from.length) throw new APIError(`This is the original of “${from[0].filename}”, so its file stays as it is. Upload the new photograph as an item of its own.`, 400, undefined, true)
+    const was = kindOf('media', before.mimeType ?? ''), is = kindOf('media', now.mimeType ?? '')
+    if (was !== is) throw new APIError(`This is a ${was}, and the places that show it are made for one. Upload the ${is} as an item of its own.`, 400, undefined, true)
   }
   if (now.provenance !== 'ai-extended') return { ...data, approved: false, approvedBy: null, approvedOn: null }
   const other = operation === 'update' && (newFile || idOf(now.sourceOriginal) !== idOf(before?.sourceOriginal) || ['provenance', 'aiTool', 'aiNote'].some((k) => (now[k] || '') !== (before?.[k] || '')))
