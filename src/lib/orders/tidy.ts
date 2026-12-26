@@ -6,7 +6,7 @@ import { compare } from './books'
 import { CLOCK, lookNow } from './clock'
 import type { Deps, Kept, Order } from './contract'
 import { ERASE } from './erase'
-import { mailLine, ring, sendDue } from './events'
+import { ring, sendDue } from './events'
 import { dueMessages, work } from './messages'
 import { atRazorpay, lookAtMoney } from './money'
 import { together } from './rules'
@@ -103,7 +103,7 @@ export async function tidy(outside: Deps, { longest = ASKING }: { longest?: numb
   await ask('Messages from Razorpay', () => dueMessages(deps, AT_ONCE), (e) => work(asking, e))
   await ask('Orders waiting for payment', async () => first(await look.orders(waiting, byRazorpay, { placedAt: { less_than_equal: ago(15 * MINUTE) } }), 'askedAt'), settled)
   // Somebody had agreed on a bank transfer, and it was cut off before the link was closed and the buyer heard of it.
-  await ask('Bank transfers', async () => first(await look.orders(waiting, { byTransfer: { equals: true } }, { nextAskAt: { less_than_equal: at } }), 'nextAskAt'), async (o) => Boolean(await agreed(asking, o, [{ kind: 'step', what: 'by-transfer', byWhom: 'Site', at }, mailLine('transfer', 'buyer', now)])) || settled(o))
+  await ask('Bank transfers', async () => first(await look.orders(waiting, { byTransfer: { equals: true } }, { nextAskAt: { less_than_equal: at } }), 'nextAskAt'), async (o) => Boolean(await agreed(asking, o)) || settled(o))
   await ask('Ended orders', async () => first(await look.orders({ state: { in: ['expired', 'cancelled'] } }, { nextAskAt: { less_than_equal: at } }), 'nextAskAt'), settled)
   await ask('Refunds', () => paid(6 * HOUR, { refundDue: { exists: true } }, none('refundedAt'), { refundBy: { greater_than_equal: ago(40 * DAY) } }), money)
   await ask('Second payments', async () => {
