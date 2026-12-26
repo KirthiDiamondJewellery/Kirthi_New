@@ -20,7 +20,7 @@ vi.mock('@payloadcms/ui', () => {
       [form.modified, form.setModified] = useState(false); [form.saving, form.setSaving] = useState(false); form.ask = use(asks)
       return <modified.Provider value={form.modified}><saving.Provider value={form.saving}><div className="form-submit"><button disabled={form.saving} onClick={() => { form.pressed++ }} /></div>{children}</saving.Provider></modified.Provider>
     },
-    useConfig: () => ({ config: { routes: { api: '/api' } } }), useDocumentInfo: () => ({ id: 7, hasPublishedDoc: true, mostRecentVersionIsAutosaved: true }), useField: () => ({ setValue: (value: string) => { form.boxes.savedFrom = { value } } }), useForm: () => all,
+    useConfig: () => ({ config: { routes: { api: '/api' } } }), useDocumentDrawerContext: () => ({}), useDocumentInfo: () => ({ id: 7, hasPublishedDoc: true, mostRecentVersionIsAutosaved: true }), useField: () => ({ setValue: (value: string) => { form.boxes.savedFrom = { value } } }), useForm: () => all,
     useFormBackgroundProcessing: () => use(saving), useFormModified: () => use(modified), useFormProcessing: still, useFormSubmitted: still, useModal: () => ({ openModal: nothing }), useRouteTransition: () => ({ startRouteTransition: nothing }), useServerFunctions: () => ({ serverFunction: use(asks) }),
   }
 })

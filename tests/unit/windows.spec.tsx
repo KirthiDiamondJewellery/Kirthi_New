@@ -10,11 +10,12 @@ import { MEDIA_TYPES, PAPER_TYPES } from '@/lib/fileKinds'
 const said = vi.hoisted(() => [] as string[])
 vi.mock('@payloadcms/ui', () => ({ toast: { error: (words: string) => said.push(words) }, useUploadHandlers: () => ({ getUploadHandler: () => undefined, setUploadHandler: () => undefined }) }))
 
-let ways: EventTarget, root: ReturnType<typeof createRoot>, heard: Record<string, string | number>, pressed: number
+let ways: EventTarget, root: ReturnType<typeof createRoot>, heard: Record<string, string | number>, pressed: number, beneath: number
 /** The library behind the admin's windows closes the uppermost one by the number of the key. What keeps the keyboard in the window hears of a key before the window does. */
 const windowHears = (e: KeyboardEvent) => { heard.window = e.keyCode }, trapHears = (e: KeyboardEvent) => { heard.trap = e.key }
 beforeEach(async () => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true); ways = new EventTarget(); vi.stubGlobal('navigation', ways); heard = {}; pressed = 0; said.length = 0
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true); ways = new EventTarget(); vi.stubGlobal('navigation', ways); heard = {}; pressed = beneath = said.length = 0
+  ways.addEventListener('navigate', () => { beneath++ })
   root = createRoot(document.body.appendChild(document.createElement('div')))
   await act(async () => root.render(<Uploads><Escape><main /></Escape></Uploads>))
   document.addEventListener('keydown', windowHears); document.addEventListener('keydown', trapHears, true)
@@ -51,7 +52,9 @@ it('the way back closes the uppermost window, and leaves the page only when none
   }
   expect(goes(`<dialog open>${cross}</dialog>`)).toEqual([false, 0, 1])
   expect(goes('<dialog open></dialog>')).toEqual([false, 27, 1])
-  expect(goes(`<dialog>${cross}</dialog>`)).toEqual([true, undefined, 1])
+  // What asks before the page beneath is left is not asked while a window is open.
+  expect(beneath).toBe(0)
+  expect(goes(`<dialog>${cross}</dialog>`)).toEqual([true, undefined, 1]); expect(beneath).toBe(1)
   // Another page is opened from the window, or the browser does not let itself be held.
   expect(goes('<dialog open></dialog>', 'push')).toEqual([true, undefined, 1])
   expect(goes('<dialog open></dialog>', 'traverse', false)).toEqual([true, undefined, 1])
