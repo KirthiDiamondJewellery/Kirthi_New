@@ -1,4 +1,5 @@
 import type { Field } from 'payload'
+import { en } from 'payload/i18n/en'
 import { describe, expect, it } from 'vitest'
 import config from '@/payload.config'
 
@@ -64,5 +65,13 @@ describe('what holds for every field in the admin', async () => {
   it('nobody meets a technical tab, and no picture is fetched from an address on the internet', () => {
     for (const c of [...own, ...globals]) expect(c.admin?.hideAPIURL, c.slug).toBe(true)
     for (const c of own.filter((c) => c.upload)) expect(c.upload.pasteURL, c.slug).toBe(false)
+  })
+  it('a sentence of the admin that the house puts in other words is one the admin has, and says it plainly', async () => {
+    // The editor for texts brings sentences of its own.
+    const own = Object.entries((await config).i18n.translations?.en ?? {}).filter(([part]) => part !== 'lexical').flatMap(([part, texts]) => Object.entries(texts as Record<string, string>).map(([key, text]) => ({ part, key, text })))
+    const has = en.translations as unknown as Record<string, Record<string, string>>
+    expect(own.length).toBeGreaterThan(5)
+    expect(own.filter(({ part, key }) => !has[part]?.[key]).map(({ part, key }) => `${part}:${key}`)).toEqual([])
+    expect(own.filter(({ text }) => /[—–!]|went wrong/.test(text))).toEqual([])
   })
 })

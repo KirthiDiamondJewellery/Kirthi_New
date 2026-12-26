@@ -23,7 +23,7 @@ html[data-theme='dark'] .nav__link.active, html[data-theme='dark'] .nav__link:ho
 .checkbox-input__input, .checkbox-input__input input { border-radius: 5px !important; }
 
 /* What can only be read is still there to be read: a customer's name and number, not a shade of grey. */
-.field-type input:disabled, .field-type textarea:disabled, .field-type .rs__control--is-disabled .rs__single-value { color: var(--theme-text) !important; -webkit-text-fill-color: var(--theme-text); opacity: 1; }
+.field-type input:disabled:not([type='checkbox'], [type='radio']), .field-type textarea:disabled, .field-type .rs__control--is-disabled .rs__single-value { color: var(--theme-text) !important; -webkit-text-fill-color: var(--theme-text); opacity: 1; }
 
 /* What is written looks as it will on the site: running text in the sans, headings in the book serif. */
 .rich-text-lexical .editor-container { letter-spacing: 0; }
@@ -50,7 +50,32 @@ html[data-theme='dark'] .nav__link.active, html[data-theme='dark'] .nav__link:ho
 .collection-edit--users { overflow-x: clip; }
 
 /* The path to one version is longer than a phone is wide, and made the whole page wider with it. Here only the path can be pushed aside. The first screen has no path but a menu, which must not be cut off. */
-@media (max-width: 768px) { .app-header__step-nav-wrapper:has(a ~ a) { min-width: 0; overflow-x: auto; } }
+@media (max-width: 768px) { .app-header__step-nav-wrapper:has(a ~ a) { min-width: 0; overflow-x: auto; padding: 12px 8px; margin: -12px -8px; } }
+
+/* A finger needs 44 px. On a phone and a tablet the small buttons keep their looks and answer beyond their edges as well, and in a list the whole cell leads to the entry. */
+@media (max-width: 1024px), (pointer: coarse) {
+  .nav-toggler, .step-nav a, .app-header__account, button.array-field__header-action, button.blocks-field__header-action, .popup-button, .collapsible__drag, .array-field__add-row, .blocks-field__drawer-toggler, .upload__createNewToggler, .upload__listToggler, .list-create-new-doc__create-new-button, .list-header__create-new-button, .default-list-view-tabs__button, .list-controls .pill, .clickable-arrow, .paginator__page, .card__actions .btn, .doc-controls .btn, .live-preview-toggler, .confirmation-modal .btn, .doc-tab {
+    position: relative; inset: auto;
+    &::after { content: ''; position: absolute; top: 50%; left: 50%; width: max(100%, 30px); height: max(100%, 44px); transform: translate(-50%, -50%); }
+  }
+  .checkbox-input__input input[type='checkbox'] { inset: -13px; width: 44px; height: 44px; margin: 0; }
+  .nav-toggler::after { width: 44px; }
+  .close-modal-button { box-sizing: content-box; padding: 12px; margin: -12px; }
+  tbody td > :is(a, button):only-child::after { content: ''; position: absolute; inset: 0; }
+  /* Both would cut the larger areas off at their own edges. */
+  .list-controls .pill { overflow: visible; }
+  .doc-controls__controls { padding-block: 7px; margin-block: -7px; }
+}
+/* On a phone the menu has a button in the header. The one of the larger screens has no sign there, so it must not answer either. */
+@media (max-width: 768px) { .template-default__nav-toggler::after { display: none; } }
+/* The two arrows that sort a list stand side by side, and each is hit on its own with a mouse as well. */
+.sort-column__button { min-width: 24px; }
+
+/* The sign for one's own account is there to be seen. While that page is open, dark and light change places. */
+.graphic-account__bg { stroke: var(--theme-elevation-500); }
+.graphic-account__head, .graphic-account__body { fill: var(--theme-elevation-500); }
+.graphic-account--active .graphic-account__bg { fill: var(--theme-elevation-500); }
+.graphic-account--active :is(.graphic-account__head, .graphic-account__body) { fill: var(--theme-bg); }
 
 /* Dashboard */
 .kd { display: grid; gap: 20px; margin-bottom: 32px; }
@@ -91,6 +116,7 @@ html[data-theme='dark'] .kd-card h3 b { color: #d9b06a; }
 
 .kd-consent { margin: 8px 0 32px; }
 .kd-consent .kd-answer { margin-bottom: 0; }
+.kd-consent .kd-consent { margin: 0; padding: 0; border: 0; }
 
 /* What was typed and is not saved yet. It has a line of its own above the buttons, and the bar grows with it. */
 .kd-unsaved { flex: 1 0 100%; margin: 0; font-size: 14px; line-height: 1.4; }

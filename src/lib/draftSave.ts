@@ -14,9 +14,12 @@ export const savesDraft = (req: PayloadRequest, status: unknown) => status === '
  * was on the site is kept in the list with the second flag, because Payload writes only over what saved itself.
  */
 export const comesDown: CollectionBeforeOperationHook = async ({ args, collection, operation, req }) => {
-  const a = args as { id?: number | string; data?: { _status?: unknown; deletedAt?: unknown }; draft?: boolean }
-  // What goes into the trash or comes out of it keeps its state, or is given one there.
-  if (operation !== 'update' || a.draft || !a.data || !('_status' in a.data) || a.data._status === 'published' || 'deletedAt' in a.data) return args
+  const a = args as { id?: number | string; data?: { _status?: unknown; deletedAt?: unknown }; draft?: boolean; trash?: boolean }
+  if (operation !== 'update' || !a.data) return args
+  // The trash holds an entry, never a draft of it. With the mark of a draft it would be gone from the lists and still stand on the site.
+  // Every form sends an empty deletedAt along: only a day, or a request that looks into the trash, is about throwing away and bringing back.
+  if (a.data.deletedAt || (a.trash && 'deletedAt' in a.data)) { req.query = { ...req.query, draft: 'false' }; return { ...args, draft: false, autosave: false } }
+  if (a.draft || !('_status' in a.data) || a.data._status === 'published' || 'deletedAt' in a.data) return args
   // From the list only pages without a waiting draft are taken down (see publishRules).
   const waiting = a.id ? (await newestOf(req, collection.slug, a.id))?._status === 'draft' : false
   return { ...args, unpublishAllLocales: true, autosave: !waiting }

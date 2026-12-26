@@ -57,3 +57,19 @@ it('the log cannot be passed by with the mark of an automatic save', async () =>
     expect(await linesSince(line), path).toEqual([says])
   }
 })
+
+it('what is thrown away with the mark of a draft is gone for visitors as well, and comes back as a whole', async () => {
+  for (const mark of ['draft=true', 'draft=true&autosave=true']) for (const one of [true, false]) {
+    const { id } = await payload.create({ collection: 'pieces', data: { name: 'Thrown away', _status: 'published' } as never })
+    // The one has a change that waits, so what is thrown away calls itself a draft, and visitors have it before them all the same.
+    if (one) expect((await send('owner', 'PATCH', `/pieces/${id}?draft=true`, { reference: 'waits', _status: 'draft' })).status).toBe(200)
+    refreshed.mockClear()
+    // What the pages read, and what the lists of the admin show.
+    const there = async () => (await Promise.all([false, true].map((draft) => payload.find({ collection: 'pieces', where: { id: { equals: id } }, draft, depth: 0 })))).map((r) => r.docs[0]?._status ?? 'gone')
+    const path = (more: string) => (one && !more ? `/pieces/${id}?${mark}` : `/pieces?where[id][equals]=${id}&${mark}${more}`)
+    expect((await send('owner', 'PATCH', path(''), { deletedAt: new Date().toISOString() })).status).toBe(200)
+    expect([...(await there()), refreshed.mock.calls.length > 0], mark).toEqual(['gone', 'gone', true])
+    expect((await send('owner', 'PATCH', path('&trash=true'), { deletedAt: null, _status: 'draft' })).status).toBe(200)
+    expect(await there(), mark).toEqual(['draft', 'draft'])
+  }
+})

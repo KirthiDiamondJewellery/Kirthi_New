@@ -1,6 +1,8 @@
 import { getPayload, handleEndpoints, type Field, type Payload } from 'payload'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GET as siteIndex } from '@/app/(frontend)/site-index/route'
+import { Consent } from '@/components/admin/Consent'
 import { bySlug, livePaths, people, previewing, publishedCommissions, publishedStories, techniques, timeline, wayBack } from '@/lib/cms'
 import { shownElsewhere } from '@/lib/consent'
 import { mediaUsage } from '@/lib/mediaUsage'
@@ -16,6 +18,8 @@ vi.mock('next/headers', () => ({ draftMode: async () => ({ isEnabled: preview.on
 // Every time the kept pages are refreshed.
 const refreshed = vi.hoisted(() => vi.fn())
 vi.mock('next/cache', () => ({ revalidatePath: refreshed }))
+// The button itself runs in the browser. Here it stands for itself.
+vi.mock('@/components/admin/TakeBackConsent', () => ({ TakeBackConsent: () => 'THE BUTTON' }))
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64')
 const file = (name: string) => ({ data: png, mimetype: 'image/png', name, size: png.length })
@@ -174,6 +178,36 @@ describe('a client who takes back their consent', () => {
     // Brought back, it is a draft. To be on the site again it needs a new paper.
     const bring = async (_status: string) => { const r = await ask('PATCH', `/bridal-stories/${told.id}?trash=true`, token, { deletedAt: null, _status }); return [r.status, /took back their consent/.test(r.text), await bySlug('bridal-stories', told.slug)] }
     expect([await bring('published'), await bring('draft')]).toEqual([[400, true, null], [200, false, null]])
+  })
+
+  it('is not done while a photograph that no page shows still answers: the screen says so, and the same step takes it off', async () => {
+    const token = await signIn('half-done@stories.invalid', 'owner'), [first, second, shared] = [await picture('first-of-three.png'), await picture('second-of-three.png'), await picture('third-of-three.png')]
+    const told = await make('bridal-stories', { title: 'Broken off', gallery: [first, second, shared].map((item) => ({ item })), consent: consent(), _status: 'published' })
+    const other = await make('pages', { title: 'Another page', layout: [{ blockType: 'image', media: shared }], _status: 'published' })
+    const entry = () => payload.findByID({ collection: 'bridal-stories', id: told.id, draft: true, depth: 0 })
+    const card = async (role = 'owner') => renderToStaticMarkup(await Consent({ payload, id: told.id, collectionSlug: 'bridal-stories', data: await entry(), user: { role } })).replace(/<[^>]+>/g, ' ')
+    const all = /so is every photograph and film of it that no other page shows/
+
+    // It breaks off after the first photograph, as it does when the host ends a request that takes too long.
+    const update = payload.update.bind(payload)
+    const broken = vi.spyOn(payload, 'update').mockImplementation(((a: { collection: string; id: number }) => (a.collection === 'media' && a.id === second ? Promise.reject(new Error('no answer')) : update(a as never))) as never)
+    expect((await back('bridal-stories', told.id, token)).text).toMatch(/not be taken off with it: “second-of-three[^“]*”\. Try once more/)
+    broken.mockRestore()
+    await payload.update({ collection: 'bridal-stories', id: told.id, data: { consent: { ...consent(), takenBackOn: '2026-01-05T12:00:00.000Z' }, _status: 'draft' } as never })
+    expect(await card()).toMatch(/second-of-three.*THE BUTTON/)
+    expect(await card()).not.toMatch(all)
+    expect(await card('contributor')).toMatch(/second-of-three(?!.*THE BUTTON).*Tell one of them now/)
+    expect(await back('bridal-stories', told.id, token)).toEqual({ status: 200, text: JSON.stringify({ off: 1 }) })
+    // The day stays the one on which the client said it.
+    expect((await entry()).consent?.takenBackOn).toBe('2026-01-05T12:00:00.000Z')
+    expect(await card()).toMatch(all)
+
+    // What another page showed is taken from there, which is not yet off the site.
+    await payload.update({ collection: 'pages', id: other.id, data: { layout: [], _status: 'published' } as never })
+    expect(await off(shared)).toEqual([false, true])
+    expect(await card()).toMatch(/third-of-three.*THE BUTTON/)
+    expect(await back('bridal-stories', told.id, token)).toEqual({ status: 200, text: JSON.stringify({ off: 1 }) })
+    expect(await card()).not.toMatch(/of-three|THE BUTTON/)
   })
 
   it('is heard by the owner and editors only, also when nothing was published yet', async () => {

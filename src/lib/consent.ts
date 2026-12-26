@@ -32,7 +32,7 @@ const says = (message: string, status: number) => Response.json({ errors: [{ mes
  * A client takes back their consent. The entry leaves the site at once, and with it every picture and film of it that
  * stands nowhere else: from then on not even its own address answers a visitor. The entry and the paper stay in the
  * admin, because the house has to be able to show what was agreed, and until when. An entry in the trash is off the site
- * already, but its photographs are not, so this is heard for it as well.
+ * already, but its photographs are not, so this is heard for it as well. Asked again it goes on where it broke off.
  */
 export async function takeBackConsent(req: PayloadRequest, collection: Told): Promise<Response> {
   const { payload } = req, id = String(req.routeParams?.id)
@@ -40,9 +40,9 @@ export async function takeBackConsent(req: PayloadRequest, collection: Told): Pr
   const entry = await payload.findByID({ collection, id, depth: 0, draft: true, trash: true, overrideAccess: true, disableErrors: true })
   if (!entry) return says('This entry is not there any more.', 404)
 
-  // The page goes first. Whatever fails after this, nobody can open it any more.
+  // The page goes first. Whatever fails after this, nobody can open it any more. The day stays the one on which it was first said.
   req.context.takenBack = true
-  await payload.update({ collection, id, data: { consent: { ...entry.consent, takenBackOn: `${indiaDate(new Date())}T12:00:00.000Z` }, _status: 'draft' }, trash: true, req, overrideAccess: true })
+  await payload.update({ collection, id, data: { consent: { ...entry.consent, takenBackOn: entry.consent?.takenBackOn ?? `${indiaDate(new Date())}T12:00:00.000Z` }, _status: 'draft' }, trash: true, req, overrideAccess: true })
   delete req.context.takenBack
 
   const failed: string[] = []
@@ -57,6 +57,6 @@ export async function takeBackConsent(req: PayloadRequest, collection: Told): Pr
       failed.push(`“${picture.filename}”`)
     }
   }
-  if (failed.length) return says(`The page is off the site. These pictures could not be taken off with it: ${failed.join(', ')}. Open each in the media library and tick “Take it off the site”.`, 500)
+  if (failed.length) return says(`The page is off the site. These pictures could not be taken off with it: ${failed.join(', ')}. Try once more, or open each in the media library and tick “Take it off the site”.`, 500)
   return Response.json({ off })
 }
