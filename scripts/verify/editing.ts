@@ -152,6 +152,23 @@ export async function editingJourneys(base: string, admin: Account, env: Record<
     if (await asked()) await leave.click()
     else fail('Whoever leaves the settings after a refused “Save” is not asked first')
     await desk.page.waitForURL((u) => !u.pathname.endsWith('/facts'), { timeout: 15000 }).catch(() => fail('Whoever leaves all the same does not get away'))
+    // An author in a panel beside an article: the panel has three ways out, and each of them asks.
+    const author = await make('authors', { name: 'In a panel', credentials: 'Writes' }), article = await make('journal', { title: 'Opens a panel', author })
+    await open(desk.page, `/admin/collections/journal/${article}`, '#field-title')
+    await desk.page.locator('.tabs-field__tab-button', { hasText: 'Details' }).click()
+    await desk.page.locator('#field-author .relationship--single-value__drawer-toggler').click()
+    const panel = desk.page.locator('.doc-drawer'), box = panel.locator('#field-credentials')
+    await box.waitFor({ timeout: 40000 })
+    await sleep(1200)
+    await box.fill('Typed in a panel')
+    for (const [way, shut] of [['the cross', () => panel.locator('.doc-drawer__header-close').click()], ['Esc', () => desk.page.keyboard.press('Escape')], ['a press beside it', () => desk.page.mouse.click(4, 400)]] as const) {
+      await shut()
+      if (!(await asked())) { fail(`Whoever shuts a panel with ${way} is not asked before what was typed there is gone`); break }
+      if (way === 'a press beside it') await leave.click()
+      else await desk.page.getByRole('button', { name: 'Stay on this page' }).click()
+      await sleep(500)
+    }
+    await panel.waitFor({ state: 'detached', timeout: 10000 }).catch(() => fail('A panel cannot be shut'))
     const word = await make('pieces', { name: 'Refused' })
     await open(desk.page, `/admin/collections/pieces/${word}`, '#field-name')
     // On a slow line, so that the admin's own saving finds the form busy.

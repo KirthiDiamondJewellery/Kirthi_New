@@ -1,6 +1,6 @@
 'use client'
 
-import { ConfirmationModal, useConfig, useDocumentInfo, useField, useForm, useFormBackgroundProcessing, useFormModified, useFormProcessing, useFormSubmitted, useModal, useRouteTransition, useTranslation } from '@payloadcms/ui'
+import { ConfirmationModal, useConfig, useDocumentDrawerContext, useDocumentInfo, useField, useForm, useFormBackgroundProcessing, useFormModified, useFormProcessing, useFormSubmitted, useModal, useRouteTransition, useTranslation } from '@payloadcms/ui'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 
@@ -100,7 +100,8 @@ export function KeepWork() {
   const { config } = useConfig()
   const { setBackgroundProcessing, submit } = useForm()
   const modified = useFormModified(), saving = useFormBackgroundProcessing(), sending = useFormProcessing()
-  const { openModal } = useModal()
+  const { closeModal, openModal } = useModal()
+  const { drawerSlug } = useDocumentDrawerContext()
   const { startRouteTransition } = useRouteTransition()
   const router = useRouter()
   const asking = `kd-leave-${useId()}`
@@ -174,11 +175,14 @@ export function KeepWork() {
   useEffect(() => {
     const open = () => !givenUp.current && (now.current.modified || now.current.saving)
     const onClick = (e: MouseEvent) => {
-      const href = open() ? leavingBy(e) : null
-      if (!href) return
+      if (!open()) return
+      // An entry can stand in a panel beside another one. The cross of that panel is a way out like a link.
+      const href = leavingBy(e), cross = drawerSlug && (e.target as Element).closest(`[id="${drawerSlug}"] .doc-drawer__header-close`)
+      const go = href ? () => startRouteTransition(() => router.push(href)) : cross ? () => closeModal(drawerSlug) : null
+      if (!go) return
       e.preventDefault()
       e.stopPropagation()
-      void leave(() => startRouteTransition(() => router.push(href)))
+      void leave(go)
     }
     const onUnload = (e: BeforeUnloadEvent) => { if (open()) e.preventDefault() }
     const saveNow = () => { if (now.current.modified && !now.current.saving && !givenUp.current) void now.current.save() }
@@ -192,10 +196,10 @@ export function KeepWork() {
       document.removeEventListener('visibilitychange', onHidden)
       window.removeEventListener('beforeunload', onUnload)
       window.removeEventListener('online', saveNow)
-      // The page goes in a way that was neither a link nor the way back: a panel is closed.
+      // The page goes in a way that asks nobody.
       saveNow()
     }
-  }, [leave, router, startRouteTransition])
+  }, [closeModal, drawerSlug, leave, router, startRouteTransition])
 
   const late = useLate(modified && !saving, `/${collectionSlug}/${id}?draft=true&depth=0&select[updatedAt]=true`)
   return (
