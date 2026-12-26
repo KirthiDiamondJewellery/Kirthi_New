@@ -122,7 +122,7 @@ describe('the owner’s approval of a picture extended with AI', () => {
 describe('a picture made from an original', () => {
   const asked: string[][] = [], context = Symbol.for('@vercel/request-context')
   beforeEach(() => { asked.length = 0; vi.stubGlobal(context as never, { get: () => ({ purge: { dangerouslyDeleteBySrcImage: async (s: string[]) => { asked.push(s) } } }) }) })
-  afterEach(() => { delete (globalThis as Record<symbol, unknown>)[context]; vi.unstubAllGlobals() })
+  afterEach(() => { delete (globalThis as Record<symbol, unknown>)[context]; vi.unstubAllGlobals(); vi.useRealTimers() })
   const pair = async (more = {}) => {
     const original = await picture(more)
     const made = await picture({ provenance: 'ai-extended', source: undefined, takenOn: undefined, sourceOriginal: original.id, aiTool: 'A tool', aiNote: 'Longer at the top', tags: ['wide', 'hall'] })
@@ -172,6 +172,12 @@ describe('a picture made from an original', () => {
     expect([await last(), await over()]).toEqual([true, false])
     await keepHouse(payload, new Date('2126-03-10T18:40:00Z'))
     expect(asked.flat().sort()).toEqual([made, original].map((m) => sourceOf(m.url!)).sort())
+    // Its file is closed from midnight on, though nobody has saved anything.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2126-03-10T10:00:00Z') })
+    expect(await fileOpen(made.id)).toBe(true)
+    vi.setSystemTime(new Date('2126-03-10T18:40:00Z'))
+    expect([(await now(made.id)).readyToPublish, await fileOpen(made.id)]).toEqual([true, false])
+    vi.useRealTimers()
     // The right is shortened to a day that is over, then renewed.
     await change(original.id, { rightsExpire: '2026-03-01T12:00:00.000Z' })
     expect([await fileOpen(made.id), await said(page('Too late', made.id))]).toEqual([false, expect.stringMatching(/original.*The right to use it ended on 1 March 2026/)])
@@ -188,6 +194,31 @@ describe('a picture made from an original', () => {
     // Before it is shown again, the word has to go.
     expect(await said(change(original.id, { withheld: false }))).toMatch(/does not use “great durbar”/)
     await payload.updateGlobal({ slug: 'banned-vocabulary', data: { terms: [{ term: 'concierge' }] }, ...as('owner') })
+  })
+  it('goes and stays whatever part of the answer is asked for', async () => {
+    const { original, made } = await pair()
+    await payload.update({ collection: 'media', id: original.id, data: { caption: 'In the hall' }, select: { caption: true }, ...as('editor') })
+    expect(await fileOpen(made.id)).toBe(true)
+    await payload.update({ collection: 'media', id: original.id, data: { withheld: true }, select: { provenance: true, source: true, takenOn: true }, ...as('editor') })
+    expect(await fileOpen(made.id)).toBe(false)
+  })
+  it('stays off when it is saved at the very moment its original is taken off', async () => {
+    const { original, made } = await pair(), step = (await payload.db.beginTransaction())!
+    await payload.update({ collection: 'media', id: original.id, data: { withheld: true }, req: { transactionID: step } as never })
+    const saving = change(made.id, { caption: 'In the hall' })
+    await new Promise((r) => setTimeout(r, 1000))
+    await payload.db.commitTransaction(step)
+    expect((await saving).readyToPublish).toBe(false)
+    expect(await fileOpen(made.id)).toBe(false)
+  })
+  it('goes when its original turns out to have been made from another picture itself', async () => {
+    const { original: between, made } = await pair(), first = await picture()
+    await change(between.id, { provenance: 'ai-extended', sourceOriginal: first.id, aiTool: 'A tool', aiNote: 'A new ground' })
+    await change(between.id, { approved: true }, 'owner')
+    expect([(await now(between.id)).readyToPublish, (await now(made.id)).readyToPublish]).toEqual([true, false])
+    expect(await said(page('Twice removed', made.id))).toMatch(new RegExp(`${between.filename}.*It was itself made from another picture`))
+    await change(first.id, { withheld: true })
+    expect([await fileOpen(between.id), await fileOpen(made.id)]).toEqual([false, false])
   })
   it('is found out as well when it is the still picture of a film', async () => {
     const { original, made } = await pair(), m = await picture({ poster: made.id }, movie())

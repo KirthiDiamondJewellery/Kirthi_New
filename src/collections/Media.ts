@@ -7,6 +7,7 @@ import { copyHere, edges, LONGEST } from '@/lib/edits'
 import { MEDIA_TYPES, PAPER_TYPES } from '@/lib/fileKinds'
 import { detailProblems, mayBeShown, standing } from '@/lib/mediaRules'
 import { mediaUsage, paperUsage, restingOn, type Usage } from '@/lib/mediaUsage'
+import { oneAtATime } from '@/lib/oneAtATime'
 import { forgetCopies, forgetDeleted, forgetHidden } from '@/lib/pictures'
 import { fileDoor, folder, forgetUpload, keepOnlyOurs, sayPlainly, uploadRules } from '@/lib/storage'
 
@@ -36,10 +37,11 @@ const approval: CollectionBeforeChangeHook = async ({ data, originalDoc: before,
 }
 
 /** What was made from an original leaves the site with it, and comes back with it. Nothing else about it changes, so it is not saved as if somebody had done so. */
-const passOn: CollectionAfterChangeHook = async ({ doc, operation, req }) => {
+const passOn: CollectionAfterChangeHook = async ({ data, doc, operation, previousDoc, req }) => {
   if (operation !== 'update') return doc
   const made = (await req.payload.find({ collection: 'media', where: { sourceOriginal: { equals: doc.id } }, limit: 0, pagination: false, depth: 0, req, overrideAccess: true })).docs
-  const changed = made.map((m) => ({ m, now: standing(m, doc) })).filter(({ m, now }) => m.readyToPublish !== now.readyToPublish || (m.originalExpires ?? null) !== now.originalExpires)
+  // Whoever saves may want only a few boxes in the answer. The original is judged by all of them.
+  const changed = made.map((m) => ({ m, now: standing(m, { ...previousDoc, ...data }) })).filter(({ m, now }) => m.readyToPublish !== now.readyToPublish || (m.originalExpires ?? null) !== now.originalExpires)
   for (const { m, now } of changed) await req.payload.db.updateOne({ collection: 'media', id: m.id, data: now, req })
   await forgetCopies(req.payload, changed.filter(({ m, now }) => mayBeShown(m) && !mayBeShown({ ...m, ...now })).map(({ m }) => m))
   return doc
@@ -93,6 +95,8 @@ export const Media: CollectionConfig = {
         const merged = { ...(originalDoc ?? {}), ...data }
         const missing = detailProblems(merged)
         const from = merged.provenance === 'ai-extended' && idOf(merged.sourceOriginal)
+        // Its original can be taken off the site at this very moment. Then this waits until that is done, or that until this is.
+        await oneAtATime(req, ...[originalDoc?.id, from].filter(Boolean).map((one) => `media ${one}`))
         Object.assign(data, standing(merged, from ? await req.payload.findByID({ collection: 'media', id: from, depth: 0, disableErrors: true, req, overrideAccess: true }) : null))
         // What nobody can see may keep a word that was banned since: it has to leave the site at once.
         const words = merged.withheld ? [] : await wordProblems(req, collection.fields, { alt: merged.alt, title: merged.title, caption: merged.caption, credit: merged.credit })
