@@ -558,8 +558,7 @@ input, select, textarea { background: #f4f7f8; border-color: #5a676f; color: #16
 .card.lead .meta { margin-top: 6px; }
 .back-home b { font-weight: 400; }
 
-/* One response to the pointer for each kind of thing, and only where there is a pointer. */
-.btn:hover, .place:hover, a.card:hover, .back-home:hover, .menu-list a:hover .t { transform: none; padding-left: 0; }
+/* One response to the pointer for each kind of thing, and only where there is a pointer. It is a colour or a line: what is pointed at stays where it is. */
 .btn { transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, transform 120ms cubic-bezier(0.23, 1, 0.32, 1); }
 .menu-list .t { transition: color 150ms ease; }
 /* A finger swipes, a mouse has two buttons. Without scripts the buttons would do nothing, so they are not there. */

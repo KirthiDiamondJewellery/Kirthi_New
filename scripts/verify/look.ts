@@ -136,6 +136,26 @@ export async function standsOut(page: Page, url: string, fail: Say) {
   }
 }
 
+/** What the mouse points at answers with a colour or a line. It does not move, and neither do its words: one of each kind is tried. */
+export async function staysPut(page: Page, url: string, fail: Say) {
+  await visit(page, url, 1366)
+  const tried = new Set<string>()
+  for (const at of await page.locator(':is(header, main, .foot) :is(a, button, summary):visible').all()) {
+    const kind = await at.evaluate((e) => [e.tagName, e.className, e.parentElement?.className].join(' '))
+    if (tried.has(kind)) continue
+    tried.add(kind)
+    const stands = () => at.evaluate((e) => [e, ...e.querySelectorAll('*')].flatMap((p) => { const r = p.getBoundingClientRect(); return [r.left + scrollX, r.top + scrollY, r.width, r.height] }))
+    await page.mouse.move(0, 0)
+    await at.scrollIntoViewIfNeeded()
+    await page.waitForTimeout(170)
+    const before = await stands(), [x, y] = await at.evaluate((e) => { const r = e.getClientRects()[0]; return [r.left + r.width / 2, r.top + r.height / 2] })
+    await page.mouse.move(x, y)
+    await page.waitForTimeout(170)
+    const after = await stands(), moved = Math.max(...before.map((v, i) => Math.abs(v - after[i])))
+    if (moved > 0.5) fail(`“${(await at.innerText()).trim().slice(0, 40)}” moves by ${moved.toFixed(0)} px when the mouse points at it`)
+  }
+}
+
 /** The headline of a dark head begins at the margin of the page. What comes first beneath it has the room every section has, and no line above it: a list, a form, or the words that say a list is empty. */
 export async function beneathHead(page: Page, url: string, fail: Say) {
   for (const [width, room] of [[390, 44], [1366, 72]]) {
