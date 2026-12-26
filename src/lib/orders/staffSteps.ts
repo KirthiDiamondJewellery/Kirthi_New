@@ -184,8 +184,8 @@ const ON_PIECE: Record<string, (p: P) => Draft> = {
 export const PIECE_STEPS = Object.keys(ON_PIECE)
 export const askPiece = (step: string, p: P): Ask[] => (ON_PIECE[step] ? [{ step, ...ON_PIECE[step](p) }] : [])
 
-/** The names of boxes, as the answer of a step has them, in the words that stand above those boxes. What is no box of this step is left out. */
-export const labelled = (asks: Ask[], names: string) => [...new Set(names.split(',').flatMap((name) => asks.flatMap((a) => a.boxes).find((b) => b.name === name.trim())?.label.replace(/ \(optional\)$/, '') ?? []))].join('; ')
+/** The names of boxes, as the answer of a step has them, in the words that stand above those boxes, many of which end with a mark of their own. What is no box of this step is left out. */
+export const labelled = (asks: Ask[], names: string) => [...new Set(names.split(',').flatMap((name) => asks.flatMap((a) => a.boxes).find((b) => b.name === name.trim())?.label.replace(/ \(optional\)$/, '') ?? []))].map((label) => `“${label}”`).join(', ')
 /** What an address may bring along besides the code: which step it was, which boxes were empty, whether the State has changed. */
 export type More = { step?: string; fields?: string; state?: string }
 /** What staff read after a step on an order: the same beside its button and on the page that comes anew. */

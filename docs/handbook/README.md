@@ -184,7 +184,7 @@ The law asks for the PAN of the buyer when an order comes to more than ₹2,00,0
 | The buyer wants to return it | He presses it himself. If he calls or writes, press **The buyer wants to return it** |
 | The piece is back, and the money goes back | Look at it. Then **Take the piece back** |
 | The piece is back, and is repaired or exchanged | **It is here for repair or replacement**. When it is finished, send it as before |
-| The parcel comes back | **The parcel has come back**. Correct what was wrong, then send it again |
+| The parcel comes back | **The parcel has come back**. Correct what was wrong, then send it again. It keeps the number of its bill |
 | The buyer cannot find the link to his order | **Send the link again**. It goes to the address in the order, and to no other |
 | Something was agreed on the telephone | **Add a note**. With the tick the buyer gets it too, and it belongs to the order |
 

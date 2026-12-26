@@ -1,5 +1,5 @@
 import { indiaDate } from '../india'
-import { gist } from '../text'
+import { gist, oneLine } from '../text'
 import type { AlarmCode, Ids, Need, Order, OrderEvent, OrderNow, Site } from './contract'
 import { waysOf } from './quote'
 import { allGone, comesBack, isAway, isLate, LIMITS, openAlarms, pieceIsBack, stillOwed } from './rules'
@@ -121,9 +121,12 @@ export function needs({ order: o, events }: OrderNow, site: Site): Need[] {
   const alive = !allGone(o), sold = state === 'paid' && alive, making = state === 'making' && alive
   // While its money is gone, or the buyer wants to cancel, nobody is told to send it.
   const whole = !disputed && seen <= (o.refundOk ?? 0), mayGo = panProven && whole && !open('cancel-wish')
-  const goes = mayGo && (state === 'paid' ? !made && Boolean(handler || o.packingAt) : state === 'making' && Boolean(o.workToldAt) && (soon || late || Boolean(o.packingAt)))
+  // One that has its bill was finished and has gone out before.
+  const bill = oneLine(o.billNumber), begun = Boolean(o.packingAt || bill)
+  const goes = mayGo && (state === 'paid' ? !made && Boolean(handler || begun) : state === 'making' && Boolean(o.workToldAt) && (soon || late || begun))
   // No parcel leaves on the day of payment.
-  const send = `Write the bill and ${!courier ? 'put it aside' : indiaDate(now) <= indiaDate(new Date(paid || 0)) ? 'send it tomorrow, not on the day of payment' : 'send it'}.`, out = courier ? (o.packingAt ? 'send' : 'pack') : 'ready'
+  const go = !courier ? 'put it aside' : indiaDate(now) <= indiaDate(new Date(paid || 0)) ? 'send it tomorrow, not on the day of payment' : 'send it'
+  const send = bill ? `${go[0].toUpperCase()}${go.slice(1)}. Its bill is ${bill}.` : `Write the bill and ${go}.`, out = courier ? (o.packingAt ? 'send' : 'pack') : 'ready'
   const asked = events.find((e) => e.kind === 'step' && e.what === 'pan-ask')?.at ?? o.knownAt
   // The mail about the beginning of the work has not left although it was tried, or an hour has passed.
   const stuck = events.some((e) => e.kind === 'mail' && e.what === 'work-begun' && !e.doneAt && (e.tries || e.problem)) || over(o.workBegunAt && new Date(Date.parse(o.workBegunAt) + DAY / 24).toISOString())
@@ -134,7 +137,7 @@ export function needs({ order: o, events }: OrderNow, site: Site): Need[] {
     o.dispute === 'lost' && !open('dispute') && !open('money-back') && !ended && !isAway(o) && urgent(`${lost(seen)} ${keep(o)}.`, ending(o).step),
     Boolean(o.disputeBy) && o.dispute === 'open' && !open('dispute') && urgent(`The papers for the bank must be with Razorpay by ${shortDay(new Date(o.disputeBy!))}.`),
     late && alive && urgent(`Late since ${shortDay(new Date(o.promisedFirst!))}. Call the buyer.`, 'new-date'),
-    sold && !made && !handler && !o.packingAt && !open('not-taken') && urgent('Take it out of the showcase now.', 'take'),
+    sold && !made && !handler && !begun && !open('not-taken') && urgent('Take it out of the showcase now.', 'take'),
     // Money that goes back, and money that waits
     // It was being packed when the order ended, so the courier may have it at any moment.
     !back && (owes || (state === 'cancelled' && Boolean(o.number) && Boolean(o.holdsPiece || made))) && { ...today(`Where is the piece?${owes ? ` Then the refund of ${left} can start.` : ''}`, 'here'), level: o.packingAt && !o.sentAt ? 'urgent' : 'today' },
@@ -162,7 +165,7 @@ export function needs({ order: o, events }: OrderNow, site: Site): Need[] {
     events.some((e) => e.kind === 'mail' && e.to !== 'house' && !e.doneAt && (e.tries ?? 0) >= 3) && today('A mail to the buyer does not go out.'),
     // How things stand
     (sold || making) && !late && soon && info(`Promised by ${shortDay(promised!)}, ${inDays(ahead!)}.`),
-    state === 'making' && whole && Boolean(o.workToldAt) && !o.packingAt && !soon && !late && info(`Being made.${promised ? ` Promised by ${shortDay(promised)}.` : ''} When it is finished, write the bill and ${courier ? 'send it' : 'put it aside'}.`, out),
+    state === 'making' && whole && Boolean(o.workToldAt) && !begun && !soon && !late && info(`Being made.${promised ? ` Promised by ${shortDay(promised)}.` : ''} When it is finished, write the bill and ${courier ? 'send it' : 'put it aside'}.`, out),
     making && !o.workToldAt && !stuck && info('The e-mail that work has begun is on its way to the buyer. Until it has left, he can still cancel.'),
     state === 'awaiting' && Boolean(o.attempt && UNDER_WAY[o.attempt]) && info(`${UNDER_WAY[o.attempt!]} The site asks again by itself.`, 'look'),
     state === 'awaiting' && (!o.attempt || o.attempt === 'failed') && !(o.byTransfer && over(o.payBy)) && info(o.byTransfer ? `Waits for a bank transfer until the end of ${weekday(new Date(o.payBy ?? now))}.`
