@@ -212,6 +212,15 @@ describe('a picture made from an original', () => {
     expect((await saving).readyToPublish).toBe(false)
     expect(await fileOpen(made.id)).toBe(false)
   })
+  it('can be saved while its original is being taken off, and neither waits for the other for good', async () => {
+    const { original, made } = await pair(), store = payload.db.updateOne.bind(payload.db)
+    let saving: ReturnType<typeof change> | undefined
+    const spy = vi.spyOn(payload.db, 'updateOne').mockImplementationOnce(async (what) => { saving = change(made.id, { caption: 'In the hall' }); await new Promise((r) => setTimeout(r, 500)); return store(what) })
+    await change(original.id, { withheld: true })
+    spy.mockRestore()
+    expect(await saving).toMatchObject({ caption: 'In the hall', readyToPublish: false })
+    expect(await fileOpen(made.id)).toBe(false)
+  })
   it('goes when its original turns out to have been made from another picture itself', async () => {
     const { original: between, made } = await pair(), first = await picture()
     await change(between.id, { provenance: 'ai-extended', sourceOriginal: first.id, aiTool: 'A tool', aiNote: 'A new ground' })
