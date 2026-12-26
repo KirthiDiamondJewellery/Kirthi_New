@@ -148,7 +148,7 @@ const HOLDS: Record<string, (x: OrderNow) => boolean> = {
   pan: ({ order: o }) => ['paid', 'making'].includes(o.state) && !o.panWanted,
   'pan-wrong': ({ order: o }) => Boolean(o.panWanted),
   'cancel-wish': ({ events }) => openAlarms(events, 'cancel-wish').length > 0,
-  'return-wanted': ({ order: o }) => Boolean(o.returnAskedAt),
+  'return-wanted': ({ order: o }) => o.state === 'delivered' && comesBack(o) && !o.repairSince,
 }
 /** The answer to the last step, which the address names (`?said=`). Nothing is said twice: where the answer is the new state, the page says it already. */
 export function answer(code: unknown, x: OrderNow, site: Site): string | null {

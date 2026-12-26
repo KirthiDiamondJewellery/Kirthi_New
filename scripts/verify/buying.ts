@@ -10,8 +10,8 @@ import { templatesInWebKit } from './webkit'
 type Say = (m: string) => void
 type Env = Record<string, string>
 type Rows = { pieces: Record<string, string>; orders: { name: string; path: string; says: string }[] }
-/** What the checks of the templates lend: the look at one page, and the comparison with a kept picture. */
-type Lent = { shared: (page: Page, path: string, width: number, fail: Say) => Promise<void>; compare: (name: string, shot: Buffer, fail: Say, note: Say) => void }
+/** What the checks of the templates lend: the look at one page, a page with every picture on it, and the comparison with a kept picture. */
+type Lent = { shared: (page: Page, path: string, width: number, fail: Say) => Promise<void>; settle: (page: Page) => Promise<string[]>; compare: (name: string, shot: Buffer, fail: Say, note: Say) => void }
 
 const JS_BUDGET = 170 * 1024, NOBODY = `/order/${'a'.repeat(40)}`
 /** A form that comes back within three seconds was filled in by a machine, and is not taken. */
@@ -55,7 +55,7 @@ const plain = (html: string) => html.slice(html.indexOf('<main'), html.indexOf('
  * The pages of a buyer in a real browser (27.3, 1, 4, 7 and 10): the piece, the form, an order in every state it can have,
  * complaints, and who sells. What happens between them, and at Razorpay, is looked at in shop.ts.
  */
-export async function buyingPages(base: string, admin: { email: string; password: string }, env: Env | undefined, { shared, compare }: Lent) {
+export async function buyingPages(base: string, admin: { email: string; password: string }, env: Env | undefined, { shared, settle, compare }: Lent) {
   const kept: { shop?: ReturnType<typeof aShop> } = {}
   const NOT_YET = 'The run does not hand over yet which database it has, so no house that sells could be made beside it.'
   const shop = () => (kept.shop ??= aShop(base, admin, env!))
@@ -266,6 +266,9 @@ export async function buyingPages(base: string, admin: { email: string; password
     for (const width of [390, 1440]) {
       const page = await aPage(width)
       const picture = async (name: string) => {
+        // The logo in the foot of a long page is asked for only when somebody comes near it.
+        const gone = await settle(page)
+        if (gone.length) fail(`${name} at ${width} px: these pictures never came: ${gone.join(', ')}`)
         await page.evaluate(() => {
           const texts = document.createTreeWalker(document.querySelector('main')!, NodeFilter.SHOW_TEXT)
           while (texts.nextNode()) texts.currentNode.textContent = texts.currentNode.textContent!.replace(/\b\d\d:\d\d\b/g, '12:00').replace(/\b\d{1,2}([\s ])(January|February|March|April|May|June|July|August|September|October|November|December)(?:([\s ])\d{4})?/g, (_, a, _m, b) => `15${a}October${b ? `${b}2026` : ''}`).replace(/\b(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day\b/g, 'Thursday').replace(/\b\d+([\s ])minutes?\b/g, '27$1minutes')
