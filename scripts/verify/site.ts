@@ -671,7 +671,7 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
     const left = rest.length ? await lighthouseBudgets(base, rest, c, () => others++ >= 2 && over(16)(), opts.trial) : []
     if (left.length) note(`Not measured, for want of time: ${left.length} of ${publicPaths.length} pages, among them ${left.slice(0, 5).join(', ')}. One page of every kind was. Tomorrow others have their turn.`)
     if (opts.trial) note('Of what Lighthouse asks for search engines, only this was left out: whether they are let in. A trial address keeps them away.')
-    note('INP needs real interaction and is measured in the field after launch; total blocking time is its lab stand-in here.')
+    note('How soon a finger is answered (INP) is measured by the check “answers”, because Lighthouse touches nothing. What real visitors get is told by the field after launch.')
   }, plan.limit * 4 / 3)
 
   if (opts.admin) {

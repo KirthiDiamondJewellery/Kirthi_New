@@ -7,6 +7,7 @@ import sharp from 'sharp'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import config from '@/payload.config'
 import { addressChecks } from '../../scripts/verify/addresses'
+import { answerChecks } from '../../scripts/verify/answers'
 import { joined } from '../../scripts/verify/join'
 import { apart, aside, check, closeWithCheck, hear, key, plan, results, bringKey, withKey, type Result } from '../../scripts/verify/lib'
 import { MARKERS, ONLY_HERE } from '../../scripts/verify/onlyHere'
@@ -57,6 +58,7 @@ describe('a run against a site that is online', () => {
     plan.only = new Set()
     await siteChecks(base, base, {})
     await addressChecks(base, undefined, {})
+    await answerChecks(base)
     const source = readdirSync('scripts/verify').map((f) => readFileSync(`scripts/verify/${f}`, 'utf8')).join('\n')
     const written = [...source.matchAll(/\b(?:check|filled)\('([\w-]+)', '([^']+)'/g)].map((m) => [m[1], m[2]]).filter(([id]) => id !== 'engine')
     const there = [...results.map((r) => [r.id, r.title]), ...ONLY_HERE], named = new Map(there as [string, string][])

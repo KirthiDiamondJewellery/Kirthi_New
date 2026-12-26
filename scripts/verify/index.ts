@@ -17,6 +17,7 @@ import path from 'node:path'
 import pg from 'pg'
 import { everyKindAhead } from './ahead'
 import { addressChecks } from './addresses'
+import { answerChecks } from './answers'
 import { adminJourneys } from './admin'
 import { requestForm } from './ask'
 import { editingJourneys } from './editing'
@@ -209,6 +210,7 @@ async function main() {
     if (!remote) await filmChecks(base, admin)
     if (!remote) await toldChecks(base, admin)
     await addressChecks(base, remote ? undefined : admin, env)
+    await answerChecks(base, remote ? undefined : admin)
     if (!remote) await requestForm(base, admin)
     if (!remote) await adminJourneys(base, admin, 'verify-report/screens', store?.files)
     if (!remote) await editingJourneys(base, admin, env, 'verify-report/screens')
