@@ -11,10 +11,10 @@ const fill = () => document.querySelectorAll<HTMLFormElement>('.ask form').forEa
 
 /**
  * From page to page: where and when the last tap was and which window was open then, until when another one there does not count, which
- * page is shown, the link by which each page was left, whether this is the way back, and the timer that shuts the menu when the chosen
- * page is slow to come.
+ * page is shown, the link by which each page was left, whether this is the way back, when a page was asked for and when a window was
+ * opened, and the timer that shuts the menu when the chosen page is slow to come.
  */
-const way = { x: 0, y: 0, at: 0, open: undefined as string | undefined, deaf: 0, page: '', by: {} as Record<string, string | null>, back: false, menu: undefined as ReturnType<typeof setTimeout> | undefined }
+const way = { x: 0, y: 0, at: 0, open: undefined as string | undefined, deaf: 0, asked: 0, shown: 0, page: '', by: {} as Record<string, string | null>, back: false, menu: undefined as ReturnType<typeof setTimeout> | undefined }
 
 /**
  * The site's interactions, kept small and free of libraries: the menu and the enquiry sheet, the swipe
@@ -33,6 +33,7 @@ export function Behaviours() {
       const root = document.documentElement
       root.style.setProperty('--room', `${innerWidth - root.clientWidth}px`)
       delete d.dataset.closing
+      way.shown = performance.now()
       d.showModal()
     }
     const close = (d: HTMLDialogElement | null) => {
@@ -142,8 +143,10 @@ export function Behaviours() {
         Object.assign(way, { x, y, at, open })
       }
       way.back = false
-      const link = (e.target as HTMLElement).closest?.('main a[href]')
-      if (link) way.by[location.pathname] = link.getAttribute('href')
+      const link = (e.target as HTMLElement).closest?.('a[href]:not([data-open])')
+      if (!link) return
+      way.asked = at
+      if (link.closest('main')) way.by[location.pathname] = link.getAttribute('href')
     }
     const onBack = () => { way.back = true }
     const onCancel = (e: Event) => { if (e.target instanceof HTMLDialogElement) { e.preventDefault(); close(e.target) } }
@@ -336,9 +339,12 @@ export function Behaviours() {
   // On every page: nothing of the page before stays open, and the current menu entry is marked. Nothing fades in as you scroll.
   useEffect(() => {
     clearTimeout(way.menu)
-    document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach((d) => d.close())
+    const windows = document.querySelectorAll<HTMLDialogElement>('dialog[open]')
+    // One that was opened while this page was still on its way does stay: somebody may be writing in it.
+    const stays = windows.length > 0 && !way.back && way.shown > way.asked
+    if (!stays) windows.forEach((d) => d.close())
     // The keyboard and a screen reader go on at the heading of the new page, or at the place the link names, and on the way back at the link that led away.
-    if (way.page && way.page !== location.pathname) {
+    if (!stays && way.page && way.page !== location.pathname) {
       // Whoever goes back has tapped nothing here, and the next tap counts at once.
       if (!way.back) way.deaf = performance.now() + 500
       const led = way.back && [...document.querySelectorAll<HTMLElement>('main a[href]')].find((a) => a.getAttribute('href') === way.by[location.pathname])
