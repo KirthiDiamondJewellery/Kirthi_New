@@ -29,6 +29,7 @@ import { noteOn } from './lib/leadsToNote'
 import { keepTrack } from './lib/leftovers'
 import { isLocalDatabase } from './lib/liveDatabase'
 import { onlyOurStore } from './lib/liveStore'
+import { mailServer } from './lib/mailServer'
 import { forgotten } from './lib/ownerLink'
 import { siteOrigin } from './lib/site'
 import { fileAddress, limitUploads } from './lib/storage'
@@ -172,9 +173,8 @@ export default buildConfig({
   },
   // Mail goes out only when a mail server is configured. Without one nobody is told by mail, and the admin says so.
   // The site does not ask the mail server for its health when it starts, because every visitor would wait for the answer. A
-  // server that is slow or gone is given up within seconds, and the mail is tried again later.
-  ...(process.env.SMTP_HOST ? { email: nodemailerAdapter({ skipVerify: true, defaultFromAddress: process.env.SMTP_FROM || 'website@kirthidiamonds.com', defaultFromName: 'Kirthi Diamond Jewellery website',
-    transportOptions: { host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT || 587), auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }, connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 20_000 } }) } : {}),
+  // mail that it does not take is tried again later.
+  ...(process.env.SMTP_HOST ? { email: nodemailerAdapter({ skipVerify: true, defaultFromAddress: process.env.SMTP_FROM || 'website@kirthidiamonds.com', defaultFromName: 'Kirthi Diamond Jewellery website', transportOptions: mailServer(process.env) }) } : {}),
   plugins: [
     vercelBlobStorage({ ...storage, collections: { media: { generateFileURL: fileAddress } } }),
     limitUploads('media'),

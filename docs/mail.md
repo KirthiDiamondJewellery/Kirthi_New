@@ -134,7 +134,7 @@ SMTP is the way in which a program hands a mail to a mail server.
 | Setting | What goes in with Zoho CPaaS | Type |
 |---|---|---|
 | `SMTP_HOST` | The server's name, as Zoho shows it under ["SMTP/API", "SMTP"](https://www.zoho.com/cpaas/help/smtp-home.html) | Config |
-| `SMTP_PORT` | `465`. The connection is then encrypted from the first moment | Config |
+| `SMTP_PORT` | `465`. The connection is then encrypted from the first moment. On another port the site asks the server to encrypt it, and sends nothing when it cannot | Config |
 | `SMTP_USER` | `emailapikey` | Config |
 | `SMTP_PASS` | The password shown there | Secret |
 | `SMTP_FROM` | `website@kirthidiamonds.com`, the address and nothing else. It must exist and be read, because replies go there. Until it exists, take the house's present address. The site adds the name by itself (section 1) | Config |
@@ -198,7 +198,7 @@ It works when steps 4 to 7 are right. Do it again after every change to the five
 | "Mail to the boutique" says | Meaning | What to do |
 |---|---|---|
 | Sent | The mail has left the site | The owner looks in junk. Whoever looks after the site looks in [Zoho's list](https://www.zoho.com/cpaas/help/processed-emails.html) |
-| Could not be sent yet | The mail server refused it or did not answer | Whoever looks after the site reads the reason in the log. After **Send the mail now** it also stands on the screen. `EAUTH`: name or password wrong. `EDNS`: server name wrong. `ETIMEDOUT`, `ECONNECTION`, `ESOCKET`, `ETLS`: no connection, check the port. `EENVELOPE`: sender or receiver refused. `EMESSAGE`: the mail itself refused |
+| Could not be sent yet | The mail server refused it or did not answer | Whoever looks after the site reads the reason in the log. After **Send the mail now** it also stands on the screen. `EAUTH`: name or password wrong. `EDNS`: server name wrong. `ETIMEDOUT`, `ECONNECTION`, `ESOCKET`: no connection, check the port. `ETLS`: the server does not encrypt on this port, take 465. `EENVELOPE`: sender or receiver refused. `EMESSAGE`: the mail itself refused |
 | On its way, for more than half an hour | Most likely the timer that runs every ten minutes does not run | Whoever looks after the site checks `CRON_SECRET` and whether the host makes its timed calls. **Send the mail now** sends this one meanwhile |
 | Not sent: no mail server or address is set | One of the two is missing | The owner checks the addresses, whoever looks after the site the settings. Then **Send the mail now** |
 | Not sent: it may not be from a person | A field was filled in that people cannot see. The first page of the admin counts such a request apart. One with more than two links, or sent within two seconds, is mailed all the same, with a note above the visitor's words | The owner or an editor reads it in the admin. If it is from a person, **Send the mail now** sends it |
