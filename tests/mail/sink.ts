@@ -1,6 +1,6 @@
 import { createServer, type AddressInfo, type Socket } from 'node:net'
 
-export type Caught = { from: string; to: string; subject: string; text: string }
+export type Caught = { from: string; to: string; replyTo: string; subject: string; text: string }
 
 const bytes = (s: string) => Buffer.from(s, 'latin1')
 /** "=E2=82=B9 5,000" as it was before it was made fit for the way. */
@@ -27,8 +27,8 @@ export async function mailSink(port = 0): Promise<{ port: number; mails: Caught[
     const heard = (line: string) => {
       if (letter) {
         if (line !== '.') return void letter.push(line.replace(/^\.\./, '.'))
-        const mail = letter.join('\r\n')
-        mails.push({ from, to: to.join(', '), subject: inWords(header(mail.slice(0, mail.indexOf('\r\n\r\n')), 'subject')), text: textOf(mail) })
+        const mail = letter.join('\r\n'), head = mail.slice(0, mail.indexOf('\r\n\r\n'))
+        mails.push({ from, to: to.join(', '), replyTo: inWords(header(head, 'reply-to')), subject: inWords(header(head, 'subject')), text: textOf(mail) })
         letter = null
         return void say('250 kept')
       }
