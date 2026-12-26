@@ -108,6 +108,12 @@ describe('a film that is put together in another way', () => {
     const drone = film('drone.mp4'), third = boxes(drone).filter((b) => b.path === '/moov/trak')[2], before = putInto(drone, '/moov', drone.subarray(third.at, third.to)), after = await clean(before)
     expect([before.length, after.length, await tells(before), await tells(after), boxes(after).filter((b) => b.path === '/moov/trak').length]).toEqual([drone.length + third.to - third.at, before.length, true, false, 2])
   })
+  it('whose table leads the notes of a camera into the table itself keeps its table', async () => {
+    const before = Buffer.from(film('drone.mp4')), all = boxes(before), mvhd = all.find((b) => b.path === '/moov/mvhd')!
+    before.writeUInt32BE(mvhd.at, all.filter((b) => b.type === 'stco').at(-1)!.at + 16)
+    const after = await clean(before)
+    expect([boxes(after).filter((b) => b.path === '/moov/trak').length, after.subarray(mvhd.at, mvhd.at + 12).equals(before.subarray(mvhd.at, mvhd.at + 12))]).toEqual([2, true])
+  })
   it('whose pictures lie in many pieces keeps a track of the camera, and the site then refuses it', async () => {
     // Where the notes of such a track lie is written all over the film. So it is not cleaned by halves.
     const before = Buffer.from(film('in-pieces.mp4')), sound = boxes(before).filter((b) => b.type === 'hdlr')[1]

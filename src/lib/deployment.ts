@@ -40,7 +40,7 @@ export function worthKnowing(settings: Settings): string[] {
   if (settings.VERCEL_ENV !== 'production') return settings.SMTP_HOST ? ['SMTP_HOST is set for this trial version, so whatever is tried in it is mailed to the house. Take it away for Preview.'] : []
   return [
     ...(settings.SMTP_HOST ? [] : ['SMTP_HOST is not set, so the site sends no mail. Requests are stored in the admin, which says that nobody was told.']),
-    ...(settings.PAPERS_READ_WRITE_TOKEN ? [] : ['PAPERS_READ_WRITE_TOKEN is not set, so the site takes no signed papers, and no new story of a client can be published.']),
+    ...(settings.PAPERS_READ_WRITE_TOKEN ? [] : ['PAPERS_READ_WRITE_TOKEN is not set, so the site takes no signed papers. Every story of a client asks for one.']),
     ...(settings.INDEXNOW_KEY ? [] : ['INDEXNOW_KEY is not set, so Bing hears of changes later.']),
     ...(settings.NEW_DATABASE === 'yes' ? ['NEW_DATABASE is set. Take it away after this deployment.'] : []),
   ]
