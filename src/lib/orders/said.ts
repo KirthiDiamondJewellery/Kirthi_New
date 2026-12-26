@@ -1,5 +1,5 @@
 import type { Order, SaidCode } from './contract'
-import { allGone, LABEL, LIMITS, pieceIsBack, returnUntil } from './rules'
+import { allGone, LABEL, LIMITS, pieceIsBack, returnUntil, stillOwed } from './rules'
 import { clock, hour, masked, moment, money, shortDay, weekday } from './words'
 
 /** What a page or a screen says after somebody has pressed a button: one finished sentence for every code, for whoever reads it. */
@@ -11,9 +11,9 @@ const state = (who: 'buyer' | 'staff') => of((o) => `${LABEL[o.state](o)[who]}.`
 const payBy = (o: Order) => { const by = at(o.payBy) ?? at(o.holdUntil); return by ? (o.byTransfer ? `the end of ${weekday(by)}` : hour(by)) : 'the end of the time' }
 /** What a bank has taken, or may still take, is never refunded as well, and what has gone back already goes back once. */
 const refundNow = (o: Order) => {
-  const left = (o.refundDue ?? 0) - (o.refundSeen ?? 0)
-  if (left <= 0 || (o.dispute === 'lost' && !o.refundSeen)) return 'Nothing more has to be refunded.'
-  return o.dispute === 'open' ? 'Refund nothing before the bank has decided, unless Razorpay itself asks for it.' : `Now ${o.byTransfer ? `pay ${money(left)} to the account the money came from` : `refund ${money(left)} in Razorpay`}.`
+  const left = stillOwed(o)
+  if (left) return `Now ${o.byTransfer ? `pay ${money(left)} to the account the money came from` : `refund ${money(left)} in Razorpay`}.`
+  return o.dispute === 'open' && (o.refundSeen ?? 0) < (o.refundDue ?? 0) ? 'Refund nothing before the bank has decided, unless Razorpay itself asks for it.' : 'Nothing more has to be refunded.'
 }
 const gone = (o: Order) => (o.dispute === 'open' ? 'The buyer’s bank questions this payment.' : o.dispute === 'lost' ? 'The payment was lost in a dispute.' : `${money((o.refundSeen ?? 0) - (o.refundOk ?? 0))} has gone back to this buyer.`)
 

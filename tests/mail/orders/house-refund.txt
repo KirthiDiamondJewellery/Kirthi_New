@@ -32,3 +32,17 @@ Subject: Money to go back: W2627-0001, ₹2,46,099
 The piece has been taken back. Open the order, it says what to do next. The buyer was told that the refund starts by 29 December.
 
 https://test.invalid/admin/collections/orders/100
+
+=== a part went back before, so only the rest is named
+Subject: Money to go back: W2627-0001, ₹2,45,099
+
+The buyer cancelled at 11:40. Open the order, it says what to do next. The buyer was told that the refund starts by 29 December.
+
+https://test.invalid/admin/collections/orders/100
+
+=== the bank has taken a part, so the house owes the rest
+Subject: Money to go back: W2627-0001, ₹2,36,099
+
+A stone has a crack we had not seen. Open the order, it says what to do next. The buyer was told that the refund starts by 29 December.
+
+https://test.invalid/admin/collections/orders/100

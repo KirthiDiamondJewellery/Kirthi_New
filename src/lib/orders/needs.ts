@@ -2,7 +2,7 @@ import { indiaDate } from '../india'
 import { gist } from '../text'
 import type { AlarmCode, Ids, Need, Order, OrderEvent, OrderNow, Site } from './contract'
 import { waysOf } from './quote'
-import { allGone, isAway, isLate, LIMITS, openAlarms, pieceIsBack } from './rules'
+import { allGone, isAway, isLate, LIMITS, openAlarms, pieceIsBack, stillOwed } from './rules'
 import { boutique, pieceName } from './texts'
 import { money, near, shortDay, weekday } from './words'
 
@@ -31,9 +31,12 @@ const ending = (o: Order | null) => (o?.deliveredAt ? { step: 'take-back', butto
 const ALARMS: Record<AlarmCode, (a: Alarm) => string> = {
   dispute: ({ o, e, ids }) => {
     const until = ids.respondBy ? moment(ids.respondBy) : at(o?.disputeBy), away = o && isAway(o)
+    // One that came second has to go back in any case, and the order does not hang on it.
+    if (o?.paymentId && ids.payment && ids.payment !== o.paymentId) return ids.phase === 'fraud' ? `Razorpay asks the house to refund the second payment, ${ids.payment}, itself. Open Razorpay, Disputes, today.`
+      : `The buyer’s bank questions the second payment, ${ids.payment}. It has to go back anyway. Do not refund it as well. Open Razorpay, Disputes, and accept the dispute${until ? ` by ${shortDay(until)}` : ' today'}.`
     if (o?.dispute === 'lost') return lost(ids.amount ?? o.refundSeen)
     if (ids.phase === 'fraud') return `Razorpay asks the house to refund this payment itself. ${!away ? `${keep(o)}. ` : o.state === 'sent' ? `C${STOP} ` : ''}Open Razorpay, Disputes, today.`
-    return `The buyer’s bank questions this payment${ids.phase ? ` (${String(ids.phase).replaceAll('_', ' ')})` : ''}. ${away ? 'Do not refund.' : `${keep(o)}, and do not refund.`} ${until ? `The papers must be with Razorpay by ${shortDay(until)}.` : `It has asked since ${shortDay(new Date(e.at))}.`} Open Razorpay, Disputes. What to send is in the handbook.`
+    return `The buyer’s bank questions ${o || !ids.payment ? 'this payment' : `payment ${ids.payment}`}${ids.phase ? ` (${String(ids.phase).replaceAll('_', ' ')})` : ''}. ${away ? 'Do not refund.' : `${keep(o)}, and do not refund.`} ${until ? `The papers must be with Razorpay by ${shortDay(until)}.` : `It has asked since ${shortDay(new Date(e.at))}.`} Open Razorpay, Disputes. What to send is in the handbook.`
   },
   'wrong-amount': ({ o, ids }) => { const seen = sum(ids.amount ?? o?.paidAmount, ids.currency); return `Razorpay reports ${seen} for an order of ${money(o?.amount ?? 0)}. ${keep(o)}. Press “End it and refund”, refund ${seen} in Razorpay, and call the person who looks after the site.` },
   'not-taken': ({ o }) => `Sold online: ${pieceName(o)}. Take it out of the showcase now and press “The piece is with me, I take this order”.`,
@@ -49,13 +52,14 @@ const ALARMS: Record<AlarmCode, (a: Alarm) => string> = {
     return `${money(then ?? (o?.refundSeen ?? 0) - (o?.refundOk ?? 0))} has gone back to this buyer. ${!away ? `${keep(o)}. Press “${ending(o).button}”, or confirm that “It was only a part”.` : `If that was agreed, press “It was only a part”. ${under ? `Otherwise c${STOP}` : back}`}`
   },
   'refund-failed': () => 'A refund did not go through. Do not start it again. Write to Razorpay’s support.',
-  'refund-late': ({ o }) => `The refund of ${money((o?.refundDue ?? 0) - (o?.refundSeen ?? 0))} has not been started. The buyer was told${o?.refundBy ? `: by ${shortDay(new Date(o.refundBy))}` : ' that it would be'}. ${o?.byTransfer ? 'Pay it back by bank transfer' : 'Open Razorpay'} today.`,
+  'refund-late': ({ o }) => { const left = o ? stillOwed(o) : 0; return `The refund${left ? ` of ${money(left)}` : ''} has not been started. The buyer was told${o?.refundBy ? `: by ${shortDay(new Date(o.refundBy))}` : ' that it would be'}.${left ? ` ${o!.byTransfer ? 'Pay it back by bank transfer' : 'Open Razorpay'} today.` : ''}` },
   'paid-back': (a) => `Paid back by bank transfer on ${shortDay(at(a.o?.refundedAt) ?? new Date(a.e.at))}. Do not refund ${paidWith(a)} in Razorpay any more.`,
   'paid-back-twice': () => 'This payment was paid back by bank transfer, and now Razorpay reports a refund as well. Call Razorpay’s support today.',
   'cancel-wish': ({ e, site }) => `The buyer asked at ${near(new Date(e.at), site.now)} to cancel. Where is the piece? Stop it if you can, and call the buyer today.`,
   return: ({ o, site }) => `The buyer returns the piece: ${WHY[o?.returnWhy ?? 'mind']}. ${o?.returnWish ? `Wanted: ${WANTED[o.returnWish]}. ` : ''}${waysOf(o?.amount ?? 0, site.s).includes('courier') ? 'Send the courier for it, and agree the day.' : 'Agree with the buyer how it comes back.'}`,
   wish: ({ o }) => (o?.wishes?.trim() ? `Answer the buyer before sending: “${gist(o.wishes, 300)}”` : 'Answer the buyer before sending.'),
-  'parcel-missing': ({ o, e, site }) => { const sent = at(o?.sentAt) ?? plus(new Date(e.at), -site.s.courierMissing); return `Sent ${days(daysFrom(sent, site.now))} ago and not reported as delivered. Call the courier now. The last day for a claim is ${shortDay(plus(sent, site.s.courierClaim))}. An insurer wants to hear of a loss within 24 hours, and wants the claim form and a police report within 7 days.` },
+  // A line that is over stays as it was on the day it rang: the piece may have been sent once more since.
+  'parcel-missing': ({ o, e, site }) => { const rang = new Date(e.at), sent = (e.doneAt ? null : at(o?.sentAt)) ?? plus(rang, -site.s.courierMissing); return `Sent ${days(daysFrom(sent, e.doneAt ? rang : site.now))} ago and not reported as delivered. Call the courier now. The last day for a claim is ${shortDay(plus(sent, site.s.courierClaim))}. An insurer wants to hear of a loss within 24 hours, and wants the claim form and a police report within 7 days.` },
   'unknown-money': (a) => `${sum(a.ids.amount, a.ids.currency)} has arrived at Razorpay (${paidWith(a)}) and fits no order. Is it for a piece you hold? Then press “Sold to this client” there and enter this number.`,
   'bank-waiting': () => 'The bank has not answered yet. The piece stays held. If this lasts until tomorrow, call the buyer.',
   'no-answer': () => 'Razorpay does not answer. Open orders stay as they are.',
@@ -74,8 +78,15 @@ export const isAlarm = (code: unknown): code is AlarmCode => CODES.includes(code
  * `code`, `text` and `count`, the refusals in a row (no-links), `missing` (closed-itself), `count` (many-holds).
  */
 export const alarmSays = (code: AlarmCode, e: OrderEvent, o: Order | null, site: Site) => ALARMS[code]({ o, e, ids: e.ids ?? {}, site })
-/** The open alarms among these lines, the most urgent first. Money that goes back in parts rings for each, and each names the sum of them all: only the newest is told. */
-export const alarmsOf = (events: OrderEvent[]) => CODES.flatMap((code) => openAlarms(events, code).slice(0, code === 'money-back' ? 1 : undefined).map((e) => ({ code, e })))
+/**
+ * The open alarms among these lines, the most urgent first. Money that goes back in parts rings for each, and each names the
+ * sum of them all: only the newest is told. What a bank questions, or has taken, nobody is asked to refund: it would go back twice.
+ */
+export function alarmsOf(events: OrderEvent[], o?: Order) {
+  const atBank = events.filter((e) => e.kind === 'alarm' && e.what === 'dispute' && (!e.doneAt || e.ids?.status === 'lost')).map((e) => e.ids?.payment)
+  const quiet: Partial<Record<AlarmCode, (e: OrderEvent, i: number) => boolean>> = { 'money-back': (_, i) => i > 0, 'refund-late': () => Boolean(o && !stillOwed(o)), 'two-payments': (e) => Boolean(e.ids?.payment && atBank.includes(e.ids.payment)) }
+  return CODES.flatMap((code) => openAlarms(events, code).filter((e, i) => !quiet[code]?.(e, i)).map((e) => ({ code, e })))
+}
 
 /** The button that answers an alarm. Those without one are closed by “Done”, or by themselves. */
 const ANSWER: Partial<Record<AlarmCode, string>> = { 'wrong-amount': 'end', 'not-taken': 'take', 'cancel-wish': 'end-paid', return: 'take-back', 'parcel-missing': 'deliver', 'bank-waiting': 'look' }
@@ -96,11 +107,10 @@ const QUIET = 3
  * last, so that no order is without a word.
  */
 export function needs({ order: o, events }: OrderNow, site: Site): Need[] {
-  const { now } = site, alarms = alarmsOf(events), open = (code: AlarmCode) => alarms.some((a) => a.code === code)
+  const { now } = site, alarms = alarmsOf(events, o), open = (code: AlarmCode) => alarms.some((a) => a.code === code)
   const over = (iso?: string | null) => Boolean(iso && Date.parse(iso) <= now.getTime()), since = (iso?: string | null) => (iso ? daysFrom(new Date(iso), now) : 0)
   const { state, handler, madeToOrder: made } = o, courier = o.delivery === 'courier', disputed = o.dispute === 'open' || o.dispute === 'lost'
-  // While the bank decides nobody refunds, nor before it is known what it has taken.
-  const seen = o.refundSeen ?? 0, owes = o.refundDue != null && seen < o.refundDue && o.dispute !== 'open' && !(o.dispute === 'lost' && !seen), left = money((o.refundDue ?? 0) - seen)
+  const seen = o.refundSeen ?? 0, owes = stillOwed(o) > 0, left = money(stillOwed(o))
   const back = pieceIsBack(o), ended = state === 'cancelled' || state === 'returned', panProven = !o.needsPan || Boolean(o.panProof)
   const promised = at(o.promisedBy), ahead = promised ? daysFrom(now, promised) : null, late = isLate(o, now), soon = ahead !== null && ahead <= LIMITS.remindDays
   const paid = Math.max(Date.parse(o.paidAt ?? ''), Date.parse(o.knownAt ?? o.paidAt ?? '')), begins = new Date(paid + LIMITS.beforeWork)

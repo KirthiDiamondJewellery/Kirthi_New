@@ -339,6 +339,11 @@ describe('what stands on the screens', () => {
     expect([await now(lost), await now({ ...lost, state: 'sent', sentAt: ago(60), delivery: 'collect', addressLine: null }), await now({ ...lost, ...here }), await now(all)]).toEqual([[['Cancel this order'], 0], [['Cancel this order'], 0], [['Take the piece back'], 0], [['Cancel this order'], 0]])
     expect([await now({ ...lost, ...away }), await now({ ...part, ...away }), await now(part), await now({ ...part, ...here })]).toEqual([[['This is settled', 'Take the piece back'], 1], [['It was only a part', 'Take the piece back'], 1], [['Cancel this order', 'It was only a part'], 1], [['Take the piece back', 'It was only a part'], 1]])
   })
+  it('puts each button under its own line, also when a line is left out', async () => {
+    const second = { payment: 'pay_2', amount: 24610000 }, { id } = await order('Ring paid twice', { state: 'paid', handler: users.editor.id }, [{ kind: 'alarm', what: 'dispute', ids: { ...second, status: 'open' } }, { kind: 'alarm', what: 'two-payments', ids: second }, { kind: 'alarm', what: 'wish' }])
+    const html = await view(id, 'editor'), top = html.slice(html.indexOf('<section class="ko-now"'), html.indexOf('</section>'))
+    expect(top.split('<li ').slice(1, 3).map((li) => [lines(`<li ${li}`)[0].split('.')[0], buttons(li), li.includes('>Open Razorpay<')])).toEqual([['The buyer’s bank questions the second payment, pay_2', [], true], ['Answer the buyer before sending', ['Done'], false]])
+  })
   it('says how much has to go back, and only when the piece is here and nobody else gives it back', async () => {
     const back = async (x: Partial<Order> = {}) => { const { id } = await order('Ring that came back', { state: 'cancelled', closedAt: ago(60), pieceHereAt: ago(30), refundDue: 24610000, paymentId: 'pay_1', ...x }); return lines((await view(id, 'editor')).match(/<section class="ko-money">[^]*?<\/section>/)?.[0] ?? '')[1]?.replace(/(pay_|W2627-)\d+/, '$1…') ?? null }
     const refund = (what: string) => `Open Razorpay, Transactions, Payments, pay_…, and refund ${what} at normal speed. The money comes from the balance at Razorpay. Add to it first if it is too low.`, whole = 24610000, part = 10000000

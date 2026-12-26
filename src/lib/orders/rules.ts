@@ -66,6 +66,8 @@ export const pieceIsBack = (o: Order) => Boolean(!o.number || o.pieceHereAt || o
 export const isAway = (o: Order) => (o.state === 'delivered' && !o.repairSince) || (o.state === 'sent' && o.delivery === 'courier')
 /** Nothing of the money is left: all of it has gone back, or a bank has taken it. */
 export const allGone = (o: Order) => o.dispute === 'lost' || (o.refundSeen ?? 0) >= (o.paidAmount ?? Infinity)
+/** What the house itself still has to refund of an order that has ended. Nothing while a bank may still take it, nor before it is known how much a bank has taken. */
+export const stillOwed = (o: Order) => (o.dispute === 'open' || (o.dispute === 'lost' && !o.refundSeen) ? 0 : Math.max(0, (o.refundDue ?? 0) - (o.refundSeen ?? 0)))
 /** "2627" for the year from April 2026 to March 2027, as it is in India. */
 export function financialYear(at: Date): string {
   const [year, month] = indiaDate(at).split('-').map(Number), from = month < 4 ? year - 1 : year

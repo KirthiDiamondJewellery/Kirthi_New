@@ -146,6 +146,10 @@ describe('what happened to an order', () => {
     const all = { refundSeen: 24610000 }, first = { ids: { amount: 100000 } }
     expect([says('step', 'part-ok', {}, all).what, says('step', 'part-ok', {}, { refundSeen: 100000 }).what]).toEqual(Array(2).fill('What has gone back is settled with the buyer'))
     expect([says('alarm', 'money-back', { ...first, doneAt: later(-9) }, { ...all, refundOk: 100000 }), says('alarm', 'money-back', { ids: { amount: 24510000 } }, { ...all, refundOk: 100000 })].map((t) => t.what.split(' has gone')[0])).toEqual(['₹1,000', 'The full amount, ₹2,46,100,'])
+    // The refund has gone out since, or the order stands again. The parcel arrived, and was sent once more after a repair.
+    const told = 'The refund has not been started. The buyer was told', over = { doneAt: later(-9) }
+    expect([says('alarm', 'refund-late', over, { state: 'cancelled', refundDue: 24610000, refundSeen: 24610000, refundBy: '2026-12-25T06:00:00.000Z' }).what, says('alarm', 'refund-late', over, { state: 'paid' }).what]).toEqual([`${told}: by 25 December.`, `${told} that it would be.`])
+    expect(says('alarm', 'parcel-missing', { ...over, at: '2026-12-10T06:00:00.000Z' }, { state: 'sent', sentAt: '2026-12-24T06:00:00.000Z' }).what).toMatch(/^Sent 7 days ago .* The last day for a claim is 21 December\./)
   })
   it('shows what has not gone out, and what nobody has dealt with', () => {
     const mail = (x: Partial<OrderEvent>) => { const t = says('mail', 'sent', { to: 'buyer', ...x }); return [t.what, t.text, t.open] }

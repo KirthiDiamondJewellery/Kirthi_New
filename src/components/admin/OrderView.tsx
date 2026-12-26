@@ -5,7 +5,7 @@ import { readable } from '@/lib/contact'
 import type { AlarmCode, Order, OrderNow, Site } from '@/lib/orders/contract'
 import { described, goesTo, ownAddress, paidBy, partsOf, placeOfSupply, taxOf } from '@/lib/orders/mails'
 import { alarmsOf, needs } from '@/lib/orders/needs'
-import { can, canClaim, LABEL, LIMITS, openOrders, orderNow, pieceIsBack, returnUntil } from '@/lib/orders/rules'
+import { can, canClaim, LABEL, LIMITS, openOrders, orderNow, pieceIsBack, returnUntil, stillOwed } from '@/lib/orders/rules'
 import { isSaid } from '@/lib/orders/said'
 import { type Ask, askDone, askOrder, askPiece, ORDER_STEPS, PIECE_STEPS, saidOf, staffOf } from '@/lib/orders/staffSteps'
 import { boutique, legalName, pieceName } from '@/lib/orders/texts'
@@ -30,9 +30,8 @@ const when = (iso?: string | null) => (iso ? moment(new Date(iso)) : null)
 
 /** The money has to go back by hand, and only once the piece is in the house. How that is done stands here in full, because it happens seldom. */
 function MoneyBack({ o }: { o: Order }) {
-  const left = (o.refundDue ?? 0) - (o.refundSeen ?? 0), whole = o.refundSeen ? `the rest, ${money(left)},` : money(left), by = o.refundBy ? `, by ${shortDay(new Date(o.refundBy))}` : ''
-  // What a bank may still take, or has taken without saying how much, is not refunded as well.
-  if (left <= 0 || !pieceIsBack(o) || o.dispute === 'open' || (o.dispute === 'lost' && !o.refundSeen)) return null
+  const left = stillOwed(o), whole = o.refundSeen ? `the rest, ${money(left)},` : money(left), by = o.refundBy ? `, by ${shortDay(new Date(o.refundBy))}` : ''
+  if (!left || !pieceIsBack(o)) return null
   const paper = o.billNumber ? ` Then make a credit note that names the bill ${o.billNumber}.` : o.number ? ` Then make a refund voucher that names the receipt voucher ${o.number}.` : ''
   return (
     <section className="ko-money">
@@ -84,7 +83,7 @@ export async function OrderView({ doc, payload, searchParams, user }: DocumentVi
   const code = searchParams?.said, given = (key: string) => { const v = searchParams?.[key]; return typeof v === 'string' ? v : undefined }
 
   // What to do now: each line with its buttons. The open alarms come first, in the order of `alarmsOf`.
-  const alarms = alarmsOf(x.events), shown = new Set<string>(), fresh = (asks: Ask[]) => asks.filter((a) => !shown.has(keyOf(a)) && shown.add(keyOf(a)))
+  const alarms = alarmsOf(x.events, o), shown = new Set<string>(), fresh = (asks: Ask[]) => asks.filter((a) => !shown.has(keyOf(a)) && shown.add(keyOf(a)))
   const may = (step: string) => can(x, step, who, site)
   const asked = (step: string) => (may(step) === true ? askOrder(step, x, site) : [])
   const now = needs(x, site).map((need, i) => {
