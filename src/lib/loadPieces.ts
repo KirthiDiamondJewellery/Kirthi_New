@@ -108,7 +108,8 @@ export async function loadPieces(payload: Payload, read: Read, { write = false, 
   // 1. What is there already, and who has had it in hand.
   const photos = [...new Set(read.pieces.flatMap((p) => p.photographs.map((x) => x.photo)))], first = await look(), sent = await library()
   const open = read.pieces.filter((p) => { const { why } = first.known(p); return !why || (why === GONE && wanted(p.reference)) })
-  const toSend = new Set(open.flatMap((p) => p.photographs.flatMap(({ photo }) => { const had = sent(photo); return had?.entry || (had && !wanted(photo.name, p.reference)) ? [] : [photo] })))
+  // The newest stands first in the admin and in the Boutique. So the last row is written first, and both show the pieces in the order of the workbook.
+  const toSend = new Set([...open].reverse().flatMap((p) => p.photographs.flatMap(({ photo }) => { const had = sent(photo); return had?.entry || (had && !wanted(photo.name, p.reference)) ? [] : [photo] })))
   const unlike = photos.filter((p) => { const had = sent(p); return had?.entry && ![had.note.mark, wordsOf(had.entry)].includes(wordsOf(p.boxes)) })
   const shown = unlike.length ? await mediaUsages(payload, unlike.map((p) => sent(p)!.note.id), req) : new Map<string, Usage[]>()
 
@@ -189,7 +190,7 @@ export async function loadPieces(payload: Payload, read: Read, { write = false, 
     const words = p.named[box], { list, at, is } = NAMED[box], found = words ? lists[box].filter((d) => is(d, words)) : []
     if (words && found.length !== 1) {
       const says = found.length ? `There are ${found.length} ${list} “${words}” in the admin, so none is chosen for {}. If one of them is there by mistake, put it into the trash under ${at}, and load the pieces again. If both are right, choose one at each piece in the admin.` : `There is no ${list.slice(0, -1)} “${words}” in the admin yet. It is needed for {}. Make it under ${at} (a draft is enough), and load the pieces again.`
-      todo.set(says, [...(todo.get(says) ?? []), p.reference])
+      todo.set(says, [p.reference, ...(todo.get(says) ?? [])])
     }
     return [box, found.length === 1 ? found[0].id : null]
   }))
@@ -207,15 +208,15 @@ export async function loadPieces(payload: Payload, read: Read, { write = false, 
     })
   }
   const asked: { what: string; doc: Row }[] = []
-  for (const p of read.pieces) {
+  for (const p of [...read.pieces].reverse()) {
     const known = first.known(p), what = titleOf(p), says = markOf([p.boxes, p.named, p.photographs.map(({ photo, role }) => [photo.mark, role])])
-    if (!open.includes(p)) { const left = judge(p, known, '', says); if (left && left !== 'same') report.left.push({ what, why: left.why }); continue }
+    if (!open.includes(p)) { const left = judge(p, known, '', says); if (left && left !== 'same') report.left.unshift({ what, why: left.why }); continue }
     const images: Row[] = []
     for (const { photo, role } of p.photographs) { const image = await place(photo); if (image) images.push({ image, role }) }
     const data = { ...p.boxes, ...related(p), images, _status: 'draft' }, mark = markOf(data)
     const done = judge(p, known, mark, says) === 'same' ? { id: known.id!, is: 'same' as const } : write ? await save(p, data, mark, says) : { id: known.id, is: known.id ? ('renewed' as const) : ('made' as const) }
-    if ('why' in done) report.left.push({ what, why: done.why })
-    else { report[done.is].push(what); asked.push({ what, doc: { ...data, id: done.id } }) }
+    if ('why' in done) report.left.unshift({ what, why: done.why })
+    else { report[done.is].unshift(what); asked.unshift({ what, doc: { ...data, id: done.id } }) }
   }
   report.todo = [...todo].map(([says, pieces]) => says.replace('{}', andList(pieces))).sort()
 
@@ -232,7 +233,7 @@ export async function loadPieces(payload: Payload, read: Read, { write = false, 
 
   // 6. What an earlier run made and the workbook does not have, and what somebody wanted back that was never away.
   const mine = read.pieces.map((p) => first.known(p).id), keys = read.pieces.map(ofPiece)
-  report.over = [...first.notes].flatMap(([key, { id }]) => (keys.includes(key) || mine.includes(id) ? [] : first.all.filter((d) => d.id === id && !first.why(d)).map(titleOf)))
+  report.over = [...first.notes].reverse().flatMap(([key, { id }]) => (keys.includes(key) || mine.includes(id) ? [] : first.all.filter((d) => d.id === id && !first.why(d)).map(titleOf)))
   for (const what of again) if (!called.has(what)) report.left.push({ what, why: 'nothing in this folder with this name has been deleted' })
   return report
 }

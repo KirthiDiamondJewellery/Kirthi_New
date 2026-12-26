@@ -31,7 +31,8 @@ const ask = async (method: string, at: string, data?: unknown) => {
   return { status: r.status, json: (await r.json().catch(() => ({}))) as Loose }
 }
 const status = async (...asked: Parameters<typeof ask>) => (await ask(...asked)).status
-const newest = async (collection: string) => (await payload.find({ collection: collection as 'pages', draft: true, pagination: false, depth: 0, sort: 'id', trash: true })).docs as unknown as Entry[]
+/** Pieces and photographs by their names. The order in which they were written has a test of its own. */
+const newest = async (collection: string) => (await payload.find({ collection: collection as 'pages', draft: true, pagination: false, depth: 0, sort: { pieces: 'reference', media: 'filename' }[collection] ?? 'id', trash: true })).docs as unknown as Entry[]
 /** The piece with this number, as it stands in the admin. */
 const piece = async (reference: string) => (await newest('pieces')).find((d) => d.reference === reference)!
 const photographs = async (...p: Entry[]) => { const all = await newest('media'); return p.flatMap((d) => d.images.map((i: Loose) => all.find((m) => m.id === i.image)?.filename)) }
@@ -92,22 +93,24 @@ describe('the first pieces, loaded from a spreadsheet', () => {
     { 'File name': 'KD-1004-1.jpg', 'What it shows': 'A chain of yellow gold', 'Photographer or source': 'Studio', 'Taken on': { day: '2026-11-06' } },
   ]
   const ALL = ['KD-1001, Lotus ring', 'KD-1002, Plain bangle', 'KD-1003, Lily pendant', 'KD-1004, Fern chain'], FILES = ['KD-1001-1.jpg', 'KD-1001-2.jpg', 'portrait.jpg', 'KD-1004-1.jpg']
+  /** The last piece is written first, and each one has its photographs before it. */
+  const SENT = ['KD-1004-1.jpg', 'portrait.jpg', 'KD-1001-1.jpg', 'KD-1001-2.jpg']
   let folder = '', before: Loaded
   beforeAll(async () => { folder = await folderWith({ Pieces: PIECES, Stones: STONES, Photographs: PHOTOS }, { 'KD-1001-1.jpg': photo('ring', { width: 3200, height: 2000, orientation: 6, exif: { IFD0: { Make: 'Phone' }, IFD3: { GPSLatitudeRef: 'N' } } }), 'KD-1001-2.jpg': photo('ring from the side', { exif: { IFD2: { DateTimeOriginal: '2026:11:07 10:20:30' } } }), 'portrait.jpg': photo('portrait'), 'KD-1004-1.jpg': photo('chain') }) })
 
   it('are only looked at until somebody says that they are to be written', async () => {
     const was = await written()
     before = await load(folder, { write: false })
-    expect([before.mistakes, before.made, before.photographs.made, before.left]).toEqual([[], ALL, FILES, []])
+    expect([before.mistakes, before.made, before.photographs.made, before.left]).toEqual([[], ALL, SENT, []])
     expect(before.remarks.join()).toContain('No gold purity is written for KD-1002')
     expect(await written()).toEqual(was)
   })
 
   it('become drafts with everything that belongs to them, and nothing of them is on the site', async () => {
     const tell = vi.fn(), report = await load(folder, { tell })
-    expect([report.mistakes, report.made, report.photographs.made, report.left]).toEqual([[], ALL, FILES, []])
+    expect([report.mistakes, report.made, report.photographs.made, report.left]).toEqual([[], ALL, SENT, []])
     // Whoever waits sees that something is happening.
-    expect(tell.mock.calls).toEqual(FILES.map((file, i) => [file, i + 1, FILES.length]))
+    expect(tell.mock.calls).toEqual(SENT.map((file, i) => [file, i + 1, SENT.length]))
     const all = await newest('pieces')
     expect(all.map((d) => [d.reference, d._status, d.savedBy, d.slug])).toEqual([['KD-1001', 'draft', null, 'lotus-ring'], ['KD-1002', 'draft', null, 'plain-bangle'], ['KD-1003', 'draft', null, 'lily-pendant'], ['KD-1004', 'draft', null, 'fern-chain']])
     expect([...(await addressesNow(payload))].filter((a) => /ring|bangle|pendant|chain/.test(a))).toEqual([])
@@ -124,8 +127,13 @@ describe('the first pieces, loaded from a spreadsheet', () => {
     expect(await photographs(ring, bangle, pendant, chain)).toEqual(['KD-1001-1.webp', 'KD-1001-2.webp', 'portrait.webp', 'KD-1004-1.webp'])
   }, 60_000)
 
+  it('stand in the admin and in the Boutique in the order of the workbook', async () => {
+    const { docs } = await payload.find({ collection: 'pieces', draft: true, pagination: false, depth: 0, sort: ['sortOrder', '-createdAt'] })
+    expect(docs.map((d) => `${d.reference}, ${d.name}`)).toEqual(ALL)
+  })
+
   it('bring photographs that went through the same rules as those from the admin, with the words of the house and no others', async () => {
-    const [first, second, portrait] = await newest('media'), file = await sharp(await readFile(path.join(process.env.FILES_DIR!, 'media', first.filename))).metadata()
+    const [first, second, , portrait] = await newest('media'), file = await sharp(await readFile(path.join(process.env.FILES_DIR!, 'media', first.filename))).metadata()
     // Turned as it was held, no larger than a screen shows, and without what the camera wrote into it.
     expect([first.width, first.height, first.mimeType, file.width, file.height, file.exif, file.orientation]).toEqual([1800, 2880, 'image/webp', 1800, 2880, undefined, undefined])
     expect(first.sizes.thumb.filename).toMatch(/^KD-1001-1-\d+x\d+\.webp$/)
@@ -230,7 +238,8 @@ describe('each piece and each photograph', () => {
     const [first, second] = await those('D')
     await payload.create({ collection: 'payload-locked-documents', data: { document: { relationTo: 'pieces', value: second.id }, user: { relationTo: 'users', value: user } } as never })
     await fill(own, { Pieces: ['D1', 'D2', 'D3'].map((r) => one(r, { Metal: 'Platinum' })) })
-    vi.spyOn(payload, 'update').mockImplementationOnce((async (o: unknown) => { expect(await status('PATCH', `/pieces/${first.id}?draft=true&autosave=true`, { metal: 'Words of the house', _status: 'draft' })).toBe(200); return real.update(o) }) as never)
+    let saved = false
+    vi.spyOn(payload, 'update').mockImplementation((async (o: Loose) => { if (o.id === first.id && !saved) { saved = true; expect(await status('PATCH', `/pieces/${first.id}?draft=true&autosave=true`, { metal: 'Words of the house', _status: 'draft' })).toBe(200) } return real.update(o) }) as never)
     vi.spyOn(payload, 'create').mockImplementationOnce((async (o: unknown) => { expect(await status('POST', '/pieces?draft=true', { name: 'Entered by hand', reference: 'd3', _status: 'draft' })).toBe(201); return real.create(o) }) as never)
     const report = await load(own)
     expect([report.made, report.renewed, ['D1', 'D2', 'D3'].map((r) => why(report, r))]).toEqual([[], [], ['somebody in the house has written or changed it. What the workbook says of it has changed since: put that in by hand', 'somebody has it open in the admin. Load the pieces again later', 'somebody in the house has written or changed it']])
@@ -257,7 +266,7 @@ describe('each piece and each photograph', () => {
     expect(await photographs(await piece('E2'))).toEqual(['E2-2.webp'])
     // Whoever wants a piece back wants its photographs with it.
     const wanted = { again: ['e1', 'E2-1.jpg'] }, dry = await load(own, { write: false, ...wanted }), again = await load(own, wanted)
-    for (const r of [dry, again]) expect([r.made, r.renewed, r.photographs.made, r.left]).toEqual([['E1, Invented E1'], ['E2, Invented E2'], ['E1-1.jpg', 'E2-1.jpg'], []])
+    for (const r of [dry, again]) expect([r.made, r.renewed, r.photographs.made, r.left]).toEqual([['E1, Invented E1'], ['E2, Invented E2'], ['E2-1.jpg', 'E1-1.jpg'], []])
     expect([await photographs(await piece('E1'), await piece('E2')), (await load(own)).same]).toEqual([['E1-1.webp', 'E2-1.webp', 'E2-2.webp'], ['E1, Invented E1', 'E2, Invented E2']])
   }, 60_000)
 
@@ -279,12 +288,12 @@ describe('each piece and each photograph', () => {
   }, 60_000)
 
   it('is named when an earlier run made it and the workbook no longer has it', async () => {
-    const own = await folderWith({ Pieces: [one('G1'), one('G2'), one('G3')] })
+    const own = await folderWith({ Pieces: [one('G1'), one('G2'), one('G3'), one('G4')] })
     await load(own)
     expect(await status('PATCH', `/pieces/${(await piece('G3')).id}?draft=true`, { metal: 'Words of the house', _status: 'draft' })).toBe(200)
     await fill(own, { Pieces: [one('G1'), one('G-20')] })
     // The one that somebody in the house has taken over is theirs now.
-    expect((await load(own)).over.filter((o) => o.startsWith('G'))).toEqual(['G2, Invented G2'])
+    expect((await load(own)).over.filter((o) => o.startsWith('G'))).toEqual(['G2, Invented G2', 'G4, Invented G4'])
   }, 60_000)
 
   it('is not loaded at all while a hallmark or a report stands on another one, or words are used that the house does not use', async () => {
@@ -338,16 +347,29 @@ describe('each piece and each photograph', () => {
     expect((await load(own)).photographs).toEqual({ made: [], renewed: [], same: ['K1-1.jpg'] })
   }, 60_000)
 
+  it('leaves the last word on a photograph to whoever saves it in the admin at the same moment', async () => {
+    const rows = (alt: string): Line[] => [{ 'File name': 'Q1-1.jpg', 'Reference number': 'Q1', 'What it shows': alt }]
+    const own = await folderWith({ Pieces: [one('Q1')], Photographs: rows('A ring') }, { 'Q1-1.jpg': photo('picture 20') }), stands = async () => (await newest('media')).find((m) => m.filename === 'Q1-1.webp')!
+    await load(own)
+    const { id } = await stands(), real = payload.update.bind(payload) as (o: unknown) => Promise<unknown>
+    let saving: Promise<number> | undefined
+    // The program has read the photograph and is about to write. The colleague waits until that is done.
+    vi.spyOn(payload, 'update').mockImplementationOnce((async (o: unknown) => { saving = status('PATCH', `/media/${id}`, { alt: 'Words of the house' }); await new Promise((r) => setTimeout(r, 1500)); return real(o) }) as never)
+    await fill(own, { Pieces: [one('Q1')], Photographs: rows('Another ring') })
+    expect([(await load(own)).photographs.renewed, await saving, (await stands()).alt]).toEqual([['Q1-1.jpg'], 200, 'Words of the house'])
+  }, 60_000)
+
   it('belongs to no collection and to no boutique while two of them fit the words of the workbook', async () => {
     for (const slug of ['monsoon', 'monsoon-2']) await payload.create({ collection: 'collections', draft: true, data: { name: 'Monsoon', slug } as never })
-    for (const slug of ['calicut', 'beach-road']) await payload.create({ collection: 'boutiques', draft: true, data: { name: `Invented, ${slug}`, slug, locality: 'Calicut' } as never })
-    const own = await folderWith({ Pieces: ['O1', 'O2'].map((r) => one(r, { Collection: 'Monsoon', 'Which boutique has it?': 'Calicut' })) }), report = await load(own)
+    // Each of them is that of the town by another of its boxes: its address, its place, or its name.
+    for (const [slug, locality, name] of [['calicut', 'Kozhikode', 'Invented one'], ['beach-road', 'Calicut', 'Invented two'], ['third', 'Kozhikode', 'Invented house, Calicut']]) await payload.create({ collection: 'boutiques', draft: true, data: { name, slug, locality } as never })
+    const own = await folderWith({ Pieces: ['O1', 'O2'].map((r) => one(r, { Collection: 'monsoon', 'Which boutique has it?': 'Calicut' })) }), report = await load(own)
     // One list of the admin after the other, whatever the order of the pieces.
-    const says = (list: string, words: string, at: string) => `There are 2 ${list} “${words}” in the admin, so none is chosen for O1 and O2. If one of them is there by mistake, put it into the trash under ${at}, and load the pieces again. If both are right, choose one at each piece in the admin.`
-    expect([report.made.length, report.todo]).toEqual([2, [says('boutiques', 'Calicut', 'The house, Boutiques'), says('collections', 'Monsoon', 'The Boutique, Collections')]])
+    const says = (n: number, list: string, words: string, at: string) => `There are ${n} ${list} “${words}” in the admin, so none is chosen for O1 and O2. If one of them is there by mistake, put it into the trash under ${at}, and load the pieces again. If both are right, choose one at each piece in the admin.`
+    expect([report.made.length, report.todo]).toEqual([2, [says(2, 'collections', 'monsoon', 'The Boutique, Collections'), says(3, 'boutiques', 'Calicut', 'The house, Boutiques')]])
     expect((await those('O')).map((d) => [d.collection, d.liesAt])).toEqual([[null, null], [null, null]])
-    // One of the two goes, and the other one is meant.
-    for (const [list, slug] of [['collections', 'monsoon'], ['boutiques', 'beach-road']]) expect(await status('PATCH', `/${list}/${(await newest(list)).find((d) => d.slug === slug)!.id}`, { deletedAt: new Date().toISOString() })).toBe(200)
+    // The others go, and the one that is left is meant.
+    for (const [list, slug] of [['collections', 'monsoon'], ['boutiques', 'beach-road'], ['boutiques', 'third']]) expect(await status('PATCH', `/${list}/${(await newest(list)).find((d) => d.slug === slug)!.id}`, { deletedAt: new Date().toISOString() })).toBe(200)
     const next = await load(own), id = async (list: string, slug: string) => (await newest(list)).find((d) => d.slug === slug)!.id
     expect([next.todo, next.renewed.length, (await those('O')).map((d) => [d.collection, d.liesAt])]).toEqual([[], 2, Array(2).fill([await id('collections', 'monsoon-2'), await id('boutiques', 'calicut')])])
   }, 60_000)
@@ -389,11 +411,15 @@ describe('pnpm load:pieces', () => {
 
   it('says what it would do, does it, and has nothing to do afterwards', async () => {
     const folder = await own('P2', 'P2'), dry = await run([folder]), done = await run([folder, 'write']), again = await run([folder, 'write'])
+    await fill(folder, { Pieces: [{ 'Reference number': 'P2', Name: 'Invented', Collection: 'Lotus' }], Photographs: [{ 'File name': 'P2-1.jpg', 'Reference number': 'P2', 'What it shows': 'Eight squares' }] })
+    const words = await run([folder, 'write'])
     expect([dry.ok, dry.said]).toEqual([true, expect.stringMatching(/^Database: \S+ on 127\.0\.0\.1\.[\s\S]*Would be made\n {2}P2, Invented\n[\s\S]*To do\n {2}There is no collection “Lotus”[\s\S]*Still missing\n {2}P2, Invented\n {6}To publish it: “P2-1\.jpg” cannot be shown yet: [\s\S]*1 piece to make, 0 to renew, 0 unchanged, 0 left as they are\. 1 photograph to upload\.\nNothing was written\. To write it: pnpm load:pieces "[^"]+" write\n$/)])
-    expect([done.ok, done.said]).toEqual([true, expect.stringMatching(/Made\n {2}P2, Invented\n[\s\S]*1 piece made, 0 renewed, 0 unchanged, 0 left as they are\. 1 photograph uploaded\.\nNothing of it is on the site\. /)])
-    expect(again.said).toMatch(/0 pieces made, 0 renewed, 1 unchanged, 0 left as they are\. 0 photographs uploaded\./)
+    expect([done.ok, done.said]).toEqual([true, expect.stringMatching(/Made\n {2}P2, Invented\n[\s\S]*1 piece made, 0 renewed, 0 unchanged, 0 left as they are\. 1 photograph uploaded\.\nWhat was written is not on the site\. The drafts wait under The Boutique, Pieces\. .+\n$/)])
+    // Pieces that are on the site by now are left alone too, so nothing is said here of where they are.
+    expect(again.said).toMatch(/0 pieces made, 0 renewed, 1 unchanged, 0 left as they are\. 0 photographs uploaded\.\nThere is nothing to write\.\n$/)
+    expect(words.said).toMatch(/0 pieces made, 0 renewed, 1 unchanged, 0 left as they are\. 0 photographs uploaded\. New words for 1 photograph\.\nWhat was written is not on the site\. /)
     expect([(await piece('P2'))._status, await photographs(await piece('P2'))]).toEqual(['draft', ['P2-1.webp']])
-  }, 120_000)
+  }, 180_000)
 
   describe('with a file store', () => {
     let store: Awaited<ReturnType<typeof storageStandIn>>

@@ -42,6 +42,7 @@ try {
   several('Made by an earlier run, and not in this workbook. Put into the trash what is not wanted any more', r.over)
   const { made, renewed } = r.photographs, words = renewed.length ? ` New words for ${number(renewed.length, 'photograph')}.` : ''
   console.log(`\n${number(r.made.length, 'piece')} ${write ? 'made' : 'to make'}, ${r.renewed.length} ${write ? 'renewed' : 'to renew'}, ${r.same.length} unchanged, ${r.left.length} left as they are. ${number(made.length, 'photograph')} ${write ? 'uploaded' : 'to upload'}.${words}`)
-  console.log(write ? 'Nothing of it is on the site. The pieces wait as drafts under The Boutique, Pieces. Read each one there, add what is missing, and publish it.' : `Nothing was written. To write it: pnpm load:pieces "${folder}" write`)
+  if (![r.made, r.renewed, made, renewed].some((l) => l.length)) console.log('There is nothing to write.')
+  else console.log(write ? 'What was written is not on the site. The drafts wait under The Boutique, Pieces. Read each one there, add what is missing, and publish it.' : `Nothing was written. To write it: pnpm load:pieces "${folder}" write`)
   process.exit(0)
 } catch (e) { progress(''); stopped(e, 'pieces', write) }
