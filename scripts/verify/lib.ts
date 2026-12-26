@@ -2,7 +2,7 @@ import { execFile, spawn, spawnSync } from 'node:child_process'
 import { closeSync, mkdtempSync, openSync, readFileSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { chromium, type Browser } from '@playwright/test'
+import { chromium, type Browser, type Page } from '@playwright/test'
 import { partOf } from './parts'
 
 export type Status = 'pass' | 'fail' | 'waiting' | 'skipped'
@@ -158,11 +158,15 @@ export async function startServer(port: number, env: Record<string, string>) {
   return { log, stop: () => { try { process.kill(-child.pid!, 'SIGTERM') } catch { /* already gone */ } rmSync(path.dirname(file), { recursive: true, force: true }) } }
 }
 
-/**
- * Whether what a browser writes into its console is a fault of the page. What Safari's engine says of a page that it was
- * fetching in advance when somebody went on is none: nobody sees it. Whether such pages come is asked in ahead.ts.
- */
-export const isFault = (m: { type(): string; text(): string }) => (m.type() === 'error' || /hydrat/i.test(m.text())) && !/^Fetch API cannot load .*[?&]_rsc=\S+ due to access control checks/.test(m.text())
+/** What Safari's engine says of a page that it was fetching in advance when somebody went on. Nobody sees it. Whether such pages come is asked in ahead.ts. */
+const GONE_ON = /^Fetch API cannot load .*[?&]_rsc=\S+ due to access control checks/
+/** Whether what a browser writes into its console is a fault of the page. */
+const isFault = (m: { type(): string; text(): string }) => (m.type() === 'error' || /hydrat/i.test(m.text())) && !GONE_ON.test(m.text())
+/** Collects every fault that a page speaks of. What Safari's engine writes in red comes as an error of the page, not as a line of its console. */
+export function hear(page: Pick<Page, 'on'>, faults: string[]) {
+  page.on('console', (m) => { if (isFault(m)) faults.push(m.text()) })
+  page.on('pageerror', (e) => { if (!GONE_ON.test(String(e))) faults.push(String(e)) })
+}
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 export async function until<T>(fn: () => Promise<T | null | undefined | false>, ms: number, every = 1500): Promise<T | null> {

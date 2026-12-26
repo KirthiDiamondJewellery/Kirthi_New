@@ -7,7 +7,7 @@ import { AI_AGENTS } from '../../src/lib/aiAgents'
 import { DEFAULT_BANNED, findBanned } from '../../src/lib/bannedVocabulary'
 import { backCloses, byHand, comesUp, goesOn, goesOnBeneath, menuByKeys, noJump, placesWithin, staysOpen, staysWhileComing } from './keys'
 import { provenanceProblems, type MediaLike } from '../../src/lib/mediaRules'
-import { check, closeWithCheck, isFault, key, openChromium, plan, sleep, until, withKey, type Say } from './lib'
+import { check, closeWithCheck, hear, key, openChromium, plan, sleep, until, withKey, type Say } from './lib'
 import { barriers, beneathHead, bigLetters, keptTogether, lowWindow, oneForm, oneWayHome, onPaper, sheetCloses, standsOut, staysPut, stopsInSight, wholeWords } from './look'
 import { reading, runTogether, tooSmall } from './reading'
 import { judge, sameEverywhere } from './vocabulary'
@@ -528,8 +528,7 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
         const ctx = await browser.newContext({ viewport: { width, height: 800 }, hasTouch: width < 1024, isMobile: name === 'Chromium' && width < 768 })
         const page = await ctx.newPage()
         const errors: string[] = []
-        page.on('console', (m) => { if (isFault(m)) errors.push(m.text()) })
-        page.on('pageerror', (e) => errors.push(String(e)))
+        hear(page, errors)
         for (const path of [...publicPaths, '/no-such-page-here']) {
           errors.length = 0
           await page.goto(base + path, { waitUntil: 'load' })

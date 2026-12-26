@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events'
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'
@@ -7,7 +8,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import config from '@/payload.config'
 import { addressChecks } from '../../scripts/verify/addresses'
 import { joined } from '../../scripts/verify/join'
-import { apart, aside, check, closeWithCheck, isFault, key, plan, results, bringKey, withKey, type Result } from '../../scripts/verify/lib'
+import { apart, aside, check, closeWithCheck, hear, key, plan, results, bringKey, withKey, type Result } from '../../scripts/verify/lib'
 import { MARKERS, ONLY_HERE } from '../../scripts/verify/onlyHere'
 import { PARTS, partOf } from '../../scripts/verify/parts'
 import { runTogether } from '../../scripts/verify/reading'
@@ -249,9 +250,14 @@ describe('a version that waits to go live', () => {
 })
 
 it('what a browser writes into its console is a fault, but not that somebody has gone on before a page in advance had come', () => {
-  const says = (text: string, type = 'error') => isFault({ type: () => type, text: () => text })
-  // As Safari's engine writes it, with its address torn apart.
-  expect(says('Fetch API cannot load http: /localhost:3210/shop/collections/one?_rsc=gcPAk9NTzeCvAwM5 due to access control checks.')).toBe(false)
+  const browser = new EventEmitter(), faults: string[] = []
+  hear(browser as never, faults)
+  const heard = () => faults.splice(0).length > 0, says = (text: string, type = 'error') => { browser.emit('console', { type: () => type, text: () => text }); return heard() }
+  // Safari's engine hands it on as an error of the page, and Playwright tears it apart at its first colon.
+  const breaks = (name: string, message: string) => { browser.emit('pageerror', Object.assign(new Error(message), { name })); return heard() }
+  expect(breaks('Fetch API cannot load http', '/localhost:3210/?_rsc=-3IsQqJiZswB81r0 due to access control checks.')).toBe(false)
+  expect(breaks('Fetch API cannot load http', '/localhost:3210/enquire due to access control checks.')).toBe(true)
+  expect(breaks('TypeError', 'undefined is not an object')).toBe(true)
   expect(says('Fetch API cannot load https://house.test/journal?page=2&_rsc=gcPAk due to access control checks.')).toBe(false)
   expect(says('Fetch API cannot load https://house.test/enquire due to access control checks.')).toBe(true)
   expect(says('Failed to load resource: the server responded with a status of 500 () https://house.test/shop?_rsc=gcPAk')).toBe(true)
