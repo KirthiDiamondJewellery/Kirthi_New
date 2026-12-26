@@ -66,4 +66,5 @@ What has already cost hours here. Payload 3.94, Next.js 16.4. When a version cha
 ## Machine
 
 - Playwright's Chromium is there; do not install browsers. If a screenshot fails with "Unable to capture", memory is short: close something and try again.
+- A session of Claude in the cloud reaches addresses with https and nothing else: no database on the net, no mail server. Do not look for a way round. The commands against the live site (`docs/runbook.md`) run on an ordinary computer, or on a small machine of the host's that is thrown away afterwards (Vercel Sandbox, in `bom1`): packages first, then its line cut to the database, the secrets last and through standard input.
 - A small database has room for some 4,000 locks, and reading an entry with its links locks every table it touches. `tests/int/locks.int.spec.ts` shows how to count them.

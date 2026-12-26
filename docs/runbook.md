@@ -125,6 +125,8 @@ Three commands write into the live database from a machine that is not the host:
 3. Run the one command.
 4. Delete the folder. The live settings do not stay on the machine.
 
+A session of Claude in the cloud cannot do this by itself, because it reaches no database. It can have the command run on a small machine that the host rents out by the minute (Vercel Sandbox, in Mumbai, for a few cents) and that is thrown away afterwards. That takes a key for the host, and the owner's yes.
+
 ## Old addresses
 
 Once, after the pages are in:
