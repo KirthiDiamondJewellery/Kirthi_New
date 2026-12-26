@@ -14,7 +14,7 @@ export const ONLY_HERE: [id: string, title: string][] = [
   ['schema', 'The migrations make exactly the tables the site asks for, with and without picture storage'],
   ['build', 'Database migration and production build'],
   ['first-account', 'The first account: not for whoever comes first, but by a link for the owner'],
-  ['health', '/health: all is well with a photograph on the site, and not when the storage has lost it'],
+  ['health', '/health: all is well with a photograph on the site, not when the storage has lost it, and whatever strangers send'],
   ['ai-switches', 'The AI settings never close the site to Google or Bing'],
   ['boutique', 'The Boutique: empty by default, and one published piece appears everywhere'],
   ['planted-faults', 'The checks notice faults put into a copy of the site on purpose'],

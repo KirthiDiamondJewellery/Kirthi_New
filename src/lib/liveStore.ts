@@ -1,4 +1,4 @@
-import { BlobError, BlobNotFoundError, BlobServiceNotAvailable, BlobServiceRateLimited, BlobUnknownError, head, put } from '@vercel/blob'
+import { BlobError, BlobNotFoundError, BlobRequestAbortedError, BlobServiceNotAvailable, BlobServiceRateLimited, BlobUnknownError, head, put } from '@vercel/blob'
 import { isForTheLiveSite } from './liveDatabase'
 
 /** The live site leaves a mark in the store of its files too: this small file, beside the folders of the photographs. */
@@ -6,29 +6,31 @@ export const STORE_MARK = 'this-is-the-store-of-the-live-site.txt'
 const WORDS = 'The photographs, films and papers of the live site lie here. A preview needs a store of its own.'
 const NOT_YOURS = 'This is the file store of the live site, and this is not the live site. A photograph that is deleted or exchanged here would be gone there too. In the host’s project, connect the store of the live site to Production alone, and make a second one for Preview. On your own machine, take BLOB_READ_WRITE_TOKEN out of the file .env: without it the files lie in a folder there.'
 /** The store has nothing against the question, it only does not answer at the moment. */
-const isAway = (e: unknown) => !(e instanceof BlobError) || e instanceof BlobServiceNotAvailable || e instanceof BlobServiceRateLimited || e instanceof BlobUnknownError
+const isAway = (e: unknown) => !(e instanceof BlobError) || [BlobServiceNotAvailable, BlobServiceRateLimited, BlobUnknownError, BlobRequestAbortedError].some((kind) => e instanceof kind)
 
 /**
  * Why a deployment may not use this store, or a remark that does not stop it, or nothing. The host connects a store to
  * every kind of deployment unless it is told otherwise, and a preview would then delete and overwrite the photographs of
  * the live site. The live site finds out here whether the store takes its files: a private one does not.
  */
-export async function lookAtStore(stage: string | undefined, token: string): Promise<{ refused?: string; note?: string }> {
-  // A store that is away is asked three times, not for minutes.
+export async function lookAtStore(stage: string | undefined, token: string, patience = 15_000): Promise<{ refused?: string; note?: string }> {
+  // A store that is away is asked three times, not for minutes. One that takes the question and says nothing would hold
+  // the start of the site, or the deployment, for a quarter of an hour, so all of it together has a limit.
   process.env.VERCEL_BLOB_RETRIES ||= '2'
+  const waiting = new AbortController(), limit = setTimeout(() => waiting.abort(), patience), abortSignal = waiting.signal
   try {
     if (stage === 'production') {
-      await put(STORE_MARK, WORDS, { access: 'public', token, contentType: 'text/plain; charset=utf-8', addRandomSuffix: false, allowOverwrite: true })
+      await put(STORE_MARK, WORDS, { access: 'public', token, contentType: 'text/plain; charset=utf-8', addRandomSuffix: false, allowOverwrite: true, abortSignal })
       return {}
     }
-    await head(STORE_MARK, { token })
+    await head(STORE_MARK, { token, abortSignal })
     return { refused: NOT_YOURS }
   } catch (e) {
     if (e instanceof BlobNotFoundError) return {}
-    const why = (e as Error).message
+    const why = e instanceof BlobRequestAbortedError ? `it has not answered for ${patience / 1000} seconds.` : (e as Error).message
     if (stage !== 'production') return { refused: `The file store does not say whether it belongs to the live site: ${why} Give Preview a store of its own, or none, or try again in a few minutes.` }
     return isAway(e) ? { note: `The file store does not answer at the moment: ${why} Photographs cannot be shown or uploaded until it does.` } : { refused: `The file store does not take the files of the site: ${why} It has to be a public store, and BLOB_READ_WRITE_TOKEN its key.` }
-  }
+  } finally { clearTimeout(limit) }
 }
 
 /** Asked whenever the site starts somewhere else than at the host: there a deployment has looked at the store before. */

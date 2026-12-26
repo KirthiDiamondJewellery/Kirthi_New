@@ -100,6 +100,14 @@ describe('a check', () => {
   })
 })
 
+it('no command is waited for in one go once the stand-in for the storage is open, because it lies in the same program and could not answer', () => {
+  for (const file of ['scripts/verify/index.ts', 'scripts/try.ts']) {
+    const [, ...after] = readFileSync(file, 'utf8').split('await storageStandIn(')
+    expect(after.length, file).toBeGreaterThan(0)
+    expect([...after.join().matchAll(/\brun\('pnpm', \[([^\]]*)\]/g)].map((m) => m[1]).filter((command) => !command.includes("'audit'")), file).toEqual([])
+  }
+})
+
 describe('the report', () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'kirthi-report-'))
   afterAll(() => rmSync(dir, { recursive: true, force: true }))

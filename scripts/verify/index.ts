@@ -93,8 +93,13 @@ async function main() {
       await sql(`CREATE DATABASE ${dbName}`)
       await check('tests', 'Unit and integration tests, on a throwaway database', ({ fail, note }) => {
         const r = run('pnpm', ['exec', 'vitest', 'run', '--config', './vitest.config.mts'], { ...env, NODE_ENV: 'test' })
-        const sum = r.out.replace(/\u001b\[[0-9;]*m/g, '').split('\n').filter((l) => /^\s*(Test Files|Tests)\s+\d/.test(l)).map((l) => l.trim())
-        if (!r.ok) return fail(tail(r.out, 40))
+        const said = r.out.replace(/\u001b\[[0-9;]*m/g, ''), sum = said.split('\n').filter((l) => /^\s*(Test Files|Tests)\s+\d/.test(l)).map((l) => l.trim())
+        if (!r.ok) {
+          // The last lines tell of one or two. The report names them all, and everything that was said lies beside it.
+          fs.mkdirSync('verify-report', { recursive: true }); fs.writeFileSync('verify-report/tests.txt', said)
+          const names = [...new Set([...said.matchAll(/^ FAIL +(.+)$/gm)].map((m) => m[1].trim()))]
+          return fail(names.length ? `${sum.join('; ')}\n${names.join('\n')}\nWhat each of them said: verify-report/tests.txt` : tail(said, 40))
+        }
         if (sum.length !== 2) return fail('The tests did not say how many of them passed: ' + tail(r.out, 5))
         // A test that was switched off for a moment is easily forgotten, and nothing else would tell.
         if (/skipped|todo/.test(sum.join())) fail(`Tests are switched off: ${sum.join('; ')}`)
@@ -134,13 +139,13 @@ async function main() {
         if (things > 1500) fail(`There are ${things} tables and indexes. A small database cannot make so many in one go: divide the first migration, or keep more of a page together (blocksAsJSON).`)
         const again = await deploy('production'); if (!again.ok) fail('The next deployment of the live site is refused: ' + tail(again.out, 5))
         if ((await deploy('preview')).ok) fail('A preview may change the live database')
-        const laptop = run('pnpm', ['payload', 'migrate'], env)
+        const laptop = await runBeside('pnpm', ['payload', 'migrate'], env)
         if (laptop.ok || !laptop.out.includes('This is the live database')) fail('A laptop with the live address may change the live tables: ' + tail(laptop.out, 6))
         // A copy of it for a preview: refused while it holds anybody, cleaned by one command, and never with the storage of the live site.
         const at = { DATABASE_URL: dbUrl.replace(dbName, copyName), BLOB_READ_WRITE_TOKEN: '' }
         await sql(`CREATE DATABASE ${copyName} TEMPLATE ${dbName}`)
         if ((await deploy('preview', at)).ok) fail('A preview may use a copy of the live database that has not been cleaned')
-        const clean = run('pnpm', ['-s', 'clean:copy'], { ...settings, COPY_DATABASE_URL: at.DATABASE_URL }); if (!clean.ok) fail('A copy cannot be cleaned: ' + tail(clean.out, 6))
+        const clean = await runBeside('pnpm', ['-s', 'clean:copy'], { ...settings, COPY_DATABASE_URL: at.DATABASE_URL }); if (!clean.ok) fail('A copy cannot be cleaned: ' + tail(clean.out, 6))
         const trial = await deploy('preview', at); if (!trial.ok) fail('A preview with a clean copy is refused: ' + tail(trial.out, 6))
         const shared = await deploy('preview', { DATABASE_URL: at.DATABASE_URL }); if (shared.ok || !shared.out.includes('This is the file store of the live site')) fail('A preview may use the storage of the live site: ' + tail(shared.out, 6))
         await sql(`DROP DATABASE ${copyName} WITH (FORCE)`)
@@ -155,7 +160,7 @@ async function main() {
         const cured = await deploy('production'); if (!cured.ok) fail('After a deployment that failed, the next one is refused: ' + tail(cured.out, 6))
         // The way back: the newest step is undone and taken again, and the tables are as they were.
         await ask(dbUrl, `UPDATE payload_migrations SET batch = 1000 WHERE id = ${last}`)
-        const undone = run('pnpm', ['payload', 'migrate:down'], { ...env, VERCEL_ENV: 'production' })
+        const undone = await runBeside('pnpm', ['payload', 'migrate:down'], { ...env, VERCEL_ENV: 'production' })
         if (!undone.ok || (await shape()) === before) fail('The newest migration cannot be undone: ' + tail(undone.out, 8))
         // When there has been only one step so far, nothing is left after it is undone, and the database is a new one again.
         const redone = await deploy('production', { NEW_DATABASE: 'yes' }); if (!redone.ok || (await shape()) !== before) fail('After the newest migration was undone, taking it again does not make the same tables: ' + tail(redone.out, 6))
@@ -163,7 +168,8 @@ async function main() {
         // From here on they are the database and the storage of a site on a developer's machine: neither the server nor the command for a link says that they are the live ones.
         await ask(dbUrl, 'COMMENT ON TABLE payload_migrations IS NULL')
         store.files.delete(STORE_MARK)
-        const b = run('pnpm', ['run', 'build'], { ...env, ...secrets }); if (!b.ok) return fail(tail(b.out, 40))
+        // The build asks the storage whose it is, and the stand-in lies in this program: so it must be able to answer.
+        const b = await runBeside('pnpm', ['run', 'build'], { ...env, ...secrets }); if (!b.ok) return fail(tail(b.out, 40))
         note(tail(b.out, 22))
       })
       if (built.status === 'fail') throw new Error('The build failed, so the site checks cannot run.')
