@@ -1,19 +1,21 @@
 import fs from 'node:fs'
-import { webkit, type Page } from '@playwright/test'
-import { opensAtOnce } from './ahead'
+import { webkit, type Browser, type Page } from '@playwright/test'
 import { closeWithCheck, withKey } from './lib'
 import { WIDTHS } from './site'
 
 type Say = (m: string) => void
+/** What is tried by tapping from page to page, in whichever engine. */
+export type ByTap = (browser: Browser, fail: Say, note: Say) => Promise<void>
 
 /** Safari's engine is not on every machine. The caller says so in its report instead of passing in silence. */
 export const hasWebKit = () => fs.existsSync(webkit.executablePath())
 
 /**
  * The page templates in the engine of Safari, which every browser on an iPhone uses.
- * Each page is opened at every width; what a visitor does with a finger on a piece page is done once on a phone.
+ * Each page is opened at every width; what a visitor does with a finger on a piece page is done once on a phone, and so is `byTap`,
+ * the ways from page to page.
  */
-export async function templatesInWebKit(base: string, paths: string[], piece: string | null, look: (page: Page, path: string, width: number, fail: Say) => Promise<void>, fail: Say, note: Say, ways: readonly (readonly [string, string])[]) {
+export async function templatesInWebKit(base: string, paths: string[], piece: string | null, look: (page: Page, path: string, width: number, fail: Say) => Promise<void>, fail: Say, note: Say, byTap: ByTap) {
   if (!hasWebKit()) return (process.env.CI ? fail : note)('Safari’s engine is not installed on this machine, so these pages were not opened in it.')
   const say = (m: string) => fail('WebKit: ' + m)
   const browser = withKey(closeWithCheck(await webkit.launch()))
@@ -34,7 +36,7 @@ export async function templatesInWebKit(base: string, paths: string[], piece: st
       await ctx.close()
     }
     if (piece) await pieceByHand(await (await browser.newContext({ viewport: { width: 390, height: 664 }, hasTouch: true })).newPage(), base + piece, say)
-    await opensAtOnce(browser, base, ways, say, (m) => note('WebKit: ' + m))
+    await byTap(browser, say, (m) => note('WebKit: ' + m))
     note(`WebKit: ${paths.length} page(s) at ${WIDTHS.join(', ')} px${piece ? '; on a phone the gallery, the viewer, the compare slider and the enquiry sheet were used by touch' : ''}.`)
   } finally { await browser.close() }
 }

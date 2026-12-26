@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import type { Browser, Request } from '@playwright/test'
 
 type Say = (m: string) => void
+type Ways = readonly (readonly [from: string, to: string])[]
 
 /**
  * Next.js fetches the page behind a link in view only for kinds of pages of which it made one during the build, and says nothing
@@ -21,7 +22,7 @@ export function everyKindAhead(fail: Say, note: Say) {
  * The page behind a link that has been in view is there before anybody taps it. Tried by cutting the line before the tap: what
  * opens then had been fetched, and whole. The pages are opened on a phone, and nobody has asked for the page behind the link before.
  */
-export async function opensAtOnce(browser: Browser, base: string, ways: readonly (readonly [from: string, to: string])[], fail: Say, note: Say) {
+export async function opensAtOnce(browser: Browser, base: string, ways: Ways, fail: Say, note: Say) {
   const took: number[] = []
   for (const [from, to] of ways) {
     const context = await browser.newContext({ viewport: { width: 390, height: 800 }, hasTouch: true }), page = await context.newPage()
@@ -45,4 +46,36 @@ export async function opensAtOnce(browser: Browser, base: string, ways: readonly
     } finally { await context.close() }
   }
   if (took.length) note(`${took.length} page${took.length > 1 ? 's' : ''} opened with the line cut before the tap, after ${Math.min(...took)} to ${Math.max(...took)} ms.`)
+}
+
+/**
+ * Back to a list that was left far down, as after a visit to WhatsApp: the phone may have thrown the tab away meanwhile and loads the
+ * page in between anew. Then the list has to be fetched, and the browser, which puts a page where it was, moves the page before it instead.
+ */
+export async function whereItWasLeft(browser: Browser, base: string, ways: Ways, fail: Say, note: Say) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 800 }, hasTouch: true }), page = await context.newPage()
+  const title = () => page.evaluate(() => document.querySelector('main h1')?.textContent ?? '')
+  const until = async (is: () => Promise<boolean>) => { for (let i = 0; i < 80; i++) { if (await is()) return true; await page.waitForTimeout(100) } return false }
+  try {
+    for (const [from, to] of ways) for (const anew of [false, true]) {
+      await page.goto(base + from, { waitUntil: 'load' })
+      const link = page.locator(`main a[href="${to}"]`).first(), list = await title()
+      if (!(await link.count())) { fail(`${from} has no link to ${to}, so nothing was tried`); break }
+      await link.evaluate((a) => a.scrollIntoView({ block: 'center', behavior: 'instant' }))
+      await page.waitForTimeout(400)
+      const left = await page.evaluate(() => Math.round(scrollY))
+      if (left < 300) { fail(`${from} was left ${left} px down, too near the top to tell anything`); break }
+      await link.tap()
+      if (!(await until(async () => new URL(page.url()).pathname === to && (await title()) !== list))) { fail(`a tap in ${from} does not lead to ${to}`); break }
+      await page.waitForTimeout(600)
+      if (anew) { await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(600) }
+      await page.evaluate(() => history.back())
+      const there = await until(async () => (await title()) === list)
+      await page.waitForTimeout(400)
+      const is = await page.evaluate(() => Math.round(scrollY)), what = `the way back from ${to}${anew ? ', which had been loaded anew,' : ''}`
+      if (!there) fail(`${what} does not bring ${from}`)
+      else if (Math.abs(is - left) > 2) fail(`${what} brings ${from} ${is} px down. It was left ${left} px down.`)
+    }
+    note(`The way back to ${ways.map(([from]) => from).join(', ')}, each left far down, was tried twice: at once, and after the page in between had been loaded anew.`)
+  } finally { await context.close() }
 }

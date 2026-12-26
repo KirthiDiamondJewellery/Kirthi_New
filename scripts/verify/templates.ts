@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import { PNG } from 'pngjs'
 import sharp from 'sharp'
 import { indiaDate } from '../../src/lib/india'
-import { opensAtOnce } from './ahead'
+import { opensAtOnce, whereItWasLeft } from './ahead'
 import { check, openChromium, until } from './lib'
 import { filled } from './filled'
 import { byHand, viewerByFingers, viewerByKeys, viewerWhole } from './keys'
@@ -11,7 +11,7 @@ import { barriers, beneathBar, beneathHead, besidePictures, bigLetters, bothEnds
 import { difference, whole } from './pictures'
 import { namedButGone, reading, tooSmall } from './reading'
 import { lighthouseBudgets, WIDTHS } from './site'
-import { templatesInWebKit } from './webkit'
+import { templatesInWebKit, type ByTap } from './webkit'
 import { roomForWords } from './look'
 
 const BASELINES = 'tests/visual'
@@ -20,6 +20,8 @@ const BASELINES = 'tests/visual'
 const PIECE = [['/shop', '/shop/template-full']] as const
 const LISTED = [['/shop', '/shop/list-piece-20'], ['/shop', '/shop/page/2'], ['/shop', '/shop/collections/template-collection'], ['/journal', '/journal/template-article'], ['/journal', '/journal/page/2'], ['/contact', '/template-kochi']] as const
 const CLIENTS = [['/brides', '/brides/template-story'], ['/bespoke', '/bespoke/template-commission']] as const
+/** Lists that are left far down. The second is one that the page in between has no link to. */
+const LEFT = [['/shop', '/shop/list-piece-5'], ['/shop/page/2', '/shop/template-full'], ['/journal', '/journal/page/2']] as const
 
 /** A large, detailed test photograph. It is softer than a real one, so on the page it is lighter: real pages will be somewhat slower than measured. */
 async function testPhoto(hue: number, w = 2400, h = 3000) {
@@ -338,9 +340,10 @@ export async function templateChecks(base: string, admin: { email: string; passw
     const t = await plain.locator('main').innerText()
     for (const want of ['Full piece', 'The details', 'Round brilliant', 'GIA']) if (!t.toLowerCase().includes(want.toLowerCase())) fail(`Without JavaScript the piece page does not show “${want}”`)
     if ((await plain.locator('.gallery-track img').count()) !== 3) fail('Without JavaScript the gallery images are missing')
-    await opensAtOnce(browser, base, PIECE, fail, note)
+    const byTap: ByTap = (browser, fail, note) => opensAtOnce(browser, base, PIECE, fail, note)
+    await byTap(browser, fail, note)
     await browser.close()
-    await templatesInWebKit(base, paths, '/shop/template-full', shared, fail, note, PIECE)
+    await templatesInWebKit(base, paths, '/shop/template-full', shared, fail, note, byTap)
 
     await lighthouseBudgets(base, ['/shop/template-full', '/shop/template-minimal'], { fail, note, stopped })
     note(`Three entries (full, minimal, very long) at ${WIDTHS.join(', ')} px; viewer, compare slider and enquiry sheet at 390 and 1440; axe at 390 and 1440; no-JavaScript read; Lighthouse; visual baselines.`)
@@ -572,9 +575,10 @@ export async function templateChecks(base: string, admin: { email: string; passw
       if ((await inSheet('.dock [data-context="Consultation request"]')).includes('text=')) fail('The WhatsApp button in the sheet still names a piece although the sheet was opened from the bar')
     }
     await post('/api/globals/home', { layout: homeLayout })
-    await opensAtOnce(browser, base, LISTED, fail, note)
+    const byTap: ByTap = async (browser, fail, note) => { await opensAtOnce(browser, base, LISTED, fail, note); await whereItWasLeft(browser, base, LEFT, fail, note) }
+    await byTap(browser, fail, note)
     await browser.close()
-    await templatesInWebKit(base, paths, null, shared, fail, note, LISTED)
+    await templatesInWebKit(base, paths, null, shared, fail, note, byTap)
     await lighthouseBudgets(base, ['/shop', '/journal/template-article', '/template-kochi', '/shop/collections/template-collection'], { fail, note, stopped })
     note(`${paths.length} pages from 30 pieces, 15 articles, 10 collections, 2 boutiques, 3 pages and a policy, at ${WIDTHS.join(', ')} px; paging limits; sitemap; structured data; axe; no-JavaScript read; Lighthouse; visual baselines.`)
   })
@@ -868,10 +872,11 @@ export async function storyChecks(base: string, admin: { email: string; password
       for (const w of wants) if (!t.includes(w)) fail(`Without JavaScript ${path} does not show “${w}”`)
     }
     for (const [path, what, count] of [['/brides/template-story', '.photos img', 6], ['/brides/template-story-sixty', '.photos img', 60], ['/brides/template-story', 'video[controls][poster]', 1], ['/brides/template-story-film', 'video', 1], ['/bespoke/template-commission', '.compare img', 2]] as const) { await plain.goto(base + path); const n = await plain.locator(what).count(); if (n !== count) fail(`Without JavaScript ${path} has ${n} of ${count} ${what}`) }
-    if (!dev) await opensAtOnce(browser, base, CLIENTS, fail, note)
+    const byTap: ByTap = (browser, fail, note) => opensAtOnce(browser, base, CLIENTS, fail, note)
+    if (!dev) await byTap(browser, fail, note)
     await browser.close()
 
-    if (!dev) await templatesInWebKit(base, paths, null, shared, fail, note, CLIENTS)
+    if (!dev) await templatesInWebKit(base, paths, null, shared, fail, note, byTap)
     if (!dev) await lighthouseBudgets(base, ['/brides/template-story', '/brides/template-story-sixty', '/bespoke/template-commission'], { fail, note, stopped })
     note(`${paths.length} pages at ${WIDTHS.join(', ')} px: the order of the parts, what a minimal entry leaves out, whole photographs laid out in rows, air around coloured bands, sixty of them on one page, nothing moving while they load, one picture with priority, also when it stands in a block; the viewer and the slider by touch and by keyboard; “next” from every story; sitemap, llms.txt and structured data; axe; no-JavaScript read${dev ? '. Picture comparisons and Lighthouse left out on a development server.' : '; Lighthouse; visual baselines.'}`)
   })
