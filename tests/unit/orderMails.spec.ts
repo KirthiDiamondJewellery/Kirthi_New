@@ -178,6 +178,8 @@ const MAILS: Record<MailKind, Case[]> = {
     ['late money', order({ state: 'expired', paymentId: 'pay_1', paidAmount: READY.amount, refundDue: READY.amount, refundBy: days(3) })],
     ['the parcel did not arrive', order({ state: 'returned', refundDue: READY.amount, refundBy: days(3), returnWhy: 'lost' })],
     ['taken back', order({ state: 'returned', refundDue: READY.amount, refundBy: days(3), returnWhy: 'mind', pieceHereAt: NOW.toISOString() })],
+    ['a part went back before, so only the rest is named', ended({ pieceHereAt: NOW.toISOString(), closedAt: later(-20), refundSeen: 100000, refunded: 100000 }), { byWhom: 'buyer' }],
+    ['the bank has taken a part, so the house owes the rest', ended({ pieceHereAt: NOW.toISOString(), dispute: 'lost', refundSeen: 1000000 }), { byWhom: 'Anu', text: 'a stone has a crack we had not seen' }],
   ],
   'house-alarm': [
     ['about an order', order({ state: 'paid' }), { ids: { alarm: 'not-taken' } }, { open: [alarm('not-taken')] }],
@@ -246,7 +248,8 @@ describe('a mail that is no longer true is not sent', () => {
     'it has been cancelled': [['work-begun', ended()], ['sent', ended()], ['ready', ended()], ['hello', ended(ANU)], ['late', ended(LATE)], ['new-date', ended()], ['house-order', ended()]],
     'it stands again': [['cancelled', o({ state: 'paid' })], ['house-refund', o({ state: 'paid' })]],
     'the money is back': [['house-refund', ended(gone)], ['too-late', o({ state: 'expired', paymentId: 'pay_1', refundDue: READY.amount, ...gone })]],
-    'a bank questions the payment, so nobody may refund it': [['house-refund', ended({ dispute: 'open' })], ['house-refund', ended({ dispute: 'lost' })]],
+    'a bank questions the payment, so nobody may refund it': [['house-refund', ended({ dispute: 'open' })], ['house-refund', ended({ dispute: 'lost' })], ['house-alarm', ended({ dispute: 'open' }), { ids: { alarm: 'refund-late' } }, { open: [alarm('refund-late')] }]],
+    'all of his money has gone back, or the bank has taken it': [['late', o({ state: 'paid', ...LATE, refundSeen: READY.amount })], ['late', o({ state: 'making', ...MADE, ...LATE, dispute: 'lost' })], ['hello', o({ state: 'paid', ...ANU, refundSeen: READY.amount })]],
     'it has arrived': [['arrived-ask', o({ state: 'delivered' })], ['sent', o({ state: 'delivered' })], ['ready', o({ state: 'delivered', ...AT_KOCHI })], ['late', o({ state: 'delivered', ...LATE })]],
     'it came back': [['sent', o({ state: 'paid' })], ['arrived-ask', o({ state: 'paid' })], ['delivered', o({ state: 'returned' })], ['return-noted', o({ state: 'returned', returnAskedAt: NOW.toISOString() })]],
     'it lies at a boutique, or goes by courier': [['sent', o({ state: 'sent', ...AT_KOCHI })], ['ready', o({ state: 'sent' })], ['arrived-ask', o({ state: 'sent', ...AT_KOCHI })]],

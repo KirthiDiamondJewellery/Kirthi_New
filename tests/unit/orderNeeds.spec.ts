@@ -78,6 +78,12 @@ const SITUATIONS: [string, Order, string[], OrderEvent[]?][] = [
   ['his bank questions the payment', order({ state: 'paid', ...ANU, dispute: 'open', disputeBy: days(5) }), ['urgent: The buyer’s bank questions this payment (chargeback). Do not send the piece, and do not refund. The papers must be with Razorpay by 31 December. Open Razorpay, Disputes. What to send is in the handbook.'], [alarm('dispute', { ids: { phase: 'chargeback' } })]],
   ['his bank questions it, and the piece waits at a boutique', order({ state: 'sent', sentAt: days(-9), ...AT_KOCHI, dispute: 'open', disputeBy: days(5) }), ['urgent: The buyer’s bank questions this payment. Do not hand over the piece, and do not refund. The papers must be with Razorpay by 31 December. Open Razorpay, Disputes. What to send is in the handbook.'], [alarm('dispute')]],
   ['his bank questions it, and he has the piece', order({ state: 'delivered', proofAt: days(-1), dispute: 'open', disputeBy: days(5) }), ['urgent: The buyer’s bank questions this payment. Do not refund. The papers must be with Razorpay by 31 December. Open Razorpay, Disputes. What to send is in the handbook.'], [alarm('dispute')]],
+  // The refund came too late, so the buyer has asked his bank. Who refunds now as well pays twice.
+  ['his bank questions it, and the refund was late', ended({ pieceHereAt: days(-4), refundBy: days(-1), dispute: 'open', disputeBy: days(5) }), ['urgent: The buyer’s bank questions this payment. Do not send the piece, and do not refund. The papers must be with Razorpay by 31 December. Open Razorpay, Disputes. What to send is in the handbook.', 'today: Lotus ring is still marked as sold. Put it back on sale, or take it off the site. [back-on-sale]'], [alarm('dispute'), alarm('refund-late')]],
+  ['the bank has decided for the house, and the refund is still late', ended({ pieceHereAt: days(-4), refundBy: days(-1), dispute: 'over' }), ['urgent: The refund of ₹2,46,100 has not been started. The buyer was told: by 25 December. Open Razorpay today.'], [alarm('dispute', { doneAt: later(-9), ids: { status: 'won' } }), alarm('refund-late')]],
+  ['his bank questions a payment that came second', order({ state: 'paid', ...ANU, needsPan: false }), ['urgent: The buyer’s bank questions the second payment, pay_2. It has to go back anyway. Do not refund it as well. Open Razorpay, Disputes, and accept the dispute by 31 December.', 'today: Write the bill and send it. [pack]'], [alarm('dispute', { ids: { payment: 'pay_2', phase: 'chargeback', status: 'open', respondBy: Date.parse(days(5)) } }), alarm('two-payments', { ids: { payment: 'pay_2', amount: 24610000 } })]],
+  ['the bank has given the second payment back', order({ state: 'paid', ...ANU, needsPan: false }), ['today: Write the bill and send it. [pack]'], [alarm('dispute', { doneAt: later(-9), ids: { payment: 'pay_2', status: 'lost' } }), alarm('two-payments', { ids: { payment: 'pay_2', amount: 24610000 } })]],
+  ['the bank leaves the second payment here', order({ state: 'paid', ...ANU, needsPan: false }), ['urgent: Paid twice. Refund payment pay_2, ₹2,46,100, in Razorpay today. Leave pay_1 alone, it belongs to the order.', 'today: Write the bill and send it. [pack]'], [alarm('dispute', { doneAt: later(-9), ids: { payment: 'pay_2', status: 'won' } }), alarm('two-payments', { ids: { payment: 'pay_2', amount: 24610000 } })]],
   ['Razorpay asks for the refund while the parcel is on its way', order({ state: 'sent', sentAt: days(-1), dispute: 'open' }), ['urgent: Razorpay asks the house to refund this payment itself. Call the courier and stop the parcel. Open Razorpay, Disputes, today.', ON_ITS_WAY], [alarm('dispute', { ids: { phase: 'fraud' } })]],
   ['the payment is lost, and the piece still here', order({ state: 'paid', ...ANU, dispute: 'lost', refundSeen: 24610000 }), [`${LOST} Do not send the piece. [end-paid]`]],
   // Its money rings as well. One line says both, and what can still be done where the piece is.
@@ -103,6 +109,8 @@ const SITUATIONS: [string, Order, string[], OrderEvent[]?][] = [
   ['the payment is lost, and it is being made', order({ state: 'making', ...MADE, ...ANU, workBegunAt: later(-61), promisedFirst: days(2), promisedBy: days(2), dispute: 'lost', refundSeen: 24610000 }), [`${LOST} Do not send the piece. [end-paid]`], [alarm('money-back')]],
   // Somebody has refunded all of it at Razorpay before anybody pressed here. Nothing says that the piece could still go.
   ['all of it has gone back, and the piece is here', order({ state: 'paid', ...ANU, refundSeen: 24610000, refunded: 24610000 }), [`urgent: The full amount, ₹2,46,100, has gone back to this buyer. Do not send the piece. Press “Cancel this order”. [end-paid]`], [alarm('money-back')]],
+  ['all of it has gone back before anybody has taken the order, and the buyer had a wish', order({ state: 'paid', refundSeen: 24610000, wishes: 'Two rings' }), [`urgent: The full amount, ₹2,46,100, has gone back to this buyer. Do not send the piece. Press “Cancel this order”. [end-paid]`], [alarm('money-back'), alarm('not-taken'), alarm('wish')]],
+  ['a part has gone back, and the rest of the order is as it was', order({ state: 'paid', refundSeen: 200000 }), ['urgent: Sold online: Lotus ring. Take it out of the showcase now and press “The piece is with me, I take this order”. [take]', 'urgent: ₹2,000 has gone back to this buyer. Do not send the piece. Press “Cancel this order”, or confirm that “It was only a part”. [end-paid]', 'urgent: Answer the buyer before sending.'], [alarm('money-back'), alarm('not-taken'), alarm('wish')]],
   ['all of it has gone back, and the piece waits at a boutique', order({ state: 'sent', sentAt: days(-1), ...AT_KOCHI, refundSeen: 24610000 }), [`urgent: The full amount, ₹2,46,100, has gone back to this buyer. Do not hand over the piece. Press “Cancel this order”. [end-paid]`], [alarm('money-back')]],
   ['all of it has gone back, and the parcel is on its way', order({ state: 'sent', sentAt: days(-1), refundSeen: 24610000 }), [`urgent: The full amount, ₹2,46,100, has gone back to this buyer. Call the courier and stop the parcel. Then call the buyer. [part-ok]`, ON_ITS_WAY], [alarm('money-back')]],
   ['all of it has gone back, and he has the piece', order({ state: 'delivered', proofAt: days(-1), refundSeen: 24610000 }), [`urgent: The full amount, ₹2,46,100, has gone back to this buyer. If the piece is back as well, press “Take the piece back”. Otherwise call the buyer. [part-ok]`], [alarm('money-back')]],
@@ -123,6 +131,18 @@ describe('what is needed', () => {
     const owner = { kind: 'staff', id: 5, name: 'Anu', role: 'owner' } as const
     for (const [title, o, , events = []] of SITUATIONS) for (const { step } of needs(asNow(o, events), aSite())) if (step) expect(['not-now', 'money-gone'], `${title}: ${step}`).not.toContain(can(asNow(o, events), step, owner, aSite()))
   })
+  it('no two lines tell the opposite, whatever happens to the money of the order as well', () => {
+    const ALL = 24610000, happens: Partial<Order>[] = [{}, { dispute: 'open', disputeBy: days(5) }, { dispute: 'lost' }, { dispute: 'lost', refundSeen: ALL }, { dispute: 'lost', refundSeen: 200000 }, { refundSeen: 200000 }, { refundSeen: ALL }]
+    const also = [...DONE_BY_HAND, 'refund-late', 'not-taken', 'two-payments'] as AlarmCode[], opposite: string[] = []
+    for (const [title, was, , events = []] of SITUATIONS) for (const x of happens) for (const code of also) {
+      const o = { ...was, ...x } as Order, gone = o.refundDue == null && (o.refundSeen ?? 0) > (o.refundOk ?? 0)
+      const all = needs(asNow(o, [...events, alarm(code), ...(x.dispute === 'open' ? [alarm('dispute')] : []), ...(gone ? [alarm('money-back')] : [])]), aSite()), says = (what: RegExp) => all.some((n) => what.test(n.text))
+      // What was paid by transfer is no matter of Razorpay's, and a second payment is another one: each is named.
+      if (says(/do not refund\b/i) && !says(/^Paid back by/) && says(/^(Refund|Pay) ₹|has not been started/)) opposite.push(`${title}, ${JSON.stringify(x)}, ${code}: refund`)
+      if (says(/^(?!Razorpay reports).*Do not (send|hand over)/) && all.some((n) => ['pack', 'send', 'ready', 'begin'].includes(n.step ?? ''))) opposite.push(`${title}, ${JSON.stringify(x)}, ${code}: send`)
+    }
+    expect(opposite).toEqual([])
+  })
   it('the daily mail leaves out what only tells how things stand', () => {
     expect(needs(asNow(order({})), aSite()).some(isPressing)).toBe(false)
     expect(needs(asNow(order({ state: 'paid' })), aSite()).some(isPressing)).toBe(true)
@@ -134,7 +154,7 @@ describe('what an alarm says', () => {
   it('is the sentence of the document, with what is known filled in', () => {
     const paid = order({ state: 'paid' })
     expect([
-      says('dispute', order({ state: 'paid', disputeBy: days(5) }), { phase: 'pre_arbitration' }), says('dispute', paid, { phase: 'fraud' }), says('dispute', null, { phase: 'retrieval', respondBy: Date.parse(days(5)) / 1000 }), says('dispute', order({ state: 'sent', dispute: 'lost', refundSeen: 24610000 })),
+      says('dispute', order({ state: 'paid', disputeBy: days(5) }), { phase: 'pre_arbitration' }), says('dispute', paid, { phase: 'fraud' }), says('dispute', null, { phase: 'retrieval', respondBy: Date.parse(days(5)) / 1000 }), says('dispute', null, { payment: 'pay_9' }), says('dispute', paid, { payment: 'pay_9', phase: 'fraud' }), says('dispute', paid, { payment: 'pay_9' }), says('dispute', order({ state: 'sent', dispute: 'lost', refundSeen: 24610000 })),
       says('wrong-amount', order({ attempt: 'wrong', paidAmount: 100 })), says('wrong-amount', order({ attempt: 'wrong' }), { amount: 24610000, currency: 'USD' }),
       says('not-collected', order({ attempt: 'taken' }), { payment: 'pay_1' }), says('refund-failed', paid), says('refund-late', ended({ refundBy: days(-1) })), says('refund-late', ended({ refundBy: days(-1), byTransfer: true })),
       says('paid-back', ended({ refundedAt: days(-1) })), says('paid-back-twice', paid), says('return', order({ state: 'delivered', returnWhy: 'fault', returnWish: 'replace' })), says('return', order({ state: 'delivered', returnWhy: 'mind' }), {}, aSite({ s: COLLECT })),
@@ -144,6 +164,8 @@ describe('what an alarm says', () => {
       'The buyer’s bank questions this payment (pre arbitration). Do not send the piece, and do not refund. The papers must be with Razorpay by 31 December. Open Razorpay, Disputes. What to send is in the handbook.',
       'Razorpay asks the house to refund this payment itself. Do not send the piece. Open Razorpay, Disputes, today.',
       'The buyer’s bank questions this payment (retrieval). Do not send the piece, and do not refund. The papers must be with Razorpay by 31 December. Open Razorpay, Disputes. What to send is in the handbook.',
+      'The buyer’s bank questions payment pay_9. Do not send the piece, and do not refund. It has asked since 26 December. Open Razorpay, Disputes. What to send is in the handbook.',
+      'Razorpay asks the house to refund the second payment, pay_9, itself. Open Razorpay, Disputes, today.', 'The buyer’s bank questions the second payment, pay_9. It has to go back anyway. Do not refund it as well. Open Razorpay, Disputes, and accept the dispute today.',
       'The payment was lost in the dispute. ₹2,46,100 has been taken from the balance.',
       'Razorpay reports ₹1 for an order of ₹2,46,100. Do not send the piece. Press “End it and refund”, refund ₹1 in Razorpay, and call the person who looks after the site.',
       'Razorpay reports USD 246100.00 for an order of ₹2,46,100. Do not send the piece. Press “End it and refund”, refund USD 246100.00 in Razorpay, and call the person who looks after the site.',

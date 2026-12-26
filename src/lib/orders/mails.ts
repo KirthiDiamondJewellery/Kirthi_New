@@ -4,8 +4,8 @@ import { HOME_STATE, stateName } from '../states'
 import { addressLine, oneLine, street } from '../text'
 import type { AlarmCode, Complaint, Ids, MailContext, MailKind, Order, Site, TextName } from './contract'
 import { addWorkingDays, callDay, openWhen } from './days'
-import { alarmSays, isAlarm, isPressing, needs } from './needs'
-import { can, isLate, keepUnpaidDays, LABEL, pieceIsBack, returnUntil } from './rules'
+import { alarmSays, alarmsOf, isAlarm, isPressing, needs } from './needs'
+import { allGone, can, isLate, keepUnpaidDays, LABEL, pieceIsBack, returnUntil, stillOwed } from './rules'
 import { boutique, legalName, pieceName, text, toCall } from './texts'
 import { day, hour, money, near, shortDay, weekday } from './words'
 
@@ -166,12 +166,12 @@ const TO_BUYER = {
   late: (x) => {
     const { o, site, number, link, says } = x, way = wayOut(x), newer = o.promisedBy && indiaDate(new Date(o.promisedBy)) >= indiaDate(site.now)
     const cancel = way ? `To cancel, press “${way === 'cancel' ? 'Cancel and refund' : 'I want to cancel'}” in your order:\n${link}\n\n` : o.state === 'sent' ? 'Your piece is on its way. If you no longer want it, refuse the parcel or call us, and you get the full amount back. ' : 'To cancel, please call us, and you get the full amount back. '
-    return isLate(o, site.now) && [`Order ${number}: we have not kept our date`,
+    return isLate(o, site.now) && !allGone(o) && [`Order ${number}: we have not kept our date`,
       `${says('late')} We are sorry.${newer ? ` The new date is ${day(new Date(o.promisedBy!))}.` : ''}`, `${cancel}If you wait, you need do nothing. We will call you ${callDay(site.now, site.boutiques)}.`]
   },
   hello: ({ o, site, number }) => {
     const [who] = toCall(site, o), next = o.state === 'sent' ? '' : o.madeToOrder && o.state === 'paid' ? ' I call you about the size and your wishes.' : o.delivery === 'collect' ? ' I write to you when it is ready to collect.' : ' Before the piece leaves, I call you or write on WhatsApp to agree the day.'
-    return ['paid', 'making', 'sent'].includes(o.state) && Boolean(who?.name) && [`Order ${number}: who looks after it`, `My name is ${who.name}, and I look after your order at our boutique in ${who.place}.${next} You reach me at ${who.phone}.`]
+    return ['paid', 'making', 'sent'].includes(o.state) && !allGone(o) && Boolean(who?.name) && [`Order ${number}: who looks after it`, `My name is ${who.name}, and I look after your order at our boutique in ${who.place}.${next} You reach me at ${who.phone}.`]
   },
   'pan-again': ({ o, e, site, number, piece, link }) => {
     const there = boutique(site, o.handlerAt ?? o.pieceCopy?.liesAt), when = indiaDate(new Date(e.at)) === indiaDate(site.now) ? 'today' : `on ${shortDay(new Date(e.at))}`
@@ -235,7 +235,7 @@ const TO_HOUSE = {
   'house-refund': (c, o) => {
     const why = o.state === 'returned' ? (o.returnWhy === 'lost' ? 'The parcel did not arrive.' : 'The piece has been taken back.') : byBuyer({ e: c.event } as X) ? `The buyer cancelled${o.closedAt ? ` at ${near(new Date(o.closedAt), c.now)}` : ''}.` : ''
     // While a bank questions the payment nobody may refund it. The alarm says what to do instead.
-    return Boolean(o.refundDue) && (o.refundSeen ?? 0) < o.refundDue! && !['open', 'lost'].includes(o.dispute ?? '') && [`Money to go back: ${o.number ?? o.reference}, ${money(o.refundDue!)}`,
+    return stillOwed(o) > 0 && [`Money to go back: ${o.number ?? o.reference}, ${money(stillOwed(o))}`,
       some([why || asSentence(c.event.text) || (o.number ? 'The order is cancelled.' : 'The payment came after the time had ended, and the piece could not be kept for it.'),
         !pieceIsBack(o) && 'First see where the piece is.', 'Open the order, it says what to do next.', o.refundBy && `The buyer was told that the refund starts by ${shortDay(new Date(o.refundBy))}.`], ' '), screen(c, o)]
   },
@@ -244,7 +244,7 @@ const ALONE_TO_HOUSE = {
   'house-alarm': (c) => {
     const code = c.event.ids?.alarm, o = c.order ?? null
     // The alarm may have ended before its mail could go out.
-    return isAlarm(code) && !(o && c.open && !c.open.some((e) => e.what === code)) && [`Please look today: ${o ? (o.number ?? o.reference) : (MATTER[code] ?? 'Razorpay')}`, alarmSays(code, c.event, o, c), screen(c, o)]
+    return isAlarm(code) && !(o && c.open && !alarmsOf(c.open, o).some((a) => a.code === code)) && [`Please look today: ${o ? (o.number ?? o.reference) : (MATTER[code] ?? 'Razorpay')}`, alarmSays(code, c.event, o, c), screen(c, o)]
   },
   'house-daily': (c) => {
     const found = pressing(c), n = found.length

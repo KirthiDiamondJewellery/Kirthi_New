@@ -242,6 +242,7 @@ A buyer can tell his bank that he does not agree with a payment. The bank then a
 - In Razorpay open "Transactions", "Disputes", the dispute, "Details", "Contest & upload evidence". Say in a few words what happened, add the papers as PDF, PNG or JPG, and press "Submit Evidence".
 - The papers: the bill, the terms with the day and time on which the buyer agreed to them, the courier's proof with name and signature, the film of the packing, and the messages with the buyer. The terms stand on the page of his order.
 - **Cover the PAN on every paper.**
+- **The order says that the bank questions the second payment.** The buyer has paid twice, and one of the two belongs to him anyway. Accept the dispute in Razorpay, and send no papers. Do not refund that payment as well, or it goes back twice.
 - **The case is lost.** The bank has then taken the money itself, so nothing is refunded. While the piece is here, press **Cancel this order**. If the parcel is on its way, call the courier and stop it. If the buyer has the piece, call him. When it comes back, press **Take the piece back**. When you have agreed on something else, press **This is settled**.
 
 ### A parcel is missing

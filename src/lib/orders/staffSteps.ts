@@ -4,7 +4,7 @@ import { STATES } from '../states'
 import type { Actor, AlarmCode, Order, OrderNow, SaidCode, Site } from './contract'
 import { endOfNextWorkingDay } from './days'
 import { alarmsOf } from './needs'
-import { allGone, DONE_BY_HAND, returnUntil } from './rules'
+import { allGone, DONE_BY_HAND, returnUntil, stillOwed } from './rules'
 import { said } from './said'
 import { boutique } from './texts'
 import { money, shortDay, weekday } from './words'
@@ -144,7 +144,7 @@ const ON_ORDER: Record<string, (c: C) => Draft | Draft[]> = {
   // While the bank questions a payment, a refund by the house would come on top of what the bank takes.
   'end-paid': ({ o }) => ({ button: 'Cancel this order', mind: owing(o) <= 0 ? undefined : o.dispute === 'open' ? 'The buyer’s bank questions this payment. Cancel only if Razorpay itself asks for the refund. Otherwise the house may pay twice.' : 'Do not cancel because gold has become dearer.',
     says: [owing(o) <= 0 ? `Call the buyer first. Then he gets an e-mail. ${taken(o)}` : `Call the buyer first. Then he gets an e-mail, and ${o.refundSeen ? `the rest, ${money(owing(o))},` : 'the full amount'} back.`], boxes: [reason('Why the house cancels'), HOW] }),
-  here: ({ o }) => ({ button: 'The piece lies in front of me', says: [`Press this only when you hold the piece in your hand. ${o.refundDue && owing(o) > 0 && o.dispute !== 'open' ? 'After that its money is refunded, and a refund cannot be taken back.' : ''}`.trim()], boxes: [] }),
+  here: ({ o }) => ({ button: 'The piece lies in front of me', says: [`Press this only when you hold the piece in your hand. ${stillOwed(o) ? 'After that its money is refunded, and a refund cannot be taken back.' : ''}`.trim()], boxes: [] }),
   'stands-again': () => ({ button: 'The buyer wants it after all', says: ['The order then stands as before, and nothing goes back. The buyer gets an e-mail.'], boxes: [HOW] }),
   'part-ok': ({ o }) => (allGone(o) ? { button: 'This is settled', says: ['Press this when it is settled with the buyer what becomes of the piece. The line then goes.'], boxes: [] } : { button: 'It was only a part', says: [`${money((o.refundSeen ?? 0) - (o.refundOk ?? 0))} has gone back to the buyer. Press this if the house agreed to give back only this part. The order then goes on.`], boxes: [] }),
   'refunded-otherwise': ({ o }) => ({ button: 'Paid back another way', mind: 'Only to the account the money came from. Never to another one because a caller asks for it.', says: [`Press this when ${money(o.refundDue ?? 0)} has left the account of the house. The buyer gets an e-mail that the money is on its way.`], boxes: [BANK] }),
