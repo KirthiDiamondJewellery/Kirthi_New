@@ -27,6 +27,12 @@ export async function settle(page: Page, patience = 20000): Promise<string[]> {
   // No named function in here: the runner would wrap it in a helper that does not exist in the page.
   const missing = await page.evaluate(async (patience) => {
     for (let y = 0; y < document.documentElement.scrollHeight; y += innerHeight) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)) }
+    // What lies far to the side is asked for only when somebody swipes there.
+    for (const row of document.querySelectorAll('.strip, .gallery-track')) if (row.scrollWidth > row.clientWidth + 1) {
+      row.scrollIntoView({ block: 'center', behavior: 'instant' })
+      for (let x = row.scrollWidth; x > 0; x -= innerWidth) { row.scrollTo({ left: x, behavior: 'instant' }); await new Promise((r) => setTimeout(r, 60)) }
+      row.scrollTo({ left: 0, behavior: 'instant' })
+    }
     // A picture inside a closed menu is never asked for, so only those on show are waited for, and none for ever.
     const shown = [...document.images].filter((i) => i.getClientRects().length)
     await Promise.all(shown.map((i) => Promise.race([i.complete ? null : new Promise((r) => { i.onload = i.onerror = r }), new Promise((r) => setTimeout(r, patience))])))
@@ -361,7 +367,8 @@ export async function templateChecks(base: string, admin: { email: string; passw
       ['/template-page-minimal', ['minimal page'], ['undefined']],
       ['/template-table', ['four settings', 'four-claw', 'pavé', 'fluorescence'], []],
       ['/template-refers', ['page with hidden entries', 'visit', 'find us', 'chosen pieces', 'list piece 02'], ['chosen articles', 'articles\n']],
-      ['/shop/list-piece-1', ['list piece 01', 'available'], ['related pieces', 'collection']],
+      // Nothing else is entered for it, so the page does not open a section for the one word “available”; the list says it.
+      ['/shop/list-piece-1', ['list piece 01', 'enquire about this piece'], ['the details', 'related pieces', 'collection']],
       ['/contact', ['request a consultation', 'send request', 'the boutiques', 'kirthi, kochi', 'mon to sat, 10:00 to 19:00', 'whatsapp', 'directions', 'open the map', 'minimal boutique', 'mon, wed and fri, 10:00 to 19:00'], ['request has reached us', 'will reply']],
       ['/pages/template-policy', ['exchange policy', 'last reviewed', '15 november 2026', 'what can be exchanged', 'the first clause of the policy', 'the second clause'], []],
     ]
