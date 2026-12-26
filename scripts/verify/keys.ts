@@ -46,6 +46,74 @@ export async function backCloses(page: Page, base: string, fail: Say) {
   if (!(await until(page, ''))) fail(`after going back this still lies open on the page before: ${await open(page)}`)
 }
 
+/**
+ * From one page to the next. The menu stays until the chosen page lies beneath it, so that the old one is not seen once more. The
+ * keyboard and a screen reader go on at the heading of the new page, and on the way back at the link that led away. The second tap of
+ * somebody who taps everything twice does not press what has only just arrived.
+ */
+export async function goesOn(page: Page, base: string, fail: Say) {
+  const at = () => page.evaluate(() => { const a = document.activeElement; return a?.matches('main h1') ? 'the heading' : a === document.body ? 'nothing' : (a?.outerHTML.slice(0, 80) ?? 'nothing') })
+  const settled = async (want: string) => { let is = ''; for (let i = 0; i < 20; i++) { is = await at(); if (is === want || is.startsWith(want)) break; await page.waitForTimeout(50) } return is }
+  await page.goto(base + '/shop', { waitUntil: 'load' })
+  await page.waitForTimeout(600)
+  await page.locator('header [data-open="menu"]').focus()
+  await page.keyboard.press('Enter')
+  if (!(await until(page, 'menu'))) return fail('the menu does not open')
+  await page.waitForTimeout(600)
+  await page.evaluate(() => {
+    const w = window as unknown as { seen: number }, title = document.querySelector('main h1')!.textContent
+    w.seen = 0
+    setInterval(() => { if (!document.querySelector<HTMLDialogElement>('#menu')!.open && document.querySelector('main h1')?.textContent === title) w.seen++ }, 4)
+  })
+  await page.locator('#menu a[href="/journal"]').first().focus()
+  await page.keyboard.press('Enter')
+  await page.waitForURL('**/journal')
+  if (!(await until(page, ''))) fail(`after a choice in the menu this still lies open: ${await open(page)}`)
+  if (await page.evaluate(() => (window as unknown as { seen: number }).seen)) fail('after a choice in the menu the old page is seen once more before the new one comes')
+  const there = await settled('the heading')
+  if (there !== 'the heading') fail(`after a choice in the menu the keyboard is not at the heading of the new page, but at ${there}`)
+  // A link in the page, and the way back to it.
+  await page.goto(base + '/shop', { waitUntil: 'load' })
+  await page.waitForTimeout(600)
+  await page.locator('main a[href="/"]').first().focus()
+  await page.keyboard.press('Enter')
+  await page.waitForURL(base + '/')
+  const home = await settled('the heading')
+  if (home !== 'the heading') fail(`after a link in the page the keyboard is not at the heading of the new page, but at ${home}`)
+  await page.evaluate(() => history.back())
+  await page.waitForURL('**/shop')
+  const back = await settled('<a')
+  if (!/^<a[^>]* href="\/"/.test(back)) fail(`after going back the keyboard is not at the link that led away, but at ${back}`)
+  // Twice at one place, the second time on something that was not there the first time.
+  await page.locator('main a[href="/"]').first().scrollIntoViewIfNeeded()
+  const box = (await page.locator('main a[href="/"]').first().boundingBox())!, spot = [box.x + box.width / 2, box.y + box.height / 2]
+  await page.evaluate(async ([x, y]) => {
+    for (let i = 0; i < 2; i++) {
+      if (i) {
+        for (let n = 0; n < 800 && location.pathname === '/shop'; n++) await new Promise((r) => setTimeout(r, 5))
+        const a = document.body.appendChild(document.createElement('button'))
+        a.id = 'just-arrived'
+        a.style.cssText = `position:fixed;z-index:999;left:${x - 30}px;top:${y - 30}px;width:60px;height:60px`
+        a.onclick = () => { a.dataset.pressed = String(Number(a.dataset.pressed ?? 0) + 1) }
+      }
+      document.elementFromPoint(x, y)!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: x, clientY: y }))
+    }
+  }, spot)
+  if (new URL(page.url()).pathname !== '/') return fail('a tap on a link in the page leads nowhere')
+  const pressed = () => page.locator('#just-arrived').getAttribute('data-pressed')
+  if (await pressed()) fail('the second of two quick taps presses what has only just arrived beneath the finger')
+  await page.waitForTimeout(700)
+  await page.mouse.click(spot[0], spot[1])
+  if ((await pressed()) !== '1') fail('a moment later a tap at the same place still does nothing')
+  // The reading line at the top. Written on the page as a whole, it would make the browser look through the styles of everything in it, in every frame.
+  await page.goto(base + '/contact', { waitUntil: 'load' })
+  await page.waitForTimeout(400)
+  await page.mouse.wheel(0, 400)
+  await page.waitForTimeout(400)
+  const line = await page.evaluate(() => ({ on: document.documentElement.style.getPropertyValue('--page'), wide: new DOMMatrix(getComputedStyle(document.querySelector('.thread')!).transform).a }))
+  if (line.on || !(line.wide > 0)) fail(`the reading line ${line.on ? 'changes a value of the whole page while somebody scrolls' : 'does not grow'}`)
+}
+
 /** A window that was shut before the browser had drawn it, as by two taps on a busy phone, does not take the next one with it. */
 export async function staysOpen(page: Page, url: string, fail: Say) {
   await page.goto(url, { waitUntil: 'load' })
