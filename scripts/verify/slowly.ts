@@ -377,14 +377,7 @@ const TRIALS: [name: string, what: string, run: (t: Trial) => Promise<void>][] =
   ['lost-script', 'A script that never comes', async ({ page, door, say, shot, ink }) => {
     const last = (await (await fetch(door.base + '/contact')).text()).match(/<script src="([^"]+)" async/g)?.at(-1)?.match(/src="([^"]+)"/)?.[1], late = later(), menu = page.locator('#menu'), name = page.locator('header [data-open="menu"]'), shut = menu.locator('.menu-close')
     if (!last) return say('the page names no script')
-    // First it comes late. "Menu" is pressed before it is there, and the menu stays when it comes.
-    door.fate = (asked) => (asked === last ? late.comes : undefined)
-    await page.goto(door.base + '/shop', { waitUntil: 'commit' }); await name.waitFor(); await sleep(600); await name.tap(); await sleep(400); await shot()
-    if (!(await menu.isVisible())) say('“Menu” does nothing before the script has come')
-    late.letGo(); await listens(page); await sleep(300); await shot()
-    if (!(await menu.evaluate((d: HTMLDialogElement) => d.open))) say('the menu is gone as soon as the script has come')
-    await shut.tap(); await sleep(700); if (await menu.isVisible()) say('the menu, opened before the script had come, cannot be shut afterwards')
-    // Then it never comes.
+    // First it never comes. (Afterwards the browser has it, and would not ask for it again.)
     door.fate = (asked) => (asked === last ? 'never' : undefined)
     const contact = async () => { await page.goto(door.base + '/contact', { waitUntil: 'commit' }); await page.locator('#enquire-form [name="name"]').waitFor(); await sleep(600) }
     await contact(); await shot(); if ((await ink(page.locator('main h1'))).light < 60) say('the page cannot be read')
@@ -394,6 +387,13 @@ const TRIALS: [name: string, what: string, run: (t: Trial) => Promise<void>][] =
     await contact(); await page.locator('#enquire-form [name="name"]').fill('Slow Line'); await page.locator('#enquire-form [name="phone"]').fill('9847000001')
     await page.locator('#enquire-form [type="submit"]').tap(); await page.waitForURL(/[?&]sent=/, { waitUntil: 'commit', timeout: 10000 }).catch(() => say(`the form cannot be sent, and leads to ${page.url()}`)); await sleep(800); await shot()
     const thanks = page.locator('#enquire-form .sent'), b = await thanks.boundingBox(); if (!b || b.y < 0 || b.y > SCREEN.height) say('whoever sends the form is not told that it has arrived')
+    // Then it comes late. "Menu" is pressed before it is there, and the menu stays when it comes.
+    door.fate = (asked) => (asked === last ? late.comes : undefined)
+    await page.goto(door.base + '/shop', { waitUntil: 'commit' }); await name.waitFor(); await sleep(600); await name.tap(); await sleep(400); await shot()
+    if (!(await menu.isVisible())) say('“Menu” does nothing before the script has come')
+    late.letGo(); await listens(page); await sleep(300); await shot()
+    if (!(await menu.evaluate((d: HTMLDialogElement) => d.open))) say('the menu is gone as soon as the script has come')
+    await shut.tap(); await sleep(700); if (await menu.isVisible()) say('the menu, opened before the script had come, cannot be shut afterwards')
   }],
   ['lost-typefaces', 'The typefaces never come', async ({ page, door, say, shot, ink }) => {
     door.fate = (asked) => (/\.woff2/.test(asked) ? 'never' : undefined)
