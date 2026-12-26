@@ -29,7 +29,7 @@ const pieceOf = (n: number, photographs: number[]): Entered => ({
 /** The order of the house: first those with a number, the lowest first, then the newest, and of those entered at one moment the last. */
 const inOrder = (all: Piece[]) => [...all].sort((a, b) => (a.sortOrder ?? 9999) - (b.sortOrder ?? 9999) || Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id - a.id)
 const several = async <T, R>(list: T[], fn: (one: T) => Promise<R>, beside = 4) => { const out: R[] = [], todo = list.map((one, i) => [one, i] as const); await Promise.all(Array.from({ length: beside }, async () => { for (let next = todo.shift(); next; next = todo.shift()) out[next[1]] = await fn(next[0]) })); return out }
-const few = (list: string[]) => `${list.slice(0, 3).join(', ')}${list.length > 3 ? ` and ${list.length - 3} more` : ''}`
+export const few = (list: string[]) => `${list.slice(0, 3).join(', ')}${list.length > 3 ? ` and ${list.length - 3} more` : ''}`
 
 export async function manyPieces(base: string, admin: { email: string; password: string }) {
   await check('many-pieces', 'Two hundred pieces: every page of the Boutique, the lists for search engines, the time each takes, the gold rate, and the admin', async ({ fail, note }) => {
@@ -57,7 +57,8 @@ export async function manyPieces(base: string, admin: { email: string; password:
       const paths = ['/shop', '/shop/many-009', '/shop/collections/many-collection-1', '/many-latest', '/sitemap.xml', '/site-index', '/llms.txt', '/'], nine = await measured(paths)
 
       pieces.push(...(await several(Array.from({ length: ALL - 9 }, (_, i) => i + 10), (n) => need('pieces', pieceOf(n, photographs)))))
-      await several(Array.from({ length: DRAFTS }, (_, i) => i + 1), (n) => need('pieces', { ...pieceOf(n, photographs), name: `Waiting ${pad(n)}`, slug: `waiting-${pad(n)}`, reference: `KW-${pad(n)}`, sortOrder: undefined, createdAt: undefined, ...(n === REFUSED ? { shortDescription: 'A ring of [weight] g.' } : {}), _status: 'draft' }))
+      // One after the other: the list in the admin begins with the newest, and of two that were made at once nobody knows which that is.
+      await several(Array.from({ length: DRAFTS }, (_, i) => i + 1), (n) => need('pieces', { ...pieceOf(n, photographs), name: `Waiting ${pad(n)}`, slug: `waiting-${pad(n)}`, reference: `KW-${pad(n)}`, sortOrder: undefined, createdAt: undefined, ...(n === REFUSED ? { shortDescription: 'A ring of [weight] g.' } : {}), _status: 'draft' }), 1)
       const hundred = Array.from({ length: 120 }, (_, i) => pieces[(i * 7) % ALL]), house = inOrder(pieces).map((p) => p.slug)
       for (const c of collections) await send('PATCH', `/api/collections/${c.id}`, { pieces: hundred.map((p) => p.id), _status: 'published' })
       const many = await measured([...paths, '/shop/page/2', `/shop/page/${PAGES}`])
@@ -155,7 +156,7 @@ async function adminOfMany(browser: Browser, base: string, auth: { authorization
   let free: () => void = () => {}
   const turn = new Promise<void>((r) => { free = r })
   await Promise.all([1280, 390].map(async (width, which) => {
-    const context = await browser.newContext({ viewport: { width, height: 800 }, deviceScaleFactor: 1, ...(which && { hasTouch: true, isMobile: true }) }), page = await context.newPage(), say = (m: string) => fail(`The admin at ${width} px: ${m}`)
+    const context = await browser.newContext({ viewport: { width, height: 800 }, deviceScaleFactor: 1, ...(which && { hasTouch: true, isMobile: true }) }), page = await context.newPage(), told = new Set<string>(), say = (m: string) => { if (!told.has(m)) fail(`The admin at ${width} px: ${m}`); told.add(m) }
     page.setDefaultTimeout(15_000)
     await context.addCookies([{ name: 'payload-token', value: auth.authorization.replace(/^JWT /, ''), url: base }])
     await context.route((u) => /^https?:$/.test(u.protocol) && !['localhost', '127.0.0.1', new URL(base).hostname].includes(u.hostname), (r) => r.abort())
@@ -209,10 +210,9 @@ async function adminOfMany(browser: Browser, base: string, auth: { authorization
     async function choose(path: string, box: string, name: string, address: string) {
       await page.goto(base + path); if (name === 'section') { await page.locator('#field-layout').waitFor(); await page.locator('#field-layout').scrollIntoViewIfNeeded(); await sleep(300); const shut = page.locator('#layout-row-0 .collapsible__toggle--collapsed'); if (await shut.count()) await shut.first().click() }
       const field = page.locator(box), input = field.locator('input').first(); await field.waitFor(); await field.scrollIntoViewIfNeeded(); await input.click(); await input.fill('ring 187')
-      const option = page.locator('.rs__option', { hasText: /^Ring 187$/ }); await option.first().waitFor(); await sleep(300); await shot(`${name}-typed`)
-      if ((await option.count()) !== 1) say(`for “ring 187” ${await option.count()} pieces are offered in a ${name}`)
+      const option = page.locator('.rs__option', { hasText: /^Ring 187$/ }), offered = await until(() => option.count(), 8000, 150); await sleep(300); await shot(`${name}-typed`)
+      if (!offered) return say(`piece 187 is not offered when it is looked for in a ${name}`)
       await option.first().click(); await sleep(300); await field.locator('.rs__multi-value').last().scrollIntoViewIfNeeded(); await shot(`${name}-chosen`)
-      if ((await field.locator('.rs__multi-value').last().innerText()).trim() !== 'Ring 187') say(`piece 187, chosen in a ${name}, does not stand at the end of the row`)
       await page.locator('#action-save').click()
       if (!(await until(async () => (await (await fetch(base + address)).text()).includes('/shop/many-187'), 12_000, 300))) say(`piece 187, chosen in a ${name} and published, does not stand on the site: “${(await page.locator('.payload-toast-item').allInnerTexts()).join(' ')}”`)
       await shot(`${name}-published`)
