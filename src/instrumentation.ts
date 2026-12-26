@@ -4,5 +4,5 @@ import type { Instrumentation } from 'next'
 export const onRequestError: Instrumentation.onRequestError = async (error, request, context) => {
   if (process.env.NEXT_RUNTIME !== 'nodejs') return
   const [{ noteProblem }, { isNoFault }] = await Promise.all([import('./lib/problems'), import('./lib/failed')])
-  if (!isNoFault(error, context)) await noteProblem(error, { page: context.routePath, path: request.path })
+  if (!isNoFault(error, context, request.headers.cookie)) await noteProblem(error, { page: context.routePath, path: request.path })
 }

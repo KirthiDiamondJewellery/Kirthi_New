@@ -52,13 +52,18 @@ describe('a fault of the site', () => {
     expect(await seen('owner')).toMatch(/Faults the site noted/)
     for (const role of ['editor', 'contributor']) expect(await seen(role)).not.toMatch(/Faults the site noted/)
   })
-  it('is not that the admin turned somebody away, whose page was left open overnight, nor what a stranger writes into a call of its functions', async () => {
-    const admin = (error: unknown, routeType = 'action') => onRequestError(error, { path: '/admin', method: 'POST', headers: {} }, { ...where, routePath: '/(payload)/admin/[[...segments]]', routeType } as never)
-    for (const refused of [new UnauthorizedError(), new Error('Unauthorized'), new Error('Unknown Server Function: words of a stranger'), new SyntaxError('Unexpected token \'w\', "words of a stranger" is not valid JSON')]) await admin(refused)
-    await admin(new Error('The router state header was sent but could not be parsed.'), 'render')
+  it('is not that the admin turned somebody away, whose page was left open overnight, nor what a robot writes into a call of its functions', async () => {
+    const admin = (error: unknown, cookie = 'payload-lang=en', routeType = 'action') => onRequestError(error, { path: '/admin', method: 'POST', headers: { cookie } }, { ...where, routePath: '/(payload)/admin/[[...segments]]', routeType } as never)
+    const SIGNED_IN = 'payload-lang=en; payload-token=secret'
+    // Nobody who is signed in has made these calls, so whatever comes of them is nothing to the house.
+    for (const e of [new UnauthorizedError(), new TypeError("Cannot read properties of undefined (reading 'arrayBuffer')"), new Error('Connection closed.')]) await admin(e)
+    // These come from a page that was opened before the last deployment, or say themselves that the call cannot be read.
+    for (const e of [new Error('Unauthorized'), new Error('Invalid Server Action payload: failed to decrypt.'), new DOMException('The operation failed for an operation-specific reason', 'OperationError'), new DOMException('Invalid character', 'InvalidCharacterError'),
+      new Error('Unknown Server Function: words of a stranger'), new SyntaxError('Unexpected token \'w\', "words of a stranger" is not valid JSON')]) await admin(e, SIGNED_IN)
+    await admin(new Error('The router state header was sent but could not be parsed.'), undefined, 'render')
     expect(await noted()).toEqual([])
-    await admin(new TypeError('x is undefined'))
-    await admin(new SyntaxError('y is not valid JSON'), 'render')
+    await admin(new TypeError('x is undefined'), SIGNED_IN)
+    await admin(new SyntaxError('y is not valid JSON'), undefined, 'render')
     expect((await noted()).map((p) => [p.page, p.message])).toEqual([['/admin/[[...segments]]', 'x is undefined'], ['/admin/[[...segments]]', 'y is not valid JSON']])
   })
   it('is for the owner alone, who may take it away', async () => {
