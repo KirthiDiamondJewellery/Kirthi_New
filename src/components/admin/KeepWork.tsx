@@ -15,19 +15,19 @@ const leavingBy = (e: MouseEvent) => {
 
 /**
  * When “Save” or “Publish” is refused, Payload takes what was typed for saved all the same (3.94.2): “Save” goes grey, nothing
- * is saved by itself any more, and whoever leaves is not asked. But the words are nowhere except on this screen.
+ * is saved by itself any more, and whoever leaves is not asked. But the words are nowhere except on this screen, so the form is
+ * told that they are still to be saved. Stands on every page of the admin; on those with drafts as a part of KeepWork.
  */
-function useStillUnsaved(keep?: () => void) {
+export function StillUnsaved() {
   const { setModified } = useForm()
   const modified = useFormModified(), refused = useFormSubmitted(), sending = useFormProcessing(), typed = useRef(false)
   useEffect(() => {
     if (sending) { typed.current ||= modified; return }
-    if (typed.current && refused && !modified) { setModified(true); keep?.() }
+    if (typed.current && refused && !modified) setModified(true)
     typed.current = false
-  }, [keep, modified, refused, sending, setModified])
+  }, [modified, refused, sending, setModified])
+  return null
 }
-/** For pages without drafts: settings, photographs and the short lists. “Save” can be pressed again, and Payload asks whoever leaves. */
-export function StillUnsaved() { useStillUnsaved(); return null }
 
 /**
  * While something is saved by itself the buttons beside it are grey, and a press on them was lost without a word: just when
@@ -84,10 +84,10 @@ export function KeepWork() {
   // begin with “Unpublish”: whoever only sets the day would find nothing on the site when it comes.
   useEffect(() => { if (id && !hasPublishedDoc && !unpublishedVersionCount) setUnpublishedVersionCount(1) }, [hasPublishedDoc, id, setUnpublishedVersionCount, unpublishedVersionCount])
 
-  const save = async (anyway = false) => {
+  const save = async () => {
     // One after the other, so that an older save never lands last.
     for (let i = 0; i < 150 && now.current.saving; i++) await pause(100)
-    if (!now.current.modified && !anyway) return true
+    if (!now.current.modified) return true
     // Without a connection there is nothing to try, and the browser's own “Failed to fetch” helps nobody.
     if (!navigator.onLine) return false
     setBackgroundProcessing(true)
@@ -109,8 +109,13 @@ export function KeepWork() {
   useEffect(() => { now.current = { modified, saving, save, asking, refused } })
   usePressedTooSoon(saving)
   // “Publish” was pressed right after the last letter, and refused. The admin's own saving found the form busy and does not come
-  // back, so they go into the draft from here. Where another screen is newer, that would be refused as well.
-  useStillUnsaved(useCallback(() => { if (!now.current.refused) void now.current.save(true) }, []))
+  // back, so the letters go into the draft from here, once. Where another screen is newer, that would be refused as well.
+  const failed = useFormSubmitted()
+  useEffect(() => {
+    if (!failed || !modified) return
+    const soon = setTimeout(() => { if (!now.current.refused) void now.current.save() }, 1000)
+    return () => clearTimeout(soon)
+  }, [failed, modified])
 
   const go = useCallback((href: string) => { givenUp.current = true; startRouteTransition(() => router.push(href)) }, [router, startRouteTransition])
 
@@ -145,6 +150,7 @@ export function KeepWork() {
   const late = useLate(modified && !saving, `/${collectionSlug}/${id}?draft=true&depth=0&select[updatedAt]=true`)
   return (
     <>
+      <StillUnsaved />
       {refused ? <p className="kd-unsaved" role="alert">{refused}</p>
         : late ? <p className="kd-unsaved" role="status">{LATE[late]}</p> : null}
       <ConfirmationModal
