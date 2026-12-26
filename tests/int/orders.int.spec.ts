@@ -221,6 +221,15 @@ describe('the data interface', () => {
     // What was recorded stays as it was told.
     expect(await payload.findByID({ collection: 'complaints', id: complaint.id, depth: 0 })).toMatchObject({ state: 'in-hand', text: 'The clasp of the chain has broken.', via: 'phone' })
   })
+  it('a complaint that was settled at once, on the telephone, has its day, and one that is taken up again has none', async () => {
+    const send = async (method: string, path: string, data: object) => (JSON.parse((await ask('editor', method, path, data)).text) as { doc: { id: number; settledAt: string | null } }).doc
+    const told = await send('POST', '/complaints', { name: 'Anitha Raman', phone: '+91 98470 86990', text: 'The box came open.', state: 'settled', answer: 'We sent another box.', settledAt: '2020-01-01T00:00:00.000Z' })
+    expect(Date.now() - Date.parse(told.settledAt ?? '')).toBeLessThan(60_000)
+    // The three years until it is deleted begin with that day, whatever is changed afterwards.
+    expect((await send('PATCH', `/complaints/${told.id}`, { copySentBy: 'whatsapp' })).settledAt).toBe(told.settledAt)
+    expect((await send('PATCH', `/complaints/${told.id}`, { state: 'in-hand' })).settledAt).toBeNull()
+    await payload.delete({ collection: 'complaints', id: told.id })
+  })
   it('names nobody in the log, not even when an order goes for good', async () => {
     await payload.delete({ collection: 'order-events', where: { order: { equals: order.id } } })
     await payload.delete({ collection: 'complaints', id: complaint.id })
