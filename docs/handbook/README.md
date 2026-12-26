@@ -17,7 +17,7 @@ The first screen shows what is waiting for somebody. Some of its cards appear on
 | **Drafts not yet published** | Written, but not on the website. |
 | **Plans that did not happen** | Something was to be published or taken down at a set time, and was not. Open it: the reason is usually something that is still missing. |
 | **Faults the site noted** | Only the owner sees these. Show them to whoever looks after the site. |
-| **Files that could not be deleted** | Only the owner sees this. An entry was deleted, and the file store still has its photograph or paper. The site asks again every night, and the note goes by itself. |
+| **Files that could not be deleted** | Only the owner sees this. A photograph or paper was deleted or exchanged, and the file store still has the old file. The site asks again every night, and the note goes by itself. |
 | **Media that cannot be shown yet** | Photographs and films without their alt text or complete provenance. |
 | **Pictures with a last day** | The right to show them ends within a month, or has ended. |
 | **Old addresses that lead nowhere yet** | Each starts to work by itself once its page is published. |
@@ -85,7 +85,7 @@ Open **Details**, write who is shown, and choose **the paper in which they agree
 
 ### Taking a picture off the site
 
-- **At once and everywhere:** open the picture and tick **Take it off the site**. Every page closes up without it, and nobody can open it by its address any more. Every picture that was made from it goes with it. Take the tick away and it is back. Somebody who looked at the page before may still have it in their own browser for up to four hours; nobody can reach that from here.
+- **At once and everywhere:** open the picture and tick **Take it off the site**. Every page closes up without it, and nobody can open it by its address any more. Every picture that was made from it goes with it. Take the tick away and it is back. Somebody who looked at the page before may still have it in their own browser for up to four hours, and a message in which the page was shared keeps its small picture. Nobody can reach either from here.
 - **After a certain day:** open **Details** and enter the **last day it may be used**. The next day it is gone from every page by itself, and so is every picture that was made from it. The first screen of the admin names every picture whose day is less than a month away.
 - **For good:** delete it. Its file goes from the file store as well.
 

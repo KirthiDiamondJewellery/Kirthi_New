@@ -259,6 +259,17 @@ describe('the edges and the middle of a photograph, set in the window of the adm
     delete store.busy.get
     await remove(doc.id)
   })
+  it('a question that comes without a photograph, or without a form, gets an answer that says what is the matter', async () => {
+    const doc = await add('asked.jpg', await photograph()), film = (await upload('media', 'asked.mp4', 'video/mp4', readFileSync(new URL('../film.mp4', import.meta.url)), { ...ready, alt: 'A film' }, editor)).body.doc!
+    const cut = edits({ width: 50 }, [900, 1100]), middle = edits({}, [900, 1100], [30, 20]), files = kept()
+    expect(await save(`/api/media?${cut}`, 'POST', ready, 'editor')).toMatchObject({ status: 400, errors: [{ message: 'No files were uploaded.' }] })
+    const bare = await call(`/api/media/${doc.id}?${middle}`, { method: 'PATCH', headers: editor })
+    expect([bare.status, ((await bare.json()) as { doc: Doc }).doc]).toEqual([200, expect.objectContaining({ alt: 'A ring', focalX: 30, focalY: 20 })])
+    expect(await save(`/api/media/${film.id}?${cut}`, 'PATCH', { alt: 'Another film' }, 'editor')).toMatchObject({ status: 200, doc: { alt: 'Another film', filename: 'asked.mp4' } })
+    expect(await save(`/api/media?where[id][equals]=${doc.id}&${cut}`, 'PATCH', { alt: 'Many at once' }, 'editor')).toMatchObject({ status: 200, docs: [{ alt: 'Many at once', filename: doc.filename }] })
+    expect(kept()).toEqual(files)
+    await remove(doc.id, film.id)
+  })
 })
 
 describe('a film sent straight to storage', () => {

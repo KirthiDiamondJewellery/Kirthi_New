@@ -1,8 +1,10 @@
 import type { Endpoint, Where } from 'payload'
 import { openFiles } from '@/access'
 
-const TIME = /^(?:(\d{2,}):)?([0-5]\d):([0-5]\d)[.,](\d{3})$/
+const TIME = /^(?:(\d+):)?([0-5]\d):([0-5]\d)[.,](\d{3})$/
 const seconds = (time: string) => { const t = TIME.exec(time); return t && Number(t[1] ?? 0) * 3600 + Number(t[2]) * 60 + Number(t[3]) + Number(t[4]) / 1000 }
+/** As browsers want a time: with a point, and with two figures for the hour. */
+const written = (time: string) => time.replace(',', '.').replace(/^\d:/, '0$&')
 
 /**
  * What is said in a film, as a film programme or a transcriber saves it: WebVTT, or SubRip (.srt), which is nearly the same.
@@ -10,7 +12,7 @@ const seconds = (time: string) => { const t = TIME.exec(time); return t && Numbe
  * So everything is read here first, and what is wrong is said with the number of its line.
  */
 export function captions(text: string): { words: string; problem?: undefined } | { problem: string; words?: undefined } {
-  const lines = text.replace(/^\uFEFF/, '').trimEnd().split(/\r\n?|\n/)
+  const lines = text.replace(/^\uFEFF/, '').trimEnd().split(/\r*\n|\r/)
   let shown = 0
   if (text.includes('\uFFFD')) return { problem: 'Some letters of these captions cannot be read. Save the file as UTF-8, then choose it again.' }
   for (const [i, line] of lines.entries()) {
@@ -18,7 +20,7 @@ export function captions(text: string): { words: string; problem?: undefined } |
     const [from, to, ...more] = line.replace('-->', ' ').trim().split(/\s+/), begins = seconds(from), ends = seconds(to ?? '')
     if (begins === null || ends === null) return { problem: `Line ${i + 1} of the captions should have two times, such as 00:01.000 --> 00:04.000. It says “${line.trim().slice(0, 60)}”.` }
     if (ends <= begins) return { problem: `Line ${i + 1} of the captions: the words end before they begin.` }
-    lines[i] = [`${from.replace(',', '.')} --> ${to.replace(',', '.')}`, ...more].join(' ')
+    lines[i] = [`${written(from)} --> ${written(to)}`, ...more].join(' ')
     if (lines[i + 1]?.trim()) shown++
   }
   if (!shown) return { problem: 'These are not captions. Before each group of words a line says when it appears and when it goes, such as 00:01.000 --> 00:04.000. Choose a .vtt or .srt file.' }
