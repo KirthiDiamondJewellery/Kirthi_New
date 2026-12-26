@@ -87,7 +87,8 @@ export default async function PiecePage({ params }: Props) {
           {piece.shortDescription ? <p className="lede" style={{ marginTop: 12 }}>{tie(piece.shortDescription)}</p> : null}
           {showPrice ? (
             <div className="pricing" style={{ marginTop: 18 }}>
-              <p className="price">{inr(total!)}<span className="note" style={{ marginLeft: 10, fontWeight: 400, letterSpacing: 0 }}>{piece.priceNote || 'including GST'}</span></p>
+              {/* A space stands between them, for whoever copies the price or has it read out. With the margin it is as wide as 10 px. */}
+              <p className="price">{inr(total!)} <span className="note" style={{ marginLeft: 3.4, fontWeight: 400, letterSpacing: 0 }}>{piece.priceNote || 'including GST'}</span></p>
               {!fixed && worked ? (
                 <table className="breakdown">
                   <caption className="vh">How this price is made up</caption>
