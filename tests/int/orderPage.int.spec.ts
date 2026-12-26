@@ -127,6 +127,7 @@ describe('the order page after payment and other endings (13.7)', () => {
   const paid: Row = { state: 'paid', paymentMethod: 'card' }, making = (): Row => ({ ...paid, ...MADE, ...taken(), state: 'making', agreed: 'Ring, size 14', workBegunAt: later(-60) }), was: Row = { promisedFirst: days(-2), promisedBy: days(-2) }
   const bought = (x: Row = {}): Row => ({ ...paid, state: 'cancelled', closedAt: later(-60), holdsPiece: null, number: `TEST2627-8${`${++n}`.padStart(3, '0')}`, paymentId: `pay_x${n}`, paidAmount: SUM, paidAt: days(-2), knownAt: days(-2), ...REFUND_BY, ...x })
   const sent: Row = { ...paid, state: 'sent', sentAt: days(-1) }, here: Row = { ...sent, state: 'delivered', deliveredAt: days(-1) }
+  const BACK: [string, string][] = [['step', 'send'], ['step', 'came-back']], unwanted = { returnAskedAt: days(-1), returnWhy: 'mind', returnWish: 'money' } as Row
   it.each<[string, () => Row, [string, string, Partial<OrderEvent>?][], string, string, string[]]>([
     ['paid, ready', () => paid, [], 'Paid.', `We have received ₹2,46,100 for this piece. It is yours. ${RECEIPT}`, [CANCEL]],
     ['paid, made to order', () => ({ ...paid, ...MADE }), [], 'Paid.', `We have received ₹2,46,100. We call you about the size, then we begin. ${RECEIPT}`, [CANCEL]],
@@ -144,6 +145,13 @@ describe('the order page after payment and other endings (13.7)', () => {
     ['on its way to somebody else', () => ({ ...sent, ...OTHER }), [], 'Your piece is on its way.', 'It left us on 25 December 2026 by insured courier. The name of the courier and the number of the parcel are in the e-mail we sent you. Meera signs for it. Until it is in Meera’s hands the piece travels at our risk. You can still return it within 7 days after it has arrived.', ['arrived: It has arrived']],
     ['on its way, late', () => ({ ...sent, ...was }), [], 'Your piece is on its way.', `It left us on 25 December 2026 by insured courier. The name of the courier and the number of the parcel are in the e-mail we sent you. You sign for it. ${PARCEL} Until it is in your hands the piece travels at our risk. You can still return it within 7 days after it has arrived.`, ['arrived: It has arrived']],
     ['ready to collect', () => ({ ...sent, ...collect() }), [], 'Your piece is ready to collect.', 'It is ready for you at Test House Kochi, A street, Kochi. Open Monday to Saturday, 10:00 to 19:00, India time. Please bring a photo identity card and your order number; Deepa may also collect it.', [CANCEL]],
+    ['the parcel has come back', () => ({ ...paid, ...taken() }), BACK, 'Your piece is back with us.', 'The parcel has come back. We will call you before we send it again.', [CANCEL]],
+    ['the parcel has come back, made to order', () => ({ ...making(), workToldAt: later(-50) }), BACK, 'Your piece is back with us.', 'The parcel has come back. We will call you before we send it again.', []],
+    ['the parcel has come back, and now he collects it', () => ({ ...paid, ...collect() }), BACK, 'Your piece is back with us.', 'The parcel has come back. You get an e-mail when it is ready to collect.', [CANCEL]],
+    ['a parcel that he did not want has come back', () => ({ ...paid, ...taken(), ...unwanted }), [...BACK, ['alarm', 'return']], 'Your piece is back with us.', 'The parcel has come back. You told us on 25 December 2026 that you no longer want the piece. We will call you, and you get the full amount back.', [CANCEL]],
+    ['a parcel that he did not want has come back, and now he does', () => ({ ...paid, ...taken(), ...unwanted }), [...BACK, ['alarm', 'return', { doneAt: later(-5) }]], 'Your piece is back with us.', 'The parcel has come back. We will call you before we send it again.', [CANCEL]],
+    ['the parcel has come back after a repair', () => ({ ...here, ...taken(), ...unwanted, returnWhy: 'fault', returnWish: 'repair', repairSince: later(-60) }), BACK, 'Your piece is back with us.', 'The parcel has come back. We will call you before we send it again.', []],
+    ['the parcel has come back and is on its way once more', () => sent, [...BACK, ['step', 'send']], 'Your piece is on its way.', `It left us on 25 December 2026 by insured courier. The name of the courier and the number of the parcel are in the e-mail we sent you. You sign for it. ${PARCEL} Until it is in your hands the piece travels at our risk. You can still return it within 7 days after it has arrived.`, ['arrived: It has arrived']],
     ['delivered', () => here, [], 'Delivered.', `${MIND} ${FAULT}`, [SEND_BACK]],
     ['collected', () => ({ ...here, ...collect() }), [], 'Collected.', `${MIND} ${FAULT}`, [SEND_BACK]],
     ['delivered, after the 7 days', () => ({ ...here, sentAt: days(-12), deliveredAt: days(-10) }), [], 'Delivered.', FAULT, [SEND_BACK]],
@@ -205,6 +213,20 @@ describe('the order page after payment and other endings (13.7)', () => {
     expect(await texts({ ...sent, ...OTHER })).toContain(`A text to pass on “A parcel for you comes with Test Courier in the next days. ${PARCEL}”`)
     expect(await texts({ ...sent })).not.toMatch(/For another address|A text to pass on/)
     expect(await texts({ ...bought({ byTransfer: true, paymentId: `bank:${++n}`, refundSeen: SUM, refunded: SUM, refundedAt: later(-10) }) })).toMatch(/We sent ₹2,46,100 to your account on 26 December 2026\..*Paid by bank transfer, seen on 24 December 2026\./)
+  })
+  it('asks whoever no longer wants what is on its way to refuse the parcel, and nobody to sign for it', async () => {
+    const o = await order({ ...sent, ...OTHER, ...was, ...unwanted, sentAt: days(-3) }, [['alarm', 'return']]), p = await page(o), { seller } = await import('@/lib/cms'), { text } = await import('@/lib/orders/texts')
+    expect(p.h1).toBe('Your piece is on its way.'); expect(p.says).toBe(`${words(text('returning', await seller(), o))} Please tell Meera too.`)
+    expect(p.text).not.toMatch(/signs? for it|You can still return it|to pass on|have a photo identity card|If you no longer want it/)
+    // It may be at his door all the same. Then he says so here, but that is not what we ask of him.
+    expect(p.text).toContain('Has somebody taken it in all the same? It has arrived'); expect(p.html).not.toMatch(/btn primary[^>]*value="arrived"/); expect(p.does[0]).toBe('arrived: It has arrived')
+    // What went out after he had told us is another parcel.
+    expect((await page(await order({ ...sent, ...unwanted, returnAskedAt: days(-9), sentAt: days(-1) }))).says).toContain('You sign for it.')
+  })
+  it('announces no new parcel to whoever did not want the last one', async () => {
+    const wants = async (done: string | null) => (await page(await order({ ...paid, ...taken(), ...was, promisedBy: days(5), ...unwanted }, [...BACK, ['alarm', 'return', { doneAt: done }]]))).text
+    expect(await wants(null)).not.toMatch(/What happens next|we pack it|pack it and hand it|Goes to|If you wait/); expect(await wants(null)).toContain('have not kept that date')
+    expect(await wants(later(-5))).toMatch(/If you wait, you need do nothing\..*Goes to Anitha Test, Kochi, 682001\..*What happens next We check the piece, pack it and hand it to an insured courier\./)
   })
   it('says what a late order means, also for a piece that is made for him', async () => {
     const said = 'We promised your piece by 24 December 2026 and have not kept that date. You can wait for it, or cancel and get the full amount back.'

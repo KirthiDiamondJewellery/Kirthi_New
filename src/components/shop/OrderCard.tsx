@@ -12,7 +12,7 @@ import { tie } from '@/lib/text'
 import { Callable } from './AskUs'
 import { fields } from './fields'
 import { PriceParts } from './PriceParts'
-import { caseOf } from './says'
+import { caseOf, refuses } from './says'
 import { allOf, ThePiece } from './ThePiece'
 
 // ---- What every page of an order is made of ----
@@ -81,12 +81,12 @@ function PanAgain({ o, site }: { o: Order; site: Site }) {
 }
 
 /** The first promised day has passed. Then the buyer reads it here, and can end the order himself, also a piece that is made for him. */
-function Late({ o, site, may }: { o: Order; site: Site; may: (step: string) => boolean }) {
+function Late({ o, site, may, told }: { o: Order; site: Site; may: (step: string) => boolean; told: boolean }) {
   const parcel = o.state === 'sent' && o.delivery === 'courier', moved = o.promisedBy && o.promisedFirst && o.promisedBy > o.promisedFirst && new Date(o.promisedBy) > site.now
   return (
     <section className="wrap">
       <p className="says">{tie(text('late', site, o))}</p>
-      {parcel ? <p>If you no longer want it, refuse the parcel or call us. You get the full amount back.</p>
+      {told ? null : parcel ? <p>If you no longer want it, refuse the parcel or call us. You get the full amount back.</p>
         : o.state !== 'sent' ? <p>{tie(`If you wait, you need do nothing.${moved ? ` The new date is ${day(new Date(o.promisedBy!))}. Your right to cancel because of the first date stays.` : ''}`)}</p> : null}
       {may('cancel') ? <Step order={o} name="cancel">Cancel and refund {money(o.paidAmount ?? 0)}</Step> : null}
     </section>
@@ -141,23 +141,23 @@ export function OrderCard({ x, site }: { x: OrderNow; site: Site }) {
   const { order: o, events } = x, { now, s } = site, copy = o.pieceCopy, price = o.priceCopy, may = (step: string) => can(x, step, { kind: 'buyer' }, site) === true
   const late = isLate(o, now), goes = ['paid', 'making', 'sent'].includes(o.state), wish = openAlarms(events, 'cancel-wish')[0], at = boutique(site, o.collectAt), [who] = toCall(site, o)
   const notes = [...events].reverse().filter((e) => e.kind === 'mail' && e.what === 'added' && e.to === 'buyer' && e.text?.trim())
-  const next = o.state === 'paid' && !(o.promisedBy && new Date(o.promisedBy) < now), cares = who?.name && !['cancelled', 'returned'].includes(o.state)
+  const kind = caseOf(x, now), unwanted = refuses(x, kind), next = o.state === 'paid' && !unwanted && !(o.promisedBy && new Date(o.promisedBy) < now), cares = who?.name && !['cancelled', 'returned'].includes(o.state)
   const agreed = (
     <>
       {cares ? <p><Callable line={`${who.name} looks after your order: ${who.phone}`} site={site} /></p> : null}
       {notes.map((e) => <p key={e.id}>This now belongs to your order: &ldquo;{tie(e.text!.trim())}&rdquo;</p>)}
     </>
   )
-  const passOn = o.state === 'sent' && o.delivery === 'courier' && o.recipientName?.trim()
+  const passOn = kind === 'on-its-way' && o.recipientName?.trim()
   return (
     <>
       {o.panWanted ? <PanAgain o={o} site={site} /> : null}
-      {late ? <Late o={o} site={site} may={may} /> : null}
+      {late ? <Late o={o} site={site} may={may} told={unwanted} /> : null}
       {wish ? <section className="wrap"><p className="says">{tie(`You asked at ${near(new Date(wish.at), now)} to cancel. We call you ${callDay(now, site.boutiques)}.`)}</p></section> : null}
       {may('arrived') ? (
         <section className="wrap">
           {passOn ? <><h2 className="sec">A text to pass on</h2><p>&ldquo;{tie(`A parcel for you comes with ${o.courier?.trim() || s.courierName?.trim() || 'an insured courier'} in the next days. ${text('parcel', site, o)}`)}&rdquo;</p></> : null}
-          <Step order={o} name="arrived" main>It has arrived</Step>
+          {unwanted ? <div className="or"><p className="note">Has somebody taken it in all the same?</p><Step order={o} name="arrived">It has arrived</Step></div> : <Step order={o} name="arrived" main>It has arrived</Step>}
         </section>
       ) : null}
       <section className="wrap">
@@ -166,13 +166,13 @@ export function OrderCard({ x, site }: { x: OrderNow; site: Site }) {
         {copy ? <ThePiece copy={copy}>{allOf(copy, o.huid).map((line) => <p key={line}>{tie(line)}</p>)}</ThePiece> : null}
         {price ? <ThePrice price={price} ways={o.delivery ? [o.delivery] : []} /> : null}
         {paidBy(o) ? <p>{tie(paidBy(o)!)}</p> : null}
-        {goes ? <p>{tie(o.delivery === 'collect' ? `You collect it${at ? ` at ${at.locality}` : ''}.` : `Goes to ${[o.recipientName?.trim() || o.buyerName, o.town, o.pin].filter(Boolean).join(', ')}.${o.state === 'sent' ? '' : ' For another address, please call us.'}`)}</p> : null}
+        {goes && !(unwanted && o.state !== 'sent') ? <p>{tie(o.delivery === 'collect' ? `You collect it${at ? ` at ${at.locality}` : ''}.` : `Goes to ${[o.recipientName?.trim() || o.buyerName, o.town, o.pin].filter(Boolean).join(', ')}.${o.state === 'sent' ? '' : ' For another address, please call us.'}`)}</p> : null}
         {next ? null : agreed}
       </section>
       {next ? <section className="wrap"><h2 className="sec">What happens next</h2><p><Callable line={text('next', site, o)} site={site} /></p>{agreed}</section> : null}
       <section className="wrap questions">
         {late || wish ? null : <Cancel o={o} site={site} may={may} />}
-        {caseOf(x, now) === 'delivered' ? <Return o={o} now={now} /> : null}
+        {kind === 'delivered' ? <Return o={o} now={now} /> : null}
         <Terms order={o} now={now} />
       </section>
       <section className="wrap">

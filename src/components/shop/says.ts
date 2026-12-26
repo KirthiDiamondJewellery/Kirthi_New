@@ -13,7 +13,7 @@ import { addressLine } from '@/lib/text'
 export type Case =
   | 'waiting' | 'failed' | 'taken' | 'pending' | 'unknown' | 'wrong' | 'no-link' | 'over' | 'transfer' | 'transfer-over'
   | 'expired' | 'money-waits' | 'too-late' | 'ended-by-buyer' | 'ended-by-house' | 'cancelled-by-buyer' | 'cancelled-by-house'
-  | 'paid' | 'about-to-begin' | 'being-made' | 'on-its-way' | 'to-collect' | 'delivered' | 'returning' | 'in-repair' | 'returned' | 'lost'
+  | 'paid' | 'about-to-begin' | 'being-made' | 'on-its-way' | 'unwanted' | 'back-here' | 'to-collect' | 'delivered' | 'returning' | 'in-repair' | 'returned' | 'lost'
   | 'held' | 'held-over' | 'ordering' | 'ordered' | 'hold-over' | 'sold'
 
 /** In these cases the page has the link to pay, and says until when. */
@@ -24,6 +24,10 @@ const ahead = (iso: string | null | undefined, now: Date) => Boolean(iso && new 
 export const ending = ({ events }: OrderNow) => events.find((e) => e.kind === 'step' && ['late', 'cancel', 'end', 'end-paid', 'replaced'].includes(e.what))
 /** The buyer has said that the piece comes back, and it has not been sent to him again since. */
 const comesBack = (o: Order) => Boolean(o.returnAskedAt && !(o.sentAt && o.sentAt > o.returnAskedAt))
+/** The parcel has come back to the house, and the piece has not left it again since. In its row the order then stands where it stood before. */
+const cameBack = ({ events }: OrderNow) => events.find((e) => e.kind === 'step' && ['came-back', 'send', 'ready'].includes(e.what))?.what === 'came-back'
+/** He has said that he does not want what was on its way to him, and nobody has settled that with him yet. */
+export const refuses = (x: OrderNow, kind: Case) => kind === 'unwanted' || (kind === 'back-here' && openAlarms(x.events, 'return').length > 0)
 
 export function caseOf(x: OrderNow, now: Date): Case {
   const { order: o } = x, by = ending(x)?.what
@@ -41,10 +45,10 @@ export function caseOf(x: OrderNow, now: Date): Case {
       if (o.state === 'expired') return 'expired'
       if (o.number || o.refundDue != null) return by === 'cancel' ? 'cancelled-by-buyer' : 'cancelled-by-house'
       return by === 'cancel' || by === 'replaced' ? 'ended-by-buyer' : 'ended-by-house'
-    case 'paid': return 'paid'
-    case 'making': return o.workToldAt ? 'being-made' : 'about-to-begin'
-    case 'sent': return o.delivery === 'collect' ? 'to-collect' : 'on-its-way'
-    case 'delivered': return o.repairSince ? 'in-repair' : comesBack(o) ? 'returning' : 'delivered'
+    case 'paid': return cameBack(x) ? 'back-here' : 'paid'
+    case 'making': return cameBack(x) ? 'back-here' : o.workToldAt ? 'being-made' : 'about-to-begin'
+    case 'sent': return o.delivery === 'collect' ? 'to-collect' : comesBack(o) ? 'unwanted' : 'on-its-way'
+    case 'delivered': return o.repairSince ? (cameBack(x) ? 'back-here' : 'in-repair') : comesBack(o) ? 'returning' : 'delivered'
     case 'returned': return o.returnWhy === 'lost' ? 'lost' : 'returned'
     case 'held': return ahead(o.holdUntil, now) ? 'held' : 'held-over'
     case 'released': return !x.next ? 'hold-over' : x.next.state === 'awaiting' ? 'ordering' : 'ordered'
@@ -127,6 +131,11 @@ const SAYS: Record<Case, (c: C) => string[]> = {
       `Until it is in ${who ? `${who}’s` : 'your'} hands the piece travels at our risk.${!o.madeToOrder && !o.deliveredAt ? ` You can still return it within ${LIMITS.returnDays} days after it has arrived.` : ''}`,
     ]
   },
+  // The parcel is to be refused, and that is for whoever stands at the door.
+  unwanted: (c) => ['Your piece is on its way.', `${t(c, 'returning')}${c.o.recipientName?.trim() ? ` Please tell ${c.o.recipientName.trim()} too.` : ''}`],
+  'back-here': ({ x, o }) => ['Your piece is back with us.', `The parcel has come back. ${!refuses(x, 'back-here') ? (o.delivery === 'collect' ? 'You get an e-mail when it is ready to collect.' : 'We will call you before we send it again.')
+    // What he has had already he may want repaired, and not taken back.
+    : o.deliveredAt || !o.returnAskedAt ? 'We will call you.' : `You told us on ${day(new Date(o.returnAskedAt))} that you no longer want the piece. We will call you, and you get the full amount back.`}`],
   'to-collect': ({ o, site }) => { const b = boutique(site, o.collectAt); return ['Your piece is ready to collect.', `It is ready for you${b ? ` at ${b.name}, ${addressLine(b)}. ${openWhen([b])}` : '.'} Please bring a photo identity card and your order number${o.otherCollects?.trim() ? `; ${o.otherCollects.trim()} may also collect it` : ''}.`] },
   delivered: (c) => { const until = returnUntil(c.o); return [there(c.o), until && until > c.site.now ? t(c, 'mind') : '', t(c, 'fault')] },
   returning: (c) => [there(c.o), t(c, 'returning')],
