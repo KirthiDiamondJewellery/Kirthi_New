@@ -377,7 +377,7 @@ figure.fig figcaption { margin-top: 8px; font-size: 14px; color: var(--mute); di
 .align-center { --at: center; text-align: center; justify-items: center; }
 .align-end { --at: end; text-align: end; justify-items: end; }
 /* Words move to the middle or the end. Pictures and lists keep the whole column. */
-:is(.align-center, .align-end) > :is(:has(.media), .tiles, .stories, .strip, .journal-list, ul, ol, dl) { justify-self: stretch; }
+:is(.align-center, .align-end) > :is(:has(.media), .tiles, .stories, .strip, .journal-list, .people, ul, ol, dl) { justify-self: stretch; }
 /* With the words go their buttons, a number to call and the marks of a list. What names a picture, or one side of it, keeps its place beneath it. */
 :is(.align-center, .align-end) :is(.cta, .place, .cert > div) { display: grid; justify-items: var(--at); }
 :is(.align-center, .align-end) :is(.actions, .map-links) { justify-content: var(--at); }

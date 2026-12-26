@@ -174,16 +174,21 @@ export async function widthSettings(page: Page, url: string, fail: Say) {
       const good = words ? left >= from - 1 && right <= to + 1 : (width < 900 && (!full || table)) || (Math.abs(left - from) < 2 && Math.abs(right - to) < 2)
       if (!good) fail(`at ${width} px ${what} stands from ${left} to ${right} instead of ${from} to ${to}`)
     }
-    // "Alignment" moves the words, and with them the heading, the buttons and the number that belong to them. On a wide screen the heading of a section keeps its column.
-    const { set, astray } = await page.evaluate((margin) => {
+    // "Alignment" moves the words, and with them the heading, the buttons and the number that belong to them. On a wide screen the heading of a section keeps its column. A list keeps its whole width.
+    const { set, astray, shrunk } = await page.evaluate((margin) => {
       const set = [...document.querySelectorAll('.align-center, .align-end')], r = document.createRange()
-      return { set: set.length, astray: set.flatMap((s) => [
+      return { set: set.length, shrunk: set.flatMap((s) => {
+        const full = s.appendChild(document.createElement('div')); full.style.justifySelf = 'stretch'
+        const room = full.getBoundingClientRect().width; full.remove()
+        return [...s.querySelectorAll(':scope > :is(.people, .tiles, .stories, .strip, .journal-list)')].map((e) => [Math.round(e.getBoundingClientRect().width), Math.round(room)]).filter(([is, whole]) => is < whole - 2).map(([is, whole]) => `${s.getAttribute('data-block')} (${is} of ${whole} px)`)
+      }), astray: set.flatMap((s) => [
         ...[...s.querySelectorAll(':is(.cta, .place) > *')].filter((e) => { r.selectNodeContents(e); const is = r.getBoundingClientRect(), box = e.parentElement!.getBoundingClientRect(); return is.width && Math.abs(s.matches('.align-end') ? is.right - box.right : (is.left + is.right - box.left - box.right) / 2) > 2 }),
         ...[...s.querySelectorAll(':scope > .sec')].filter((e) => innerWidth >= 900 && !e.closest('[data-ground="stone"]') && Math.abs(e.getBoundingClientRect().left - margin) > 2),
       ].map((e) => `“${e.textContent}” in ${s.getAttribute('data-block')}`)) }
     }, margin)
     if (!set) fail('nothing on this page stands in the middle or at the end')
     if (astray.length) fail(`at ${width} px these do not stand where the words they belong to were put: ${astray.slice(0, 4).join(', ')}`)
+    if (shrunk.length) fail(`at ${width} px these lists do not have the whole width of their column: ${shrunk.slice(0, 4).join(', ')}`)
   }
 }
 
