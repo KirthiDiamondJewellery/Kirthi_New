@@ -97,6 +97,10 @@ html[data-theme='dark'] .kd-card h3 b { color: #d9b06a; }
 .kd-card p { margin: 0; opacity: 0.75; font-size: 14px; }
 .kd-card .kd-more { font-size: 14px; text-decoration: underline; min-height: 44px; display: inline-flex; align-items: center; }
 
+/* A folded row with its photograph */
+.kd-row { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.kd-row img { width: 36px; height: 36px; flex: none; object-fit: cover; border-radius: 5px; margin: -4px 0; }
+
 /* Why a photograph or film is not ready */
 .kd-why { margin: -10px 0 22px; font-size: 14px; }
 .kd-why p { margin: 0; }
