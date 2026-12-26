@@ -100,9 +100,11 @@ html[data-theme='dark'] .kd-card h3 b { color: #d9b06a; }
 .kd-card p { margin: 0; opacity: 0.75; font-size: 14px; }
 .kd-card .kd-more { font-size: 14px; text-decoration: underline; min-height: 44px; display: inline-flex; align-items: center; }
 
-/* A folded row with its photograph */
+/* A folded row with its photograph, and the ways to fill a list of photographs in one go */
 .kd-row { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
 .kd-row img { width: 36px; height: 36px; flex: none; object-fit: cover; border-radius: 5px; margin: -4px 0; }
+.kd-several { display: flex; flex-wrap: wrap; gap: 4px 24px; }
+.kd-several .btn { margin: 0; min-height: 44px; }
 
 /* Why a photograph or film is not ready */
 .kd-why { margin: -10px 0 22px; font-size: 14px; }
