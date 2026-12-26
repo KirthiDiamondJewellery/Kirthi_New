@@ -46,6 +46,18 @@ export async function backCloses(page: Page, base: string, fail: Say) {
   if (!(await until(page, ''))) fail(`after going back this still lies open on the page before: ${await open(page)}`)
 }
 
+/** A window that was shut before the browser had drawn it, as by two taps on a busy phone, does not take the next one with it. */
+export async function staysOpen(page: Page, url: string, fail: Say) {
+  await page.goto(url, { waitUntil: 'load' })
+  await page.waitForTimeout(400)
+  const press = () => page.locator('[data-open="enquire"]:visible').first().dispatchEvent('click')
+  await page.evaluate(() => { document.querySelector<HTMLElement>('[data-open="enquire"]')!.click(); document.getElementById('enquire')!.click() })
+  if (!(await until(page, ''))) return fail(`shut at once, this still lies open: ${await open(page)}`)
+  await press()
+  await page.waitForTimeout(900)
+  if ((await open(page)) !== 'enquire') fail('the enquiry sheet shuts by itself when it is opened after a hurried one')
+}
+
 /** On a computer whose scrollbar takes room of its own, opening a window must not push the page sideways. */
 export async function noJump(base: string, fail: Say) {
   const browser = withKey(await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] }))
