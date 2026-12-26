@@ -378,6 +378,9 @@ describe('several entries changed from the list', () => {
     const article = await payload.create({ collection: 'journal', data: { title: 'Signed', summary: 'S.', directAnswer: 'A.', author: signs.id, _status: 'published' } as never })
     const gone = await ask('DELETE', `/authors${several([signs.id, idle.id])}`, 'owner')
     expect([gone.says, gone.json.message]).toEqual([expect.stringMatching(/^“Signs”: This is in use and cannot be deleted/), 'Unable to delete 1 out of 2 Authors.'])
+    // What nobody has named yet is counted: its number would read like a name.
+    const blank = await Promise.all([1, 2].map(() => payload.create({ collection: 'pieces', draft: true, data: { _status: 'draft' } as never })))
+    expect((await ask('PATCH', `/pieces${several([...blank, bad].map((p) => p.id), '&draft=true')}`, 'editor', { reference: 'S 2032', _status: 'published' })).says).toMatch(/^“Bad words”, 2 without a name: This is not on the site yet/)
     // A name as long as a paragraph is known by its beginning.
     const long = await piece({ name: `A ring ${'of a very long name '.repeat(20)}`, shortDescription: 'A private consultation.', _status: 'draft' })
     expect((await ask('PATCH', `/pieces${several([long.id, good.id], '&draft=true')}`, 'editor', { _status: 'published' })).says).toMatch(/^“A ring of a very long name[^”]{20,33}…”: This cannot/)
