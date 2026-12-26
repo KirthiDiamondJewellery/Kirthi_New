@@ -11,6 +11,7 @@ import { reading, tooSmall } from './reading'
 import { lighthouseBudgets, WIDTHS } from './site'
 import { templatesInWebKit } from './webkit'
 import { roomForWords } from './look'
+import { movedWhole } from './look'
 
 const BASELINES = 'tests/visual'
 
@@ -485,7 +486,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
       { blockType: 'richText', body: rich('It weighs 4.2 g and took 2 weeks. The next weighed 12 g and took 3 weeks, open from 10:00 to 19:00, and the third had 24 stones of 1.2 mm, seen in Kochi 682024 within 2 to 4 weeks of the first, or asked about on +91 98470 00001 in 3 days.') },
       { blockType: 'image', media: upright }, { blockType: 'beforeAfter', heading: 'From paper to gold', before: photo, after: second, beforeLabel: 'Drawing', afterLabel: 'Finished piece' }, { blockType: 'timeline', mode: 'manual', entries: dates },
       ...['Visiting', 'Price', 'Certificates', 'Price', 'Repairs'].map((heading) => ({ blockType: 'faqGroup', heading, faqs: [faq, long] })),
-      ...['center', 'end'].flatMap((alignment) => [{ blockType: 'beforeAfter', heading: 'Two sides', before: photo, after: second }, { blockType: 'richText', heading: 'With a drawing', body: pictured }, { blockType: 'callToAction', heading: 'Call us', text: 'In daylight and under the lamp we show how one stone differs from the next.', action: 'call' }, { blockType: 'boutiqueCard' }, { blockType: 'people', mode: 'manual', people: [personId] }].map((b) => ({ ...b, alignment }))),
+      ...['center', 'end'].flatMap((alignment) => [{ blockType: 'beforeAfter', heading: 'Two sides', before: photo, after: second }, { blockType: 'richText', heading: 'With a drawing', body: pictured }, { blockType: 'callToAction', heading: 'Call us', text: 'In daylight and under the lamp we show how one stone differs from the next.', action: 'call' }, { blockType: 'boutiqueCard' }, { blockType: 'people', mode: 'manual', people: [personId] }, { blockType: 'faqGroup', heading: 'Asked here', faqs: [long] }].map((b) => ({ ...b, alignment }))),
     ]
     await need('a page with every ground and width', '/api/pages', { title: 'Every ground and width', slug: 'template-looks', layout: [...looks, ...inText], _status: 'published' })
     await need('an article with every ground and width', '/api/journal', { title: 'Every ground and width', slug: 'template-article-looks', summary: 'A test of the looks.', directAnswer: 'A test of the looks.', author, publishedOn: '2020-01-01T00:00:00.000Z', layout: [...looks, ...inText], sources: [{ title: 'A source whose title is so long that it takes more than one line of an article, on a wide screen as well as on a phone', url: 'https://example.com/report' }, { title: 'A short source' }], _status: 'published' })
@@ -501,9 +502,16 @@ export async function templateChecks(base: string, admin: { email: string; passw
     }
     for (const path of ['/shop', '/journal', '/template-kochi']) await roomForWords(eye, base + path, (m) => fail(`${path}: ${m}`))
     await yearsWhole(eye, base + '/journal/template-article-looks', (m) => fail(`The dates in an article: ${m}`))
+    // The kinds of section that are not on those two pages in the middle and at the end.
+    const technique = await need('a technique with an upright photograph', '/api/techniques', { name: 'Hand setting', explanation: 'Each claw is cut for its stone.', photographs: [{ item: upright, caption: 'Held at the bench, before the last of its four claws is closed over the stone and polished' }] })
+    await need('a page set to the middle and to the end', '/api/pages', { title: 'In the middle and at the end', slug: 'template-middle', _status: 'published', layout: ['center', 'end'].flatMap((alignment) => [
+      { blockType: 'faqGroup', heading: 'Questions', faqs: [faq, long] }, { blockType: 'processSteps', heading: 'Steps', steps: [{ title: 'Drawing', text: 'By hand.' }, { title: 'Setting', text: 'Under the loupe.' }] }, { blockType: 'timeline', mode: 'manual', entries: dates }, { blockType: 'techniques', mode: 'manual', techniques: [technique] },
+      { blockType: 'comparisonTable', columns: [{ label: 'GIA' }, { label: 'IGI' }], rows: [{ label: 'Founded', cells: [{ value: '1931' }, { value: '1975' }] }] }, { blockType: 'embed', url: base + '/', title: 'A film' }].map((b) => ({ ...b, alignment }))) })
+    if (!(await until(async () => (await read('/template-middle')).status === 200, 20000, 500))) return fail('The page set to the middle and to the end did not appear')
+    for (const path of ['/template-looks', '/journal/template-article-looks', '/template-middle']) await movedWhole(eye, base + path, (m) => fail(`${path}: ${m}`))
     await need('the words of The Boutique', '/api/pages', { title: 'What we make', slug: 'shop', kicker: 'From the bench', introduction: 'Words written for the list of pieces.', layout: [{ blockType: 'callToAction', heading: 'Ask beneath the list', action: 'whatsapp' }], _status: 'published' })
     await need('the words of The Journal', '/api/pages', { title: 'Notes from the bench', slug: 'journal', introduction: 'Words written for the list of articles.', _status: 'published' })
-    await need('the words of Contact', '/api/pages', { title: 'Talk to us', slug: 'contact', layout: [{ blockType: 'boutiqueCard' }, { blockType: 'enquiryForm', heading: 'What to write', text: 'Words above the form.' }], _status: 'published' })
+    await need('the words of Contact', '/api/pages', { title: 'Talk to us', slug: 'contact', layout: [{ blockType: 'boutiqueCard' }, { blockType: 'enquiryForm', heading: 'What to write', text: 'Words above the form.', alignment: 'center' }], _status: 'published' })
     // So do the sections of the home page: below the parts of the house, in the order they were put, without the hidden one.
     const homeLayout = ((await (await fetch(base + '/api/globals/home?depth=0', { headers: auth })).json()) as { layout?: unknown[] }).layout ?? []
     await post('/api/globals/home', { layout: [{ blockType: 'pullQuote', quote: 'A sentence for the home page.' }, { blockType: 'pieceSelection', heading: 'Chosen for the home page', mode: 'manual', pieces: [pieceIds[2]] }, { blockType: 'pullQuote', quote: 'Kept back for now.', hidden: true }] })
@@ -523,6 +531,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
       }
       const own = (await read('/contact')).html
       if ((own.match(/id="enquire-form"/g) ?? []).length !== 1 || own.indexOf('What to write') > own.indexOf('id="enquire-form"')) fail('The form does not stand once, beneath the heading written for it')
+      await movedWhole(eye, base + '/contact', (m) => fail(`/contact, with the form in the middle: ${m}`))
       const page = await (await browser.newContext({ viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true })).newPage()
       for (const path of ['/', '/shop', '/journal', '/contact']) {
         await page.goto(base + path, { waitUntil: 'networkidle' })

@@ -376,14 +376,20 @@ figure.fig figcaption { margin-top: 8px; font-size: 14px; color: var(--mute); di
 .sequence { grid-template-columns: minmax(0, 1fr); }
 .align-center { --at: center; text-align: center; justify-items: center; }
 .align-end { --at: end; text-align: end; justify-items: end; }
-/* Words move to the middle or the end. Pictures and lists keep the whole column. */
-:is(.align-center, .align-end) > :is(:has(.media), .tiles, .stories, .strip, .journal-list, .people, ul, ol, dl) { justify-self: stretch; }
-/* With the words go their buttons, a number to call and the marks of a list. What names a picture, or one side of it, keeps its place beneath it. */
+/* Words move to the middle or the end. Pictures, lists and tables keep the whole column. */
+:is(.align-center, .align-end) > :is(:has(.media), .tiles, .stories, .strip, .journal-list, .people, .techniques, .rows, .questions, .cmp-frame, .embed, ul, ol, dl) { justify-self: stretch; }
+/* With the words go their buttons, a number to call and the marks and numbers of a list. What names a picture, one side of it or a field of the form keeps its place beside it. */
 :is(.align-center, .align-end) :is(.cta, .place, .cert > div) { display: grid; justify-items: var(--at); }
-:is(.align-center, .align-end) :is(.actions, .map-links) { justify-content: var(--at); }
+:is(.align-center, .align-end) :is(.actions, .map-links, .words) { justify-content: var(--at); }
 :is(.align-center, .align-end) .richtext :is(ul, ol) { padding-left: 0; list-style-position: inside; }
-:is(.align-center, .align-end) :is(figcaption, .ends) { text-align: start; }
-:is(.align-center, .align-end) > :is(.compare, .ends, .gallery) { justify-self: var(--at); width: 100%; }
+:is(.align-center, .align-end) .rows > * { grid-template-columns: 1fr; }
+:is(.align-center, .align-end) :is(figcaption, .ends, .form) { text-align: start; }
+:is(.align-center, .align-end) > :is(.compare, .ends, .gallery, .form) { justify-self: var(--at); width: 100%; }
+/* A sentence or a photograph narrower than its cell moves as a whole. A question to press leaves its sign at the end of the line, and in the middle an unseen one stands opposite. */
+:is(.align-center, .align-end) :is(.sub, .alone, .questions :is(p, .richtext)) { margin-left: auto; }
+.align-center :is(.sub, .alone, .questions :is(p, .richtext)) { margin-right: auto; }
+:is(.align-center, .align-end) .questions h3 { flex: 1; }
+.align-center .questions summary::before { content: "+"; visibility: hidden; font: 400 22px/1 var(--sans); }
 .space-s { height: 24px; } .space-m { height: 56px; } .space-l { height: 104px; }
 hr.rule { border: 0; border-top: 1px solid var(--rule); margin: 0 var(--pad); }
 .embed { position: relative; aspect-ratio: 16 / 9; border-radius: 20px; overflow: hidden; }
@@ -767,7 +773,7 @@ section.wrap.full > :is(.richtext, blockquote) { grid-column: 2; }
   .thread, .skip, .dock, .bar-actions, .menu-btn, .back-home, .gallery-meta, [data-block="jumps"] { display: none !important; }
   /* The answers that are closed on the screen are printed too. */
   .questions ::details-content { content-visibility: visible; }
-  .questions summary::after { content: none !important; }
+  .questions summary::before, .questions summary::after { content: none !important; }
   main { min-height: 0; }
   .gallery-track { flex-wrap: wrap; }
   .gallery-track > * { flex-basis: calc(50% - 6px); }
