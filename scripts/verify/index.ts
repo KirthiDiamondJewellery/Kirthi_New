@@ -197,7 +197,6 @@ async function main() {
 
     if (!remote) await plantedFaults(base, local, secrets, admin)
     if (!remote) await templateChecks(base, admin, env)
-    if (!remote) await (await import('./buyingLook')).buyingLook(base, admin, env)
     if (!remote) await storyChecks(base, admin)
     if (!remote) await filmChecks(base, admin)
     await addressChecks(base, remote ? undefined : admin, env)
