@@ -72,9 +72,10 @@ export const readPaper: NonNullable<UploadConfig['handlers']>[number] = async (r
 export const lockAway: Endpoint = { path: '/:id/lock-away', method: 'post', handler: async (req) => {
   if (!isEditorOrOwner({ req })) throw refuse('An editor or the owner does this.', 403)
   if (!papersKey()) throw refuse(NO_LOCK)
-  const { payload } = req, id = String(req.routeParams?.id), paper = await payload.findByID({ collection: 'documents', id, depth: 0, disableErrors: true, req, overrideAccess: true })
+  const { payload } = req, id = String(req.routeParams?.id), find = () => payload.findByID({ collection: 'documents', id, depth: 0, disableErrors: true, req, overrideAccess: true }), paper = await find()
   if (!paper?.filename) throw refuse('This paper is not there any more.', 404)
-  if (!liesOpen(paper)) throw refuse('This paper lies in the locked store already.')
+  // When somebody else was faster, what was asked for is done. The page then shows how it is.
+  if (!liesOpen(paper)) return Response.json({ moved: false })
   const [old] = placesOf(paper), prefix = newFolder('documents'), path = `${prefix}/${paper.filename}`
   const read = async (at: string) => {
     const answer = await load(at, await head(at, { token: keyOf('documents', at) }))
@@ -105,8 +106,8 @@ export const lockAway: Endpoint = { path: '/:id/lock-away', method: 'post', hand
     await commitTransaction(req)
   } catch (e) { await killTransaction(req); throw e }
   await takeOut(req, 'documents', [moved ? old : path])
-  if (!moved) throw refuse('Somebody changed this paper while it was being moved, so it stays where it was. Open it again and press the button once more.', 409)
-  return Response.json({ moved })
+  if (moved || !liesOpen(await find())) return Response.json({ moved })
+  throw refuse('Somebody changed this paper while it was being moved, so it stays where it was. Open it again and press the button once more.', 409)
 } }
 
 /** How the storage plugin keeps papers: in the locked store once its key is there, and until then in the open one, under names that nobody can guess. */

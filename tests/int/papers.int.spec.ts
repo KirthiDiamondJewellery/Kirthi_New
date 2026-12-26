@@ -309,7 +309,9 @@ describe('a paper from the time before there was a locked store', () => {
     const { docs: [line] } = await now.payload.find({ collection: 'audit-log', where: { document: { equals: String(signed.id) } }, sort: '-id', limit: 1 })
     // The name of a file can be the name of a client, so the log does not have it.
     expect(line).toMatchObject({ action: 'moved into the locked store', title: `Paper ${signed.id}`, userEmail: 'editor@test.invalid' })
-    expect(await said(await move(signed, who.editor))).toEqual([400, 'This paper lies in the locked store already.'])
+    // Asked once more by a page that was open since before, it is done already. That is no fault, and the page shows how it is.
+    const again = await move(signed, who.editor)
+    expect([again.status, await again.json()]).toEqual([200, { moved: false }])
     expect(await note(await openPapers('editor'))).toMatch(/ 1 .* report\.png Certificate$/)
 
     expect((await move(report, who.owner)).status).toBe(200)
@@ -355,7 +357,8 @@ describe('a paper from the time before there was a locked store', () => {
   })
   it('is moved once when two press the button in the same moment, and no second copy stays behind', async () => {
     const { data, signed, report } = await before()
-    expect((await Promise.all([move(signed, who.owner), move(signed, who.editor)])).map((r) => r.status).sort()).toEqual([200, 409])
+    const answers = await Promise.all([move(signed, who.owner), move(signed, who.editor)])
+    expect([answers.map((r) => r.status), (await Promise.all(answers.map((r) => r.json()))).filter((a) => a.moved).length]).toEqual([[200, 200], 1])
     expect(lies()).toEqual({ open: ['<key>/report.png'], locked: ['locked/<key>/signed.png'] })
     expect((await bytes(await read(signed, who.owner))).equals(data)).toBe(true)
     await remove(signed, report)
