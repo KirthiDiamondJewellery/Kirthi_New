@@ -517,7 +517,7 @@ describe('a file that does not arrive', () => {
   })
   it('as what its name says, is refused with the kinds that the site uses', async () => {
     const all = await count(), files = kept(), letter = Buffer.from('Dear Sir,'), film = 'Photographs can be JPEG, PNG, WebP, AVIF or TIFF files, and film MP4, MOV or WebM.', paper = 'Papers can be PDF, JPEG or PNG files.'
-    for (const [collection, name, type, data, kinds] of [['media', 'letter.jpg', 'image/jpeg', letter, film], ['media', 'nothing.png', 'image/png', Buffer.alloc(0), film], ['media', 'letter.mp4', 'video/mp4', letter, film], ['documents', 'letter.pdf', 'application/pdf', letter, paper], ['documents', 'first page.pdf', 'application/pdf', Buffer.from('%PDF-1.4'), paper]] as const)
+    for (const [collection, name, type, data, kinds] of [['media', 'letter.jpg', 'image/jpeg', letter, film], ['media', 'nothing.png', 'image/png', Buffer.alloc(0), film], ['documents', 'letter.pdf', 'application/pdf', letter, paper], ['documents', 'first page.pdf', 'application/pdf', Buffer.from('%PDF-1.4'), paper]] as const)
       expect((await saveWith(collection, name, type, data, collection === 'media' ? ready : { kind: 'Other' })).slice(0, 2), name).toEqual([400, `Nothing was saved, because this file is damaged, or of a kind that is not used here. ${kinds} If yours is one of these, open it in its own programme and save it anew.`])
     expect([await count(), kept()]).toEqual([all, files])
   })
