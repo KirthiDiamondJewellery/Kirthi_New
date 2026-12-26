@@ -29,9 +29,11 @@ describe('roles', () => {
     await expect(payload.findByID({ collection: 'pieces', id: draft.id, draft: true, overrideAccess: false })).rejects.toThrow()
   })
   it('a visitor cannot create an enquiry through the API, read enquiries or read the audit log', async () => {
-    await expect(payload.create({ collection: 'enquiries', data: { name: 'x', phone: '1' }, overrideAccess: false })).rejects.toThrow()
-    await expect(payload.find({ collection: 'enquiries', overrideAccess: false })).rejects.toThrow()
-    await expect(payload.find({ collection: 'audit-log', overrideAccess: false })).rejects.toThrow()
+    const whole = { name: 'Anita', phone: '+91 98765 43210', message: 'A ring for my mother.' }
+    await payload.create({ collection: 'enquiries', data: whole })
+    await expect(payload.create({ collection: 'enquiries', data: whole, overrideAccess: false })).rejects.toThrow(/not allowed/)
+    await expect(payload.find({ collection: 'enquiries', overrideAccess: false })).rejects.toThrow(/not allowed/)
+    await expect(payload.find({ collection: 'audit-log', overrideAccess: false })).rejects.toThrow(/not allowed/)
   })
   it('a contributor can draft but not publish', async () => {
     const d = await payload.create({ collection: 'pieces', data: { name: 'By contributor', _status: 'draft' } as never, draft: true, ...as('contributor') })
@@ -46,14 +48,14 @@ describe('roles', () => {
     await payload.delete({ collection: 'pieces', id: d.id, ...as('editor') })
   })
   it('only the owner manages users and reads the audit log', async () => {
-    await expect(payload.create({ collection: 'users', data: { email: 'n@test.invalid', password: 'test-password-1', role: 'editor' }, ...as('editor') })).rejects.toThrow()
-    await expect(payload.find({ collection: 'audit-log', ...as('editor') })).rejects.toThrow()
+    await expect(payload.create({ collection: 'users', data: { email: 'n@test.invalid', password: 'test-password-1', role: 'editor' }, ...as('editor') })).rejects.toThrow(/not allowed/)
+    await expect(payload.find({ collection: 'audit-log', ...as('editor') })).rejects.toThrow(/not allowed/)
     const log = await payload.find({ collection: 'audit-log', ...as('owner') })
     expect(log.totalDocs).toBeGreaterThan(0)
   })
   it('nobody can edit the audit log', async () => {
     const log = await payload.find({ collection: 'audit-log', limit: 1 })
-    await expect(payload.update({ collection: 'audit-log', id: log.docs[0].id, data: { action: 'x' }, ...as('owner') })).rejects.toThrow()
+    await expect(payload.update({ collection: 'audit-log', id: log.docs[0].id, data: { action: 'x' }, ...as('owner') })).rejects.toThrow(/not allowed/)
   })
   it('an editor cannot make themselves the owner', async () => {
     const u = await payload.update({ collection: 'users', id: users.editor.id, data: { role: 'owner' }, ...as('editor') })
@@ -102,6 +104,9 @@ describe('publishing rules', () => {
     expect(ai.readyToPublish).toBe(false)
     const tried = await payload.update({ collection: 'media', id: ai.id, data: { approved: true, approvedBy: 'Editor', approvedOn: '2026-02-01' }, ...as('editor') })
     expect([tried.approved, tried.approvedBy ?? null]).toEqual([false, null])
+    // The owner's tick alone is not enough: nobody can compare a picture with an original that is not named.
+    const alone = await payload.create({ collection: 'media', data: { alt: 'Bench, wider still', provenance: 'ai-extended', aiTool: 'Tool', aiNote: 'Extended the edges', approved: true }, file: file('bench-alone.png'), ...as('owner') })
+    expect(alone.readyToPublish).toBe(false)
     const approved = await payload.update({ collection: 'media', id: ai.id, data: { approved: true }, ...as('owner') })
     expect(approved.readyToPublish).toBe(true)
     await expect(payload.delete({ collection: 'media', id: original.id })).rejects.toThrow(/items made from it/)

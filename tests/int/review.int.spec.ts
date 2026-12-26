@@ -143,7 +143,9 @@ describe('addresses', () => {
   })
   it('a boutique refuses impossible coordinates and times', async () => {
     const base = { name: 'Test shop', streetAddress: '1 Road', locality: 'Kochi', phone: '+91 90000 00000', _status: 'published' }
-    await expect(payload.create({ collection: 'boutiques', data: { ...base, latitude: 999, hours: [{ days: ['Monday'], opens: '10:00', closes: '19:00' }] } as never })).rejects.toThrow()
-    await expect(payload.create({ collection: 'boutiques', data: { ...base, hours: [{ days: ['Monday'], opens: '25:99 <script>', closes: '19:00' }] } as never })).rejects.toThrow()
+    const add = (data: object) => payload.create({ collection: 'boutiques', data: { ...base, latitude: 9.99, longitude: 76.3, hours: [{ days: ['Monday'], opens: '10:00', closes: '19:00' }], ...data } as never }).then((b) => b._status, (e: { data?: { errors?: { path: string }[] } }) => e.data?.errors?.map((x) => x.path))
+    expect(await add({ latitude: 999 })).toEqual(['latitude'])
+    expect(await add({ hours: [{ days: ['Monday'], opens: '25:99 <script>', closes: '19:00' }] })).toContain('hours.0.opens')
+    expect(await add({})).toBe('published')
   })
 })
