@@ -41,10 +41,18 @@ export function bringKey(site: string, value: string) {
     return plain(input, { ...init, headers: { ...Object.fromEntries(new Headers(init?.headers ?? to?.headers)), ...key.headers } })
   }
 }
-/** A browser that brings the key wherever it goes. No page of the site loads anything from elsewhere, so it goes nowhere else. */
+/**
+ * A browser that brings the key wherever it goes. No page of the site loads anything from elsewhere, so it goes nowhere else.
+ * It also knows the helper into which the runner of these files wraps every function with a name, those handed to a page too:
+ * without it a check would stop there instead of saying what it saw.
+ */
 export function withKey<B extends Browser>(browser: B): B {
   const make = browser.newContext.bind(browser)
-  browser.newContext = (how) => make({ ...how, extraHTTPHeaders: { ...how?.extraHTTPHeaders, ...key.headers } })
+  browser.newContext = async (how) => {
+    const context = await make({ ...how, extraHTTPHeaders: { ...how?.extraHTTPHeaders, ...key.headers } })
+    await context.addInitScript('globalThis.__name = (f) => f')
+    return context
+  }
   return browser
 }
 

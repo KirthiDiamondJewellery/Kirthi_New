@@ -185,9 +185,11 @@ describe('a version that waits to go live', () => {
       await fetch('https://waiting.vercel.app.example.com/')
       expect(asked.map(([, h]) => h.get('x-vercel-protection-bypass'))).toEqual(['the-key', 'the-key', 'the-key', null, null])
       expect([asked[0][1].get('accept'), asked[2][1].get('user-agent')]).toEqual(['text/html', 'GPTBot'])
-      const contexts: unknown[] = [], browser = withKey({ newContext: async (how?: unknown) => { contexts.push(how) } } as never) as unknown as { newContext: (how?: object) => Promise<void> }
+      const contexts: unknown[] = [], given: string[] = [], browser = withKey({ newContext: async (how?: unknown) => { contexts.push(how); return { addInitScript: async (s: string) => { given.push(s) } } } } as never) as unknown as { newContext: (how?: object) => Promise<void> }
       await browser.newContext(); await browser.newContext({ viewport: null, extraHTTPHeaders: { accept: 'x' } })
       expect(contexts).toEqual([{ extraHTTPHeaders: { 'x-vercel-protection-bypass': 'the-key' } }, { viewport: null, extraHTTPHeaders: { accept: 'x', 'x-vercel-protection-bypass': 'the-key' } }])
+      // And each knows the helper into which the runner of the checks wraps the functions it hands to a page.
+      expect(given).toEqual(Array(2).fill('globalThis.__name = (f) => f'))
     } finally { globalThis.fetch = plain; key.headers = {} }
   })
   it('is not marked down for keeping search engines away, and for everything else it is', () => {

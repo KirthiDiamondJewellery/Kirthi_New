@@ -760,7 +760,6 @@ export async function storyChecks(base: string, admin: { email: string; password
     const paths = expect.map(([p]) => p)
     for (const width of WIDTHS) {
       const ctx = await browser.newContext({ viewport: { width, height: 800 }, hasTouch: width < 1024, isMobile: width < 768 })
-      await ctx.addInitScript('globalThis.__name = (f) => f') // the TypeScript runner wraps functions in this, also those handed to the page
       const page = await ctx.newPage()
       const errors: string[] = []
       // React needs eval in development only, and the site forbids it. That one notice is not the page's.
