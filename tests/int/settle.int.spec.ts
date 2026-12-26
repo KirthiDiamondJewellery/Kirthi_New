@@ -28,13 +28,19 @@ const ranOut = async (piece: Piece, x: Partial<Order> = {}) => {
   expect(ended).toMatchObject({ state: 'expired', holdsPiece: null, closedAt: w.at(0) })
   return { o: ended, late: () => w.rzp.pay(o.linkId!, 'captured', first.id) }
 }
-/** Razorpay with a list of payments that lacks this one, as a copy that lags behind. */
-const without = (id: string): Deps => ({ ...w.deps, fetcher: async (...x) => {
+/** Razorpay with a list of payments that lags behind: it lacks this one, or has it as it was. */
+const lagging = (id: string, status?: string): Deps => ({ ...w.deps, fetcher: async (...x) => {
   const got = await w.rzp.fetch(...x)
   if (!/\/orders\/order_\w+\/payments/.test(String(x[0]))) return got
   const list = (await got.json()) as { items: { id: string }[] }
-  return Response.json({ ...list, items: list.items.filter((p) => p.id !== id) })
+  return Response.json({ ...list, items: list.items.flatMap((p) => (p.id !== id ? [p] : status ? [{ ...p, status }] : [])) })
 } })
+/** Something happens after the last look and just before this is written. */
+const justBefore = async <R,>(writes: (data: Partial<Order>) => boolean, happens: () => Promise<unknown>, work: () => Promise<R>): Promise<R> => {
+  const write = payload.db.updateOne.bind(payload.db); let done = false
+  const spy = vi.spyOn(payload.db, 'updateOne').mockImplementation(async (x) => { if (!done && writes(x.data as Partial<Order>)) { done = true; await happens() } return write(x) })
+  try { return await work() } finally { spy.mockRestore(); expect(done).toBe(true) }
+}
 /** What somebody does in Razorpay's own dashboard. */
 const dashboard = (path: string) => w.rzp.fetch(`https://api.razorpay.com/v1/${path}`, { method: 'POST', headers: { authorization: `Basic ${Buffer.from(`${TRIAL.RAZORPAY_KEY_ID}:${TRIAL.RAZORPAY_KEY_SECRET}`).toString('base64')}` } })
 const asked = async (path: string) => (await w.rzp.fetch(`https://api.razorpay.com/v1/${path}`, { headers: { authorization: `Basic ${Buffer.from(`${TRIAL.RAZORPAY_KEY_ID}:${TRIAL.RAZORPAY_KEY_SECRET}`).toString('base64')}` } })).json()
@@ -300,11 +306,17 @@ describe('late money', () => {
       w.clock.pass(10 * MINUTE)
       expect([await settled(o), await w.row(second.id)]).toMatchObject([{ state: 'paid' }, { state: 'cancelled' }])
     })
+    it('and a bank approves a payment on the second one at the very last: that one is not put aside', async () => {
+      const piece = await w.piece(), { o, late } = await ranOut(piece), second = await w.linked(piece), p = w.rzp.pay(second.linkId!, 'failed'), approved = () => { w.rzp.pay(second.linkId!, 'authorized', p.id); return settle(w.deps, second.id, 'message', { payment: p.id }) }
+      late()
+      expect(await justBefore((data) => data.state === 'cancelled', approved, () => settled(o, 'message'))).toMatchObject({ state: 'expired', paidAmount: o.amount, refundDue: null })
+      expect(await w.row(second.id)).toMatchObject({ state: 'awaiting', attempt: 'taken', holdsPiece: lockKey('test', piece.id) })
+    })
     it('and a payment was under way on the second one, which the list does not show at the moment: that one is not put aside', async () => {
       const piece = await w.piece(), { o, late } = await ranOut(piece), second = await w.linked(piece), p = w.rzp.pay(second.linkId!, 'silent-bank')
       expect((await settled(second)).attempt).toBe('pending')
       late()
-      expect(await settle(without(p.id), o.id, 'message')).toMatchObject({ state: 'expired', paidAmount: o.amount, refundDue: null })
+      expect(await settle(lagging(p.id), o.id, 'message')).toMatchObject({ state: 'expired', paidAmount: o.amount, refundDue: null })
       expect(await w.row(second.id)).toMatchObject({ state: 'awaiting', holdsPiece: lockKey('test', piece.id) })
     })
     it('by the house: the hold has done its work', async () => {
@@ -393,7 +405,41 @@ describe('nobody knows whether somebody has paid', () => {
     const o = await linked(); w.rzp.pay(o.linkId!, 'failed')
     const p = w.rzp.pay(o.linkId!, 'authorized')
     await together(payload, (t) => t.write({ order: o.id, kind: 'message', what: 'payment.authorized', ids: { payment: p.id }, at: w.at(0) }))
-    expect(await settle(without(p.id), o.id, 'timer', { end: 'cancelled' })).toMatchObject({ state: 'awaiting', attempt: 'taken', holdsPiece: o.holdsPiece })
+    expect(await settle(lagging(p.id), o.id, 'timer', { end: 'cancelled' })).toMatchObject({ state: 'awaiting', attempt: 'taken', holdsPiece: o.holdsPiece })
+  })
+  it.each([
+    ['a message says so', async (o: Order, p: { id: string }) => { expect((await settle(w.deps, o.id, 'message', { payment: p.id })).attempt).toBe('taken') }],
+    ['a message has come that could not ask yet', (o: Order, p: { id: string }) => together(payload, (t) => t.write({ order: o.id, kind: 'message', what: 'payment.authorized', ids: { payment: p.id }, at: w.at(0) }))],
+  ])('he pays while the link is being closed, %s, and the list lags behind: the order does not end', async (_, told) => {
+    const o = await linked(); let late: Deps | null = null
+    const row = await settle({ ...w.deps, fetcher: async (...x) => {
+      if (late) return late.fetcher!(...x)
+      if (String(x[0]).endsWith('/cancel')) { const p = w.rzp.pay(o.linkId!, 'authorized'); await told(o, p); late = lagging(p.id) }
+      return w.rzp.fetch(...x)
+    } }, o.id, 'staff', { end: 'cancelled' })
+    expect([Boolean(late), row]).toMatchObject([true, { state: 'awaiting', attempt: 'taken', holdsPiece: o.holdsPiece }])
+  })
+  it('a bank approves at the very last what had failed, after the last look and before the end is written: it does not end either, although the list still calls it failed', async () => {
+    const o = await linked(), p = w.rzp.pay(o.linkId!, 'failed'), approved = () => { w.rzp.pay(o.linkId!, 'authorized', p.id); return settle(w.deps, o.id, 'message', { payment: p.id }) }
+    expect(await justBefore((data) => data.state === 'cancelled', approved, () => settle(lagging(p.id, 'failed'), o.id, 'staff', { end: 'cancelled' }))).toMatchObject({ state: 'awaiting', attempt: 'taken', holdsPiece: o.holdsPiece })
+  })
+  it('whoever has seen nothing, or has had no answer, does not write that over what a message has told meanwhile', async () => {
+    const o = await linked(), p = w.rzp.pay(o.linkId!, 'failed'), approved = () => { w.rzp.mood = 'well'; w.rzp.pay(o.linkId!, 'authorized', p.id); return settle(w.deps, o.id, 'message', { payment: p.id }) }
+    expect(await justBefore((data) => data.attempt === 'failed', approved, () => settle(lagging(p.id, 'failed'), o.id, 'timer'))).toMatchObject({ state: 'awaiting', attempt: 'taken' })
+    const other = await linked(), q = w.rzp.pay(other.linkId!, 'failed'), taken = () => { w.rzp.mood = 'well'; w.rzp.pay(other.linkId!, 'authorized', q.id); return settle(w.deps, other.id, 'message', { payment: q.id }) }
+    w.rzp.mood = 'silent'
+    expect(await justBefore((data) => data.attempt === 'unknown', taken, () => settle(w.deps, other.id, 'timer'))).toMatchObject({ state: 'awaiting', attempt: 'taken' })
+  })
+  it('a message says that a payment has come, and the list still calls it failed: it is paid at once', async () => {
+    const o = await linked(), p = w.rzp.pay(o.linkId!, 'failed-then-good')
+    expect(await settle(lagging(p.id, 'failed'), o.id, 'message', { payment: p.id })).toMatchObject({ state: 'paid', paymentId: p.id })
+  })
+  it('the list calls failed what a bank had approved: the payment itself is asked, and only if it says the same the order ends', async () => {
+    const o = await linked(), p = w.rzp.pay(o.linkId!, 'authorized')
+    expect((await settled(o)).attempt).toBe('taken')
+    expect(await settle(lagging(p.id, 'failed'), o.id, 'staff', { end: 'cancelled' })).toMatchObject({ state: 'awaiting', attempt: 'taken', holdsPiece: o.holdsPiece })
+    w.rzp.pay(o.linkId!, 'failed', p.id)
+    expect(await settled(o, 'staff', { end: 'cancelled' })).toMatchObject({ state: 'cancelled', attempt: 'failed', holdsPiece: null })
   })
   it('without keys nobody can be asked, and that is no answer either', async () => {
     const o = await over('well'), row = await settle({ ...w.deps, keys: null }, o.id, 'timer')
@@ -511,11 +557,9 @@ describe('an order ends', () => {
       expect((await settling(meanwhile, o.id, end ? 'staff' : 'timer', { end })).order).toMatchObject({ state: 'awaiting', byTransfer: true, holdUntil: until, holdsPiece: o.holdsPiece })
     }
     // And at the very last: after the last look at the order, and before its end is written.
-    const o = await w.linked(await w.piece()), write = payload.db.updateOne.bind(payload.db)
+    const o = await w.linked(await w.piece())
     w.clock.pass(46 * MINUTE)
-    let agreed = false
-    const spy = vi.spyOn(payload.db, 'updateOne').mockImplementation(async (x) => { if (!agreed && x.data.state === 'expired') { agreed = true; await moveOrder(payload, { id: o.id, state: 'awaiting' }, { byTransfer: true }) } return write(x) })
-    try { expect([(await settling(w.deps, o.id, 'timer', {})).order, agreed]).toMatchObject([{ state: 'awaiting', byTransfer: true, holdsPiece: o.holdsPiece }, true]) } finally { spy.mockRestore() }
+    expect(await justBefore((data) => data.state === 'expired', () => moveOrder(payload, { id: o.id, state: 'awaiting' }, { byTransfer: true }), () => settle(w.deps, o.id, 'timer'))).toMatchObject({ state: 'awaiting', byTransfer: true, holdsPiece: o.holdsPiece })
   })
   it('a hold of the house and a sale in the boutique are nobody’s payment', async () => {
     for (const state of ['held', 'sold', 'released'] as const) { const o = await w.order(await w.piece(), { state }); expect((await settled(o)).state).toBe(state) }
