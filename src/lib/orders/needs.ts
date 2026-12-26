@@ -107,10 +107,11 @@ export function needs({ order: o, events }: OrderNow, site: Site): Need[] {
     ...alarms.map(({ code, e }) => urgent(alarmSays(code, e, o, site), ANSWER[code])),
     o.dispute === 'lost' && !open('dispute') && (state === 'paid' || state === 'making' || (state === 'sent' && !courier)) && urgent(`The payment was lost in the dispute. ${money(seen)} has been taken from the balance. Do not send the piece.`, 'end-paid'),
     Boolean(o.disputeBy) && o.dispute === 'open' && !open('dispute') && urgent(`The papers for the bank must be with Razorpay by ${shortDay(new Date(o.disputeBy!))}.`),
-    late && urgent(`Late since ${shortDay(new Date(o.promisedFirst!))}. Call the buyer.`),
+    late && urgent(`Late since ${shortDay(new Date(o.promisedFirst!))}. Call the buyer.`, 'new-date'),
     state === 'paid' && !made && !handler && !o.packingAt && !open('not-taken') && urgent('Take it out of the showcase now.', 'take'),
     // Money that goes back, and money that waits
-    !back && (owes || (state === 'cancelled' && Boolean(o.number))) && today(`Where is the piece?${owes ? ` Then the refund of ${left} can start.` : ''}`, 'here'),
+    // It was being packed when the order ended, so the courier may have it at any moment.
+    !back && (owes || (state === 'cancelled' && Boolean(o.number))) && { ...today(`Where is the piece?${owes ? ` Then the refund of ${left} can start.` : ''}`, 'here'), level: o.packingAt && !o.sentAt ? 'urgent' : 'today' },
     back && owes && !open('refund-late') && today(o.byTransfer ? `Pay ${left} back by bank transfer${by(at(o.refundBy))}.` : `Refund ${left} in Razorpay${by(at(o.refundBy))}.`, o.byTransfer ? 'refunded-otherwise' : undefined),
     (state === 'expired' || state === 'cancelled') && Boolean(o.paymentId) && !o.number && o.refundDue == null && info(`${money(o.paidAmount ?? o.amount ?? 0)} has arrived late and waits${o.nextAskAt && !over(o.nextAskAt) ? ` until ${near(new Date(Date.parse(o.nextAskAt) - 60_000), now)}` : ''}. Do nothing.`),
     state === 'awaiting' && Boolean(o.byTransfer) && over(o.payBy) && today(`Has the transfer of ${money(o.amount ?? 0)} arrived? Look into the account.`, 'paid-by-transfer'),

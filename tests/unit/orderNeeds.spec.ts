@@ -39,7 +39,7 @@ const SITUATIONS: [string, Order, string[], OrderEvent[]?][] = [
   ['it has reached the other boutique', order({ state: 'paid', ...AT_CALICUT, ...ANU, handlerAt: 2 }), ['today: Write the bill and put it aside. [ready]']],
   ['the promised day is near', order({ state: 'paid', ...ANU, promisedFirst: days(3), promisedBy: days(3) }), ['today: Write the bill and send it. [pack]', 'info: Promised by 29 December, in 3 days.']],
   ['the promised day is tomorrow', order({ state: 'paid', ...ANU, promisedFirst: days(1), promisedBy: days(1) }), ['today: Write the bill and send it. [pack]', 'info: Promised by 27 December, that is tomorrow.']],
-  ['the promised day has passed', order({ state: 'paid', ...ANU, promisedFirst: days(-1), promisedBy: days(5) }), ['urgent: Late since 25 December. Call the buyer.', 'today: Write the bill and send it. [pack]']],
+  ['the promised day has passed', order({ state: 'paid', ...ANU, promisedFirst: days(-1), promisedBy: days(5) }), ['urgent: Late since 25 December. Call the buyer. [new-date]', 'today: Write the bill and send it. [pack]']],
   ['sent yesterday', order({ state: 'sent' }), ['info: On its way since 25 December. When the courier has delivered it, say so here. [deliver]']],
   ['sent three days ago', order({ state: 'sent', sentAt: days(-3) }), ['today: Sent 3 days ago. Ask the courier. [deliver]']],
   ['waits at the boutique', order({ state: 'sent', ...AT_KOCHI }), ['info: Ready to collect since 25 December. When the buyer takes it, say so here. [deliver]']],
@@ -59,6 +59,7 @@ const SITUATIONS: [string, Order, string[], OrderEvent[]?][] = [
   ['the day it is promised for is near', order({ state: 'making', ...MADE, ...ANU, workToldAt: days(-9), promisedFirst: days(2), promisedBy: days(2) }), ['today: Write the bill and send it. [pack]', 'info: Promised by 28 December, in 2 days.']],
   // Back in the house, and money that goes back
   ['cancelled, and nobody knows where it is', ended({ refundBy: days(3) }), ['today: Where is the piece? Then the refund of ₹2,46,100 can start. [here]']],
+  ['cancelled while it was packed', ended({ refundBy: days(3), packingAt: later(-90) }), ['urgent: Where is the piece? Then the refund of ₹2,46,100 can start. [here]']],
   ['cancelled, and it is here', ended({ refundBy: days(3), pieceHereAt: later(-5) }), ['today: Refund ₹2,46,100 in Razorpay by 29 December.']],
   ['cancelled after a transfer', ended({ refundBy: days(3), pieceHereAt: later(-5), byTransfer: true }), ['today: Pay ₹2,46,100 back by bank transfer by 29 December. [refunded-otherwise]']],
   ['a part has gone back', ended({ refundBy: days(3), pieceHereAt: later(-5), refundSeen: 10000000 }), ['today: Refund ₹1,46,100 in Razorpay by 29 December.']],
@@ -79,7 +80,7 @@ const SITUATIONS: [string, Order, string[], OrderEvent[]?][] = [
   ['several at once stand in the order of their weight', order({ state: 'sent', sentAt: days(-8), needsPan: true, promisedFirst: days(-1), promisedBy: days(-1) }), [
     'urgent: Paid twice. Refund payment pay_2, ₹2,46,100, in Razorpay today. Leave pay_1 alone, it belongs to the order.',
     'urgent: Sent 8 days ago and not reported as delivered. Call the courier now. The last day for a claim is 5 January. An insurer wants to hear of a loss within 24 hours, and wants the claim form and a police report within 7 days. [deliver]',
-    'urgent: Late since 25 December. Call the buyer.'], [alarm('parcel-missing'), alarm('two-payments', { ids: { payment: 'pay_2', amount: 24610000 } }), alarm('wish', { doneAt: later(-9) })]],
+    'urgent: Late since 25 December. Call the buyer. [new-date]'], [alarm('parcel-missing'), alarm('two-payments', { ids: { payment: 'pay_2', amount: 24610000 } }), alarm('wish', { doneAt: later(-9) })]],
 ]
 describe('what is needed', () => {
   it.each(SITUATIONS)('%s', (_, o, expected, events) => { expect(lines(o, events)).toEqual(expected) })
