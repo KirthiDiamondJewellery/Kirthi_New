@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import { PNG } from 'pngjs'
 import sharp from 'sharp'
 import { indiaDate } from '../../src/lib/india'
-import { opensAtOnce, whereItWasLeft } from './ahead'
+import { opensAtOnce, weighsAhead, whereItWasLeft } from './ahead'
 import { check, openChromium, until } from './lib'
 import { filled } from './filled'
 import { byHand, viewerByFingers, viewerByKeys, viewerWhole } from './keys'
@@ -586,6 +586,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
     await post('/api/globals/home', { layout: homeLayout })
     const byTap: ByTap = async (browser, fail, note) => { await opensAtOnce(browser, base, LISTED, fail, note); await whereItWasLeft(browser, base, LEFT, fail, note) }
     await byTap(browser, fail, note)
+    await weighsAhead(browser, base, '/shop', 300, fail, note)
     await browser.close()
     await templatesInWebKit(base, paths, null, shared, fail, note, byTap)
     await lighthouseBudgets(base, ['/shop', '/journal/template-article', '/template-kochi', '/shop/collections/template-collection'], { fail, note, stopped })

@@ -51,6 +51,30 @@ export async function opensAtOnce(browser: Browser, base: string, ways: Ways, fa
 }
 
 /**
+ * What a phone fetches before any tap on the page with the most links, counted when somebody has gone down all of it. The visitor pays
+ * for it with data and shares the line between it and the photographs, so it may not grow unseen. `most` is in KB, as it goes over the line.
+ */
+export async function weighsAhead(browser: Browser, base: string, path: string, most: number, fail: Say, note: Say) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 800 }, hasTouch: true }), page = await context.newPage()
+  const asked: Request[] = [], pages = new Map<string, number>()
+  page.on('request', (r) => { if (r.headers()['next-router-prefetch']) asked.push(r) })
+  try {
+    await page.goto(base + path, { waitUntil: 'load' })
+    // Step by step, so that every link is in view once.
+    for (let y = 0, end = await page.evaluate(() => document.documentElement.scrollHeight); y < end; y += 400) { await page.evaluate((y) => scrollTo({ top: y, behavior: 'instant' }), y); await page.waitForTimeout(150) }
+    await page.waitForLoadState('networkidle')
+    for (const r of asked) {
+      const to = new URL(r.url()).pathname, s = await r.sizes().catch(() => null)
+      pages.set(to, (pages.get(to) ?? 0) + (s ? s.responseBodySize + s.responseHeadersSize : 0))
+    }
+    const kb = (n: number) => Math.round(n / 1024), all = [...pages.values()].reduce((a, b) => a + b, 0), [heaviest, its] = [...pages].sort((a, b) => b[1] - a[1])[0] ?? ['', 0]
+    if (!all) fail(`${path}: nothing was fetched before a tap, although its links were in view`)
+    else if (all > most * 1024) fail(`${path}: a phone that goes down the whole page fetches ${kb(all)} KB of other pages before any tap, and may fetch ${most} KB. The heaviest is ${heaviest} with ${kb(its)} KB.`)
+    note(`${path}: a phone that goes down the whole page fetches ${pages.size} other pages before any tap, ${kb(all)} KB in ${asked.length} questions, the heaviest ${heaviest} with ${kb(its)} KB.`)
+  } finally { await context.close() }
+}
+
+/**
  * Back to a page that was left far down, as after a visit to WhatsApp: the phone may have thrown the tab away meanwhile and loads the
  * page in between anew. Then the page behind has to be fetched, and the browser, which puts a page where it was, moves the one before it instead.
  */
