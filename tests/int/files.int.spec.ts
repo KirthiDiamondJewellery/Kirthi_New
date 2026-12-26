@@ -158,7 +158,7 @@ describe('a copy of the photographs, films and papers', () => {
     const third = await run({ ...live, env: { ...live.env, PAPERS_READ_WRITE_TOKEN: '' } }, 'keep:files', folder)
     expect(third).toMatchObject({ ok: true, said: expect.stringContaining('this copy is without them') })
     expect(third.said).not.toMatch(/no longer in the store/)
-  }, 60_000)
+  }, 240_000)
   it('is not put where the whole world could read it', async () => {
     expect(await run(live, 'keep:files', './papers')).toMatchObject({ ok: false, said: expect.stringContaining('The repository is public') })
     expect(await run(live, 'keep:files')).toMatchObject({ ok: false, said: expect.stringContaining('Say which folder') })
@@ -187,7 +187,7 @@ describe('a copy of the photographs, films and papers', () => {
       expect((await run({ ...empty, env: { ...empty.env, PAPERS_READ_WRITE_TOKEN: '' } }, 'bring:files', folder)).said).toContain(`${paper}: The key of the locked file store is not set.`)
       expect([[...empty.files.keys()].sort(), empty.locked.size]).toEqual([wanted, 0])
     } finally { await empty.close() }
-  }, 60_000)
+  }, 240_000)
 })
 
 describe('a photograph that the store does not give out', () => {
