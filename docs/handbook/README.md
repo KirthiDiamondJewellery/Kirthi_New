@@ -232,6 +232,8 @@ The admin stops a page from being published and tells you why, in a sentence:
 - **A link that leads nowhere.** It names the address and the place of the link. A page that is still a draft counts as there: the link waits for it. An entry that was deleted does not, nor does a file that is not in the media library.
 - **You are a contributor.** Save the draft and ask an editor or the owner.
 
+What you typed stays on your screen. Put right what is named, then press the button again. On a page without drafts, such as Facts or Navigation, nothing of it is saved until then.
+
 ## Publishing at a set time
 
 The small arrow beside **Publish changes** opens **Schedule Publish**. Choose **Publish** or **Unpublish**, then the day and the hour in Indian time, wherever you are. The page goes online within about ten minutes after that, and the same way a page can be taken down. Everything the admin asks before publishing is asked again at that moment. If something is missing then, nothing happens, and the first screen says so under **Plans that did not happen**, with the reason.
@@ -246,7 +248,7 @@ This works once the website is hosted.
 - **Versions.** The last 50 versions are kept. Open **Versions** on any page and restore an earlier one. The same rules are asked again: a version with a picture that was taken off the site, or a word the house has stopped using, is not brought back until that is put right. The address it had comes back with it, unless another page has that address by now. To read an earlier version first, open the arrow beside the button and choose **Restore as draft**: nothing changes on the website until you publish.
 - **Unpublish.** Open the three dots at the top right and choose **Unpublish**. The page is off the website and stays as a draft.
 - **Deleted by mistake.** What you delete is off the website at once and lies in the **Trash** of its list for a month. Open the list, choose **Trash**, open the entry and choose **Restore**. After a month it is gone for good. Photographs, films and papers have no trash: they are gone at once.
-- **Not everything has drafts.** The home page, Navigation, Facts, the gold rate and the site settings are on the website as soon as you save them. So are authors, people and quotes. When the admin refuses to save, nothing of what you changed there is saved yet: put right what it names, then press **Save** again.
+- **Not everything has drafts.** The home page, Navigation, Facts, the gold rate and the site settings are on the website as soon as you save them. So are authors, people and quotes.
 
 ## When a page is open twice
 
