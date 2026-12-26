@@ -22,7 +22,7 @@ import { nameTheRefused, UNKNOWN, wholeSentence } from './hooks/wholeSentence'
 import { mailEnquiry, mailHeldBack } from './jobs/mailEnquiry'
 import { pathOf, PREFIX } from './lib/addresses'
 import { lookAfter, pool } from './lib/database'
-import { forTheLog, guarded, sayWhatFailed } from './lib/failed'
+import { forTheLog, guarded, sayWhatFailed, withoutNames } from './lib/failed'
 import { LIMITS, MB } from './lib/fileKinds'
 import { closedStore, papersStorage } from './lib/closedStore'
 import { noteCheck } from './lib/lastCheck'
@@ -157,7 +157,7 @@ export default buildConfig({
   sharp,
   // The host keeps what is logged, so it holds no person's words. What a colleague is told on the screen is no fault of the
   // site, and may name a client: it is not logged at all.
-  logger: { options: { serializers: { err: forTheLog } }, destination: defaultLoggerOptions },
+  logger: { options: { serializers: { err: forTheLog }, hooks: { streamWrite: withoutNames } }, destination: defaultLoggerOptions },
   loggingLevels: { APIError: false },
   // What failed is put into words first. Then the words are handed over so that the screen shows them whole.
   hooks: { afterError: [sayWhatFailed, wholeSentence] },

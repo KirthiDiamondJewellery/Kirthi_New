@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { put } from '@vercel/blob/client'
@@ -193,6 +194,32 @@ describe('a paper, once there is a locked store', () => {
     const got = await read({ filename: 'consent.png' }, who.contributor)
     expect(got.status === 200 && (await bytes(got)).equals(await scan()), 'a contributor is given the paper of an editor').toBe(false)
     await remove(mine, other, third)
+  })
+  it('leaves its name in no log, whatever goes wrong with it: it is often called after a client', async () => {
+    const name = 'Consent of Nobody Anywhere.pdf', pdf = 'application/pdf', { write, writeSync } = fs
+    let printed = ''
+    for (const how of ['log', 'info', 'warn', 'error'] as const) vi.spyOn(console, how).mockImplementation((...words) => { printed += words.map(String).join(' ') })
+    vi.spyOn(fs, 'write').mockImplementation(((fd: number, ...rest: unknown[]) => { if (fd < 3) printed += String(rest[0]); return (write as (...a: unknown[]) => void)(fd, ...rest) }) as never)
+    vi.spyOn(fs, 'writeSync').mockImplementation(((fd: number, ...rest: unknown[]) => { if (fd < 3) printed += String(rest[0]); return (writeSync as (...a: unknown[]) => number)(fd, ...rest) }) as never)
+    const tried = async (what: string, status: number, r: Promise<Response>) => {
+      printed = ''
+      const answer = (await r).status
+      await new Promise((done) => setTimeout(done, 300))
+      expect([what, answer, printed.match(/.*nobody.*/i)?.[0]]).toEqual([what, status, undefined])
+      return printed
+    }
+    const doc = await saved(await inTheForm(name, paper('nobody has signed this'), { kind: 'Consent' }, who.editor, undefined, pdf))
+    await tried('a damaged file', 400, inTheForm(name, Buffer.from('This is no PDF.'), { kind: 'Consent' }, who.editor, undefined, pdf))
+    await tried('a damaged picture of it', 400, inTheForm(name.replace('pdf', 'png'), Buffer.alloc(300, 7), { kind: 'Consent' }))
+    store.busy.get = /Nobody/
+    await tried('a store that does not give it out', 503, read(doc, who.editor))
+    delete store.busy.get
+    store.busy.put = /Nobody/
+    expect(await tried('a store that does not take it', 503, inTheForm(name, paper('nobody has signed this'), { kind: 'Consent' }, who.editor, undefined, pdf))).toMatch(/with filename \[name\][^]*blob service is currently not available/)
+    delete store.busy.put
+    store.busy.delete = /Nobody/
+    await tried('a store that does not delete it', 200, call(`/api/documents/${doc.id}`, { method: 'DELETE', headers: who.editor }))
+    delete store.busy.delete
   })
   it('leaves nothing behind when it is refused, or no form ever comes for it', async () => {
     expect(await said(await sent('consent.png', await scan(), { kind: 'Consent' }, who.contributor))).toEqual([403, expect.stringMatching(/Contributors can add certificates/)])
