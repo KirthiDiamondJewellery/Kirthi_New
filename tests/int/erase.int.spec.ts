@@ -122,6 +122,12 @@ describe('an order that was never paid', () => {
     expect((await run()).left).toEqual([])
     expect(await there('orders', stays.id)).toBe(false)
   }, LONG)
+  it('nor when the site itself stumbles between its lines and the order', async () => {
+    const o = await over(), stumbles = vi.spyOn(payload, 'delete').mockRejectedValueOnce(new Error('Halfway'))
+    w.clock.pass(8 * DAY)
+    try { expect((await run()).left).toEqual(['Orders deleted: a fault of the site.']) } finally { stumbles.mockRestore() }
+    expect([await there('orders', o.id), await lines(o.id)]).toEqual([true, 2])
+  }, LONG)
 })
 
 describe('an order that was paid', () => {
