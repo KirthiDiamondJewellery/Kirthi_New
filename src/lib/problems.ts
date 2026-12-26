@@ -4,7 +4,12 @@ import { getPayload } from 'payload'
 type Fault = { page: string; example: string; kind: string; message: string }
 /** Counted here, and written down at most once a minute for each kind, so that a fault on a busy page is not a flood of its own. */
 type Counted = { fault: Fault; times: number; writtenAt: number; at: number }
-const pending = new Map<string, Counted>()
+/**
+ * One list for the whole running copy of the site. The built site has this file three times: for the pages, for the other
+ * addresses, and for what Next calls by itself. Which of them notes a fault depends on what was asked for first, and
+ * /health has to know of it in any case.
+ */
+const pending = ((globalThis as { faultsOfTheSite?: Map<string, Counted> }).faultsOfTheSite ??= new Map())
 const MINUTE = 60_000
 
 /** What an error says about the site, without what it says about a person: a database error repeats all that was to be written behind "params", and in quotes what it could not read. */
@@ -24,7 +29,12 @@ export async function noteProblem(error: unknown, at: { page: string; path: stri
   pending.set(key, seen)
   if (pending.size > 200) pending.delete(pending.keys().next().value!)
   if (Date.now() - seen.writtenAt > MINUTE) await writeDown(key, seen)
+  else again()
 }
+
+let next: NodeJS.Timeout | null = null
+/** Nobody may meet the same fault again. So what is only counted, or could not be written down, is written a minute later without anybody asking: the host may answer /health with another copy of the site. */
+const again = () => { next ??= setTimeout(() => { next = null; void catchUp() }, MINUTE).unref() }
 
 async function writeDown(key: string, seen: Counted) {
   const { fault, times } = seen, lastAt = new Date(seen.at).toISOString()
@@ -39,15 +49,16 @@ async function writeDown(key: string, seen: Counted) {
   } catch {
     seen.times += times
     console.error('A fault of the site could not be noted.', { page: fault.page, kind: fault.kind })
+    again()
   }
 }
-/** What was only counted is written down too. While the database is gone none of its faults can be, and it is asked again when it answers. */
+/** What was only counted is written down too. While the database is gone none of its faults can be, and /health asks for it as soon as the database answers. */
 export const catchUp = () => Promise.all([...pending].filter(([, seen]) => seen.times).map(([key, seen]) => writeDown(key, seen)))
 /** Whether something failed at this address since then, as far as this running copy of the site knows. A database that takes nothing new does not take a note of it either. */
 export const failedHere = (page: string, since: number) => [...pending.values()].some((p) => p.fault.page === page && p.at > since)
 /** Writes what is still only counted the next time the same fault comes. For tests. */
 export const flushProblems = () => pending.forEach((p) => { p.writtenAt = 0 })
-export const forgetProblems = () => pending.clear()
+export const forgetProblems = () => { pending.clear(); clearTimeout(next ?? undefined); next = null }
 
 /** Done once the answer is out. Outside a request, in a script or a test, it is done at once. */
 export const afterwards = (work: () => Promise<unknown>) => { try { after(work) } catch { void work() } }
