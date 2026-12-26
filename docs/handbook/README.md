@@ -197,7 +197,7 @@ Each story has its own address, `/brides/` followed by its name, and leads to th
 
 ### Filling a gallery
 
-Beneath every list of photographs, in stories, articles, pages and boutiques, stand two buttons. **Choose several from the library** opens the library: tick the photographs in the order in which they should stand, then press **Select** with their number, above the list or, on a phone, beneath it. The search there looks into their names, alt texts and captions. **Upload several** adds photographs from your phone or computer to the library and to this list at once.
+Beneath every list of photographs, in stories, articles, pages and boutiques, stand two buttons. **Choose several from the library** opens the library: tick the photographs in the order in which they should stand, then press **Select** with their number, at the foot of the window. The search there looks into their names, alt texts and captions. **Upload several** adds photographs from your phone or computer to the library and to this list at once.
 
 Each row shows its photograph. To move one, take it by the six dots at its left. On a phone, rest your finger on them for a moment first. The caption of the library stands beneath the photograph unless you write another one into the row.
 

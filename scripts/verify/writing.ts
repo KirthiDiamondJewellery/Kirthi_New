@@ -100,6 +100,12 @@ export async function writingJourneys(base: string, admin: { email: string; pass
       /** What is written for several files is nowhere else until they are saved, so every way out of their window has to ask first. */
       const stays = async (way: string) => { if (!(await until(() => inside(/stay/i).isVisible(), 5000, 50))) throw new Error(`${way} left the window without a question, and what was written for the photographs is gone.`); await closes(inside(/stay/i)) }
       const row = (name: string) => top().locator('tbody tr', { hasText: name })
+      /** The button that takes what was ticked is in sight at the last picture of the list and at the first, where the list goes on behind it. */
+      const takeTicked = async (n: number) => {
+        const button = inside(`Select ${n}`), lines = top().locator('tbody tr')
+        for (const line of [lines.last(), lines.first()]) { await line.scrollIntoViewIfNeeded(); const at = await button.boundingBox(); if (!at || at.y < 0 || at.y + at.height > page.viewportSize()!.height) throw new Error('The button that takes the pictures that were ticked is out of sight.') }
+        await closes(button)
+      }
       /** Takes one entry out of the library, or out of another list. */
       const take = async (button: Locator, name: string) => { await opens(button); await closes(row(name).locator('button, a').first()) }
       const type = async (words: string) => { await page.keyboard.type(words, { delay: 15 }); last = Date.now() }
@@ -167,7 +173,7 @@ export async function writingJourneys(base: string, admin: { email: string; pass
       }
       await ctx.addCookies([{ name: 'payload-token', value: auth.authorization.slice(4), url: base }])
       await page.goto(base + '/admin'); await page.locator('.kd').waitFor({ timeout: 40000 })
-      return { ctx, page, windows, top, step, press, goes, write, day, pick, choose, opens, closes, inside, row, take, type, key, hears, hush, publish, publishes, move, middle, stays, section, unfold, allTheSame }
+      return { ctx, page, windows, top, step, press, goes, write, day, pick, choose, opens, closes, inside, row, take, takeTicked, type, key, hears, hush, publish, publishes, move, middle, stays, section, unfold, allTheSame }
     }
     type Hands = Awaited<ReturnType<typeof somebody>>
 
@@ -249,7 +255,7 @@ export async function writingJourneys(base: string, admin: { email: string; pass
 
     const ANSWER = 'A necklace is strung on silk, knotted between the beads, and closed with a clasp.', WORDS = ['The thread', 'Silk is strong and soft. A necklace of the house is strung on it.', 'What is needed:', 'silk', 'a clasp', 'The clasp closes it.']
     const GALLERY = [picture(5), picture(10), picture(6), picture(7, 'On the third day'), picture(8), picture(9)]
-    const article = async ({ page, top, step, press, goes, write, day, pick, opens, closes, inside, row, take, type, key, hears, publishes, move, middle, section, unfold }: Hands) => {
+    const article = async ({ page, top, step, press, goes, write, day, pick, opens, closes, inside, row, take, takeTicked, type, key, hears, publishes, move, middle, section, unfold }: Hands) => {
       const text = page.locator('#layout-row-0 .ContentEditable__root'), gallery = page.locator('#field-layout__1__items'), names = () => gallery.locator('.kd-row').allInnerTexts()
       /** A double click on a word chooses it. */
       const word = async (w: string) => {
@@ -291,7 +297,7 @@ export async function writingJourneys(base: string, admin: { email: string; pass
       await step('fill a gallery with six pictures in one go', async () => {
         await section('Gallery'); await opens(gallery.getByRole('button', { name: 'Choose several from the library' }))
         for (const n of ['05', '06', '07', '08', '09', '10']) await press(row(`library-${n}`).locator('input[type="checkbox"]'))
-        await closes(inside('Select 6')); if (!(await until(async () => (await names()).join() === [5, 6, 7, 8, 9, 10].map((n) => `Library picture ${n}`).join(), 10000, 100))) throw new Error(`In the gallery stand: ${(await names()).join(', ')}.`)
+        await takeTicked(6); if (!(await until(async () => (await names()).join() === [5, 6, 7, 8, 9, 10].map((n) => `Library picture ${n}`).join(), 10000, 100))) throw new Error(`In the gallery stand: ${(await names()).join(', ')}.`)
       })
       await step('take the last picture to the second place, and give another one words of its own', async () => {
         await move(page.locator('[id^="layout-1-items-row-"]'), 'Library picture 10', 1); await press(gallery.locator('.collapsible__toggle').nth(3)); await write(page.locator('#field-layout__1__items__3__caption'), 'On the third day')
@@ -347,7 +353,7 @@ export async function writingJourneys(base: string, admin: { email: string; pass
       if (!/unpublished successfully/i.test(said)) throw new Error(`The admin says: ${said}`)
     }
 
-    const story = async ({ page, windows, top, step, press, goes, write, day, pick, choose, opens, closes, inside, row, take, type, key, hears, hush, publish, publishes, move, stays, section, allTheSame }: Hands) => {
+    const story = async ({ page, windows, top, step, press, goes, write, day, pick, choose, opens, closes, inside, row, take, takeTicked, type, key, hears, hush, publish, publishes, move, stays, section, allTheSame }: Hands) => {
       const tab = (name: string) => press(page.getByRole('button', { name, exact: true }).first()), gallery = page.locator('#field-gallery'), names = async () => (await gallery.locator('.kd-row').allInnerTexts()).join()
       await step('begin a story', async () => {
         await press(page.locator('.app-header__mobile-nav-toggler, .nav-toggler').filter({ visible: true }).first()); await goes(page.locator('#nav-bridal-stories'), /\/bridal-stories/)
@@ -388,7 +394,7 @@ export async function writingJourneys(base: string, admin: { email: string; pass
       await step('fill the gallery with eight pictures in one go, and give one another place', async () => {
         await tab('Photographs and film'); await opens(gallery.getByRole('button', { name: 'Choose several from the library' }))
         for (const n of ['06', '04', '05', '07', '08', '09', '10', '11']) await press(row(`library-${n}`).locator('input[type="checkbox"]'))
-        await closes(inside('Select 8')); if (!(await until(async () => (await names()) === [6, 4, 5, 7, 8, 9, 10, 11].map((n) => `Library picture ${n}`).join(), 10000, 100))) throw new Error(`In the gallery stand: ${await names()}.`)
+        await takeTicked(8); if (!(await until(async () => (await names()) === [6, 4, 5, 7, 8, 9, 10, 11].map((n) => `Library picture ${n}`).join(), 10000, 100))) throw new Error(`In the gallery stand: ${await names()}.`)
         await move(page.locator('[id^="gallery-row-"]'), 'Library picture 11', 4)
       })
       await step('add three photographs from the telephone', async () => {
