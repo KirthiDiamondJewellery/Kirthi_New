@@ -421,6 +421,7 @@ h1, h2, h3, .mono, dd, .lede, .sub, .quote, .note, .rows p { overflow-wrap: anyw
 .breakdown { margin-top: 12px; max-width: 420px; font-size: 15.5px; }
 .breakdown th { text-align: left; font-weight: 400; color: var(--mute); padding: 8px 12px 8px 0; border-top: 1px solid var(--rule); }
 .breakdown td { text-align: right; padding: 8px 0; border-top: 1px solid var(--rule); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.breakdown td[colspan] { text-align: left; color: var(--mute); }
 .breakdown .sum th, .breakdown .sum td { color: var(--ink); font-weight: 500; }
 .pricing .note { margin-top: 8px; max-width: 44ch; }
 /* Lists, articles and boutiques */
@@ -778,7 +779,7 @@ html:has(.buying) :is(.dock, .bar-actions) { display: none; }
 @media (max-width: 899px) { .buying h1.long { font-size: min(40px, 9.4vw); line-height: 1.06; } }
 .buying section.wrap { padding-block: 26px; }
 .buying section.wrap:last-child { padding-bottom: var(--space); }
-.buying :is(.note, .meta, .mono, .applies, .says) { font-size: 16px; }
+.buying :is(.note, .meta, .mono, .applies) { font-size: 16px; }
 .buying :is(.note, .applies) { max-width: 40em; }
 .buying a:not(.btn, .back) { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
 .applies p + p { margin-top: 8px; }
@@ -792,7 +793,7 @@ html:has(.buying) :is(.dock, .bar-actions) { display: none; }
 .ordered p:not(.name, .meta) { margin-top: 4px; }
 .buying .pricing { margin-top: 20px; }
 .buying .actions { margin-top: 20px; }
-.buying .says { margin-top: 20px; }
+.buying .says { margin-top: 20px; font-size: inherit; }
 /* What an answer says, directly below the heading. */
 #now { margin-top: 16px; }
 #now:empty { display: none; }
@@ -804,6 +805,7 @@ html:has(.buying) :is(.dock, .bar-actions) { display: none; }
 #now p + p { margin-top: 10px; }
 .buying section.wrap > p { max-width: 38em; }
 .buying section.wrap > * + :is(p, .ordered, .pricing, .given, form) { margin-top: 14px; }
+.buying section.wrap > * + :is(.actions, form:not(.order-form)) { margin-top: 22px; }
 .buying .page-head + section.wrap:not(:has(> .sec:first-child)) { padding-top: 0; }
 .buying .page-head + section.wrap > .ordered:first-child, .buying section.wrap > .actions + .ordered { margin-top: 26px; }
 .buying form:not(.order-form) { display: block; max-width: none; }
@@ -816,8 +818,9 @@ html:has(.buying) :is(.dock, .bar-actions) { display: none; }
 .given > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14em), 1fr)); gap: 2px 18px; padding: 11px 0; border-top: 1px solid var(--rule); }
 .given dt { color: var(--mute); }
 .given dd { margin: 0; white-space: pre-line; }
-.given li + li { margin-top: 8px; }
-.given a { padding-block: 9px; }
+/* A link is as high as a finger needs, and the lines of a row stand no further apart for it. */
+.given li + li { margin-top: 18px; }
+.given a { display: inline-block; margin-block: -9px; padding-block: 9px; }
 .ask .note a { padding-block: 9px; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
 .given + .reach { margin-top: 14px; }
 .buying .page-head + section.wrap > .given:first-child { margin-top: 20px; }

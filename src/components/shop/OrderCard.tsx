@@ -139,6 +139,12 @@ export function OrderCard({ x, site }: { x: OrderNow; site: Site }) {
   const late = isLate(o, now), goes = ['paid', 'making', 'sent'].includes(o.state), wish = openAlarms(events, 'cancel-wish')[0], at = boutique(site, o.collectAt), [who] = toCall(site, o)
   const notes = [...events].reverse().filter((e) => e.kind === 'mail' && e.what === 'added' && e.to === 'buyer' && e.text?.trim())
   const next = o.state === 'paid' && !(o.promisedBy && new Date(o.promisedBy) < now), cares = who?.name && !['cancelled', 'returned'].includes(o.state)
+  const agreed = (
+    <>
+      {cares ? <p>{tie(`${who.name} looks after your order: ${who.phone}`)}</p> : null}
+      {notes.map((e) => <p key={e.id}>This now belongs to your order: &ldquo;{tie(e.text!.trim())}&rdquo;</p>)}
+    </>
+  )
   const passOn = o.state === 'sent' && o.delivery === 'courier' && o.recipientName?.trim()
   return (
     <>
@@ -158,14 +164,9 @@ export function OrderCard({ x, site }: { x: OrderNow; site: Site }) {
         {price ? <ThePrice price={price} ways={o.delivery ? [o.delivery] : []} /> : null}
         {paidBy(o) ? <p>{tie(paidBy(o)!)}</p> : null}
         {goes ? <p>{tie(o.delivery === 'collect' ? `You collect it${at ? ` at ${at.locality}` : ''}.` : `Goes to ${[o.recipientName?.trim() || o.buyerName, o.town, o.pin].filter(Boolean).join(', ')}.${o.state === 'sent' ? '' : ' For another address, please call us.'}`)}</p> : null}
+        {next ? null : agreed}
       </section>
-      {next || cares || notes.length ? (
-        <section className="wrap">
-          {next ? <><h2 className="sec">What happens next</h2><p>{tie(text('next', site, o))}</p></> : null}
-          {cares ? <p>{tie(`${who.name} looks after your order: ${who.phone}`)}</p> : null}
-          {notes.map((e) => <p key={e.id}>This now belongs to your order: &ldquo;{tie(e.text!.trim())}&rdquo;</p>)}
-        </section>
-      ) : null}
+      {next ? <section className="wrap"><h2 className="sec">What happens next</h2><p>{tie(text('next', site, o))}</p>{agreed}</section> : null}
       <section className="wrap questions">
         {late || wish ? null : <Cancel o={o} site={site} may={may} />}
         {caseOf(x, now) === 'delivered' ? <Return o={o} now={now} /> : null}

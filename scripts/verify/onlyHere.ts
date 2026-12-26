@@ -24,6 +24,8 @@ export const ONLY_HERE: [id: string, title: string][] = [
   ['template-piece', 'Piece page: full, minimal and stress entries at every width'],
   ['template-pages', 'Lists, collection, article, boutique, page and policy: full and minimal entries, paging, every width'],
   ['filled-lists', 'Links, words, data, pictures and headers of every page once more, with entries in the lists'],
+  ['buying-closed', 'Buying without the keys of Razorpay: every page leads to the house, and none speaks of buying or paying'],
+  ['buying-pages', 'Buying: the piece, the form, an order in every state, complaints and the seller, by finger, by keyboard, without script and in large letters'],
   ['template-stories', 'Bridal stories, commissions and the house blocks: full, minimal, hostile and sixty photographs, at every width'],
   ['filled-stories', 'Links, words, data, pictures and headers of every page once more, with stories and commissions'],
   ['consent', 'Consent: no trace of the consent record, of a hidden block or of the day of a wedding reaches a visitor'],

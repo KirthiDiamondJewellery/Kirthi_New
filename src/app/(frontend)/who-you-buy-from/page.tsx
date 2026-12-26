@@ -29,9 +29,9 @@ export default async function WhoYouBuyFrom() {
   const { house, boutiques, now } = site, checked = certificate(site), mail = s.customerEmail?.trim() || house.email, since = s.helplineSince && new Date(s.helplineSince) <= now ? day(new Date(s.helplineSince)) : null
   const rows: [string, ReactNode][] = [
     ['Legal name', s.legalName], ['Form of business', formOf(s.businessForm)], ['Company number', ['llp', 'company'].includes(s.businessForm ?? '') && s.companyNumber], ['Head office', s.headOffice && tie(street(s.headOffice))],
-    ['Boutiques', boutiques.length > 0 && <ul>{boutiques.map((b) => <li key={b.id}><Link href={`/${b.slug}`}>{b.name}</Link>, {tie(addressLine(b))}, <Call number={b.phone} /></li>)}</ul>],
+    ['Boutiques', boutiques.length > 0 && <ul>{boutiques.map((b) => <li key={b.id}><Link href={`/${b.slug}`}>{b.name}</Link><br />{tie(addressLine(b))}<br /><Call number={b.phone} /></li>)}</ul>],
     ['GSTIN', s.gstin], ['Hallmarking registration', s.bisNumber], ['E-mail', mail && <Write to={mail} />], ['Mobile', s.mobile && <Call number={s.mobile} />], ['Landline', s.landline && <Call number={s.landline} />],
-    ['Complaints and personal data', <>{who.name}, {who.title}, <Call number={who.phone!} />{who.landline ? <>, <Call number={who.landline} /></> : null}, <Write to={who.email!} /></>], ['Nodal officer', who.nodalOfficer],
+    ['Complaints and personal data', who.email && <ul><li>{who.name}, {who.title}</li>{[who.phone, who.landline].map((n) => n && <li key={n}><Call number={n} /></li>)}<li><Write to={who.email} /></li></ul>], ['Nodal officer', who.nodalOfficer],
     // As long as nothing can be bought here, nobody takes a payment for us.
     ['Payment', s.on && RAZORPAY_CONTACT], ['National Consumer Helpline', <><a href="tel:1915">1915</a>{since ? tie(`. We have been a partner of the helpline since ${since}.`) : null}</>],
   ]

@@ -6,6 +6,7 @@ import { indiaDate } from '../../src/lib/india'
 import { check, openChromium, until } from './lib'
 import { filled } from './filled'
 import { viewerByFingers, viewerByKeys, viewerWhole } from './keys'
+import { buyingPages } from './buying'
 import { barriers, beneathBar, beneathHead, besidePictures, bigLetters, bothEnds, keptTogether, linesToPress, lowWindow, oneFace, oneMainButton, onOneLevel, onPaper, seenWhole, standsOut, staysPut, stopsInSight, toldClosely, wholeWords, widthSettings, yearsWhole } from './look'
 import { difference, whole } from './pictures'
 import { namedButGone, reading, tooSmall } from './reading'
@@ -131,7 +132,7 @@ export async function workbench(base: string, admin: { email: string; password: 
  * Checks each real page template against content made only for this run, in the throwaway database:
  * one entry with everything filled in, one with only what is required, and for the piece one with hostile lengths.
  */
-export async function templateChecks(base: string, admin: { email: string; password: string }) {
+export async function templateChecks(base: string, admin: { email: string; password: string }, env?: Record<string, string>) {
   const { auth, post, upload } = await workbench(base, admin)
   const made: [string, number][] = []
 
@@ -574,6 +575,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
 
   // Pages first, then the media they showed.
   for (const [collection, id] of [...made.filter(([c]) => c !== 'media'), ...made.filter(([c]) => c === 'media')]) await fetch(base + `/api/${collection}/${id}`, { method: 'DELETE', headers: auth }).catch(() => {})
+  await buyingPages(base, admin, env, { shared, compare })
 }
 
 /**

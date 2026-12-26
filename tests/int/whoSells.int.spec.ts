@@ -36,8 +36,8 @@ describe('who you buy from', () => {
     await set('selling', { on: true, businessForm: 'llp', companyNumber: 'AAA-0001', headOffice: 'A street\nKochi 682001', gstin: '32ABCDE1234F1Z5', bisNumber: 'HM/C 0001', customerEmail: 'orders@test.invalid', mobile: '+91 98000 00004', landline: '0484 4000005', helplineSince: null })
     const html = await page(), all = words(html), rows = Object.fromEntries([...html.matchAll(/<dt>(.*?)<\/dt><dd>(.*?)<\/dd>/g)].map((m) => [words(m[1]), words(m[2])]))
     expect(rows).toEqual({
-      'Legal name': 'Test House LLP', 'Form of business': 'LLP', 'Company number': 'AAA-0001', 'Head office': 'A street, Kochi 682001', Boutiques: 'Test House Kochi, A street, Kochi, +91 98000 00001 Test House Calicut, A street, Calicut, +91 98000 00002',
-      GSTIN: '32ABCDE1234F1Z5', 'Hallmarking registration': 'HM/C 0001', 'E-mail': 'orders@test.invalid', Mobile: '+91 98000 00004', Landline: '0484 4000005', 'Complaints and personal data': 'Test Officer, Officer for complaints, +91 98000 00003, help@test.invalid',
+      'Legal name': 'Test House LLP', 'Form of business': 'LLP', 'Company number': 'AAA-0001', 'Head office': 'A street, Kochi 682001', Boutiques: 'Test House Kochi A street, Kochi +91 98000 00001 Test House Calicut A street, Calicut +91 98000 00002',
+      GSTIN: '32ABCDE1234F1Z5', 'Hallmarking registration': 'HM/C 0001', 'E-mail': 'orders@test.invalid', Mobile: '+91 98000 00004', Landline: '0484 4000005', 'Complaints and personal data': 'Test Officer, Officer for complaints +91 98000 00003 help@test.invalid',
       Payment: 'Razorpay Payments Private Limited, 1st Floor, SJR Cyber, 22 Laskar Hosur Road, Adugodi, Bengaluru 560030, razorpay.com/support', 'National Consumer Helpline': '1915',
     })
     for (const link of ['href="/kochi"', 'href="/calicut"', 'href="mailto:orders@test.invalid"', 'href="tel:+919800000004"', 'href="/complaints"']) expect(html).toContain(link)
@@ -48,7 +48,7 @@ describe('who you buy from', () => {
     await set('site-settings', { complaints: { ...OFFICER, landline: '0484 4000006', nodalOfficer: 'Test Nodal' } })
     const all = words(await page())
     for (const no of ['Company number', 'GSTIN', 'Hallmarking registration', 'Mobile', 'Landline', 'Razorpay']) expect(all, no).not.toContain(no)
-    for (const yes of ['E-mail house@test.invalid', '+91 98000 00003, 0484 4000006, help@test.invalid', 'Nodal officer Test Nodal', 'National Consumer Helpline 1915. We have been a partner of the helpline since 26 November 2026.']) expect(all).toContain(yes)
+    for (const yes of ['E-mail house@test.invalid', '+91 98000 00003 0484 4000006 help@test.invalid', 'Nodal officer Test Nodal', 'National Consumer Helpline 1915. We have been a partner of the helpline since 26 November 2026.']) expect(all).toContain(yes)
     await set('selling', { on: true, businessForm: 'llp' }); await set('site-settings', { complaints: OFFICER })
   })
   it('shows the signed yearly check as long as it is valid', async () => {

@@ -16,7 +16,7 @@ import { seal } from '@/lib/orders/seal'
 import { legalName, termsFor, text } from '@/lib/orders/texts'
 import { near, weekday } from '@/lib/orders/words'
 import { officerOf, pagesOf } from '@/lib/selling'
-import { addressLine, tie } from '@/lib/text'
+import { addressLine, street, tie } from '@/lib/text'
 import { sendOrder } from './action'
 
 export const dynamic = 'force-dynamic'
@@ -112,7 +112,7 @@ export default async function Buy({ params, searchParams }: Props) {
           pan: `${text('pan', site, null)} We check it on the tax department’s page and print it on your bill. We never write it in an e-mail. If you would rather not type it here, call us: ${numbers}. If you live abroad and have a PAN, please give it. If you have none, call us before you order.`,
           terms: termsFor({ availability: made ? 'made-to-order' : 'ready' as never }, ways, facts), stored: waits ? (order.panTail ?? null) : null, tooDear: !sends && waysOf(0, s).includes('courier'),
           press: waits ? null : `When you press Continue, ${quote.byTransfer ? `we hold the piece for you until the end of ${weekday(endOfNextWorkingDay(now, site.boutiques))}, for your bank transfer.` : `${made ? 'the price stands' : 'we hold the piece for you'} for ${s.payMinutes} minutes while you pay. You can ask for more time.`}`,
-          notice: { seller: [legalName(s), s.headOffice?.replace(/\s*\n\s*/g, ', ')].filter(Boolean).join(', '), panDays: s.keepPanDays, officer: officer ? `${officer.name}, ${officer.email}` : null, privacy },
+          notice: { seller: tie([legalName(s), s.headOffice?.trim() && street(s.headOffice)].filter(Boolean).join(', ')), panDays: s.keepPanDays, officer: officer ? `${officer.name}, ${officer.email}` : null, privacy },
         }}
         head={<div className="page-head"><div className="wrap">{back}<h1 className={long(copy.name) || undefined}>Order {tie(copy.name, 'title')}</h1><p className="sub">Step 1 of 3: your details.</p></div></div>}
         piece={<ThePiece copy={copy} />}
