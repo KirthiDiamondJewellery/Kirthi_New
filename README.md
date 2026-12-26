@@ -4,6 +4,8 @@ The new site for Kirthi Diamond Jewellery: the public site, the admin at `/admin
 
 The site is not live yet. Start with [docs/launch.md](docs/launch.md): it says what comes when, and who does it. [PRODUCT.md](PRODUCT.md) says what the site does and does not do, [DESIGN.md](DESIGN.md) how it looks, [docs/runbook.md](docs/runbook.md) how it is run. [docs/mail.md](docs/mail.md) and [docs/listings.md](docs/listings.md) cover one subject each.
 
+Until the site is live the work is gathered in the branch `phase-4-templates`: begin yours there, and send your pull request there. `main` holds only the first documents.
+
 ## Run it
 
 Node 22.23.5 (see `.nvmrc`), pnpm 10 and a Postgres 16 database.
