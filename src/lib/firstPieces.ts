@@ -56,7 +56,7 @@ export const SHEETS: Record<Kind, Column[]> = {
     ['Metal', 'metal', 'line'], ['Gold purity', 'goldPurity', 'choice'], ['Gross weight (g)', 'grossWeight', 'grams'], ['Net weight (g)', 'netWeight', 'grams'], ['Gold to charge (g), if not the net weight', 'goldWeight', 'grams'],
     ['Measurements', 'dimensions', 'line'], ['Size', 'sizes', 'line'], ['Is it a ring?', 'isRing', 'yes'], ['Inner diameter (mm)', 'ringInside', 'millimetres'],
     ['Diamonds (Rs)', 'diamondValue', 'rupees'], ['Coloured stones (Rs)', 'colouredStoneValue', 'rupees'], ['Labour (Rs)', 'labour', 'labour'], ['Hallmarking (Rs)', 'hallmarkCharge', 'rupees'], ['Fixed price instead (Rs, with GST)', 'price', 'rupees'],
-    ['How it is sold', 'sellingMode', 'choice'], ['Is it ready, or made to order?', 'availability', 'ready'], ['Days until delivery', 'promiseDays', 'days'], ['Can it be changed or made again?', 'customisable', 'lines'], ['Care', 'care', 'lines'],
+    ['How it is sold', 'sellingMode', 'choice'], ['Is it ready, or made to order?', 'availability', 'ready'], ['Days until delivery', 'promiseDays', 'days'], ['What can be changed on request?', 'customisable', 'lines'], ['Care', 'care', 'lines'],
     ['Report from', 'certificateLab', 'laboratory'], ['Report number', 'certificateNumber', 'exact'], ['HUID', 'huid', 'exact'], ['No hallmark, because', 'hallmarkExempt', 'choice'], ['Which boutique has it?', 'liesAt', 'boutique'],
   ),
   Stones: columns(
@@ -84,8 +84,8 @@ export type Piece = { reference: string; name: string; row: number; boxes: Row; 
 export type Read = { pieces: Piece[]; mistakes: string[]; remarks: string[] }
 
 const same = (a: string, b: string) => oneLine(a).toLowerCase() === oneLine(b).toLowerCase()
-/** The names of many files, or of some of them. */
-const some = (names: string[]) => andList(names.length > 12 ? [...names.slice(0, 10), `${names.length - 10} more`] : names)
+/** The names of many files or pieces, or of some of them. */
+export const some = (names: string[]) => andList(names.length > 12 ? [...names.slice(0, 10), `${names.length - 10} more`] : names)
 /** Mistakes in the order in which somebody goes through the workbook, sheet after sheet and row after row, and after them the files. */
 export function inOrder(mistakes: string[]) {
   const kinds = Object.keys(SHEETS), at = (says: string) => { const [, kind, row = 0] = /^(\w+)(?:, rows? (\d+))?[,: ]/.exec(says) ?? []; return (kinds.includes(kind) ? kinds.indexOf(kind) : kinds.length) * 2 ** 21 + Number(row) }
@@ -288,6 +288,8 @@ export async function readPieces(folder: string, config: SanitizedConfig, now = 
     }
     if (!p.goldWeight && netWeight && goldPurity !== NO_GOLD && (gold || !metal)) { boxes.goldWeight = netWeight; note(reference, 'The gold to charge is not written for {some}. The net weight is entered there.') }
     if (ring && is.isRing === null) { boxes.isRing = true; note(reference, '“Is it a ring?” is empty for {}, and the category says ring. Yes is entered there.') }
+    // Of “4,32” a spreadsheet makes 432. No ring weighs a hundred grams, and no necklace a thousand.
+    if (Math.max(grossWeight ?? 0, netWeight ?? 0, p.goldWeight ?? 0) >= (/(^|\s|ear)rings?$|nose|pendant|brooch|cufflink/i.test(p.category ?? '') ? 100 : 1000)) note(reference, 'The weight of {} is very high for such a piece. Look whether the point is missing, as in 432 for 4.32 grams.')
     for (const box of ['name', 'category', 'metal'] as const) if (p[box] && p[box] === p[box].toUpperCase() && (p[box].match(/\p{Lu}/gu)?.length ?? 0) > 3) note(reference, `The ${box} of {} is written in capitals, and visitors will read it so. If that is not meant, write it in small letters.`)
     pieces.push({ reference, name: p.name ?? '', row, boxes, named: { ...(is.collection ? { collection: String(is.collection) } : {}), ...(is.liesAt ? { liesAt: String(is.liesAt) } : {}) }, ...(sold && { sold }), stoneRows: [], photographs: [] })
   }

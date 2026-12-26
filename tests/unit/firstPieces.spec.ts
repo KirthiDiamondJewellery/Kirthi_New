@@ -232,6 +232,10 @@ describe('words', () => {
     // One drawer has one name, whether the word was typed in capitals, in small letters or for a pair.
     ['Category', 'RING', 'Ring'], ['Category', 'nose Pin', 'Nose pin'], ['Category', 'Bangles', 'Bangle'], ['Category', 'earring', 'Earrings'], ['Category', 'Brooches', 'Brooch'], ['Category', 'Toe ring', 'Toe ring'],
     ['Is it a ring?', 'yes', true], ['Is it a ring?', 'N', false], ['Is it a ring?', true, true], ['Is it a ring?', null, null], ['Is it a ring?', 'maybe', '“maybe” is not clear. Write Yes or No.'],
+    // An empty cell looks forgotten, so somebody answers it. Visitors would read that answer: “On request: No”, “GIA report ?”.
+    ['What can be changed on request?', 'No', null], ['Size', '?', null], ['Care', 'NIL', null], ['Report number', 'None', null], ['HUID', 'not known', null], ['Report from', 'No', null], ['Description', 'none.', null],
+    ['What can be changed on request?', 'No other size', 'No other size'], ['Metal', 'Nil alloy', 'Nil alloy'], ['Gold purity', 'None', 'none'],
+    ['What can be changed on request?', 'Yes', '“Yes” does not say what. Write it out, or leave the cell empty.'], ['Report number', 'yes', '“yes” does not say what. Write it out, or leave the cell empty.'],
   ])('beneath “%s”, written %j, are %j', async (heading, value, is) => { expect(await cell(heading, value)).toEqual(is) })
 
   it('of a longer text become one paragraph for each line, and stay as they are written', async () => {
@@ -242,6 +246,7 @@ describe('words', () => {
   it('for a boutique or a collection are kept for the database to find', async () => {
     const { pieces: [one], mistakes } = await readIn({ 'p.xlsx': filled({ Pieces: [{ ...RING, Collection: ' Invented  Monsoon ', 'Which boutique has it?': 'kochi' }] }) })
     expect([one.named, mistakes]).toEqual([{ collection: 'Invented Monsoon', liesAt: 'Kochi' }, []])
+    expect((await readIn({ 'p.xlsx': filled({ Pieces: [{ ...RING, Collection: 'none' }] }) })).pieces[0].named).toEqual({})
     expect(Object.keys(one.boxes)).not.toContain('collection')
   })
   it('for a town are its old name and its new one', async () => {
@@ -391,8 +396,14 @@ describe('a piece', () => {
     expect(remarks).toEqual(['“HRD” is named as the laboratory of KD-4, and there is no report number. The admin has no box for the name alone, so nothing is entered.'])
   })
   it('that is sold can be said to be sold, and is not taken for a new state of the admin', async () => {
-    const { pieces, mistakes } = await readIn({ 'p.xlsx': filled({ Pieces: [{ ...RING, 'Is it ready, or made to order?': 'SOLD' }, { 'Reference number': 'KD-2', Name: 'b' }] }) })
+    const { pieces, mistakes, remarks } = await readIn({ 'p.xlsx': filled({ Pieces: [{ ...RING, 'Is it ready, or made to order?': 'SOLD', Metal: 'Gold', 'Gold purity': '22K', 'Net weight': 4, 'Gold to charge': 4 }, { 'Reference number': 'KD-2', Name: 'b' }] }) })
     expect([mistakes, pieces.map((p) => [p.boxes.availability, p.sold])]).toEqual([[], [['available', true], ['available', undefined]]])
+    // Its price is over, so no amount is missed.
+    expect(remarks).toEqual([])
+  })
+  it('that weighs too much for what it is, is named: “4,32” becomes 432 in a spreadsheet, and says nothing', async () => {
+    const lines = ([['Ring', 432], ['Earrings', 101.5], ['Ring', 14.2], ['Necklace', 320], ['Chain', 1625], [null, 432], ['Pearl string', 432]] as const).map(([category, grams], i) => ({ 'Reference number': `KD-${i + 1}`, Name: 'a', Category: category, 'Gross weight': grams }))
+    expect((await readIn({ 'p.xlsx': filled({ Pieces: lines }) })).remarks.filter((r) => /weight/.test(r))).toEqual(['The weight of KD-1, KD-2 and KD-5 is very high for such a piece. Look whether the point is missing, as in 432 for 4.32 grams.'])
   })
   it('whose name was typed in capitals is named, because visitors read it so', async () => {
     const { remarks } = await readIn({ 'p.xlsx': filled({ Pieces: ['HALO RING', 'Halo ring', 'OM', 'LOTUS', '22 K'].map((name, i) => ({ 'Reference number': `KD-${i + 1}`, Name: name })) }) })

@@ -1,6 +1,6 @@
 import type { FlattenedField, SanitizedConfig, Validate } from 'payload'
 import { dayInWords } from './india'
-import { numbersOf } from './pieceWords'
+import { numbersOf, UNSAID } from './pieceWords'
 import { PURITIES } from './pricing'
 import type { Cell } from './sheet'
 import { oneLine } from './text'
@@ -28,11 +28,17 @@ function said(cell: Cell, instead: string): string | null {
   return !s || NOTHING.test(s) ? null : s
 }
 const words = (cell: Cell) => said(cell, typeof cell === 'boolean' ? 'Write it in words.' : 'Format the cell as text, and write it again.')
-export const line = (cell: Cell) => { const s = words(cell); return s && oneLine(s) }
-export const lines = (cell: Cell) => words(cell)?.replace(/\n{3,}/g, '\n\n') ?? null
+/** What visitors read. An empty cell looks forgotten, so somebody answers it, and the site would say “On request: No” or “GIA report ?”. */
+function told(cell: Cell): string | null {
+  const s = words(cell)
+  if (s && /^yes\.?$/i.test(s)) wrong(`“${s}” does not say what. Write it out, or leave the cell empty.`)
+  return s && UNSAID.test(s) ? null : s
+}
+export const line = (cell: Cell) => { const s = told(cell); return s && oneLine(s) }
+export const lines = (cell: Cell) => told(cell)?.replace(/\n{3,}/g, '\n\n') ?? null
 /** One paragraph for each line, in the form of the editor. The words are not read as anything but words. */
 export function paragraphs(cell: Cell) {
-  const s = words(cell), node = { format: '', indent: 0, version: 1, direction: null }
+  const s = told(cell), node = { format: '', indent: 0, version: 1, direction: null }
   return s && { root: { type: 'root', ...node, children: s.split(/\n+/).map((text) => ({ type: 'paragraph', ...node, textFormat: 0, children: [{ type: 'text', version: 1, text, format: 0, style: '', mode: 'normal', detail: 0 }] })) } }
 }
 /** A number from a paper, or from the house itself. As a number in a spreadsheet it loses its noughts, and everything behind its fifteenth figure. */

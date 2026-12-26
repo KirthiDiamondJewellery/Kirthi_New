@@ -6,7 +6,7 @@ import { huidsOf, pieceProblems, sameReport } from '@/hooks/pieces'
 import { checkPublishable, wordProblems } from '@/hooks/publishRules'
 import type { Piece as Entry } from '@/payload-types'
 import { bare } from './cells'
-import { inOrder, type Photograph, type Piece, type Read } from './firstPieces'
+import { inOrder, type Photograph, type Piece, type Read, some as someOf } from './firstPieces'
 import { ratesToday } from './goldRate'
 import { remember } from './leftovers'
 import { whose } from './liveDatabase'
@@ -199,7 +199,7 @@ export async function loadPieces(payload: Payload, read: Read, { write = false, 
     const words = p.named[box], { list, at, is } = NAMED[box], found = words ? lists[box].filter((d) => is(d, words)) : []
     if (words && found.length !== 1) toDo(`${list} ${bare(words)}`, p, (pieces) => found.length
       ? `There are ${found.length} ${list} “${words}” in the admin, so none is chosen for ${andList(pieces)}. If one of them is there by mistake, put it into the trash under ${at}, and load the pieces again. If both are right, choose one at each piece in the admin.`
-      : `There is no ${list.slice(0, -1)} “${words}” in the admin yet. It is needed for ${andList(pieces)}. Make it under ${at} (a draft is enough), and load the pieces again.`)
+      : `There is no ${list.slice(0, -1)} “${words}” in the admin yet. It is needed for ${someOf(pieces)}. Make it under ${at} (a draft is enough), and load the pieces again.`)
     return [box, found.length === 1 ? found[0].id : null]
   }))
   const save = async (p: Piece, data: Row, mark: string, says: string) => {
@@ -219,8 +219,10 @@ export async function loadPieces(payload: Payload, read: Read, { write = false, 
   for (const p of [...read.pieces].reverse()) {
     const known = first.known(p), what = titleOf(p), says = markOf([p.boxes, p.named, p.photographs.map(({ photo, role }) => [photo.mark, role])])
     // The admin has no such choice. A sale is an entry of its own there, which leaves the piece as it is.
-    if (p.sold && ![TRASHED, GONE].includes(known.why ?? '') && !(known.id && (await holderOf(payload, known.id, modeNow(), req))?.state === 'sold'))
-      toDo('sold', p, (pieces) => `${andList(pieces)} ${pieces.length > 1 ? 'are' : 'is'} sold. Before ${pieces.length > 1 ? 'one of them' : 'it'} is published, open it in the admin and press “Sold in the boutique” on the tab “Sold or held”. Without that the site offers it for sale.`)
+    if (p.sold && ![TRASHED, GONE].includes(known.why ?? '') && !(known.id && (await holderOf(payload, known.id, modeNow(), req))?.state === 'sold')) {
+      const shown = known.id && (await find('pieces', { and: [{ id: { equals: known.id } }, { _status: { equals: 'published' } }] })).length, press = 'press “Sold in the boutique” on the tab “Sold or held”'
+      toDo(shown ? 'sold and shown' : 'sold', p, (pieces) => `${andList(pieces)} ${pieces.length > 1 ? 'are' : 'is'} sold. ${shown ? `Open ${pieces.length > 1 ? 'each' : 'it'} in the admin now and ${press}. Until then` : `Before ${pieces.length > 1 ? 'one of them' : 'it'} is published, open it in the admin and ${press}. Without that`} the site offers it for sale.`)
+    }
     if (!open.includes(p)) { const left = judge(p, known, '', says); if (left && left !== 'same') report.left.unshift({ what, why: left.why }); continue }
     const images: Row[] = []
     for (const { photo, role } of p.photographs) { const image = await place(photo); if (image) images.push({ image, role }) }

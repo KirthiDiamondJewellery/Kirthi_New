@@ -383,8 +383,11 @@ describe('each piece and each photograph', () => {
   }, 60_000)
 
   it('asks once for a collection, however its name is written in each row', async () => {
-    const own = await folderWith({ Pieces: ['Palace Garden', 'palace garden ', 'PALACE GARDEN'].map((words, i) => one(`R${i + 1}`, { Collection: words })) })
-    for (const write of [false, true]) expect((await load(own, { write })).todo).toEqual(['There is no collection “Palace Garden” in the admin yet. It is needed for R1, R2 and R3. Make it under The Boutique, Collections (a draft is enough), and load the pieces again.'])
+    const own = await folderWith({ Pieces: ['Palace Garden', 'palace garden ', 'PALACE GARDEN'].map((words, i) => one(`R${i + 1}`, { Collection: words })) }), says = (pieces: string) => [`There is no collection “Palace Garden” in the admin yet. It is needed for ${pieces}. Make it under The Boutique, Collections (a draft is enough), and load the pieces again.`]
+    for (const write of [false, true]) expect((await load(own, { write })).todo).toEqual(says('R1, R2 and R3'))
+    // Once it is there, all of them find it. So thirty numbers would tell nobody anything.
+    const many = await folderWith({ Pieces: Array.from({ length: 30 }, (_, i) => one(`R${i + 1}`, { Collection: 'Palace Garden' })) })
+    expect((await load(many, { write: false })).todo).toEqual(says('R1, R2, R3, R4, R5, R6, R7, R8, R9, R10 and 20 more'))
   }, 60_000)
 
   it('that is sold is never offered: somebody is told what to press before it is published, until that is done', async () => {
@@ -396,13 +399,16 @@ describe('each piece and each photograph', () => {
     }
     const [first, second] = await those('S')
     expect([first.availability, second.availability]).toEqual(['available', 'available'])
+    // What lies in the trash is offered to nobody.
+    const trash = async (deletedAt: string | null) => { await payload.update({ collection: 'pieces', id: first.id, data: { deletedAt } as never, trash: true }); return (await load(own)).todo }
+    expect([await trash(new Date().toISOString()), await trash(null)]).toEqual([[says('S2 is')], [says('S1 and S2 are')]])
     // Held for a client is not sold. A piece that somebody has published in the meantime is named all the more.
     const holds = async (id: number, state: 'held' | 'sold') => payload.create({ collection: 'orders', data: orderFor(id, { state }) as never })
     const held = await holds(first.id, 'held')
     await holds(second.id, 'sold')
     expect((await load(own)).todo).toEqual([says('S1 is')])
     await payload.update({ collection: 'pieces', id: first.id, data: { _status: 'published' } })
-    expect([(await load(own)).todo, why(await load(own), 'S1')]).toEqual([[says('S1 is')], 'it is on the site, or has been'])
+    expect([(await load(own)).todo, why(await load(own), 'S1')]).toEqual([['S1 is sold. Open it in the admin now and press “Sold in the boutique” on the tab “Sold or held”. Until then the site offers it for sale.'], 'it is on the site, or has been'])
     await payload.update({ collection: 'orders', id: held.id, data: { state: 'sold' } as never })
     expect((await load(own)).todo).toEqual([])
   }, 60_000)
