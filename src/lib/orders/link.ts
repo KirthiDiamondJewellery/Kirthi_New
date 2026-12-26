@@ -61,7 +61,7 @@ export async function ensureLink(deps: Deps, order: Order): Promise<Order> {
   if (stored) return stored
   const since = (await orderNow(payload, { id: order.id }))?.order ?? order
   // Somebody else has stored the same one. Or the order has ended meanwhile: then nobody may pay on its link.
-  if (since.linkId !== link.id) await rzp.cancelLink(link.id)
+  if (since.linkId !== link.id) await closeLink(deps, { ...since, linkId: link.id })
   return since
 }
 

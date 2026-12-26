@@ -83,6 +83,8 @@ async function around({ payload, now }: Deps, o: Order, end: Around['end']): Pro
 const money = (o: Order, p: Payment, at: Date): Partial<Order> => (o.paymentId ? {} : { paymentId: p.id, paymentMethod: p.method, paidAmount: p.amount, paidAt: new Date(p.at).toISOString(), knownAt: at.toISOString(), ...(o.byTransfer ? { byTransfer: false } : {}) })
 const as = (o: Order): Where => ({ paymentId: o.paymentId ? { equals: o.paymentId } : { exists: false } })
 const sameTry = (o: Order): Where => ({ attempt: o.attempt ? { equals: o.attempt } : { exists: false } })
+/** An order ends with the link that was closed for it, and not with one that it got a moment later. */
+const sameLink = (o: Order): Where => ({ linkId: o.linkId ? { equals: o.linkId } : { exists: false } })
 /** While a payment is under way an alarm can be open about it. These are over once the order says something else. */
 const settledAlarms = (events: OrderNow['events'], attempt: Order['attempt']) => openAlarms(events, 'not-collected', 'bank-waiting').filter((e) => e.what !== (attempt === 'taken' ? 'not-collected' : attempt === 'pending' ? 'bank-waiting' : ''))
 /** One change of this order as it was read, with its lines. Null: somebody else was faster, or has the lock or the payment, and everything has to be looked at once more. */
@@ -120,7 +122,7 @@ export async function markPaid(deps: Deps, { order: o, events }: OrderNow, paid:
       const row = await together(deps.payload, async (t) => {
         if (rival) {
           const held = rival.state === 'held'
-          await t.move({ id: rival.id, state: held ? 'held' : ['awaiting', 'expired', 'cancelled'], and: [as(rival), sameTry(rival)] }, { state: held ? 'released' : 'cancelled', holdsPiece: null, closedAt: iso, ...(held ? {} : { attempt: null, nextAskAt: rival.linkId ? after(at, 10 * MINUTE) : null, ...NO_PAN(rival) }) })
+          await t.move({ id: rival.id, state: held ? 'held' : ['awaiting', 'expired', 'cancelled'], and: [as(rival), sameTry(rival), sameLink(rival)] }, { state: held ? 'released' : 'cancelled', holdsPiece: null, closedAt: iso, ...(held ? {} : { attempt: null, nextAskAt: rival.linkId ? after(at, 10 * MINUTE) : null, ...NO_PAN(rival) }) })
           await t.write({ order: rival.id, kind: 'step', what: 'replaced', byWhom: 'Site', at: iso })
         }
         const next = await t.move({ id: o.id, state: o.state, and: [as(o)] }, {
@@ -154,7 +156,7 @@ export async function letWaiting(deps: Deps, { id, piece, mode }: { id: number; 
 // ---- One look at everything ----
 /** `again`: something is written, and there may be more to say. `shut`: the link is closed now, and what was paid until then has to be seen. `old`: there is news, and Razorpay has to be asked once more. */
 type Went = 'done' | 'again' | 'lost' | 'silent' | 'shut' | 'old'
-async function look(deps: Deps, now: OrderNow, asked: Asked, by: By, x: Extra, shut: boolean): Promise<Went> {
+async function look(deps: Deps, now: OrderNow, asked: Asked, by: By, x: Extra, shut: string | null /* the link that was closed, empty if there was none */): Promise<Went> {
   const { order: o, events } = now, at = deps.now(), iso = at.toISOString(), seen = await ours(deps, now, asked), here = await around(deps, o, x.end ?? null), v = decide(o, seen, here)
   const learned: Partial<Order> = { ...(seen.rzpOrder && seen.rzpOrder !== o.rzpOrderId ? { rzpOrderId: seen.rzpOrder } : {}), ...(!o.linkId && seen.link ? { linkId: seen.link.id, linkUrl: seen.link.url } : {}) }
   const step = (what: string, ids?: Ids): NewEvent => ({ kind: 'step', what, byWhom: 'Site', ids, at: iso })
@@ -221,11 +223,11 @@ async function look(deps: Deps, now: OrderNow, asked: Asked, by: By, x: Extra, s
     case 'open': return attempt(null)
     case 'unknown': return 'silent'
     case 'end': {
-      if (!shut) return (await closeLink(deps, o)) === 'unknown' ? 'silent' : 'shut'
+      if (shut !== (o.linkId ?? '')) return (await closeLink(deps, o)) === 'unknown' ? 'silent' : 'shut'
       const failed = seen.payments.length > 0, clock = v.as === 'expired'
       const lines = x.end && x.lines ? x.lines : [step(clock ? 'expire' : 'end'), ...(clock && failed ? [mailLine('time-over', 'buyer', at)] : [])]
       // Somebody who has paid, given more time or agreed on a transfer in this moment has been faster.
-      const and: Where[] = [sameTry(o), { holdUntil: { equals: o.holdUntil } }, { byTransfer: o.byTransfer ? { equals: true } : { not_equals: true } }]
+      const and: Where[] = [sameTry(o), sameLink(o), { holdUntil: { equals: o.holdUntil } }, { byTransfer: o.byTransfer ? { equals: true } : { not_equals: true } }]
       if (!(await put(deps, now, { state: v.as, holdsPiece: null, closedAt: iso, attempt: failed ? 'failed' : null, nextAskAt: seen.link ? after(at, 10 * MINUTE) : null, ...NO_PAN(o), ...learned }, lines, { and, more: backToHold(o) }))) return 'lost'
       free()
       if (lines.some((e) => e.kind === 'mail')) mailsOut(deps)
@@ -277,7 +279,7 @@ export async function settling(deps: Deps, id: number, by: By, x: Extra = {}): P
   const now = deps.now(), and: Where[] = by === 'look' && !x.end && !x.now ? [{ or: [{ askedAt: { exists: false } }, { askedAt: { less_than_equal: after(now, -5000) } }] }] : []
   if (!(await payload.db.updateOne({ collection: 'orders', data: { askedAt: now.toISOString() }, where: { and: [{ id: { equals: id } }, ...and] }, options: { atomic: true } } as never))) return { order: first, heard: null }
 
-  let seen = await ask(deps, begun, x), shut = false
+  let seen = await ask(deps, begun, x), shut: string | null = null
   // An order that waits has this time only from a silence before. That is over now, for all of them.
   if (seen && first.state === 'awaiting' && first.nextAskAt) await together(payload, (t) => t.close({ order: null, codes: ['no-answer'] }))
   // Whoever loses a race looks at everything again with what he knows already, at most three times. No payment is dropped because another was faster.
@@ -288,7 +290,7 @@ export async function settling(deps: Deps, id: number, by: By, x: Extra = {}): P
     if (went === 'done') break
     if (went === 'lost') lost++
     if (went === 'silent') seen = null
-    if (went === 'shut') shut = true
+    if (went === 'shut') shut = row.order.linkId ?? ''
     if (went === 'shut' || went === 'old') seen = await ask(deps, row, x)
   }
   const last = (await orderNow(payload, { id }))!
