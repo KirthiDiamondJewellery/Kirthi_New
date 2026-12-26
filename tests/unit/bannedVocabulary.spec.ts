@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findBanned, scanDocument } from '@/lib/bannedVocabulary'
+import { findBanned, scanDocument, UNLAWFUL } from '@/lib/bannedVocabulary'
 
 const list = ['concierge', 'private viewing', 'private appointment']
 
@@ -18,6 +18,20 @@ describe('findBanned', () => {
   })
   it('ignores empty entries in the list', () => {
     expect(findBanned('anything', ['', '  '])).toEqual([])
+  })
+  it('finds a term that is written with a hyphen, however the text writes it', () => {
+    for (const text of ['A tailor-made ring', 'A tailor made ring', 'A tailor\u2011made ring']) expect(findBanned(text, ['Tailor-made'])).toEqual(['tailor-made'])
+  })
+})
+
+describe('what the rules on fair trade do not allow', () => {
+  const found = (text: string) => findBanned(text, UNLAWFUL)
+  it('is found in the ways it is usually written', () => {
+    for (const text of ['No refund on made-to-order pieces.', 'Made-to-order pieces are not refundable.', 'This amount is non-refundable.', 'It is non refundable.', 'A worn ring will not be taken back.', 'Sent at no extra charge.', 'With free delivery.', 'Free shipping in India'])
+      expect(found(text), text).toHaveLength(1)
+  })
+  it('is not found in what the house does promise', () => {
+    for (const text of ['The price includes GST and insured delivery within India.', 'We refund what you paid.', 'We take it back and refund you in full.', 'It costs you nothing.', 'You can cancel without charge.']) expect(found(text), text).toEqual([])
   })
 })
 

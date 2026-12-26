@@ -1,25 +1,37 @@
 import { dayName, ratesToday, type Rates, type StoredRate } from './goldRate'
 
-export type Priced = { goldWeight?: number | null; goldPurity?: string | null; diamondValue?: number | null; colouredStoneValue?: number | null; labour?: number | null }
+export type Priced = { goldWeight?: number | null; goldPurity?: string | null; diamondValue?: number | null; colouredStoneValue?: number | null; labour?: number | null; hallmarkCharge?: number | null }
 export type Price = { gold: number; subtotal: number; gst: number; total: number; lines: { label: string; amount: number }[] }
 
 const rupees = (n: number) => Math.round(n)
 
+/** What gold of each purity holds in a thousand parts. */
+const FINE = { '9kt': 375, '14kt': 585, '18kt': 750, '20kt': 833, '22kt': 916, '23kt': 958, '24kt': 995 }
+type Purity = keyof typeof FINE
+export const PURITIES = Object.keys(FINE) as Purity[], NO_GOLD = 'none'
+const isPurity = (p?: string | null): p is Purity => Boolean(p && p in FINE)
+/** "18 carat (750)", wherever it is read: in the admin, on the page, in the price and on the papers. */
+export const purityInWords = (p?: string | null) => (isPurity(p) ? `${p.slice(0, -2)} carat (${FINE[p]})` : null)
+/** Three purities have a rate of the day. A piece of another needs a fixed price. */
+const RATED: Partial<Record<Purity, keyof Rates>> = { '18kt': 'rate18', '22kt': 'rate22', '24kt': 'rate24' }
+export const isRated = (p?: string | null) => isPurity(p) && Boolean(RATED[p])
+export const perGram = (p?: string | null, rates?: Rates | null) => (isPurity(p) && RATED[p] && rates?.[RATED[p]]) || null
+
 /**
- * The price of a piece: its gold at the day's rate, plus its diamonds, its coloured stones and labour as
- * entered by the house, plus GST. Returns nothing when there is nothing to price, so no page ever shows
- * a price of zero or a price built on a missing rate.
+ * The price of a piece: its gold at the day's rate, plus its diamonds, its coloured stones, labour and hallmarking as
+ * entered by the house, plus GST. Returns nothing when there is nothing to price, so no page ever shows a price of
+ * zero or a price built on a missing rate. Nor one that is too low because the weight of the gold was forgotten.
  */
 export function priceOf(piece: Priced, rates: Rates | null | undefined, gstPercent: number): Price | null {
-  const weight = piece.goldWeight ?? 0
-  const rate = piece.goldPurity === '24kt' ? rates?.rate24 : piece.goldPurity === '22kt' ? rates?.rate22 : piece.goldPurity === '18kt' ? rates?.rate18 : undefined
-  if (weight > 0 && !rate) return null
-  const gold = weight > 0 ? rupees(weight * rate!) : 0
+  const weight = piece.goldWeight ?? 0, rate = perGram(piece.goldPurity, rates)
+  if (piece.goldPurity === NO_GOLD ? weight > 0 : weight <= 0 || !rate) return null
+  const gold = rate ? rupees(weight * rate) : 0
   const lines = [
-    { label: `Gold, ${weight} g of ${piece.goldPurity}`, amount: gold },
+    { label: `Gold, ${weight} g of ${purityInWords(piece.goldPurity)}`, amount: gold },
     { label: 'Diamonds', amount: rupees(piece.diamondValue ?? 0) },
     { label: 'Coloured stones', amount: rupees(piece.colouredStoneValue ?? 0) },
     { label: 'Labour', amount: rupees(piece.labour ?? 0) },
+    { label: 'Hallmarking', amount: rupees(piece.hallmarkCharge ?? 0) },
   ].filter((l) => l.amount > 0)
   const subtotal = lines.reduce((sum, l) => sum + l.amount, 0)
   if (subtotal <= 0) return null
@@ -29,7 +41,33 @@ export function priceOf(piece: Priced, rates: Rates | null | undefined, gstPerce
   return { gold, subtotal, gst, total, lines }
 }
 
+/** What the gold in a piece is worth today. In a purity without a rate of its own it is worth its share of pure gold. Nothing when that cannot be told. */
+export function goldValue({ goldWeight, goldPurity: p }: Priced, rates: Rates | null | undefined): number | null {
+  if (!rates || !goldWeight || !isPurity(p)) return null
+  return rupees(goldWeight * (perGram(p, rates) ?? (rates.rate22 / FINE['22kt']) * FINE[p]))
+}
+
+/** A fixed price, which holds the GST already, taken apart: what it is before GST, in whole rupees, and the GST. */
+export function fixedParts(total: number, gstPercent: number): { taxable: number; gst: number } {
+  const taxable = rupees(total / (1 + gstPercent / 100))
+  return { taxable, gst: total - taxable }
+}
+
 export const inr = (n: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n)
+
+const SMALL = ' one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' '), TENS = '  twenty thirty forty fifty sixty seventy eighty ninety'.split(' ')
+const COUNT: [number, string][] = [[10_000_000, 'crore'], [100_000, 'lakh'], [1000, 'thousand'], [100, 'hundred']]
+const counted = (n: number): string => {
+  const parts = COUNT.flatMap(([size, name]) => { const many = Math.floor(n / size); n %= size; return many ? [`${counted(many)} ${name}`] : [] })
+  const last = n < 20 ? SMALL[n] : [TENS[Math.floor(n / 10)], SMALL[n % 10]].filter(Boolean).join('-')
+  return [parts.join(' '), last].filter(Boolean).join(' and ')
+}
+/** An amount as it is spoken in India: “Two lakh forty-six thousand one hundred rupees”. A figure too many is noticed there first. */
+export function inWords(amount: number): string {
+  const paise = Math.round(amount * 100), whole = Math.floor(paise / 100), rest = paise % 100
+  const said = [whole && `${counted(whole)} ${whole === 1 ? 'rupee' : 'rupees'}`, rest && `${counted(rest)} paise`].filter(Boolean).join(' and ')
+  return said.replace(/^./, (c) => c.toUpperCase())
+}
 
 /**
  * What the admin says beneath the figures of a piece while they are typed: the price its page shows today, how it is made
@@ -38,11 +76,16 @@ export const inr = (n: number) => new Intl.NumberFormat('en-IN', { style: 'curre
 export function priceToday(piece: Priced & { price?: number | null; availability?: string | null }, rate: StoredRate | null, facts: { gstPercent?: number | null; idThreshold?: number | null }, now = new Date()) {
   const rates = rate ? ratesToday(rate, now) : null, worked = priceOf(piece, rates, facts.gstPercent ?? 3)
   const fixed = piece.price || null, shown = fixed ?? worked?.total ?? null
-  const limit = facts.idThreshold ?? 200000, byRate = !fixed && (piece.goldWeight ?? 0) > 0
+  const weighed = (piece.goldWeight ?? 0) > 0, noGold = piece.goldPurity === NO_GOLD, purity = purityInWords(piece.goldPurity)
+  const limit = facts.idThreshold ?? 200000, byRate = !fixed && weighed && isRated(piece.goldPurity)
   const says = [
-    byRate && !piece.goldPurity && 'Choose the purity of the gold to see the price.',
+    ...(shown ? [] : [
+      weighed && noGold && 'A gold weight is entered, and the purity says that there is no gold in this piece. Correct one of the two.',
+      weighed && !noGold && !purity && 'Choose the purity of the gold to see the price.',
+      weighed && purity && !byRate && `There is no rate of the day for ${purity}. Enter a fixed price.`,
+      !weighed && (noGold ? 'Enter a value for stones or labour to see the price.' : 'Enter the gold weight to see the price. Without it the price would be too low, so none is shown.'),
+    ]),
     byRate && rate && !rates && (rate.rate22 ? 'The last gold rate is too old to make a price, so the site shows “Price on request”. Type today’s rate under The Boutique, Gold rate.' : 'No gold rate has been read yet, so the site shows “Price on request”. Enter one under The Boutique, Gold rate.'),
-    !shown && !byRate && 'Enter a gold weight, or a value for stones or labour, to see the price.',
     fixed && `A fixed price is set, so the site shows ${inr(fixed)}${worked ? ' and the figures above are for your reference' : ''}.`,
     shown && piece.availability === 'sold' && 'The piece is sold, so its page shows no price.',
     shown && shown > limit && `Above ${inr(limit)}: the buyer’s PAN or another ID is taken at purchase.`,

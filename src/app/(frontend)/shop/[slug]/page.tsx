@@ -9,7 +9,7 @@ import { boutiques, bySlug, facts, goldRate, settings, shopTitle, siteInfo } fro
 import { askAbout, atTheBoutiques, chats } from '@/lib/contact'
 import { dayInWords } from '@/lib/india'
 import { ratesToday } from '@/lib/goldRate'
-import { inr, priceOf } from '@/lib/pricing'
+import { inr, priceOf, purityInWords } from '@/lib/pricing'
 import { pageMeta } from '@/lib/meta'
 import { entries } from '@/lib/shown'
 import { breadcrumbList, product } from '@/lib/structuredData'
@@ -19,6 +19,10 @@ import { absoluteUrl, sentences, tie } from '@/lib/text'
 export const generateStaticParams = async () => []
 
 type Props = { params: Promise<{ slug: string }> }
+
+/** The number of the hallmark itself is not told here: on a public page anybody could copy it. */
+const EXEMPT = { 'under-2-grams': 'Exempt: under 2 grams', 'kundan-polki-jadau': 'Exempt: Kundan, Polki or Jadau work' }
+const ORIGIN = { natural: 'Natural', 'laboratory-grown': 'Laboratory-grown' }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
@@ -45,6 +49,9 @@ export default async function PiecePage({ params }: Props) {
   const stones = piece.stones ?? []
   const collection = typeof piece.collection === 'object' ? piece.collection : null
   const related = entries(piece.relatedPieces).filter((p) => p.id !== piece.id), stories = entries(piece.bridalStories)
+  // The purity is chosen beforehand in the admin. Only beside a weight of gold has somebody meant it.
+  const purity = (piece.goldWeight ?? 0) > 0 ? purityInWords(piece.goldPurity) : null
+  const hallmark = piece.huid ? 'Hallmarked, with HUID' : piece.hallmarkExempt ? EXEMPT[piece.hallmarkExempt] : null
   const weight = [piece.grossWeight ? `${piece.grossWeight} g gross` : null, piece.netWeight ? `${piece.netWeight} g net` : null].filter(Boolean).join(', ')
   const availability = piece.availability === 'made-to-order' ? 'Made to order' : piece.availability === 'sold' ? 'Sold' : 'Available'
   // That a piece is sold stands beside its reference, also where nothing else is known of it and "The details" are missing.
@@ -60,7 +67,8 @@ export default async function PiecePage({ params }: Props) {
   const priced = showPrice && piece.sellingMode !== 'enquire'
   const rateDay = rate.rateDate ? dayInWords(rate.rateDate) : null
   const cells: [string, string | null | undefined, boolean?][] = [
-    ['Metal', [piece.metal, piece.purity].filter(Boolean).join(', ')], ['Hallmark', piece.hallmark], ['Weight', weight], ['Size', sentences(piece.dimensions, piece.sizes)],
+    ['Metal', [piece.metal, purity].filter(Boolean).join(', ')], ['Hallmark', hallmark], ['Weight', weight],
+    ['Size', sentences(piece.dimensions, piece.sizes, piece.isRing && piece.ringInside ? `Inner diameter ${piece.ringInside} mm` : null)],
     ['Availability', availability], ['Lead time', piece.leadTime], ['Made to order', piece.customisable, true], ['Care', piece.care, true],
   ]
   const bench = cells.filter(([, v]) => v)
@@ -87,7 +95,7 @@ export default async function PiecePage({ params }: Props) {
           {piece.shortDescription ? <p className="lede" style={{ marginTop: 12 }}>{tie(piece.shortDescription)}</p> : null}
           {showPrice ? (
             <div className="pricing" style={{ marginTop: 18 }}>
-              <p className="price">{inr(total!)}<span className="note" style={{ marginLeft: 10, fontWeight: 400, letterSpacing: 0 }}>{piece.priceNote || 'including GST'}</span></p>
+              <p className="price">{inr(total!)}<span className="note" style={{ marginLeft: 10, fontWeight: 400, letterSpacing: 0 }}>including GST{piece.priceNote ? `, ${piece.priceNote}` : ''}</span></p>
               {!fixed && worked ? (
                 <table className="breakdown">
                   <caption className="vh">How this price is made up</caption>
@@ -115,13 +123,14 @@ export default async function PiecePage({ params }: Props) {
           <dl className="bench">{bench.map(([k, v, wide]) => <div key={k} className={wide ? 'wide' : undefined}><dt className="mono">{k}</dt><dd>{tie(v)}</dd></div>)}</dl>
           {stones.length ? (
             <ul className="stones" style={{ marginTop: 18 }}>
-              {stones.map((s, i) => (
-                <li key={s.id ?? i}>
+              {stones.map((s, i) => {
+                const known = [s.origin && ORIGIN[s.origin], s.treatment, s.colour && `Colour ${s.colour}`, s.clarity && `Clarity ${s.clarity}`, s.cut && `Cut ${s.cut}`, s.setting && `${s.setting} setting`].filter(Boolean).join(', ')
+                return <li key={s.id ?? i}>
                   <h3>{tie([s.count && s.count > 1 ? `${s.count} ×` : null, s.shape, s.type].filter(Boolean).join(' '))}</h3>
                   {s.carat ? <span className="mono">{tie(`${s.carat} ct`)}</span> : <span />}
-                  {[s.colour && `Colour ${s.colour}`, s.clarity && `Clarity ${s.clarity}`, s.cut && `Cut ${s.cut}`, s.setting && `${s.setting} setting`].some(Boolean) ? <p>{[s.colour && `Colour ${s.colour}`, s.clarity && `Clarity ${s.clarity}`, s.cut && `Cut ${s.cut}`, s.setting && `${s.setting} setting`].filter(Boolean).join(', ')}</p> : null}
+                  {known ? <p>{known}</p> : null}
                 </li>
-              ))}
+              })}
             </ul>
           ) : null}
         </section>
@@ -150,7 +159,7 @@ export default async function PiecePage({ params }: Props) {
       {related.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Related pieces</h2><div className="tiles">{related.map((p) => <PieceTile key={p.id} piece={p} />)}</div></section> : null}
 
       <JsonLd data={[
-        product(site, { name: piece.name, path, description: piece.shortDescription ?? undefined, images: absolute, sku: piece.reference ?? undefined, material: [piece.metal, piece.purity].filter(Boolean).join(' ') || undefined,
+        product(site, { name: piece.name, path, description: piece.shortDescription ?? undefined, images: absolute, sku: piece.reference ?? undefined, material: [piece.metal, purity].filter(Boolean).join(' ') || undefined,
           price: priced ? total : null, currency: 'INR', availability: 'InStoreOnly' }),
         breadcrumbList(site, [{ name: 'Home', path: '/' }, { name: shop, path: '/shop' }, ...(collection ? [{ name: collection.name, path: `/shop/collections/${collection.slug}` }] : []), { name: piece.name, path }]),
       ]} />

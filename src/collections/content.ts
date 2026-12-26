@@ -6,6 +6,7 @@ import { layout } from '@/blocks'
 import { consent, featured, gallery, lastReviewed, media, NOT_YET, place, seoTab, slug, sortOrder, UNSEEN } from '@/fields'
 import { webLink } from '@/fields/links'
 import { notWhileUsed } from '@/hooks/inUse'
+import { isHuid, pieceProblems, priceSaidTwice, tidyHuid } from '@/hooks/pieces'
 import { noteSeveral, publishRules } from '@/hooks/publishRules'
 import { indexNow } from '@/hooks/indexNow'
 import { clearRedirectAt, forgetAddresses, redirectOnSlugChange, rememberPublishedSlug } from '@/hooks/slugRedirect'
@@ -17,11 +18,12 @@ import { plansCarriedOut } from '@/lib/plans'
 import { comesDown, knownState, restoredAsDraft } from '@/lib/draftSave'
 import { doubledDay, isTime, WEEK, type Opening } from '@/lib/hours'
 import { indiaDate } from '@/lib/india'
+import { NO_GOLD, PURITIES, purityInWords } from '@/lib/pricing'
 import { redirectProblem, tidyAddress } from '@/lib/redirects'
 
 /** What is typed is saved as soon as the hands rest for a moment. What is deleted can be brought back for a month (see src/lib/tidy.ts). */
 const drafts = { drafts: { autosave: { interval: 800, showSaveDraftButton: true }, schedulePublish: true }, maxPerDoc: 50 }
-const page = (pathFor: (slug: string) => string, opts: { consent?: boolean } = {}) => ({
+const page = (pathFor: (slug: string) => string, opts: Parameters<typeof publishRules>[0] = {}) => ({
   versions: drafts, trash: true,
   access: contentAccess,
   hooks: { beforeOperation: [noteSeveral, comesDown], beforeValidate: [restoredAsDraft, knownState], beforeChange: [rememberPublishedSlug, publishRules(opts)], afterChange: [redirectOnSlugChange(pathFor), clearRedirectAt(pathFor), indexNow(pathFor), plansCarriedOut], afterDelete: opts.consent ? [forgetAddresses(pathFor)] : [] },
@@ -32,12 +34,14 @@ const row = (...fields: Field[]): Field => ({ type: 'row', fields })
 const sent = (field: Field): Field => ({ ...field, access: { update: () => false } }) as Field
 /** A number that stands for one piece alone, and the paper that goes with it. A copy starts without them. */
 const ofOnePiece = { beforeDuplicate: [() => null] }
+const piecePage = page((s) => `/shop/${s}`, { fair: true, more: pieceProblems })
 
 export const Pieces: CollectionConfig = {
   slug: 'pieces',
   labels: { singular: 'Piece', plural: 'Pieces' },
   admin: { useAsTitle: 'name', group: 'The Boutique', defaultColumns: ['name', 'reference', 'availability', '_status'], description: 'Every piece here is added by the house. The Boutique shows nothing until a piece is published.' },
-  ...page((s) => `/shop/${s}`),
+  ...piecePage,
+  hooks: { ...piecePage.hooks, beforeChange: [...piecePage.hooks.beforeChange, priceSaidTwice] },
   fields: [
     { name: 'name', type: 'text', required: true },
     ...slug('name'),
@@ -58,24 +62,29 @@ export const Pieces: CollectionConfig = {
         gallery('spin', '360-degree spin frames', `Frames in order, if supplied. ${NOT_YET}`),
       ] },
       { label: 'Metal and stones', fields: [
-        row({ name: 'metal', type: 'text' }, { name: 'purity', type: 'text' }),
+        row({ name: 'metal', type: 'text' }, { name: 'dimensions', type: 'text' }),
         row({ name: 'grossWeight', label: 'Gross weight (g)', type: 'number' }, { name: 'netWeight', label: 'Net weight (g)', type: 'number' }),
-        row({ name: 'dimensions', type: 'text' }, { name: 'sizes', type: 'text' }),
+        row({ name: 'huid', label: 'HUID', type: 'text', hooks: { ...ofOnePiece, beforeValidate: [tidyHuid] }, validate: isHuid, admin: { description: 'Six letters or digits. For a pair, or a piece with parts that come off, one for each, with commas between them.' } },
+          { name: 'hallmarkExempt', label: 'Needs no HUID, because it is', type: 'select', options: [{ label: 'Under 2 grams', value: 'under-2-grams' }, { label: 'Kundan, Polki or Jadau work', value: 'kundan-polki-jadau' }] }),
+        { name: 'isRing', label: 'This is a ring', type: 'checkbox', admin: { description: 'A ready ring needs its size and its inner diameter before it can be bought online.' } },
+        row({ name: 'sizes', label: 'Size', type: 'text' }, { name: 'ringInside', label: 'Inner diameter in millimetres', type: 'number', min: 12, max: 25, admin: { condition: (d) => Boolean(d?.isRing) } }),
         { name: 'stones', type: 'array', admin: { description: 'One row for each kind of stone.' }, fields: [
           row({ name: 'type', type: 'text', required: true }, { name: 'shape', type: 'text' }, { name: 'count', type: 'number' }),
           row({ name: 'carat', type: 'number' }, { name: 'colour', type: 'text' }, { name: 'clarity', type: 'text' }, { name: 'cut', type: 'text' }),
+          row({ name: 'origin', type: 'select', options: [{ label: 'Natural', value: 'natural' }, { label: 'Laboratory-grown', value: 'laboratory-grown' }], admin: { description: 'Has to be said of a diamond.' } }, { name: 'treatment', label: 'Treatment, if any', type: 'text' }),
           { name: 'setting', label: 'Setting style', type: 'text' },
         ] },
         row({ name: 'certificateLab', label: 'Certificate laboratory', type: 'select', options: ['GIA', 'IGI', 'Other'], hooks: ofOnePiece }, { name: 'certificateNumber', type: 'text', hooks: ofOnePiece }),
         { name: 'certificateFile', type: 'upload', relationTo: 'documents', hooks: ofOnePiece, admin: { description: NOT_YET } },
-        { name: 'hallmark', label: 'Hallmark details', type: 'text', hooks: ofOnePiece },
       ] },
-      { label: 'Price', description: 'The price is worked out for you: the gold at today\'s rate, plus what you enter here for diamonds, coloured stones and labour, plus GST. It follows the gold rate by itself.', fields: [
-        row({ name: 'goldWeight', label: 'Gold weight to charge (g)', type: 'number', min: 0, admin: { description: 'Usually the net weight.' } }, { name: 'goldPurity', label: 'Gold purity', type: 'select', defaultValue: '18kt', options: ['18kt', '22kt', '24kt'] }),
-        row({ name: 'diamondValue', label: 'Diamonds (Rs)', type: 'number', min: 0 }, { name: 'colouredStoneValue', label: 'Coloured stones (Rs)', type: 'number', min: 0 }, { name: 'labour', label: 'Labour (Rs)', type: 'number', min: 0 }),
+      { label: 'Price', description: 'The price is worked out for you: the gold at today\'s rate, plus what you enter here for diamonds, coloured stones, labour and hallmarking, plus GST. It follows the gold rate by itself.', fields: [
+        row({ name: 'goldWeight', label: 'Gold weight to charge (g)', type: 'number', min: 0, admin: { description: 'Usually the net weight.' } }, { name: 'goldPurity', label: 'Gold purity', type: 'select', defaultValue: '18kt', options: [...PURITIES.map((value) => ({ label: purityInWords(value)!, value })), { label: 'No gold in this piece', value: NO_GOLD }], admin: { description: 'Gold of 18, 22 and 24 carat follows the rate of the day. The others need a fixed price.' } }),
+        row({ name: 'diamondValue', label: 'Diamonds (Rs)', type: 'number', min: 0 }, { name: 'colouredStoneValue', label: 'Coloured stones (Rs)', type: 'number', min: 0 }, { name: 'labour', label: 'Labour (Rs)', type: 'number', min: 0 }, { name: 'hallmarkCharge', label: 'Hallmarking (Rs, before GST)', type: 'number', min: 0 }),
         { name: 'pricePreview', type: 'ui', admin: { disableListColumn: true, components: { Field: '@/components/admin/PricePreview#PricePreview' } } },
         { name: 'sellingMode', label: 'How it is sold', type: 'radio', defaultValue: 'buy', options: [{ label: 'Buy online, or enquire', value: 'buy' }, { label: 'By enquiry only', value: 'enquire' }], admin: { description: 'Once online buying is open, every piece can be bought unless you choose otherwise here.' } },
-        row({ name: 'price', label: 'Fixed price instead (Rs, including GST)', type: 'number', min: 0, admin: { description: 'Leave empty to use the worked-out price. Fill only for a piece whose price should not follow the gold rate.' } }, { name: 'priceNote', type: 'text' }),
+        row({ name: 'price', label: 'Fixed price instead (Rs, including GST)', type: 'number', min: 0, admin: { description: 'Leave empty to use the worked-out price. Fill only for a piece whose price should not follow the gold rate.' } },
+          { name: 'priceAgain', label: 'The same price once more', type: 'number', min: 0, admin: { condition: (d) => Boolean(d?.price), description: 'Asked for when the fixed price is new, or differs by more than a fifth from the one on the site.' } }),
+        { name: 'priceNote', type: 'text', admin: { description: 'Stands behind “including GST”.' } },
         { name: 'availability', type: 'select', defaultValue: 'available', options: [{ label: 'Available', value: 'available' }, { label: 'Made to order', value: 'made-to-order' }, { label: 'Sold', value: 'sold' }] },
         { name: 'leadTime', type: 'text' },
         { name: 'customisable', label: 'Made-to-order and customisable options', type: 'textarea' },
@@ -264,7 +273,7 @@ export const Policies: CollectionConfig = {
   slug: 'policies',
   labels: { singular: 'Policy', plural: 'Policies' },
   admin: { useAsTitle: 'title', group: 'Pages' },
-  ...page((s) => `/${s}`),
+  ...page((s) => `/${s}`, { fair: true }),
   fields: [
     { name: 'title', type: 'text', required: true },
     ...slug('title', { root: true }),

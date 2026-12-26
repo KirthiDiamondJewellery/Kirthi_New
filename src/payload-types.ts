@@ -218,11 +218,20 @@ export interface Piece {
       }[]
     | null;
   metal?: string | null;
-  purity?: string | null;
+  dimensions?: string | null;
   grossWeight?: number | null;
   netWeight?: number | null;
-  dimensions?: string | null;
+  /**
+   * Six letters or digits. For a pair, or a piece with parts that come off, one for each, with commas between them.
+   */
+  huid?: string | null;
+  hallmarkExempt?: ('under-2-grams' | 'kundan-polki-jadau') | null;
+  /**
+   * A ready ring needs its size and its inner diameter before it can be bought online.
+   */
+  isRing?: boolean | null;
   sizes?: string | null;
+  ringInside?: number | null;
   /**
    * One row for each kind of stone.
    */
@@ -235,6 +244,11 @@ export interface Piece {
         colour?: string | null;
         clarity?: string | null;
         cut?: string | null;
+        /**
+         * Has to be said of a diamond.
+         */
+        origin?: ('natural' | 'laboratory-grown') | null;
+        treatment?: string | null;
         setting?: string | null;
         id?: string | null;
       }[]
@@ -245,15 +259,18 @@ export interface Piece {
    * Not shown on the site yet.
    */
   certificateFile?: (number | null) | Document;
-  hallmark?: string | null;
   /**
    * Usually the net weight.
    */
   goldWeight?: number | null;
-  goldPurity?: ('18kt' | '22kt' | '24kt') | null;
+  /**
+   * Gold of 18, 22 and 24 carat follows the rate of the day. The others need a fixed price.
+   */
+  goldPurity?: ('9kt' | '14kt' | '18kt' | '20kt' | '22kt' | '23kt' | '24kt' | 'none') | null;
   diamondValue?: number | null;
   colouredStoneValue?: number | null;
   labour?: number | null;
+  hallmarkCharge?: number | null;
   /**
    * Once online buying is open, every piece can be bought unless you choose otherwise here.
    */
@@ -262,6 +279,13 @@ export interface Piece {
    * Leave empty to use the worked-out price. Fill only for a piece whose price should not follow the gold rate.
    */
   price?: number | null;
+  /**
+   * Asked for when the fixed price is new, or differs by more than a fifth from the one on the site.
+   */
+  priceAgain?: number | null;
+  /**
+   * Stands behind “including GST”.
+   */
   priceNote?: string | null;
   availability?: ('available' | 'made-to-order' | 'sold') | null;
   leadTime?: string | null;
@@ -6465,11 +6489,14 @@ export interface PiecesSelect<T extends boolean = true> {
         id?: T;
       };
   metal?: T;
-  purity?: T;
+  dimensions?: T;
   grossWeight?: T;
   netWeight?: T;
-  dimensions?: T;
+  huid?: T;
+  hallmarkExempt?: T;
+  isRing?: T;
   sizes?: T;
+  ringInside?: T;
   stones?:
     | T
     | {
@@ -6480,20 +6507,23 @@ export interface PiecesSelect<T extends boolean = true> {
         colour?: T;
         clarity?: T;
         cut?: T;
+        origin?: T;
+        treatment?: T;
         setting?: T;
         id?: T;
       };
   certificateLab?: T;
   certificateNumber?: T;
   certificateFile?: T;
-  hallmark?: T;
   goldWeight?: T;
   goldPurity?: T;
   diamondValue?: T;
   colouredStoneValue?: T;
   labour?: T;
+  hallmarkCharge?: T;
   sellingMode?: T;
   price?: T;
+  priceAgain?: T;
   priceNote?: T;
   availability?: T;
   leadTime?: T;
@@ -11814,9 +11844,13 @@ export interface Fact {
    */
   answerTime?: string | null;
   /**
-   * Not shown yet: it will stand beside the price once pieces can be bought online. Confirm the wording with your accountant.
+   * Stands beside the price of a ready piece while it can be bought online. Confirm the wording with your accountant.
    */
   orderTerms?: string | null;
+  /**
+   * Stands there instead when the piece is made to order. Confirm the wording with your accountant.
+   */
+  madeToOrderTerms?: string | null;
   /**
    * Shown below the certificate of a piece, and told to AI assistants.
    */
@@ -12588,6 +12622,7 @@ export interface FactsSelect<T extends boolean = true> {
   history?: T;
   answerTime?: T;
   orderTerms?: T;
+  madeToOrderTerms?: T;
   certification?: T;
   hallmark?: T;
   exchangePolicyName?: T;

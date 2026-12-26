@@ -628,7 +628,7 @@ describe('a copy', () => {
   })
   it('of a piece has none of what belongs to one piece alone', async () => {
     const paper = await payload.create({ collection: 'documents', data: { title: 'Report', kind: 'Certificate' } as never, file: { data: png, mimetype: 'image/png', name: 'staff-report.png', size: png.length } })
-    const own = { reference: 'K 7', certificateLab: 'GIA', certificateNumber: '1234567', certificateFile: paper.id, hallmark: 'BIS 750, HUID AB12CD' } as const
+    const own = { reference: 'K 7', certificateLab: 'GIA', certificateNumber: '1234567', certificateFile: paper.id, huid: 'AB12CD' } as const
     const ring = await payload.create({ collection: 'pieces', data: { name: 'Ring seven', metal: 'Gold', ...own, _status: 'published' } as never })
     const copy = (await ask('POST', `/pieces/${ring.id}/duplicate?draft=true&depth=0`, 'editor', { _status: 'draft' })).json.doc
     expect(copy).toMatchObject({ name: 'Ring seven', metal: 'Gold', ...Object.fromEntries(Object.keys(own).map((name) => [name, null])) })

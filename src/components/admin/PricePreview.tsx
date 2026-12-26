@@ -4,14 +4,14 @@ import { useFormFields } from '@payloadcms/ui'
 import { useEffect, useState } from 'react'
 import type { Fact } from '@/payload-types'
 import type { StoredRate } from '@/lib/goldRate'
-import { inr, priceToday } from '@/lib/pricing'
+import { inr, inWords, priceToday } from '@/lib/pricing'
 
 const num = (f: { value?: unknown } | undefined) => (typeof f?.value === 'number' ? f.value : Number(f?.value) || 0)
 const words = (f: { value?: unknown } | undefined) => String(f?.value ?? '')
 
 /** Shows the worked-out price as the figures are typed, at the current gold rate. */
 export function PricePreview() {
-  const piece = useFormFields(([f]) => ({ goldWeight: num(f.goldWeight), goldPurity: words(f.goldPurity), diamondValue: num(f.diamondValue), colouredStoneValue: num(f.colouredStoneValue), labour: num(f.labour), price: num(f.price), availability: words(f.availability) }))
+  const piece = useFormFields(([f]) => ({ goldWeight: num(f.goldWeight), goldPurity: words(f.goldPurity), diamondValue: num(f.diamondValue), colouredStoneValue: num(f.colouredStoneValue), labour: num(f.labour), hallmarkCharge: num(f.hallmarkCharge), price: num(f.price), availability: words(f.availability) }))
   const [rate, setRate] = useState<StoredRate | null>(null)
   const [facts, setFacts] = useState<Partial<Fact>>({})
   useEffect(() => {
@@ -23,6 +23,7 @@ export function PricePreview() {
   return (
     <div className="kd-card" style={{ margin: '4px 0 20px', maxWidth: 520 }}>
       <h3>Price today {shown ? <b>{inr(shown)}</b> : null}</h3>
+      {shown ? <p>{inWords(shown)}</p> : null}
       {worked ? (
         <ul>
           {worked.lines.map((l) => <li key={l.label}><a>{l.label}<span>{inr(l.amount)}</span></a></li>)}
