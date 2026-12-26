@@ -84,7 +84,7 @@ export default buildConfig({
     importMap: { baseDir: path.resolve(dirname) },
     components: {
       beforeDashboard: ['@/components/admin/Dashboard#Dashboard'],
-      providers: ['@/components/admin/Uploads#Uploads', '@/components/admin/InTurn#InTurn', '@/components/admin/Escape#Escape'],
+      providers: ['@/components/admin/Uploads#Uploads', '@/components/admin/InTurn#InTurn', '@/components/admin/Escape#Escape', '@/components/admin/Messages#Messages'],
       graphics: { Logo: '@/components/admin/Logo#Logo', Icon: '@/components/admin/Logo#Icon' },
       header: ['@/components/admin/WayBack#WayBack', '@/components/admin/MenuShut#MenuShut', '@/components/admin/PanelShut#PanelShut'],
     },
