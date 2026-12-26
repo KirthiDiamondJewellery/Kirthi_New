@@ -5,7 +5,7 @@ import { chromium, webkit, type Browser, type BrowserType } from '@playwright/te
 import sharp from 'sharp'
 import { AI_AGENTS } from '../../src/lib/aiAgents'
 import { DEFAULT_BANNED, findBanned } from '../../src/lib/bannedVocabulary'
-import { backCloses, comesUp, goesOn, menuByKeys, noJump, staysOpen, staysWhileComing } from './keys'
+import { backCloses, byHand, comesUp, goesOn, menuByKeys, noJump, staysOpen, staysWhileComing } from './keys'
 import { provenanceProblems, type MediaLike } from '../../src/lib/mediaRules'
 import { check, closeWithCheck, key, openChromium, plan, sleep, until, withKey, type Say } from './lib'
 import { barriers, beneathHead, bigLetters, keptTogether, lowWindow, oneForm, oneWayHome, onPaper, sheetCloses, standsOut, staysPut, stopsInSight, wholeWords } from './look'
@@ -599,6 +599,8 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       await goesOn(page, base, fail)
       await staysOpen(page, base + '/shop', fail)
       await comesUp(page, base + '/shop', fail)
+      await byHand(page, base + '/shop', 'menu', 'header [data-open="menu"]', fail)
+      await byHand(page, base + '/shop', 'enquire', '.dock [data-open="enquire"]', fail)
       await staysWhileComing(page, base, fail)
       await noJump(base, fail)
       // How the pages look when nobody compares a picture: with the keyboard, with large letters, on paper. The rules are the same in both engines, so they are measured in one.

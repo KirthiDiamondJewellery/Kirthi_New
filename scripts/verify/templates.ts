@@ -5,7 +5,7 @@ import sharp from 'sharp'
 import { indiaDate } from '../../src/lib/india'
 import { check, openChromium, until } from './lib'
 import { filled } from './filled'
-import { viewerByFingers, viewerByKeys, viewerWhole } from './keys'
+import { byHand, viewerByFingers, viewerByKeys, viewerWhole } from './keys'
 import { barriers, beneathBar, beneathHead, besidePictures, bigLetters, bothEnds, keptTogether, linesToPress, lowWindow, oneFace, oneMainButton, onOneLevel, onPaper, seenWhole, standsOut, staysPut, stopsInSight, toldClosely, wholeWords, widthSettings, yearsWhole } from './look'
 import { difference, whole } from './pictures'
 import { namedButGone, reading, tooSmall } from './reading'
@@ -281,6 +281,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
         compare(`piece-full-${width}`, await whole(page), fail, note)
         await viewerByKeys(page, base + '/shop/template-full', (m) => fail(`@${width}: ${m}`))
         if (width === 390) await viewerByFingers(page, base + '/shop/template-full', (m) => fail(`@${width}: ${m}`))
+        if (width === 390) await byHand(page, base + '/shop/template-full', 'viewer', 'main [data-zoom]', (m) => fail(`@${width}: ${m}`))
       }
 
       // The minimal piece: nothing that was left out leaves a trace.
