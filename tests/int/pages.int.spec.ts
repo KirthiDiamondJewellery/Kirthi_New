@@ -16,7 +16,7 @@ const { BoutiqueList, JournalList } = await import('@/components/Lists')
 
 /** The pages as a visitor gets them, drawn from the database. */
 let payload: Payload
-type Name = 'pieces' | 'collections' | 'journal' | 'authors' | 'boutiques' | 'pages' | 'faqs'
+type Name = 'pieces' | 'collections' | 'journal' | 'authors' | 'boutiques' | 'pages' | 'faqs' | 'timeline'
 const make = (collection: Name, data: object) => payload.create({ collection, data: { _status: 'published', ...data } as never }) as unknown as Promise<{ id: number; slug: string }>
 const draw = async (page: ReactNode | Promise<ReactNode>) => { let html = ''; for await (const part of (await prerenderToNodeStream(await page)).prelude) html += part; return html.replaceAll('<!-- -->', '') }
 const at = (slug: string) => ({ params: Promise.resolve({ slug }) })
@@ -55,6 +55,18 @@ describe('a piece', () => {
     const line = async (slug: string) => (await draw(PiecePage(at(slug)))).match(/<\/h1><p class="meta">([^<]*)</)?.[1]
     await make('pieces', { name: 'Sold ring', category: 'Ring', reference: 'KD-0301', availability: 'sold' }); await make('pieces', { name: 'Sold and no more', availability: 'sold' }); await make('pieces', { name: 'To be had' })
     expect([await line('sold-ring'), await line('sold-and-no-more'), await line('to-be-had')]).toEqual(['Ring, ref. KD-0301, sold', 'Sold', undefined])
+  })
+})
+
+describe('a timeline', () => {
+  it('lets a long year break between its two dates, and holds together the numbers in its text', async () => {
+    const { id } = await make('timeline', { year: '2006 to 2010', title: 'The workshop grows', text: 'From 2 to 4 benches.' })
+    for (const [slug, chosen] of [['every-date', { mode: 'all' }], ['one-date', { mode: 'manual', entries: [id] }]] as const) {
+      await make('pages', { title: 'Dates', slug, layout: [{ blockType: 'timeline', ...chosen }] })
+      const html = await draw(AnyPage(page(slug)))
+      expect(html).toContain('<b class="words">2006 to 2010</b>')
+      expect(html).toContain('From 2\u00a0to\u00a04\u00a0benches.')
+    }
   })
 })
 
