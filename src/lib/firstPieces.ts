@@ -6,7 +6,7 @@ import sharp from 'sharp'
 import { whole } from '@/fields'
 import { huidsOf, sameReport, tidyHuid, tidyNumber } from '@/hooks/pieces'
 import type { Piece as Entry } from '@/payload-types'
-import { askAdmin, bare, choice, dayOf, exactly, FIGURES, isoDay, line, lines, optionsOf, paragraphs, puritiesIn, purity, Wrong, wrong, yes } from './cells'
+import { askAdmin, bare, choice, dayOf, exactly, FIGURES, inWords, isoDay, line, lines, optionsOf, paragraphs, puritiesIn, purity, Wrong, wrong, yes } from './cells'
 import { LIMITS, MB, MEDIA_TYPES } from './fileKinds'
 import { indiaDate, noonOf } from './india'
 import { NO_GOLD } from './pricing'
@@ -161,10 +161,10 @@ export async function readPieces(folder: string, config: SanitizedConfig, now = 
     if (!head) { if (sheet.rows.length) mistakes.push(`${kind}: the row with the headings is missing. Copy it from an empty copy of the workbook.`); return [] }
     const { at } = head, below = sheet.rows.filter((r) => r.row > head.row), missing = SHEETS[kind].filter((c) => !at.includes(c)), lacks = missing.filter((c) => c.needs), twice = new Set(at.filter((c, i) => c && at.indexOf(c) !== i))
     mistakes.push(...lacks.map((c) => `${kind}: there is no heading “${plainHeading(c.heading)}”. Copy the row with the headings from an empty copy of the workbook.`), ...[...twice].map((c) => `${kind}: the heading “${plainHeading(c!.heading)}” stands there twice. Take one of the two columns out.`))
-    for (let i = 0; i < Math.max(...below.map((r) => r.cells.length)); i++) if (!at[i] && below.some((r) => r.cells[i] !== undefined && r.cells[i] !== false)) remarks.push(head.cells[i] === undefined
+    for (let i = 0; i < Math.max(...below.map((r) => r.cells.length)); i++) if (!at[i] && below.some((r) => r.cells[i] !== undefined && r.cells[i] !== false)) remarks.push(!inWords(head.cells[i])
       ? `${kind}: something stands in column ${letters(i)}, which has no heading. It is not read.`
       // Most likely it is one of the few that are missing, written in another way.
-      : `${kind}: “${oneLine(String(head.cells[i]))}” is not a heading of the workbook, so nothing beneath it is read.${missing.length && missing.length < 4 ? ` The sheet has no ${andList(missing.map((c) => `“${c.heading.replace(/\*$/, '')}”`))}.` : ''}`)
+      : `${kind}: “${inWords(head.cells[i])}” is not a heading of the workbook, so nothing beneath it is read.${missing.length && missing.length < 4 ? ` The sheet has no ${andList(missing.map((c) => `“${c.heading.replace(/\*$/, '')}”`))}.` : ''}`)
     if (lacks.length || twice.size) return []
     return below.flatMap(({ row, cells }) => {
       const found = SHEETS[kind].map((c): [Column, Cell] => [c, cells[at.indexOf(c)]]).filter(([, cell]) => cell !== undefined), hints = found.filter(([, cell]) => typeof cell === 'string' && cell.trim().startsWith(HINT.trim()))

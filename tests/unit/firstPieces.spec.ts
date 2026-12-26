@@ -290,9 +290,10 @@ describe('the sheets', () => {
     expect(remarks).toEqual(['The sheet “Sheet1” is not read.', 'Pieces: “Old price” is not a heading of the workbook, so nothing beneath it is read.', 'The gold to charge is not written for KD-1001 and KD-1002. The net weight is entered there.'])
   })
   it('say which heading is missing when one was written in another way', async () => {
-    expect((await readIn({ 'p.xlsx': book({ Pieces: [[...SHEETS.Pieces.map((x) => x.heading.replace('Net weight', 'Net wieght')), null], ['KD-1', 'Invented', ...Array(8).fill(null), 4.2, ...Array(20).fill(null), 'by the window']] }) })).remarks).toEqual([
+    expect((await readIn({ 'p.xlsx': book({ Pieces: [[...SHEETS.Pieces.map((x) => x.heading.replace('Net weight', 'Net wieght')), null, { day: '2026-12-24' }], ['KD-1', 'Invented', ...Array(8).fill(null), 4.2, ...Array(20).fill(null), 'by the window', 'weighed again']] }) })).remarks).toEqual([
       'Pieces: “Net wieght (g)” is not a heading of the workbook, so nothing beneath it is read. The sheet has no “Net weight (g)”.',
       'Pieces: something stands in column AF, which has no heading. It is not read.',
+      'Pieces: “24 December 2026” is not a heading of the workbook, so nothing beneath it is read. The sheet has no “Net weight (g)”.',
     ])
   })
   it.each<[string, Parameters<typeof book>[0], string[]]>([

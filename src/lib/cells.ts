@@ -14,6 +14,8 @@ export const wrong = (says: string): never => { throw new Wrong(says) }
 export const bare = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '')
 const orList = (words: string[]) => `${words.slice(0, -1).join(', ')} or ${words.at(-1)}`
 
+/** What a cell shows on the screen, in one line. */
+export const inWords = (cell: Cell) => oneLine(typeof cell !== 'object' ? String(cell ?? '') : 'day' in cell ? dayInWords(cell.day) : cell.fault)
 /** What somebody writes where there is nothing to say. */
 const NOTHING = /^([-–—.]+|n\.?\/?a\.?)$/i
 /** What stands in a cell, or nothing. `instead`: what to do when a tick or a date stands in it. */
