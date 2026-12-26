@@ -22,6 +22,8 @@ export function termsFor(piece: Pick<Piece, 'availability'>, ways: ('courier' | 
   const [kind, own] = piece.availability === 'made-to-order' ? (['made', facts.madeToOrderTerms] as const) : (['ready', facts.orderTerms] as const)
   return own?.trim() && !same(own, TERMS[kind]) ? own : (ways.includes('courier') ? TERMS : COLLECTED)[kind]
 }
+/** What the owner has written in place of the words the house began with. */
+export const ownTerms = (facts: Pick<Facts, 'orderTerms' | 'madeToOrderTerms'>) => ([['ready', facts.orderTerms], ['made', facts.madeToOrderTerms]] as const).flatMap(([kind, own]) => (own?.trim() && !same(own, TERMS[kind]) ? [own] : []))
 
 // ---- What the sentences are made of ----
 const idOf = (x: number | { id: number } | null | undefined) => (x && typeof x === 'object' ? x.id : x)

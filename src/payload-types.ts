@@ -12165,6 +12165,10 @@ export interface SiteSetting {
     phone?: string | null;
     landline?: string | null;
     email?: string | null;
+    /**
+     * Only a private limited company has to name one before it sells online.
+     */
+    nodalOfficer?: string | null;
   };
   /**
    * Not on a page: told to search engines and AI assistants.
@@ -13080,6 +13084,7 @@ export interface SiteSettingsSelect<T extends boolean = true> {
         phone?: T;
         landline?: T;
         email?: T;
+        nodalOfficer?: T;
       };
   social?:
     | T

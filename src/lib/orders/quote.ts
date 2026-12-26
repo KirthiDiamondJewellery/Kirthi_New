@@ -19,7 +19,7 @@ export function lockSays(lock: Lock | null, now: Date): { why: 'sold' | 'held' |
 export const inTheWay = (lock: Lock | null, own: Order | null, now: Date) => (lock && own?.id === lock.order && !(lock.state === 'held' && lock.until && lock.until <= now) ? null : lock)
 
 /** How a piece of this price can reach the buyer. By courier only while everything about the courier is entered, and up to what the parcel is insured for. */
-export const waysOf = (total: number, s: Selling): Way[] => ([s.courierName, s.courierContract, s.courierInsurer].every((x) => x?.trim()) && total <= paise(s.courierLimit ?? 0) ? ['courier', 'collect'] : ['collect'])
+export const waysOf = (total: number, s: Selling): Way[] => ([s.courierName, s.courierContract, s.courierInsurer].every((x) => x?.trim()) && s.courierLimit && total <= paise(s.courierLimit) ? ['courier', 'collect'] : ['collect'])
 
 /** The price in paise, taken apart as it stood when somebody looked. The parts always add up. */
 function priceNow(piece: Piece, rate: GoldRate, percent: number, now: Date): PriceCopy | null {

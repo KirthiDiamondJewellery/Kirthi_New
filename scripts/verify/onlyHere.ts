@@ -1,5 +1,8 @@
 /** A value for every secret, long and found nowhere else, so that a trace of one in what browsers receive is noticed. */
-export const MARKERS = { BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_verifymarker_0123456789abcdef', SMTP_PASS: 'verify-marker-of-the-mail-password', CRON_SECRET: 'verify-marker-of-the-timed-calls', VERCEL_AUTOMATION_BYPASS_SECRET: 'verify-marker-of-the-key-for-previews' }
+export const MARKERS = { BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_verifymarker_0123456789abcdef', SMTP_PASS: 'verify-marker-of-the-mail-password', CRON_SECRET: 'verify-marker-of-the-timed-calls', VERCEL_AUTOMATION_BYPASS_SECRET: 'verify-marker-of-the-key-for-previews',
+  RAZORPAY_KEY_ID: 'rzp_test_verifymarkerofthekey', RAZORPAY_KEY_SECRET: 'verify-marker-of-the-secret-of-that-key', RAZORPAY_WEBHOOK_SECRET: 'verify-marker-of-the-messages-from-razorpay',
+  // Next.js works with this one while it builds, so it is a real key: 32 letters in base64.
+  NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: 'dmVyaWZ5LW1hcmtlci1vZi10aGUtYWN0aW9ucy1rZXk=' }
 
 /**
  * The checks that need a site of their own: they build it, fill it, change its settings or take its database away. A run

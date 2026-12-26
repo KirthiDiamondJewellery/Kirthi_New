@@ -1,15 +1,17 @@
 import type { Field, GlobalConfig, NumberFieldSingleValidation, TextFieldManyValidation, TextFieldSingleValidation } from 'payload'
 import { isOwner, isStaff } from '@/access'
 import { whole } from '@/fields'
+import { opensComplete, restoresComplete } from '@/hooks/openShop'
 import { globalPublishRules, globalRestoreRules } from '@/hooks/publishRules'
 import { phoneProblem } from '@/lib/contact'
 import { sellingProof, sellingRun } from '@/lib/orders/staffEndpoints'
+import { FORMS, SELLER_PAGES } from '@/lib/selling'
 
 const row = (...fields: Field[]): Field => ({ type: 'row', fields })
 /** A figure the shop cannot do without. The box is never empty: whoever empties it is asked for a number. */
 const figure = (name: string, label: string, defaultValue: number, [min, max]: [number, number?], description?: string): Field =>
   ({ name, label, type: 'number', required: true, defaultValue, min, max, admin: { description }, validate: ((v, o) => whole(min, max)(v ?? NaN, o)) as NumberFieldSingleValidation })
-const policy = (name: string, label: string): Field => ({ name, label, type: 'relationship', relationTo: 'policies' })
+const policies = SELLER_PAGES.map(({ field, name }): Field => ({ name: field, label: name, type: 'relationship', relationTo: 'policies' }))
 const day = (name: string, label: string, description?: string): Field => ({ name, label, type: 'date', admin: { description } })
 const text = (name: string, label: string, description?: string): Field => ({ name, label, type: 'text', admin: { description } })
 const phone = (name: string, label: string): Field => ({ name, label, type: 'text', validate: phoneProblem })
@@ -18,14 +20,12 @@ const phone = (name: string, label: string): Field => ({ name, label, type: 'tex
 const isGstin: TextFieldSingleValidation = (v) => !v || /^\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]$/.test(v) || 'A GSTIN has fifteen signs: two digits for the State, the PAN, one sign, a Z and one more. Please check it.'
 const eachAnAddress: TextFieldManyValidation = (v) => { const odd = (v ?? []).find((a) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a)); return !odd || `“${odd}” is not an e-mail address.` }
 
-export const FORMS = [{ value: 'proprietorship', label: 'Sole proprietorship' }, { value: 'partnership', label: 'Partnership' }, { value: 'llp', label: 'LLP' }, { value: 'company', label: 'Private limited company' }] as const
-
 /** Whether pieces can be bought online, who sells them, and on what conditions. What is missing before it may open: src/lib/selling.ts. */
 export const Selling: GlobalConfig = {
   slug: 'selling', label: 'Selling online',
   admin: { group: 'Settings', description: 'Whether pieces can be bought on the site, and how. While it is closed, visitors can ask about a piece as before.', components: { views: { edit: { check: { path: '/check', Component: '@/components/admin/SellingPanel#SellingCheck', tab: { label: 'Check', href: '/check' } } } } } },
   access: { read: isStaff, update: isOwner }, versions: { max: 50 },
-  hooks: { beforeOperation: [globalRestoreRules], beforeChange: [globalPublishRules] },
+  hooks: { beforeOperation: [globalRestoreRules, restoresComplete], beforeChange: [globalPublishRules, opensComplete] },
   endpoints: [{ path: '/proof', method: 'post', handler: sellingProof }, { path: '/run', method: 'post', handler: sellingRun }],
   fields: [{ type: 'tabs', tabs: [
     { label: 'Open or closed', fields: [
@@ -42,7 +42,7 @@ export const Selling: GlobalConfig = {
       day('helplineSince', 'Partner of the National Consumer Helpline since'),
     ] },
     { label: 'Pages', description: 'The pages that say what applies when somebody buys. The first five have to be published before online buying can open.', fields: [
-      row(policy('returnsPage', 'Returns and cancelling'), policy('deliveryPage', 'Delivery')), row(policy('paymentPage', 'Prices and payment'), policy('privacyPage', 'Privacy')), row(policy('termsPage', 'Terms'), policy('accessPage', 'Accessibility')),
+      row(...policies.slice(0, 2)), row(...policies.slice(2, 4)), row(...policies.slice(4)),
     ] },
     { label: 'Paying', fields: [
       row(figure('payMinutes', 'Minutes to pay', 30, [16, 120], 'Razorpay ends no link sooner than 15 minutes after it is made.'), figure('clientHours', 'Hours a piece is held for a client', 72, [1, 336], 'After that the first screen asks whether it is still there.')),

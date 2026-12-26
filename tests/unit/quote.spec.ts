@@ -124,7 +124,7 @@ describe('how a piece reaches the buyer', () => {
   it('by courier only when everything about the courier is entered, and up to what a parcel is insured for', () => {
     const ways = (paise: number, s = {}) => waysOf(paise, aSelling(s)).join(' ')
     expect([ways(100000000), ways(100000001)]).toEqual(['courier collect', 'collect'])
-    for (const missing of [{ courierName: ' ' }, { courierContract: null }, { courierInsurer: '' }, { courierLimit: null }]) expect([missing, ways(100, missing)]).toEqual([missing, 'collect'])
+    for (const missing of [{ courierName: ' ' }, { courierContract: null }, { courierInsurer: '' }, { courierLimit: null }]) expect([missing, ways(100, missing), ways(0, missing)]).toEqual([missing, 'collect', 'collect'])
   })
   it('while they can only be collected, the terms do not speak of a courier; the owner’s own words stand as they are', () => {
     const facts = { orderTerms: TERMS.ready, madeToOrderTerms: TERMS.made }

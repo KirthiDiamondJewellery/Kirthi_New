@@ -8,8 +8,8 @@ import { emptyDatabase } from './tests/emptyDatabase'
 
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL || 'postgres://postgres:postgres@127.0.0.1:5432/kirthi_test'
 process.env.PAYLOAD_SECRET = process.env.PAYLOAD_SECRET || 'test-secret'
-// Whatever keys this machine has: a test never writes to the real storage, sends a real mail or tells Bing of a test page.
-for (const key of ['BLOB_READ_WRITE_TOKEN', 'SMTP_HOST', 'SMTP_PASS', 'INDEXNOW_KEY']) process.env[key] = ''
+// Whatever keys this machine has: a test never writes to the real storage, sends a real mail, tells Bing of a test page or asks Razorpay.
+for (const key of ['BLOB_READ_WRITE_TOKEN', 'SMTP_HOST', 'SMTP_PASS', 'INDEXNOW_KEY', 'CRON_SECRET', 'RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET', 'RAZORPAY_API', 'NEXT_SERVER_ACTIONS_ENCRYPTION_KEY']) process.env[key] = ''
 
 // Files that are uploaded in a test lie in a folder of its own, and go with it.
 const files = (process.env.FILES_DIR = mkdtempSync(path.join(tmpdir(), 'kirthi-test-')))
