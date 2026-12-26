@@ -1,4 +1,5 @@
-import { APIError, type CollectionBeforeChangeHook, type CollectionBeforeDeleteHook, type PayloadRequest, type TextFieldSingleValidation, type Where } from 'payload'
+import { sql } from '@payloadcms/db-postgres/drizzle'
+import { APIError, type CollectionBeforeChangeHook, type CollectionBeforeDeleteHook, type PayloadRequest, type TextFieldSingleValidation } from 'payload'
 import { savesDraft } from '@/lib/draftSave'
 import { wasLive } from '@/lib/live'
 import { everOrdered, holderOf, isFree } from '@/lib/orders/rules'
@@ -11,18 +12,28 @@ import type { Order, Piece } from '@/payload-types'
 export const tidyHuid = ({ value }: { value?: unknown }) => String(value ?? '').toUpperCase().split(/[\s,;]+/).filter(Boolean).join(', ') || null
 /** The number of a certificate without the blanks that come along when it is copied from somewhere: with one of them it would seem to be another number. */
 export const tidyNumber = ({ value }: { value?: unknown }) => String(value ?? '').trim().replace(/\s+/g, ' ') || null
-export const isHuid: TextFieldSingleValidation = (v) => !v || /^[A-Z0-9]{6}(, ?[A-Z0-9]{6})*$/.test(v) || 'A HUID has six letters or digits, for example AB12CD. Between two of them stands a comma.'
+const huidsOf = (p: Partial<Piece>) => p.huid?.split(', ') ?? []
+export const isHuid: TextFieldSingleValidation = (v) =>
+  !v || (!/^[A-Z0-9]{6}(, ?[A-Z0-9]{6})*$/.test(v) ? 'A HUID has six letters or digits, for example AB12CD. Between two of them stands a comma.' : new Set(v.split(/, ?/)).size === v.split(/, ?/).length || 'The same HUID stands here twice. Each part has one of its own.')
 
+/** The letters and digits of a certificate number. With a blank or a hyphen in it, or in small letters, it is the same one. */
+const signsOf = (p: Partial<Piece>) => p.certificateNumber?.toUpperCase().replace(/[^A-Z0-9]/g, '') ?? ''
+/** Two laboratories may give the same number to two stones. */
+const sameReport = (a: Partial<Piece>, b: Partial<Piece>) => signsOf(a) !== '' && signsOf(a) === signsOf(b) && (!a.certificateLab || !b.certificateLab || a.certificateLab === b.certificateLab)
 /** One page, one thing: the number of a hallmark or of a certificate that stands on another piece of the site means that one piece has two pages, and could be sold twice. */
 async function elsewhere(req: PayloadRequest, piece: Partial<Piece>) {
-  const { id, huid, certificateNumber: number, certificateLab: lab } = piece
-  const other = async (where: Where) => (await req.payload.find({ collection: 'pieces', where: { and: [{ _status: { equals: 'published' } }, ...(id ? [{ id: { not_equals: id } }] : []), where] }, limit: 1, depth: 0, select: { name: true, slug: true }, overrideAccess: true, req })).docs[0]
-  const says = (what: string, on?: Pick<Piece, 'name' | 'slug'>) => (on ? [`This ${what} already stands on “${on.name}” (/shop/${on.slug}). One piece can have only one page.`] : [])
-  return [
-    ...(huid ? says('HUID', await other({ or: huid.split(', ').map((one) => ({ huid: { contains: one } })) })) : []),
-    // Two laboratories may give the same number to two stones.
-    ...(number ? says('certificate number', await other({ and: [{ certificateNumber: { equals: number } }, ...(lab ? [{ or: [{ certificateLab: { equals: lab } }, { certificateLab: { exists: false } }] }] : [])] })) : []),
-  ]
+  const numbers = [...huidsOf(piece), signsOf(piece)].filter(Boolean).sort()
+  if (!numbers.length) return []
+  // Pieces that go on the site together, from the list, are asked at the same time, and none of them is there yet. So each is told of those before it.
+  const several = req.context.several as { pieces?: Partial<Piece>[] } | null | undefined, before = several?.pieces ?? []
+  if (several) several.pieces = [...before, piece]
+  // Two people at once, or two plans for one minute: the second waits here until the first piece is on the site.
+  const db = req.payload.db.sessions?.[String(await req.transactionID)]?.db as { execute: (q: unknown) => Promise<unknown> } | undefined
+  for (const number of numbers) await db?.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`piece ${number}`}))`)
+  const { docs } = await req.payload.find({ collection: 'pieces', where: { and: [{ _status: { equals: 'published' } }, { or: [{ huid: { exists: true } }, { certificateNumber: { exists: true } }] }] }, pagination: false, depth: 0, select: { name: true, slug: true, huid: true, certificateNumber: true, certificateLab: true }, overrideAccess: true, req })
+  const others = [...before, ...docs].filter((o) => o.id !== piece.id)
+  const says = (what: string, on?: Partial<Piece>) => (on ? [`This ${what} already stands on “${on.name}” (/shop/${on.slug}). One piece can have only one page.`] : [])
+  return [...says('HUID', others.find((o) => huidsOf(o).some((one) => huidsOf(piece).includes(one)))), ...says('certificate number', others.find((o) => sameReport(o, piece)))]
 }
 
 /** What a piece needs before it goes on the site, besides the rules for every page. */

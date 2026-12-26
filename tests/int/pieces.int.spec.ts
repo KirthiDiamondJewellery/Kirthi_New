@@ -37,7 +37,7 @@ describe('one page is one piece', () => {
   it('a HUID stands in capitals, one for each part, and nothing else is taken for one', async () => {
     const pair = await publish({ huid: ' ab12cd , ef34gh ' })
     expect([pair.status, pair.doc?.huid]).toEqual([201, 'AB12CD, EF34GH'])
-    for (const huid of ['AB12C', 'AB12CDE', 'AB-2CD', 'BIS 750']) expect([huid, (await publish({ huid })).status]).toEqual([huid, 400])
+    for (const huid of ['AB12C', 'AB12CDE', 'AB-2CD', 'BIS 750', 'KD70AA, KD70AA']) expect([huid, (await publish({ huid })).status]).toEqual([huid, 400])
     expect((await publish({ huid: '' })).doc?.huid).toBeNull()
   })
   it('a HUID that stands on another page of the site already is refused, and the page is named', async () => {
@@ -54,6 +54,19 @@ describe('one page is one piece', () => {
     await payload.update({ collection: 'pieces', id: set.doc!.id, data: { _status: 'draft' } })
     expect((await ask('PATCH', `/pieces/${draft.doc!.id}`, { _status: 'published' })).status).toBe(200)
   })
+  it('so is the second of two that go on the site at the same moment: by two people, from the list, or by two plans', async () => {
+    const draft = async (huid: string) => (await ask('POST', '/pieces?draft=true&depth=0', { name: `Piece ${++n}`, huid, _status: 'draft' })).doc!.id
+    const states = async (...ids: number[]) => (await Promise.all(ids.map(onSite))).map((p) => p._status).sort()
+    const people = await Promise.all([publish({ huid: 'KD78AA' }), publish({ huid: 'KD78AA' })])
+    expect(people.map((r) => `${r.status} ${r.says}`).sort()).toEqual(['201 ', expect.stringMatching(/^400 .*This HUID already stands on “Piece \d+”/)])
+    const [one, two] = [await draft('KD79AA'), await draft('KD79AA, KD79AB')], list = await ask('PATCH', `/pieces?where[id][in][0]=${one}&where[id][in][1]=${two}`, { _status: 'published' })
+    expect([list.says, await states(one, two)]).toEqual([expect.stringContaining('This HUID already stands on'), ['draft', 'published']])
+    const [three, four] = [await draft('KD80AA'), await draft('KD80AA')]
+    for (const id of [three, four]) await payload.jobs.queue({ task: 'schedulePublish', input: { type: 'publish', doc: { relationTo: 'pieces', value: id } } as never, waitUntil: new Date(Date.now() - 60_000) })
+    await payload.jobs.run({ silent: true })
+    expect([await states(three, four), (await missedPlans(payload)).map((p) => p.reason)]).toEqual([['draft', 'published'], [expect.stringContaining('This HUID already stands on')]])
+    await payload.delete({ collection: 'payload-jobs', where: { id: { exists: true } } })
+  })
   it('so is the number of a certificate, unless another laboratory gave it', async () => {
     const report = { certificateLab: 'GIA', certificateNumber: '2141438171' }
     await publish({ name: 'Solitaire', ...report })
@@ -64,6 +77,9 @@ describe('one page is one piece', () => {
     // A blank that came along with the number hides nothing.
     const copied = await publish({ certificateLab: 'GIA', certificateNumber: ' 2141438171\n' }), other = await publish({ certificateLab: 'GIA', certificateNumber: ' GIA  77 ' })
     expect([copied.status, copied.says, other.doc?.certificateNumber]).toEqual([400, expect.stringContaining(says), 'GIA 77'])
+    // Nor does another way of writing it.
+    expect((await publish({ certificateLab: 'IGI', certificateNumber: 'LG 614318888' })).status).toBe(201)
+    for (const certificateNumber of ['LG614318888', 'lg-614 318 888']) expect([certificateNumber, (await publish({ certificateLab: 'IGI', certificateNumber })).says]).toEqual([certificateNumber, expect.stringContaining('This certificate number already stands on')])
   })
   it('a copy has none of these numbers, and so can be published', async () => {
     const ring = await publish({ name: 'Ring to copy', huid: 'ZZ11YY', certificateNumber: '55' })
