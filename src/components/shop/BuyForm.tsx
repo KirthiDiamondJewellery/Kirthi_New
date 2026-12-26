@@ -41,6 +41,15 @@ export function BuyForm({ action, first, made, asksPan, boutiques, said, head, p
   const { about, bad, aid, field, choice, tick, pan } = fields(values, wrong)
   const collected = only('collect', 'Only if you collect it.'), brought = only('courier', 'Only if a courier brings it.'), other = only('other', 'Only if somebody else receives it.'), own = only('own', 'Only if somebody else receives it, or if you collect it.')
   const { notice } = said
+  // A browser that translates the page puts every text into elements of its own. React then changes only what is the one text of its element, so whatever an answer can change is written as one.
+  const uses = [
+    `${notice.seller} needs your name, telephone, e-mail and address to make, bill and deliver your piece${asksPan ? ', your PAN and date of birth, which we type into the page of the Income Tax Department to check them' : ''}${sends ? ', and the name and number of the person who receives it' : ''}.`,
+    sends && 'The courier gets the name, address and number for the delivery.',
+    'Our accountant gets the bill, and Razorpay gets what you type on its own page. The companies that run our website and our e-mail keep the data for us.',
+    sends && `The bill${asksPan ? ', with your PAN,' : ''} travels in the parcel.`,
+    `Bills and orders must be kept for seven tax years${asksPan ? `; the PAN is deleted here ${notice.panDays} days after delivery and stays only on the bill` : ''}.`,
+    notice.officer && `You can ask to see, correct or delete your data: ${notice.officer}.`,
+  ].filter(Boolean).join(' ')
 
   return (
     <>
@@ -49,7 +58,7 @@ export function BuyForm({ action, first, made, asksPan, boutiques, said, head, p
       <section className="wrap">
         <h2 className="sec">The piece</h2>
         {piece}
-        {price ? <div className="pricing"><p className="price">{money(price.total)} <span className="note">including GST</span></p><PriceParts price={price} ways={ways} /></div> : null}
+        {price ? <div className="pricing"><p className="price"><span>{money(price.total)}</span> <span className="note">including GST</span></p><PriceParts price={price} ways={ways} /></div> : null}
         {applies}
       </section>
       <section className="wrap">
@@ -132,12 +141,7 @@ export function BuyForm({ action, first, made, asksPan, boutiques, said, head, p
             {made ? tick('agreeMade', 'This piece is made for me. I can cancel it until you write to me that work has begun. After that I cannot cancel or return it because I change my mind. If it is faulty, not what we agreed, or later than the promised date, I can.') : null}
           </fieldset>
 
-          <p className="note">
-            {notice.seller} needs your name, telephone, e-mail and address to make, bill and deliver your piece{asksPan ? ', your PAN and date of birth, which we type into the page of the Income Tax Department to check them' : ''}{sends ? ', and the name and number of the person who receives it' : ''}.{' '}
-            {sends ? 'The courier gets the name, address and number for the delivery. ' : ''}Our accountant gets the bill, and Razorpay gets what you type on its own page. The companies that run our website and our e-mail keep the data for us.{' '}
-            {sends ? `The bill${asksPan ? ', with your PAN,' : ''} travels in the parcel. ` : ''}Bills and orders must be kept for seven tax years{asksPan ? `; the PAN is deleted here ${notice.panDays} days after delivery and stays only on the bill` : ''}.
-            {notice.officer ? ` You can ask to see, correct or delete your data: ${notice.officer}.` : ''}{notice.privacy ? <> <a href={notice.privacy}>Privacy</a></> : null}
-          </p>
+          <p className="note"><span>{uses}</span>{notice.privacy ? <> <a href={notice.privacy}>Privacy</a></> : null}</p>
           {said.press ? <p>{tie(said.press)}</p> : null}
           <SendIt busy={busy}>Continue</SendIt>
           <p className="note">Nothing is charged yet. You see everything once more before you pay.</p>

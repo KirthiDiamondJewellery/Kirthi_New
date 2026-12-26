@@ -209,6 +209,15 @@ export async function buyingPages(base: string, admin: { email: string; password
     arrives = new Promise((done) => { go = done })
     await press(); await far.fill('[name=landmark]', 'By the river'); await far.selectOption('[name=state]', '33'); go(); await answered(far)
     if (!/Please look at these \d+ fields again/.test(await tells()) || (await has()) !== 'Test Buyer, By the river, 33') fail(`What somebody types while the answer is on its way does not stay: the form has “${await has()}” and says “${(await tells()).slice(0, 80)}”`)
+    // A browser that translates the page puts every text into elements of its own. What an answer changes has to change all the same.
+    await far.evaluate(() => {
+      const all = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), texts: Text[] = []
+      while (all.nextNode()) texts.push(all.currentNode as Text)
+      for (const t of texts) if (t.textContent!.trim() && !t.parentElement!.closest('script, style, option, textarea')) { const own = document.createElement('font'); own.textContent = t.textContent; t.replaceWith(own) }
+    })
+    await far.fill('[name=addressLine]', '1 Test Road'); await press(); await answered(far)
+    const named = Number((await tells()).match(/these (\d+) fields/)?.[1]), listed = await far.locator('#now li').count()
+    if (!listed || named !== listed) fail(`On a translated page the form speaks of ${named} fields and lists ${listed}`)
     await far.context().close()
 
     // ---- The page of an order while it waits ----
