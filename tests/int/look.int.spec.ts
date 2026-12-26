@@ -139,7 +139,11 @@ describe('every list', () => {
   it('and every setting is either searched, or it is said why nobody is looked for in it', () => {
     const there = [...payload.config.collections, ...payload.config.globals].map((c) => c.slug)
     expect([...Object.keys(LOOKED_IN), ...Object.keys(NOBODY_IN)].sort()).toEqual([...there].sort())
-    for (const [slug, why] of Object.entries(NOBODY_IN)) { expect(slug).toMatch(/^payload-/); expect(why.length).toBeGreaterThan(20) }
+    for (const [slug, why] of Object.entries(NOBODY_IN)) {
+      expect(why.length).toBeGreaterThan(20)
+      // A list of the house may stand here only when every box for words in it is hidden from everybody.
+      if (!slug.startsWith('payload-')) expect(boxesOf(payload.config.collections.find((c) => c.slug === slug)!.fields.filter((f) => !('hidden' in f && f.hidden))), slug).toEqual([])
+    }
   })
   it('is searched in every box for words, and says in which boxes somebody stands', async () => {
     const want: string[] = []

@@ -56,7 +56,7 @@ export const LOOKED_IN: Record<string, Looked> = {
   leftovers: { as: 'the address of a file that waits to be deleted', kept: true },
 }
 
-/** Lists of the program itself in which nobody is looked for, and why. */
+/** Lists in which nobody is looked for, and why. */
 export const NOBODY_IN: Record<string, string> = {
   'payload-jobs': 'Work that waits, such as the mail about a request. Only the number of the request stands there.',
   'payload-kv': 'Short notes of the program for itself.',
