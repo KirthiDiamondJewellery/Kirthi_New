@@ -109,7 +109,8 @@ export default buildConfig({
     // Not “by another user”: it may have been the same person at another screen, or the hourly reading of the gold rate.
     general: { documentModified: 'This page has changed', documentOutOfDate: 'It was saved after you opened it here. Load it again, then make your change.', reloadDocument: 'Load it again', sorryNotFound: 'There is nothing at this address, or your account cannot open it. If you need it, ask the owner.' },
     error: { documentNotFound: 'This entry is not here, or your account cannot open it. If the list has a trash, look there.', notAllowedToPerformAction: 'You are not allowed to do this, or you are no longer signed in. Sign in again in another tab, then try here once more.', unknown: UNKNOWN, unspecific: UNKNOWN },
-    version: { problemRestoringVersion: 'This version was not restored. If it was to go on the site at once, restore it as a draft instead. When you publish that, you are told what is missing.' },
+    // The list says the same of an entry that was taken down and of one that is on the site with newer changes waiting.
+    version: { draftHasPublishedVersion: 'Draft, published before', problemRestoringVersion: 'This version was not restored. If it was to go on the site at once, restore it as a draft instead. When you publish that, you are told what is missing.' },
   } } },
   collections: [
     content.Pieces, content.Collections, content.Journal, content.Faqs, content.Authors, content.BridalStories, content.CaseStudies, content.Testimonials,
