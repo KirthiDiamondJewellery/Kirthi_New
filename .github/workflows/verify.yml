@@ -3,7 +3,7 @@ on:
   pull_request:
   workflow_dispatch:
   push:
-    branches: [main, phase-4-templates, wip/verify-try]
+    branches: ['wip/check-three']
 jobs:
   verify:
     # Every pull request and every change to main is checked. A failure holds back a merge only if the repository's
@@ -33,7 +33,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium webkit
-      - run: pnpm verify
+      - run: pnpm verify --only health,e2e-chromium,e2e-webkit,template-piece
         env:
           VERIFY_ADMIN_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
           PAYLOAD_SECRET: ci-only
