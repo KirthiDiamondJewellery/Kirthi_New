@@ -1,8 +1,8 @@
 import { createHmac } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 
-import type { Answer, Keys } from '@/lib/orders/contract'
-import { checkMessage, checkReturn, razorpay } from '@/lib/razorpay'
+import type { Answer, Keys, Payment } from '@/lib/orders/contract'
+import { checkMessage, checkReturn, razorpay, readMessage } from '@/lib/razorpay'
 import { mailSink } from '../mail/sink'
 import { standIn, type Message, type Mood } from '../razorpay/standIn'
 import { anOrder, NOW } from '../shop'
@@ -234,6 +234,64 @@ describe('Signatures', () => {
   })
 })
 
+describe('What a message is about', () => {
+  const begin = async () => { const x = start(), made = await x.r.makeLink(order(), SITE); if (!made.ok) throw new Error('No link.'); return { ...x, link: made.value.id, pay: (how: Parameters<typeof x.s.pay>[1]) => x.s.pay(made.value.id, how) } }
+  /** Everything that Razorpay sends while this happens. */
+  const told = async (happens: (x: Awaited<ReturnType<typeof begin>>) => unknown) => {
+    const x = await begin(), bodies: string[] = []
+    await happens(x)
+    await x.s.deliver(async ({ body }) => { bodies.push(body); return new Response() }, 'normal')
+    return { ...x, bodies, read: bodies.map((b) => readMessage(b)!) }
+  }
+
+  it('a payment: the link, our number, the payment and its state, whatever the message is called', async () => {
+    let p!: Payment
+    const { link, read } = await told((x) => { p = x.pay('failed-then-good') }), of = (status: string) => ({ about: link, references: ['7KQ2M9XRTW'], payment: p.id, amount: 24610000, currency: 'INR', status, order: p.orderId })
+    expect(read).toEqual([
+      { what: 'payment.failed', ids: of('failed') }, { what: 'payment.authorized', ids: of('authorized') }, { what: 'payment.captured', ids: of('captured') }, { what: 'order.paid', ids: of('captured') },
+      // Here the number of Razorpay's own order stands without its beginning. The payment names it rightly.
+      { what: 'payment_link.paid', ids: { link, ...of('captured') } },
+    ])
+  })
+  it('the end of a link', async () => {
+    const { link, read } = await told(async ({ r, link }) => { await r.cancelLink(link) })
+    expect(read).toEqual([{ what: 'payment_link.cancelled', ids: { link, references: ['7KQ2M9XRTW'] } }])
+    expect((await told(({ pass }) => pass(40))).read.map((m) => m.what)).toEqual(['payment_link.expired'])
+  })
+  it('a refund, and a dispute with its phase, its sum and its last day', async () => {
+    let id = ''
+    const { read } = await told(({ s, pay }) => { id = pay('captured').id; s.refund(id, 500, 'pending'); s.refund(id, 500, 'failed'); s.dispute(id, { status: 'open', phase: 'fraud', respondBy: 1_798_000_000 }); s.dispute(id, { status: 'lost', deducted: 24610000 }) })
+    expect(read.slice(-4)).toMatchObject([
+      { what: 'refund.created', ids: { payment: id, refund: expect.stringMatching(/^rfnd_/) } }, { what: 'refund.failed', ids: { payment: id } },
+      { what: 'payment.dispute.created', ids: { payment: id, dispute: expect.stringMatching(/^disp_/), phase: 'fraud', respondBy: 1_798_000_000_000, status: 'open', amount: 24610000, deducted: 0 } },
+      { what: 'payment.dispute.lost', ids: { payment: id, status: 'lost', deducted: 24610000 } },
+    ])
+  })
+  it('takes nothing along that belongs to a person', async () => {
+    const { bodies, read } = await told(({ s, pay }) => { const { id } = pay('captured'); s.refund(id, 500, 'processed'); s.dispute(id, { status: 'open' }) })
+    expect(bodies.join()).toMatch(/buyer@pages\.invalid.*\+919000000000/s)
+    expect(JSON.stringify(read)).not.toMatch(/buyer|@|90000/)
+    // On a link that somebody has made by hand anything can stand where our number stands on ours.
+    const byHand = bodies[1].replaceAll('7KQ2M9XRTW', 'Meera Nair, 98470 12345')
+    expect(readMessage(byHand)!.ids).not.toHaveProperty('references')
+    expect(JSON.stringify(readMessage(byHand))).not.toMatch(/Meera|98470/)
+  })
+  it('our number is found wherever it stands, the surest place first', async () => {
+    const { bodies } = await told(({ pay }) => { pay('captured') }), paid = JSON.parse(bodies.at(-1)!)
+    paid.payload.payment_link.entity.reference_id = 'AAAAAAAAA2'; paid.payload.order.entity.receipt = 'AAAAAAAAA3'; paid.payload.order.entity.notes = { order: 'AAAAAAAAA4' }; paid.payload.payment.entity.notes = { order: 'AAAAAAAAA5' }
+    expect(readMessage(JSON.stringify(paid))!.ids.references).toEqual(['AAAAAAAAA2', 'AAAAAAAAA3', 'AAAAAAAAA4', 'AAAAAAAAA5'])
+    // Razorpay writes empty notes as a list.
+    paid.payload.payment.entity.notes = []; delete paid.payload.payment_link; delete paid.payload.order; paid.payload.payment.entity.description = 'A ring'
+    expect(readMessage(JSON.stringify(paid))!.ids).toEqual({ payment: expect.any(String), amount: 24610000, currency: 'INR', status: 'captured', order: expect.any(String) })
+  })
+  it.each(['', 'null', '[]', '"x"', '{', '{"event":7}', '{"event":"<b>order</b>"}', '{"event":"Order Of Meera"}'])('what is no message is none: %s', (raw) => expect(readMessage(raw)).toBeNull())
+  it('one that nobody has heard of has its name and no more, and a part that is not as it should be is left out', () => {
+    expect(readMessage('{"event":"payment.downtime.started","payload":{"payment.downtime":{"entity":{"id":"down_1"}}}}')).toEqual({ what: 'payment.downtime.started', ids: {} })
+    expect(readMessage('{"event":"payment.captured"}')).toEqual({ what: 'payment.captured', ids: {} })
+    expect(readMessage('{"event":"payment.captured","payload":{"payment":{"entity":{"id":"pay_1 or 1=1","amount":"5","currency":"rupees","status":"fine","order_id":"HJ1","description":"#x y"}},"payment_link":null,"order":{"entity":[]}}}')).toEqual({ what: 'payment.captured', ids: {} })
+  })
+})
+
 describe('The mail server of the tests', () => {
   it('keeps what it gets, in every form in which a mail can be written', async () => {
     // The same way to a mail server as the site has.
@@ -243,8 +301,8 @@ describe('The mail server of the tests', () => {
       await door.sendEmail({ from: '"Test House website" <site@pages.invalid>', to: 'buyer@pages.invalid', subject: 'Your order for the “Lotus ring” is paid: ₹ 2,46,100, and a subject that is long enough to be folded', text: 'Dear Meera,\n.\n..two dots and ₹ 2,46,100, കൊച്ചി\n' })
       await door.sendEmail({ from: 'site@pages.invalid', to: 'house@pages.invalid', subject: 'Plain', html: '<p>One</p>', text: 'One' })
       expect(sink.mails).toEqual([
-        { from: 'site@pages.invalid', to: 'buyer@pages.invalid', subject: 'Your order for the “Lotus ring” is paid: ₹ 2,46,100, and a subject that is long enough to be folded', text: 'Dear Meera,\n.\n..two dots and ₹ 2,46,100, കൊച്ചി' },
-        { from: 'site@pages.invalid', to: 'house@pages.invalid', subject: 'Plain', text: 'One' },
+        { from: 'site@pages.invalid', to: 'buyer@pages.invalid', replyTo: '', subject: 'Your order for the “Lotus ring” is paid: ₹ 2,46,100, and a subject that is long enough to be folded', text: 'Dear Meera,\n.\n..two dots and ₹ 2,46,100, കൊച്ചി' },
+        { from: 'site@pages.invalid', to: 'house@pages.invalid', replyTo: '', subject: 'Plain', text: 'One' },
       ])
     } finally { await sink.close() }
   })

@@ -8,8 +8,10 @@ import { clashOf, moveOrder, openAlarms, openOrders, orderNow, together } from '
 
 /** Alarms (12.4) and the queue of mails (14.1): both are lines of the trail. */
 const MINUTE = 60_000
-/** After this many minutes a mail that was not taken is tried again, then every twelve hours. The tenth try comes in the third day, and is the last. */
+/** After this many minutes a mail that was not taken is tried again, and so is a message to which Razorpay did not answer; then every twelve hours. The tenth try comes in the third day, and is the last. */
 const AGAIN = [10, 30, 120, 360], HALF_A_DAY = 720, TRIES = 10
+/** When that is, or null: it was tried for the last time. */
+export const nextTry = (now: Date, tries: number) => (tries < TRIES ? new Date(now.getTime() + (AGAIN[tries - 1] ?? HALF_A_DAY) * MINUTE).toISOString() : null)
 
 /** Mails leave once the answer is out. */
 export const mailsOut = (deps: Deps) => deps.later(async () => { await sendDue(deps) })
@@ -32,7 +34,14 @@ export async function raise(deps: Deps, code: AlarmCode, { order, fact, ids, mai
   if (rung && mail) mailsOut(deps)
 }
 
-const change = async ({ payload }: Deps, id: number, data: Partial<OrderEvent>, and: Where[] = []) =>
+/** The alarm about this fact is over, if it was open. */
+export async function endAlarm({ payload }: Deps, code: AlarmCode, fact: string): Promise<void> {
+  const { docs: [e] } = await payload.find({ collection: 'order-events', where: { and: [{ key: { equals: `alarm:${code}:${fact}` } }, { doneAt: { exists: false } }] }, limit: 1, depth: 0, select: { what: true }, overrideAccess: true })
+  if (e) await together(payload, (t) => t.close({ id: e.id }))
+}
+
+/** Changes a line only if it is still as expected. Null: somebody else was faster. */
+export const change = async ({ payload }: Deps, id: number, data: Partial<OrderEvent>, and: Where[] = []) =>
   (await payload.db.updateOne({ collection: 'order-events', data, where: { and: [{ id: { equals: id } }, ...and] }, options: { atomic: true } } as never)) as OrderEvent | null
 const idOf = (x: number | { id: number } | null | undefined) => (x && typeof x === 'object' ? x.id : (x ?? null))
 
@@ -76,8 +85,8 @@ export async function sendDue(deps: Deps, limit = 20): Promise<{ sent: number; w
     // Nothing is counted as tried, so that they leave as soon as there is a server.
     await payload.db.updateOne({ collection: 'order-events', data: { problem: NO_SERVER }, where: { and: [...open, due, { problem: { not_equals: NO_SERVER } }] }, options: { atomic: true } } as never)
   } else for (const e of (await payload.find({ collection: 'order-events', where: { and: [...open, due] }, sort: ['dueAt', 'id'], limit, pagination: false, depth: 0, overrideAccess: true })).docs as OrderEvent[]) {
-    const now = deps.now(), tries = (e.tries ?? 0) + 1, next = tries < TRIES ? new Date(now.getTime() + (AGAIN[tries - 1] ?? HALF_A_DAY) * MINUTE).toISOString() : null
-    if (!(await change(deps, e.id, { tries, dueAt: next }, [open[1], due]))) continue
+    const now = deps.now(), tries = (e.tries ?? 0) + 1
+    if (!(await change(deps, e.id, { tries, dueAt: nextTry(now, tries) }, [open[1], due]))) continue
     const problem = await send(deps, e), over = !problem || problem === 'Not needed any more.'
     await change(deps, e.id, over ? { doneAt: now.toISOString(), dueAt: null, problem } : { problem })
     if (!problem) { sent++; await told(deps, e, now.toISOString()) }

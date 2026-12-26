@@ -20,6 +20,7 @@ export type StandIn = {
   refund: (paymentId: string, amount: number, status: 'pending' | 'processed' | 'failed') => void
   dispute: (paymentId: string, x: { status: string; phase?: string; respondBy?: number | null; deducted?: number }) => void
   mood: Mood; seen: { method: string; path: string; body: unknown }[]
+  forget: () => void // every link and payment, and what was not sent yet
 }
 
 type Notes = Record<string, string>
@@ -285,6 +286,7 @@ export function standIn({ now, keyId, keySecret, webhookSecret }: { now: () => D
 
   const self: StandIn = {
     mood: 'well', seen: [], listen, pay, refund, dispute, returnAddress, deliver,
+    forget: () => { for (const all of [links, payments, disputes]) all.clear(); refunds.length = outbox.length = self.seen.length = 0; self.mood = 'well' },
     fetch: async (input, init) => {
       init?.signal?.throwIfAborted()
       const headers = new Headers(init?.headers)

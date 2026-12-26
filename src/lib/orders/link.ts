@@ -10,8 +10,10 @@ const MINUTE = 60_000
 /** Razorpay refuses a link that lives for less than a quarter of an hour. */
 const SHORTEST = 16 * MINUTE
 
-/** Razorpay with our keys. Null without any, and for an order of the other kind: a trial knows nothing of a real order, and the other way round. */
-export const rzpFor = ({ keys, fetcher }: Deps, { mode }: Pick<Order, 'mode'>): Razorpay | null => (keys && keys.id.startsWith('rzp_test_') === (mode === 'test') ? razorpay(fetcher, keys) : null)
+/** Razorpay with our keys, or null without any. */
+export const ourRzp = ({ keys, fetcher }: Deps): Razorpay | null => keys && razorpay(fetcher, keys)
+/** The same for one order. Null for an order of the other kind: a trial knows nothing of a real order, and the other way round. */
+export const rzpFor = (deps: Deps, { mode }: Pick<Order, 'mode'>): Razorpay | null => (deps.keys?.id.startsWith('rzp_test_') === (mode === 'test') ? ourRzp(deps) : null)
 /** Passes an answer on. That our key is not accepted is an alarm at once, whatever was asked. */
 export async function heard<V>(deps: Deps, asked: Promise<Answer<V>>): Promise<Answer<V>> {
   const said = await asked

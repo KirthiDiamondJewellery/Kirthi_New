@@ -53,7 +53,7 @@ export async function shopOpen(payload: Payload, settings: Partial<Selling> = {}
     /** Who has the lock of this piece, as the state of the row. */
     holder: async (piece: Piece) => ((await payload.find({ collection: 'orders', where: { holdsPiece: { equals: lockKey('test', piece.id) } }, depth: 0, showHiddenFields: true })).docs as Order[]).map((o) => o.id),
     /** What was written to nobody: every order, line and alarm goes, the house stays. */
-    forget: async () => { await quiet(); await payload.db.deleteMany({ collection: 'order-events', where: {} }); await payload.db.deleteMany({ collection: 'orders', where: {} }); for (const key of await payload.kv.keys()) await payload.kv.delete(key); refreshed.length = 0; rzp.mood = 'well'; rzp.seen.length = 0; clock.now = new Date(NOW) },
+    forget: async () => { await quiet(); await payload.db.deleteMany({ collection: 'order-events', where: {} }); await payload.db.deleteMany({ collection: 'orders', where: {} }); for (const key of await payload.kv.keys()) await payload.kv.delete(key); refreshed.length = 0; rzp.forget(); clock.now = new Date(NOW) },
   }
   return world
 }

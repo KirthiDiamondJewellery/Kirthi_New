@@ -9,7 +9,7 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); renewed.mockClear()
 
 // Whoever asks for a page while a change to it is being stored is given the old one, and Next.js keeps that as the newest.
 describe('the pages after a change', () => {
-  it.each([['all of them', refresh, ['/', 'layout']], ['those with a price', refreshPrices, [PRICED, 'page']]])('%s are made new at once, and again when those that were on their way have arrived', async (_, make, which) => {
+  it.each([['all of them', refresh, ['/', 'layout']], ['those with a price', refreshPrices, [PRICED, 'page']], ['one of them, by its address alone', () => refresh('/shop/lotus-ring'), ['/shop/lotus-ring', undefined]]])('%s are made new at once, and again when those that were on their way have arrived', async (_, make, which) => {
     vi.useFakeTimers()
     await make()
     expect(renewed.mock.calls).toEqual([which])

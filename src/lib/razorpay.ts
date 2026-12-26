@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import type { Answer, Dispute, Keys, Link, Order, Payment, Razorpay, Refund } from './orders/contract'
+import type { Answer, Dispute, Ids, Keys, Link, Order, Payment, Razorpay, Refund } from './orders/contract'
 
 /**
  * Talking to Razorpay (section 10); nothing else on the site knows its words. An answer that is missing, refused or odd is
@@ -132,3 +132,26 @@ export function checkReturn(query: URLSearchParams, secret: string): { linkId: s
 }
 /** Whether Razorpay itself wrote this message. It is signed as it came, character by character, before anybody has read it. */
 export const checkMessage = (raw: string, signature: string | null, secret: string): boolean => same(raw, secret, signature)
+
+/** Our own number, and nothing else that somebody may have typed there: on a link made by hand it can be a name. */
+const isOurs = (v: unknown): v is string => typeof v === 'string' && /^[0-9A-Z]{10}$/.test(v)
+/**
+ * What a message is about: its name, and the ids, amounts and states in it. The telephone, the e-mail address and the card
+ * that stand there as well are left where they are. `references` are our numbers, the surest first; `about` is the link that
+ * a payment names in its description. Null: this is no message.
+ */
+export function readMessage(raw: string): { what: string; ids: Ids } | null {
+  let said: unknown
+  try { said = JSON.parse(raw) } catch { return null }
+  if (!isRaw(said) || typeof said.event !== 'string' || !/^[a-z_.]{3,60}$/.test(said.event)) return null
+  const all = isRaw(said.payload) ? said.payload : {}, part = (name: string): Raw => { const p = all[name]; return isRaw(p) && isRaw(p.entity) ? p.entity : {} }
+  const [link, order, payment, refund, dispute] = ['payment_link', 'order', 'payment', 'refund', 'dispute'].map(part), noted = ({ notes }: Raw) => (isRaw(notes) ? notes.order : null)
+  const references = [...new Set([link.reference_id, order.receipt, noted(order), noted(payment)].filter(isOurs))], about = typeof payment.description === 'string' ? payment.description.replace(/^#/, 'plink_') : null
+  const id = (name: keyof Ids, v: unknown, kind: string): Ids => (isId(v, kind) ? { [name]: v } : {}), paid = readPayment(payment), questioned = readDispute(dispute)
+  return { what: said.event, ids: {
+    ...id('link', link.id, 'plink'), ...id('about', about, 'plink'), ...(references.length ? { references } : {}), ...id('payment', payment.id ?? refund.payment_id ?? dispute.payment_id, 'pay'), ...id('refund', refund.id, 'rfnd'),
+    // In Razorpay's example of `payment_link.paid` the number of its order stands without its beginning, so only the payment names it.
+    ...id('order', payment.order_id, 'order'), ...(paid ? { amount: paid.amount, currency: paid.currency, status: paid.status } : {}),
+    ...(questioned ? { dispute: questioned.id, payment: questioned.paymentId, amount: questioned.amount, deducted: questioned.deducted, status: questioned.status, phase: questioned.phase, respondBy: questioned.respondBy } : {}),
+  } }
+}

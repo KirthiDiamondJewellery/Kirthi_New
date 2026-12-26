@@ -5,8 +5,9 @@ import { savesDraft } from '@/lib/draftSave'
  * Published changes appear within seconds, without a deploy. Outside Next (tests, scripts) this is a no-op.
  * A page that somebody asks for while the change is being stored still reads the old state, and Next.js keeps it as if it
  * were newer than the change, for five minutes or longer. So a little later everything is made new once more.
+ * The address of one page stands alone, as Next.js wants it. With a type beside it, it would fit no page, and nobody would say so.
  */
-export async function refresh(path = '/', type: 'page' | 'layout' = 'layout') {
+export async function refresh(path = '/', type: 'page' | 'layout' | undefined = path === '/' ? 'layout' : undefined) {
   try {
     const { revalidatePath } = await import('next/cache'), { after } = await import('next/server')
     revalidatePath(path, type)
