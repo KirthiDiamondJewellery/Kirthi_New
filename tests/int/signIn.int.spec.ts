@@ -88,12 +88,12 @@ describe('the lock on an account', () => {
 })
 
 describe('somebody who may not come in', () => {
+  const tell = async (email: string) => {
+    const from = performance.now()
+    const r = await browser().signIn(email, 'not the right pass phrase')
+    return { answer: `${r.status} ${await r.text()}`, took: performance.now() - from }
+  }
   it('hears the same, after the same time, whether the address is unknown, the password wrong or the account locked', async () => {
-    const tell = async (email: string) => {
-      const from = performance.now()
-      const r = await browser().signIn(email, 'not the right pass phrase')
-      return { answer: `${r.status} ${await r.text()}`, took: performance.now() - from }
-    }
     const wrong = await tell(OWNER), unknown = await tell(NOBODY)
     await browser().guess(OWNER, 5)
     const locked = await tell(OWNER)
@@ -102,8 +102,20 @@ describe('somebody who may not come in', () => {
     for (const t of [wrong, unknown, locked]) expect(t.took).toBeGreaterThan(990)
     expect(Math.max(wrong.took, unknown.took, locked.took) - Math.min(wrong.took, unknown.took, locked.took)).toBeLessThan(120)
   })
+  it('hears it at the next full second when the site is slow, because the time would tell then too', async () => {
+    const ask = payload.db.findOne
+    payload.db.findOne = (async (args: never) => { await new Promise((r) => setTimeout(r, 600)); return ask.call(payload.db, args) }) as typeof ask
+    try { for (const email of [NOBODY, OWNER]) expect((await tell(email)).took % 1000).toBeLessThan(150) } finally { payload.db.findOne = ask }
+  })
   it('is told what to do in plain words', async () => {
     expect(await (await browser().signIn(NOBODY)).text()).toMatch(/quarter of an hour/)
+  })
+  it('finds out nothing with a mark for every account that is none', async () => {
+    const odd = browser(), said = async (email: string) => { const r = await odd.signIn(email, 'not the right pass phrase'); return `${r.status} ${await r.text()}` }
+    const ids = (await payload.find({ collection: 'users', limit: 50, depth: 0 })).docs.map((u) => u.id)
+    // As many letters as a true one has, and more bytes.
+    for (const id of ids) odd.jar.set(`payload-device-${id}`, `1.${encodeURIComponent('é'.repeat(32))}`)
+    expect(await said(OWNER)).toBe(await said(NOBODY))
   })
 })
 

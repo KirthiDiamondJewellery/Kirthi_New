@@ -9,7 +9,7 @@ const visit = async (path: string, headers: Record<string, string> = {}) => {
   const r = await proxy(new NextRequest(`http://house.test${path}`, { headers: { host: 'house.test', ...headers } }))
   return { status: r.status, to: r.headers.get('location'), shows: r.headers.get('x-middleware-rewrite'), opens: r.headers.get('x-middleware-next') === '1', robots: r.headers.get('x-robots-tag') }
 }
-const rules = [{ from: '/about', to: '/maison' }, { from: '/post/*', to: '/journal' }, { from: '/retired', to: '', gone: true }, { from: '/early', to: '/not-yet' }, { from: '/old-map.xml', to: '/sitemap.xml' }, { from: '/there', to: 'https://elsewhere.test/x' }]
+const rules = [{ from: '/about', to: '/maison' }, { from: '/post/*', to: '/journal' }, { from: '/retired', to: '', gone: true }, { from: '/early', to: '/not-yet' }, { from: '/old-map.xml', to: '/sitemap.xml' }, { from: '/there', to: 'https://elsewhere.test/x' }, { from: '/there-too', to: 'HTTPS://Elsewhere.test/X' }]
 let asked: { url: string; headers: Record<string, string> }[] = []
 let paths: string[] = []
 /** How the list is read: at once, unless a test says otherwise. */
@@ -121,6 +121,7 @@ describe('an old address', () => {
     expect(await visit('/About/')).toMatchObject({ status: 301, to: 'http://house.test/maison' })
     expect(await visit('/post/some-article?utm_source=letter')).toMatchObject({ status: 301, to: 'http://house.test/journal?utm_source=letter' })
     expect((await visit('/there?a=1')).to).toBe('https://elsewhere.test/x')
+    expect((await visit('/there-too')).to).toBe('https://elsewhere.test/X')
     expect((await visit('/shop?product=aurora')).to).toBe('http://house.test/shop')
     expect((await visit('/Shop/?product=aurora&utm_source=letter')).to).toBe('http://house.test/shop?utm_source=letter')
     expect((await visit('/journal?category=bridal')).opens).toBe(true)
@@ -141,6 +142,18 @@ describe('an old address', () => {
       expect(await visit(path, { host: 'www.house.test' })).toMatchObject({ status: 301, to: `https://house.test${path}` })
     }
     expect(['/shop', '/about.html', '/api/users/me', '/_next/static/x.js'].map((p) => asks(p, 'house.test'))).toEqual([true, true, false, false])
+  })
+})
+
+describe('an address with two slashes', () => {
+  it('leads to the page of this site, and never to a site whose name stands behind them', async () => {
+    for (const host of ['house.test', 'www.house.test']) for (const path of ['//evil.test', '//evil.test/', '///evil.test/x/', '//evil.test/a.png', '//evil.test/?a=1', '//EVIL.test', '//admin', '/shop//evil.test/']) {
+      const { to } = await visit(path, { host })
+      if (to) expect(new URL(to).host, `${host} ${path}`).toBe('house.test')
+    }
+    expect((await visit('//evil.test/a.png', { host: 'www.house.test' })).to).toBe('https://house.test//evil.test/a.png')
+    for (const path of ['//shop', '/shop//', '//Shop//?product=aurora']) expect(await visit(path), path).toMatchObject({ status: 301, to: 'http://house.test/shop' })
+    expect((await visit('//about/')).to).toBe('http://house.test/maison')
   })
 })
 

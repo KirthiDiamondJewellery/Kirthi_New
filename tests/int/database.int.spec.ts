@@ -214,10 +214,14 @@ describe('what a colleague is told', () => {
   it('says that it was the site, when it was the site, and the owner hears of it', async () => {
     flushProblems()
     const { create } = payload.db
-    payload.db.create = ((args: { collection: string }) => (args.collection === 'timeline' ? Promise.reject(new TypeError('x is undefined')) : create.call(payload.db, args as never))) as never
-    try {
-      expect(await api('POST', '/timeline', { year: '1986', title: 'A year', text: 'Words' })).toMatchObject({ status: 500, said: 'A fault in the site stopped this. Nothing was saved. Please try again. If it happens again, tell whoever looks after the site.' })
-    } finally { payload.db.create = create }
-    await vi.waitFor(async () => expect((await payload.find({ collection: 'problems', where: { page: { equals: '/api/timeline' }, kind: { equals: 'TypeError' } } })).totalDocs).toBe(1))
+    // The second one is also what comes of half a form that a stranger sends. This time the request had been read.
+    for (const fault of [new TypeError('x is undefined'), new SyntaxError('Unexpected token \'A\', "Anitha"... is not valid JSON')]) {
+      payload.db.create = ((args: { collection: string }) => (args.collection === 'timeline' ? Promise.reject(fault) : create.call(payload.db, args as never))) as never
+      try {
+        expect(await api('POST', '/timeline', { year: '1986', title: 'A year', text: 'Words' })).toMatchObject({ status: 500, said: 'A fault in the site stopped this. Nothing was saved. Please try again. If it happens again, tell whoever looks after the site.' })
+      } finally { payload.db.create = create }
+    }
+    const told = async () => (await payload.find({ collection: 'problems', where: { page: { equals: '/api/timeline' }, kind: { in: ['TypeError', 'SyntaxError'] } }, sort: '-kind' })).docs.map((d) => d.message)
+    await vi.waitFor(async () => expect(await told()).toEqual(['x is undefined', "Unexpected token 'A', … is not valid JSON"]))
   })
 })

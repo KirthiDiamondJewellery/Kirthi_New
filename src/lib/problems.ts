@@ -8,7 +8,7 @@ const pending = new Map<string, Counted>()
 const MINUTE = 60_000
 
 /** What an error says about the site, without what it says about a person: a database error repeats all that was to be written behind "params", and in quotes what it could not read. */
-export const plain = (message: string, length = 200) => message.split(/\bparams\b/)[0].replace(/: "[^"]*"/g, ': …').replace(/[^\s@]+@[^\s@]+/g, '…').replace(/\+?\d[\d\s-]{6,}\d/g, '…').slice(0, length).trim()
+export const plain = (message: string, length = 200) => message.split(/\bparams\b/)[0].replace(/(\.{3})?"[^]*"(\.{3})?(?= is not valid JSON)/, '…').replace(/: "[^"]*"/g, ': …').replace(/[^\s@]+@[^\s@]+/g, '…').replace(/\+?\d[\d\s-]{6,}\d/g, '…').slice(0, length).trim()
 
 /** The address of a story or a commission can be the name of a client. */
 const nameless = (path: string) => path.split('?')[0].replace(/^\/(brides|bespoke)\/.+/, '/$1/…')

@@ -10,14 +10,28 @@ export function forTheLog(error: unknown): Record<string, unknown> {
   return { type: e.name ?? 'Error', message: plain(String(e.message ?? error), 600), stack: where, status: e.status, code: e.code, constraint: e.constraint, table: e.table, column: e.column, ...(e.cause ? { cause: forTheLog(e.cause) } : {}) }
 }
 
-/** What was sent cannot be read: half a form, or a character that no keyboard makes. A stranger can send that all day, and it is no fault of the site. */
-const unreadable = (error: unknown) => {
+/**
+ * What was sent cannot be read, or did not arrive: a character that no keyboard makes, half a form, half a letter in the
+ * address, a phone that lost its connection. A stranger can send that all day, and it is no fault of the site. Most of
+ * these errors say so only until the request has been read. After that they would come from the site's own code.
+ */
+const unreadable = (error: unknown, read = false) => {
   const e = (error ?? {}) as Broken
-  return /^(22021|22P05)$/.test(String(e.code ?? (e.cause as Broken | undefined)?.code)) || /^(Unexpected end of (form|file)|Malformed |Multipart: |Missing Content-Type|Unsupported content type)/i.test(e.message ?? '')
+  if (/^(22021|22P05)$/.test(String(e.code ?? (e.cause as Broken | undefined)?.code))) return true
+  return !read && (/^(SyntaxError|URIError)$/.test(e.name ?? '') || /^(aborted$|Upload timeout|Unexpected end of (form|file)|Malformed |Multipart: |Missing Content-Type|Unsupported content type|Request is not eligible)/i.test(e.message ?? ''))
+}
+
+/**
+ * Next hears of some errors that are no fault of the site either: a request that Payload reads before it minds its own
+ * errors, and a call of the admin's functions by somebody who is not signed in, often from a page left open overnight.
+ */
+export function isNoFault(error: unknown, { routePath, routeType }: { routePath: string; routeType: string }) {
+  const message = String((error as Broken | undefined)?.message), called = routeType === 'action'
+  return /^The router state header/.test(message) || (called && /^(Unauthorized|Unknown Server Function)/.test(message)) || ((called || routePath.includes('/api/')) && unreadable(error))
 }
 
 /** A visitor's request that could not be stored. The owner finds it on the first screen, and /health says it for an hour. */
-export const noteLostRequest = (error: unknown) => { if (!unreadable(error)) afterwards(() => noteProblem(error, { page: '/enquire', path: '/enquire' })) }
+export const noteLostRequest = (error: unknown) => afterwards(() => noteProblem(error, { page: '/enquire', path: '/enquire' }))
 
 /** Notes a fault at one of the admin's own addresses, without the number or the name in it, which can be a client's. */
 function note(req: PayloadRequest, error: unknown) {
@@ -47,7 +61,7 @@ export const sayWhatFailed: AfterErrorHook = ({ error, req, result }) => {
   const unknown = [401, 403].includes(status) ? req.context.unanswered : undefined
   const said = (result as { errors?: { message?: string }[] } | undefined)?.errors?.[0]?.message
   if (!unknown && (status < 500 || (!isPublic && said !== UNSAID))) return
-  if (unreadable(error)) return { status: 400, response: { ...result, errors: [{ message: 'Something in this cannot be read, so nothing was saved. If you pasted a text, please type it instead.' }] } }
+  if (unreadable(error, Boolean(req.data))) return { status: 400, response: { ...result, errors: [{ message: 'Something in this cannot be read, or it did not arrive in full, so nothing was saved. Please try again. If you pasted a text, type it instead.' }] } }
   note(req, unknown ?? error)
   // Whoever threw it with words for the reader has said it already.
   if (!unknown && isPublic) return

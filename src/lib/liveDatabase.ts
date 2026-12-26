@@ -7,13 +7,16 @@ type Asks = { query: (sql: string) => Promise<{ rows: Record<string, unknown>[] 
 /** Whose database it is: of the live site, a copy of that one which has not been cleaned, or of nobody in particular. */
 export type Owner = 'live' | 'copy' | null
 
-/** Which database this is on which server. A copy made with pg_dump has another. Empty where the server does not say. */
-const itself = (db: Asks) => db.query(`SELECT system_identifier || '/' || (SELECT oid FROM pg_database WHERE datname = current_database()) AS id FROM pg_control_system()`).then((r) => String(r.rows[0].id), () => '')
+/**
+ * Which server, which database on it and which table this is. A copy made with pg_dump has another table at the least: a
+ * host may make all its servers from one picture, and then the first two are the same. Empty where the server does not say.
+ */
+const itself = (db: Asks) => db.query(`SELECT concat_ws('/', system_identifier, (SELECT oid FROM pg_database WHERE datname = current_database()), to_regclass('payload_migrations')::oid) AS id FROM pg_control_system()`).then((r) => String(r.rows[0].id), () => '')
 const read = async (db: Asks) => (await db.query(`SELECT to_regclass('payload_migrations') IS NULL AS empty, obj_description(to_regclass('payload_migrations')) AS mark`)).rows[0] as { empty: boolean; mark: string | null }
 
 /**
  * The live site leaves a mark in its database: a remark on the table of its migrations, which says "live" and which
- * database that is. A copy takes the remark along, and the name in it is then not its own.
+ * table that is. A copy takes the remark along, and the name in it is then not its own.
  */
 export async function whose(db: Asks): Promise<{ empty: boolean; owner: Owner }> {
   const { empty, mark } = await read(db)
@@ -43,9 +46,10 @@ export function refusal({ stage, owner, empty = false, isNew = false }: { stage?
 let allowed = false
 /** For the few commands that are made to be run against the live site from elsewhere. They say so before they open the database. */
 export const thisIsForTheLiveSite = () => { allowed = true }
+export const isForTheLiveSite = () => allowed || process.env.VERCEL_ENV === 'production'
 /** Asked over every new connection, before anything else, so that nothing gets round it: neither "pnpm dev" nor "payload migrate". */
 export async function onlyIfOurs(db: Asks) {
-  if (allowed || process.env.VERCEL_ENV === 'production') return
+  if (isForTheLiveSite()) return
   const why = refusal({ stage: process.env.VERCEL_ENV, owner: (await whose(db)).owner })
   if (why) throw new Error(why)
 }

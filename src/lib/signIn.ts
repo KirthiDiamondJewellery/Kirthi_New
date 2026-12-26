@@ -7,8 +7,8 @@ import { signTime, verifyTime } from './enquiry'
 
 /** What everybody hears who does not get in, so that nobody can find out which addresses have an account. */
 const REFUSED = 'You could not be signed in. The address or the password is not right, or there were too many tries. Check both, or try again in a quarter of an hour.'
-/** No refusal comes sooner than this, whatever was wrong. */
-const REFUSED_AFTER = 1000
+/** A refusal comes after a second, or at the next full one when the site is slow, whatever was wrong: its time would tell. */
+const SECOND = 1000
 const YEAR = 365 * 24 * 3600
 
 /**
@@ -62,7 +62,7 @@ export const refuseAlike: CollectionAfterErrorHook = async ({ error, req }) => {
   if (/^Token is either invalid/.test(error.message)) return { status: 403, response: { errors: [{ message: 'This link does not work any more. A link works once, for a day. Ask for a new one on the sign-in page.' }] } }
   const asked = req?.context.signInAt as number | undefined
   if (!asked || (error as { status?: number }).status !== 401) return
-  await new Promise((r) => setTimeout(r, asked + REFUSED_AFTER - Date.now()))
+  await new Promise((r) => setTimeout(r, SECOND - ((Date.now() - asked) % SECOND)))
   return { status: 401, response: { errors: [{ message: REFUSED }] } }
 }
 
