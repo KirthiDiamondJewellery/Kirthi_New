@@ -8,7 +8,7 @@ Until the site is live the work is gathered in the branch `phase-4-templates`: b
 
 ## Run it
 
-Node 22.23.5 (see `.nvmrc`), pnpm 10 and a Postgres 16 database.
+Node 22.24.0 (see `.nvmrc`), pnpm 10 and a Postgres 16 database.
 
 ```bash
 cp .env.example .env
