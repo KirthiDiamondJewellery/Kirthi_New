@@ -905,6 +905,9 @@ export interface Piece {
              * Nothing from another website is shown yet.
              */
             url: string;
+            /**
+             * Not shown on the site yet.
+             */
             title: string;
             /**
              * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
@@ -1667,6 +1670,9 @@ export interface Collection {
              * Nothing from another website is shown yet.
              */
             url: string;
+            /**
+             * Not shown on the site yet.
+             */
             title: string;
             /**
              * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
@@ -2531,6 +2537,9 @@ export interface Journal {
              * Nothing from another website is shown yet.
              */
             url: string;
+            /**
+             * Not shown on the site yet.
+             */
             title: string;
             /**
              * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
@@ -3319,6 +3328,9 @@ export interface BridalStory {
              * Nothing from another website is shown yet.
              */
             url: string;
+            /**
+             * Not shown on the site yet.
+             */
             title: string;
             /**
              * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
@@ -4208,6 +4220,9 @@ export interface CaseStudy {
              * Nothing from another website is shown yet.
              */
             url: string;
+            /**
+             * Not shown on the site yet.
+             */
             title: string;
             /**
              * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
@@ -5176,6 +5191,9 @@ export interface Boutique {
              * Nothing from another website is shown yet.
              */
             url: string;
+            /**
+             * Not shown on the site yet.
+             */
             title: string;
             /**
              * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
@@ -5925,6 +5943,9 @@ export interface Page {
              * Nothing from another website is shown yet.
              */
             url: string;
+            /**
+             * Not shown on the site yet.
+             */
             title: string;
             /**
              * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.
@@ -11529,6 +11550,9 @@ export interface Home {
              * Nothing from another website is shown yet.
              */
             url: string;
+            /**
+             * Not shown on the site yet.
+             */
             title: string;
             /**
              * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text at “Text width”: it is easier to read there.

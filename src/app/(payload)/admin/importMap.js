@@ -33,6 +33,8 @@ import { Name as Name_d7ed92f763485b2e89a6bc352d474dad } from '@/components/admi
 import { Phone as Phone_d7ed92f763485b2e89a6bc352d474dad } from '@/components/admin/RequestCells'
 import { Remark as Remark_1ea4fbc643ee8043814fbbd7d16b4aa1 } from '@/components/admin/Remark'
 import { Status as Status_d7ed92f763485b2e89a6bc352d474dad } from '@/components/admin/RequestCells'
+import { default as default_b170299315f66bca5b95d96d4e05c311 } from '@/components/admin/LookLink'
+import { Look as Look_21a93fb7f31fce77ae013c20d0fb7660 } from '@/components/admin/Look'
 import { WordsInUse as WordsInUse_8feea8418209888c555954a937f56ee7 } from '@/components/admin/WordsInUse'
 import { Icon as Icon_a44df17d0fc3dcd873dae43dc3bf66bd } from '@/components/admin/Logo'
 import { Logo as Logo_a44df17d0fc3dcd873dae43dc3bf66bd } from '@/components/admin/Logo'
@@ -78,6 +80,8 @@ export const importMap = {
   "@/components/admin/RequestCells#Phone": Phone_d7ed92f763485b2e89a6bc352d474dad,
   "@/components/admin/Remark#Remark": Remark_1ea4fbc643ee8043814fbbd7d16b4aa1,
   "@/components/admin/RequestCells#Status": Status_d7ed92f763485b2e89a6bc352d474dad,
+  "@/components/admin/LookLink#default": default_b170299315f66bca5b95d96d4e05c311,
+  "@/components/admin/Look#Look": Look_21a93fb7f31fce77ae013c20d0fb7660,
   "@/components/admin/WordsInUse#WordsInUse": WordsInUse_8feea8418209888c555954a937f56ee7,
   "@/components/admin/Logo#Icon": Icon_a44df17d0fc3dcd873dae43dc3bf66bd,
   "@/components/admin/Logo#Logo": Logo_a44df17d0fc3dcd873dae43dc3bf66bd,

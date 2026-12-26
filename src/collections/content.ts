@@ -13,6 +13,7 @@ import { mailNow } from '@/jobs/mailEnquiry'
 import { addressesNow } from '@/lib/addresses'
 import { takeBackConsent } from '@/lib/consent'
 import { numberProblem, phoneProblem } from '@/lib/contact'
+import { lookForPerson } from '@/lib/look'
 import { MARKS, RIGHT, tidyMarks, withItsMails } from '@/lib/marks'
 import { plansCarriedOut } from '@/lib/plans'
 import { comesDown, knownState, restoredAsDraft } from '@/lib/draftSave'
@@ -347,10 +348,11 @@ export const Redirects: CollectionConfig = {
 export const Enquiries: CollectionConfig = {
   slug: 'enquiries',
   labels: { singular: 'Enquiry', plural: 'Enquiries' },
-  admin: { useAsTitle: 'name', listSearchableFields: ['name', 'rightName'], group: 'Enquiries', defaultColumns: ['name', 'phone', 'boutique', 'status', 'mail', 'doubt', 'createdAt'], description: 'Consultation requests and piece enquiries sent from the site.', hidden: ({ user }) => (user as { role?: string } | null)?.role === 'contributor' },
+  admin: { useAsTitle: 'name', listSearchableFields: ['name', 'rightName'], group: 'Enquiries', defaultColumns: ['name', 'phone', 'boutique', 'status', 'mail', 'doubt', 'createdAt'], description: 'Consultation requests and piece enquiries sent from the site.', hidden: ({ user }) => (user as { role?: string } | null)?.role === 'contributor',
+    components: { beforeListTable: ['@/components/admin/LookLink'], views: { look: { Component: '@/components/admin/Look#Look', path: '/look', exact: true } } } },
   // Customers' names and numbers are for those who answer them. What the customer sent is a record: staff write beside it, not over it.
   access: { read: isEditorOrOwner, create: nobody, update: isEditorOrOwner, delete: isOwner },
-  endpoints: [{ path: '/:id/mail', method: 'post', handler: mailNow }],
+  endpoints: [{ path: '/:id/mail', method: 'post', handler: mailNow }, { path: '/look', method: 'post', handler: lookForPerson }],
   hooks: { beforeChange: [tidyMarks], afterDelete: [withItsMails] },
   fields: [
     { name: 'answer', type: 'ui', admin: { disableListColumn: true, components: { Field: '@/components/admin/Answer#Answer' } } },

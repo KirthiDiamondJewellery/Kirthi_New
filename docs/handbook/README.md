@@ -13,7 +13,7 @@ The first screen shows what is waiting for somebody. Some of its cards appear on
 | Card | What it means |
 |---|---|
 | **Gold rate** | The rate prices are worked out from today. When it needs you, it says so. See [The gold rate](#the-gold-rate). |
-| **New enquiries** | Requests from the website. The owner and editors see them. See [Requests from the website](#requests-from-the-website). |
+| **New enquiries** | Requests from the website. The owner and editors see them. See [Requests from the website](#requests-from-the-website). **Look for a person** beneath them is for somebody who asks [what the house holds about them](#when-somebody-asks-what-the-house-holds-about-them). |
 | **Drafts not yet published** | Written, but not on the website. |
 | **Planned** | What goes online or comes off the site by itself, and when. |
 | **Plans that did not happen** | Something was to be published or taken down at a set time, and was not. The card says why. |
@@ -34,7 +34,7 @@ Below that is everything you can edit, in groups: The Boutique, Writing, Stories
 |---|---|
 | Owner | Everything, including users, site settings, the banned words, and approving AI-extended media |
 | Editor | Write and publish, answer requests, look after the gold rate, manage redirects |
-| Contributor | Write drafts, add photographs and certificates. An editor or the owner publishes. Contributors do not see customers' requests or consent papers. |
+| Contributor | Write drafts, add photographs and certificates. An editor or the owner publishes. Contributors do not see customers' requests or consent papers, and cannot look for a person. |
 
 On the live website the owner's account is made with a link that works once, for a day. Whoever looks after the site sends it. Only the owner adds people or changes roles.
 
@@ -59,6 +59,23 @@ What the customer sent cannot be changed. Only the owner can delete a request at
 - **Very many at once.** When more than 60 requests come in within an hour, they are no longer mailed one by one. One mail says so, and comes again every three hours with how many wait. All of them are under **Enquiries**.
 - **At the foot of every mail** the site sends stand the name of the house, the boutiques and the e-mail address. The owner can add who answers complaints, under **Site settings**, **Who answers complaints**.
 - **What the customer reads** after sending is that the request has arrived, and that they can call. If the house wants to say by when it answers, write that sentence under Settings, **Facts**, field **When a request is answered**, for example "The boutique answers by the next working day." Promise only what is kept.
+
+## When somebody asks what the house holds about them
+
+They can ask in any words, on the telephone, in a mail or in the boutique. The owner or an editor looks for them:
+
+1. Make sure that it is really this person: call the number the house already has, not one given now.
+2. Choose **Look for a person**, on the first screen beneath the new enquiries or above the list under **Enquiries**.
+3. Type their name, a telephone number or an e-mail address, or several of these, and choose **Look**. The site looks in every list of the admin, also in drafts, earlier versions and the trash.
+4. Read what was found. For each entry the page says in which box it stands, and whether everybody can see it at this moment. What was found by a number or an address is ticked already under **It is this person**. What was found by a name alone is not, because two people can have the same name. Tick what belongs to this person, and take the tick away where it does not.
+5. Beneath it stands an answer to them, written from what is ticked. Choose **Copy the answer**, put it into a mail and fill in what stands in square brackets. The site sends nothing.
+
+- **A name is found only as it is spelt.** Look for other spellings too, and for the number and the address. Capitals and accents make no difference. A number is found however it was written, because its last ten figures are compared.
+- **Where the site does not look:** in the mailbox, in WhatsApp and the telephones, on paper, in lists on computers and in backups. It does not read what is written inside a scanned paper, and does not see who is in a photograph. Look there yourself.
+- **What an editor cannot open.** The accounts under **Users** and the record of changes, the **Audit log**, are for the owner. The page says how many entries were found there, and the answer has a gap for them. Ask the owner to look too.
+- **What is kept of a look:** the record of changes says who looked, and when. What you typed is kept nowhere.
+
+To put right what is wrong, open the entry from there. For a request see **Right name** and **Do not use this any more** above, for a story [When the client no longer agrees](#when-the-client-no-longer-agrees).
 
 ## Adding a photograph or film
 

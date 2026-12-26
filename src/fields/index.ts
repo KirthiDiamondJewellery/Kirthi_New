@@ -86,7 +86,7 @@ export const slug = (from = 'title', opts: { root?: boolean } = {}): Field[] => 
     },
   },
   // The address visitors last knew. A copy has none, and an earlier version may only know an older one.
-  { name: 'publishedSlug', type: 'text', admin: UNSEEN, hooks: { beforeDuplicate: [() => null], beforeValidate: [({ value, originalDoc, context }) => (context.isRestoringVersion ? (originalDoc?.publishedSlug ?? value) : value)] } },
+  { name: 'publishedSlug', label: 'Address visitors last knew', type: 'text', admin: UNSEEN, hooks: { beforeDuplicate: [() => null], beforeValidate: [({ value, originalDoc, context }) => (context.isRestoringVersion ? (originalDoc?.publishedSlug ?? value) : value)] } },
 ]
 
 export const seoTab: Tab = {

@@ -9,6 +9,7 @@ import { IN_USE, undated } from '@/lib/marks'
 import { originalProblems, provenanceProblems } from '@/lib/mediaRules'
 import { comingPlans, missedPlans } from '@/lib/plans'
 import { isFile, normalisePath } from '@/lib/redirects'
+import { LookLink } from './LookLink'
 
 const when = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })
 const DRAFTABLE = [['pieces', 'Piece', 'name'], ['collections', 'Collection', 'name'], ['journal', 'Article', 'title'], ['bridal-stories', 'Bridal story', 'title'], ['case-studies', 'Commission', 'title'], ['pages', 'Page', 'title'], ['boutiques', 'Boutique', 'name'], ['policies', 'Policy', 'title'], ['faqs', 'Question', 'question']] as const
@@ -74,7 +75,7 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
           {unsure?.totalDocs ? <p><Link href={requests(setApart)}>{unsure.totalDocs} more may not be from a person</Link>. Please look: nothing is thrown away.</p> : null}
           {unsent?.totalDocs ? <p><strong>{unsent.totalDocs} did not go out by mail.</strong> <Link href={requests(silent)}>Please look at them here</Link>.</p> : null}
           {forgotten?.totalDocs ? <p><Link href={requests(dayless)}>{forgotten.totalDocs === 1 ? 'One request that is' : `${forgotten.totalDocs} requests that are`} not used any more</Link> {forgotten.totalDocs === 1 ? 'has no day on which it is' : 'have no day on which they are'} deleted.</p> : null}
-          <Link className="kd-more" href="/admin/collections/enquiries">All enquiries</Link>
+          <div className="kd-ways"><Link className="kd-more" href="/admin/collections/enquiries">All enquiries</Link><LookLink /></div>
         </section> : null}
         <section className="kd-card">
           <h3>Drafts not yet published <b>{waiting}</b></h3>
