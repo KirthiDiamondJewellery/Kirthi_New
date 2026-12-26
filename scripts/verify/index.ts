@@ -196,7 +196,7 @@ async function main() {
     await siteChecks(base, site, { admin: remote ? undefined : admin, build: remote ? undefined : { dir: '.next', secrets }, trial })
 
     if (!remote) await plantedFaults(base, local, secrets, admin)
-    if (!remote) await templateChecks(base, admin)
+    if (!remote) await templateChecks(base, admin, env)
     if (!remote) await storyChecks(base, admin)
     if (!remote) await filmChecks(base, admin)
     await addressChecks(base, remote ? undefined : admin, env)
