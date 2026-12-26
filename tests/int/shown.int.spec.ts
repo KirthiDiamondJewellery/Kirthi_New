@@ -283,6 +283,18 @@ describe('a paper', () => {
     await payload.delete({ collection: 'pieces', id: piece.id, ...as('owner') })
     await payload.delete({ collection: 'documents', id: sheet.id, ...as('owner') })
   })
+  it('that was filed elsewhere does not keep a photograph on the site when it is to be taken off', async () => {
+    const paper = await payload.create({ collection: 'documents', data: { kind: 'Consent' }, file: file() }), still = await picture()
+    const photo = await picture({ consentPaper: paper.id }), moving = await picture({ poster: still.id }, movie())
+    await payload.update({ collection: 'documents', id: paper.id, data: { kind: 'Other', title: 'Withdrawn' }, ...as('owner') })
+    // The same with the still picture of a film, when somebody has put a film in its place.
+    await payload.update({ collection: 'media', id: still.id, data: {}, file: movie(), ...as('editor') })
+    for (const { id } of [photo, moving]) {
+      expect((await payload.update({ collection: 'media', id, data: { withheld: true }, ...as('editor') })).readyToPublish).toBe(false)
+      // Before it is shown again, the box that names it has to be put right.
+      expect(await said(payload.update({ collection: 'media', id, data: { withheld: false }, ...as('editor') }))).toMatch(/following field is invalid/)
+    }
+  })
 })
 
 describe('a word that is banned later', () => {
