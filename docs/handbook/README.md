@@ -83,7 +83,7 @@ An original that other items were made from cannot be deleted, and nothing in us
 
 A film is shown whole, in the proportions of its **poster frame**. That is the still picture people see before the film plays: a real frame of it, chosen in the record of the film. The **alt text** of a film is its name for someone who cannot see it.
 
-**The place where a film was taken** does not reach the site. Unless that is switched off, a phone writes it into every film, with the hour and its own name. The admin takes all of it out before the film is sent. Picture, sound and length stay as they are. Whatever else lies in the file beside picture and sound goes as well, also captions, so those belong into the box **Captions**.
+**The place where a film was taken** does not reach the site. Unless that is switched off, a phone writes it into every film, with the hour and its own name. The admin takes all of it out before the film is sent. Picture, sound and length stay as they are. Whatever else lies in the file beside picture and sound goes as well, also captions and a picture that a film programme has given it as its cover. Those belong into the boxes **Captions** and **Poster frame**.
 
 A film that still says where it was taken, or that cannot be read, is refused. Save it anew in a film programme, as MP4 and without its location, then upload that one. In a WebM the admin only looks for a place and takes nothing out. A film that is in the library already is not changed: to take the place out of it, upload it again.
 

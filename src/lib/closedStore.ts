@@ -27,6 +27,9 @@ export const signedOnlyLocked: CollectionBeforeValidateHook = ({ data, originalD
     : 'Signed papers need the locked file store, and that is not set up yet. If this is a signed paper, delete it here and keep it in the house until whoever looks after the site has set the store up.')
 }
 
+/** What somebody who may open a paper reads instead of it. */
+const inWords = (why: string, status: number) => new Response(why, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8' } })
+
 /** The bytes of a paper. The key goes only to the store that has a lock, and nothing on the way may keep a copy. */
 const load = (path: string, { url, uploadedAt }: HeadBlobResult, range?: string) => fetch(`${url}?${isLocked('documents', path) ? 'cache=0' : uploadedAt.toISOString()}`, {
   cache: 'no-store', headers: { ...(isLocked('documents', path) ? { Authorization: `Bearer ${keyOf('documents', path)}` } : {}), ...(range ? { Range: range } : {}) },
@@ -52,9 +55,9 @@ export const readPaper: NonNullable<UploadConfig['handlers']>[number] = async (r
     if (answer.status !== part.status) throw new Error(`The store answered ${answer.status} instead of ${part.status}.`)
     return new Response(answer.body, { status: part.status, headers })
   } catch (e) {
-    if (e instanceof BlobNotFoundError) return new Response(null, { status: 404 })
+    if (e instanceof BlobNotFoundError) return inWords('This paper is not in the file store any more. Tell whoever looks after the site: there may be a copy of it, or the site has the key of another store.', 404)
     req.payload.logger.error({ err: (e as Error).message }, 'A paper could not be read from its store.')
-    return new Response('This paper cannot be opened at the moment. Please try again in a few minutes. If it happens again, tell whoever looks after the site.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } })
+    return inWords('This paper cannot be opened at the moment. Please try again in a few minutes. If it happens again, tell whoever looks after the site.', 503)
   }
 }
 

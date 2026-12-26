@@ -199,7 +199,10 @@ describe('a paper, once there is a locked store', () => {
     expect([busy.status, await busy.text()]).toEqual([503, expect.stringMatching(/^This paper cannot be opened at the moment\..* try again/)])
     delete store.busy.get
     store.locked.clear()
-    expect((await read(doc, who.editor)).status).toBe(404)
+    const gone = await read(doc, who.editor)
+    expect([gone.status, gone.headers.get('content-type'), await gone.text()]).toEqual([404, 'text/plain; charset=utf-8', expect.stringMatching(/^This paper is not in the file store any more\..* whoever looks after the site/)])
+    // Nobody else hears even that.
+    for (const other of [stranger, who.contributor]) expect(await (await read(doc, other)).text()).not.toMatch(/file store/)
     await remove(doc)
   })
   it('lies where the site puts it, not where a form says', async () => {
