@@ -5,7 +5,7 @@ import type { AdminViewServerProps, Payload } from 'payload'
 import { getSafeRedirect } from 'payload/shared'
 import { dayInWords } from '@/lib/india'
 import { qr, qrPath } from '@/lib/qr'
-import { asksFor, doorFor, heldFor, NEW_KEY } from '@/lib/secondStep'
+import { appName, asksFor, doorFor, heldFor, NEW_KEY } from '@/lib/secondStep'
 import type { User } from '@/payload-types'
 import { Logo } from './Logo'
 import { CodeForm, OwnStep, SetUpForm, TakeOff } from './SecondStepForms'
@@ -26,7 +26,7 @@ export async function SecondStep({ initPageResult: { req }, searchParams }: Admi
       <main>
         <div className="login__brand"><Logo /></div>
         <div className="kd-door">
-          {door.is === 'set-up' ? <SetUpForm letters={door.letters} link={door.link} picture={{ size: drawn!.length, path: qrPath(drawn!) }} to={to} /> : <CodeForm to={to} help={HELP} newKey={door.is === 'lost' ? NEW_KEY : undefined} />}
+          {door.is === 'set-up' ? <SetUpForm app={appName()} letters={door.letters} link={door.link} picture={{ size: drawn!.length, path: qrPath(drawn!) }} to={to} /> : <CodeForm app={appName()} to={to} help={HELP} newKey={door.is === 'lost' ? NEW_KEY : undefined} />}
         </div>
       </main>
     </MinimalTemplate>
@@ -48,7 +48,7 @@ export async function SecondStepOf({ payload, data, user }: { payload: Payload; 
       <h3>Second step at sign-in</h3>
       {!held ? <p>Not set up yet. {own ? 'You are led there at your next sign-in.' : 'It is set up at the next sign-in. Until then the password alone is enough to get there, so it is best done soon.'}</p>
         : <p>Set up on {dayInWords(held.createdAt)}. {['No spare code is', 'One spare code is'][held.spares.length] ?? `${held.spares.length} spare codes are`} left.</p>}
-      {held && own ? <OwnStep id={data.id} /> : null}
+      {held && own ? <OwnStep app={appName()} id={data.id} /> : null}
       {held && !own && user?.role === 'owner' ? <TakeOff id={data.id} /> : null}
     </div>
   )

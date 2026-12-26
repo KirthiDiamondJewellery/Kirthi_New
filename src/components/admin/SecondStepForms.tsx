@@ -43,14 +43,14 @@ const go = (to: string) => window.location.assign(to)
 const Leave = () => <Other onClick={async () => { await fetch('/api/users/second-step/leave', { method: 'POST', credentials: 'include' }).catch(() => null); go('/admin/login') }}>Back to the sign-in page</Other>
 
 /** Shown once, right after they were made. Only this is printed, whatever stands around it. */
-function Spares({ spares, children }: { spares: string[]; children?: ReactNode }) {
+function Spares({ app, spares, children }: { app: string; spares: string[]; children?: ReactNode }) {
   const [says, setSays] = useState('')
   // A browser that does not copy at all has nothing to ask, and that is said like a refusal.
   const copy = async () => { try { await navigator.clipboard.writeText(spares.join('\n')); setSays('Copied.') } catch { setSays('This browser does not copy. Print them, or write them down.') } }
   return (
     <div className="kd-spares">
       <h2 tabIndex={-1} ref={children ? undefined : focus}>Your ten spare codes</h2>
-      <p>For the Kirthi admin. Each of them lets you in once, in place of the code from the phone.</p>
+      <p>For the {app}. Each of them lets you in once, in place of the code from the phone.</p>
       <p className="kd-now">They are shown only now. Print them or write them down, and keep them where you keep papers, not in the phone.</p>
       <ol>{spares.map((s) => <li key={s}>{s}</li>)}</ol>
       <div className="kd-answer"><Other onClick={() => window.print()}>Print</Other><Other onClick={copy}>Copy</Other>{children}</div>
@@ -59,13 +59,14 @@ function Spares({ spares, children }: { spares: string[]; children?: ReactNode }
   )
 }
 
-export function CodeForm({ to, help, newKey }: { to: string; help: string; newKey?: string }) {
+export function CodeForm({ app, to, help, newKey }: { app: string; to: string; help: string; newKey?: string }) {
   const code = useCode('/api/users/second-step')
   const [left, setLeft] = useState<number | null>(null)
   if (left !== null) return (
     <>
       <h1 tabIndex={-1} ref={focus}>You are signed in</h1>
-      <p>{left ? `That spare code is used up. ${left === 1 ? 'One is' : `${left} are`} left.` : 'That was the last spare code.'} On the page of your account you can have ten new ones made, or take the second step off to set it up on a new phone.</p>
+      <p>{left ? `That spare code is used up. ${left === 1 ? 'One is' : `${left} are`} left. On the page of your account you can have ten new ones made, or take the second step off to set it up on a new phone. Both ask for one more code.`
+        : `That was the last spare code. With your phone at hand you can have ten new ones made on the page of your account. If the phone is lost, ask for help before you sign out. ${help}`}</p>
       <div className="kd-answer"><Main type="button" onClick={() => go(to)}>To the admin</Main></div>
     </>
   )
@@ -73,7 +74,7 @@ export function CodeForm({ to, help, newKey }: { to: string; help: string; newKe
     <form onSubmit={async (e) => { const said = await code.send(e); if (said) { if (typeof said.left === 'number') setLeft(said.left); else go(to) } }}>
       <h1>Now the code</h1>
       {newKey ? <p role="alert">{newKey}</p> : <>
-        <p>Open the app on your phone and type the six figures it shows for “Kirthi admin”. Without the phone, type one of your spare codes.</p>
+        <p>Open the app on your phone and type the six figures it shows for “{app}”. Without the phone, type one of your spare codes.</p>
         <CodeBox code={code} label="Code" /></>}
       <div className="kd-answer">{newKey ? null : <Main busy={code.busy}>Sign in</Main>}<Leave /></div>
       {newKey ? null : <p>Is the phone lost, and there is no spare code? {help}</p>}
@@ -81,14 +82,14 @@ export function CodeForm({ to, help, newKey }: { to: string; help: string; newKe
   )
 }
 
-export function SetUpForm({ letters, link, picture, to }: { letters: string; link: string; picture: { size: number; path: string }; to: string }) {
+export function SetUpForm({ app, letters, link, picture, to }: { app: string; letters: string; link: string; picture: { size: number; path: string }; to: string }) {
   const code = useCode('/api/users/second-step/set-up')
   const [spares, setSpares] = useState<string[] | null>(null)
   if (spares) return (
     <>
       <h1 tabIndex={-1} ref={focus}>The second step is set up</h1>
       <p>You are signed in. From now on the site asks for a code after your password.</p>
-      <Spares spares={spares}><Main type="button" onClick={() => go(to)}>I have them. To the admin</Main></Spares>
+      <Spares app={app} spares={spares}><Main type="button" onClick={() => go(to)}>I have them. To the admin</Main></Spares>
     </>
   )
   return (
@@ -106,8 +107,8 @@ export function SetUpForm({ letters, link, picture, to }: { letters: string; lin
           <div className="kd-answer"><a className="btn btn--style-secondary" href={link}>Open the app</a></div>
           <p>If you read this on a computer, choose “add” in the app and let it read this picture.</p>
           <svg viewBox={`-4 -4 ${picture.size + 8} ${picture.size + 8}`} role="img" aria-label="A picture for the app on the phone. The same stands below as text." shapeRendering="crispEdges"><path fill="#fff" d={`M-4-4h${picture.size + 8}v${picture.size + 8}H-4z`} /><path d={picture.path} /></svg>
-          <p>If neither works, type this text into the app as the key:</p>
-          <p className="kd-letters">{letters.match(/.{4}/g)!.map((four, i) => <span key={i}>{four}</span>)}</p>
+          <p>If neither works, copy or type this text into the app as the key:</p>
+          <p className="kd-letters">{letters.match(/.{4}/g)!.join(' ')}</p>
         </li>
         <li>
           <h2>Type what the app shows now</h2>
@@ -121,11 +122,11 @@ export function SetUpForm({ letters, link, picture, to }: { letters: string; lin
 }
 
 /** For somebody who is signed in, on the page of their own account. It stands inside the form of that page, so it is none itself. */
-export function OwnStep({ id }: { id: number }) {
+export function OwnStep({ app, id }: { app: string; id: number }) {
   const [what, setWhat] = useState<'spares' | 'off' | 'neither' | null>(null), [spares, setSpares] = useState<string[] | null>(null)
   const code = useCode(what === 'off' ? `/api/users/${id}/second-step/take-off` : '/api/users/second-step/spare-codes')
   const send = async () => { const said = await code.send(); if (said?.spares) setSpares(said.spares); else if (said) window.location.reload() }
-  if (spares) return <Spares spares={spares} />
+  if (spares) return <Spares app={app} spares={spares} />
   if (!what || what === 'neither') return <div className="kd-answer"><Other ref={what ? focus : undefined} onClick={() => setWhat('spares')}>Ten new spare codes</Other><Other onClick={() => setWhat('off')}>I have a new phone</Other></div>
   return (
     <div className="kd-ask" ref={focusCode} onKeyDown={(e) => { if (e.key === 'Enter' && (e.target as HTMLElement).id === 'kd-code') { e.preventDefault(); void send() } }}>

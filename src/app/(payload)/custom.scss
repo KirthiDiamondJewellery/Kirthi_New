@@ -122,7 +122,8 @@ html[data-theme='dark'] .kd-code + p { color: #ffb4a6; }
 .kd-steps li::marker { font-weight: 600; }
 .kd-steps svg { display: block; width: 100%; max-width: 260px; height: auto; margin: 0 0 14px; border-radius: 10px; }
 .kd-steps p:last-child { margin-bottom: 0; }
-.kd-letters { display: flex; flex-wrap: wrap; gap: 4px 12px; font: 400 18px/1.4 ui-monospace, Menlo, Consolas, monospace; }
+/* One tap takes all of it. An app takes a part as well, and then shows codes that never count. */
+.kd-letters { font: 400 18px/1.6 ui-monospace, Menlo, Consolas, monospace; user-select: all; }
 .kd-spares ol { list-style: none; margin: 0 0 18px; padding: 0; display: grid; grid-template-columns: repeat(2, max-content); gap: 8px 32px; font-size: 20px; font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
 /* On paper stand the codes and what they are for, and nothing of the page around them, no empty sheet either. */
 @media print {

@@ -23,7 +23,10 @@ type Held = { id: number; account: number; sealed: string; last: number; spares:
 const PASS = 'payload-second-step', PASS_LASTS = 15 * 60_000, BY_LINK = 'link'
 const AGAIN = 'This took too long, or it was finished in another window. Please sign in again.'
 const NO_CODE = 'This is no code. A code from the app has six figures, a spare code has eight.'
-const WRONG = 'This code is not right. A code counts for half a minute and only once, so wait for the next one. If none is taken, let the phone set its clock by itself, and if the app shows “Kirthi admin” twice, try the other entry.'
+/** What the entry in the app is called. Some apps write a new one over an older one of the same name, so a trial version of the site has a name of its own. */
+export const appName = () => (process.env.VERCEL_ENV === 'preview' ? 'Kirthi admin trial' : 'Kirthi admin')
+const wrongCode = () => `This code is not right. A code counts for half a minute and only once, so wait for the next one. If none is taken, let the phone set its clock by itself, and if the app shows “${appName()}” twice, try the other entry.`
+const WRONG_SPARE = 'This spare code is not right, or it has been used already: each of them counts once. Read it from your paper once more, or take another one.'
 /** While it is set up. The key goes with the pass, so after another sign-in the app still has the one of before. */
 const WRONG_YET = 'This code is not right. Wait for the next one. If none is taken, add the account to the app once more, as in step 2: the picture is a new one at every sign-in, and only the newest entry counts. Also let the phone set its clock by itself.'
 const CLOSED = 'There were too many wrong tries, so this account is closed for a quarter of an hour. After that, sign in again.'
@@ -86,8 +89,7 @@ export async function doorFor(payload: Payload, headers: Headers): Promise<Door 
   if (!waits) return null
   if (waits.held) return { is: unseal(payload, waits.held) ? 'code' : 'lost' }
   const key = newKey(payload, waits.mark)
-  // Some apps write a new entry over an older one of the same name, so a trial version of the site has a name of its own.
-  return { is: 'set-up', letters: inLetters(key), link: appLink(process.env.VERCEL_ENV === 'preview' ? 'Kirthi admin trial' : 'Kirthi admin', waits.user.email, key) }
+  return { is: 'set-up', letters: inLetters(key), link: appLink(appName(), waits.user.email, key) }
 }
 
 /** Whether something was decided in the same step before the sign-in: a new password by a link, or the first account. */
@@ -180,7 +182,7 @@ async function lookAt(req: Req, user: Account, held: Held, typed: string, pass?:
   await payload.db.updateOne({ collection: 'second-steps', id: held.id, data: { wrong, ...(right ? { spares, last: at ?? held.last } : {}) }, returning: false, req })
   if (right) return
   await write(req, { ...about(req, user), action: 'wrong code refused' })
-  return WRONG
+  return code.length === 8 ? WRONG_SPARE : wrongCode()
 }
 
 /** The rest of a sign-in, as Payload does it after the password: a session, a token, and what the house has to do then. The pass is used up with it, in the same write of the account. */

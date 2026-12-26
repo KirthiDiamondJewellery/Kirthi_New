@@ -264,6 +264,16 @@ describe('setting it up', () => {
     const again = await b.code(now(older))
     expect([again.status, await says(again)]).toEqual([401, expect.stringContaining('if the app shows “Kirthi admin” twice, try the other entry')])
   })
+  it('on a trial version has a name of its own in the app, and that is the one the site asks for', async () => {
+    vi.stubEnv('VERCEL_ENV', 'preview')
+    try {
+      await ask('owner')
+      const b = browser(), { key } = await setUp(b, OWNER)
+      expect([(await b.signIn(OWNER)).status, await says(await b.code(wrongCode(key)))]).toEqual([202, expect.stringContaining('if the app shows “Kirthi admin trial” twice, try the other entry')])
+      await payload.db.deleteMany({ collection: 'second-steps', where: {} })
+      expect(new URL(((await b.page()) as { link: string }).link).searchParams.get('issuer')).toBe('Kirthi admin trial')
+    } finally { vi.unstubAllEnvs() }
+  })
   it('at the same moment in two browsers leaves one phone, and the code that proved it does not count again', async () => {
     await ask('owner')
     const both = [browser(), browser()]
@@ -339,7 +349,8 @@ describe('the code', () => {
     expect([r.status, ((await r.json()) as { left: number }).left]).toEqual([200, 9])
     const again = browser()
     await again.signIn(OWNER)
-    expect((await again.code(spares[3])).status).toBe(401)
+    const twice = await again.code(spares[3])
+    expect([twice.status, await says(twice)]).toEqual([401, 'This spare code is not right, or it has been used already: each of them counts once. Read it from your paper once more, or take another one.'])
     // Without the gap, and two at once.
     const both = await Promise.all([browser(), browser()].map(async (b) => { await b.signIn(OWNER); return b }))
     expect((await Promise.all(both.map((b) => b.code(spares[4].replace(' ', ''))))).map((x) => x.status).sort()).toEqual([200, 401])

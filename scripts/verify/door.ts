@@ -162,6 +162,10 @@ async function onAPhone(base: string, admin: Admin, { fail, note }: Told, shots:
   // The picture says the same as the text beneath it: the app takes either.
   const letters = (await page.locator('.kd-letters').innerText()).replace(/\s/g, ''), phone = app(letters)
   if (!(await page.getByRole('link', { name: 'Open the app' }).getAttribute('href'))?.includes(`secret=${letters}&`)) fail('The link that opens the app holds another key than the text')
+  // Where the link opens nothing, the text is copied from here into the app beside it. An app takes a part of it as well, and shows codes that never count.
+  await page.locator('.kd-letters').click()
+  const taken = await page.evaluate(() => String(getSelection()))
+  if (taken !== letters.match(/.{4}/g)!.join(' ')) fail(`One tap on the text for the app takes ${taken.replace(/\s/g, '').length} of its ${letters.length} letters`)
   await page.fill('#kd-code', '12 34')
   await page.keyboard.press('Enter')
   await page.locator('#kd-problem', { hasText: 'This is no code' }).waitFor({ timeout: 8000 }).catch(() => fail('A slip while it is set up is not named'))
