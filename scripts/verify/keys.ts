@@ -84,13 +84,17 @@ export async function goesOn(page: Page, base: string, fail: Say) {
   await page.waitForURL('**/shop')
   const back = await settled('<a')
   if (!/^<a[^>]* href="\/"/.test(back)) fail(`after going back the keyboard is not at the link that led away, but at ${back}`)
-  // Twice at one place, the second time on something that was not there the first time.
+  // With a finger, always at one place: away by a link, back, and at once away by the same link. That tap counts, whatever was touched there before.
+  // The next one, on the page that has come, does not: it is the second of a hurried pair and meets something that was not there the first time.
   await page.locator('main a[href="/"]').first().scrollIntoViewIfNeeded()
   const box = (await page.locator('main a[href="/"]').first().boundingBox())!, spot = [box.x + box.width / 2, box.y + box.height / 2]
-  await page.evaluate(async ([x, y]) => {
-    for (let i = 0; i < 2; i++) {
-      if (i) {
-        for (let n = 0; n < 800 && location.pathname === '/shop'; n++) await new Promise((r) => setTimeout(r, 5))
+  const stuck = await page.evaluate(async ([x, y]) => {
+    for (const [path, act] of [['/shop', 'tap'], ['/', 'back'], ['/shop', 'tap'], ['/', 'tap what has just come']]) {
+      let n = 0
+      for (; n < 800 && (location.pathname !== path || (act === 'tap' && !document.elementFromPoint(x, y)?.closest('main a[href="/"]'))); n++) await new Promise((r) => setTimeout(r, 5))
+      if (n === 800) return `${path}, ${act}`
+      if (act === 'back') { history.back(); continue }
+      if (act !== 'tap') {
         const a = document.body.appendChild(document.createElement('button'))
         a.id = 'just-arrived'
         a.style.cssText = `position:fixed;z-index:999;left:${x - 30}px;top:${y - 30}px;width:60px;height:60px`
@@ -98,8 +102,9 @@ export async function goesOn(page: Page, base: string, fail: Say) {
       }
       document.elementFromPoint(x, y)!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: x, clientY: y }))
     }
+    return ''
   }, spot)
-  if (new URL(page.url()).pathname !== '/') return fail('a tap on a link in the page leads nowhere')
+  if (stuck) return fail(`tapping a link, going back and tapping it again at once gets no further than “${stuck}”`)
   const pressed = () => page.locator('#just-arrived').getAttribute('data-pressed')
   if (await pressed()) fail('the second of two quick taps presses what has only just arrived beneath the finger')
   await page.waitForTimeout(700)
@@ -119,6 +124,18 @@ export async function goesOn(page: Page, base: string, fail: Say) {
     await page.waitForTimeout(700)
     if ((await open(page)) !== want) fail(`two quick taps on “${want ? 'Menu' : 'Close'}” leave the menu ${want ? 'shut' : 'open'}`)
   }
+  // Shut with the keyboard, or with the phone's own way back, it opens again at the first tap, although the last one was at the same place.
+  const menu = (await page.locator('header [data-open="menu"]').boundingBox())!
+  await page.mouse.click(menu.x + menu.width / 2, menu.y + menu.height / 2)
+  await page.waitForTimeout(700)
+  await page.keyboard.press('Escape')
+  const reopened = await page.evaluate(async ([x, y]) => {
+    const d = document.querySelector<HTMLDialogElement>('#menu')!
+    for (let n = 0; n < 400 && d.open; n++) await new Promise((r) => setTimeout(r, 5))
+    document.elementFromPoint(x, y)!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: x, clientY: y }))
+    return d.open
+  }, [menu.x + menu.width / 2, menu.y + menu.height / 2])
+  if (!reopened) fail('shut with Escape, the menu does not open at the next tap on “Menu”')
   // The reading line at the top. Written on the page as a whole, it would make the browser look through the styles of everything in it, in every frame.
   await page.goto(base + '/contact', { waitUntil: 'load' })
   await page.waitForTimeout(400)
@@ -137,7 +154,15 @@ export async function staysOpen(page: Page, url: string, fail: Say) {
   if (!(await until(page, ''))) return fail(`shut at once, this still lies open: ${await open(page)}`)
   await press()
   await page.waitForTimeout(900)
-  if ((await open(page)) !== 'enquire') fail('the enquiry sheet shuts by itself when it is opened after a hurried one')
+  if ((await open(page)) !== 'enquire') return fail('the enquiry sheet shuts by itself when it is opened after a hurried one')
+  // While it moves away, small movements inside it come to their end, of a button or of the edge of a field. They are not its own.
+  const gone = await page.evaluate(() => {
+    const sheet = document.querySelector<HTMLDialogElement>('#enquire')!
+    sheet.querySelector<HTMLElement>('[data-close]')!.click()
+    sheet.querySelector('input')!.dispatchEvent(new TransitionEvent('transitionend', { bubbles: true }))
+    return !sheet.open
+  })
+  if (gone) fail('the enquiry sheet is gone before it has moved away, as soon as something in it has finished a small movement of its own')
 }
 
 /** On a computer whose scrollbar takes room of its own, opening a window must not push the page sideways. */
@@ -190,7 +215,8 @@ export async function viewerByKeys(page: Page, url: string, fail: Say) {
   if (next.file === first.file || !next.count.startsWith('2 of ')) fail(`the arrow keys do not go on to the next picture: the viewer says “${next.count}”`)
   await page.keyboard.press('Escape')
   if (!(await until(page, ''))) fail('the picture viewer does not close on Escape')
-  if (!(await picture(1).evaluate((p) => p === document.activeElement))) fail('after the viewer closes, the keyboard does not return to the picture seen last')
+  // The page hears of the closing a moment after it.
+  if (!(await picture(1).evaluate(async (p) => { for (let n = 0; n < 20 && p !== document.activeElement; n++) await new Promise((r) => setTimeout(r, 50)); return p === document.activeElement }))) fail('after the viewer closes, the keyboard does not return to the picture seen last')
 }
 
 /** On a phone: two fingers bring a picture nearer, and it stays where it is when one of them is lifted. One finger pushes the whole picture on to the next. */
