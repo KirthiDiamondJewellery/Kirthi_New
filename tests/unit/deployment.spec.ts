@@ -123,7 +123,7 @@ describe('the runbook', () => {
   it('explains every setting', () => listed.forEach(says))
   it('explains every word with which /health says that something is wrong', () => {
     const answers = readFileSync('src/lib/health.ts', 'utf8').match(/^export type Health = .*$/m)![0]
-    const words = [...answers.matchAll(/(\w+)\??: ('[^;}]+)/g)].flatMap(([, part, all]) => all.match(/[\w-]+/g)!.filter((w) => w !== 'ok').map((w) => `${part}: ${w}`))
+    const words = [...answers.matchAll(/(\w+)\??: ('[^;}]+)/g)].flatMap(([, part, all]) => [...all.matchAll(/'([^']+)'/g)].filter(([, w]) => w !== 'ok').map(([, w]) => `${part}: ${w}`))
     expect(words.length).toBeGreaterThan(5)
     words.forEach(says)
   })

@@ -64,6 +64,15 @@ describe('sold in the boutique', () => {
     const piece = await w.piece(), said = await Promise.all([1, 2, 3].map(() => claim(w.deps, piece.id, 'sold', {}, HELP)))
     expect([said.map((s) => (s.ok ? s.code : `no: ${s.code}`)), await rows()]).toEqual([['sold', 'sold', 'sold'], 1])
   })
+  it('sold, put back, and pressed again within ten seconds, while a buyer on the site was faster: nobody reads that he has the piece', async () => {
+    const [piece, other] = [await w.piece(), await w.piece()]
+    const { holder } = await press(piece, 'sold', {}, MEERA); await press(other, 'hold', CLIENT, MEERA)
+    await step(w.deps, holder!.id, 'back-on-sale', {}, MEERA); await press(other, 'end-hold', {}, MEERA)
+    await w.linked(piece); await w.linked(other); w.clock.pass(3000)
+    expect([(await press(piece, 'sold', {}, MEERA)).code, (await press(other, 'hold', CLIENT, MEERA)).code]).toEqual(['buyer-paying', 'buyer-paying'])
+    // What has been done stays done: the hold did end, whoever has the piece now.
+    expect((await press(other, 'end-hold', {}, MEERA)).code).toBe('ok end-hold')
+  })
   it('paid through a link that was made by hand: the payment has its order, and the alarm about it ends', async () => {
     const piece = await w.piece(), other = await w.piece()
     await raise(w.deps, 'unknown-money', { fact: 'pay_ByHand00000001', ids: { payment: 'pay_ByHand00000001', amount: 24610000 } })

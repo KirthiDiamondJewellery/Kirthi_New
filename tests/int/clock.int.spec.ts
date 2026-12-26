@@ -1,5 +1,6 @@
 import { getPayload, type Payload } from 'payload'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { each } from '@/lib/orders/clock'
 import type { Actor, Order } from '@/lib/orders/contract'
 import { step } from '@/lib/orders/steps'
 import { tidy } from '@/lib/orders/tidy'
@@ -206,6 +207,10 @@ describe('the shop', () => {
   }, LONG)
   it('two orders in a row became paid through the timer: the messages may be switched off', async () => {
     const paid = async (settledBy: Order['settledBy'], x: Partial<Order> = {}) => { w.clock.pass(MINUTE); return bought({ settledBy, handler: MEERA.kind === 'staff' ? MEERA.id : null, ...x }) }
+    await paid('timer'); await run()
+    expect(await house(), 'one alone').toEqual([])
+    await paid('timer'); w.clock.pass(DAY); await run()
+    expect(await house(), 'two, but a day ago').toEqual([])
     await paid('timer'); await paid('message'); await paid('timer'); await run()
     expect(await house()).toEqual([])
     // A transfer, and money that came late, say nothing about messages.
@@ -232,5 +237,14 @@ describe('the shop', () => {
   it('what belongs to the other kind of shop is left alone: a trial writes to no real buyer', async () => {
     const o = await w.order(await w.piece(), { mode: 'live', state: 'paid', promisedFirst: '2026-12-20T06:30:00.000Z' })
     expect(await at(o, '2026-12-28T15:00')).toEqual([])
+    // Nor does the house read about it in the morning, as if it stood in this shop.
+    expect((await payload.count({ collection: 'order-events', where: { what: { equals: 'house-daily' } } })).totalDocs).toBe(0)
   }, LONG)
+  it('one that fails holds up none after it, at most fifty come at a time, and in the end the failure is told', async () => {
+    const been: number[] = [], rows = Array.from({ length: 60 }, (_, n) => ({ id: n })), one = (failing: number[]) => async ({ id }: { id: number }) => { if (failing.includes(id)) throw new Error(`No ${id}`); been.push(id); return id % 2 === 0 }
+    await expect(each(w.deps, rows.slice(0, 5), one([0, 3]))).rejects.toThrow('No 0')
+    expect(been).toEqual([1, 2, 4])
+    // Only those count for which there was something to do.
+    expect([await each(w.deps, rows, one([]), 20), been.length]).toEqual([20, 3 + 39])
+  })
 })

@@ -106,9 +106,11 @@ describe('orders about which no message came (test 14)', () => {
     expect(() => w.rzp.pay(o.linkId!, 'captured')).toThrow(/cannot be opened/)
   }, LONG)
   it('of a transfer Razorpay is not asked, and no clock ends it', async () => {
-    const piece = await w.piece(), o = await w.order(piece, { byTransfer: true })
+    const piece = await w.piece(), o = await w.order(piece, { byTransfer: true }), before = await linked()
+    // The other one had a link first, and a colleague has agreed on a transfer since.
+    await w.write(before.id, { byTransfer: true }); asked()
     w.clock.pass(9 * DAY); await booksDone(); await run()
-    expect([(await w.row(o.id)).state, await w.holder(piece), asked()]).toEqual(['awaiting', [o.id], []])
+    expect([(await w.row(o.id)).state, (await w.row(before.id)).state, await w.holder(piece), asked()]).toEqual(['awaiting', 'awaiting', [o.id], []])
   }, LONG)
   it('that have ended are asked about again when their time comes: a payment that failed can become good', async () => {
     const o = await linked(), first = w.rzp.pay(o.linkId!, 'failed')

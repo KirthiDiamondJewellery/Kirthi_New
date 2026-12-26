@@ -56,6 +56,9 @@ describe('before a piece leaves the house', () => {
     w.rzp.refund(o.paymentId!, 5000, 'processed')
     expect(await here(o, but(/\/refunds/, () => ({ entity: 'collection', count: 0, items: [] })))).toBe('money-gone')
     expect(await w.row(o.id)).toMatchObject({ refundSeen: 5000 })
+    // And the other way round: a refund that has only begun stands in the list, and the payment does not say it yet.
+    const begun = await bought(); w.rzp.refund(begun.paymentId!, 5000, 'pending')
+    expect(await here(begun, but(new RegExp(`/payments/${begun.paymentId}$`), (p) => ({ ...p, amount_refunded: 0 })))).toBe('money-gone')
   }, LONG)
   it('while a bank questions the payment, and after it has taken the money, Razorpay still calls it collected', async () => {
     const [open, lost, over] = [await bought({ dispute: 'open' }), await bought({ dispute: 'lost' }), await bought({ dispute: 'over' })]
@@ -195,7 +198,8 @@ describe('a bank questions the payment', () => {
     await tell(o, { status: 'lost', deducted: 24000000 }); await look(o)
     expect([await amounts(o, 'dispute-lost'), await amounts(o, 'refunded'), await amounts(o, 'dispute')]).toEqual([['step 24000000'], ['step 24000000', 'mail 24000000'], ['alarm, ended 24000000']])
     // Not even with a yes to a part of it, and another one that is won does not change it.
-    await w.write(o.id, { refundOk: FULL }); await tell(o, { id: 'disp_MadeUp00000002' }); await tell(o, { id: 'disp_MadeUp00000002', status: 'won' })
+    await w.write(o.id, { refundOk: FULL })
+    expect(await tell(o, { id: 'disp_MadeUp00000002' })).toMatchObject({ dispute: 'lost' }); await tell(o, { id: 'disp_MadeUp00000002', status: 'won' })
     expect([(await w.row(o.id)).dispute, await here(o)]).toEqual(['lost', 'money-gone'])
   }, LONG)
   it('lost, and Razorpay does not say how much: all that was questioned', async () => {
