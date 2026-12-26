@@ -16,6 +16,11 @@ beforeEach(async () => {
 })
 afterEach(async () => { await act(async () => root.unmount()); document.body.innerHTML = ''; vi.unstubAllGlobals() })
 
+it('whoever loads the page anew while files wait to be saved is asked', () => {
+  const asked = (page: string) => { document.querySelector('main')!.innerHTML = page; return !window.dispatchEvent(new Event('beforeunload', { cancelable: true })) }
+  expect([asked('<div class="file-selections__fileRow"></div>'), asked('')]).toEqual([true, false])
+})
+
 const file = (name: string, type: string) => new File(['x'], name, { type })
 it('of several files that are chosen, dropped or pasted, those that cannot be used are named', () => {
   const choose = (way: string, types: string[], files: File[]) => {

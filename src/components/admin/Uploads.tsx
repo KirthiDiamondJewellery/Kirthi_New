@@ -16,6 +16,9 @@ const leftOut = (e: Event) => {
   if (others.length) toast.error(`Left out, because this kind of file is not used here: ${others.map((f) => `“${f.name}”`).join(', ')}. ${TAKES[takes!.includes('application/pdf') ? 'papers' : 'media']}`)
 }
 
+/** What is written for several files is nowhere else until they are saved. Somebody who loads the page anew, which a telephone does when it is pulled down, is asked first. */
+const unsaved = (e: BeforeUnloadEvent) => { if (document.querySelector('.file-selections__fileRow')) e.preventDefault() }
+
 /** Stands around the whole admin, so it finds the ways of sending that the storage plugin has just set. Without storage there are none. */
 export function Uploads({ children }: { children?: ReactNode }) {
   const { getUploadHandler, setUploadHandler } = useUploadHandlers()
@@ -32,7 +35,8 @@ export function Uploads({ children }: { children?: ReactNode }) {
   }, [])
   useEffect(() => {
     for (const way of ['change', 'drop', 'paste']) window.addEventListener(way, leftOut, true)
-    return () => { for (const way of ['change', 'drop', 'paste']) window.removeEventListener(way, leftOut, true) }
+    window.addEventListener('beforeunload', unsaved)
+    return () => { for (const way of ['change', 'drop', 'paste']) window.removeEventListener(way, leftOut, true); window.removeEventListener('beforeunload', unsaved) }
   }, [])
   return children
 }
