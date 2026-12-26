@@ -101,6 +101,9 @@ describe('every code has a sentence', () => {
       ['not-extended', 'buyer', o, {}, 'The time could not be extended. Please pay by 14:35, or call us.'],
       ['moved', 'buyer', { ...o, buyerEmail: 'anitha@example.com' }, {}, 'Your details are changed. The link in the first e-mail no longer works; the new one is on its way to an…@example.com.'],
       ['cancel-wish', 'buyer', o, { call: 'on Monday' }, 'We see where the piece is and call you on Monday.'], ['look', 'buyer', o, {}, 'We looked again. Nothing has reached us yet.'], ['look', 'buyer', anOrder({ state: 'paid' }), {}, 'Paid.'],
+      // Nobody has taken back what never arrived.
+      ['look', 'staff', anOrder({ state: 'returned', returnWhy: 'mind' }), {}, 'Taken back.'], ['look', 'staff', anOrder({ state: 'returned', returnWhy: 'lost' }), {}, 'Did not arrive.'],
+      ['look', 'buyer', anOrder({ state: 'returned', returnWhy: 'mind' }), {}, 'We have taken the piece back.'], ['look', 'buyer', anOrder({ state: 'returned', returnWhy: 'lost' }), {}, 'Your piece did not arrive.'],
       ['deliver', 'staff', anOrder({ state: 'delivered', deliveredAt: '2027-01-08T06:00:00.000Z' }), {}, 'Done. The buyer can return the piece until 15 January.'],
       ['came-back', 'staff', anOrder({ state: 'paid' }), {}, 'Noted. Correct the address if it was wrong, then send it again.'], ['came-back', 'staff', anOrder({ state: 'paid', returnAskedAt: later(-60), returnWhy: 'mind' }), {}, 'Noted. He did not want the piece any more, so call him first.'],
       // Repaired, and with him again. The seven days are not counted anew.

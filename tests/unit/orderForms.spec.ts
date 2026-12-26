@@ -198,6 +198,7 @@ describe('who has a piece', () => {
     ['a hold whose time is over', order({ state: 'held', holdUntil: later(-1) }), {}, ['Held for Test Buyer until 11:59.', 'The time is over. Is it still in the showcase?'], ['Held for a client until 11:59.', 'The time is over. Is it still in the showcase?'], 'Held for a client. The time is over'],
     ['sold online', order({ state: 'sent' }), {}, ['Sold online, order W2627-0001.'], ['Sold online, order W2627-0001.'], 'Sold online'],
     ['cancelled, and still marked as sold', paidThenEnded({ pieceCopy: COPY }), {}, ['Sold online, order W2627-0001.', 'Cancelled at 12:00 on 25 December. When it is in the showcase again, put it back on sale.'], ['Sold online, order W2627-0001.', 'Cancelled at 12:00 on 25 December. When it is in the showcase again, put it back on sale.'], 'Sold online'],
+    ['its parcel did not arrive', order({ state: 'returned', returnWhy: 'lost', closedAt: later(-60) }), {}, ['Sold online, order W2627-0001.', 'The parcel did not arrive. If it is found, the owner can put the piece back on sale.'], ['Sold online, order W2627-0001.', 'The parcel did not arrive. If it is found, the owner can put the piece back on sale.'], 'Sold online'],
     ['sold over the counter', order({ state: 'sold' }), { by: { who: 'Ravi', at: NOW } }, ['Sold in the boutique on 26 December 2026 by Ravi.'], ['Sold in the boutique on 26 December 2026 by Ravi.'], 'Sold in the boutique'],
   ]
   it.each(SITUATIONS)('%s', (_, holder, x, forStaff, forOthers, short) => {

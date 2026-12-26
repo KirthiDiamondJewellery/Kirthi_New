@@ -86,7 +86,7 @@ export const LABEL: Record<State, (o: Order) => { staff: string; buyer: string }
   making: () => label('Being made', 'Your piece is being made'),
   sent: (o) => (o.delivery === 'collect' ? label('Ready to collect', 'Ready to collect') : label('Sent', 'On its way')),
   delivered: (o) => { const there = o.delivery === 'collect' ? 'Collected' : 'Delivered'; return label(o.repairSince ? 'In for repair' : there, there) },
-  returned: () => label('Taken back', 'We have taken the piece back'),
+  returned: (o) => (o.returnWhy === 'lost' ? label('Did not arrive', 'Your piece did not arrive') : label('Taken back', 'We have taken the piece back')),
   held: () => label('Held for a client', 'This piece is held for you'),
   sold: () => label('Sold in the boutique', 'This piece has been sold to you at the boutique'),
   released: (o) => (o.closedAt ? label('Free again', 'This hold has ended') : label('The client is ordering it', 'You are ordering this piece')),
