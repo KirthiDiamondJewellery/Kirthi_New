@@ -17,7 +17,7 @@ import { auditChange, auditDelete, auditGlobal } from './hooks/audit'
 import { revalidateGlobal, revalidateOnChange, revalidateOnDelete } from './hooks/revalidate'
 import { mailEnquiry } from './jobs/mailEnquiry'
 import { pathOf, PREFIX } from './lib/addresses'
-import { lookAfter, pool } from './lib/database'
+import { AT_WORK, lookAfter, pool } from './lib/database'
 import { forTheLog, guarded, sayWhatFailed } from './lib/failed'
 import { isLocalDatabase } from './lib/liveDatabase'
 import { onlyOurStore } from './lib/liveStore'
@@ -116,7 +116,7 @@ export default buildConfig({
     payload.db.pool.on('error', (e: Error & { code?: string }) => payload.logger.warn({ code: e.code }, 'The database closed a connection that was not in use.'))
     // One way to tell who is signed in is enough: src/lib/signIn.ts.
     payload.authStrategies = payload.authStrategies.filter((s) => s.authenticate !== JWTAuthentication)
-    await onlyOurStore()
+    if (AT_WORK) await onlyOurStore()
   },
   // Mail goes out only when a mail server is configured. Without one nobody is told by mail, and the admin says so.
   // The site does not ask the mail server for its health when it starts, because every visitor would wait for the answer. A

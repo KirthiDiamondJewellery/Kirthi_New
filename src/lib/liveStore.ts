@@ -13,25 +13,26 @@ const isAway = (e: unknown) => !(e instanceof BlobError) || e instanceof BlobSer
  * every kind of deployment unless it is told otherwise, and a preview would then delete and overwrite the photographs of
  * the live site. The live site finds out here whether the store takes its files: a private one does not.
  */
-export async function lookAtStore(stage: string | undefined, token: string): Promise<{ refused?: string; note?: string }> {
-  // A store that is away is asked three times, not for minutes.
+export async function lookAtStore(stage: string | undefined, token: string, patience = 15_000): Promise<{ refused?: string; note?: string }> {
+  // A store that is away is asked three times, not for minutes, and neither is one that takes the question and says nothing.
   process.env.VERCEL_BLOB_RETRIES ||= '2'
+  const abortSignal = AbortSignal.timeout(patience)
   try {
     if (stage === 'production') {
-      await put(STORE_MARK, WORDS, { access: 'public', token, contentType: 'text/plain; charset=utf-8', addRandomSuffix: false, allowOverwrite: true })
+      await put(STORE_MARK, WORDS, { access: 'public', token, contentType: 'text/plain; charset=utf-8', addRandomSuffix: false, allowOverwrite: true, abortSignal })
       return {}
     }
-    await head(STORE_MARK, { token })
+    await head(STORE_MARK, { token, abortSignal })
     return { refused: NOT_YOURS }
   } catch (e) {
     if (e instanceof BlobNotFoundError) return {}
-    const why = (e as Error).message
-    if (stage !== 'production') return { refused: `The file store does not say whether it belongs to the live site: ${why} Give Preview a store of its own, or none, or try again in a few minutes.` }
+    const why = (e as Error).message.replace(/\.?$/, '.')
+    if (stage !== 'production') return { refused: `The file store does not say whether it belongs to the live site: ${why} ${stage ? 'Give Preview a store of its own, or none' : 'Take BLOB_READ_WRITE_TOKEN out of the file .env'}, or try again in a few minutes.` }
     return isAway(e) ? { note: `The file store does not answer at the moment: ${why} Photographs cannot be shown or uploaded until it does.` } : { refused: `The file store does not take the files of the site: ${why} It has to be a public store, and BLOB_READ_WRITE_TOKEN its key.` }
   }
 }
 
-/** Asked whenever the site starts somewhere else than at the host: there a deployment has looked at the store before. */
+/** Asked when the site begins its work somewhere else than at the host: there a deployment has looked at the store before. A build or a script touches no file. */
 export async function onlyOurStore() {
   const token = process.env.BLOB_READ_WRITE_TOKEN
   if (!token || process.env.VERCEL_ENV === 'preview' || isForTheLiveSite()) return
