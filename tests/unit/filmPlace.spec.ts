@@ -139,6 +139,13 @@ describe('what cannot be cleaned', () => {
       expect(await withoutPlace(asFile(broken))).toBeNull()
     }
   })
+  it('is a film in which neither picture nor sound is found, for nothing would be left of it', async () => {
+    const other = readFileSync('tests/film.mp4'), short = film('table-last.mov'), hdlr = (d: Buffer) => boxes(d).find((b) => b.type === 'hdlr')!.at
+    other.write('what', hdlr(other) + 16, 'latin1')
+    // What says the kind of the track is cut off before it. What stands behind it belongs to another box.
+    short.writeUInt32BE(8, hdlr(short))
+    for (const broken of [other, short]) expect([(await look(broken))!.readable, await withoutPlace(asFile(broken))]).toEqual([false, null])
+  })
   it('is a WebM: the site only looks, and finds what it says', async () => {
     const before = film('place.webm'), quiet = readFileSync('scripts/verify/film.webm'), file = asFile(before)
     expect([await tells(before), await tells(quiet)]).toEqual([true, false])
@@ -197,7 +204,7 @@ describe('a film of 200 MB', () => {
     expect(read).toBeLessThan(1024 * 1024)
   })
   it('nor by the site, when its form arrives: it looks into the table on its disk, and refuses the film or takes it as it is', async () => {
-    const arrives = async (small: Buffer) => { const req = { context: {}, file: { data: Buffer.alloc(0), mimetype: 'video/quicktime', name: 'large.mov', size: SIZE, tempFilePath: await large(small) } }; return uploadRules('media')({ args: {}, operation: 'create', req } as never) }
+    const arrives = async (small: Buffer) => { const req = { context: {}, user: { role: 'editor' }, file: { data: Buffer.alloc(0), mimetype: 'video/quicktime', name: 'large.mov', size: SIZE, tempFilePath: await large(small) } }; return uploadRules('media')({ args: {}, operation: 'create', req } as never) }
     const before = room(), told = film('table-last.mov')
     await expect(arrives(told)).rejects.toThrow(/^This film still says where it was taken/)
     await expect(arrives(await clean(told))).resolves.toEqual({})

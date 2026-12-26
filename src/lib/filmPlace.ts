@@ -108,7 +108,7 @@ async function intoTable(read: Read, size: number, tellsIn: (parts: Part[]) => P
   const kept: Box[][] = [], gone = new Set<number>()
   for (const trak of table.filter((b) => b.type === 'trak')) {
     const parts = await inside(trak), mdia = await inside(named(parts, 'mdia')), hdlr = named(mdia, 'hdlr'), tkhd = named(parts, 'tkhd')
-    if (!SHOWN.has(hdlr ? words(await read(hdlr.from + 8, 4)) : '')) {
+    if (!SHOWN.has(hdlr && hdlr.to - hdlr.from >= 12 ? words(await read(hdlr.from + 8, 4)) : '')) {
       const own = await inside(named(await inside(named(mdia, 'minf')), 'stbl')), stsd = named(own, 'stsd')
       if (stsd) { kinds.push(words(await read(stsd.from + 12, 4))); notes.push([stsd.at, stsd.to]) }
       // Where its notes lie is then written all over the film. Such a track stays, and the site refuses the film if it tells a place.
@@ -125,6 +125,7 @@ async function intoTable(read: Read, size: number, tellsIn: (parts: Part[]) => P
     await noTime(named(mdia, 'mdhd'))
     kept.push(parts)
   }
+  if (!kept.length) throw new RangeError('This film has neither picture nor sound.')
   // A way that leads to a track that is gone goes with it.
   for (const parts of kept) {
     const tref = named(parts, 'tref'), ways = await inside(tref), dead: Box[] = []
