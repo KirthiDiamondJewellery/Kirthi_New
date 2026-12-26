@@ -104,12 +104,14 @@ export async function buyingPages(base: string, admin: { email: string; password
         return {
           says: document.querySelector('h1')?.textContent ?? '', text: main.innerText, main: [...main.querySelectorAll('.btn.primary')].filter((e) => e.getClientRects().length).map((e) => (e.textContent ?? '').trim()),
           pays: [...main.querySelectorAll('a')].filter((a) => a.host !== location.host && /^https?:$/.test(a.protocol) && /^Pay /.test(a.textContent ?? '')).length,
+          tiny: [...document.querySelectorAll('.buying :not(.hp *)')].filter((e) => e.getClientRects().length && parseFloat(getComputedStyle(e).fontSize) < 16 && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())).map((e) => (e.textContent ?? '').trim().slice(0, 30)),
           foreign: [...document.querySelectorAll('[src], [srcset], link[href]:not([rel="canonical"], [rel="alternate"])')].flatMap((e) => [e.getAttribute('src'), e.getAttribute('srcset'), e.matches('link') ? e.getAttribute('href') : null]).filter((u) => u && /^(https?:)?\/\//.test(u) && !u.startsWith(location.origin)),
         }
       })
       if (order && is.says.replace(/ /g, ' ') !== order.says) say(`The order “${order.name}” says “${is.says}” and not “${order.says}”`)
       if (order && Boolean(is.pays) !== ['waiting', 'waiting-made', 'waiting-collect', 'waiting-other', 'failed', 'held-by-another', 'ordered'].includes(order.name)) say(`The order “${order.name}” ${is.pays ? 'offers to pay' : 'cannot be paid'}`)
       if (order && !/^(?:Check and pay|Pay by bank transfer)$/.test(order.says) && PRIVATE.test(is.text)) say(`The order “${order.name}” shows what only its buyer should read: ${is.text.match(PRIVATE)?.[0].slice(0, 6)}…`)
+      if (is.tiny.length) say(`${path} @${width}: text smaller than 16 px: ${is.tiny.slice(0, 3).join(', ')}`)
       // “Pay” stands on the page twice, above and at its end.
       if (new Set(is.main).size > 1) say(`${path} @${width} has more than one main button: ${is.main.join(', ')}`)
       for (const host of new Set([...asked, ...is.foreign.map((u) => new URL(u!, site).host)])) say(`${path} asks ${host} for something`)
@@ -217,6 +219,12 @@ export async function buyingPages(base: string, admin: { email: string; password
     await waiting.clock.runFor(5000)
     if (!/Five minutes are left\. Press “I need more time” if you need it\./.test(await waiting.locator('#now').innerText())) fail(`Five minutes before the time ends the page of an order says “${await waiting.locator('#now').innerText()}”`)
     await waiting.context().close()
+    // Whoever has perhaps paid already is not asked to pay. So he is not told either how much time he has for it.
+    const unsure = await aPage(390)
+    await unsure.clock.install({ time: until5 - 60_000 })
+    await unsure.goto(site + at('unknown'), { waitUntil: 'load' }); await unsure.clock.runFor(120_000)
+    if (/minutes are left/.test(await unsure.locator('#now').innerText())) fail('An order of which nobody knows whether it is paid says how many minutes are left to pay it')
+    await unsure.context().close()
     const busy = await aPage(390), left = () => busy.evaluate(() => !(window as { same?: true }).same).catch(() => true)
     await busy.goto(site + at('waiting'), { waitUntil: 'load' }); await busy.evaluate(() => { (window as { same?: true }).same = true })
     await busy.getByRole('button', { name: 'I need more time' }).focus(); answer = { mark: 'another', says: 'Your payment has arrived.' }
@@ -271,6 +279,7 @@ export async function buyingPages(base: string, admin: { email: string; password
     const faults: [what: string, path: string, says: RegExp, change: (html: string) => string][] = [
       ['a picture from another host on the form', form, /asks example\.com for something/, (h) => h.replace('</body>', '<img alt="" src="https://example.com/pixel.gif"></body>')],
       ['a button without room for a finger', at('waiting'), /touch targets under 44px/, (h) => h.replace('</head>', '<style>main .btn { min-height: 0 !important; height: 30px !important; padding: 0 !important }</style></head>')],
+      ['a line too small to read', at('paid'), /text smaller than 16 px: including GST/, (h) => h.replace('</head>', '<style>.buying .note { font-size: 14px !important }</style></head>')],
       ['a page that says something else than its order', at('pending'), /The order “pending” says “Paid\.” and not “Check and pay”/, (h) => h.replace(/(<h1[^>]*>)[^<]*/, '$1Paid.')],
       ['a second way to pay while the bank has not answered', at('pending'), /The order “pending” offers to pay/, (h) => h.replace('</main>', '<a href="https://payment.test/again">Pay again</a></main>')],
       ['a street on the page of a paid order', at('paid'), /The order “paid” shows what only its buyer should read/, (h) => h.replace('</main>', '<p>12 Rose Street</p></main>')],

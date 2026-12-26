@@ -6,8 +6,9 @@ const at = (day: Date, timeZone?: string) => day.toLocaleTimeString('en-GB', { h
 /**
  * The only script of an order, there while it waits (13.6). It looks again whether the money has come, says when five
  * minutes are left, and adds to a time what the clock shows where the reader is. The page does everything without it.
+ * `more`: whether the page has the button for more time, and null where nobody is asked to pay just now.
  */
-export function OrderWatch({ payBy, mark, more }: { payBy: string | null; mark: string; more: boolean }) {
+export function OrderWatch({ payBy, mark, more }: { payBy: string | null; mark: string; more: boolean | null }) {
   useEffect(() => {
     const box = document.getElementById('now')!, end = Date.parse(payBy ?? ''), left = end - Date.now()
     let every = 0, over = false
@@ -35,7 +36,7 @@ export function OrderWatch({ payBy, mark, more }: { payBy: string | null; mark: 
       void look()
     }
     const warn = left > 0 ? [
-      left > 300_000 ? window.setTimeout(() => { if (end - Date.now() > 240_000) say(`Five minutes are left.${more ? ' Press “I need more time” if you need it.' : ''}`) }, left - 300_000) : 0,
+      more !== null && left > 300_000 ? window.setTimeout(() => { if (end - Date.now() > 240_000) say(`Five minutes are left.${more ? ' Press “I need more time” if you need it.' : ''}`) }, left - 300_000) : 0,
       window.setTimeout(look, left + 1000),
     ] : []
     const here = [...box.querySelectorAll('time')].flatMap((time) => {
