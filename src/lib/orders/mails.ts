@@ -5,7 +5,7 @@ import { addressLine, oneLine, street } from '../text'
 import type { AlarmCode, Complaint, Ids, MailContext, MailKind, Order, Site, TextName } from './contract'
 import { addWorkingDays, callDay, openWhen } from './days'
 import { alarmSays, alarmsOf, isAlarm, isPressing, needs } from './needs'
-import { can, isLate, keepUnpaidDays, LABEL, pieceIsBack, returnUntil, stillOwed } from './rules'
+import { allGone, can, isLate, keepUnpaidDays, LABEL, pieceIsBack, returnUntil, stillOwed } from './rules'
 import { boutique, legalName, pieceName, text, toCall } from './texts'
 import { day, hour, money, near, shortDay, weekday } from './words'
 
@@ -166,12 +166,12 @@ const TO_BUYER = {
   late: (x) => {
     const { o, site, number, link, says } = x, way = wayOut(x), newer = o.promisedBy && indiaDate(new Date(o.promisedBy)) >= indiaDate(site.now)
     const cancel = way ? `To cancel, press “${way === 'cancel' ? 'Cancel and refund' : 'I want to cancel'}” in your order:\n${link}\n\n` : o.state === 'sent' ? 'Your piece is on its way. If you no longer want it, refuse the parcel or call us, and you get the full amount back. ' : 'To cancel, please call us, and you get the full amount back. '
-    return isLate(o, site.now) && [`Order ${number}: we have not kept our date`,
+    return isLate(o, site.now) && !allGone(o) && [`Order ${number}: we have not kept our date`,
       `${says('late')} We are sorry.${newer ? ` The new date is ${day(new Date(o.promisedBy!))}.` : ''}`, `${cancel}If you wait, you need do nothing. We will call you ${callDay(site.now, site.boutiques)}.`]
   },
   hello: ({ o, site, number }) => {
     const [who] = toCall(site, o), next = o.state === 'sent' ? '' : o.madeToOrder && o.state === 'paid' ? ' I call you about the size and your wishes.' : o.delivery === 'collect' ? ' I write to you when it is ready to collect.' : ' Before the piece leaves, I call you or write on WhatsApp to agree the day.'
-    return ['paid', 'making', 'sent'].includes(o.state) && Boolean(who?.name) && [`Order ${number}: who looks after it`, `My name is ${who.name}, and I look after your order at our boutique in ${who.place}.${next} You reach me at ${who.phone}.`]
+    return ['paid', 'making', 'sent'].includes(o.state) && !allGone(o) && Boolean(who?.name) && [`Order ${number}: who looks after it`, `My name is ${who.name}, and I look after your order at our boutique in ${who.place}.${next} You reach me at ${who.phone}.`]
   },
   'pan-again': ({ o, e, site, number, piece, link }) => {
     const there = boutique(site, o.handlerAt ?? o.pieceCopy?.liesAt), when = indiaDate(new Date(e.at)) === indiaDate(site.now) ? 'today' : `on ${shortDay(new Date(e.at))}`

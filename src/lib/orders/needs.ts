@@ -81,10 +81,12 @@ export const alarmSays = (code: AlarmCode, e: OrderEvent, o: Order | null, site:
 /**
  * The open alarms among these lines, the most urgent first. Money that goes back in parts rings for each, and each names the
  * sum of them all: only the newest is told. What a bank questions, or has taken, nobody is asked to refund: it would go back twice.
+ * Nor is anybody asked to take a piece out of the showcase, or to answer before sending it, once its money is gone.
  */
 export function alarmsOf(events: OrderEvent[], o?: Order) {
+  const gone = () => Boolean(o && allGone(o))
   const atBank = events.filter((e) => e.kind === 'alarm' && e.what === 'dispute' && (!e.doneAt || e.ids?.status === 'lost')).map((e) => e.ids?.payment)
-  const quiet: Partial<Record<AlarmCode, (e: OrderEvent, i: number) => boolean>> = { 'money-back': (_, i) => i > 0, 'refund-late': () => Boolean(o && !stillOwed(o)), 'two-payments': (e) => Boolean(e.ids?.payment && atBank.includes(e.ids.payment)) }
+  const quiet: Partial<Record<AlarmCode, (e: OrderEvent, i: number) => boolean>> = { 'not-taken': gone, wish: gone, 'money-back': (_, i) => i > 0, 'refund-late': () => Boolean(o && !stillOwed(o)), 'two-payments': (e) => Boolean(e.ids?.payment && atBank.includes(e.ids.payment)) }
   return CODES.flatMap((code) => openAlarms(events, code).filter((e, i) => !quiet[code]?.(e, i)).map((e) => ({ code, e })))
 }
 

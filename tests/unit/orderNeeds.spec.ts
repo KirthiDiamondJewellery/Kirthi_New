@@ -109,6 +109,8 @@ const SITUATIONS: [string, Order, string[], OrderEvent[]?][] = [
   ['the payment is lost, and it is being made', order({ state: 'making', ...MADE, ...ANU, workBegunAt: later(-61), promisedFirst: days(2), promisedBy: days(2), dispute: 'lost', refundSeen: 24610000 }), [`${LOST} Do not send the piece. [end-paid]`], [alarm('money-back')]],
   // Somebody has refunded all of it at Razorpay before anybody pressed here. Nothing says that the piece could still go.
   ['all of it has gone back, and the piece is here', order({ state: 'paid', ...ANU, refundSeen: 24610000, refunded: 24610000 }), [`urgent: The full amount, ₹2,46,100, has gone back to this buyer. Do not send the piece. Press “Cancel this order”. [end-paid]`], [alarm('money-back')]],
+  ['all of it has gone back before anybody has taken the order, and the buyer had a wish', order({ state: 'paid', refundSeen: 24610000, wishes: 'Two rings' }), [`urgent: The full amount, ₹2,46,100, has gone back to this buyer. Do not send the piece. Press “Cancel this order”. [end-paid]`], [alarm('money-back'), alarm('not-taken'), alarm('wish')]],
+  ['a part has gone back, and the rest of the order is as it was', order({ state: 'paid', refundSeen: 200000 }), ['urgent: Sold online: Lotus ring. Take it out of the showcase now and press “The piece is with me, I take this order”. [take]', 'urgent: ₹2,000 has gone back to this buyer. Do not send the piece. Press “Cancel this order”, or confirm that “It was only a part”. [end-paid]', 'urgent: Answer the buyer before sending.'], [alarm('money-back'), alarm('not-taken'), alarm('wish')]],
   ['all of it has gone back, and the piece waits at a boutique', order({ state: 'sent', sentAt: days(-1), ...AT_KOCHI, refundSeen: 24610000 }), [`urgent: The full amount, ₹2,46,100, has gone back to this buyer. Do not hand over the piece. Press “Cancel this order”. [end-paid]`], [alarm('money-back')]],
   ['all of it has gone back, and the parcel is on its way', order({ state: 'sent', sentAt: days(-1), refundSeen: 24610000 }), [`urgent: The full amount, ₹2,46,100, has gone back to this buyer. Call the courier and stop the parcel. Then call the buyer. [part-ok]`, ON_ITS_WAY], [alarm('money-back')]],
   ['all of it has gone back, and he has the piece', order({ state: 'delivered', proofAt: days(-1), refundSeen: 24610000 }), [`urgent: The full amount, ₹2,46,100, has gone back to this buyer. If the piece is back as well, press “Take the piece back”. Otherwise call the buyer. [part-ok]`], [alarm('money-back')]],
@@ -128,6 +130,18 @@ describe('what is needed', () => {
   it('names only buttons that are really there', () => {
     const owner = { kind: 'staff', id: 5, name: 'Anu', role: 'owner' } as const
     for (const [title, o, , events = []] of SITUATIONS) for (const { step } of needs(asNow(o, events), aSite())) if (step) expect(['not-now', 'money-gone'], `${title}: ${step}`).not.toContain(can(asNow(o, events), step, owner, aSite()))
+  })
+  it('no two lines tell the opposite, whatever happens to the money of the order as well', () => {
+    const ALL = 24610000, happens: Partial<Order>[] = [{}, { dispute: 'open', disputeBy: days(5) }, { dispute: 'lost' }, { dispute: 'lost', refundSeen: ALL }, { dispute: 'lost', refundSeen: 200000 }, { refundSeen: 200000 }, { refundSeen: ALL }]
+    const also = [...DONE_BY_HAND, 'refund-late', 'not-taken', 'two-payments'] as AlarmCode[], opposite: string[] = []
+    for (const [title, was, , events = []] of SITUATIONS) for (const x of happens) for (const code of also) {
+      const o = { ...was, ...x } as Order, gone = o.refundDue == null && (o.refundSeen ?? 0) > (o.refundOk ?? 0)
+      const all = needs(asNow(o, [...events, alarm(code), ...(x.dispute === 'open' ? [alarm('dispute')] : []), ...(gone ? [alarm('money-back')] : [])]), aSite()), says = (what: RegExp) => all.some((n) => what.test(n.text))
+      // What was paid by transfer is no matter of Razorpay's, and a second payment is another one: each is named.
+      if (says(/do not refund\b/i) && !says(/^Paid back by/) && says(/^(Refund|Pay) ₹|has not been started/)) opposite.push(`${title}, ${JSON.stringify(x)}, ${code}: refund`)
+      if (says(/^(?!Razorpay reports).*Do not (send|hand over)/) && all.some((n) => ['pack', 'send', 'ready', 'begin'].includes(n.step ?? ''))) opposite.push(`${title}, ${JSON.stringify(x)}, ${code}: send`)
+    }
+    expect(opposite).toEqual([])
   })
   it('the daily mail leaves out what only tells how things stand', () => {
     expect(needs(asNow(order({})), aSite()).some(isPressing)).toBe(false)
