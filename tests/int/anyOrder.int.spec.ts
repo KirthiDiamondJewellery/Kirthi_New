@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { put } from '@vercel/blob/client'
 import { getPayload, handleEndpoints, type Payload, type SanitizedConfig } from 'payload'
 import sharp from 'sharp'
@@ -15,14 +16,17 @@ vi.mock('next/server', async (original) => ({ ...(await original<object>()), aft
 /**
  * Everything that can happen to a file, one after the other and two at once, with a fault of the stores, the database or the
  * site itself at any moment. Whatever comes, each entry shows the file that was saved with it, a signed paper lies behind the
- * lock, and after the nights the two stores hold what the entries use and nothing else. ORDER is a number: the same one
- * plays the same order again, another one another. A long run: ORDER=1000 STEPS=2000 pnpm test tests/int/anyOrder.int.spec.ts
+ * lock, nothing stays on the disk of the machine, and after the nights the two stores hold what the entries use and nothing
+ * else. ORDER is a number: the same one plays the same order again, another one another. A long run:
+ * ORDER=1000 STEPS=2000 pnpm test tests/int/anyOrder.int.spec.ts
  */
 const ORDER = Number(process.env.ORDER ?? 7), STEPS = Number(process.env.STEPS ?? 60)
 type Site = { config: SanitizedConfig; payload: Payload; key: string; keys: Record<string, string> }
 type Entry = Filed & { id: number; title?: string | null; alt?: string | null; kind?: string | null; mimeType: string }
 let store: Awaited<ReturnType<typeof storageStandIn>>, locked: Site, open: Site, now: Site, staff: Record<string, string>
 const film = readFileSync(new URL('../film.mp4', import.meta.url)), SHELVES = ['media', 'documents'] as const
+/** Where a request lays a file down while it works on it. */
+const disk = mkdtempSync(`${tmpdir()}/any-order-`), itsOwn = process.env.TMPDIR
 
 const call = (path: string, init: RequestInit = {}) => handleEndpoints({ config: now.config, payloadInstanceCacheKey: now.key, request: new Request(`http://localhost${path}`, { ...init, headers: { ...staff, ...init.headers } }) })
 const send = (path: string, body: unknown, method = 'POST') => call(path, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
@@ -37,6 +41,7 @@ const chance = () => { state = (state + 0x6d2b79f5) >>> 0; let t = Math.imul(sta
 const sometimes = (share: number) => chance() < share, oneOf = <T>(all: readonly T[]) => all[Math.floor(chance() * all.length)]
 
 beforeAll(async () => {
+  process.env.TMPDIR = disk
   store = await storageStandIn()
   const start = async (key: string, keys: Record<string, string>): Promise<Site> => {
     Object.assign(process.env, keys)
@@ -51,7 +56,7 @@ beforeAll(async () => {
   await now.payload.create({ collection: 'users', data: { ...who, role: 'editor' } })
   staff = { authorization: `JWT ${((await (await send('/api/users/login', who)).json()) as { token: string }).token}` }
 }, 180_000)
-afterAll(async () => { for (const s of [locked, open]) await s?.payload.db.destroy?.(); await store?.close(); for (const k of Object.keys(store?.env ?? {})) delete process.env[k] })
+afterAll(async () => { for (const s of [locked, open]) await s?.payload.db.destroy?.(); await store?.close(); for (const k of Object.keys(store?.env ?? {})) delete process.env[k]; if (itsOwn) process.env.TMPDIR = itsOwn; else delete process.env.TMPDIR; rmSync(disk, { recursive: true }) })
 
 /** Each file says by a number which one it is: in its words, or as a photograph by how light it is. */
 const light = (n: number) => ((n * 37) % 200) + 20, numberOf = (e: Entry) => Number((e.title ?? e.alt)!.match(/number (\d+)/)![1])
@@ -108,7 +113,7 @@ async function something(shelf: Shelf, entry?: Entry) {
 /** A fault or two for the next step, each only now and then. */
 function faults() {
   const { db } = now.payload, out: string[] = [], fault = (share: number, name: string, plant: () => void) => { if (sometimes(share)) { plant(); out.push(name) } }
-  for (const k of ['put', 'get', 'delete'] as const) fault(0.07, `the store does not ${k}`, () => { store.busy[k] = /./ })
+  for (const k of ['put', 'get', 'half', 'delete'] as const) fault(0.07, k === 'half' ? 'the store breaks off' : `the store does not ${k}`, () => { store.busy[k] = /./ })
   for (const step of ['create', 'updateOne'] as const) fault(0.06, `the database does not ${step}`, () => {
     const write = db[step].bind(db) as (args: unknown) => Promise<never>
     vi.spyOn(db, step).mockImplementation(async (args: { collection: string }) => { if (SHELVES.includes(args.collection as Shelf)) throw new Error('The database is gone.'); return write(args) })
@@ -118,7 +123,7 @@ function faults() {
   return out
 }
 async function wrong() {
-  const out: string[] = []
+  const out = readdirSync(disk, { withFileTypes: true }).filter((f) => f.isFile()).map((f) => `${f.name} lies on the disk`)
   for (const shelf of SHELVES) for (const e of await entries(shelf)) {
     const places = placesOf(e), at = (p: string) => (shelf === 'documents' && p.startsWith('locked/') ? store.locked : store.files).get(p), file = at(places[0]), name = `${shelf} ${e.id} (${e.title ?? e.alt})`
     for (const p of places) if (!at(p)) out.push(`${name} has no file at ${p}`)
@@ -135,7 +140,7 @@ it('leaves every entry its own file, and nothing else in either store', async ()
     const all = (await Promise.all(SHELVES.map(async (shelf) => (await entries(shelf)).map((entry) => ({ shelf, entry }))))).flat(), { shelf, entry } = all.length > 6 || (all.length && sometimes(0.6)) ? oneOf(all) : { shelf: oneOf(SHELVES), entry: undefined }
     const planted = faults(), did = await Promise.all(sometimes(0.25) ? [something(shelf, entry), something(shelf, entry)] : [something(shelf, entry)])
     vi.restoreAllMocks()
-    for (const k of ['put', 'get'] as const) delete store.busy[k]
+    for (const k of ['put', 'get', 'half'] as const) delete store.busy[k]
     // Now and then the site is cut off just after its answer.
     const work = later.splice(0)
     if (sometimes(0.08)) planted.push('the site is cut off'); else for (const w of work) await w()
