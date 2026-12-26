@@ -112,7 +112,7 @@ export function LookFor() {
         <label htmlFor="look-for">Name, telephone number or e-mail address</label>
         <input id="look-for" ref={box} type="text" autoComplete="off" autoCapitalize="words" spellCheck={false} aria-describedby="look-kept" />
         <button type="submit" className="btn btn--style-primary" disabled={!ready || working}>{working ? 'Looking' : 'Look'}</button>
-        <p id="look-kept">What you type is not kept. The record of changes (Audit log) only notes that you looked, and when.</p>
+        <p id="look-kept">What you type is not kept. The record of changes only notes that you looked, and when.</p>
       </form>
       <p role="status" className="kd-says">{says}</p>
       {result ? (
