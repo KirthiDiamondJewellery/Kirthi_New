@@ -80,7 +80,7 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
           {b.actionLabel && b.actionLink ? <p className="actions" style={{ marginTop: 18 }}><Link className="btn primary" href={b.actionLink}>{b.actionLabel}</Link></p> : null}
         </Section>
       )
-    case 'richText': { const body = rich(b.body); return body ? <Section b={b}>{body}</Section> : null }
+    case 'richText': return hasText(b.body) ? <Section b={b}><Rich data={b.body} sizes={(m) => alone(b, m)} /></Section> : null
     case 'image': return asMedia(b.media) ? <Section b={b}><Figure media={b.media} natural zoom sizes={alone(b, b.media)} priority={priority} /></Section> : null
     case 'imagePair': return asMedia(b.first) || asMedia(b.second) ? <Section b={b}><div className={asMedia(b.first) && asMedia(b.second) ? 'pair' : undefined}><Figure media={b.first} zoom priority={priority} /><Figure media={b.second} zoom priority={priority && !asMedia(b.first)} /></div></Section> : null
     case 'gallery': {
