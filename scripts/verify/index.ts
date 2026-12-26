@@ -18,6 +18,7 @@ import { addressChecks } from './addresses'
 import { adminJourneys } from './admin'
 import { requestForm } from './ask'
 import { editingJourneys } from './editing'
+import { secondStepCheck } from './door'
 import { filmChecks } from './films'
 import { healthCheck } from './health'
 import { apart, check, NEEDED, plan, results, run, runBeside, startServer, tail, bringKey } from './lib'
@@ -186,7 +187,7 @@ async function main() {
     const site = trial ? await ownAddress(base) : base
     await siteChecks(base, site, { admin: remote ? undefined : admin, build: remote ? undefined : { dir: '.next', secrets }, trial })
 
-    if (!remote) await plantedFaults(base, local, secrets, admin)
+    if (!remote) await plantedFaults(base, local, secrets, admin, env)
     if (!remote) await templateChecks(base, admin)
     if (!remote) await storyChecks(base, admin)
     if (!remote) await filmChecks(base, admin)
@@ -194,6 +195,7 @@ async function main() {
     if (!remote) await requestForm(base, admin)
     if (!remote) await adminJourneys(base, admin, 'verify-report/screens', store?.files)
     if (!remote) await editingJourneys(base, admin, env, 'verify-report/screens')
+    if (!remote) await secondStepCheck(base, admin, env, { log: () => server!.log(), shots: 'verify-report/screens' })
     if (!remote) await outageCheck(base, dbName, sql, env, () => server!.log())
     if (!remote) await silenceCheck(base, admin, dbName, sql, env, () => server!.log())
 
