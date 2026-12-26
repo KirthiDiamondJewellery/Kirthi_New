@@ -455,21 +455,22 @@ describe('a file that does not arrive', () => {
     let filename = name
     // The storage plugin's own part in the browser, step by step.
     const plugin: Send = async ({ file, updateFilename }) => {
+      if (away) throw new TypeError('Failed to fetch')
       const p = await permission(collection, file.name, file.type, who)
       if (!p.token) throw new Error('Vercel Blob: Failed to retrieve the client token')
       updateFilename(p.filename!); sent.push(file.size)
       await put(p.pathname!, file, { access: 'public', token: p.token, contentType: file.type })
       return p.clientUploadContext
     }
-    const context = await sending(collection === 'media' ? 'media' : 'papers', plugin, async () => ++asked > 1)({ file, updateFilename: (n) => { filename = n } })
+    const context = await sending(collection === 'media' ? 'media' : 'papers', plugin, { reachable: async () => !(away && away--), waits: (yes) => said.push(yes) })({ file, updateFilename: (n) => { filename = n } })
     const form = new FormData()
     form.append('file', JSON.stringify({ clientUploadContext: context, collectionSlug: collection, filename, mimeType: type, size: file.size }))
     form.append('_payload', JSON.stringify(fields))
     const r = await call(`/api/${collection}`, { method: 'POST', headers: who, body: form })
     return [r.status, ((await r.json()) as { errors?: { message: string }[] }).errors?.[0].message, sent]
   }
-  // Without a connection it waits: the first question whether the site can be reached is answered with no.
-  let asked = 0
+  /** How many more times the site cannot be reached, and whether the browser said that it waits. */
+  let away = 0, said: boolean[] = []
   const count = async () => (await payload.count({ collection: 'media' })).totalDocs
   const again = 'If yours is one of these, please try again in a few minutes.'
   const picture = `Nothing was saved, because the file did not arrive. Photographs can be JPEG, PNG, WebP, AVIF or TIFF files, and film MP4, MOV or WebM. ${again}`
@@ -491,8 +492,15 @@ describe('a file that does not arrive', () => {
     store.busy.get = /stuck/
     expect((await saveWith('media', 'stuck.jpg', 'image/jpeg', await photograph(), ready)).slice(0, 2)).toEqual([400, picture])
     expect(await saveWith('media', 'late.jpg', 'image/jpeg', await photograph(), ready, {} as typeof editor)).toEqual([401, 'Nothing was saved, because you are no longer signed in. Please sign in, then upload the file again.', []])
-    expect(asked).toBe(5)
-    expect(await count()).toBe(before)
+    // The site could be reached all the time, so nobody was told to wait.
+    expect([await count(), said]).toEqual([before, []])
+  })
+  it('because the line is down, is sent again when the site answers again, and until then the browser says that it waits', async () => {
+    away = 2; said = []
+    expect(await saveWith('media', 'on the way.jpg', 'image/jpeg', await photograph(), ready)).toEqual([201, undefined, [expect.any(Number)]])
+    expect([away, said]).toEqual([0, [true, false]])
+    await payload.delete({ collection: 'media', where: { filename: { equals: 'on the way.webp' } } })
+    expect(kept()).toEqual([])
   })
 })
 
