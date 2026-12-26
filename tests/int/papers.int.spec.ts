@@ -430,7 +430,7 @@ describe('a paper from the time before there was a locked store', () => {
     expect(lies()).toEqual({ open: ['<key>/report.png'], locked: ['locked/<key>/signed.png'] })
     expect((await bytes(await read(signed, who.owner))).equals(data)).toBe(true)
     // Neither place is left on the list of files to be deleted.
-    expect((await now.payload.find({ collection: 'leftovers', pagination: false })).docs.filter((l) => l.path.endsWith('/signed.png'))).toEqual([])
+    expect((await now.payload.find({ collection: 'leftovers', where: { tries: { exists: true } }, pagination: false })).docs.filter((l) => l.path.endsWith('/signed.png'))).toEqual([])
     const { docs: [line] } = await now.payload.find({ collection: 'audit-log', where: { document: { equals: String(signed.id) } }, sort: '-id', limit: 1 })
     // The name of a file can be the name of a client, so the log does not have it.
     expect(line).toMatchObject({ action: 'moved into the locked store', title: `Paper ${signed.id}`, userEmail: 'editor@test.invalid' })
@@ -510,7 +510,7 @@ describe('a paper from the time before there was a locked store', () => {
     await db.commitTransaction(holds); await Promise.all(others)
     for (const h of heard) expect(h).toEqual([409, 'This is still being saved from somewhere else, so nothing was saved from this screen. Try once more in a moment.'])
     expect(await now.payload.findByID({ collection: 'documents', id: signed.id })).toMatchObject({ filename: 'signed.png', title: 'In hand' })
-    expect([lies(), (await now.payload.count({ collection: 'leftovers', where: { path: { contains: 'signed' } } })).totalDocs]).toEqual([{ open: ['<key>/report.png', '<key>/signed.png'], locked: [] }, 0])
+    expect([lies(), (await now.payload.count({ collection: 'leftovers', where: { path: { contains: 'signed' }, tries: { exists: true } } })).totalDocs]).toEqual([{ open: ['<key>/report.png', '<key>/signed.png'], locked: [] }, 0])
     await remove(signed, report)
   })
   it('leaves the open store in the night when the site is cut off just after the move', async () => {

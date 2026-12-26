@@ -188,11 +188,8 @@ export const forgetUpload: CollectionAfterErrorHook = async ({ collection, req }
  */
 export const keepOnlyOurs: CollectionAfterOperationHook = async ({ collection, operation, req, result }) => {
   const kept = result as { filename?: string | null; mimeType?: string | null } | null, fresh = freshIn(req)
-  if ((operation === 'create' || operation === 'updateByID') && fresh && !req.context.skipCloudStorage && kept?.mimeType?.startsWith('image/') && kept.filename !== fresh.name) {
-    // Its line on the list leads to our version too, which lies beside it. So that one goes in the same step as the change, and should the entry not be stored after all, the night still finds both.
-    await req.payload.db.deleteMany({ collection: 'leftovers', where: { path: { equals: fresh.path } }, req })
-    await takeOut(req, collection.slug as Shelf, [fresh.path])
-  }
+  // Its line on the list stays until the night, and leads to our version too, which lies beside it. So both are found, should the entry not be stored after all.
+  if ((operation === 'create' || operation === 'updateByID') && fresh && !req.context.skipCloudStorage && kept?.mimeType?.startsWith('image/') && kept.filename !== fresh.name) await takeOut(req, collection.slug as Shelf, [fresh.path])
   return result
 }
 

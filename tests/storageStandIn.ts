@@ -23,8 +23,8 @@ const KEYS = { BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_teststore_secret', PAPERS_
  */
 export async function storageStandIn(port = 0, keys = KEYS) {
   const files = new Map<string, Kept>(), locked = new Map<string, Kept>()
-  /** Which files it will not take, delete or hand out at the moment, by a part of their address. A store that is called locked, and is not. And what somebody else does while it takes a file. */
-  const busy: { put?: RegExp; delete?: RegExp; get?: RegExp; lock?: 'broken'; meanwhile?: () => Promise<unknown> } = {}
+  /** Which files it will not take, delete or hand out at the moment, by a part of their address. A store that is called locked, and is not. How it spells the names on its own list. And what somebody else does while it takes a file. */
+  const busy: { put?: RegExp; delete?: RegExp; get?: RegExp; lock?: 'broken'; spells?: (path: string) => string; meanwhile?: () => Promise<unknown> } = {}
   let base = '', taken = 0
   const about = (path: string, f: Kept, room: string) => ({ url: `${base}/${room}/${path}`, downloadUrl: `${base}/${room}/${path}?download=1`, pathname: path, size: f.data.length, contentType: f.type, contentDisposition: `inline; filename="${path.split('/').pop()}"`, cacheControl: 'public, max-age=31536000', uploadedAt: f.at, etag: `"${f.at}"` })
   const pathOf = (address: string) => decodeURIComponent(address.replace(`${base}/files/`, '').replace(`${base}/private/`, '').split('?')[0])
@@ -78,7 +78,7 @@ export async function storageStandIn(port = 0, keys = KEYS) {
     }
     if (req.method === 'GET' && url.pathname === '/') {
       const all = [...kept.keys()].filter((path) => path.startsWith(url.searchParams.get('prefix') ?? '')).sort(), from = Number(url.searchParams.get('cursor') ?? 0), to = from + Number(url.searchParams.get('limit') ?? 1000)
-      return say(200, { blobs: all.slice(from, to).map((path) => about(path, kept.get(path)!, named)), hasMore: to < all.length, cursor: to < all.length ? String(to) : undefined })
+      return say(200, { blobs: all.slice(from, to).map((path) => ({ ...about(path, kept.get(path)!, named), pathname: busy.spells?.(path) ?? path })), hasMore: to < all.length, cursor: to < all.length ? String(to) : undefined })
     }
     return refuse(400, 'bad_request', `${req.method} ${req.url} is not known to the stand-in`)
   })

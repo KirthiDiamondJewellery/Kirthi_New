@@ -387,7 +387,8 @@ describe('a paper sent straight to storage', () => {
 describe('while storage is busy', () => {
   const remove = (c: string, id: number) => call(`/api/${c}/${id}`, { method: 'DELETE', headers: owner })
   const night = async (days = 0) => (await import('@/lib/housekeeping')).keepHouse(payload, new Date(Date.now() + days * 864e5))
-  const left = async () => (await payload.db.find<{ path: string; library: string; tries: number }>({ collection: 'leftovers', pagination: false, sort: 'path' })).docs.map((d) => `${d.library} ${d.path.replace(/^(locked\/)?([0-9a-f]{8}-[0-9a-f-]{27}\/)+/, '')} ${d.tries}`).sort()
+  /** What waits for its form, or to be deleted. The line of a permission whose form has come has no number, and only waits for the night. */
+  const left = async () => (await payload.db.find<{ path: string; library: string; tries: number }>({ collection: 'leftovers', where: { tries: { exists: true } }, pagination: false, sort: 'path' })).docs.map((d) => `${d.library} ${d.path.replace(/^(locked\/)?([0-9a-f]{8}-[0-9a-f-]{27}\/)+/, '')} ${d.tries}`).sort()
   const paper = async () => (await upload('documents', 'consent.png', 'image/png', await sharp(await photograph()).png().toBuffer(), { title: 'Consent', kind: 'Consent' }, editor)).body.doc!
   const seen = async (name: string) => (await call(`/api/media/file/${encodeURIComponent(name)}`)).status
   beforeEach(async () => { await payload.db.deleteMany({ collection: 'leftovers', where: {} }) })
@@ -455,13 +456,17 @@ describe('while storage is busy', () => {
     await night(2)
     expect([kept(), await left()]).toEqual([[], []])
   })
-  it('a file that has found its entry is on no list', async () => {
+  it('a file that has found its entry is waited for no more, and the night leaves it where it is', async () => {
     const all = [['media', 'ring eighteen.jpg', 'image/jpeg', await photograph()], ['media', 'ring nineteen.webp', 'image/webp', await sharp(await photograph()).webp().toBuffer()], ['media', 'walk.mp4', 'video/mp4', readFileSync('tests/film.mp4')], ['documents', 'consent3.png', 'image/png', await sharp(await photograph()).png().toBuffer()]] as const
+    const there: [string, number][] = []
     for (const [c, name, type, data] of all) {
-      const { doc } = (await upload(c, name, type, data, c === 'media' ? ready : { kind: 'Consent' }, editor)).body
+      there.push([c, (await upload(c, name, type, data, c === 'media' ? ready : { kind: 'Consent' }, editor)).body.doc!.id])
       expect(await left(), name).toEqual([])
-      await remove(c, doc!.id)
     }
+    const files = kept()
+    await night(2)
+    expect([kept(), (await payload.count({ collection: 'leftovers' })).totalDocs]).toEqual([files, 0])
+    for (const [c, id] of there) await remove(c, id)
     expect([kept(), await left()]).toEqual([[], []])
   })
   it('nothing is taken out of storage before the change itself is stored', async () => {
@@ -514,6 +519,34 @@ describe('whatever goes wrong with an upload', () => {
     await remove('media', ring); await remove('documents', paper)
     expect(kept()).toEqual([])
   }, 60_000)
+  it('nothing stays of a permission that is used once more, after its form was saved, or after the entry has another file or is gone', async () => {
+    const jpeg = await photograph(), png = await sharp(jpeg).png().toBuffer()
+    for (const then of ['saved', 'exchanged', 'deleted'] as const) for (const [c, name, type, data, fields] of [['media', 'once.jpg', JPEG, jpeg, ready], ['media', 'once.mp4', MP4, film, { ...ready, alt: 'The bench' }], ['documents', 'once.png', PNG, png, { kind: 'Consent' }]] as const) {
+      const p = await permission(c, name, type, editor), bring = () => put(p.pathname!, of(data, type), { access: ACCESS[c], token: p.token!, contentType: type }).then(() => true, () => false)
+      await bring()
+      let doc = (await send(c, JSON.stringify({ clientUploadContext: p.clientUploadContext, collectionSlug: c, filename: p.filename, mimeType: type, size: data.length }), fields, editor)).body.doc!
+      if (then === 'exchanged') doc = (await upload(c, `now ${name}`, type, data, {}, editor, doc.id)).body.doc!
+      if (then === 'deleted') await remove(c, doc)
+      const used = kept()
+      // The store takes nothing in the place of a file that is there. But the site itself has freed the place of the photograph from the camera.
+      expect([then, name, await bring()]).toEqual([then, name, then !== 'saved' || type === JPEG])
+      await night()
+      expect([then, name, kept(), (await open(c, doc.filename)) === 200]).toEqual([then, name, used, then !== 'deleted'])
+      if (then !== 'deleted') await remove(c, doc)
+      expect(kept()).toEqual([])
+    }
+    expect((await payload.count({ collection: 'leftovers' })).totalDocs).toBe(0)
+  }, 60_000)
+  it('the night takes nothing of an entry, however the store spells the names on its own list', async () => {
+    // The site is cut off just after its answer, so the photograph from the camera still lies there.
+    later.work = []
+    const doc = (await upload('media', 'ring of the night.jpg', JPEG, await photograph(), ready, editor)).body.doc!
+    later.work = null
+    store.busy.spells = encodeURI
+    try { await night() } finally { delete store.busy.spells }
+    expect([await open('media', doc.filename), kept()]).toEqual([200, [doc.filename, doc.sizes!.thumb.filename, doc.sizes!.blur.filename].map((n) => `<key>/${n}`).sort()])
+    await remove('media', doc)
+  })
   it('a form that arrives twice is saved once, and the second takes nothing from the first', async () => {
     const twice = [400, 'This form arrived twice, and it is saved only once. Look in the list whether the file is there. If it is not, upload it again.'], other = (await upload('media', 'other.mp4', MP4, film, { ...ready, alt: 'Another' }, editor)).body.doc!
     for (const [name, type, data] of [['twice.mp4', MP4, film], ['twice.jpg', JPEG, await photograph()]] as const) {

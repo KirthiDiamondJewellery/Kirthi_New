@@ -34,35 +34,40 @@ export async function ownFolder(req: PayloadRequest, library: Shelf) {
 }
 export const placeInOwn = (req: PayloadRequest) => req.context[OWN] as Filed | undefined
 
-/** A permission to send a file ahead counts for some hours, but for one form. Its line on the list has a number until that form arrives, and none from then on, whatever becomes of it. */
+/** A permission to send a file ahead counts for some hours, but for one form. Its line on the list has a number until that form arrives, and none from then on, whatever becomes of it. It stays there for a day, because so long another file could still be sent to the same place. */
 const isFirst = async ({ db }: Payload, path: string) => Boolean(await db.updateOne({ collection: 'leftovers', where: { and: [{ path: { equals: path } }, { tries: { equals: 0 } }] }, data: { tries: null }, options: { atomic: true } }))
 
 /**
  * The list names the file that a browser has sent, or a folder. What the site makes of a photograph lies beside it, and stays
- * there when the site is cut off before the entry is stored. Nothing of a form that is still on its way is an hour old.
+ * there when the site is cut off before the entry is stored. Nothing of a form that is still on its way is an hour old. Where
+ * an entry has its files nobody looks around: they are never judged by how the store spells their names.
  */
-async function lyingAt({ path, library }: Left, before: number) {
-  const [folder] = path.match(/^.*[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}\//) ?? []
-  const beside = folder ? (await list({ prefix: folder, token: keyOf(library, path) })).blobs.filter((b) => b.uploadedAt.getTime() < before).map((b) => b.pathname) : []
-  return [...new Set(path === folder ? beside : [path, ...beside])]
+async function lyingAt(payload: Payload, { path, library }: Left, before: number) {
+  const [folder] = path.match(/^.*[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}\//) ?? [], itself = path === folder ? [] : [path]
+  const theirs = folder && (await payload.db.find<Filed>({ collection: library, where: { prefix: { in: [folder.slice(0, -1), folder.split('/').slice(0, -2).join('/')] } }, pagination: false })).docs.some((d) => placesOf(d).some((p) => p.startsWith(folder)))
+  if (!folder || theirs) return itself
+  return [...new Set([...itself, ...(await list({ prefix: folder, token: keyOf(library, path) })).blobs.filter((b) => b.uploadedAt.getTime() < before).map((b) => b.pathname)])]
 }
 
 /** Takes the files on the list out of storage, papers first. What storage does not delete now stays on the list, and the owner sees it. In the night it looks around them too. */
 async function clearAway(payload: Payload, where: Where, { req, late, night }: { req?: PayloadRequest; late?: boolean; night?: Date } = {}) {
   const { docs } = await payload.db.find<Left>({ collection: 'leftovers', where, sort: 'library', pagination: false, req })
-  const gone: number[] = []
+  const gone: Left[] = []
   for (let i = 0; i < docs.length; i += 20) await Promise.all(docs.slice(i, i + 20).map(async (left) => {
     try {
       const unused: string[] = []
-      for (const path of night ? await lyingAt(left, night.getTime() - 36e5) : [left.path]) if (!(await inUse(payload, { ...left, path }, req))) unused.push(path)
+      for (const path of night ? await lyingAt(payload, left, night.getTime() - 36e5) : [left.path]) if (!(await inUse(payload, { ...left, path }, req))) unused.push(path)
       if (unused.length) await del(unused, { token: keyOf(left.library, left.path) })
-      gone.push(left.id)
+      gone.push(left)
     } catch (e) {
+      // By day the place of a permission that was used has been put in order. That nobody could look at it again can wait for the next night.
+      if (night && left.tries == null) return
       payload.logger.error({ err: (e as Error).message, library: left.library }, 'Storage did not delete a file. It is written down, and tried again every night.')
       await payload.db.updateOne({ collection: 'leftovers', id: left.id, data: { tries: (left.tries ?? 0) + 1, updatedAt: new Date().toISOString() }, req })
     }
   }))
-  if (gone.length && !late) await payload.db.deleteMany({ collection: 'leftovers', where: { id: { in: gone } }, req })
+  const done = gone.filter((l) => night || (!late && l.tries != null)).map((l) => l.id)
+  if (done.length) await payload.db.deleteMany({ collection: 'leftovers', where: { id: { in: done } }, req })
   return docs.length - gone.length
 }
 
@@ -79,7 +84,7 @@ export async function takeOut(req: PayloadRequest, library: Shelf, paths: string
   try { after(async () => { await clearAway(payload, where, { late }) }) } catch { await clearAway(payload, where, { req, late }) }
 }
 
-/** Every night: what storage would not delete, and what a browser sent a day ago for a form that never came. */
+/** Every night: what storage would not delete, and every place to which a browser was allowed to send a file a day ago. */
 export const clearLeftovers = (payload: Payload, now: Date) => hasStore('documents') ? clearAway(payload, { or: [{ tries: { greater_than: 0 } }, { createdAt: { less_than: new Date(now.getTime() - 864e5).toISOString() } }] }, { night: now }) : 0
 
 const SENT = 'sentToStorage', TWICE = 'cameTwice'
@@ -106,7 +111,7 @@ export const keepTrack = (config: Config): Config => ({
         throw e
       })
       const places = placesOf(now)
-      await req.payload.db.deleteMany({ collection: 'leftovers', where: { path: { in: [...places, `${(now as Filed).prefix}/`] } }, req })
+      await req.payload.db.deleteMany({ collection: 'leftovers', where: { path: { equals: `${(now as Filed).prefix}/` } }, req })
       await takeOut(req, library, placesOf(previousDoc ?? {}).filter((p) => !places.includes(p)))
       return now
     }

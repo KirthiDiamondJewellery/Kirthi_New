@@ -62,6 +62,8 @@ async function made(shelf: Shelf, n: number, { kind, film: moving, name }: { kin
   if (moving) { const last = Buffer.from(`xxxxmdat${words}`); last.writeUInt32BE(last.length); return { name: `${name}.mp4`, type: 'video/mp4', data: Buffer.concat([film, last]), kind, fields } }
   return { name: `${name}.jpg`, type: 'image/jpeg', data: await sharp({ create: { width: 240, height: 300, channels: 3, background: { r: light(n), g: light(n), b: light(n) } } }).jpeg({ quality: 95 }).toBuffer(), kind, fields }
 }
+/** For some hours a permission could bring a file to its place once more, whatever has become of its form. */
+const again: (() => Promise<unknown>)[] = []
 /** A file on its way, inside its form or ahead of it. Gives back its form, which can arrive more than once. */
 async function onItsWay(shelf: Shelf, file: Awaited<ReturnType<typeof made>>, ahead: boolean) {
   const { name, type, data, kind, fields } = file, route = `/api/vercel-blob-client-upload-route${shelf === 'media' ? '' : '-1'}`, whole = new Blob([new Uint8Array(data)], { type })
@@ -71,7 +73,9 @@ async function onItsWay(shelf: Shelf, file: Awaited<ReturnType<typeof made>>, ah
     if (!asked.ok) return null
     const { clientUploadContext: { signedReceipt }, filename, pathname } = (await asked.json()) as { clientUploadContext: { signedReceipt: string }; filename: string; pathname: string }
     const { clientToken: token } = (await (await send(route, { type: 'blob.generate-client-token', payload: { pathname, clientPayload: JSON.stringify({ collectionSlug: shelf, mimeType: type, signedReceipt }), multipart: false } })).json()) as { clientToken: string }
-    await put(pathname, whole, { access: pathname.startsWith('locked/') ? 'private' : 'public', token, contentType: type }).catch(() => {})
+    const bring = () => put(pathname, whole, { access: pathname.startsWith('locked/') ? 'private' : 'public', token, contentType: type }).catch(() => {})
+    await bring()
+    again.push(bring)
     part = JSON.stringify({ clientUploadContext: { signedReceipt }, collectionSlug: shelf, filename, mimeType: type, size: data.length })
   }
   return (onto?: number, cut = '') => {
@@ -136,7 +140,8 @@ it('leaves every entry its own file, and nothing else in either store', async ()
     const work = later.splice(0)
     if (sometimes(0.08)) planted.push('the site is cut off'); else for (const w of work) await w()
     delete store.busy.delete
-    if (sometimes(0.05)) { await night(2); did.push('a night') }
+    if (again.length && sometimes(0.2)) { await oneOf(again)(); did.push('a permission is used once more') }
+    if (sometimes(0.05)) { await night(2); again.length = 0; did.push('a night') }
     story.push(`${step} ${now.key}: ${[...did, ...planted].join('; ')}`)
     expect(await wrong(), `ORDER=${ORDER}\n${story.slice(-8).join('\n')}`).toEqual([])
   }
