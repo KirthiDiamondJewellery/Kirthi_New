@@ -74,7 +74,9 @@ describe('the store for papers', () => {
       expect([await lookAtLock('preview', PAPERS), await lookAtLock(undefined, PAPERS), [...own.locked.keys()]]).toEqual([null, null, ['locked/a-look-at-the-lock.txt']])
       expect([await lookAtLock('production', PAPERS), await lookAtLock('production', PAPERS)]).toEqual([null, null])
       expect(own.locked.has(MARK)).toBe(true)
-      for (const stage of ['preview', undefined]) expect(await lookAtLock(stage, PAPERS)).toMatch(/^This is the store for papers of the live site, and this is not the live site\./)
+      for (const stage of ['preview', undefined]) expect(await lookAtLock(stage, PAPERS)).toMatch(/^This is the store for papers of the live site, and this is not the live site\..* take PAPERS_READ_WRITE_TOKEN out of the file \.env\.$/)
+      // Nor when somebody has written its key into the place of the other one.
+      for (const stage of ['preview', undefined]) expect((await lookAtStore(stage, PAPERS)).refused).toMatch(/^This is the store for papers of the live site, and this is not the live site\..* take BLOB_READ_WRITE_TOKEN out of the file \.env\.$/)
       // The live site itself goes on.
       expect(await lookAtLock('production', PAPERS)).toBeNull()
       expect([...own.files.keys()]).toEqual([])
@@ -102,7 +104,7 @@ describe('the store for papers', () => {
       expect([[...own.files.keys()], [...own.locked.keys()]]).toEqual([[], []])
     } finally { Object.assign(process.env, live.env); await own.close() }
   }, 30_000)
-  it('is not given to a site that begins its work on a computer, when it is that of the live site', async () => {
+  it('is not given to any other site that begins its work, when it is that of the live site', async () => {
     const own = await storageStandIn(), site = { NEXT_RUNTIME: 'nodejs' }
     const start = async (what: string, settings: Record<string, string>) => {
       vi.resetModules()
@@ -114,9 +116,10 @@ describe('the store for papers', () => {
       expect(await start('a store of its own', site)).toBe('starts')
       expect([...own.locked.keys()]).toEqual([])
       own.locked.set(MARK, { data: Buffer.from('x'), type: 'text/plain', at: new Date().toISOString() })
-      await expect(start('pnpm dev', site)).rejects.toThrow(/^This is the store for papers of the live site.* take PAPERS_READ_WRITE_TOKEN out of the file \.env\.$/)
-      // The deployment has looked before, and a build or a script touches no file.
-      for (const [what, settings] of Object.entries({ 'the live site': { ...site, VERCEL_ENV: 'production' }, 'a trial version': { ...site, VERCEL_ENV: 'preview' }, 'pnpm build': { ...site, NEXT_PHASE: 'phase-production-build' }, 'pnpm owner:link': {} })) expect(await start(what, settings), what).toBe('starts')
+      // A trial version may have been deployed before the live site left its mark there.
+      for (const [what, settings] of Object.entries({ 'pnpm dev': site, 'a trial version': { ...site, VERCEL_ENV: 'preview' } })) await expect(start(what, settings), what).rejects.toThrow(/^This is the store for papers of the live site.* take PAPERS_READ_WRITE_TOKEN out of the file \.env\.$/)
+      // A build or a script touches no file.
+      for (const [what, settings] of Object.entries({ 'the live site': { ...site, VERCEL_ENV: 'production' }, 'pnpm build': { ...site, NEXT_PHASE: 'phase-production-build' }, 'pnpm owner:link': {} })) expect(await start(what, settings), what).toBe('starts')
     } finally { await own.close() }
   }, 120_000)
   it('is not waited for when it takes a question and says nothing', async () => {
@@ -127,7 +130,7 @@ describe('the store for papers', () => {
     try {
       const from = performance.now()
       for (const stage of ['production', 'preview']) expect(await lookAtLock(stage, PAPERS, 300)).toMatch(/^The store for papers does not say clearly whether it is locked: it has not answered for 0\.3 seconds\. Try again/)
-      await expect(onlyOurPapers(300)).rejects.toThrow(/^The store for papers does not say whether it belongs to the live site: it has not answered for 0\.3 seconds\. Take PAPERS_READ_WRITE_TOKEN out of the file \.env, or try again/)
+      await expect(onlyOurPapers(300)).rejects.toThrow(/^The store for papers does not say whether it belongs to the live site: it has not answered for 0\.3 seconds\. Try again in a few minutes, or take PAPERS_READ_WRITE_TOKEN away, on a computer out of the file \.env\.$/)
       expect(performance.now() - from).toBeLessThan(5000)
     } finally { vi.unstubAllEnvs(); silent.closeAllConnections(); silent.close() }
   }, 10_000)

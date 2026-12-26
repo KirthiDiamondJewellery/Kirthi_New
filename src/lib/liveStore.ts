@@ -6,6 +6,9 @@ export const STORE_MARK = 'this-is-the-store-of-the-live-site.txt'
 const WORDS = 'The photographs, films and papers of the live site lie here. A preview needs a store of its own.'
 /** The store has nothing against the question, it only does not answer at the moment. */
 const isAway = (e: unknown) => !(e instanceof BlobError) || e instanceof BlobServiceNotAvailable || e instanceof BlobServiceRateLimited || e instanceof BlobUnknownError
+const theirs = (setting: string) => `This is the store for papers of the live site, and this is not the live site. In the host’s project, connect that store to Production alone, and make a second one for Preview, or none. On a computer, take ${setting} out of the file .env.`
+/** In the store for papers the mark lies behind the lock, where only its key finds it. */
+const isTheirs = (token: string, abortSignal?: AbortSignal) => head(`${LOCKED}/${STORE_MARK}`, { token, abortSignal }).then(() => true, (e) => { if (e instanceof BlobNotFoundError) return false; throw e })
 
 /**
  * Why a deployment may not use this store, or a remark that does not stop it, or nothing. The host connects a store to
@@ -20,6 +23,8 @@ export async function lookAtStore(stage: string | undefined, token: string): Pro
       await put(STORE_MARK, WORDS, { access: 'public', token, contentType: 'text/plain; charset=utf-8', addRandomSuffix: false, allowOverwrite: true })
       return {}
     }
+    // The key of the store for papers can have come into the place of this one.
+    if (await isTheirs(token)) return { refused: theirs('BLOB_READ_WRITE_TOKEN') }
     await head(STORE_MARK, { token })
     return { refused: 'This is the file store of the live site, and this is not the live site. A photograph that is deleted or exchanged here would be gone there too. In the host’s project, connect the store of the live site to Production alone, and make a second one for Preview.' }
   } catch (e) {
@@ -30,8 +35,6 @@ export async function lookAtStore(stage: string | undefined, token: string): Pro
   }
 }
 
-const THEIRS = 'This is the store for papers of the live site, and this is not the live site. In the host’s project, connect that store to Production alone, and make a second one for Preview, or none. On a computer, take PAPERS_READ_WRITE_TOKEN out of the file .env.'
-const isTheirs = (token: string, abortSignal: AbortSignal) => head(`${LOCKED}/${STORE_MARK}`, { token, abortSignal }).then(() => true, (e) => { if (e instanceof BlobNotFoundError) return false; throw e })
 /** All of it together has a limit. A store that takes a question and never answers would hold a deployment, or the start of the site, for a quarter of an hour. */
 async function within<T>(patience: number, ask: (abortSignal: AbortSignal) => Promise<T>) {
   process.env.VERCEL_BLOB_RETRIES ||= '2'
@@ -49,7 +52,7 @@ export async function lookAtLock(stage: string | undefined, token: string, patie
   const live = stage === 'production', words = 'Papers of the house lie here, behind a lock. This file is how each deployment finds out that the lock holds.'
   try {
     return await within(patience, async (abortSignal) => {
-      if (!live && (await isTheirs(token, abortSignal))) return THEIRS
+      if (!live && (await isTheirs(token, abortSignal))) return theirs('PAPERS_READ_WRITE_TOKEN')
       const { url } = await put(`${LOCKED}/${live ? STORE_MARK : 'a-look-at-the-lock.txt'}`, words, { ...PRIVATE, token, contentType: 'text/plain; charset=utf-8', addRandomSuffix: false, allowOverwrite: true, abortSignal })
       const ask = (headers: HeadersInit) => fetch(`${url}?cache=0`, { cache: 'no-store', headers, signal: abortSignal })
       const without = await ask({}), withKey = await ask({ Authorization: `Bearer ${token}` })
@@ -65,13 +68,13 @@ export async function lookAtLock(stage: string | undefined, token: string, patie
 }
 
 /**
- * Asked when the site begins its work somewhere else than at the host, where a deployment has looked before. Whoever keeps a
- * copy of the files has the keys of the live site on a computer, and a site started there would read and delete its papers.
- * A build or a script touches no file.
+ * Asked when any other site than the live one begins its work. Whoever keeps a copy of the files has the keys of the live
+ * site on a computer, and a site started there would read and delete its papers. And a trial version may have been deployed
+ * with this store before the live site had left its mark there. A build or a script touches no file.
  */
 export async function onlyOurPapers(patience = 15_000) {
   const token = papersKey(), atWork = process.env.NEXT_RUNTIME && process.env.NEXT_PHASE !== 'phase-production-build'
-  if (!token || !atWork || ['production', 'preview'].includes(process.env.VERCEL_ENV ?? '')) return
-  const theirs = await within(patience, (abortSignal) => isTheirs(token, abortSignal)).catch((e: Error) => { throw new Error(`The store for papers does not say whether it belongs to the live site: ${e.message} Take PAPERS_READ_WRITE_TOKEN out of the file .env, or try again in a few minutes.`) })
-  if (theirs) throw new Error(THEIRS)
+  if (!token || !atWork || process.env.VERCEL_ENV === 'production') return
+  const live = await within(patience, (abortSignal) => isTheirs(token, abortSignal)).catch((e: Error) => { throw new Error(`The store for papers does not say whether it belongs to the live site: ${e.message} Try again in a few minutes, or take PAPERS_READ_WRITE_TOKEN away, on a computer out of the file .env.`) })
+  if (live) throw new Error(theirs('PAPERS_READ_WRITE_TOKEN'))
 }
