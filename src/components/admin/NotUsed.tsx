@@ -2,22 +2,44 @@
 
 import { useField } from '@payloadcms/ui'
 import type { ReactNode } from 'react'
-import { dayInWords, indiaDate } from '@/lib/india'
+import { fullNumber, readable, tel, whatsapp } from '@/lib/contact'
+import { dayInWords, indiaDate, nightOf } from '@/lib/india'
 import type { Enquiry } from '@/payload-types'
 
 /** What stands in the form at this moment. Before the form is there, and in a test, it is what was saved. */
 const useNow = <T,>(path: string, saved: T) => { const { value } = useField<T>({ path }); return value === undefined ? saved : value }
 
+/** Whoever sends a request writes the address. Signs with a meaning in a link go in code, or one after a "?" could add words and further people to the mail. */
+const mailto = (address: string) => `mailto:${encodeURIComponent(address).replace('%40', '@')}`
+
+/** The ways to answer a request, one tap each on the phone. A right name and a right number count as soon as they stand in their boxes: this part of the page is not made anew when it is saved. */
+export function Ways({ saved }: { saved: Pick<Partial<Enquiry>, 'phone' | 'email' | 'rightName' | 'rightPhone'> }) {
+  const name = useNow('rightName', saved.rightName)?.trim(), right = fullNumber(useNow('rightPhone', saved.rightPhone))
+  const phone = right ? `+${right}` : saved.phone?.trim(), chat = whatsapp(phone)
+  return (
+    <div className="kd-answer">
+      {name ? <p>The right name is {name}.</p> : null}
+      {phone ? <a className="btn btn--style-primary" href={tel(phone)}>Call {readable(phone)}</a> : null}
+      {chat ? <a className="btn btn--style-secondary" href={chat} target="_blank" rel="noreferrer">WhatsApp</a> : null}
+      {saved.email ? <a className="btn btn--style-secondary" href={mailto(saved.email)}>Write a mail</a> : null}
+    </div>
+  )
+}
+
 /** Once a request is not used any more, this stands in the place of the ways to answer it: when it goes, and what the site cannot take back. It follows the tick before anything is saved. */
 export function NotUsed({ saved, children }: { saved: Pick<Partial<Enquiry>, 'doNotUse' | 'markedOn' | 'goesOn' | 'mail' | 'mailedTo'>; children: ReactNode }) {
   const marked = useNow('doNotUse', saved.doNotUse), since = useNow('markedOn', saved.markedOn), day = useNow('goesOn', saved.goesOn), mail = useNow('mail', saved.mail)
   if (!marked) return children
-  // The night of a day that has begun is over, so the request goes in the next one.
-  const when = day && (indiaDate(new Date(day)) > indiaDate(new Date()) ? `in the early hours of ${dayInWords(day)}` : 'in the coming night')
+  const night = day && nightOf(day)
+  const goes = !day ? 'No day is set, so it stays. If it is to go, enter a day under “Deleted on”.'
+    : night === day ? `It is deleted for good in the early hours of ${dayInWords(day)}.`
+    : day !== saved.goesOn && indiaDate(new Date(day)) < indiaDate(new Date()) ? 'This day has passed. Choose a later one.'
+    : night ? 'It is deleted for good in the coming night.'
+    : `It should have been deleted on ${dayInWords(day)}. That did not work. The site tries again every night.`
   return (
     <div className="kd-card kd-consent">
       <h3>This request is not used any more</h3>
-      <p>{since ? `Since ${dayInWords(since)} nobody` : 'Nobody'} is asked to reply to it, and no mail goes out about it. {when ? `It is deleted for good ${when}.` : 'No day is set, so it stays. If it is to go, enter a day under “Deleted on”.'}</p>
+      <p>{since ? `Since ${dayInWords(since)} nobody` : 'Nobody'} is asked to reply to it, and no mail goes out about it. {goes}</p>
       {mail === 'sent' ? <p>A mail about it went to {saved.mailedTo || 'the boutique'}. The site cannot take that back. Delete it in that mailbox by hand, also under Sent and in the bin.</p> : null}
     </div>
   )

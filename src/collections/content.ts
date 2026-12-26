@@ -14,7 +14,7 @@ import { addressesNow } from '@/lib/addresses'
 import { takeBackConsent } from '@/lib/consent'
 import { numberProblem, phoneProblem } from '@/lib/contact'
 import { lookForPerson } from '@/lib/look'
-import { MARKS, RIGHT, tidyMarks, withItsMails } from '@/lib/marks'
+import { MARKS, oneAfterTheOther, RIGHT, tidyMarks, withItsMails } from '@/lib/marks'
 import { plansCarriedOut } from '@/lib/plans'
 import { comesDown, knownState, restoredAsDraft } from '@/lib/draftSave'
 import { doubledDay, isTime, WEEK, type Opening } from '@/lib/hours'
@@ -353,7 +353,7 @@ export const Enquiries: CollectionConfig = {
   // Customers' names and numbers are for those who answer them. What the customer sent is a record: staff write beside it, not over it.
   access: { read: isEditorOrOwner, create: nobody, update: isEditorOrOwner, delete: isOwner },
   endpoints: [{ path: '/:id/mail', method: 'post', handler: mailNow }, { path: '/look', method: 'post', handler: lookForPerson }],
-  hooks: { beforeChange: [tidyMarks], afterDelete: [withItsMails] },
+  hooks: { beforeOperation: [oneAfterTheOther], beforeChange: [tidyMarks], afterDelete: [withItsMails] },
   fields: [
     { name: 'answer', type: 'ui', admin: { disableListColumn: true, components: { Field: '@/components/admin/Answer#Answer' } } },
     row(sent({ name: 'name', type: 'text', required: true, admin: { components: { Cell: '@/components/admin/RequestCells#Name' } } }), sent({ name: 'phone', type: 'text', required: true, admin: { components: { Cell: '@/components/admin/RequestCells#Phone' } } }), sent({ name: 'email', type: 'email' })),

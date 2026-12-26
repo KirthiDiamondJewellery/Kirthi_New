@@ -14,8 +14,10 @@ import type { Enquiry } from '@/payload-types'
 
 /** What staff may write beside a request: the right name and number, and that it is not used any more. Everybody named here is made up. */
 const later: (() => unknown)[] = []
-// The library the admin is made of brings stylesheets, which only a browser reads. Without a form around them the boxes say nothing, and what was saved counts.
-vi.mock('@payloadcms/ui', () => ({ useField: () => ({ setValue: () => undefined }) }))
+/** What stands in the form of the admin at this moment. While nothing does, what was saved counts. */
+const form: Record<string, unknown> = {}
+// The library the admin is made of brings stylesheets, which only a browser reads.
+vi.mock('@payloadcms/ui', () => ({ useField: ({ path }: { path: string }) => ({ value: form[path], setValue: () => undefined }) }))
 vi.mock('next/cache', () => ({ revalidatePath: () => undefined }))
 vi.mock('next/server', async (original) => ({ ...(await original<typeof import('next/server')>()), after: (work: () => unknown) => { later.push(work) } }))
 const { POST } = await import('@/app/(frontend)/enquire/route')
@@ -37,6 +39,7 @@ const edit = (id: number, data: Record<string, unknown>, who = 'editor') => ask(
 const day = (days: number) => `${indiaDate(new Date(Date.now() + days * DAY))}T12:00:00.000Z`
 const firstScreen = async (role = 'editor') => renderToStaticMarkup(await Dashboard({ payload, user: { role } as never })).replace(/<!-- -->/g, '')
 const page = (data: Partial<Enquiry>) => renderToStaticMarkup(Answer({ data })).replace(/<!-- -->/g, '')
+const links = (html: string) => [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1])
 const inWords = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
 const send = async (fields: Record<string, unknown> = {}) => (await POST(new NextRequest('http://localhost/enquire', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json', 'x-forwarded-for': `10.0.0.${++line}` },
   body: JSON.stringify({ name: 'Anita Test', phone: '90000 00001', message: 'A ring for my sister.', t: signTime(process.env.PAYLOAD_SECRET!, Date.now() - 60_000), ...fields }) }))).status
@@ -66,7 +69,7 @@ beforeEach(async () => {
   later.length = 0; forget()
   for (const collection of ['enquiries', 'payload-jobs'] as const) await payload.delete({ collection: collection as 'enquiries', where: { id: { exists: true } } })
 })
-afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllEnvs() })
+afterEach(() => { for (const box of Object.keys(form)) delete form[box]; vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllEnvs() })
 afterAll(async () => { await payload.db.destroy?.() })
 
 describe('the right name and the right number', () => {
@@ -75,10 +78,18 @@ describe('the right name and the right number', () => {
     const { json } = await edit(id, { name: 'Changed', phone: '1', rightName: '  Anitha   Test ', rightPhone: '098470-55670' })
     expect(json.doc).toMatchObject({ name: 'Anita Test', phone: '+919000000001', rightName: 'Anitha Test', rightPhone: '+919847055670' })
     // Whoever answers reaches the right one, and staff see the right name first.
-    expect([...page((await now(id))!).matchAll(/href="([^"]*)"/g)].map((m) => m[1])).toEqual(['tel:+919847055670', 'https://wa.me/919847055670'])
+    expect(links(page((await now(id))!))).toEqual(['tel:+919847055670', 'https://wa.me/919847055670'])
     expect(page((await now(id))!)).toContain('Call +91 98470 55670')
     expect(await firstScreen()).toContain('Anitha Test')
     expect(await firstScreen()).not.toContain('Anita Test')
+  })
+  it('count at once in the open page, which is not made anew when it is saved', async () => {
+    const { id } = await make(), saved = (await now(id))!
+    Object.assign(form, { rightName: 'Anitha Test', rightPhone: '098470-55670' })
+    expect(links(page(saved))).toEqual(['tel:+919847055670', 'https://wa.me/919847055670'])
+    expect(inWords(page(saved))).toMatch(/^The right name is Anitha Test\. Call \+91 98470 55670 WhatsApp/)
+    // Half of it typed is no number yet, and an empty box means that the one that was sent is right.
+    for (const typed of ['098470-55', '', null]) { form.rightPhone = typed; expect(links(page({ ...saved, rightPhone: '+919847055670' }))[0], String(typed)).toBe('tel:+919000000001') }
   })
   it('a number that cannot be dialled is not taken, and an empty box takes the right one away again', async () => {
     const { id } = await make({ rightPhone: '+919847055670' })
@@ -140,6 +151,30 @@ describe('a request that is not used any more', () => {
     await payload.jobs.run({ silent: true })
     expect((await now(id))!.mail).toBe('marked')
   })
+  it.each(['the mail', 'the tick', 'the tick for several'])('neither the mail of that very moment nor the tick puts back what the other has written: %s is about to be written down', async (first) => {
+    const { id } = await make({ mail: 'waiting', mailedTo: null })
+    await payload.jobs.queue({ task: 'mail-enquiry', input: { enquiry: id } })
+    const send = () => payload.jobs.run({ silent: true }), tick = () => (first === 'the tick for several' ? ask('PATCH', `/enquiries?where[id][in]=${id}`, 'editor', { doNotUse: true }) : edit(id, { doNotUse: true }))
+    const real = payload.db.updateOne.bind(payload.db)
+    let other: Promise<unknown> | undefined
+    // The request has been read, and the other one comes before it is written.
+    vi.spyOn(payload.db, 'updateOne').mockImplementation(async (args) => {
+      if (args.collection === 'enquiries' && !other) { other = first === 'the mail' ? tick() : send(); await Promise.race([other, new Promise((r) => { setTimeout(r, 1500) })]) }
+      return real(args)
+    })
+    await (first === 'the mail' ? send() : tick())
+    await other
+    expect(mail).toHaveBeenCalledTimes(1)
+    expect(await now(id)).toMatchObject({ doNotUse: true, mail: 'sent', mailedTo: 'house@house.test' })
+  })
+  it('nobody who may not change a request waits while it is being saved: that it takes longer would say that it is there', async () => {
+    const { id } = await make(), client = await payload.db.pool.connect(), waits = new Promise((r) => { setTimeout(() => r({ status: 'waits' }), 3000) })
+    await client.query('BEGIN'); await client.query('SELECT 1 FROM enquiries WHERE id = $1 FOR UPDATE', [id])
+    try {
+      for (const who of ['contributor', undefined]) for (const path of [`/enquiries/${id}`, `/enquiries?where[id][equals]=${id}`]) expect((await Promise.race([ask('PATCH', path, who, { notes: 'x' }), waits])) as { status: number }).toMatchObject({ status: 403 })
+    } finally { await client.query('ROLLBACK'); client.release() }
+    expect((await edit(id, { notes: 'x' })).status).toBe(200)
+  })
   it('is not among those that wait when very many come at once', async () => {
     for (const n of [1, 2]) await make({ name: `Held ${n}`, mail: 'many', mailedTo: null })
     await make({ name: 'Marked', mail: 'many', mailedTo: null, doNotUse: true })
@@ -167,6 +202,19 @@ describe('a request that is not used any more', () => {
     expect(quiet).toContain('No day is set, so it stays.')
     expect(quiet).not.toMatch(/mailbox/)
   })
+})
+
+it('a page that was opened before takes back neither the tick nor the day, the name or the number, also when the same person has just saved them elsewhere', async () => {
+  const { id } = await make()
+  await payload.db.pool.query(`UPDATE enquiries SET updated_at = now() - interval '1 minute' WHERE id = $1`, [id])
+  const { updatedAt } = (await now(id))!, kept = { doNotUse: true, goesOn: day(9), rightName: 'Anitha Test', rightPhone: '+919847055670' }
+  expect((await edit(id, kept)).status).toBe(200)
+  for (const back of [{ doNotUse: false }, { goesOn: day(5) }, { goesOn: null }, { rightName: '' }, { rightPhone: null }])
+    expect(await edit(id, { ...kept, ...back, notes: 'Else.', updatedAt }), JSON.stringify(back)).toMatchObject({ status: 409, says: expect.stringMatching(/^You changed this on .* on another screen, after it was opened here\. Nothing was saved from this screen\./) })
+  expect(await now(id)).toMatchObject({ ...kept, notes: null })
+  // The answer to a save may be lost on its way. The same page is then sent once more, and that puts nobody off.
+  expect((await edit(id, { ...kept, notes: 'Called on Monday.', updatedAt })).status).toBe(200)
+  expect((await edit(id, { doNotUse: false, updatedAt: (await now(id))!.updatedAt })).status).toBe(200)
 })
 
 describe('the day on which it goes', () => {
@@ -214,6 +262,26 @@ describe('the day on which it goes', () => {
     vi.mocked(payload.delete).mockRestore()
     await night(7)
     expect(await now(stuck.id)).toBeNull()
+  })
+  it('one that still cannot go is named on the first screen, and its page does not promise it any more', async () => {
+    const past = async (days: number) => { const { id } = await make({ doNotUse: true }); await payload.db.updateOne({ collection: 'enquiries', id, data: { goesOn: day(-days) } as never }); return id }
+    // What was marked in the evening goes in the night after it.
+    const evening = await past(1)
+    expect(await firstScreen()).not.toMatch(/could not be deleted/)
+    expect(inWords(page((await now(evening))!))).toContain('It is deleted for good in the coming night.')
+    const stuck = await past(2)
+    const html = await firstScreen(), link = html.match(/<a href="([^"]*)">One request whose day has come<\/a> could not be deleted\./)![1].replaceAll('&amp;', '&')
+    expect(inWords(html)).toContain('could not be deleted. The site tries again every night. If it is still here in two days, tell whoever looks after the site.')
+    expect((await ask('GET', `/enquiries?depth=0&${link.split('?')[1]}`, 'editor')).json.docs!.map((d) => d.id)).toEqual([stuck])
+    expect(await firstScreen('contributor')).not.toMatch(/could not be deleted/)
+    expect(inWords(page((await now(stuck))!))).toContain(`It should have been deleted on ${dayInWords(day(-2))}. That did not work. The site tries again every night.`)
+  })
+  it('one whose tick was taken away while the night was at work stays', async () => {
+    const two = [await make({ doNotUse: true, goesOn: day(1) }), await make({ doNotUse: true, goesOn: day(1) })], real = payload.delete.bind(payload)
+    let first = true
+    vi.spyOn(payload, 'delete').mockImplementation((async (a: { id?: number; collection: string }) => { if (a.collection === 'enquiries' && first) { first = false; await edit(two.find(({ id }) => id !== a.id)!.id, { doNotUse: false }) } return real(a as never) }) as never)
+    await night(2)
+    expect((await payload.find({ collection: 'enquiries', depth: 0 })).docs.map((d) => d.doNotUse)).toEqual([false])
   })
   it('the owner who deletes a request by hand leaves nothing of it in the queue either', async () => {
     const { id } = await make()

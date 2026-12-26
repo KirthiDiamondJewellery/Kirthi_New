@@ -91,6 +91,9 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
       const links = await ways.evaluateAll((all) => all.map((a) => a.getAttribute('href')))
       if (links.join(' ') !== 'tel:+919000000000 https://wa.me/919000000000') fail('A request does not offer to call or write to the visitor: ' + links.join(' '))
       if (shotsDir) await page.screenshot({ path: `${shotsDir}/admin-enquiry-phone.png` })
+      // A right number is dialled as soon as it stands in its box, also before it is saved.
+      await page.locator('#field-rightPhone').fill('090000 00001')
+      if (!(await page.locator('.kd-answer a[href="tel:+919000000001"]').waitFor({ timeout: 10000 }).then(() => true, () => false))) fail('A request with a right number still calls ' + (await ways.first().getAttribute('href')))
       // Somebody asks what the house holds about them. A look by their number finds the request, writes the answer, and leaves nothing of it in the address.
       await page.goto(base + '/admin')
       await page.getByRole('link', { name: 'Look for a person' }).click()
