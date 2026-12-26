@@ -4,6 +4,7 @@ import { APIError, type CollectionBeforeChangeHook, type CollectionBeforeOperati
 import { UNSEEN } from '@/fields'
 import { newestOf } from '@/lib/draftSave'
 import { momentInWords } from '@/lib/india'
+import { oneAtATime } from '@/lib/oneAtATime'
 
 /** Who saved an entry last, and in which window. They are kept with every version, for the rule below. */
 export const SAVER: Field[] = [
@@ -19,9 +20,11 @@ export const SAVER: Field[] = [
  * one of the same entry, so whatever the hooks change on the way is changed with their `req`.
  */
 async function itsTurn(req: PayloadRequest, list: string, id?: number | string) {
+  // Settings, and several entries of a list, are held by their name. So is a photograph: whoever saves its original writes into its row as well (Media.ts), and the two would wait for one another.
+  if (!id || list === 'media') return oneAtATime(req, id ? `${list} ${id}` : list)
+  // Every other entry is held by its own row, as every other program holds it.
   const save = req.payload.db.sessions?.[String(await req.transactionID)]?.db as { execute: (question: unknown) => Promise<unknown> } | undefined
-  // One entry is held by its own row, as every other program holds it. Settings, and several entries of a list, are held by their name.
-  await save?.execute(id ? sql`SELECT 1 FROM ${sql.identifier(list.replaceAll('-', '_'))} WHERE id = ${id} FOR NO KEY UPDATE` : sql`SELECT pg_advisory_xact_lock(hashtext(${list}))`)
+  await save?.execute(sql`SELECT 1 FROM ${sql.identifier(list.replaceAll('-', '_'))} WHERE id = ${id} FOR NO KEY UPDATE`)
 }
 
 /** How long an answer may be on its way before the same person counts as sitting at another screen, where no name of a screen tells. */
