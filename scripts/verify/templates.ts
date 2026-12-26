@@ -28,6 +28,12 @@ export async function settle(page: Page, patience = 20000): Promise<string[]> {
   // No named function in here: the runner would wrap it in a helper that does not exist in the page.
   const missing = await page.evaluate(async (patience) => {
     for (let y = 0; y < document.documentElement.scrollHeight; y += innerHeight) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)) }
+    // What lies far to the side is asked for only when somebody swipes there.
+    for (const row of document.querySelectorAll('.strip, .gallery-track')) if (row.scrollWidth > row.clientWidth + 1) {
+      row.scrollIntoView({ block: 'center', behavior: 'instant' })
+      for (let x = row.scrollWidth; x > 0; x -= innerWidth) { row.scrollTo({ left: x, behavior: 'instant' }); await new Promise((r) => setTimeout(r, 60)) }
+      row.scrollTo({ left: 0, behavior: 'instant' })
+    }
     // A picture inside a closed menu is never asked for, so only those on show are waited for, and none for ever.
     const shown = [...document.images].filter((i) => i.getClientRects().length)
     await Promise.all(shown.map((i) => Promise.race([i.complete ? null : new Promise((r) => { i.onload = i.onerror = r }), new Promise((r) => setTimeout(r, patience))])))
