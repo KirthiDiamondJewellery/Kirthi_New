@@ -18,9 +18,10 @@ export const SAVER: Field[] = [
  * twice. The database lets go by itself when the save is written, or has failed. For that a save must never wait for a second
  * one of the same entry, so whatever the hooks change on the way is changed with their `req`.
  */
-async function itsTurn(req: PayloadRequest, list: string, id: number | string) {
+async function itsTurn(req: PayloadRequest, list: string, id?: number | string) {
   const save = req.payload.db.sessions?.[String(await req.transactionID)]?.db as { execute: (question: unknown) => Promise<unknown> } | undefined
-  await save?.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`${list} ${id}`}))`)
+  // One entry is held by its own row, as every other program holds it. Settings, and several entries of a list, are held by their name.
+  await save?.execute(id ? sql`SELECT 1 FROM ${sql.identifier(list.replaceAll('-', '_'))} WHERE id = ${id} FOR NO KEY UPDATE` : sql`SELECT pg_advisory_xact_lock(hashtext(${list}))`)
 }
 
 /** How long an answer may be on its way before the same person counts as sitting at another screen, where no name of a screen tells. */
@@ -40,7 +41,7 @@ export const notOverNewer: CollectionBeforeOperationHook = async ({ args, collec
   const { id, autosave, data: sent } = args as { id?: number | string; autosave?: boolean; data?: Record<string, unknown> }
   const window = typeof sent?.savedFrom === 'string' && sent.savedFrom ? sent.savedFrom : null
   context.savedFrom = window
-  if (operation === 'update') await itsTurn(req, collection.slug, id ?? 'several')
+  if (operation === 'update') await itsTurn(req, collection.slug, id)
   const newest = operation === 'update' && id && req.user ? await newestOf(req, collection.slug, id) : null
   if (!newest) return args
 
@@ -80,9 +81,8 @@ async function tooLate(req: PayloadRequest, own: boolean, savedBy: unknown, at: 
  * The same for settings, photographs and the short lists, which have no versions: there the log knows who saved last. What
  * the site writes down by itself, such as the hourly reading of the gold rate, puts nobody off.
  */
-async function notOverTheLog(req: PayloadRequest, area: string, document: number | string | undefined, sent: Record<string, unknown> | undefined) {
-  if (document) await itsTurn(req, area, document)
-  if (!req.user || !document || typeof sent?.updatedAt !== 'string') return
+async function notOverTheLog(req: PayloadRequest, area: string, document: number | string, sent: Record<string, unknown> | undefined) {
+  if (!req.user || typeof sent?.updatedAt !== 'string') return
   // Lines of an earlier time bear the moment they were written, which is just after the save they tell of.
   const since = new Date(Date.parse(sent.updatedAt) + 2000).toISOString()
   const [last] = (await req.payload.find({ collection: 'audit-log', where: { and: [{ area: { equals: area } }, { document: { equals: String(document) } }, { userEmail: { not_equals: 'system' } }, { at: { greater_than: since } }] }, sort: '-at', limit: 1, pagination: false, depth: 0, overrideAccess: true, req })).docs
@@ -92,11 +92,12 @@ async function notOverTheLog(req: PayloadRequest, area: string, document: number
   throw new APIError(await tooLate(req, own, last.user, last.at), 409, undefined, true)
 }
 export const listNotOverNewer: CollectionBeforeOperationHook = async ({ args, collection, operation, req }) => {
-  if (operation === 'update') await notOverTheLog(req, collection.slug, (args as { id?: number | string }).id, (args as { data?: Record<string, unknown> }).data)
+  const { id, data } = args as { id?: number | string; data?: Record<string, unknown> }
+  if (operation === 'update' && id) { await itsTurn(req, collection.slug, id); await notOverTheLog(req, collection.slug, id, data) }
   return args
 }
 export const settingsNotOverNewer: NonNullable<NonNullable<GlobalConfig['hooks']>['beforeOperation']>[number] = async ({ args, global, operation, req }) => {
-  if (operation === 'update') await notOverTheLog(req, global.slug, global.slug, args.data)
+  if (operation === 'update') { await itsTurn(req, global.slug); await notOverTheLog(req, global.slug, global.slug, args.data) }
   return args
 }
 
