@@ -3,7 +3,7 @@ import type { Boutique, Complaint, MailContext, MailKind, Order, OrderEvent, Pie
 import { DEFAULT_BANNED, findBanned, UNLAWFUL } from '@/lib/bannedVocabulary'
 import { mailFor, toHouse } from '@/lib/orders/mails'
 import { pieceCopyOf, quoteOf } from '@/lib/orders/quote'
-import { termsFor } from '@/lib/orders/texts'
+import { AS_ASKED, termsFor } from '@/lib/orders/texts'
 import { alarm, anOrder, aPiece, aRate, aShop, aSite, asNow, CALICUT, COLLECT, days, KOCHI, later, NOW, paidThenEnded } from '../shop'
 
 // A house that has entered everything. It exists nowhere.
@@ -122,6 +122,7 @@ const MAILS: Record<MailKind, Case[]> = {
   cancelled: [
     ['by the buyer', ended(), { byWhom: 'buyer' }],
     ['by the house', ended(ANU), { byWhom: 'Anu', text: 'a stone has a crack we had not seen' }],
+    ['by staff, because the buyer asked for it', ended(ANU), { byWhom: 'Anu', text: AS_ASKED }],
     ['paid by transfer', ended({ byTransfer: true, paymentId: 'bank:UTIB0001' }), { byWhom: 'buyer' }],
     ['by the house, while his bank questions the payment', ended({ ...ANU, dispute: 'open' }), { byWhom: 'Anu', text: 'your bank questions the payment' }],
     ['by the house, while the refund is under way', ended({ ...ANU, refundSeen: READY.amount }), { byWhom: 'Anu', text: 'a stone has a crack we had not seen' }],
@@ -176,6 +177,7 @@ const MAILS: Record<MailKind, Case[]> = {
   'house-refund': [
     ['the buyer cancelled a piece that is still there', ended({ pieceHereAt: NOW.toISOString(), closedAt: later(-20) }), { byWhom: 'buyer' }],
     ['the house cancelled, and nobody has looked for the piece', ended(), { byWhom: 'Anu', text: 'a stone has a crack we had not seen' }],
+    ['staff cancelled because the buyer asked for it', ended(), { byWhom: 'Anu', text: AS_ASKED }],
     ['late money', order({ state: 'expired', paymentId: 'pay_1', paidAmount: READY.amount, refundDue: READY.amount, refundBy: days(3) })],
     ['the parcel did not arrive', order({ state: 'returned', refundDue: READY.amount, refundBy: days(3), returnWhy: 'lost' })],
     ['taken back', order({ state: 'returned', refundDue: READY.amount, refundBy: days(3), returnWhy: 'mind', pieceHereAt: NOW.toISOString() })],

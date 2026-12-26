@@ -25,8 +25,8 @@ const sum = (paise: unknown, currency?: unknown) => (typeof currency === 'string
 const moment = (n: number) => new Date(n < 1e12 ? n * 1000 : n)
 const lost = (paise?: number | null) => `The payment was lost in the dispute.${paise ? ` ${money(paise)} has been taken from the balance.` : ''}`
 const keep = (o: Order | null) => `Do not ${o?.delivery === 'collect' ? 'hand over' : 'send'} the piece`, STOP = 'all the courier and stop the parcel.'
-/** What ends an order while its piece is here. After a first delivery it is no longer cancelled, but taken back. */
-const ending = (o: Order | null) => (o?.deliveredAt ? { step: 'take-back', button: 'Take the piece back' } : { step: 'end-paid', button: 'Cancel this order' })
+/** What ends an order while its piece is here, because its money has gone back or because the buyer wants it. After a first delivery it is no longer cancelled, but taken back. */
+const ending = (o: Order | null, wanted = false) => (o?.deliveredAt ? { step: 'take-back', button: 'Take the piece back' } : { step: 'end-paid', button: wanted ? 'Cancel it, as the buyer asked' : 'Cancel this order' })
 /** The sentences, the most urgent first. In quotation marks stand the names of the buttons. */
 const ALARMS: Record<AlarmCode, (a: Alarm) => string> = {
   dispute: ({ o, e, ids }) => {
@@ -61,7 +61,7 @@ const ALARMS: Record<AlarmCode, (a: Alarm) => string> = {
     const had = Boolean(o?.deliveredAt && o.deliveredAt <= e.at), said = e.doneAt && ids.why ? ids : { why: o?.returnWhy, wish: o?.returnWish }, why = (said.why ?? 'mind') as keyof typeof WHY
     const says = `The buyer ${had ? 'returns' : 'does not want'} the piece: ${!had && why === 'late' ? 'it is late' : WHY[why]}.${had && said.wish ? ` Wanted: ${WANTED[said.wish as keyof typeof WANTED]}.` : ''}`
     if (e.doneAt) return says
-    if (o && !isAway(o)) return `${says} It is in the house. Call him. If it stays so, press “${ending(o).button}”, otherwise “Done”.`
+    if (o && !isAway(o)) return `${says} It is in the house. Call him. If it stays so, press “${ending(o, true).button}”, otherwise “Done”.`
     return `${says} ${o?.state === 'sent' ? `C${STOP} Then call the buyer.` : waysOf(o?.amount ?? 0, site.s).includes('courier') ? 'Send the courier for it, and agree the day.' : 'Agree with the buyer how it comes back.'}`
   },
   wish: ({ o }) => (o?.wishes?.trim() ? `Answer the buyer before sending: “${gist(o.wishes, 300)}”` : 'Answer the buyer before sending.'),
@@ -136,7 +136,7 @@ export function needs({ order: o, events }: OrderNow, site: Site): Need[] {
   // No parcel leaves on the day of payment.
   const go = !courier ? 'put it aside' : indiaDate(now) <= indiaDate(new Date(paid || 0)) ? 'send it tomorrow, not on the day of payment' : 'send it'
   // He may have refused it, as the page of his order tells him to when he no longer wants it.
-  const refused = events.find((e) => e.kind === 'step' && MOVES.includes(e.what))?.what === 'came-back' && `The parcel has come back. Call the buyer. Then send it again, or press “${ending(o).button}”.`
+  const refused = events.find((e) => e.kind === 'step' && MOVES.includes(e.what))?.what === 'came-back' && `The parcel has come back. Call the buyer. Then send it again, or press “${ending(o, true).button}”.`
   const send = bill ? `${refused || `${go[0].toUpperCase()}${go.slice(1)}.`} Its bill is ${bill}.` : `Write the bill and ${go}.`, out = courier ? (o.packingAt ? 'send' : 'pack') : 'ready'
   const asked = events.find((e) => e.kind === 'step' && e.what === 'pan-ask')?.at ?? o.knownAt
   // The mail about the beginning of the work has not left although it was tried, or an hour has passed.

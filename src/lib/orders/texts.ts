@@ -25,6 +25,9 @@ export function termsFor(piece: Pick<Piece, 'availability'>, ways: ('courier' | 
 /** What the owner has written in place of the words the house began with. */
 export const ownTerms = (facts: Pick<Facts, 'orderTerms' | 'madeToOrderTerms'>) => ([['ready', facts.orderTerms], ['made', facts.madeToOrderTerms]] as const).flatMap(([kind, own]) => (own?.trim() && !same(own, TERMS[kind]) ? [own] : []))
 
+/** The reason of an order that staff cancelled because the buyer wanted it. He then reads that, and not that the house has to cancel. */
+export const AS_ASKED = 'As you asked'
+
 // ---- What the sentences are made of ----
 const idOf = (x: number | { id: number } | null | undefined) => (x && typeof x === 'object' ? x.id : x)
 export const boutique = (site: Pick<Site, 'boutiques'>, x: number | { id: number } | null | undefined): Boutique | undefined => site.boutiques.find((b) => b.id === idOf(x))
@@ -91,7 +94,7 @@ const TEXTS: Record<TextName, (c: Said) => string> = {
   'run out': ({ o }) => `If your bank has taken the money after all, your order becomes valid again${o?.madeToOrder ? '' : ' as long as the piece is free'}, and we write to you at once.${o?.madeToOrder ? '' : ' If it is not free, the full amount goes back to you.'}`,
   ended: ({ o, x }) => `We had to end your order for ${pieceName(o)}${x.reason?.trim() ? `: ${asSentence(x.reason)}` : '.'} Nothing has been charged. Please call us if you would still like this piece.`,
   begun: (c) => `We make: ${asSentence(c.o?.agreed)} If anything here is not right, tell us today. We have been bound since you paid. Now you are bound too: you can no longer cancel because you change your mind. The piece is ${TEXTS.by(c)}.`,
-  cancelled: (c) => `We have to cancel your order for ${pieceName(c.o)}, and we are sorry. ${[capital(asSentence(c.x.reason)), TEXTS.refund(c)].filter(Boolean).join(' ')} If you would like another of our pieces instead, call ${callThem(c.site, c.o)}.`,
+  cancelled: (c) => c.x.reason === AS_ASKED ? `Your order for ${pieceName(c.o)} is cancelled, as you asked. ${TEXTS.refund(c)}` : `We have to cancel your order for ${pieceName(c.o)}, and we are sorry. ${[capital(asSentence(c.x.reason)), TEXTS.refund(c)].filter(Boolean).join(' ')} If you would like another of our pieces instead, call ${callThem(c.site, c.o)}.`,
   returning: (c) => {
     const { site, o } = c, asked = o?.returnAskedAt
     if (!asked) return ''

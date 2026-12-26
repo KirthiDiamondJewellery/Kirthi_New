@@ -6,7 +6,7 @@ import type { AlarmCode, Complaint, Ids, MailContext, MailKind, Order, Site, Tex
 import { addWorkingDays, callDay, openWhen } from './days'
 import { alarmSays, alarmsOf, isAlarm, isPressing, needs } from './needs'
 import { allGone, can, comesBack, isLate, keepUnpaidDays, LABEL, pieceIsBack, returnUntil, stillOwed } from './rules'
-import { boutique, legalName, pieceName, text, toCall } from './texts'
+import { AS_ASKED, boutique, legalName, pieceName, text, toCall } from './texts'
 import { day, hour, money, near, shortDay, weekday } from './words'
 
 const DAY = 24 * 3600_000
@@ -182,8 +182,8 @@ const TO_BUYER = {
   },
   ended: ({ o, e, says }) => o.state === 'cancelled' && !o.paymentId && !o.refundDue && [`Your order ${o.reference} has ended`, says('ended', { reason: e.text ?? '' })],
   cancelled: (x) => {
-    const { o, e, number, piece, says } = x
-    return o.state === 'cancelled' && Boolean(o.refundDue) && [`Order ${number} is cancelled`, `${byBuyer(x) ? `Your order for ${piece} is cancelled, as you asked. ${says('refund', left(o))}` : says('cancelled', { reason: e.text ?? '', ...left(o) })}${weWrite(o)}`]
+    const { o, e, number, says } = x
+    return o.state === 'cancelled' && Boolean(o.refundDue) && [`Order ${number} is cancelled`, `${says('cancelled', { reason: byBuyer(x) ? AS_ASKED : (e.text ?? ''), ...left(o) })}${weWrite(o)}`]
   },
   'stands-again': ({ o, ids, number, piece, link, says }) => ['paid', 'making'].includes(o.state) && [`Order ${number} stands again`,
     `As we agreed${how(ids)}, your order for ${piece} stands again. Nothing has gone back to you, and nothing more is to be paid. The piece is ${says('by')}.`, yours(link)],
@@ -233,7 +233,7 @@ const TO_HOUSE = {
       `Open the order:\n${screen(c, o)}`, voucher(o, c)]
   },
   'house-refund': (c, o) => {
-    const why = o.state === 'returned' ? (o.returnWhy === 'lost' ? 'The parcel did not arrive.' : 'The piece has been taken back.') : byBuyer({ e: c.event } as X) ? `The buyer cancelled${o.closedAt ? ` at ${near(new Date(o.closedAt), c.now)}` : ''}.` : ''
+    const why = o.state === 'returned' ? (o.returnWhy === 'lost' ? 'The parcel did not arrive.' : 'The piece has been taken back.') : byBuyer({ e: c.event } as X) ? `The buyer cancelled${o.closedAt ? ` at ${near(new Date(o.closedAt), c.now)}` : ''}.` : c.event.text === AS_ASKED ? 'The order was cancelled because the buyer asked for it.' : ''
     // While a bank questions the payment nobody may refund it. The alarm says what to do instead.
     return stillOwed(o) > 0 && [`Money to go back: ${o.number ?? o.reference}, ${money(stillOwed(o))}`,
       some([why || asSentence(c.event.text) || (o.number ? 'The order is cancelled.' : 'The payment came after the time had ended, and the piece could not be kept for it.'),

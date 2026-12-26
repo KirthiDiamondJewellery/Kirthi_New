@@ -313,7 +313,7 @@ describe('what stands on the screens', () => {
   it('the screen of an order begins with what to do now, and has a button for whatever is possible', async () => {
     const html = await view(fresh.id, 'editor'), read = lines(html), { order: o } = await row(fresh.id)
     expect(read.slice(0, 9)).toEqual([`Order ${o.number}`, expect.stringContaining('Quiet ring'), 'Paid', expect.stringMatching(/^Promised by /), 'Anitha Secret, +91 98000 00009', 'Meera looks after it', expect.stringMatching(/^Reference until it was paid: /), 'What to do now', 'Write the bill and send it.'])
-    expect(buttons(html)).toEqual(['I am packing this', 'For the bill', 'Copy all of it', 'For the courier', 'Copy the address', 'The buyer', 'Payment', 'Ask Razorpay now', 'Other steps', 'The piece is with me, I take this order', 'Ask for the PAN again', 'The courier has the parcel', 'A later date', 'Correct the details', 'Cancel this order', 'Send the link again', 'Add a note', 'Copy the link for the buyer', 'What happened'])
+    expect(buttons(html)).toEqual(['I am packing this', 'For the bill', 'Copy all of it', 'For the courier', 'Copy the address', 'The buyer', 'Payment', 'Ask Razorpay now', 'Other steps', 'The piece is with me, I take this order', 'Ask for the PAN again', 'The courier has the parcel', 'A later date', 'Correct the details', 'Cancel this order', 'Cancel it, as the buyer asked', 'Send the link again', 'Add a note', 'Copy the link for the buyer', 'What happened'])
     // Whatever tells the buyer something, or sends goods or money, needs a second tap: its button stands in a closed part.
     let atOnce = html
     while (atOnce.includes('<details')) atOnce = atOnce.replace(/<details(?:(?!<details)[^])*?<\/details>/g, '')
@@ -339,6 +339,15 @@ describe('what stands on the screens', () => {
     expect([await now(lost), await now({ ...lost, state: 'sent', sentAt: ago(60), delivery: 'collect', addressLine: null }), await now({ ...lost, ...here }), await now(all)]).toEqual([[['Cancel this order'], 0], [['Cancel this order'], 0], [['Take the piece back'], 0], [['Cancel this order'], 0]])
     expect([await now({ ...lost, ...away }), await now({ ...part, ...away }), await now(part), await now({ ...part, ...here })]).toEqual([[['This is settled', 'Take the piece back'], 1], [['It was only a part', 'Take the piece back'], 1], [['Cancel this order', 'It was only a part'], 1], [['Take the piece back', 'It was only a part'], 1]])
   })
+  it('a buyer who no longer wants his piece is not told that the house has to cancel, and what a line names stands beneath it', async () => {
+    const at = async (x: Partial<Order>, ...events: NewEvent[]) => { const html = await view((await order('Unwanted ring', { state: 'paid', handler: users.editor.id, ...x }, events)).id, 'editor'); return [...html.slice(html.indexOf('<section class="ko-now"'), html.indexOf('</section>')).split('<li ').slice(1).map((li) => buttons(li)), buttons(html).filter((b) => b.startsWith('Cancel')).length] }
+    const away = { state: 'sent', sentAt: ago(24 * 60), billNumber: 'K 17' } as const, unwanted = { returnAskedAt: ago(30), returnWhy: 'mind' } as const, back = { billNumber: 'K 17' }, wish = 'Cancel it, as the buyer asked', step = (what: string): NewEvent => ({ kind: 'step', what }), rings = (what: string): NewEvent => ({ kind: 'alarm', what })
+    expect(await at({ packingAt: ago(60) }, rings('cancel-wish'))).toEqual([[wish, 'Done'], 2])
+    expect(await at({ ...away, ...unwanted }, rings('return'))).toEqual([['Take the piece back', 'Done'], ['Delivered', 'The parcel has come back'], 0])
+    expect(await at({ ...back, ...unwanted }, step('came-back'), rings('return'))).toEqual([[wish, 'Done'], 2])
+    expect(await at(back, step('came-back'))).toEqual([['I am packing this', wish], 2])
+    expect(await at({ refundSeen: 100000 }, { kind: 'alarm', what: 'money-back', ids: { amount: 100000 } })).toEqual([['Cancel this order', 'It was only a part'], 2])
+  })
   it('puts each button under its own line, also when a line is left out', async () => {
     const second = { payment: 'pay_2', amount: 24610000 }, { id } = await order('Ring paid twice', { state: 'paid', handler: users.editor.id }, [{ kind: 'alarm', what: 'dispute', ids: { ...second, status: 'open' } }, { kind: 'alarm', what: 'two-payments', ids: second }, { kind: 'alarm', what: 'wish' }])
     const html = await view(id, 'editor'), top = html.slice(html.indexOf('<section class="ko-now"'), html.indexOf('</section>'))
@@ -358,6 +367,8 @@ describe('what stands on the screens', () => {
     expect([await next(away), await next(late), await next({ state: 'paid' })]).toEqual([['Delivered'], ['I am packing this'], ['I am packing this']])
     // Its money is gone and the parcel has to be stopped. That it was delivered is not what anybody should wait for.
     expect([await next({ ...away, dispute: 'lost', refundSeen: 24610000 }, [{ kind: 'alarm', what: 'money-back' }]), await next({ state: 'delivered', deliveredAt: ago(60), returnAskedAt: ago(30), returnWhy: 'fault' }, [{ kind: 'alarm', what: 'return' }])]).toEqual([[], []])
+    // Sent once more, or cancelled: that is known when somebody has called the buyer.
+    expect(await next({ state: 'paid', billNumber: 'K 17' }, [{ kind: 'step', what: 'came-back' }])).toEqual([])
   })
   it('a hold speaks of the client, and of the hold', async () => {
     const html = await view(held.id, 'editor')

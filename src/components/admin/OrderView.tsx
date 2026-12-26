@@ -85,13 +85,15 @@ export async function OrderView({ doc, payload, searchParams, user }: DocumentVi
   // What to do now: each line with its buttons. The open alarms come first, in the order of `alarmsOf`.
   const alarms = alarmsOf(x.events, o), shown = new Set<string>(), fresh = (asks: Ask[]) => asks.filter((a) => !shown.has(keyOf(a)) && shown.add(keyOf(a)))
   const may = (step: string) => can(x, step, who, site)
-  const asked = (step: string) => (may(step) === true ? askOrder(step, x, site) : [])
+  const asked = (step: string) => (may(step) === true ? askOrder(step, x, site) : []), all = ORDER_STEPS.flatMap(asked)
   const now = needs(x, site).map((need, i) => {
     const alarm = alarms[i], step = need.step ?? '', answer = step && may(step)
     const beside = [step, ...(BESIDE[step] ?? []), ...((alarm && AT_ALARM[alarm.code]) ?? [])].filter((s, n, all) => s && all.indexOf(s) === n)
-    // A PAN that can be shown is checked at the department. The two other proofs are for those who have none, and stand further down.
-    const asks = beside.flatMap((s) => asked(s).filter((a) => !(s === 'pan-ok' && step === 'show-pan' && a.send?.proof !== 'pan') && !(s === 'take-back' && alarm?.code === 'parcel-missing' && a.send?.why !== 'lost')))
-    return { need, several: Boolean(alarm && AT_ALARM[alarm.code]), asks: fresh([...asks, ...(alarm ? askDone(x, site, alarm.e.id) : [])]), why: answer && answer !== true && !['not-now', 'too-early'].includes(answer) ? saidOf(answer, x, site) : null }
+    // Of a step with several buttons the one that the line is about. A PAN that can be shown is checked at the department: the two other proofs are for those who have none.
+    const about = (a: Ask) => (a.step === 'pan-ok' ? step !== 'show-pan' || a.send?.proof === 'pan' : a.step === 'take-back' ? (a.send?.why === 'lost') === (alarm?.code === 'parcel-missing') : a.step === 'end-paid' ? Boolean(a.send) === ['cancel-wish', 'return'].includes(alarm?.code ?? '') : true)
+    // Whatever a line names stands beneath it.
+    const named = all.filter((a) => need.text.includes(`“${a.button}”`)), asks = [...beside.flatMap((s) => asked(s).filter(about)), ...named]
+    return { need, several: Boolean(alarm && AT_ALARM[alarm.code]) || named.some((a) => a.step !== step), asks: fresh([...asks, ...(alarm ? askDone(x, site, alarm.e.id) : [])]), why: answer && answer !== true && !['not-now', 'too-early'].includes(answer) ? saidOf(answer, x, site) : null }
   })
   // Whoever writes the bill has to know of the other orders. The PAN is asked for before the piece goes.
   const together = also.filter((a) => a.number && !GONE.includes(a.state)), sum = [o, ...together].reduce((n, a) => n + (a.amount ?? 0), 0), counted = together.length > 0 && !GONE.includes(o.state) && sum > (site.facts.idThreshold ?? 200000) * 100

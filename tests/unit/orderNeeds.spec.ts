@@ -3,6 +3,7 @@ import type { AlarmCode, Order, OrderEvent, PieceCopy } from '@/lib/orders/contr
 import { DEFAULT_BANNED, findBanned, UNLAWFUL } from '@/lib/bannedVocabulary'
 import { alarmSays, isAlarm, isPressing, needs } from '@/lib/orders/needs'
 import { can, DONE_BY_HAND } from '@/lib/orders/rules'
+import { askOrder, ORDER_STEPS } from '@/lib/orders/staffSteps'
 import { alarm, anOrder, aSite, asNow, COLLECT, days, later, paidThenEnded } from '../shop'
 
 const COPY = { name: 'Lotus ring', liesAt: 1, days: 14 } as PieceCopy, ANU = { handler: { id: 5, name: 'Anu' } as Order['handler'], handlerAt: 1 }
@@ -43,8 +44,8 @@ const SITUATIONS: [string, Order, string[], OrderEvent[]?][] = [
   ['nobody had taken the order', order({ state: 'paid', billNumber: 'K 17' }), ['today: Send it. Its bill is K 17. [pack]']],
   ['it waited at the other boutique', order({ state: 'paid', ...AT_KOCHI, ...ANU, billNumber: 'K 17' }), ['today: Put it aside. Its bill is K 17. [ready]']],
   // The page of his order tells a buyer to refuse a parcel that he no longer wants. So nobody sends it again without asking him.
-  ['the parcel has come back', order({ state: 'paid', ...ANU, billNumber: 'K 17' }), ['today: The parcel has come back. Call the buyer. Then send it again, or press “Cancel this order”. Its bill is K 17. [pack]'], [step('came-back'), step('send'), step('pack')]],
-  ['it was made to order, sent early, and has come back', order({ state: 'making', ...MADE, ...ANU, workBegunAt: days(-1), workToldAt: days(-1), billNumber: 'K 17' }), ['today: The parcel has come back. Call the buyer. Then send it again, or press “Cancel this order”. Its bill is K 17. [pack]'], [step('came-back')]],
+  ['the parcel has come back', order({ state: 'paid', ...ANU, billNumber: 'K 17' }), ['today: The parcel has come back. Call the buyer. Then send it again, or press “Cancel it, as the buyer asked”. Its bill is K 17. [pack]'], [step('came-back'), step('send'), step('pack')]],
+  ['it was made to order, sent early, and has come back', order({ state: 'making', ...MADE, ...ANU, workBegunAt: days(-1), workToldAt: days(-1), billNumber: 'K 17' }), ['today: The parcel has come back. Call the buyer. Then send it again, or press “Cancel it, as the buyer asked”. Its bill is K 17. [pack]'], [step('came-back')]],
   ['he has been called, and the address is right now', order({ state: 'paid', ...ANU, billNumber: 'K 17' }), ['today: Send it. Its bill is K 17. [pack]'], [step('correct'), step('came-back')]],
   ['it comes back on its way after a repair', order({ state: 'delivered', deliveredAt: days(-20), proofAt: days(-20), sentAt: null, returnAskedAt: days(-15), returnWhy: 'fault', repairSince: later(-5), billNumber: 'K 17' }), ['today: The parcel has come back. Call the buyer. Then send it again, or press “Take the piece back”. Its bill is K 17. [send]'], [step('came-back'), step('send')]],
   ['the promised day is near', order({ state: 'paid', ...ANU, promisedFirst: days(3), promisedBy: days(3) }), ['today: Write the bill and send it. [pack]', 'info: Promised by 29 December, in 3 days.']],
@@ -82,7 +83,7 @@ const SITUATIONS: [string, Order, string[], OrderEvent[]?][] = [
   ['made to order, and refunded before it was ended', ended({ ...MADE, workBegunAt: days(-3), refundSeen: 24610000, refunded: 24610000, refundedAt: later(-5), refundPaper: 'RV 1' }), ['today: Where is the piece? [here]']],
   ['he no longer wants it, and it is on its way', order({ state: 'sent', promisedFirst: days(-1), promisedBy: days(-1), returnAskedAt: later(-60), returnWhy: 'late', returnWish: 'money' }), ['urgent: The buyer does not want the piece: it is late. Call the courier and stop the parcel. Then call the buyer. [take-back]', ON_ITS_WAY], [alarm('return')]],
   ['somebody has called him and the courier', order({ state: 'sent', returnAskedAt: later(-60), returnWhy: 'mind' }), ['info: The buyer does not want the piece. When the parcel is back, press “Take the piece back”. [take-back]', ON_ITS_WAY]],
-  ['he no longer wants it, and it has come back', order({ state: 'paid', ...ANU, billNumber: 'K 17', sentAt: null, returnAskedAt: later(-60), returnWhy: 'mind' }), ['urgent: The buyer does not want the piece: a change of mind. It is in the house. Call him. If it stays so, press “Cancel this order”, otherwise “Done”. [end-paid]'], [alarm('return'), step('came-back')]],
+  ['he no longer wants it, and it has come back', order({ state: 'paid', ...ANU, billNumber: 'K 17', sentAt: null, returnAskedAt: later(-60), returnWhy: 'mind' }), ['urgent: The buyer does not want the piece: a change of mind. It is in the house. Call him. If it stays so, press “Cancel it, as the buyer asked”, otherwise “Done”. [end-paid]'], [alarm('return'), step('came-back')]],
   ['he no longer wants it repaired, and it has come back', order({ state: 'delivered', deliveredAt: days(-20), proofAt: days(-20), sentAt: null, returnAskedAt: later(-60), returnWhy: 'fault', returnWish: 'money', repairSince: later(-5) }), ['urgent: The buyer returns the piece: it is faulty. Wanted: the money. It is in the house. Call him. If it stays so, press “Take the piece back”, otherwise “Done”. [take-back]'], [alarm('return'), step('came-back')]],
   ['the buyer returns it, and the courier is on his way', order({ state: 'delivered', proofAt: days(-1), returnAskedAt: days(-1), returnWhy: 'mind' }), ['info: The buyer returns the piece. When it is here, press “Take the piece back” or “It is here for repair or replacement”. [take-back]']],
   ['it is not here after a week', order({ state: 'delivered', sentAt: days(-11), deliveredAt: days(-9), proofAt: days(-9), returnAskedAt: days(-8), returnWhy: 'mind' }), ['today: The buyer returns the piece. When it is here, press “Take the piece back” or “It is here for repair or replacement”. [take-back]']],
@@ -150,7 +151,13 @@ describe('what is needed', () => {
   it.each(SITUATIONS)('%s', (_, o, expected, events) => { expect(lines(o, events)).toEqual(expected) })
   it('names only buttons that are really there', () => {
     const owner = { kind: 'staff', id: 5, name: 'Anu', role: 'owner' } as const
-    for (const [title, o, , events = []] of SITUATIONS) for (const { step } of needs(asNow(o, events), aSite())) if (step) expect(['not-now', 'money-gone'], `${title}: ${step}`).not.toContain(can(asNow(o, events), step, owner, aSite()))
+    for (const [title, o, , events = []] of SITUATIONS) {
+      const x = asNow(o, events), may = (step: string) => !['not-now', 'money-gone'].includes(String(can(x, step, owner, aSite()))), there = [...ORDER_STEPS.filter(may).flatMap((step) => askOrder(step, x, aSite())), { button: 'Done' }].map((a) => a.button)
+      for (const { step, text } of needs(x, aSite())) {
+        if (step) expect(may(step), `${title}: ${step}`).toBe(true)
+        for (const [, name] of text.matchAll(/(?:press|or|confirm that) “([^”]+)”/gi)) expect(there, `${title}: ${text}`).toContain(name)
+      }
+    }
   })
   it('no two lines tell the opposite, whatever happens to the money of the order as well', () => {
     const ALL = 24610000, happens: Partial<Order>[] = [{}, { dispute: 'open', disputeBy: days(5) }, { dispute: 'lost' }, { dispute: 'lost', refundSeen: ALL }, { dispute: 'lost', refundSeen: 200000 }, { refundSeen: 200000 }, { refundSeen: ALL }]

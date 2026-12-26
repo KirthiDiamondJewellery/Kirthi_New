@@ -6,6 +6,7 @@ import { holderSays, shortly } from '@/lib/orders/onPiece'
 import { BORN, opened, PAN, panPage } from '@/lib/orders/panPage'
 import { can, DONE_BY_HAND, lockOf, ON_PIECE, STEPS } from '@/lib/orders/rules'
 import { type Ask, askDone, askOrder, askPiece, labelled, ORDER_STEPS, PIECE_STEPS, saidOf } from '@/lib/orders/staffSteps'
+import { AS_ASKED } from '@/lib/orders/texts'
 import { told } from '@/lib/orders/trail'
 import { alarm, anOrder, aSite, asNow, days, later, NOW, paidThenEnded } from '../shop'
 
@@ -34,7 +35,7 @@ const FORMS: [string, Partial<Order>, string[]][] = [
   ['return-wanted', { state: 'delivered' }, ['why, wish, (text), day, how']], ['return-wanted', { state: 'sent', deliveredAt: null }, ['why, (text), day, how']], ['repair-in', { state: 'delivered' }, ['']],
   ['take-back', { state: 'delivered' }, ['why, (note), (here)']], ['take-back', { state: 'delivered', deliveredAt: days(-9) }, ['why, (agree), (note), (here)']],
   ['take-back', { state: 'sent' }, ['why, (note), (here)', '(note)']], ['take-back', { state: 'sent', delivery: 'collect', collectAt: 1 }, ['why, (note), (here)']],
-  ['end-paid', { state: 'paid' }, ['reason, how']], ['here', { state: 'cancelled' }, ['']], ['stands-again', { state: 'cancelled' }, ['how']], ['part-ok', { state: 'paid', refundSeen: 100 }, ['']],
+  ['end-paid', { state: 'paid' }, ['reason, how', 'how']], ['here', { state: 'cancelled' }, ['']], ['stands-again', { state: 'cancelled' }, ['how']], ['part-ok', { state: 'paid', refundSeen: 100 }, ['']],
   ['refunded-otherwise', { state: 'cancelled' }, ['bankRef']], ['paper', { state: 'cancelled' }, ['refundPaper']],
   ['back-on-sale', { state: 'cancelled' }, ['']], ['back-on-sale', { state: 'returned', returnWhy: 'lost' }, ['found']],
   ['resend', {}, ['']], ['note', {}, ['text, (toBuyer)']], ['note', { state: 'sold', buyerEmail: null }, ['text']], ['note', { state: 'held' }, ['text']],
@@ -61,7 +62,7 @@ describe('the forms of staff', () => {
     expect(['94500.50', '94,500.50', '94500'].map((typed) => like(9450050).test(typed))).toEqual([true, true, false])
   })
   it('say beforehand what cannot be taken back, or whom it reaches', () => {
-    const says = (step: string, x: Partial<Order>) => asks(step, x).map((a) => [a.mind, ...a.says].filter(Boolean).join(' ')).join(' | ')
+    const every = (step: string, x: Partial<Order>) => asks(step, x).map((a) => [a.mind, ...a.says].filter(Boolean).join(' ')), says = (step: string, x: Partial<Order>) => (step === 'end-paid' ? every(step, x)[0] : every(step, x).join(' | '))
     expect(says('send', { state: 'paid' })).toMatch(/^A piece leaves the house only when this order says Paid\. Never on a screenshot, a slip, a text message or a call\./)
     expect(says('paid-by-transfer', { byTransfer: true })).toMatch(/^Look into the account yourself\./)
     expect(says('end-paid', { state: 'paid' })).toMatch(/^Do not cancel because gold has become dearer\. .* the full amount back\.$/)
@@ -84,6 +85,11 @@ describe('the forms of staff', () => {
     const here = (x: Partial<Order> = {}) => says('here', { state: 'cancelled', refundDue: 24610000, ...x }), only = 'Press this only when you hold the piece in your hand.'
     expect([here(), here(some), here(whole), here(lost), here({ dispute: 'open' })]).toEqual([...Array(2).fill(`${only} After that its money is refunded, and a refund cannot be taken back.`), ...Array(3).fill(only)])
     expect(says('take-back', { state: 'delivered' })).toBe('The buyer then gets ₹2,46,100 back, and an e-mail about it.')
+    // Whoever wanted it himself is not told that the house has to cancel.
+    const wanted = (x: Partial<Order> = {}) => every('end-paid', { state: 'paid', ...x })[1], himself = 'Only when the buyer wants it himself. Call him first. Then he gets an e-mail that says so'
+    expect([wanted(), wanted(some), wanted(whole), wanted(lost)]).toEqual([`${himself}, and the full amount back.`, `${himself}, and the rest, ₹1,46,100, back.`, `${himself}. ₹2,46,100 has gone back to him already.`, `${himself}. ${through}`])
+    expect(wanted({ dispute: 'open' })).toMatch(/^The buyer’s bank questions this payment\. .* may pay twice\. Only when /)
+    expect(asks('end-paid', { state: 'paid' }).map((a) => [a.button, a.send?.reason])).toEqual([['Cancel this order', undefined], ['Cancel it, as the buyer asked', AS_ASKED]])
     // Whoever gets an e-mail by a step is named beside its button.
     for (const step of ['take', 'pan-ask', 'begin', 'ready', 'new-date', 'correct', 'return-wanted', 'repair-in', 'take-back', 'end-paid', 'stands-again', 'refunded-otherwise', 'resend', 'paid-by-transfer']) expect(says(step, { state: 'paid', delivery: 'collect', collectAt: 1 }), step).toMatch(/e-mail|receipt/)
   })
@@ -152,11 +158,17 @@ describe('what happened to an order', () => {
     expect(says('step', 'deliver', { ids: { tookIt: 'other', card: 'Passport' } }, { delivery: 'collect' })).toMatchObject({ what: 'Collected', more: ['Somebody else took it', 'Card seen: Passport'] })
     expect([says('step', 'pan-ok', {}, { panProof: 'form97' }).what, says('shown', 'show-pan').what, says('note', 'note', { to: 'buyer', text: ' Two rings. ' }), says('message', 'payment.captured').what]).toMatchObject(['Form 97 signed', 'The PAN was opened', { what: 'Note, also for the buyer', text: 'Two rings.' }, 'Message from Razorpay: payment.captured'])
   })
+  it('says who wanted that the order ends', () => {
+    expect([says('step', 'end-paid', { text: 'The stone has a flaw' }), says('step', 'end-paid', { text: AS_ASKED }), says('step', 'cancel', { byWhom: 'buyer' })].map((t) => [t.what, t.text])).toEqual([['Cancelled by the house', 'The stone has a flaw'], ['Cancelled, as the buyer asked', null], ['Cancelled by the buyer', null]])
+  })
   it('stays true when more has happened since', () => {
     // A part was agreed, and the rest has gone back later.
     const all = { refundSeen: 24610000 }, first = { ids: { amount: 100000 } }
     expect([says('step', 'part-ok', {}, all).what, says('step', 'part-ok', {}, { refundSeen: 100000 }).what]).toEqual(Array(2).fill('What has gone back is settled with the buyer'))
     expect([says('alarm', 'money-back', { ...first, doneAt: later(-9) }, { ...all, refundOk: 100000 }), says('alarm', 'money-back', { ids: { amount: 24510000 } }, { ...all, refundOk: 100000 })].map((t) => t.what.split(' has gone')[0])).toEqual(['₹1,000', 'The full amount, ₹2,46,100,'])
+    // He did not want what was on its way, took it in the end, and returned it when it was faulty.
+    const now = { state: 'delivered', deliveredAt: later(-60), returnAskedAt: later(-9), returnWhy: 'fault', returnWish: 'repair' } as const, back = (x: Partial<OrderEvent>) => says('alarm', 'return', x, now).what
+    expect([back({ at: later(-90), doneAt: later(-80), ids: { why: 'late', wish: 'money' } }), back({ at: later(-9), doneAt: later(-5), ids: { why: 'different', wish: 'replace' } }), back({ at: later(-9) })]).toEqual(['The buyer does not want the piece: it is late.', 'The buyer returns the piece: it is not as described. Wanted: another one.', 'The buyer returns the piece: it is faulty. Wanted: a repair. Send the courier for it, and agree the day.'])
     // The refund has gone out since, or the order stands again. The parcel arrived, and was sent once more after a repair.
     const told = 'The refund has not been started. The buyer was told', over = { doneAt: later(-9) }
     expect([says('alarm', 'refund-late', over, { state: 'cancelled', refundDue: 24610000, refundSeen: 24610000, refundBy: '2026-12-25T06:00:00.000Z' }).what, says('alarm', 'refund-late', over, { state: 'paid' }).what]).toEqual([`${told}: by 25 December.`, `${told} that it would be.`])
