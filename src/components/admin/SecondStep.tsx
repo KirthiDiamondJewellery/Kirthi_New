@@ -5,7 +5,7 @@ import type { AdminViewServerProps, Payload } from 'payload'
 import { getSafeRedirect } from 'payload/shared'
 import { dayInWords } from '@/lib/india'
 import { qr, qrPath } from '@/lib/qr'
-import { asksFor, doorFor, heldFor } from '@/lib/secondStep'
+import { asksFor, doorFor, heldFor, NEW_KEY } from '@/lib/secondStep'
 import type { User } from '@/payload-types'
 import { Logo } from './Logo'
 import { CodeForm, OwnStep, SetUpForm, TakeOff } from './SecondStepForms'
@@ -26,7 +26,7 @@ export async function SecondStep({ initPageResult: { req }, searchParams }: Admi
       <main>
         <div className="login__brand"><Logo /></div>
         <div className="kd-door">
-          {door.is === 'set-up' ? <SetUpForm letters={door.letters} link={door.link} picture={{ size: drawn!.length, path: qrPath(drawn!) }} to={to} /> : <CodeForm to={to} help={HELP} newKey={door.is === 'lost'} />}
+          {door.is === 'set-up' ? <SetUpForm letters={door.letters} link={door.link} picture={{ size: drawn!.length, path: qrPath(drawn!) }} to={to} /> : <CodeForm to={to} help={HELP} newKey={door.is === 'lost' ? NEW_KEY : undefined} />}
         </div>
       </main>
     </MinimalTemplate>

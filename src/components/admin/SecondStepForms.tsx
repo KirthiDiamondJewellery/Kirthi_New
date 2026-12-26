@@ -1,17 +1,20 @@
 'use client'
 
-import { type FormEvent, type ReactNode, useState } from 'react'
+import { type FormEvent, type ReactNode, type Ref, useRef, useState } from 'react'
 
 type Said = { spares?: string[]; left?: number; errors?: { message?: string }[] }
-/** Sends a code, and says why it was refused. While it is on its way nothing can be sent twice. */
+/**
+ * Sends a code, and says why it was refused. While it is on its way nothing can be sent twice. What is sent is what stands in
+ * the box: some programs that fill in codes write it there without telling the page.
+ */
 function useCode(to: string) {
-  const [busy, setBusy] = useState(false), [problem, setProblem] = useState(''), [typed, setTyped] = useState('')
+  const [busy, setBusy] = useState(false), [problem, setProblem] = useState(''), box = useRef<HTMLInputElement>(null)
   const send = async (e?: FormEvent): Promise<Said | null> => {
     e?.preventDefault()
     setBusy(true)
     setProblem('')
     try {
-      const r = await fetch(to, { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: typed }) })
+      const r = await fetch(to, { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: box.current?.value ?? '' }) })
       const said = (await r.json()) as Said
       if (r.ok) return said
       setProblem(said.errors?.[0]?.message ?? 'This did not work. Try again in a moment.')
@@ -19,21 +22,22 @@ function useCode(to: string) {
       setProblem('There is no connection. Try again in a moment.')
     }
     setBusy(false)
-    document.querySelector<HTMLInputElement>('#kd-code')?.select()
+    box.current?.select()
     return null
   }
-  return { typed, setTyped, busy, problem, send }
+  return { box, busy, problem, send }
 }
-const CodeBox = ({ code: { typed, setTyped, problem }, label }: { code: ReturnType<typeof useCode>; label: string }) => (
+const CodeBox = ({ code: { box, problem }, label, why = '' }: { code: ReturnType<typeof useCode>; label: string; why?: string }) => (
   <>
-    <label className="kd-code">{label}<input id="kd-code" value={typed} onChange={(e) => setTyped(e.target.value)} inputMode="numeric" autoComplete="one-time-code" maxLength={20} aria-describedby="kd-problem" /></label>
+    <label className="kd-code">{label}<input id="kd-code" ref={box} inputMode="numeric" autoComplete="one-time-code" maxLength={20} aria-invalid={Boolean(problem)} aria-describedby={`${why} kd-problem`.trim()} /></label>
     <p id="kd-problem" role="alert">{problem}</p>
   </>
 )
 const Main = ({ busy, children, ...rest }: { busy?: boolean; children: ReactNode; type?: 'submit' | 'button'; onClick?: () => void }) => <button type="submit" {...rest} className="btn btn--style-primary" disabled={busy}>{busy ? 'One moment' : children}</button>
-const Other = ({ children, ...rest }: { children: ReactNode; onClick: () => void; disabled?: boolean }) => <button type="button" {...rest} className="btn btn--style-secondary">{children}</button>
-/** Whoever listens to the page instead of looking at it hears what has come in place of the form. */
-const focus = (heading: HTMLElement | null) => heading?.focus()
+const Other = ({ children, ...rest }: { children: ReactNode; onClick: () => void; disabled?: boolean; ref?: Ref<HTMLButtonElement> }) => <button type="button" {...rest} className="btn btn--style-secondary">{children}</button>
+/** Whoever listens to the page instead of looking at it, or uses the keys, goes on at what has come in place of the form or of a button. */
+const focus = (it: HTMLElement | null) => it?.focus()
+const focusCode = (it: HTMLElement | null) => it?.querySelector('input')?.focus()
 /** A whole page is loaded, not only what has changed, because the admin learns only then who is there. */
 const go = (to: string) => window.location.assign(to)
 const Leave = () => <Other onClick={async () => { await fetch('/api/users/second-step/leave', { method: 'POST', credentials: 'include' }).catch(() => null); go('/admin/login') }}>Back to the sign-in page</Other>
@@ -41,10 +45,11 @@ const Leave = () => <Other onClick={async () => { await fetch('/api/users/second
 /** Shown once, right after they were made. Only this is printed, whatever stands around it. */
 function Spares({ spares, children }: { spares: string[]; children?: ReactNode }) {
   const [says, setSays] = useState('')
-  const copy = () => navigator.clipboard.writeText(spares.join('\n')).then(() => setSays('Copied.'), () => setSays('This browser does not copy. Print them, or write them down.'))
+  // A browser that does not copy at all has nothing to ask, and that is said like a refusal.
+  const copy = async () => { try { await navigator.clipboard.writeText(spares.join('\n')); setSays('Copied.') } catch { setSays('This browser does not copy. Print them, or write them down.') } }
   return (
     <div className="kd-spares">
-      <h2>Your ten spare codes</h2>
+      <h2 tabIndex={-1} ref={children ? undefined : focus}>Your ten spare codes</h2>
       <p>For the Kirthi admin. Each of them lets you in once, in place of the code from the phone.</p>
       <p className="kd-now">They are shown only now. Print them or write them down, and keep them where you keep papers, not in the phone.</p>
       <ol>{spares.map((s) => <li key={s}>{s}</li>)}</ol>
@@ -54,7 +59,7 @@ function Spares({ spares, children }: { spares: string[]; children?: ReactNode }
   )
 }
 
-export function CodeForm({ to, help, newKey }: { to: string; help: string; newKey: boolean }) {
+export function CodeForm({ to, help, newKey }: { to: string; help: string; newKey?: string }) {
   const code = useCode('/api/users/second-step')
   const [left, setLeft] = useState<number | null>(null)
   if (left !== null) return (
@@ -67,7 +72,7 @@ export function CodeForm({ to, help, newKey }: { to: string; help: string; newKe
   return (
     <form onSubmit={async (e) => { const said = await code.send(e); if (said) { if (typeof said.left === 'number') setLeft(said.left); else go(to) } }}>
       <h1>Now the code</h1>
-      {newKey ? <p role="alert">The key of the site was changed, so it cannot look at the codes of your phone any more. {help}</p> : <>
+      {newKey ? <p role="alert">{newKey}</p> : <>
         <p>Open the app on your phone and type the six figures it shows for “Kirthi admin”. Without the phone, type one of your spare codes.</p>
         <CodeBox code={code} label="Code" /></>}
       <div className="kd-answer">{newKey ? null : <Main busy={code.busy}>Sign in</Main>}<Leave /></div>
@@ -116,23 +121,23 @@ export function SetUpForm({ letters, link, picture, to }: { letters: string; lin
 
 /** For somebody who is signed in, on the page of their own account. It stands inside the form of that page, so it is none itself. */
 export function OwnStep({ id }: { id: number }) {
-  const [what, setWhat] = useState<'spares' | 'off' | null>(null), [spares, setSpares] = useState<string[] | null>(null)
+  const [what, setWhat] = useState<'spares' | 'off' | 'neither' | null>(null), [spares, setSpares] = useState<string[] | null>(null)
   const code = useCode(what === 'off' ? `/api/users/${id}/second-step/take-off` : '/api/users/second-step/spare-codes')
   const send = async () => { const said = await code.send(); if (said?.spares) setSpares(said.spares); else if (said) window.location.reload() }
   if (spares) return <Spares spares={spares} />
-  if (!what) return <div className="kd-answer"><Other onClick={() => setWhat('spares')}>Ten new spare codes</Other><Other onClick={() => setWhat('off')}>I have a new phone</Other></div>
+  if (!what || what === 'neither') return <div className="kd-answer"><Other ref={what ? focus : undefined} onClick={() => setWhat('spares')}>Ten new spare codes</Other><Other onClick={() => setWhat('off')}>I have a new phone</Other></div>
   return (
-    <div className="kd-ask" onKeyDown={(e) => { if (e.key === 'Enter' && (e.target as HTMLElement).id === 'kd-code') { e.preventDefault(); void send() } }}>
-      <p>{what === 'spares' ? 'The old ones count no longer once the new ones are made.' : 'This takes the second step off your account and signs you out on every other device, the old phone too. You set it up on the new one at your next sign-in.'} Type the code the app shows now, or a spare code.</p>
-      <CodeBox code={code} label="Code" />
-      <div className="kd-answer"><Main type="button" busy={code.busy} onClick={send}>{what === 'spares' ? 'Make ten new ones' : 'Take it off'}</Main><Other onClick={() => setWhat(null)} disabled={code.busy}>Leave it as it is</Other></div>
+    <div className="kd-ask" ref={focusCode} onKeyDown={(e) => { if (e.key === 'Enter' && (e.target as HTMLElement).id === 'kd-code') { e.preventDefault(); void send() } }}>
+      <p id="kd-why">{what === 'spares' ? 'The old ones count no longer once the new ones are made.' : 'This takes the second step off your account and signs you out on every other device, the old phone too. You set it up on the new one at your next sign-in.'} Type the code the app shows now, or a spare code.</p>
+      <CodeBox code={code} label="Code" why="kd-why" />
+      <div className="kd-answer"><Main type="button" busy={code.busy} onClick={send}>{what === 'spares' ? 'Make ten new ones' : 'Take it off'}</Main><Other onClick={() => setWhat('neither')} disabled={code.busy}>Leave it as it is</Other></div>
     </div>
   )
 }
 
 /** For an owner, on the page of somebody whose phone is lost. */
 export function TakeOff({ id }: { id: number }) {
-  const [asked, setAsked] = useState(false), [busy, setBusy] = useState(false), [problem, setProblem] = useState('')
+  const [asked, setAsked] = useState<boolean | null>(null), [busy, setBusy] = useState(false), [problem, setProblem] = useState('')
   const act = async () => {
     setBusy(true)
     try {
@@ -144,10 +149,10 @@ export function TakeOff({ id }: { id: number }) {
     }
     setBusy(false)
   }
-  if (!asked) return <div className="kd-answer"><Other onClick={() => setAsked(true)}>The phone is lost</Other></div>
+  if (!asked) return <div className="kd-answer"><Other ref={asked === false ? focus : undefined} onClick={() => setAsked(true)}>The phone is lost</Other></div>
   return (
     <div className="kd-ask">
-      <p>Take the second step off this account? Do it only when you have spoken to this person yourself. It signs them out everywhere, on the lost phone too. After that their password lets them in, and they set it up on another phone.</p>
+      <p tabIndex={-1} ref={focus}>Take the second step off this account? Do it only when you have spoken to this person yourself. It signs them out everywhere, on the lost phone too. After that their password lets them in, and they set it up on another phone.</p>
       <p role="alert">{problem}</p>
       <div className="kd-answer"><Main type="button" busy={busy} onClick={act}>Take it off</Main><Other onClick={() => setAsked(false)} disabled={busy}>Leave it as it is</Other></div>
     </div>
