@@ -158,6 +158,12 @@ export async function startServer(port: number, env: Record<string, string>) {
   return { log, stop: () => { try { process.kill(-child.pid!, 'SIGTERM') } catch { /* already gone */ } rmSync(path.dirname(file), { recursive: true, force: true }) } }
 }
 
+/**
+ * Whether what a browser writes into its console is a fault of the page. What Safari's engine says of a page that it was
+ * fetching in advance when somebody went on is none: nobody sees it. Whether such pages come is asked in ahead.ts.
+ */
+export const isFault = (m: { type(): string; text(): string }) => (m.type() === 'error' || /hydrat/i.test(m.text())) && !/^Fetch API cannot load .*[?&]_rsc=\S+ due to access control checks/.test(m.text())
+
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 export async function until<T>(fn: () => Promise<T | null | undefined | false>, ms: number, every = 1500): Promise<T | null> {
   const end = Date.now() + ms

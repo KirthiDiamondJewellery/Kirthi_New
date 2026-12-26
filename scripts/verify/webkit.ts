@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import { webkit, type Browser, type Page } from '@playwright/test'
-import { closeWithCheck, withKey } from './lib'
+import { closeWithCheck, isFault, withKey } from './lib'
 import { WIDTHS } from './site'
 
 type Say = (m: string) => void
@@ -24,7 +24,7 @@ export async function templatesInWebKit(base: string, paths: string[], piece: st
       const ctx = await browser.newContext({ viewport: { width, height: 800 }, hasTouch: width < 1024 })
       const page = await ctx.newPage()
       const errors: string[] = []
-      page.on('console', (m) => { if (m.type() === 'error' || /hydrat/i.test(m.text())) errors.push(m.text()) })
+      page.on('console', (m) => { if (isFault(m)) errors.push(m.text()) })
       page.on('pageerror', (e) => errors.push(String(e)))
       for (const path of paths) {
         errors.length = 0

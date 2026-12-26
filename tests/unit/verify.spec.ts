@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import config from '@/payload.config'
 import { addressChecks } from '../../scripts/verify/addresses'
 import { joined } from '../../scripts/verify/join'
-import { apart, aside, check, closeWithCheck, key, plan, results, bringKey, withKey, type Result } from '../../scripts/verify/lib'
+import { apart, aside, check, closeWithCheck, isFault, key, plan, results, bringKey, withKey, type Result } from '../../scripts/verify/lib'
 import { MARKERS, ONLY_HERE } from '../../scripts/verify/onlyHere'
 import { PARTS, partOf } from '../../scripts/verify/parts'
 import { runTogether } from '../../scripts/verify/reading'
@@ -246,6 +246,17 @@ describe('a version that waits to go live', () => {
     }
     expect(fallsShort(l, ['accessibility', 'seo'])).toEqual(['target-size (.parts li > a)', 'title'])
   })
+})
+
+it('what a browser writes into its console is a fault, but not that somebody has gone on before a page in advance had come', () => {
+  const says = (text: string, type = 'error') => isFault({ type: () => type, text: () => text })
+  // As Safari's engine writes it, with its address torn apart.
+  expect(says('Fetch API cannot load http: /localhost:3210/shop/collections/one?_rsc=gcPAk9NTzeCvAwM5 due to access control checks.')).toBe(false)
+  expect(says('Fetch API cannot load https://house.test/journal?page=2&_rsc=gcPAk due to access control checks.')).toBe(false)
+  expect(says('Fetch API cannot load https://house.test/enquire due to access control checks.')).toBe(true)
+  expect(says('Failed to load resource: the server responded with a status of 500 () https://house.test/shop?_rsc=gcPAk')).toBe(true)
+  expect(says('Hydration failed because the server rendered text did not match', 'warning')).toBe(true)
+  expect(says('Something to know', 'info')).toBe(false)
 })
 
 it('what the nightly check tells the site is short, and says when there is no report', () => {
