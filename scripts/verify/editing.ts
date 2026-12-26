@@ -124,8 +124,11 @@ export async function editingJourneys(base: string, admin: Account, env: Record<
     await desk.page.waitForURL((u) => !u.pathname.endsWith('/facts'), { timeout: 15000 }).catch(() => fail('Whoever leaves all the same does not get away'))
     const word = await make('pieces', { name: 'Refused' })
     await open(desk.page, `/admin/collections/pieces/${word}`, '#field-name')
+    // On a slow line, so that the admin's own saving finds the form busy.
+    await desk.page.route(/\/api\/pieces\/\d+\?depth=0/, async (r) => { await sleep(1500); await r.continue() })
     await refused('#field-shortDescription', button)
     if (!(await comes(async () => (await kept('pieces', word)).shortDescription === 'Ask our concierge.'))) fail('What was typed right before a refused “Publish” is not in the draft')
+    await desk.page.unroute(/\/api\/pieces\/\d+\?depth=0/)
 
     // 5. Where a link leads is said beneath it, while it is typed.
     await open(desk.page, '/admin/globals/navigation', '.render-fields')
