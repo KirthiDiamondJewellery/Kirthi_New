@@ -6406,7 +6406,7 @@ export interface OrderEvent {
   text?: string | null;
   by?: (number | null) | User;
   byWhom?: string | null;
-  ids?: import('./lib/orders/contract').NewEvent['ids'] | null;
+  ids?: import('./lib/orders/contract').Ids | null;
   key?: string | null;
   to?: ('buyer' | 'house') | null;
   tries?: number | null;

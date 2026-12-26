@@ -114,7 +114,7 @@ export const OrderEvents: CollectionConfig = {
     text('what', 'What', { required: true }),
     long('text', 'Reason or note', { admin: { description: 'No names, no numbers of cards or papers.' } }),
     to('by', 'Colleague', 'users'), text('byWhom', 'By'),
-    kept('ids', 'Details', 'NewEvent[\'ids\']'),
+    kept('ids', 'Details', 'Ids'),
     text('key', 'Only once', { unique: true }),
     choice('to', 'To', [['buyer', 'The buyer'], ['house', 'The house']]),
     number('tries', 'Tries', { defaultValue: 0 }), moment('dueAt', 'Due', { index: true }), moment('doneAt', 'Done'), text('problem', 'Problem'),

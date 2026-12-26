@@ -44,8 +44,10 @@ export type Actor = { kind: 'buyer' } | { kind: 'site' } | { kind: 'staff'; id: 
 /** `with` fills in the sentence of a refusal: see `said()`. */
 export type Said = { ok: true; order: Order; code: SaidCode } | { ok: false; code: SaidCode; with?: Record<string, string> }
 export type Need = { text: string; level: 'urgent' | 'today' | 'info'; step?: string }
+/** What a line of the trail says beyond its words: amounts, numbers of Razorpay, `how`, `why` (14.1). */
+export type Ids = Record<string, unknown>
 export type NewEvent = {
-  order?: number; complaint?: number; kind: OrderEvent['kind']; what: string; byWhom?: string; by?: number; text?: string; ids?: Record<string, unknown>; key?: string; to?: 'buyer' | 'house'; at?: string; dueAt?: string; doneAt?: string
+  order?: number; complaint?: number; kind: OrderEvent['kind']; what: string; byWhom?: string; by?: number; text?: string; ids?: object; key?: string; to?: 'buyer' | 'house'; at?: string; dueAt?: string; doneAt?: string
 }
 export type Lock = { order: number; state: State; until: Date | null /* holdUntil */; byTransfer: boolean; attempt: Order['attempt'] }
 export type OrderNow = {
