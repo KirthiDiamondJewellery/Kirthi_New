@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { OnAPhone } from '@/components/admin/OnAPhone'
 
-let root: ReturnType<typeof createRoot>
-beforeEach(async () => { vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true); root = createRoot(document.body.appendChild(document.createElement('div'))); await act(async () => root.render(<OnAPhone><main /></OnAPhone>)) })
+let root: ReturnType<typeof createRoot>, ways: EventTarget
+beforeEach(async () => { vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true); vi.stubGlobal('navigation', (ways = new EventTarget())); root = createRoot(document.body.appendChild(document.createElement('div'))); await act(async () => root.render(<OnAPhone><main /></OnAPhone>)) })
 afterEach(async () => { await act(async () => root.unmount()); document.body.innerHTML = ''; vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 it('on an iPhone the page stands where it stood when a window closes', async () => {
@@ -18,6 +19,16 @@ it('on an iPhone the page stands where it stood when a window closes', async () 
   stands(640); hold(one); await new Promise(requestAnimationFrame); stands(0); await new Promise(requestAnimationFrame)
   expect(document.body.style.top).toBe('-640px'); letGo(one)
   expect(goes.mock.lastCall?.[1]).toBe(640); expect(document.body.style.position).toBe('')
+  // It looks at the window once more after 300 ms. By then this test would be gone, and its window with it.
+  await new Promise((r) => setTimeout(r, 400))
+})
+
+it('where the way back was held, the browser of an iPhone does not wait for the page before', async () => {
+  const again = vi.spyOn(window.history, 'replaceState')
+  const goes = async (held: boolean) => { if (held) ways.addEventListener('navigate', (e) => e.preventDefault(), { once: true }); ways.dispatchEvent(new Event('navigate', { cancelable: true })); await new Promise((r) => setTimeout(r)); return again.mock.calls }
+  expect(await goes(false)).toEqual([]); expect(await goes(true)).toEqual([[window.history.state, '']])
+  // Escape.tsx holds the way back while a window is open and lets nobody else hear of it. What stands within it in the page has heard of it before.
+  expect(readFileSync('src/payload.config.ts', 'utf8')).toMatch(/providers: \[.*Escape#Escape.*OnAPhone#OnAPhone/)
 })
 
 it('the list behind “/” stands where it can be seen, also while a keyboard is open', async () => {
