@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { FlattenedField, Validate } from 'payload'
@@ -156,6 +156,8 @@ describe('a figure', () => {
     ['Net weight', -4.2, '“-4.2” cannot be right. Leave the cell empty if it is not known.'],
     ['Net weight', true, 'there is a tick in this cell. Write the weight in grams, for example 4.2.'],
     ['Net weight', { day: '2026-02-04' }, 'the spreadsheet has made a date of this, 4 February 2026. Write the weight in grams, for example 4.2.'],
+    // “4:2”, by a slip of the finger. As a figure it would be 0.168 grams.
+    ['Net weight', { time: '04:02' }, 'the spreadsheet has made a time of this, 04:02. Write the weight in grams, for example 4.2.'],
     ['Diamonds', 120000, 120000], ['Diamonds', '1,20,000', 120000], ['Diamonds', '₹1,20,000', 120000], ['Diamonds', 'Rs. 1,20,000/-', 120000], ['Diamonds', '₹ 12,34,567.50', 1234567.5], ['Diamonds', '1,200,000', 1200000], ['Diamonds', 'INR 1 20 000 only', 120000], ['Diamonds', '1,20,000 Rupees', 120000], ['Diamonds', '45,000/=', 45000], ['Diamonds', '0', 0],
     ['Diamonds', '1.2 lakh', '“1.2 lakh” is not clear. Write 120000 if that is meant.'],
     ['Diamonds', '₹1.2 Lakhs', '“₹1.2 Lakhs” is not clear. Write 120000 if that is meant.'],
@@ -164,6 +166,8 @@ describe('a figure', () => {
     ['Diamonds', '45k', '“45k” is not clear. Write 45000 if that is meant.'],
     ['Diamonds', '1,20,00', '“1,20,00” is not clear. Write the whole amount in rupees, for example 120000.'],
     ['Diamonds', '4,2', '“4,2” is not clear. Write the whole amount in rupees, for example 120000.'],
+    // Elsewhere a point stands where India has a comma. Paise have two figures, but for those that a formula has worked out.
+    ['Diamonds', '120.000', '“120.000” is not clear. Write 120000 or 120.'], ['Diamonds', '1.250.000', '“1.250.000” is not clear. Write the whole amount in rupees, for example 120000.'], ['Labour', 2684.073, 2684.073],
     ['Diamonds', '-500', '“-500” cannot be right. Leave the cell empty if it is not known.'],
     ['Diamonds', 0.25, '“0.25” is less than one rupee. Write the whole amount in rupees, for example 120000.'], ['Hallmarking', 45, 45],
     // Many shops reckon their labour in per cent. A cell for figures makes 0.14 of “14%”, and shows nothing of it.
@@ -183,6 +187,10 @@ describe('a figure', () => {
     ['Days until delivery', '3 weeks', 21],
     ['Days until delivery', '15-20 days', '“15-20 days” names two figures. Write the longer one: 20.'],
     ['Days until delivery', '2 to 3 weeks', '“2 to 3 weeks” names two figures. Write the longer one: 21.'],
+    ['Days until delivery', '20-15 days.', '“20-15 days.” names two figures. Write the longer one: 20.'],
+    ['Days until delivery', '1 month', '“1 month” is not clear. Write 30 if that is meant.'],
+    ['Days until delivery', '1-2 months', '“1-2 months” names two figures. Write the longer one: 60.'],
+    ['Days until delivery', '10 to 15 working days', '“10 to 15 working days” is not clear. Write the number of days, for example 21.'],
     ['Days until delivery', 200, '“200” cannot be entered. Write a whole number from 1 to 120.'],
     ['Days until delivery', 21.5, '“21.5” cannot be entered. Write a whole number from 1 to 120.'],
   ])('beneath “%s”, written %j, is %j', async (heading, value, is) => { expect(await cell(heading, value)).toBe(is) })
@@ -204,7 +212,7 @@ describe('a figure', () => {
     expect((await readIn({ 'p.xlsx': one('<c><f>2.1*2</f><v>4.2</v></c>') })).pieces[0].boxes.netWeight).toBe(4.2)
     expect((await readIn({ 'p.xlsx': one('<c><f>2.1*2</f></c><c t="e"><f>1/0</f><v>#DIV/0!</v></c>') })).mistakes).toEqual([
       'Pieces, row 2, Net weight: there is a formula in this cell whose result was not saved. Open the file in Excel, save it again, or write the value itself.',
-      'Pieces, row 2, Labour: the formula in this cell gives #DIV/0!. Write the value itself.',
+      'Pieces, row 2, Labour: there is an error in this cell, #DIV/0!. Write the value itself.',
     ])
   })
 })
@@ -215,6 +223,12 @@ describe('words', () => {
     ['Care', 'Wipe it dry.  \n\n\n\nKeep it apart. ', 'Wipe it dry.\n\nKeep it apart.'],
     ['Size', { day: '2026-12-14' }, 'the spreadsheet has made a date of this, 14 December 2026. Format the cell as text, and write it again.'],
     ['Care', true, 'there is a tick in this cell. Write it in words.'],
+    // Copied from a list, an error comes as words. Visitors would read them.
+    ...['#REF!', '#NAME?', '#N/A', '#ERROR!', 'Err:509', '#####'].map((s): [string, Value, unknown] => ['Metal', s, `there is an error in this cell, ${s}. Write the value itself.`]), ['Size', '#14', '#14'],
+    // Signs that nobody sees come along from a telephone or from a list. Those between the letters of Malayalam belong there.
+    ['HUID', '\u202aAB12CD\u202c', 'AB12CD'], ['Name', 'Invented\u00ad ring\u200e\u2069', 'Invented ring'], ['Name', 'അവന്\u200d', 'അവന്\u200d'],
+    // On paper these stand for what is above them.
+    ...['"', '”', "''", ',,', '- do -', 'Do.', 'ditto', 'Same as above'].map((s): [string, Value, unknown] => ['Metal', s, `“${s}” stands for the cell above. Write it out in each row.`]), ['Net weight', '"', '“"” stands for the cell above. Write it out in each row.'], ['Care', 'Same day service', 'Same day service'],
     ['Report number', '0012 3456', '0012 3456'], ['Report number', 6471234567, '6471234567'],
     ['Report number', 1234567890123456, 'the spreadsheet has shortened this number. Format the cell as text, and type the whole number again.'],
     ['Report number', '6.47123E+15', 'the spreadsheet has shortened this number. Format the cell as text, and type the whole number again.'],
@@ -222,7 +236,7 @@ describe('words', () => {
     ['HUID', 'ab12cd, ef34gh', 'AB12CD, EF34GH'], ['HUID', 123456, '123456'],
     ...['ab12cd / EF34GH', 'AB12CD & ef34gh', 'AB12CD/EF34GH', 'ab12cd and ef34gh', 'AB12CD + EF34GH'].map((s): [string, Value, unknown] => ['HUID', s, 'AB12CD, EF34GH']),
     ['HUID', 'AB12C', '“AB12C” cannot be entered. A HUID has six letters or digits, for example AB12CD. Between two of them stands a comma.'],
-    ['Reference number', 1001, '1001'],
+    ['Reference number', 1001, '1001'], ['Reference number', 'K'.repeat(60), 'K'.repeat(60)], ['Reference number', 'K'.repeat(61), 'this has 61 signs, and is no number. Write the number of the piece, and nothing else.'],
     // The choices of the admin, by their words, however they are written.
     ['How it is sold', 'by enquiry ONLY', 'enquire'], ['How it is sold', null, 'buy'], ['Is it ready, or made to order?', 'Made-to-order', 'made-to-order'], ['Is it ready, or made to order?', 'Ready', 'available'], ['Is it ready, or made to order?', null, 'available'],
     ['Is it ready, or made to order?', 'on order', '“on order” is not in the list. Choose Available, Made to order or Sold.'],
@@ -318,6 +332,17 @@ describe('the price that the site works out', () => {
     const diamond = { Stone: 'Polki' }, ruby = { Stone: 'Ruby' }
     expect(await says([{}, { Diamonds: 50000 }, { 'Coloured stones': 900 }, { Diamonds: 0, 'Coloured stones': 0 }], [[1, diamond], [1, ruby], [2, diamond], [3, diamond], [3, ruby], [4, diamond], [4, ruby]])).toEqual([without('Diamonds', 'KD-1 and KD-3'), without('Coloured stones', 'KD-1')])
   })
+  it('does not count when a fixed one is written, and that is said', async () => {
+    const fixed = { 'Fixed price instead': 90000 }, none = { ...fixed, Labour: null }
+    expect(await says([fixed, { ...none, Diamonds: 500 }, { ...none, 'Coloured stones': 500 }, none, { ...fixed, 'Gold to charge': null }, { ...fixed, 'Is it ready, or made to order?': 'Sold' }, {}])).toEqual(['A fixed price is written for KD-1, KD-2 and KD-3, and also the amounts that make up a price. The site shows the fixed one, which does not follow the gold rate. Empty that cell if it should.'])
+  })
+  it('is not there for gold without a rate of its own, and that is said', async () => {
+    const nine = { 'Gold purity': '9 carat (375)' }
+    expect(await says([nine, { ...nine, 'Fixed price instead': 30000 }, { ...nine, 'How it is sold': 'By enquiry only' }, { ...nine, 'Is it ready, or made to order?': 'Sold' }, {}])).toEqual(['There is no rate of the day for the gold of KD-1, so the site works out no price, and nobody can buy it online. Write one under “Fixed price instead”.'])
+  })
+  it('is looked at once more when the gold to charge is far from the net weight', async () => {
+    expect(await says([[4, 42], [42, 4.2], [4, 4.6], [4, 8], [4, 2]].map(([net, charged]) => ({ 'Net weight': net, 'Gold to charge': charged })))).toEqual(['The gold to charge of KD-1 and KD-2 is more than twice the net weight, or less than half of it. Look whether the point is in the right place.'])
+  })
   it('is looked at once more when the labour is so small that it may be meant for one gram', async () => {
     expect(await says([{ 'Gold to charge': 64, Labour: 650 }, { 'Gold to charge': 64, Labour: 41600 }, { 'Gold to charge': 1.2, Labour: 300 }, { Labour: 0 }])).toEqual(['The labour of KD-1 is less than 100 rupees for each gram of gold. Look whether it is written for the whole piece, and not for one gram.'])
   })
@@ -337,6 +362,9 @@ describe('a day', () => {
     ['24 Foo 2026', '“24 Foo 2026” is not clear. Write the day, the month and the year, for example 24/12/2026.'],
     ['27/12/2026', '“27/12/2026” is still to come. Write the day on which it was taken.'],
     [{ day: '2027-01-05' }, '“5 January 2027” is still to come. Write the day on which it was taken.'],
+    // Of “2026” alone, a cell for days makes the day with that number.
+    [{ day: '1905-07-18' }, '“18 July 1905” cannot be right. Write the day, the month and the year, for example 24/12/2026.'], ['31/12/1989', '“31/12/1989” cannot be right. Write the day, the month and the year, for example 24/12/2026.'], ['1/1/1990', '1990-01-01'],
+    [{ time: '10:30' }, 'the spreadsheet has made a time of this, 10:30. Write the day, the month and the year, for example 24/12/2026.'],
   ])('written %j is %s', async (value, is) => { expect(await taken(value)).toBe(is) })
 })
 
@@ -351,11 +379,17 @@ describe('the sheets', () => {
     expect(pieces.map((p) => [p.row, p.reference, p.name, p.boxes.netWeight, (p.boxes.stones as Line[]).map((s) => s.type)])).toEqual([[5, 'KD-1001', 'Invented ring', 4.2, []], [7, 'KD-1002', 'Invented chain', 9, ['Ruby']]])
     expect(remarks).toEqual(['The sheet “Sheet1” is not read.', 'Pieces: “Old price” is not a heading of the workbook, so nothing beneath it is read.', 'The gold to charge is not written for KD-1001 and KD-1002. The net weight is entered there.'])
   })
+  it('do not take a picture that somebody has put into them, and that is said', async () => {
+    const more = (...names: string[]) => zip({ ...parts(['Pieces'], { 'xl/worksheets/sheet1.xml': `<worksheet><sheetData>${[['Reference number*', 'Name*'], ['KD-1', 'a']].map((r) => `<row>${r.map((w) => `<c t="inlineStr"><is><t>${w}</t></is></c>`).join('')}</row>`).join('')}</sheetData></worksheet>` }), ...Object.fromEntries(names.map((n) => [`xl/media/${n}`, 'x'])) })
+    const says = async (...names: string[]) => (await readIn({ 'p.xlsx': more(...names) })).remarks
+    expect([await says(), await says('image1.jpeg'), await says('image1.jpeg', 'image2.png')]).toEqual([[], ['There is 1 picture inside the workbook, which is not loaded. A photograph lies beside the workbook, as a file in the folder.'], ['There are 2 pictures inside the workbook, which are not loaded. A photograph lies beside the workbook, as a file in the folder.']])
+  })
   it('say which heading is missing when one was written in another way', async () => {
-    expect((await readIn({ 'p.xlsx': book({ Pieces: [[...SHEETS.Pieces.map((x) => x.heading.replace('Net weight', 'Net wieght')), null, { day: '2026-12-24' }], ['KD-1', 'Invented', ...Array(8).fill(null), 4.2, ...Array(20).fill(null), 'by the window', 'weighed again']] }) })).remarks).toEqual([
+    expect((await readIn({ 'p.xlsx': book({ Pieces: [[...SHEETS.Pieces.map((x) => x.heading.replace('Net weight', 'Net wieght')), null, { day: '2026-12-24' }, { time: '10:30' }], ['KD-1', 'Invented', ...Array(8).fill(null), 4.2, ...Array(20).fill(null), 'by the window', 'weighed again', 'later']] }) })).remarks).toEqual([
       'Pieces: “Net wieght (g)” is not a heading of the workbook, so nothing beneath it is read. The sheet has no “Net weight (g)”.',
       'Pieces: something stands in column AF, which has no heading. It is not read.',
       'Pieces: “24 December 2026” is not a heading of the workbook, so nothing beneath it is read. The sheet has no “Net weight (g)”.',
+      'Pieces: “10:30” is not a heading of the workbook, so nothing beneath it is read. The sheet has no “Net weight (g)”.',
     ])
   })
   it.each<[string, Parameters<typeof book>[0], string[]]>([
@@ -445,6 +479,11 @@ describe('a piece', () => {
       'Pieces, row 7, Report number: “2216549872” stands in row 6 as well. Each piece has one of its own.',
     ])
   })
+  it('whose number is told from another only by a hyphen or a blank is a piece of its own, and that is said', async () => {
+    const { pieces, mistakes, remarks } = await readIn({ 'p.xlsx': filled({ Pieces: ['KD-1001', 'KD1001', 'KD-100-1', 'KD–1002', 'KD-1002'].map((r) => ({ 'Reference number': r, Name: 'a' })) }) })
+    const says = (a: string, b: string) => `Only a hyphen or a blank tells ${a} from ${b}. Each is loaded as a piece of its own. If they are one, take one of the two rows out.`
+    expect([pieces.length, mistakes, remarks]).toEqual([5, [], [says('KD1001', 'KD-1001'), says('KD-1002', 'KD–1002')]])
+  })
   it('has every mistake named at once, in the order of the sheets and of their rows', async () => {
     expect(await wrongIn({ Pieces: [{ ...RING, 'Net weight': '4,2', Labour: '1.8 lakh' }, { 'Reference number': 'KD-1002', Name: 'b', HUID: 'x' }, { 'Reference number': 'KD-1002', Name: 'c' }, { 'Reference number': 'KD-1004', Name: 'd', HUID: 'y' }], Stones: [{ 'Reference number': 'KD-1009', Stone: 'Ruby' }], Photographs: [{ 'File name': 'a.jpg', 'Reference number': 'KD-1001', 'Taken on': 'yesterday' }] })).toEqual([
       'Pieces, row 2, Net weight: “4,2” is not clear. Write 4.2.',
@@ -458,10 +497,12 @@ describe('a piece', () => {
     ])
   })
   it('is found by its number however that is written, as long as only one fits', async () => {
-    const two = [{ 'Reference number': 'KD-10-01', Name: 'a' }, { 'Reference number': 'KD-100-1', Name: 'b' }, { 'Reference number': 'Set 7/B', Name: 'c' }], stone = (reference: string) => ({ 'Reference number': reference, Stone: 'Ruby' })
+    const two = [{ 'Reference number': 'KD-10-01', Name: 'a' }, { 'Reference number': 'KD 10 01', Name: 'b' }, { 'Reference number': 'Set 7/B', Name: 'c' }], stone = (reference: string) => ({ 'Reference number': reference, Stone: 'Ruby' })
     const { pieces, mistakes } = await readIn({ 'p.xlsx': filled({ Pieces: two, Stones: [stone('kd-10-01'), stone('SET 7 B'), stone('set7b')] }) })
     expect([mistakes, pieces.map((p) => (p.boxes.stones as Line[]).length)]).toEqual([[], [1, 0, 2]])
-    expect(await wrongIn({ Pieces: two, Stones: [stone('KD 1001')] })).toEqual(['Stones, row 2, Reference number: “KD 1001” fits KD-10-01 and KD-100-1. Write it as it stands on the sheet “Pieces”.'])
+    expect(await wrongIn({ Pieces: two, Stones: [stone('KD/10/01')] })).toEqual(['Stones, row 2, Reference number: “KD/10/01” fits KD-10-01 and KD 10 01. Write it as it stands on the sheet “Pieces”.'])
+    // What stands between two figures counts: these could be the first stones of KD-100.
+    expect(await wrongIn({ Pieces: [RING], Stones: [stone('KD-100-1')] })).toEqual(['Stones, row 2, Reference number: “KD-100-1” is not on the sheet “Pieces”. Is KD-1001 meant? Write it as it stands there.'])
   })
 })
 
@@ -536,7 +577,14 @@ describe('a photograph', async () => {
     ['with the number of another', { 'KD-1001-1.jpg': gold, 'more/KD-1001-1.jpg': red }, [], ['KD-1001-1.jpg and more/KD-1001-1.jpg both have the number 1 of KD-1001. Give one of them another number. Their order is their order on the page.']],
   ])('%s is a mistake', async (_, files, rows, says) => { expect((await shown(files, rows)).mistakes).toEqual(says) })
   it('called after two pieces at once is a mistake', async () => {
-    expect((await shown({ 'KD 1001 1.jpg': gold }, [], [{ 'Reference number': 'KD-10-01', Name: 'a' }, { 'Reference number': 'KD-100-1', Name: 'b' }])).mistakes).toEqual(['KD 1001 1.jpg fits KD-10-01 and KD-100-1. Write the number of its piece as it stands on the sheet “Pieces”, or give it a row on the sheet “Photographs”.'])
+    expect((await shown({ 'KD_10_01_1.jpg': gold }, [], [{ 'Reference number': 'KD-10-01', Name: 'a' }, { 'Reference number': 'KD 10 01', Name: 'b' }])).mistakes).toEqual(['KD_10_01_1.jpg fits KD-10-01 and KD 10 01. Write the number of its piece as it stands on the sheet “Pieces”, or give it a row on the sheet “Photographs”.'])
+  })
+  it('of a piece that is not in the workbook goes to no other whose number has the same figures', async () => {
+    // The first one of KD-100, and the first one of 1.
+    const { of, mistakes, remarks } = await shown({ 'KD-100-1.jpg': gold, '1-1.jpg': red, '1 1 worn.jpg': blue, 'KD-1001-1.jpg': green }, [], [RING, { 'Reference number': '11', Name: 'Invented chain' }])
+    expect([of, mistakes, remarks]).toEqual([{ 'KD-1001': ['KD-1001-1.jpg'], 11: [] }, [], ['These photographs belong to no piece, and are not loaded: 1 1 worn.jpg, 1-1.jpg and KD-100-1.jpg. Give each a row on the sheet “Photographs”, or a name such as KD-1001-1.jpg.']])
+    // Where a number has a sign between two figures, a name has one too, whichever it is.
+    expect((await shown({ '22_1107 front.jpg': gold, '221107 back.jpg': red }, [], [{ 'Reference number': '22/1107', Name: 'a' }])).of).toEqual({ '22/1107': ['22_1107 front.jpg'] })
   })
   it('with its folder in front of it, in the way of either computer, is found', async () => {
     expect((await shown({ 'a/x.jpg': gold, 'b/x.jpg': red }, [{ 'File name': 'B\\X.jpg', 'Reference number': 'KD-1001' }])).of['KD-1001']).toEqual(['b/x.jpg'])
@@ -545,7 +593,26 @@ describe('a photograph', async () => {
     const at = (name: string, reference?: string) => ({ 'File name': `"C:\\Users\\Shop\\First pieces\\${name}"`, 'Reference number': reference }), { of, mistakes } = await shown({ 'KD-1001-1.jpg': gold, 'IMG_1.jpg': red, 'worn/IMG_1.jpg': blue }, [at('KD-1001-1.jpg'), at('worn\\IMG_1.jpg', 'KD-1002')])
     expect([of['KD-1001'], of['KD-1002'], mistakes]).toEqual([['KD-1001-1.jpg'], ['worn/IMG_1.jpg'], []])
   })
-  it('saved as JPEG beside the file of the iPhone is taken in its place', async () => { expect(await shown({ 'KD-1001-1.HEIC': heic, 'KD-1001-1.jpg': gold })).toMatchObject({ of: { 'KD-1001': ['KD-1001-1.jpg'] }, mistakes: [], remarks: [] }) })
+  it('is found by its name, whatever kind of blank and which signs that nobody sees stand in it', async () => {
+    // A Mac writes a narrow blank before PM. Of two blanks a cell keeps one.
+    const { of, mistakes } = await shown({ 'Screenshot 2026-12-24 at 5.30.12\u202fPM.jpg': gold, 'front  view.jpg': red, '\u200eattached.jpg': blue }, ['Screenshot 2026-12-24 at 5.30.12 PM.jpg', 'front  view.jpg', '\u200eattached.jpg'].map((name) => ({ 'File name': name, 'Reference number': 'KD-1001' })))
+    expect([of['KD-1001'].length, mistakes]).toEqual([3, []])
+  })
+  it('saved as JPEG beside the file of the camera, or of the iPhone, is taken in its place', async () => {
+    expect(await shown({ 'KD-1001-1.HEIC': heic, 'KD-1001-1.jpg': gold, 'KD-1001-2.CR2': 'raw', 'KD-1001-2.psd': 'layers', 'KD-1001-2.JPG': red, 'KD-1002-1.dng': 'raw' })).toMatchObject({ of: { 'KD-1001': ['KD-1001-1.jpg', 'KD-1001-2.JPG'] }, mistakes: ['KD-1002-1.dng is no photograph that the site takes. Save it as JPEG, and put that into the folder in its place.'], remarks: [] })
+  })
+  it('that cannot be opened is named like any other mistake, and so is a workbook', async () => {
+    const wrongWith = async (links: Record<string, string>) => {
+      const folder = await mkdtemp(path.join(tmpdir(), 'first-pieces-'))
+      folders.push(folder)
+      if (!links['p.xlsx']) await writeFile(path.join(folder, 'p.xlsx'), filled({ Pieces: TWO }))
+      for (const [name, to] of Object.entries(links)) await symlink(to, path.join(folder, name))
+      return (await readPieces(folder, c, NOW)).mistakes
+    }
+    // The first one leads nowhere. The second one is there, and does not let itself be read.
+    expect(await wrongWith({ 'KD-1001-1.jpg': 'nowhere', 'KD-1002-1.png': '/proc/self/mem' })).toEqual(['KD-1001-1.jpg cannot be opened. Copy it into the folder once more.', 'KD-1002-1.png cannot be opened. Copy it into the folder once more.'])
+    expect(await wrongWith({ 'p.xlsx': 'nowhere' })).toEqual(['“p.xlsx” cannot be opened. Close it in every other program, and copy it into the folder once more.'])
+  })
   it('whose name begins with the number of a piece belongs to it, after those that have a number, and a copy keeps the number of the first', async () => {
     const colours = await Promise.all(['white', 'black', 'grey', 'pink', 'brown', 'navy'].map((x) => picture(x)))
     const { of, mistakes, remarks } = await shown({ 'KD-1001 worn.jpg': gold, 'kd1001 from the front 2.jpg': red, 'KD-1001-3 - Copy.jpg': blue, 'KD-1001-2.jpg': green, 'Copy of KD-1002-2.jpg': colours[0], 'KD-1002-1 copy 2.jpg': colours[1], 'KD-1002-3 - Copy (2).jpg': colours[2], 'KD-10011.jpg': colours[3] })
@@ -573,6 +640,8 @@ describe('the folder', () => {
   it('is there, and is a folder', async () => {
     expect((await readPieces('/nowhere/at/all', c)).mistakes).toEqual(['There is no folder /nowhere/at/all.'])
     expect((await readPieces('package.json', c)).mistakes).toEqual(['package.json is a file. Name the folder in which it lies.'])
+    const long = `/${'x'.repeat(300)}`
+    expect((await readPieces(long, c)).mistakes).toEqual([`${long} cannot be opened (ENAMETOOLONG). Copy the folder to another place on this computer, and name that one.`])
   })
   it.each<[string, Record<string, Buffer | string>, string]>([
     ['without a workbook', { 'a.jpg': 'x' }, 'There is no workbook (.xlsx) in the folder. Put the filled copy of first-pieces.xlsx into it.'],

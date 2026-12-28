@@ -5,7 +5,7 @@ import { APIError, type CollectionSlug, createLocalReq, type Field, isolateObjec
 import { huidsOf, pieceProblems, sameReport } from '@/hooks/pieces'
 import { checkPublishable, wordProblems } from '@/hooks/publishRules'
 import type { Piece as Entry } from '@/payload-types'
-import { bare } from './cells'
+import { bare, numbered } from './cells'
 import { inOrder, type Photograph, type Piece, type Read, some as someOf } from './firstPieces'
 import { ratesToday } from './goldRate'
 import { remember } from './leftovers'
@@ -83,11 +83,11 @@ export async function loadPieces(payload: Payload, read: Read, { write = false, 
   const look = async (by = req, only?: Piece) => {
     const some = only ? [only] : read.pieces, notes = await notesOf(only ? { equals: ofPiece(only) } : { like: 'first-pieces/piece/' }, by)
     const all = await find('pieces', {}, { draft: true, select: { reference: true, name: true, huid: true, certificateLab: true, certificateNumber: true, deletedAt: true } }, by), ids = [...notes.values()].map((n) => n.id)
-    const why = await inHand(by, 'pieces', all.filter((d) => ids.includes(d.id) || some.some((p) => d.reference && bare(p.reference) === bare(String(d.reference)))))
+    const why = await inHand(by, 'pieces', all.filter((d) => ids.includes(d.id) || some.some((p) => d.reference && numbered(p.reference) === numbered(String(d.reference)))))
     const known = (p: Piece): Known => {
       const note = notes.get(ofPiece(p)), its = all.filter((d) => d.id === note?.id || (d.reference && tidy(d.reference) === tidy(p.reference))), there = its.filter((d) => !d.deletedAt)
       // Only a hyphen or a blank is different. A number that the workbook has as well belongs to another piece.
-      const alike = there.length ? [] : all.filter((d) => !d.deletedAt && d.reference && bare(String(d.reference)) === bare(p.reference) && !read.pieces.some((o) => tidy(o.reference) === tidy(d.reference)))
+      const alike = there.length ? [] : all.filter((d) => !d.deletedAt && d.reference && numbered(String(d.reference)) === numbered(p.reference) && !read.pieces.some((o) => tidy(o.reference) === tidy(d.reference)))
       const held = there.find(why), other = alike.find(why), found = there.find((d) => d.id === note?.id) ?? there[0] ?? alike[0]
       return { note, id: found?.id, why: held ? why(held) : other ? `“${other.reference}” is in the admin already. If it is the same piece, write its number in the workbook as it stands there` : found ? undefined : its.length ? TRASHED : note && GONE }
     }

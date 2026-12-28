@@ -47,6 +47,12 @@ describe('what Excel writes', () => {
     expect(page('<row r="3"><c r="C3"><v>4.2000000000000002</v></c><c r="D3" s="1"/><c r="AB3" t="str"><f>A1&amp;"x"</f><v>x</v></c></row><row r="900"><c r="A900" t="b"><v>1</v></c><c r="B900" t="e"><f>1/0</f><v>#N/A</v></c><c r="C900" t="str"><f>IF(A1="","","x")</f><v></v></c><c r="D900"><f>A1*2</f></c><c r="E900"><v>1.2E5</v></c></row><row r="901" ht="15"/>'))
       .toEqual({ Pieces: [[3, undefined, undefined, 4.2, ...Array(23).fill(undefined), undefined, 'x'], [900, true, { fault: '#N/A' }, undefined, { fault: '' }, 120000]] })
   })
+  it('breaks off in the middle of a sign when a cell is full. Half a sign fits into no text, and no database takes it', () => {
+    expect(page('<row r="1"><c r="A1" t="inlineStr"><is><t>Invented ring _xD83D_</t></is></c><c r="B1" t="str"><v>_xD83D__xDE00_ and &#xD83D;&#128512;&#xDE00;</v></c></row>')).toEqual({ Pieces: [[1, 'Invented ring ', '😀 and 😀']] })
+  })
+  it('knows five signs by a name, and no word of a program is taken for one', () => {
+    expect(page('<row r="1"><c r="A1" t="inlineStr"><is><t>&amp;lt; &constructor; &toString; &nbsp;</t></is></c></row>')).toEqual({ Pieces: [[1, '&lt; &constructor; &toString; &nbsp;']] })
+  })
   it('writes one number into cells that belong together, where people see it in each of them', () => {
     expect(page('<row r="1"><c r="A1" t="inlineStr"><is><t>KD-1</t></is></c><c r="B1"><v>1</v></c></row><row r="2"><c r="A2"/><c r="B2"><v>2</v></c></row><row r="3"><c r="B3"><v>3</v></c></row><row r="5"><c r="A5" t="inlineStr"><is><t>Across</t></is></c></row>', {}, '<mergeCells count="3"><mergeCell ref="A1:A3"/><mergeCell ref="A5:C5"/><mergeCell ref="D1:D2000"/></mergeCells>'))
       .toEqual({ Pieces: [[1, 'KD-1', 1], [2, 'KD-1', 2], [3, 'KD-1', 3], [5, 'Across']] })
@@ -72,6 +78,18 @@ describe('what the apps on a phone and other programs write', () => {
     expect(page('<x:row><x:c t="inlineStr"><x:is><x:r><x:t>Invented </x:t></x:r><x:r><x:rPr><x:b/></x:rPr><x:t>ring</x:t></x:r></x:is></x:c><x:c><x:v>4.2</x:v></x:c><x:c t="inlineStr"><x:is><x:t><![CDATA[a < b]]></x:t></x:is></x:c></x:row><!-- <row><c><v>9</v></c></row> --><x:row r="5"><x:c r="B5"><x:v>1</x:v></x:c><x:c><x:v>2</x:v></x:c></x:row><x:row><x:c><x:v>3</x:v></x:c></x:row>'))
       .toEqual({ Pieces: [[1, 'Invented ring', 4.2, 'a < b'], [5, undefined, 1, 2], [6, 3]] })
   })
+  it('says where a cell stands in ways of its own', () => {
+    expect(page('<row><c r="A7"><v>1</v></c><c r="$B$7"><v>2</v></c><c r="c7"><v>3</v></c></row><row><c r="here"><v>4</v></c><c><v>5</v></c></row>')).toEqual({ Pieces: [[7, 1, 2, 3], [8, 4, 5]] })
+  })
+  it('is written in one of the two ways that the format allows, and in a third one it is not guessed at', () => {
+    const words = '<?xml version="1.0"?><worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Café ₹ മോതിരം</t></is></c></row></sheetData></worksheet>', little = Buffer.from(`\ufeff${words}`, 'utf16le')
+    for (const xml of [Buffer.from(`\ufeff${words}`), little, Buffer.from(little).swap16()]) expect(read(zip({ ...parts(['Pieces']), 'xl/worksheets/sheet1.xml': xml }))).toEqual({ Pieces: [[1, 'Café ₹ മോതിരം']] })
+    expect(read(zip({ ...parts(['Pieces']), 'xl/worksheets/sheet1.xml': Buffer.from(words.replace(/ ₹.*?</, '<'), 'latin1') }))).toBe('“pieces.xlsx” is damaged, or was not copied whole. Copy it once more. If that does not help, open it in Excel and save it again.')
+  })
+  it('has pictures in it, which are counted, because nobody sees that they are not read', () => {
+    const one = (more: Record<string, string>) => sheetsIn('pieces.xlsx', zip({ ...parts(['Pieces']), 'xl/worksheets/sheet1.xml': '<worksheet/>', ...more })).pictures
+    expect([one({}), one({ 'xl/media/image1.jpeg': 'x', 'xl/media/image2.PNG': 'x', 'xl/drawings/drawing1.xml': '<x/>' })]).toEqual([0, 2])
+  })
   it('is packed in other ways', () => {
     const files = { ...parts(['Pieces']), 'xl/worksheets/sheet1.xml': '<worksheet><sheetData><row r="1"><c r="A1"><v>7</v></c></row></sheetData></worksheet>' }
     const all = (more: object) => Object.fromEntries(Object.entries(files).map(([k, data]) => [k, { data: data as string, ...more }]))
@@ -84,14 +102,16 @@ describe('a day', () => {
   const day = (code: string, v: string, id?: number, more = {}) => { const all = page(`<row r="1"><c r="A1" s="1"><v>${v}</v></c></row>`, { ...styles(code, id), ...more }); return typeof all === 'string' ? all : all.Pieces[0][1] }
   it.each<[string, string, number | undefined, unknown]>([
     ['General', '46380', 14, { day: '2026-12-24' }], ['General', '46380', 22, { day: '2026-12-24' }], ['[$-4009]dd\\/mm\\/yyyy;@', '46380', undefined, { day: '2026-12-24' }], ['mmm', '46380', undefined, { day: '2026-12-24' }], ['dd mmm yyyy', '46380.9999', undefined, { day: '2026-12-24' }],
-    ['General', '46380', undefined, 46380], ['&quot;Dy&quot; 0.00', '46380', undefined, 46380], ['[Yellow]0.0_d', '46380', undefined, 46380], ['0.00\\d', '4.2', undefined, 4.2], ['General', '0.5', 20, 0.5], ['[h]:mm', '1.5', undefined, 1.5],
+    ['General', '46380', undefined, 46380], ['&quot;Dy&quot; 0.00', '46380', undefined, 46380], ['[Yellow]0.0_d', '46380', undefined, 46380], ['0.00\\d', '4.2', undefined, 4.2], ['&quot;Rs&quot;#,##0', '46380', undefined, 46380], ['Rs #,##0.00', '46380', undefined, 46380],
+    // “4:2”, a slip for 4.2, becomes two minutes past four, and that is 0.168 as a number.
+    ['General', '0.168055555555556', 20, { time: '04:02' }], ['General', '0.5', 47, { time: '12:00' }], ['[h]:mm', '0.0861111111111111', undefined, { time: '02:04' }], ['[$-4009]h:mm\\ AM/PM;@', '0.75', undefined, { time: '18:00' }], ['mm:ss.0', '0.25', undefined, { time: '06:00' }],
     ['dd/mm/yyyy', '1', undefined, { day: '1900-01-01' }], ['dd/mm/yyyy', '61', undefined, { day: '1900-03-01' }], ['dd/mm/yyyy', '0', undefined, 0], ['dd/mm/yyyy', '-3', undefined, -3], ['dd/mm/yyyy', '2958466', undefined, 2958466],
   ])('is told from a number by how it is shown: %s, %s', (code, v, id, is) => expect(day(code, v, id)).toEqual(is))
   it('is counted from another year in a file from an old Mac', () => {
     const old = { 'xl/workbook.xml': parts(['Pieces'])['xl/workbook.xml'].replace('<workbookPr ', '<workbookPr date1904="1" ') }
     expect(day('dd/mm/yyyy', '44918', undefined, old)).toEqual({ day: '2026-12-24' })
   })
-  it('can be written out in the strict form of the format', () => expect(page('<row r="1"><c r="A1" t="d"><v>2026-12-24T10:30:00</v></c></row>')).toEqual({ Pieces: [[1, { day: '2026-12-24' }]] }))
+  it('can be written out in the strict form of the format', () => expect(page('<row r="1"><c r="A1" t="d"><v>2026-12-24T10:30:00</v></c><c r="B1" t="d"><v>16:42:00</v></c><c r="C1" t="d"><v>PT4H2M</v></c></row>')).toEqual({ Pieces: [[1, { day: '2026-12-24' }, { time: '16:42' }, 'PT4H2M']] }))
 })
 
 describe('a file that is not such a workbook', () => {
@@ -146,5 +166,8 @@ describe('a file that is too large', () => {
     const rows = (n: number): (Value[] | null)[] => Array.from({ length: n * 2 }, (_, i) => (i % 2 ? [false, '', false] : [`KD-${i}`]))
     expect((read(book({ Pieces: rows(2000) })) as Record<string, unknown[]>).Pieces).toHaveLength(2000)
     expect(read(book({ Pieces: [['Name*']], Stones: rows(2001) }))).toBe('“pieces.xlsx” has more than 2,000 rows on the sheet “Stones”. Divide it into two files, and load one after the other.')
+  })
+  it('is given up at the first row too many, and what stands behind it is not read', () => {
+    expect(page(`${Array.from({ length: 2001 }, (_, i) => `<row r="${i + 1}"><c r="A${i + 1}"><v>1</v></c></row>`).join('')}<row r="2002"><c`)).toBe('“pieces.xlsx” has more than 2,000 rows on the sheet “Pieces”. Divide it into two files, and load one after the other.')
   })
 })

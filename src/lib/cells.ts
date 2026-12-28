@@ -13,18 +13,25 @@ export class Wrong extends Error {}
 export const wrong = (says: string): never => { throw new Wrong(says) }
 /** Only letters and figures: capitals, blanks and hyphens make no other word of one. */
 export const bare = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '')
+/** The number of a piece in the same way, but what stands between two figures counts: KD-100-1 is not KD-1001, and may be the first photograph of KD-100. */
+export const numbered = (s: string) => s.normalize('NFKC').split(/(?<=\d)[^\p{L}\p{M}\p{N}]+(?=\d)/u).map(bare).join('-')
+/** Words without what nobody sees in them: which blank it is, and signs that a telephone puts around a number. The two that join the letters of Malayalam stay. */
+export const plainly = (s: string) => oneLine(s.normalize('NFC').replace(/[\u00ad\u061c\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g, ''))
 const orList = (words: string[]) => `${words.slice(0, -1).join(', ')} or ${words.at(-1)}`
 
 /** What a cell shows on the screen, in one line. */
-export const inWords = (cell: Cell) => oneLine(typeof cell !== 'object' ? String(cell ?? '') : 'day' in cell ? dayInWords(cell.day) : cell.fault)
-/** What somebody writes where there is nothing to say. */
-const NOTHING = /^([-–—.]+|n\.?\/?a\.?)$/i
+export const inWords = (cell: Cell) => oneLine(typeof cell !== 'object' ? String(cell ?? '') : 'day' in cell ? dayInWords(cell.day) : 'time' in cell ? cell.time : cell.fault)
+/** What somebody writes where there is nothing to say, and where the same is meant as in the row above. An error that was copied from another list comes as words. */
+const NOTHING = /^([-–—.]+|n\.?\/?a\.?)$/i, ABOVE = /^[-–—\s]*(["“”„″〃]|''|’’|,,|do|ditto|same|(same )?as above)[-–—.\s]*$/i, ERROR = /^(#[A-Z]+(\/0)?[!?]|#N\/A|#{3,}|Err:\d+)$/
 /** What stands in a cell, or nothing. `instead`: what to do when a tick or a date stands in it. */
 function said(cell: Cell, instead: string): string | null {
   if (typeof cell === 'boolean') return wrong(`there is a tick in this cell. ${instead}`)
-  if (typeof cell === 'object') return wrong('day' in cell ? `the spreadsheet has made a date of this, ${dayInWords(cell.day)}. ${instead}` : cell.fault ? `the formula in this cell gives ${cell.fault}. Write the value itself.` : 'there is a formula in this cell whose result was not saved. Open the file in Excel, save it again, or write the value itself.')
+  if (typeof cell === 'object' && !('fault' in cell)) return wrong(`the spreadsheet has made a ${'day' in cell ? 'date' : 'time'} of this, ${inWords(cell)}. ${instead}`)
+  if (typeof cell === 'object' && !cell.fault) return wrong('there is a formula in this cell whose result was not saved. Open the file in Excel, save it again, or write the value itself.')
   // A sum keeps traces of how a computer counts, such as 4.2000000000000455, which nobody has written and no cell shows.
-  const s = typeof cell === 'number' ? String(Number.isInteger(cell) ? cell : Number(cell.toPrecision(12))) : (cell ?? '').normalize('NFC').replace(/[\u200b\u2060\ufeff]/g, '').split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).join('\n').trim()
+  const s = typeof cell === 'object' ? cell.fault : typeof cell === 'number' ? String(Number.isInteger(cell) ? cell : Number(cell.toPrecision(12))) : (cell ?? '').split('\n').map(plainly).join('\n').trim()
+  if (typeof cell === 'object' || ERROR.test(s)) wrong(`there is an error in this cell, ${s}. Write the value itself.`)
+  if (ABOVE.test(s)) wrong(`“${s}” stands for the cell above. Write it out in each row.`)
   return !s || NOTHING.test(s) ? null : s
 }
 const words = (cell: Cell) => said(cell, typeof cell === 'boolean' ? 'Write it in words.' : 'Format the cell as text, and write it again.')
@@ -61,8 +68,8 @@ const figure = ({ unit, same = [], other = [], write, weight, money, time }: Fig
   // An empty cell looks forgotten, so somebody writes “not known” into it.
   if (!/\d/.test(s)) unclear(`${write.slice(0, -1)}, or leave the cell empty until it is known.`, 'is not a number')
   if (money && /%|\bper ?cent\b/i.test(s)) unclear(write, 'is a percentage, and not an amount')
-  const [, longer, unitOf = ''] = (time && /^\d+\s*(?:-|–|to|or)\s*(\d+)\s*(\D*)$/i.exec(s)) || []
-  if (longer) unclear(`Write the longer one: ${Number(longer) * (by(same, unitOf.trim()) ?? 1)}.`, 'names two figures')
+  const [, one, two, unitOf = ''] = (time && /^(\d+)\s*(?:-|–|to|or)\s*(\d+)\s*(\D*?)\.?$/i.exec(s)) || [], many = !unitOf || unit.test(unitOf) ? 1 : by([...same, ...other], unitOf)
+  if (one && many) unclear(`Write the longer one: ${Math.max(Number(one), Number(two)) * many}.`, 'names two figures')
   const [, written = '', behind = ''] = /^([-+]?[\d.,][\d.,\s]*)(.*)$/s.exec(money ? s.replace(/^(₹|rs\.?|inr|rupees)\s*/i, '') : s) ?? []
   let n = written.trim()
   // 1,20,000 as it is written in India, and 120,000 as elsewhere, are the same amount.
@@ -73,6 +80,8 @@ const figure = ({ unit, same = [], other = [], write, weight, money, time }: Fig
   const word = behind.trim().replace(/\.$/, ''), times = (many: number) => Number((Number(n) * many).toPrecision(12)), asked = by(other, word), turned = by(same, word)
   if (asked) unclear(`Write ${times(asked)} if that is meant.`)
   if (word && !turned && !unit.test(word)) unclear()
+  // Paise have two figures, but for those that a formula has worked out.
+  if (money && typeof cell === 'string' && /^[1-9]\d{0,2}\.\d{3}$/.test(n)) unclear(`Write ${n.replace('.', '')} or ${Number(n)}.`)
   if (Number(n) < 0 || (weight && !Number(n))) wrong(`“${s}” cannot be right. Leave the cell empty if it is not known.`)
   // Many shops reckon their labour in per cent, and of “14%” a cell for figures makes 0.14. Taken for rupees it would leave the labour out of the price.
   if (money && Number(n) && Number(n) < money) unclear(write, money > 1 ? `looks like ${Number(n) < 1 ? times(100) : Number(n)} per cent` : 'is less than one rupee')
@@ -85,7 +94,7 @@ export const FIGURES = {
   carats: figure({ unit: /^(cts?|carats?)$/i, same: [[/^cents?$/i, 0.01]], write: 'Write the weight in carats, for example 0.45.', weight: true }),
   millimetres: figure({ unit: /^mm$/i, write: 'Write the diameter in millimetres, for example 16.5.' }),
   many: figure({ unit: /^(nos?|pcs?|pieces?|stones?)$/i, write: 'Write the number of stones, for example 12.' }),
-  days: figure({ unit: /^days?$/i, same: [[/^weeks?$/i, 7]], write: 'Write the number of days, for example 21.', time: true }),
+  days: figure({ unit: /^days?$/i, same: [[/^weeks?$/i, 7]], other: [[/^months?$/i, 30]], write: 'Write the number of days, for example 21.', time: true }),
   rupees: figure({ ...RUPEES, write: 'Write the whole amount in rupees, for example 120000.', money: 1 }),
   labour: figure({ ...RUPEES, write: 'Write the labour of the whole piece in rupees, for example 11200.', money: 100 }),
 }
@@ -127,6 +136,8 @@ export function dayOf(cell: Cell, today: string): string | null {
   const year = Number(written.padStart(4, '20')), iso = isoDay(year, month, day)
   if (written.length < 4 && year > Number(today.slice(0, 4))) return unclear(undefined, 'Write the year in full, for example 24/12/2026.')
   if (!iso) return unclear('is not in the calendar')
+  // Of “2026” alone, a cell for days makes 18 July 1905. There were no such photographs then.
+  if (iso < '1990') return unclear('cannot be right')
   return iso > today ? unclear('is still to come', 'Write the day on which it was taken.') : iso
 }
 

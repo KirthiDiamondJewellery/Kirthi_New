@@ -7,8 +7,8 @@ import { MB } from './fileKinds'
  * looks. A small reader of our own does for the one spreadsheet of this site; a package for all of them is a thousand
  * times as large, and has to be kept up to date.
  */
-/** A day has no time and no place on earth. A `fault` is what a formula gives instead of a value, or nothing when the program that saved the file did not work it out. */
-export type Cell = string | number | boolean | { day: string } | { fault: string } | undefined
+/** A day has no time and no place on earth. A `time` stands alone, as a spreadsheet makes one of “4:2”. A `fault` is what a formula gives instead of a value, or nothing when the program that saved the file did not work it out. */
+export type Cell = string | number | boolean | { day: string } | { time: string } | { fault: string } | undefined
 /** Only rows in which something stands, each with the number it has on the screen. */
 export type Sheet = { name: string; rows: { row: number; cells: Cell[] }[] }
 
@@ -22,17 +22,17 @@ const TOO_MUCH = 'unpacks to more than 100 MB, so it is not a list of pieces. Co
 export const NUMBERS = 'is a Numbers file. In Numbers choose File, Export To, Excel, and use the .xlsx that comes out.'
 const NOT = 'is not a spreadsheet. Put the workbook (.xlsx) into the folder.'
 
-/** The sheets of a workbook in their order, or one sentence that says why the file cannot be read and what to do. */
-export function sheetsIn(name: string, file: Buffer): { sheets: Sheet[]; refused?: undefined } | { refused: string; sheets?: undefined } {
-  try { return { sheets: read(file) } } catch (e) {
+/** The sheets of a workbook in their order, with how many pictures lie in the file, or one sentence that says why it cannot be read and what to do. */
+export function sheetsIn(name: string, file: Buffer): { sheets: Sheet[]; pictures: number; refused?: undefined } | { refused: string; sheets?: undefined; pictures?: undefined } {
+  try { return read(file) } catch (e) {
     const code = String((e as { code?: string }).code)
-    const says = e instanceof Refused ? e.message : code === 'ERR_BUFFER_TOO_LARGE' ? TOO_MUCH : code.startsWith('Z_') || e instanceof RangeError ? DAMAGED : null
+    const says = e instanceof Refused ? e.message : code === 'ERR_BUFFER_TOO_LARGE' ? TOO_MUCH : code.startsWith('Z_') || code === 'ERR_ENCODING_INVALID_ENCODED_DATA' || e instanceof RangeError ? DAMAGED : null
     if (!says) throw e
     return { refused: `“${name}” ${says}` }
   }
 }
 
-function read(file: Buffer): Sheet[] {
+function read(file: Buffer): { sheets: Sheet[]; pictures: number } {
   if (!file.length) no('is empty. It was probably not copied whole. Copy it once more.')
   if (file.length > FILE) no(`has ${Math.ceil(file.length / MB)} MB. The largest that is read has 20 MB. Photographs lie beside it in the folder, not inside it.`)
   if (file.readUIntBE(0, Math.min(4, file.length)) !== 0x504b0304) return notZip(file)
@@ -57,19 +57,19 @@ function read(file: Buffer): Sheet[] {
   } })
   if (!book) no(NOT)
   const other = (kind: string) => zip.open(all.find((r) => r.kind === kind)?.page ?? '') ?? ''
-  const words = wordsIn(other('sharedStrings')), days = daysIn(other('styles')), first = old ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, 30)
-  const day = (style: number, n: number) => {
-    if (!days.has(style) || n < 1 || n >= 2958466) return n
+  const words = wordsIn(other('sharedStrings')), shown = shownIn(other('styles')), first = old ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, 30)
+  const seen = (style: number, n: number) => {
+    const as = shown.get(style)
+    if (!as || n < (as === 'day' ? 1 : 0) || n >= 2958466) return n
+    if (as === 'time') return { time: new Date(Math.round(n * 1440) * 60000).toISOString().slice(11, 16) }
     // Excel counts a 29th of February in 1900, which there was not.
     return { day: new Date(first + (Math.floor(n) + (!old && n < 60 ? 1 : 0)) * 86400000).toISOString().slice(0, 10) }
   }
-  return named.flatMap(({ name, id }) => {
+  const sheets = named.flatMap(({ name, id }) => {
     const to = all.find((r) => r.id === id)
-    if (to && to.kind !== 'worksheet') return []
-    const rows = rowsIn(zip.open(to?.page ?? '') ?? no(DAMAGED), words, day)
-    if (rows.length > ROWS) no(`has more than 2,000 rows on the sheet “${name}”. Divide it into two files, and load one after the other.`)
-    return [{ name, rows }]
+    return to && to.kind !== 'worksheet' ? [] : [{ name, rows: rowsIn(zip.open(to?.page ?? '') ?? no(DAMAGED), words, seen, name) }]
   })
+  return { sheets, pictures: zip.names.filter((n) => /\/media\/./.test(n)).length }
 }
 
 /** Excel locks a workbook by putting it into a file of the old kind. */
@@ -100,6 +100,7 @@ export function unzip(file: Buffer) {
     at = extra + file.readUInt16LE(at + 32)
   }
   return {
+    names: [...files.keys()],
     has: (name: string) => files.has(name),
     open: (name: string) => {
       const f = files.get(name.toLowerCase())
@@ -108,15 +109,16 @@ export function unzip(file: Buffer) {
       const from = f.at + 30 + file.readUInt16LE(f.at + 26) + file.readUInt16LE(f.at + 28), packed = file.subarray(from, from + f.packed)
       const data = f.method === 8 ? inflateRawSync(packed, { maxOutputLength: Math.max(1, room) }) : f.method === 0 ? packed : no(DAMAGED)
       if ((room -= data.length) < 0) no(TOO_MUCH)
-      return crc32(data) === f.crc ? data.toString('utf8') : no(DAMAGED)
+      // The format allows two ways of writing, and the second one says so in its first two bytes.
+      return crc32(data) === f.crc ? new TextDecoder(data[0] === 0xff ? 'utf-16le' : data[0] === 0xfe ? 'utf-16be' : 'utf-8', { fatal: true }).decode(data) : no(DAMAGED)
     },
   }
 }
 
-const SIGNS: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }
-const plain = (s: string) => (s.includes('&') ? s.replace(/&(?:#(\d+)|#x([0-9a-f]+)|(\w+));/gi, (all, n?: string, hex?: string, name?: string) => (n || hex ? String.fromCodePoint(n ? Number(n) : parseInt(hex!, 16)) : (SIGNS[name!] ?? all))) : s)
-/** The words of a cell. Excel writes some signs as _x000D_. What cannot stand in a text, and in no database, goes. */
-const said = (s: string) => s.replace(/_x([0-9a-f]{4})_/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16))).replace(/\r\n?/g, '\n').replace(/[\0-\x08\x0b\x0c\x0e-\x1f]/g, '')
+const SIGNS = new Map([['amp', '&'], ['lt', '<'], ['gt', '>'], ['quot', '"'], ['apos', "'"]])
+const plain = (s: string) => (s.includes('&') ? s.replace(/&(?:#(\d+)|#x([0-9a-f]+)|(\w+));/gi, (all, n?: string, hex?: string, name?: string) => (n || hex ? String.fromCodePoint(n ? Number(n) : parseInt(hex!, 16)) : (SIGNS.get(name!) ?? all))) : s)
+/** The words of a cell. Excel writes some signs as _x000D_. What cannot stand in a text, and in no database, goes, and so does half a sign at the end of a full cell. */
+const said = (s: string) => s.replace(/_x([0-9a-f]{4})_/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16))).replace(/\r\n?/g, '\n').replace(/[\0-\x08\x0b\x0c\x0e-\x1f]|\p{Cs}/gu, '')
 const isTrue = (v?: string) => v === '1' || v === 'true'
 
 const TAG = /<(\/?)(?:[^\s/<>:]*:)?([^\s/<>]+)((?:"[^"<]*"|'[^'<]*'|[^"'<>])*)>/y
@@ -155,27 +157,32 @@ function wordsIn(xml: string) {
   return words.map(said)
 }
 
-/** The styles that show a number as a day. The first 163 ways of showing one have no words of their own in the file. */
-function daysIn(xml: string) {
-  const codes = new Map<string | undefined, string>(), days = new Set<number>()
+/** The styles that show a number as a day, or as a time alone. The first 163 ways of showing one have no words of their own in the file. */
+function shownIn(xml: string) {
+  const codes = new Map<string | undefined, string>(), shown = new Map<number, 'day' | 'time'>()
   let used = false, n = 0
-  const isDay = (id?: string) => { const code = codes.get(id); return code === undefined ? /^(1[4-7]|22|2[7-9]|3[0-6]|5[0-8])$/.test(id ?? '') : /[dy]|mmm/i.test(code.replace(/"[^"]*"|\[[^\]]*\]|[\\_*]./g, '')) }
+  const as = (id = '') => {
+    const code = codes.get(id)?.replace(/"[^"]*"|\[(?![hms]+\])[^\]]*\]|[\\_*]./gi, '')
+    if (code === undefined ? /^(1[4-7]|22|2[7-9]|3[0-6]|5[0-8])$/.test(id) : /[dy]|mmm/i.test(code)) return 'day'
+    // “Rs” has an s as well, and figures behind it. In a time only the parts of a second are written like those.
+    return (code === undefined ? /^(1[89]|2[01]|4[5-7])$/.test(id) : /[hs]/i.test(code) && !/[#?]|(^|[^.0])0/.test(code)) && 'time'
+  }
   walk(xml, {
     open: (tag, is) => {
       if (tag === 'numFmt') codes.set(is.numFmtId, is.formatCode ?? '')
       else if (tag === 'cellXfs') used = true
-      else if (tag === 'xf' && used) { if (isDay(is.numFmtId)) days.add(n); n++ }
+      else if (tag === 'xf' && used) { const kind = as(is.numFmtId); if (kind) shown.set(n, kind); n++ }
     },
     close: (tag) => { if (tag === 'cellXfs') used = false },
   })
-  return days
+  return shown
 }
 
-/** "AB12" is the 28th column, counted from 0, and the row 12. */
-const placeOf = (ref = '') => { const [, letters = '', row] = /^([A-Z]*)(\d*)$/i.exec(ref) ?? []; return { col: [...letters.toUpperCase()].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1, row: Number(row) } }
+/** "AB12" is the 28th column, counted from 0, and the row 12. Nothing else is a place. */
+const placeOf = (ref = '') => { const [, letters = '', row] = /^\$?([A-Z]+)\$?(\d+)$/i.exec(ref) ?? []; return { col: [...letters.toUpperCase()].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1, row: Number(row) } }
 
-function rowsIn(xml: string, words: string[], day: (style: number, n: number) => Cell) {
-  const rows = new Map<number, Cell[]>(), merged: string[] = []
+function rowsIn(xml: string, words: string[], seen: (style: number, n: number) => Cell, name: string) {
+  const rows = new Map<number, Cell[]>(), filled = new Set<number>(), merged: string[] = []
   let row = 0, col = -1, kind = '', style = 0, value = '', worked = false, part = false, aside = false
   const cell = (): Cell => {
     if (kind === 'inlineStr' || kind === 'str') return said(value) || undefined
@@ -183,13 +190,14 @@ function rowsIn(xml: string, words: string[], day: (style: number, n: number) =>
     if (kind === 's') return (words[Number(value)] ?? no(DAMAGED)) || undefined
     if (kind === 'b') return isTrue(value)
     if (kind === 'e') return { fault: value }
-    return kind === 'd' ? { day: value.slice(0, 10) } : Number.isNaN(Number(value)) ? value : day(style, Number(value))
+    if (kind === 'd') return /^\d{4}-/.test(value) ? { day: value.slice(0, 10) } : /^\d\d:/.test(value) ? { time: value.slice(0, 5) } : value
+    return Number.isNaN(Number(value)) ? value : seen(style, Number(value))
   }
   walk(xml, {
     // A row or a cell that does not say where it stands comes right after the one before.
     open: (tag, is) => {
       if (tag === 'row') { row = Number(is.r) || row + 1; col = -1 }
-      else if (tag === 'c') { col = is.r ? placeOf(is.r).col : col + 1; kind = is.t ?? ''; style = Number(is.s ?? 0); value = ''; worked = false }
+      else if (tag === 'c') { const at = placeOf(is.r); col = at.col < 0 ? col + 1 : at.col; row = at.row || row; kind = is.t ?? ''; style = Number(is.s ?? 0); value = ''; worked = false }
       else if (tag === 'v' || tag === 't') part = true
       else if (tag === 'f') worked = true
       else if (tag === 'rPh') aside = true
@@ -199,15 +207,20 @@ function rowsIn(xml: string, words: string[], day: (style: number, n: number) =>
     close: (tag) => {
       if (tag === 'v' || tag === 't') part = false
       else if (tag === 'rPh') aside = false
-      else if (tag === 'c') { const is = cell(); if (is !== undefined && col < COLUMNS) { if (!rows.has(row)) rows.set(row, []); rows.get(row)![col] = is } }
+      else if (tag === 'c') {
+        const is = cell()
+        if (is === undefined || col >= COLUMNS) return
+        if (!rows.has(row)) rows.set(row, [])
+        rows.get(row)![col] = is
+        // Google Sheets writes a tick that is not set into every row of its column, also where nobody has written anything.
+        if (is !== false && filled.add(row).size > ROWS) no(`has more than 2,000 rows on the sheet “${name}”. Divide it into two files, and load one after the other.`)
+      }
     },
   })
-  // Google Sheets writes a tick that is not set into every row of its column, also where nobody has written anything.
-  const filled = [...rows].filter(([, cells]) => cells.some((c) => c !== undefined && c !== false))
   // Of cells that belong together only the first has the value. Downwards people see it beside each row; across they see one cell.
   for (const ref of merged) {
     const [from, to] = ref.split(':').map(placeOf), is = rows.get(from.row)?.[from.col]
-    if (is !== undefined && to) for (const [n, cells] of filled) if (n > from.row && n <= to.row) cells[from.col] ??= is
+    if (is !== undefined && to) for (const n of filled) if (n > from.row && n <= to.row) rows.get(n)![from.col] ??= is
   }
-  return filled.map(([n, cells]) => ({ row: n, cells }))
+  return [...filled].map((n) => ({ row: n, cells: rows.get(n)! }))
 }

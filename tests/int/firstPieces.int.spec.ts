@@ -288,8 +288,12 @@ describe('each piece and each photograph', () => {
     await fill(own, { Pieces: [one('F-4')] })
     expect([did(await load(own)), (await piece('F-4')).id, (await load(own)).over]).toEqual([[[], [], ['F-4, Invented F-4'], [], []], id, expect.not.arrayContaining([expect.stringContaining('F4')])])
     // Two pieces of one workbook whose numbers differ in a hyphen alone are two pieces.
-    await fill(own, { Pieces: [one('F5-01'), one('F-501')] })
+    await fill(own, { Pieces: [one('F-5'), one('F5')] })
     for (const [made, same] of [[2, 0], [0, 2]]) { const r = await load(own); expect([r.made.length, r.same.length, r.left]).toEqual([made, same, []]) }
+    // Between two figures a hyphen makes another number of it, which stands in nobody's way.
+    expect(await status('POST', '/pieces?draft=true', { reference: 'F-10-1', name: 'By hand', _status: 'draft' })).toBe(201)
+    await fill(own, { Pieces: [one('F-101')] })
+    expect(did(await load(own))).toEqual([[], ['F-101, Invented F-101'], [], [], []])
   }, 60_000)
 
   it('is named when an earlier run made it and the workbook no longer has it', async () => {

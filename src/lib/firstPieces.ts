@@ -6,11 +6,11 @@ import sharp from 'sharp'
 import { whole } from '@/fields'
 import { huidsOf, sameReport, tidyHuid, tidyNumber } from '@/hooks/pieces'
 import type { Piece as Entry } from '@/payload-types'
-import { askAdmin, bare, choice, dayOf, exactly, FIGURES, inWords, isoDay, line, lines, optionsOf, paragraphs, purity, Wrong, wrong, yes } from './cells'
+import { askAdmin, bare, choice, dayOf, exactly, FIGURES, inWords, isoDay, line, lines, numbered, optionsOf, paragraphs, plainly, purity, Wrong, wrong, yes } from './cells'
 import { LIMITS, MB, MEDIA_TYPES } from './fileKinds'
 import { indiaDate, noonOf } from './india'
 import { isDiamond, puritiesIn } from './pieceWords'
-import { NO_GOLD, priceOf } from './pricing'
+import { isRated, NO_GOLD, priceOf, purityInWords } from './pricing'
 import { type Cell, NUMBERS, type Sheet, sheetsIn } from './sheet'
 import { andList, oneLine } from './text'
 
@@ -108,7 +108,7 @@ const meant = (word: string, of: string[], by: (s: string) => string) => { const
 /** The letters over a column, counted from 0. */
 const letters = (i: number): string => (i < 26 ? '' : letters(Math.floor(i / 26) - 1)) + String.fromCharCode(65 + (i % 26))
 
-const PICTURE = /\.(jpe?g|jfif|png|webp|avif|tiff?|hei[cf]|gif|bmp|psd|dng|cr[23]|nef|arw|raf|orf|rw2)$/i, TAKEN = /\.(jpe?g|jfif|png|webp|avif|tiff?)$/i, IPHONE = /\.hei[cf]$/i
+const PICTURE = /\.(jpe?g|jfif|png|webp|avif|tiff?|hei[cf]|gif|bmp|psd|dng|cr[23]|nef|arw|raf|orf|rw2)$/i, TAKEN = /\.(jpe?g|jfif|png|webp|avif|tiff?)$/i
 const withoutEnding = (name: string) => name.replace(/\.[^./]+$/, '')
 /** A photograph of a paper is often called after its piece too. A bill has the name of a client on it. */
 const PAPER = /certificat|(?<!\p{L})(cert|reports?|bills?|invoices?|receipts?|estimates?|card|tag|gia|igi|huid|id|aadhaar|pan)(?!\p{L})/iu
@@ -125,9 +125,9 @@ async function filesIn(folder: string) {
     }
   }
   await look('')
-  // Whoever has saved the photographs of an iPhone as JPEG leaves the first ones beside them.
+  // Whoever has saved the photographs of an iPhone or of a camera as JPEG leaves the first ones beside them.
   const saved = new Set(found.filter((n) => TAKEN.test(n)).map((n) => withoutEnding(n).toLowerCase()))
-  return found.filter((n) => !(IPHONE.test(n) && saved.has(withoutEnding(n).toLowerCase()))).sort(new Intl.Collator('en', { numeric: true }).compare)
+  return found.filter((n) => !(PICTURE.test(n) && !TAKEN.test(n) && saved.has(withoutEnding(n).toLowerCase()))).sort(new Intl.Collator('en', { numeric: true }).compare)
 }
 
 /** The day on which a photograph was taken, as its camera has noted it. The day on which its file was saved says nothing. */
@@ -162,13 +162,13 @@ async function lookAt(file: string, today: string): Promise<Looked> {
 /** Everything in the folder, with every mistake in it, and what the house should know. */
 export async function readPieces(folder: string, config: SanitizedConfig, now = new Date()): Promise<Read> {
   const pieces: Piece[] = [], mistakes: string[] = [], remarks: string[] = [], today = indiaDate(now), all = { pieces, mistakes, remarks }
-  const names = await filesIn(folder).catch((e: NodeJS.ErrnoException) => { if (e.code !== 'ENOENT' && e.code !== 'ENOTDIR') throw e; mistakes.push(e.code === 'ENOENT' ? `There is no folder ${path.resolve(folder)}.` : `${folder} is a file. Name the folder in which it lies.`) })
+  const names = await filesIn(folder).catch((e: NodeJS.ErrnoException) => { if (!e.syscall) throw e; mistakes.push(e.code === 'ENOENT' ? `There is no folder ${path.resolve(folder)}.` : e.code === 'ENOTDIR' ? `${folder} is a file. Name the folder in which it lies.` : `${e.path} cannot be opened (${e.code}). Copy the folder to another place on this computer, and name that one.`) })
   if (!names) return all
   const books = names.filter((n) => /\.xls[xm]$/i.test(n)), book = books[0] ?? names.find((n) => /\.(xlsb?|ods|csv|tsv|numbers)$/i.test(n))
   if (!book) mistakes.push('There is no workbook (.xlsx) in the folder. Put the filled copy of first-pieces.xlsx into it.')
   if (books.length > 1) mistakes.push(`There is more than one workbook in the folder: ${some(books)}. Leave only the one that is to be loaded.`)
   if (!book || books.length > 1) return all
-  const title = path.basename(book), { sheets, refused } = await readFile(path.join(folder, book)).then((data) => sheetsIn(title, data), (e: NodeJS.ErrnoException) => { if (e.code !== 'EISDIR') throw e; return { refused: `“${title}” ${NUMBERS}`, sheets: undefined } })
+  const title = path.basename(book), { sheets, pictures, refused } = await readFile(path.join(folder, book)).then((data) => sheetsIn(title, data), (e: NodeJS.ErrnoException) => ({ refused: `“${title}” ${e.code === 'EISDIR' ? NUMBERS : 'cannot be opened. Close it in every other program, and copy it into the folder once more.'}`, sheets: undefined, pictures: undefined }))
   if (!sheets) { mistakes.push(refused); return all }
 
   const of = (list: string) => config.collections.find((c) => c.slug === list)!.flattenedFields, within = (name: string) => (of('pieces').find((f) => f.name === name) as unknown as { flattenedFields: FlattenedField[] }).flattenedFields
@@ -205,7 +205,9 @@ export async function readPieces(folder: string, config: SanitizedConfig, now = 
 
   // 2. What each cell means.
   /** The pieces that a number fits: as it is written, or else by its letters and figures alone. */
-  const fitting = (...words: string[]) => { const exact = pieces.filter((p) => words.some((w) => same(p.reference, w))); return exact.length ? exact : pieces.filter((p) => bare(p.reference) === bare(words[0])) }
+  const fitting = (...words: string[]) => { const exact = pieces.filter((p) => words.some((w) => same(p.reference, w))); return exact.length ? exact : pieces.filter((p) => numbered(p.reference) === numbered(words[0])) }
+  /** How the name of a file begins that belongs to this number. A sign may stand anywhere in it, but not between two figures, where it would be another number. */
+  const beginning = (reference: string) => { const S = '[^\\p{L}\\p{N}]', parts = numbered(reference).match(/\d+|./gu) ?? []; return new RegExp(`^${parts.map((c) => (c === '-' ? S : c)).join(`${S}*`)}(?!${/\d/.test(parts.at(-1) ?? '') ? '\\d' : '\\p{L}'})`, 'iu') }
   /**
    * What the name of a photograph says: “KD-1001-2.jpg” and “KD 1001 (2).jpg” are the second one of KD-1001, and so is
    * a copy of them. One that only begins with the number, such as “KD-1001 worn.jpg”, stands behind them (`loose`).
@@ -213,15 +215,15 @@ export async function readPieces(folder: string, config: SanitizedConfig, now = 
   const byName = (file: string): { found: Piece[]; n: number; loose?: true } => {
     const name = withoutEnding(path.posix.basename(file)).replace(/^copy of\s+|[\s_-]+copy(\s*\(?\d+\)?)?$/gi, ''), [, stem = name, n] = /^(.*?)[\s\-_.([]*(\d+)[)\]]?$/.exec(name) ?? [], found = fitting(stem, name)
     if (found.length || PAPER.test(name)) return { found, n: found.length === 1 && same(found[0].reference, name) ? 0 : Number(n ?? 0) }
-    const begins = pieces.filter(({ reference }) => { const signs = [...bare(reference)]; return signs.length && new RegExp(`^${signs.join('[^\\p{L}\\p{N}]*')}(?!${/\d/.test(signs.at(-1)!) ? '\\d' : '\\p{L}'})`, 'iu').test(name) })
+    const begins = pieces.filter(({ reference }) => bare(reference) && beginning(reference).test(name))
     return { found: begins.filter((p) => begins.every((o) => bare(o.reference).length <= bare(p.reference).length)), n: Infinity, loose: true }
   }
   const known: Known = {
     today,
-    piece: (words) => { const found = fitting(words); return found.length === 1 ? found[0] : wrong(found.length ? `“${words}” fits ${andList(found.map((p) => p.reference))}. Write it as it stands on the sheet “Pieces”.` : `“${words}” is not on the sheet “Pieces”.${meant(words, pieces.map((p) => p.reference), bare)} Write it as it stands there.`) },
+    piece: (words) => { const found = fitting(words); return found.length === 1 ? found[0] : wrong(found.length ? `“${words}” fits ${andList(found.map((p) => p.reference))}. Write it as it stands on the sheet “Pieces”.` : `“${words}” is not on the sheet “Pieces”.${meant(words, pieces.map((p) => p.reference), numbered)} Write it as it stands there.`) },
     file: (cell) => {
       // Windows copies the names of many files at once, each with its whole place on that computer and between quotation marks.
-      const words = cell.replace(/^"(.*)"$/, '$1'), place = words.replaceAll('\\', '/').toLowerCase(), whole = /^([a-z]:)?\//.test(place), low = (n: string) => n.normalize('NFC').toLowerCase(), is = (n: string, w: string) => n === w || n.endsWith(`/${w}`)
+      const words = cell.replace(/^"(.*)"$/, '$1'), place = words.replaceAll('\\', '/').toLowerCase(), whole = /^([a-z]:)?\//.test(place), low = (n: string) => plainly(n).toLowerCase(), is = (n: string, w: string) => n === w || n.endsWith(`/${w}`)
       const ends = names.filter((n) => whole && place.endsWith(`/${low(n)}`)).sort((a, b) => b.length - a.length).slice(0, 1), want = whole ? place.split('/').at(-1)! : place
       const found = [ends, names.filter((n) => low(n) === want), names.filter((n) => is(low(n), want)), names.filter((n) => PICTURE.test(n) && [want, withoutEnding(want)].some((w) => is(withoutEnding(low(n)), w)))].find((f) => f.length) ?? []
       return found.length === 1 ? found[0] : wrong(found.length ? `“${words}” is in the folder more than once: ${andList(found)}. Write its folder in front of it.` : `there is no “${words}” in the folder.${meant(want, names.filter((n) => PICTURE.test(n)), (n) => withoutEnding(path.posix.basename(low(n))))} Write the name as the file is called, or put the file there.`)
@@ -267,6 +269,7 @@ export async function readPieces(folder: string, config: SanitizedConfig, now = 
     /** An earlier row of which this is true, or nothing. */
     const above = (fits: (o: typeof p) => boolean) => rows.slice(0, i).find((r) => fits(r.is))?.row, there = (words: string, at: number, has: string) => `“${words}” stands in row ${at} as well. Each piece has ${has} of its own.`
     const twin = reference && above((o) => Boolean(o.reference) && same(o.reference!, reference)), mark = huidsOf(p).find((h) => above((o) => huidsOf(o).includes(h))), report = above((o) => Boolean(sameReport(o, p)))
+    if (reference && reference.length > 60) no('reference', `this has ${reference.length} signs, and is no number. Write the number of the piece, and nothing else.`)
     if (reference && bare(reference) === bare(EXAMPLE)) no('reference', `${EXAMPLE} is the invented example on the first sheet. Write the number of your own piece.`)
     if (twin) no('reference', there(reference, twin, 'a number'))
     if (mark) no('huid', there(mark, above((o) => huidsOf(o).includes(mark))!, 'one'))
@@ -277,6 +280,8 @@ export async function readPieces(folder: string, config: SanitizedConfig, now = 
     const named = puritiesIn(metal ?? ''), gold = (/\bgold\b/i.test(metal ?? '') || named.length > 0) && !/plated|vermeil|filled|gilt/i.test(metal!)
     if (gold && goldPurity && (goldPurity === NO_GOLD || (named.length && !named.includes(goldPurity as never)))) no('goldPurity', `${called(goldPurity)} is chosen, and the metal is “${metal}”. Correct one of the two.`)
     if (!reference || twin) continue
+    const like = pieces.find((o) => numbered(o.reference) === numbered(reference))
+    if (like) remarks.push(`Only a hyphen or a blank tells ${reference} from ${like.reference}. Each is loaded as a piece of its own. If they are one, take one of the two rows out.`)
 
     const boxes: Row = { stones: [] }, sold = is.availability === SOLD.value
     for (const { box, is: kind } of SHEETS.Pieces) if (kind !== 'entry' && kind !== 'boutique') boxes[box] = is[box] ?? (box === 'goldPurity' ? null : first('Pieces', box))
@@ -287,6 +292,7 @@ export async function readPieces(folder: string, config: SanitizedConfig, now = 
       note(reference, fits ? `No gold purity is written for {}, though the metal is gold. The first choice of the admin is entered: ${called(usual)}. Look whether that is right.` : `No gold purity is written for {}, and the metal names another than the first choice of the admin, ${called(usual)}. The box stays empty. Write the purity there.`)
     }
     if (!p.goldWeight && netWeight && goldPurity !== NO_GOLD && (gold || !metal)) { boxes.goldWeight = netWeight; note(reference, 'The gold to charge is not written for {some}. The net weight is entered there.') }
+    if (netWeight && p.goldWeight && Math.max(netWeight, p.goldWeight) > 2 * Math.min(netWeight, p.goldWeight)) note(reference, 'The gold to charge of {} is more than twice the net weight, or less than half of it. Look whether the point is in the right place.')
     if (ring && is.isRing === null) { boxes.isRing = true; note(reference, '“Is it a ring?” is empty for {}, and the category says ring. Yes is entered there.') }
     // Of “4,32” a spreadsheet makes 432. No ring weighs a hundred grams, and no necklace a thousand.
     if (Math.max(grossWeight ?? 0, netWeight ?? 0, p.goldWeight ?? 0) >= (/(^|\s|ear)rings?$|nose|pendant|brooch|cufflink/i.test(p.category ?? '') ? 100 : 1000)) note(reference, 'The weight of {} is very high for such a piece. Look whether the point is missing, as in 432 for 4.32 grams.')
@@ -304,8 +310,12 @@ export async function readPieces(folder: string, config: SanitizedConfig, now = 
   for (const { reference, boxes, sold } of pieces) {
     const p = boxes as unknown as Entry, stones = p.stones ?? [], each = (s: (typeof stones)[number]) => s.carat! / (s.count ?? 1)
     if (stones.some((s) => /diamond/i.test(s.type) && Number.isInteger(s.carat) && s.carat! > 2 && each(s) >= 1)) note(reference, 'The diamonds of {} weigh a carat or more each. If cents are meant, write 0.30 for 30: a hundred of them are one carat.')
+    if (sold) continue
+    if (!p.price && p.sellingMode !== 'enquire' && purityInWords(p.goldPurity) && !isRated(p.goldPurity)) note(reference, 'There is no rate of the day for the gold of {}, so the site works out no price, and nobody can buy it online. Write one under “Fixed price instead”.')
+    if (!priceOf(p, ANY_RATE, 0)) continue
+    if (p.price && (p.labour || p.diamondValue || p.colouredStoneValue)) note(reference, 'A fixed price is written for {}, and also the amounts that make up a price. The site shows the fixed one, which does not follow the gold rate. Empty that cell if it should.')
     // An empty box counts as nothing, so a price is shown that leaves out what somebody has forgotten.
-    if (sold || p.price || !priceOf(p, ANY_RATE, 0)) continue
+    if (p.price) continue
     for (const [box, heading, asked] of [['diamondValue', 'Diamonds', stones.some((s) => isDiamond(s.type))], ['colouredStoneValue', 'Coloured stones', stones.some((s) => !isDiamond(s.type))], ['labour', 'Labour', true]] as const)
       if (asked && p[box] === null) note(reference, `Nothing is written under ${heading} for {}. The site works out a price without it, and that is too low. Write the amount there, or 0 if there is none.`)
     if (p.labour && p.goldWeight && p.labour / p.goldWeight < 100) note(reference, 'The labour of {} is less than 100 rupees for each gram of gold. Look whether it is written for the whole piece, and not for one gram.')
@@ -331,7 +341,7 @@ export async function readPieces(folder: string, config: SanitizedConfig, now = 
   // 4. The photographs themselves, one after another. One that lies there twice, or shows several pieces, is one entry of the library, and has one text that says what is on it.
   const photos = new Map<string, Photograph>(), byMark = new Map<string, { photo: Photograph; rows: ReturnType<typeof rowsOf> }>(), iphone: string[] = []
   for (const file of names) if (shown.some((s) => s.file === file)) {
-    const looked = await lookAt(path.join(folder, file), today)
+    const looked = await lookAt(path.join(folder, file), today).catch((e: NodeJS.ErrnoException) => { if (!e.syscall) throw e; return { no: 'cannot be opened. Copy it into the folder once more.' } })
     if ('iphone' in looked) iphone.push(file)
     else if ('no' in looked) mistakes.push(`${file} ${looked.no}`)
     else {
@@ -365,6 +375,7 @@ export async function readPieces(folder: string, config: SanitizedConfig, now = 
   if (undated.length) remarks.push(`No day is noted in ${some(undated)}. WhatsApp, for example, takes it out. The site shows a photograph only with its day, so write it under “Taken on”.`)
   if (people.length) remarks.push(`Somebody can be recognised in ${andList(people)}. It is loaded with a tick at “Take it off the site”. Once that person has agreed in writing, add the paper to the photograph, under Details, and take the tick away. Until then ${andList(pieces.filter((p) => p.photographs.some(({ photo }) => photo.boxes.withheld)).map((p) => p.reference))} can be published only without it: take it out there, under “Images and film”.`)
   if (behind.length) remarks.push(`The names of these photographs begin with the number of a piece, so they stand behind its numbered ones: ${some(behind)}.`)
+  if (pictures) remarks.push(`There ${pictures > 1 ? `are ${pictures} pictures` : 'is 1 picture'} inside the workbook, which ${pictures > 1 ? 'are' : 'is'} not loaded. A photograph lies beside the workbook, as a file in the folder.`)
   if (stray.length) remarks.push(`These photographs belong to no piece, and are not loaded: ${some(stray)}. Give each a row on the sheet “Photographs”, or a name such as ${pieces[0]?.reference ?? EXAMPLE}-1.jpg.`)
   if (rest.length) remarks.push(`These are no photographs, and are not loaded: ${some(rest)}. Films and papers are put in by hand, in the library of the admin.`)
   inOrder(mistakes)
