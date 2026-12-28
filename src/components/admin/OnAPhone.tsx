@@ -15,6 +15,13 @@ export function OnAPhone({ children }: { children?: ReactNode }) {
     window.addEventListener('scroll', moves); hears.observe(document.body, { attributes: true, attributeFilter: ['style'] })
     return () => { window.removeEventListener('scroll', moves); hears.disconnect() }
   }, [])
+  // Where the way back is held and something asks first, Safari (26.5) takes it as begun all the same: its bar goes on loading, and while it does no keyboard comes, so that nobody can write any more. An address that is put in its own place ends that.
+  useEffect(() => {
+    const ways = (window as { navigation?: EventTarget }).navigation
+    const goes = (e: Event) => { setTimeout(() => { if (e.defaultPrevented) window.history.replaceState(window.history.state, '') }) }
+    ways?.addEventListener('navigate', goes, true)
+    return () => ways?.removeEventListener('navigate', goes, true)
+  }, [])
   // The keyboard of a telephone lies over the page, and the window keeps its height. The editor puts its list behind "/" where the window has room for it, which was beneath the keyboard, and "/" seemed to do nothing. A list that is not wholly in sight goes to that side of the line where more can be seen, and is no higher than that.
   useEffect(() => {
     let frame = 0

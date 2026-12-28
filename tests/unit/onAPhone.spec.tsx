@@ -5,8 +5,8 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { OnAPhone } from '@/components/admin/OnAPhone'
 
-let root: ReturnType<typeof createRoot>
-beforeEach(async () => { vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true); root = createRoot(document.body.appendChild(document.createElement('div'))); await act(async () => root.render(<OnAPhone><main /></OnAPhone>)) })
+let root: ReturnType<typeof createRoot>, ways: EventTarget
+beforeEach(async () => { vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true); vi.stubGlobal('navigation', (ways = new EventTarget())); root = createRoot(document.body.appendChild(document.createElement('div'))); await act(async () => root.render(<OnAPhone><main /></OnAPhone>)) })
 afterEach(async () => { await act(async () => root.unmount()); document.body.innerHTML = ''; vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 it('on an iPhone the page stands where it stood when a window closes', async () => {
@@ -20,6 +20,11 @@ it('on an iPhone the page stands where it stood when a window closes', async () 
   expect(goes.mock.lastCall?.[1]).toBe(640); expect(document.body.style.position).toBe('')
 })
 
+it('where the way back was held, the browser of an iPhone does not wait for the page before', async () => {
+  const again = vi.spyOn(window.history, 'replaceState')
+  const goes = async (held: boolean) => { if (held) ways.addEventListener('navigate', (e) => e.preventDefault(), { once: true }); ways.dispatchEvent(new Event('navigate', { cancelable: true })); await new Promise((r) => setTimeout(r)); return again.mock.calls }
+  expect(await goes(false)).toEqual([]); expect(await goes(true)).toEqual([[window.history.state, '']])
+})
 it('the list behind “/” stands where it can be seen, also while a keyboard is open', async () => {
   const main = document.querySelector('main')!, frames = async () => { for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame) }
   /** From where to where the list stands for a line at this height. The editor puts it beneath the line, as if the whole window could be seen. */
