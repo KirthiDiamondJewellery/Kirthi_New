@@ -236,7 +236,7 @@ async function look(deps: Deps, now: OrderNow, asked: Asked, by: By, x: Extra, s
     }
     case 'nothing': return rest()
   }
-  /** Nothing to decide. What is left: whose ending it was, when to ask again, what has gone back, and a second payment that is only taken. */
+  /** Nothing to decide. What is left: whose ending it was, when to ask again, what has gone back, and a second payment that is only taken or has gone back already. */
   async function rest(): Promise<Went> {
     if (ended(o) && !o.paymentId) {
       const last = events.find((e) => e.kind === 'step')
@@ -252,7 +252,10 @@ async function look(deps: Deps, now: OrderNow, asked: Asked, by: By, x: Extra, s
       const key = `second:${p.id}`
       await once(deps, key, (t) => t.write({ ...step('second', { payment: p.id, amount: p.amount }), order: o.id, key }))
     }
-    if ((seen.payments.find((p) => p.id === o.paymentId)?.refunded ?? 0) > (o.refundSeen ?? 0)) await readRefunds(deps, o)
+    // Somebody has sent it back in Razorpay before the site had heard of it. That rings nobody; and as soon as the money is really back, it is over.
+    const back = o.paymentId ? seen.payments.filter((p) => p.id !== o.paymentId && p.status === 'refunded') : []
+    for (const { id, amount, currency } of back) await raise(deps, 'two-payments', { order: o.id, fact: id, ids: { payment: id, amount, currency }, mail: false })
+    if (back.length || (seen.payments.find((p) => p.id === o.paymentId)?.refunded ?? 0) > (o.refundSeen ?? 0)) await readRefunds(deps, o)
     return 'done'
   }
 }
