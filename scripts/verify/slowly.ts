@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import http from 'node:http'
 import { gzipSync } from 'node:zlib'
@@ -13,8 +14,8 @@ const LINE = { offline: false, latency: 800, downloadThroughput: 400_000 / 8, up
 /** The phone is a quarter as fast as GitHub's machines usually are, on which this work takes USUAL ms. Now and then one of them is five times slower than the others: then it is slowed down less. */
 const USUAL = 550, slower = async (browser: Browser) => { const page = await browser.newPage(), took = await page.evaluate(() => { const t = performance.now(); let x = 1; for (let i = 0; i < 1e8; i++) x = (x * 31 + i) | 0; return performance.now() - t + (x ? 0 : 1) }); await page.close(); return { took, rate: Math.min(6, Math.max(1, (4 * USUAL) / took)) } }
 const SCREEN = { width: 390, height: 800 }, PHONE = { viewport: SCREEN, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, SCREENS = 'verify-report/screens'
-/** How long the first words may take on that line, in ms, and how long everything in sight. They take about 3 and 10 seconds. */
-const WORDS = 5000, ALL = 25_000, UNSEEN = 'words that cannot be seen: '
+/** How long the first words may take on that line, in ms, and how long everything in sight. They take about 3 and 10 seconds. And how heavy a page may be by then, in kB: they weigh 270 to 540, and 50 more are a second more. */
+const WORDS = 5000, ALL = 25_000, HEAVY = 620, UNSEEN = 'words that cannot be seen: '
 
 type Box = { x: number; y: number; width: number; height: number }
 /** A picture of the screen as numbers. */
@@ -143,9 +144,9 @@ async function comes(browser: Browser, rate: number, base: string, path: string,
   talk.on('Page.screencastFrame', (f) => { frames.push({ at: (f.metadata.timestamp ?? 0) * 1000, picture: Buffer.from(f.data, 'base64') }); void talk.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {}) })
   await talk.send('Page.startScreencast', { format: 'jpeg', quality: 85, maxWidth: SCREEN.width, maxHeight: SCREEN.height, everyNthFrame: 1 })
   // What goes over the line: a photograph that nobody sees, one that is fetched in two sizes, or a film that nobody has asked for costs somebody on a train as much as the one they wait for.
-  const pictures = new Set<string>(), films = new Set<string>(), refused: string[] = [], made: string[] = [], nameOf = (url: string) => decodeURIComponent(url).replace(/^.*(?:url=|\/\/[^/]+)/, '')
+  const pictures = new Set<string>(), films = new Set<string>(), refused: string[] = [], made: string[] = [], asked = new Map<string, number>(), nameOf = (url: string) => decodeURIComponent(url).replace(/^.*(?:url=|\/\/[^/]+)/, '')
   let weight = 0
-  page.on('request', (r) => { if (r.url().includes('/_next/image')) pictures.add(r.url()); if (/\.(webm|mp4|mov)$/.test(r.url())) films.add(nameOf(r.url())) })
+  page.on('request', (r) => { asked.set(r.url(), (asked.get(r.url()) ?? 0) + 1); if (new URL(r.url()).pathname === path && r.headers().rsc && !r.headers()['next-router-prefetch']) asked.set(path, 2); if (r.url().includes('/_next/image')) pictures.add(r.url()); if (/\.(webm|mp4|mov)$/.test(r.url())) films.add(nameOf(r.url())) })
   page.on('response', (r) => { if (r.request().resourceType() !== 'image') return; if (r.status() >= 400) refused.push(`${nameOf(r.url())} is answered ${r.status()}`); else if (r.headers()['x-nextjs-cache'] === 'MISS') made.push(nameOf(r.url())) })
   talk.on('Network.loadingFinished', (f) => { weight += f.encodedDataLength })
   const begun = Date.now()
@@ -156,6 +157,9 @@ async function comes(browser: Browser, rate: number, base: string, path: string,
   await sleep(450)
   const used = new Set(await page.evaluate(() => [...document.images].map((i) => i.currentSrc))), idle = [...pictures].filter((url) => !used.has(url)).map(nameOf), hidden = (await arrived(page)).unseen
   if (idle.length) say(`${path}: pictures are fetched that no place on the page shows: ${few(idle)}`)
+  const twice = [...asked].filter(([, n]) => n > 1).map(([url]) => nameOf(url))
+  if (twice.length) say(`${path}: asked for twice: ${few(twice)}`)
+  if (heavy > HEAVY * 1024) say(`${path} weighs ${Math.round(heavy / 1024)} kB until everything in sight is there, and ${HEAVY} are allowed`)
   if (films.size) say(`${path}: a film is fetched before anybody has asked for it: ${few([...films])}`)
   if (refused.length) say(`${path}: a picture is refused: ${few(refused)}`)
   if (hidden) say(`${path}: pictures have come and cannot be seen: ${hidden}`)
@@ -258,6 +262,8 @@ const FAULTS: Fault[] = [
   { what: 'something that comes late and pushes the page down', at: '/contact', says: /^\/contact jumps while it comes, by 0\.\d\d/, change: onceSeen('setTimeout(()=>{const d=document.createElement("div");d.style.height="300px";document.body.prepend(d)},500)') },
   { what: 'a film that is fetched unasked', at: '/brides/slow-story', says: /^\/brides\/slow-story: a film is fetched before anybody has asked for it/, change: swap(/preload="none"/g, 'preload="auto"') },
   { what: 'a picture that is fetched and shown nowhere', at: '/contact', says: /^\/contact: pictures are fetched that no place on the page shows/, change: swap('</head>', '<link rel="preload" as="image" href="/_next/image?url=%2Flogo.png&amp;w=1920&amp;q=75"></head>') },
+  { what: 'a page that is fetched once more as soon as it is there', at: '/', says: /^\/: asked for twice: \//, change: onceSeen('setTimeout(()=>{fetch("/")},300)') },
+  { what: 'a page that is too heavy', at: '/journal', says: /^\/journal weighs \d+ kB/, change: swap('</head>', `<!--${randomBytes(330_000).toString('base64')}--></head>`) },
   { what: 'pictures that stay pale', at: '/shop', says: /^\/shop: pictures have come and cannot be seen/, change: style('.media img{opacity:0}') },
   { what: 'something that grows when the script comes', at: ARTICLE, says: /^\/journal\/slow-article: when the script comes, .* moves by/, change: style('html[data-ready] .byline{padding-bottom:60px}') },
   { what: 'a page that grows shorter at its end', at: ARTICLE, says: /^\/journal\/slow-article is once \d+ and once \d+ px long/, change: style('[data-own-button] .dock{display:none!important}') },
@@ -503,7 +509,7 @@ export async function slowLine(base: string, admin: { email: string; password: s
       // The smaller copies of the pictures are made when they are first asked for. That is this machine's time and not the line's.
       await Promise.all(KINDS.map(async ([, path]) => {
         const html = await (await fetch(base + path)).text()
-        for (const url of new Set([...html.matchAll(/\/_next\/image\?url=[^"\s]+/g)].map((m) => m[0].replaceAll('&amp;', '&')))) { const r = await fetch(base + url, { headers: { accept: 'image/avif,image/webp,*/*' } }), said = Buffer.from(await r.arrayBuffer()); if (!r.ok) fail(`${path}: a picture is answered ${r.status} when it is asked for the first time: ${url}, ${said.toString().slice(0, 120)}`) }
+        for (const url of new Set([...html.matchAll(/\/_next\/image\?url=[^"\s\\&]+&amp;w=\d+&amp;q=\d+/g)].map((m) => m[0].replaceAll('&amp;', '&')))) { const r = await fetch(base + url, { headers: { accept: 'image/avif,image/webp,*/*' } }), said = Buffer.from(await r.arrayBuffer()); if (!r.ok) fail(`${path}: a picture is answered ${r.status} when it is asked for the first time: ${url}, ${said.toString().slice(0, 120)}`) }
       }))
       const browser = await openChromium(), wrong = await door(base, FAULTS), { rate, took: pace } = await slower(browser), times: [string, Awaited<ReturnType<typeof comes>>][] = [], heard: string[] = [], ready = Date.now()
       // Words that wait for their typeface wait long enough to be seen waiting.

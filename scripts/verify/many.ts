@@ -18,11 +18,12 @@ type Entered = { name: string; slug: string; reference: string; category: string
 type Piece = Entered & { id: number; createdAt: string }
 /**
  * Some are sold, some follow the gold rate, some have a price of their own and some none. The first thirty stand in an order the
- * house has given them, three with each number, and sixty were entered at one moment, as a list is.
+ * house has given them, three with each number. Sixty were entered at one moment, as a list is, and bear an earlier day than those
+ * before them: else the order in which they were last saved would be the same, and nobody would notice that it is the wrong one.
  */
 const pieceOf = (n: number, photographs: number[]): Entered => ({
   name: nameOf(n), slug: `many-${pad(n)}`, reference: `KM-${pad(n)}`, category: 'Ring', shortDescription: n % 4 ? `Piece ${n} of the verification run.` : undefined, images: [{ image: photographs[n % photographs.length], role: 'hero' }], metal: 'Gold', purity: '18kt',
-  availability: n % 10 === 3 ? 'sold' : n % 10 === 6 ? 'made-to-order' : 'available', sellingMode: n % 24 === 21 ? 'enquire' : 'buy', sortOrder: n <= 30 ? Math.ceil(n / 3) : undefined, featured: n % 50 === 0, ...(n > 30 && n <= 90 && { createdAt: '2026-01-01T06:00:00.000Z' }),
+  availability: n % 10 === 3 ? 'sold' : n % 10 === 6 ? 'made-to-order' : 'available', sellingMode: n % 24 === 21 ? 'enquire' : 'buy', sortOrder: n <= 30 ? Math.ceil(n / 3) : undefined, featured: n % 50 === 0, ...(n > 100 && n <= 160 && { createdAt: '2026-01-01T06:00:00.000Z' }),
   ...(n % 3 === 0 ? { goldWeight: 1 + n / 10, goldPurity: '18kt', diamondValue: n * 1000, labour: 5000 } : n % 3 === 1 ? { price: 10000 + n * 100 } : {}), _status: 'published',
 })
 

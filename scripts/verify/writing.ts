@@ -78,7 +78,17 @@ export async function writingJourneys(base: string, admin: { email: string; pass
       /** No hand is at the next button within a third of a second, so what only a machine is fast enough for is not tried here. A press within a twentieth of a second after a line was let go counts for the dragging, for example, and does nothing. */
       let last = 0
       const rest = () => sleep(last + 300 - Date.now())
-      const press = async (box: Locator) => { await box.waitFor(); await listens(box); await rest(); if (finger) { await box.tap(); await keyboard() } else await box.click(); last = Date.now() }
+      /** How much of the screen above and below its middle answers for a button, and not for its neighbour. A finger needs 44 px. */
+      const low = new Map<string, number>(), measure = async (box: Locator) => {
+        const [high, name] = await box.evaluate((e) => {
+          e.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+          const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2
+          const reach = (way: number) => { let d = 0; while (d < 22) { const at = document.elementFromPoint(x, y + way * (d + 1)); if (at && at !== e && !e.contains(at)) break; d++ } return d }
+          return [reach(-1) + reach(1), `“${(e.getAttribute('aria-label') || e.textContent || e.className).toString().trim().slice(0, 40)}” ${e.tagName.toLowerCase()}.${e.className}`] as const
+        })
+        if (high < 42) low.set(name, high)
+      }
+      const press = async (box: Locator) => { await box.waitFor(); await listens(box); await rest(); if (finger) { await measure(box).catch(() => {}); await box.tap(); await keyboard() } else await box.click(); last = Date.now() }
       let small = false
       const write = async (box: Locator, words: string, instead = false) => {
         await press(box)
@@ -188,7 +198,7 @@ export async function writingJourneys(base: string, admin: { email: string; pass
       }
       await ctx.addCookies([{ name: 'payload-token', value: auth.authorization.slice(4), url: base }])
       await page.goto(base + '/admin'); await page.locator('.kd').waitFor({ timeout: 40000 })
-      return { ctx, page, windows, top, step, press, goes, write, day, pick, choose, opens, closes, inside, row, take, takeTicked, type, key, hears, hush, publish, publishes, move, middle, stays, section, unfold, allTheSame }
+      return { low, ctx, page, windows, top, step, press, goes, write, day, pick, choose, opens, closes, inside, row, take, takeTicked, type, key, hears, hush, publish, publishes, move, middle, stays, section, unfold, allTheSame }
     }
     type Hands = Awaited<ReturnType<typeof somebody>>
 
@@ -473,7 +483,7 @@ export async function writingJourneys(base: string, admin: { email: string; pass
 
     const desk = { viewport: { width: 1280, height: 900 } }, phone = { ...devices['Pixel 7'], deviceScaleFactor: 1 }
     await Promise.all(([['The photographs at the desk', desk, photographs], ['The article', desk, article], ['The story on the telephone', phone, story]] as const).map(async ([what, screen, writes]) => {
-      try { const hands = await somebody(what, screen); try { await writes(hands) } finally { await hands.ctx.close() } } catch (e) { fail((e as Error).message) }
+      try { const hands = await somebody(what, screen); try { await writes(hands) } finally { if (hands.low.size) note(`Lower than 44 px: ${[...hands.low].map(([name, high]) => `${name} ${high}`).join('; ')}`); await hands.ctx.close() } } catch (e) { fail((e as Error).message) }
       // The article waits for the film that is sent at the same time. Where that failed, it takes the one of the library.
       if (writes === photographs) filmIs('A film from the library')
     }))
