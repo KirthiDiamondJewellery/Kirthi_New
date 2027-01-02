@@ -407,6 +407,18 @@ export async function saysItIsComing(page: Page, base: string, fail: Say) {
     // A new tab, a place on the page, and a link to somewhere else are not waited for here.
     const [tab] = await Promise.all([page.context().waitForEvent('page'), home.click({ modifiers: ['ControlOrMeta'] })]); await tab.close(); await page.waitForTimeout(150); await quiet('after a link is opened in a new tab')
     await page.evaluate(() => document.querySelector<HTMLAnchorElement>('.skip')!.click()); await page.waitForTimeout(150); await quiet('after a link to a place on the page')
+    // But a jump to such a place does not stop a page that is on its way.
+    await page.goto(base + '/shop', { waitUntil: 'load' }); await page.locator('html[data-ready]').waitFor()
+    await home.click(); await page.waitForTimeout(1200); if (!(await comingNow(page)).says) fail('after a page was loaded anew no line says that the next one is coming')
+    await page.evaluate(() => document.querySelector<HTMLAnchorElement>('.skip')!.click()); await page.waitForTimeout(150)
+    if (!(await comingNow(page)).says) fail('a jump to a place on the page takes away the line, although the page is still on its way')
+    letGo('*'); await page.waitForURL(base + '/')
+    // An address that leads to the page that is open, as that of a page taken down may, and one that is a file: no other page comes.
+    await page.route((url) => url.pathname === '/contact', async (r) => { const h = r.request().headers(); await (h['next-router-prefetch'] ? r.abort() : r.fulfill({ status: 307, headers: { location: '/shop' + new URL(r.request().url()).search } })).catch(() => {}) })
+    await page.goto(base + '/shop', { waitUntil: 'load' }); await page.locator('html[data-ready]').waitFor()
+    await other.scrollIntoViewIfNeeded(); await other.click(); await page.waitForTimeout(1500); await quiet('after a link that leads back to the page that is open')
+    await page.evaluate(() => { const a = document.createElement('a'); a.href = '/share.png'; a.onclick = (e) => e.preventDefault(); document.body.append(a); a.click(); a.remove() })
+    await page.waitForTimeout(1200); await quiet('after a link to a file')
   } finally { letGo('*'); await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.setViewportSize(size) }
 }
 

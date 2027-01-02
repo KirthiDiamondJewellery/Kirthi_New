@@ -36,6 +36,8 @@ async function around(page: Page, url: string, width: number, height: number, fa
   if (look.name && look.menu && look.name.right > look.menu.left) fail(`${at} the name of the house lies over the Menu button`)
   await page.evaluate(() => scrollTo({ top: 400, behavior: 'instant' })); await page.waitForTimeout(150)
   if (await page.evaluate(() => document.querySelector('.notice')!.getBoundingClientRect().bottom > 0)) fail(`${at} the notice does not go with the page`)
+  const long = await page.evaluate(() => { const words = document.querySelector('.notice > *')!; words.textContent = 'Werkstattbesichtigung'.repeat(4); return document.documentElement.scrollWidth - innerWidth })
+  if (long > 1) fail(`${at} one long word in the notice makes the page ${long} px too wide`)
 }
 
 /** The menu with links beneath its entries and with pictures, as somebody meets it who opens it at this size. */
@@ -57,6 +59,15 @@ async function inMenu(page: Page, width: number, fail: Say) {
   const end = await look()
   if (!end.close || !end.act) fail(`${at} Close or the button is out of reach at the end of a long menu`)
   if (end.last > end.foot + 1) fail(`${at} the last entry of a long menu stays beneath the buttons`)
+  // Whoever goes on with the keyboard sees where they are. What is fixed at the top and at the foot of the menu must not lie over it.
+  await page.locator('#menu .menu-home').focus()
+  const beneath: string[] = []
+  for (let i = 0; i < first.links.length + 8; i++) {
+    await page.keyboard.press('Tab')
+    const lost = await page.evaluate(() => { const a = document.activeElement!, r = a.getBoundingClientRect(), e = document.elementFromPoint(r.left + Math.min(8, r.width / 2), r.top + r.height / 2); return a.closest('#menu .menu-list') && !(e && (a.contains(e) || e.contains(a))) ? a.textContent : null })
+    if (lost) beneath.push(lost)
+  }
+  if (beneath.length) fail(`${at} what the keyboard is on lies beneath the edge of the menu: ${beneath.join(', ')}`)
   const entry = page.locator('#menu .menu-list > li').first()
   await entry.scrollIntoViewIfNeeded(); await entry.locator('> a').hover(); await page.waitForTimeout(500)
   const { seen } = await look()
@@ -119,8 +130,10 @@ export async function frameChecks(base: string, admin: { email: string; password
       await noticed('a notice in large letters', /takes \d lines/, '.notice{font-size:22px!important}', again)
       await noticed('a notice that stays', /does not go with the page/, '.notice{position:sticky!important;top:0;z-index:99}', again)
       await noticed('small links in the menu', /lower than 44 px/, '#menu .under a{min-height:0!important}', async (say) => { await again(say); await inMenu(wide, 390, say) })
+      await noticed('a long word in a notice', /one long word/, '.notice > *{overflow-wrap:normal!important}', again)
+      await noticed('a place of the keyboard that nobody sees', /lies beneath the edge/, '#menu .panel{scroll-padding:0!important}', async (say) => { await around(wide, base + '/frame-page', 320, 568, say); await inMenu(wide, 320, say) })
       await noticed('a button that is out of reach', /out of reach|not in sight/, '#menu .menu-foot{position:static!important}', async (say) => { await around(wide, base + '/frame-page', 320, 568, say); await inMenu(wide, 320, say) })
-      note(`At ${SIZES.map(([w]) => w).join(', ')} px. Put wrong on purpose and noticed: the size of a notice, one that stays, links that are too small, buttons out of reach.`)
+      note(`At ${SIZES.map(([w]) => w).join(', ')} px. Put wrong on purpose and noticed: the size of a notice, one that stays, links that are too small, buttons out of reach, a word that is too long, a place of the keyboard beneath the edge.`)
     } finally {
       await browser?.close()
       for (const [global, data] of before) await set(global, data).catch((e) => fail(String(e)))
