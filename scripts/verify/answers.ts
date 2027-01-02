@@ -17,7 +17,7 @@ const median = (all: number[]) => [...all].sort((a, b) => a - b)[Math.floor(all.
 /** What visitors do most, in the order of one visit. Each names what it touches, and says whether the page did what was wanted. */
 const DEEDS: { what: string; needs: string; act: (page: Page) => Promise<unknown> }[] = [
   { what: 'a photograph is opened large', needs: 'main .gallery [data-zoom]', act: async (p) => { await p.locator('main .gallery [data-zoom]').first().tap(); return until(() => isOpen(p, 'viewer'), 4000, 50) } },
-  { what: 'the next photograph is asked for', needs: 'main .gallery [data-zoom] ~ [data-zoom]', act: async (p) => { const count = p.locator('#viewer .viewer-count'), was = await count.textContent(); await p.locator('#viewer [data-turn="1"]').tap(); return until(async () => (await count.textContent()) !== was, 4000, 50) } },
+  { what: 'the next photograph is asked for', needs: 'main .gallery-track > * ~ * [data-zoom], main .gallery [data-zoom] ~ [data-zoom]', act: async (p) => { const count = p.locator('#viewer .viewer-count'), was = await count.textContent(); await p.locator('#viewer [data-turn="1"]').tap(); return until(async () => (await count.textContent()) !== was, 4000, 50) } },
   { what: 'the large photograph is closed', needs: 'main .gallery [data-zoom]', act: async (p) => { await p.locator('#viewer [data-close]').first().tap(); return until(async () => !(await isOpen(p, 'viewer')), 4000, 50) } },
   { what: 'the handle between two pictures is put elsewhere', needs: 'main input[type="range"]', act: async (p) => {
     const slide = p.locator('main input[type="range"]').first(), box = (await slide.boundingBox())!, was = await slide.inputValue(), right = Number(was) < 50

@@ -271,7 +271,9 @@ describe('what a stranger learns by asking for one number after another', () => 
         if (!/:id/.test(e.path)) continue
         const ask = async (id: number | string) => {
           const r = await call(`/api/${slug}${e.path.replace(/:id\??/, String(id))}`, ['get', 'delete'].includes(e.method) ? undefined : {}, {}, e.method.toUpperCase())
-          return `${r.status} ${(await r.text()).replaceAll(String(id), 'N')}`
+          const raw = await r.text()
+          // The number asked for may be said again. In a page in words it is not, and a 2 in its styles is not that number.
+          return `${r.status} ${raw.startsWith('<!doctype') ? raw : raw.replaceAll(String(id), 'N')}`
         }
         const [yes, no] = [await ask(version && e.path.startsWith('/versions') ? version.id : there.id), await ask(999_999)]
         looked++

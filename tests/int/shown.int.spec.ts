@@ -272,7 +272,7 @@ describe('the still picture of a film', () => {
     expect(await shown({ mainFilm: film, mainFilmPoster: film })).toMatch(/Poster frame/)
     expect(await said(payload.create({ collection: 'pieces', data: { name: 'A ring in a film', film: still, _status: 'published' } as never }))).toMatch(/Film/)
     expect(await shown({ mainFilm: film, mainFilmPoster: still, layout: [{ blockType: 'film', film, poster: still }] })).toBe('nothing was refused')
-    expect(await beneath(payload.create({ collection: 'pages', data: { title: 'Two films', _status: 'published', mainFilm: still, mainFilmPoster: film } as never }))).toEqual(['This is a photograph. Please choose a film here.', 'This is a film. Please choose a photograph here.'])
+    expect((await beneath(payload.create({ collection: 'pages', data: { title: 'Two films', _status: 'published', mainFilm: still, mainFilmPoster: film } as never }))).sort()).toEqual(['This is a film. Please choose a photograph here.', 'This is a photograph. Please choose a film here.'])
     expect(await beneath(picture({ poster: film }, movie()))).toEqual(['This is a film. Please choose a photograph here.'])
     // Nor does the one become the other by being given a new file.
     const exchange = (id: number, file: ReturnType<typeof movie>) => said(payload.update({ collection: 'media', id, data: {}, file, ...as('editor') }))
