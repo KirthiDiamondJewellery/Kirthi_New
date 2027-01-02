@@ -365,7 +365,7 @@ export async function writingJourneys(base: string, admin: { email: string; pass
       if (!/unpublished successfully/i.test(said)) throw new Error(`The admin says: ${said}`)
     }
 
-    const story = async ({ page, windows, top, step, press, goes, write, day, pick, choose, opens, closes, inside, row, take, takeTicked, type, key, hears, hush, publish, publishes, move, stays, section, allTheSame }: Hands) => {
+    const story = async ({ page, windows, top, step, press, goes, write, day, pick, choose, opens, closes, inside, row, take, takeTicked, type, key, hears, hush, publish, publishes, move, middle, stays, section, allTheSame }: Hands) => {
       const tab = (name: string) => press(page.getByRole('button', { name, exact: true }).first()), gallery = page.locator('#field-gallery'), names = async () => (await gallery.locator('.kd-row').allInnerTexts()).join()
       await step('begin a story', async () => {
         await press(page.locator('.app-header__mobile-nav-toggler, .nav-toggler').filter({ visible: true }).first()); await goes(page.locator('#nav-bridal-stories'), /\/bridal-stories/)
@@ -400,12 +400,18 @@ export async function writingJourneys(base: string, admin: { email: string; pass
       await step('choose the hero, and write words with a picture in them', async () => {
         await take(page.locator('#field-hero .upload__listToggler'), 'library-02')
         const text = (await section('Text')).locator('.ContentEditable__root'), list = page.locator('.slash-menu-popup'), entry = list.getByText('Picture or film')
-        await write(text, 'She wore the necklace of her mother.'); await key('Enter')
+        await write(text, 'She wore the necklace of her mother.')
+        // The bar over words that are chosen: the whole of it is in sight, and the link is the last thing in it.
+        await middle(text); await key('Control+Shift+ArrowLeft', 'Control+Shift+ArrowLeft'); const bar = page.locator('.inline-toolbar-popup'); await bar.waitFor()
+        const where = () => bar.evaluate((e) => [e, ...e.querySelectorAll('button')].every((b) => { const r = b.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= screen.width && r.top >= 0 && r.bottom <= innerHeight }))
+        if (!(await until(where, 5000, 50))) fail('The story on the telephone: the bar over chosen words, with the button for a link, is partly outside the screen')
+        await opens(bar.locator('[data-button-key="link"]')); await press(top().locator('label', { hasText: 'A page of this site' }).first()); await press(top().locator('#field-doc .rs__control')); await type('Test ring'); await press(page.locator('.rs__option', { hasText: 'Test ring' }).first()); await closes(inside(/save/i))
+        await text.locator('a', { hasText: 'mother' }).waitFor(); await press(text); await key('Control+End', 'Enter')
         // The keyboard of a real telephone lies over the page, and the window keeps its height: there is only less of it to be seen. The line that is being written stands just above the keyboard.
         await page.setViewportSize(phone.viewport); await text.evaluate((e) => { Object.defineProperty(visualViewport, 'height', { get: () => 480, configurable: true }); scrollBy({ top: e.getBoundingClientRect().bottom - 440, behavior: 'instant' }) })
         await type('/'); await entry.waitFor()
-        const where = async () => Promise.all([list, entry].map(async (e) => { const b = (await e.boundingBox())!; return [Math.round(b.y), Math.round(b.y + b.height)] }))
-        if (!(await until(async () => { const [[top, end], [from, to]] = await where(); return top >= 0 && end <= 480 && from >= top && to <= end }, 3000, 50))) fail(`The story on the telephone: the keyboard begins at 480 px, and the list behind “/” stands from ${(await where()).map((w) => w.join(' to ')).join(' px, with “Picture or film” from ')} px`)
+        const stand = async () => Promise.all([list, entry].map(async (e) => { const b = (await e.boundingBox())!; return [Math.round(b.y), Math.round(b.y + b.height)] }))
+        if (!(await until(async () => { const [[top, end], [from, to]] = await stand(); return top >= 0 && end <= 480 && from >= top && to <= end }, 3000, 50))) fail(`The story on the telephone: the keyboard begins at 480 px, and the list behind “/” stands from ${(await stand()).map((w) => w.join(' to ')).join(' px, with “Picture or film” from ')} px`)
         await page.evaluate(() => { delete (visualViewport as { height?: number }).height }); await opens(entry)
         // Nobody knows the name of a file. A photograph is looked for by what is written about it.
         await write(top().locator('#search-filter-input'), 'Caption of picture 12'); if (!(await until(async () => (await row('library-').count()) === 1, 15000, 50))) throw new Error(`The library was searched for a caption that one picture has, and shows ${await row('library-').count()}.`)
@@ -437,8 +443,9 @@ export async function writingJourneys(base: string, admin: { email: string; pass
         await take(page.locator('#field-films').getByRole('button', { name: 'Choose several from the library' }), 'library-film')
         await tab('The pieces'); await press(page.locator('#field-credits .array-field__add-row')); await write(page.locator('#field-credits__0__role'), 'Pictures taken by'); await write(page.locator('#field-credits__0__name'), 'Test Studio'); await publishes()
       })
-      await read('The story', await site(), [['A wedding by the river', 'Test Bride', 'Test hall, Aluva', 'January 2026', ...picture(2), 'She wore the necklace of her mother.', ...picture(12)], [6, 4, 5, 7, 11, 8, 9, 10].flatMap((n) => picture(n)).concat([1, 2, 3].map((n) => `[From the telephone ${n}]`)), '[film A film from the library]', ['Pictures taken by', 'Test Studio']], async (_, data) => {
+      await read('The story', await site(), [['A wedding by the river', 'Test Bride', 'Test hall, Aluva', 'January 2026', ...picture(2), 'She wore the necklace of her mother.', ...picture(12)], [6, 4, 5, 7, 11, 8, 9, 10].flatMap((n) => picture(n)).concat([1, 2, 3].map((n) => `[From the telephone ${n}]`)), '[film A film from the library]', ['Pictures taken by', 'Test Studio']], async (page, data) => {
         if (!data.some((d) => d['@type'] === 'VideoObject')) fail('The story: search engines are not told of its film')
+        if (!(await page.locator('main a[href$="/shop/writing-test-ring"]', { hasText: 'mother' }).count())) fail('The story: the link in its text does not lead to the piece')
       })
       await step('add a word, and publish', async () => { await tab('The story'); await write(page.locator('#field-location'), ' in Kerala'); await publishes(); if (!(await until(async () => (await html(await site())).includes('Aluva in Kerala'), 15000, 200))) fail('The story: a word was added, and fifteen seconds later its page still does not show it') })
       await step('take the story down', async () => { await takeDown(page, press, opens, inside, hears); if (!(await until(async () => (await status(await site())) === 404, 15000, 200))) fail('The story: it was taken down, and fifteen seconds later it is still on the site') })

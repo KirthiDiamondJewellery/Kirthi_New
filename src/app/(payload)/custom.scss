@@ -82,6 +82,13 @@ html[data-theme='dark'] .pill--style-white.pill--has-action { background: #f1efe
   .list-controls .pill, .file-selections__header__addFile { overflow: visible; }
   .doc-controls__controls { padding-block: 7px; margin-block: -7px; }
 }
+/* The bar over words that were chosen in a text was wider than a phone: the button for a link lay outside, and the whole page could be pushed sideways. There it takes two lines, with the link in the first, and each button is large enough for a finger. */
+@media (max-width: 768px) {
+  .inline-toolbar-popup { flex-wrap: wrap; width: max-content; max-width: min(300px, calc(100vw - 78px)); .caret { display: none; } }
+  .inline-toolbar-popup__group:has([data-button-key='bold']) { order: 1; }
+  .inline-toolbar-popup__group .divider { display: none; }
+  .inline-toolbar-popup .toolbar-popup__button, .inline-toolbar-popup .toolbar-popup__dropdown { min-width: 44px; height: 44px; justify-content: center; }
+}
 /* On a phone the menu has a button in the header. The one of the larger screens has no sign there, so it must not answer either. */
 @media (max-width: 768px) { .template-default__nav-toggler::after { display: none; } }
 /* Where the same words are given to several entries, the button lies over the foot of the window. The last box was beneath it, out of reach on a small screen or with the keyboard open. */
