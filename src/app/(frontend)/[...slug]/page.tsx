@@ -91,7 +91,7 @@ async function BoutiqueView({ b, site, path }: { b: Boutique; site: Awaited<Retu
           {chat ? <a className="btn" href={chat}>WhatsApp</a> : null}{' '}
           {b.directionsUrl ? <a className="btn" href={b.directionsUrl}>Directions</a> : b.mapUrl && !map ? <a className="btn" href={b.mapUrl}>Open the map</a> : null}
         </p>
-        {map ? <div style={{ margin: '-10px 0 18px' }}><MapHere shop={b} /></div> : null}
+        {map ? <div style={{ margin: '-8px 0 18px' }}><MapHere shop={b} /></div> : null}
         {b.introduction ? <p className="sub" style={{ margin: '0 0 18px' }}>{tie(b.introduction)}</p> : null}
       </div></section>
       {first ? <section className="wrap" style={{ paddingTop: 0 }}><Media media={first} priority natural sizes={alone(first)} zoom /></section> : null}

@@ -31,9 +31,9 @@ describe('the file of a certificate', () => {
     for (const not of [{ visitorsMayOpen: false }, { visitorsMayOpen: null }, { kind: 'Consent' }, { kind: 'Other' }, { kind: null }, { deletedAt: '2026-01-01' }]) expect(on(not), JSON.stringify(not)).toBeNull()
   })
   it('is a link that says what one will get', () => {
-    expect(html(<Certificate lab="Other" file={on({})} />)).toContain('<a href="/api/documents/7/certificate">Open the certificate (PDF, 340 KB)</a>')
-    expect(html(<Certificate file={on({ mimeType: 'image/jpeg', filesize: 2_400_000 })} />)).toBe('<p class="checks"><a href="/api/documents/7/certificate">Open the certificate (JPG, 2.3 MB)</a></p>')
+    expect(html(<Certificate lab="Other" file={on({})} />)).toContain('<a href="/api/documents/7/certificate">Open the certificate (PDF, 340\u00a0KB)</a>')
+    expect(html(<Certificate file={on({ mimeType: 'image/jpeg', filesize: 2_400_000 })} />)).toBe('<p class="checks"><a href="/api/documents/7/certificate">Open the certificate (JPG, 2.3\u00a0MB)</a></p>')
     expect(html(<Certificate file={7 as never} />)).toBe('')
-    expect([sizeInWords(900), sizeInWords(null)]).toEqual(['1 KB', null])
+    expect([sizeInWords(900), sizeInWords(null)]).toEqual(['1\u00a0KB', null])
   })
 })

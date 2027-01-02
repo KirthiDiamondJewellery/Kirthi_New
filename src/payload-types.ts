@@ -548,6 +548,9 @@ export interface Piece {
         | {
             heading?: string | null;
             text?: string | null;
+            /**
+             * For a course of things, one after the other, each with a picture of its own or with none. Where the photographs show the same thing again and again, taken from one place, take “Scroll sequence” instead: its picture stays while a visitor reads.
+             */
             steps?:
               | {
                   title: string;
@@ -1331,6 +1334,9 @@ export interface Collection {
         | {
             heading?: string | null;
             text?: string | null;
+            /**
+             * For a course of things, one after the other, each with a picture of its own or with none. Where the photographs show the same thing again and again, taken from one place, take “Scroll sequence” instead: its picture stays while a visitor reads.
+             */
             steps?:
               | {
                   title: string;
@@ -2231,6 +2237,9 @@ export interface Journal {
         | {
             heading?: string | null;
             text?: string | null;
+            /**
+             * For a course of things, one after the other, each with a picture of its own or with none. Where the photographs show the same thing again and again, taken from one place, take “Scroll sequence” instead: its picture stays while a visitor reads.
+             */
             steps?:
               | {
                   title: string;
@@ -3040,6 +3049,9 @@ export interface BridalStory {
         | {
             heading?: string | null;
             text?: string | null;
+            /**
+             * For a course of things, one after the other, each with a picture of its own or with none. Where the photographs show the same thing again and again, taken from one place, take “Scroll sequence” instead: its picture stays while a visitor reads.
+             */
             steps?:
               | {
                   title: string;
@@ -3950,6 +3962,9 @@ export interface CaseStudy {
         | {
             heading?: string | null;
             text?: string | null;
+            /**
+             * For a course of things, one after the other, each with a picture of its own or with none. Where the photographs show the same thing again and again, taken from one place, take “Scroll sequence” instead: its picture stays while a visitor reads.
+             */
             steps?:
               | {
                   title: string;
@@ -4943,6 +4958,9 @@ export interface Boutique {
         | {
             heading?: string | null;
             text?: string | null;
+            /**
+             * For a course of things, one after the other, each with a picture of its own or with none. Where the photographs show the same thing again and again, taken from one place, take “Scroll sequence” instead: its picture stays while a visitor reads.
+             */
             steps?:
               | {
                   title: string;
@@ -5715,6 +5733,9 @@ export interface Page {
         | {
             heading?: string | null;
             text?: string | null;
+            /**
+             * For a course of things, one after the other, each with a picture of its own or with none. Where the photographs show the same thing again and again, taken from one place, take “Scroll sequence” instead: its picture stays while a visitor reads.
+             */
             steps?:
               | {
                   title: string;
@@ -11836,6 +11857,9 @@ export interface Home {
         | {
             heading?: string | null;
             text?: string | null;
+            /**
+             * For a course of things, one after the other, each with a picture of its own or with none. Where the photographs show the same thing again and again, taken from one place, take “Scroll sequence” instead: its picture stays while a visitor reads.
+             */
             steps?:
               | {
                   title: string;

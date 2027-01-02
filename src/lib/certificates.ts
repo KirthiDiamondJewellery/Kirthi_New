@@ -17,5 +17,5 @@ export function checkAt(lab: string | null | undefined, number: string | null | 
   return its?.looks.test(signs) ? { says: `Check it at ${lab}`, href: its.at + signs } : null
 }
 
-export const sizeInWords = (bytes: number | null | undefined) => (!bytes ? null : bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`)
+export const sizeInWords = (bytes: number | null | undefined) => (!bytes ? null : bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))}\u00a0KB` : `${(bytes / 1024 / 1024).toFixed(1)}\u00a0MB`)
 export const ENDING: Record<string, string> = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png' }

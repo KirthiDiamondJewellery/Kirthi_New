@@ -43,7 +43,7 @@ describe('a visitor opens a certificate', () => {
       'content-type': 'application/pdf', 'content-disposition': 'inline; filename="certificate.pdf"', 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex, nofollow', 'x-content-type-options': 'nosniff', etag: null })
     expect(JSON.stringify([...given.headers])).not.toMatch(/somebody|records/)
     const html = await draw(PiecePage(params(piece.slug!)))
-    expect(html).toMatch(new RegExp(`<h2 class="sec">Certificate</h2><p class="checks"><a href="/api/documents/${doc.id}/certificate">Open the certificate \\(PDF, 1 KB\\)</a></p>`)); expect(html).not.toMatch(/somebody-|records/)
+    expect(html).toMatch(new RegExp(`<h2 class="sec">Certificate</h2><p class="checks"><a href="/api/documents/${doc.id}/certificate">Open the certificate \\(PDF, 1\u00a0KB\\)</a></p>`)); expect(html).not.toMatch(/somebody-|records/)
 
     await payload.update({ collection: 'documents', id: doc.id, data: { visitorsMayOpen: false } })
     expect(await at(doc.id), 'without the tick').toBe(404); expect(await draw(PiecePage(params(piece.slug!)))).not.toMatch(/certificate/i)
