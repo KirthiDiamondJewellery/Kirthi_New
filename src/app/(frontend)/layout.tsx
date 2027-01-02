@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import localFont from 'next/font/local'
 import React from 'react'
 import { Behaviours } from '@/components/Behaviours'
-import { BackHome, Dock, Footer, Header, Menu, Sheet, Viewer } from '@/components/Chrome'
+import { BackHome, Dock, Footer, Header, Menu, OnTheWay, Sheet, Viewer } from '@/components/Chrome'
 import { JsonLd } from '@/components/JsonLd'
 import { Notice } from '@/components/Notice'
 import { PreviewBar } from '@/components/PreviewBar'
@@ -49,6 +49,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <Menu />
         <Sheet />
         <Viewer />
+        <OnTheWay />
         <Behaviours />
         <JsonLd data={[organization(site), webSite(site)]} />
       </body>

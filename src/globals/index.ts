@@ -12,7 +12,7 @@ import { far, KEEP_DAYS, ratesFrom22 } from '@/lib/goldRate'
 import { TERMS } from '@/lib/orders/texts'
 import { wholeMonths } from '@/lib/record'
 import { noteWhoIsAsked } from '@/lib/secondStep'
-import { WORDS } from '@/lib/standardWords'
+import { ON_THE_WAY, WORDS } from '@/lib/standardWords'
 
 const row = (...fields: Field[]): Field => ({ type: 'row', fields })
 const link = (extra: Field[] = []): Field[] => [row({ name: 'label', type: 'text', required: true }, linkTo('link', { required: true })), ...extra]
@@ -72,6 +72,12 @@ export const Navigation: GlobalConfig = {
     { type: 'collapsible', label: 'When an address has no page', admin: { initCollapsed: true, description: 'What somebody reads who follows an old or a mistyped address. Three ways on stand beneath it. An empty box means the words the site began with. When the site itself has a fault, it uses words of its own, because then nothing can be read from here.' }, fields: [
       said('notHere', 'There is no such page'), said('takenDown', 'The page was taken down for good'),
     ] },
+    { type: 'collapsible', label: 'While a page is on its way', admin: { initCollapsed: true, description: 'What somebody reads on a slow line, at the foot of the screen, after tapping a link. Most pages come at once, and then none of it is seen. An empty box means the words the site began with.' }, fields: [
+      { name: 'onTheWay', label: false, type: 'group', fields: [
+        { name: 'soon', label: 'After one second', type: 'text', defaultValue: ON_THE_WAY.soon, maxLength: 60 },
+        row({ name: 'late', label: 'After ten seconds', type: 'text', defaultValue: ON_THE_WAY.late, maxLength: 60 }, { name: 'open', label: 'Words of the link to the page', type: 'text', defaultValue: ON_THE_WAY.open, maxLength: 60 }),
+      ] },
+    ] },
   ],
 }
 
@@ -120,7 +126,7 @@ export const Facts: GlobalConfig = {
 export const Announcements: GlobalConfig = {
   slug: 'announcements', admin: { group: 'Settings', description: 'One line above the header of every page, for what visitors have to know now. For example: Both boutiques are closed on 14 April for Vishu. AI assistants are told it too. Only one is shown at a time: the first in this list whose days include today. It is no place for offers.' }, access: editable, hooks: { beforeChange: [globalPublishRules] },
   fields: [{ name: 'items', label: 'Notices', type: 'array', labels: { singular: 'Notice', plural: 'Notices' }, admin: { components: { RowLabel: '@/components/admin/NoticeRow#NoticeRow' } }, fields: [
-    { name: 'text', type: 'text', required: true, maxLength: 120, admin: { description: 'At most 120 characters. On a phone that is two lines.' } },
+    { name: 'text', type: 'text', required: true, maxLength: 90, admin: { description: 'At most 90 characters. On a phone that is two lines.' } },
     linkTo('link', { label: 'Where it leads' }),
     row({ name: 'from', label: 'First day', type: 'date', admin: { description: 'Empty: at once.' } }, { name: 'until', label: 'Last day', type: 'date', admin: { description: 'After this day it goes by itself. Empty: it stays until you take it away.' } }),
     { name: 'hidden', type: 'checkbox', label: 'Hide this notice' },

@@ -5,6 +5,7 @@ import { eachBox, type Id, type Row } from './eachBox'
 import { kindOf } from './fileKinds'
 import { LOOKED_IN } from './lookedIn'
 import { mayBeShown } from './mediaRules'
+import { dayOf, type Notice } from './notices'
 
 /** Lists whose entries have no page of their own. Visitors see them where a page shows them. */
 export const PAGELESS = ['media', 'people', 'authors', 'timeline', 'techniques', 'testimonials', 'faqs']
@@ -18,6 +19,8 @@ const OURS = ['publishedSlug', 'blockName']
 export function visitorsSee(list: string, box: string, holder: Row, section: Row | undefined, path: string, notes: string): boolean {
   const { kept = [] } = LOOKED_IN[list]
   if (kept === true || kept.some((k) => path === k || path.startsWith(`${k}.`)) || OURS.includes(box) || section?.hidden) return false
+  // A notice is there on its days alone.
+  if (list === 'announcements') return dayOf(holder as Notice, new Date()) === 'now'
   // The title of a film is told to search engines, that of a photograph to nobody.
   if (list === 'media' && box === 'title') return kindOf('media', String(holder.mimeType)) === 'film'
   // The frame of an embed stays empty, but its address and its title are in the page.

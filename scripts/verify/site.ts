@@ -6,7 +6,7 @@ import sharp from 'sharp'
 import { AI_AGENTS } from '../../src/lib/aiAgents'
 import { DEFAULT_BANNED, findBanned } from '../../src/lib/bannedVocabulary'
 import { lookInto } from '../../src/lib/filmPlace'
-import { backCloses, byHand, comesUp, goesOn, goesOnBeneath, menuByKeys, noJump, placesWithin, staysOpen, staysWhileComing } from './keys'
+import { backCloses, byHand, comesUp, goesOn, goesOnBeneath, menuByKeys, noJump, placesWithin, saysItIsComing, staysOpen, staysWhileComing } from './keys'
 import { provenanceProblems, type MediaLike } from '../../src/lib/mediaRules'
 import { check, closeWithCheck, hear, key, openChromium, plan, sleep, until, withKey, type Say } from './lib'
 import { barriers, beneathHead, bigLetters, keptTogether, lowWindow, oneForm, oneWayHome, onPaper, sheetCloses, standsOut, staysPut, stopsInSight, wholeWords } from './look'
@@ -639,6 +639,7 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       await goesOnBeneath(page, base + '/shop', fail)
       await placesWithin(page, base, fail)
       await staysWhileComing(page, base, fail)
+      await saysItIsComing(page, base, fail)
       await noJump(base, fail)
       // How the pages look when nobody compares a picture: with the keyboard, with large letters, on paper. The rules are the same in both engines, so they are measured in one.
       if (name === 'Chromium') {

@@ -345,6 +345,69 @@ export async function staysWhileComing(page: Page, base: string, fail: Say) {
   } finally { held = null; await page.unrouteAll({ behavior: 'ignoreErrors' }) }
 }
 
+/** What tells somebody that a page is on its way: the link that is marked, the words of the line, and the link in it. */
+const comingNow = (page: Page) => page.evaluate(() => {
+  const line = document.querySelector('.coming'), box = line?.firstElementChild?.getBoundingClientRect(), marked = [...document.querySelectorAll('[data-coming]')].map((a) => a.getAttribute('href'))
+  // Whether a finger still reaches every button in sight, the dock at the foot of a phone first of all.
+  const covered = box ? [...document.querySelectorAll('.dock .btn, .bar.top a')].filter((b) => { const r = b.getBoundingClientRect(); return r.width && r.top < box.bottom && r.bottom > box.top && r.left < box.right && r.right > box.left }).length : 0
+  const seen = Boolean(box && line?.contains(document.elementFromPoint(box.left + box.width / 2, box.top + 6)) && box.top >= 0 && box.bottom <= innerHeight)
+  return { marked, seen, says: line?.textContent?.trim() ?? null, way: line?.querySelector('a')?.getAttribute('href') ?? null, role: line?.getAttribute('role') ?? null, covered, wide: document.documentElement.scrollWidth - innerWidth, keyboard: Boolean(line?.contains(document.activeElement)) }
+})
+
+/**
+ * A page that does not come. The link that was tapped stays marked at once, after a second a line says that it is coming, and after ten
+ * seconds the line has an ordinary link to it. All of it goes with the page, with the way back, with another link, and with a link to the
+ * page that is open. Nothing of it is seen for a page that comes at once, for a new tab, or for a place on the same page.
+ */
+export async function saysItIsComing(page: Page, base: string, fail: Say) {
+  const held: { path: string; go: () => void }[] = [], free = new Set<string>()
+  // What is fetched in advance carries a name of its own (next-router-prefetch). Let through, it would bring the page at once.
+  await page.route((url) => url.origin === new URL(base).origin, async (r) => { const h = r.request().headers(), path = new URL(r.request().url()).pathname; if ((h.rsc || h['next-router-prefetch']) && !free.has(path) && !free.has('*')) await new Promise<void>((go) => held.push({ path, go })); await r.continue().catch(() => {}) })
+  /** Lets one page come, or whatever was held back. */
+  const letGo = (path: string) => { free.add(path); held.filter((h) => path === '*' || h.path === path).forEach((h) => h.go()) }, quiet = async (when: string) => { const now = await comingNow(page); if (now.marked.length || now.says) fail(`${when} something still says that a page is coming: ${JSON.stringify(now)}`) }
+  const size = page.viewportSize()!, home = page.locator('main a[href="/"]').first(), other = page.locator('.foot a[href="/contact"]').first()
+  try {
+    await page.setViewportSize({ width: 320, height: 640 })
+    await page.goto(base + '/shop', { waitUntil: 'load' }); await page.locator('html[data-ready]').waitFor()
+    await quiet('before anything is tapped')
+    const before = await page.evaluate(() => document.querySelector('main a[href="/"]')!.getBoundingClientRect().width)
+    await home.click(); await page.waitForTimeout(150)
+    const first = await comingNow(page)
+    if (first.marked.join() !== '/') fail(`a link whose page is on its way is not marked: ${JSON.stringify(first)}`)
+    if (first.says) fail(`the line stands there before a second has passed: “${first.says}”`)
+    await page.waitForTimeout(1100)
+    const late = await comingNow(page)
+    if (late.says !== 'One moment.' || late.role !== 'status') fail(`after a second no line says that the page is coming: ${JSON.stringify(late)}`)
+    if (!late.seen) fail('the line that says that a page is coming is not in sight')
+    if (late.covered) fail('the line that says that a page is coming lies over a button'); if (late.wide > 1) fail(`the line that says that a page is coming makes the page ${late.wide} px too wide`)
+    if (Math.abs((await page.evaluate(() => document.querySelector('main a[href="/"]')!.getBoundingClientRect().width)) - before) > before * 0.06) fail('the link changes its size while its page is coming')
+    // Another link is marked instead, and the line begins anew.
+    await other.scrollIntoViewIfNeeded(); await other.click(); await page.waitForTimeout(150)
+    const second = await comingNow(page); if (second.marked.join() !== '/contact' || second.says) fail(`when another link is tapped, the first one stays: ${JSON.stringify(second)}`)
+    // And for somebody who has the letters twice as large.
+    await page.evaluate(() => { const all = [...document.querySelectorAll<HTMLElement>('.dock *, .coming')], sizes = all.map((e) => parseFloat(getComputedStyle(e).fontSize)); all.forEach((e, i) => { e.style.fontSize = `${sizes[i] * 2}px` }) })
+    await page.waitForTimeout(10_200)
+    const long = await comingNow(page)
+    if (!/^This is taking longer than it should\.\s+Open the page$/.test(long.says ?? '') || long.way !== '/contact') fail(`after ten seconds the line has no ordinary link to the page: ${JSON.stringify(long)}`)
+    if (!long.seen) fail('the longer line is not in sight')
+    if (long.covered) fail('the longer line lies over a button'); if (long.keyboard) fail('the line takes the keyboard')
+    // The page that is open already, tapped in the menu, ends the wait.
+    await page.evaluate(() => { const a = document.querySelector<HTMLAnchorElement>('#menu a[href="/shop"]') ?? document.querySelector<HTMLAnchorElement>('a[href="/shop"]'); a?.click() }); await page.waitForTimeout(300)
+    await quiet('after a link to the page that is open')
+    await home.click(); await page.waitForTimeout(1200); letGo('/'); await page.waitForURL(base + '/'); await page.waitForTimeout(200)
+    await quiet('when the page has come')
+    // For half a second after a page has come, a tap at the same place is taken for the second half of a double tap.
+    await page.waitForTimeout(700)
+    await page.locator('.foot a[href="/contact"]').first().click(); await page.waitForTimeout(1200)
+    const again = await comingNow(page); if (!again.says) fail(`on the next page nothing says any more that a page is coming: ${page.url()} ${JSON.stringify(again)}`)
+    await page.goBack(); await page.waitForTimeout(600); await quiet('on the way back')
+    await page.goto(base + '/shop', { waitUntil: 'load' }); await page.locator('html[data-ready]').waitFor(); free.clear()
+    // A new tab, a place on the page, and a link to somewhere else are not waited for here.
+    const [tab] = await Promise.all([page.context().waitForEvent('page'), home.click({ modifiers: ['ControlOrMeta'] })]); await tab.close(); await page.waitForTimeout(150); await quiet('after a link is opened in a new tab')
+    await page.evaluate(() => document.querySelector<HTMLAnchorElement>('.skip')!.click()); await page.waitForTimeout(150); await quiet('after a link to a place on the page')
+  } finally { letGo('*'); await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.setViewportSize(size) }
+}
+
 /** On a computer whose scrollbar takes room of its own, opening a window must not push the page sideways. */
 export async function noJump(base: string, fail: Say) {
   const browser = withKey(await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] }))

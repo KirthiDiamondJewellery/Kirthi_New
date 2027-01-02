@@ -669,7 +669,19 @@ dialog.menu .stagger > * { transition: opacity 200ms ease-out, transform 260ms c
   li:is(:hover, :focus-within) > .menu-pic { opacity: 1; }
   li:hover ~ li:focus-within > .menu-pic, li:focus-within:has(~ li:hover) > .menu-pic { opacity: 0; }
 }
-@media print { .notice { display: none; } }
+@media print { .notice, .coming { display: none; } }
+
+/* ---- While a page is on its way (Coming.tsx) ---- */
+/* The link that was tapped keeps the look it has under the finger. Nothing turns, and nothing moves. */
+.btn[data-coming] { transform: scale(0.97); }
+.back-home[data-coming] { transform: scale(0.98); }
+.menu-list a[data-coming] .t { color: #e2bd7c; transform: translateX(8px); }
+:is(.tile, .story, .card, .strip a):is(:active, [data-coming]) h3, :is(a:not(.btn, .back-home, .wordmark, .menu-list > li > a):not(:has(h3))):is(:active, [data-coming]) { text-decoration: underline; text-decoration-color: currentColor; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+/* The line stands above the bar at the foot, whose height it is told, and beneath every open window. Where that bar goes with the page, it stands at the edge. */
+.coming { position: fixed; z-index: 9; inset-inline: 0; bottom: calc(max(var(--up, 0px), env(safe-area-inset-bottom)) + 10px); display: flex; justify-content: center; padding-inline: var(--pad); pointer-events: none; font: 500 15px/1.35 var(--sans); }
+.coming p { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 14px; min-height: 44px; padding: 4px 18px; border-radius: 4px; background: #26333c; color: #edf1f2; text-align: center; pointer-events: auto; box-shadow: 0 1px 8px rgba(0, 0, 0, 0.25); --focus: #d9b06a; }
+.coming a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; text-decoration-color: #d9b06a; text-underline-offset: 4px; }
+@media (max-height: 420px) { .coming { --up: 0px !important; } }
 
 /* ---- The same look, applied to what the real site adds ---- */
 .lede { color: var(--mute); font-size: 19.5px; }

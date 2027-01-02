@@ -7,6 +7,8 @@ import { dataOf, draw, each, words } from '../draw'
 /** What surrounds the pages, and the boxes that had no effect: what a visitor, a search engine and an assistant get when somebody fills them in. */
 vi.mock('next/font/local', () => ({ default: () => ({ variable: 'font' }) }))
 vi.mock('next/navigation', async (real) => ({ ...(await real<object>()), usePathname: () => '/', useRouter: () => ({}) }))
+// The line for a page that is on its way is empty until a page is late. Here it says what it would say then; that it does is tried in a browser (scripts/verify/keys.ts).
+vi.mock('@/components/Coming', () => ({ Coming: (words: object) => `{{${Object.values(words).join('|')}}}` }))
 vi.mock('next/headers', () => ({ draftMode: async () => ({ isEnabled: false }), headers: async () => new Headers() }))
 const { default: ArticlePage } = await import('@/app/(frontend)/journal/[slug]/page')
 const { default: AnyPage, generateMetadata: aboutPage } = await import('@/app/(frontend)/[...slug]/page')
@@ -157,8 +159,8 @@ describe('a notice', () => {
     await set('announcements', { items: [{ text: 'Closed for Vishu.', link: '/not-there' }] }); expect(await line()).toBe('<p>Closed for Vishu.</p>')
     await set('announcements', { items: [] })
   })
-  it('has at most 120 characters', async () => {
-    await expect(set('announcements', { items: [{ text: 'x'.repeat(121) }] })).rejects.toThrow()
+  it('has at most 90 characters, which are two lines on a phone', async () => {
+    await expect(set('announcements', { items: [{ text: 'x'.repeat(91) }] })).rejects.toThrow()
   })
 })
 
@@ -183,5 +185,14 @@ describe('the menu', () => {
     const { shownAt } = await import('@/lib/shownAt'), { createLocalReq } = await import('payload'), photo = (await payload.find({ collection: 'media', where: { filename: { contains: 'menu-ring' } } })).docs[0]
     await set('navigation', { menu: [{ label: 'The Boutique', link: '/shop', featuredMedia: photo.id }] })
     expect((await shownAt(payload, await createLocalReq({}, payload)))('media', photo.id)).toEqual(['/'])
+  })
+})
+
+describe('while a page is on its way', () => {
+  it('the house says it in its own words, and in those the site began with until then', async () => {
+    const says = async () => /\{\{(.*?)\}\}/.exec(await whole())?.[1], own = 'One moment.|This is taking longer than it should.|Open the page'
+    expect(await says()).toBe(own)
+    await set('navigation', { onTheWay: { soon: 'It is coming.', late: 'Still coming.', open: 'Go there' } }); expect(await says()).toBe('It is coming.|Still coming.|Go there')
+    await set('navigation', { onTheWay: { soon: ' ', late: null, open: '' } }); expect(await says()).toBe(own)
   })
 })

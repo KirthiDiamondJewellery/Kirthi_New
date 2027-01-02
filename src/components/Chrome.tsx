@@ -1,11 +1,13 @@
 import Image from 'next/image'
 import Link from 'next/link'
+import { Coming } from '@/components/Coming'
 import { EnquiryForm } from '@/components/EnquiryForm'
 import { asMedia, Media } from '@/components/Media'
 import { Sign } from '@/components/Sign'
 import { boutiques, linked, navigation, seller, sellerPages, settings, shop } from '@/lib/cms'
 import { chats, tel } from '@/lib/contact'
 import { madePages } from '@/lib/selling'
+import { ON_THE_WAY } from '@/lib/standardWords'
 import { addressLine, tie } from '@/lib/text'
 import { certificate } from '@/lib/whoSells'
 
@@ -129,6 +131,12 @@ export function Viewer() {
       </div>
     </dialog>
   )
+}
+
+/** What is said while a page is on its way, in the words of the house where it has written some. */
+export async function OnTheWay() {
+  const own = (await navigation()).onTheWay, say = (box: keyof typeof ON_THE_WAY) => own?.[box]?.trim() || ON_THE_WAY[box]
+  return <Coming soon={say('soon')} late={say('late')} open={say('open')} />
 }
 
 export async function BackHome() {

@@ -291,19 +291,23 @@ describe('where visitors can see it', () => {
     expect(await only('bridal-stories', 'Hemalatha Oldname')).toMatchObject({ ...quiet, href: expect.stringContaining(`/trash/${renamed.id}/versions/`), notes: [expect.stringMatching(/^In the trash since 20 December 2026\. Only in an earlier version, .* Only staff can see it\.$/), 'It stands in 1 earlier version too.'] })
   })
   it('of an entry that only mentions somebody the answer names what does', async () => {
+    /** A section that is hidden is for the staff alone. */
+    const BOX = 'Content, section 1 (Call to action), Heading', kept = (...names: string[]) => names.map((text) => ({ blockType: 'callToAction', hidden: true, heading: text, action: 'call' }))
     vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://house.test')
-    const author = await make('authors', { name: 'Nobody else', credentials: 'Gemmologist' }), article = await make('journal', { title: 'On light', slug: 'on-light', author: author.id, summary: 'About light.', directAnswer: 'Light is returned by the facets of a stone.', tags: ['By Fousiya Tagname'], _status: 'published' }), at = { seen: false, open: ['/journal/on-light'] }
-    expect(await only('journal', 'Fousiya Tagname')).toMatchObject({ ...at, places: [{ name: 'Tags', seen: false }], says: 'A note with the article “On light”, under “Tags”. Only our staff can see it.' })
+    const author = await make('authors', { name: 'Nobody else', credentials: 'Gemmologist' }), article = await make('journal', { title: 'On light', slug: 'on-light', author: author.id, summary: 'About light.', directAnswer: 'Light is returned by the facets of a stone.', layout: kept('By Fousiya Keptname'), _status: 'published' }), at = { seen: false, open: ['/journal/on-light'] }
+    expect(await only('journal', 'Fousiya Keptname')).toMatchObject({ ...at, places: [{ name: BOX, seen: false }], says: `A note with the article “On light”, under “${BOX}”. Only our staff can see it.` })
     await change('journal', article.id, { subtitle: 'Told by Gowri Changename', _status: 'draft' }, { draft: true })
     expect(await only('journal', 'Gowri Changename')).toMatchObject({ ...at, says: 'A change to the article “On light” that is not published yet. Only our staff can see it.' })
-    expect((await only('journal', 'Fousiya Tagname')).says).toBe('A note with the article “On light”, under “Tags”, and a change to it that is not published yet. Only our staff can see them.')
+    expect((await only('journal', 'Fousiya Keptname')).says).toBe(`A note with the article “On light”, under “${BOX}”, and a change to it that is not published yet. Only our staff can see them.`)
     await change('journal', article.id, { subtitle: 'Told by Gowri Changename', _status: 'published' })
     expect(await only('journal', 'Gowri Changename')).toMatchObject({ seen: true, open: at.open, says: expect.stringMatching(/^The article “On light”\. Everybody can see it at https:\/\/house\.test\/journal\/on-light\./) })
-    await change('journal', article.id, { subtitle: 'Told by nobody', tags: ['By Fousiya Tagname', 'Told by Gowri Changename'], _status: 'published' })
-    expect((await only('journal', 'Gowri Changename')).says).toBe('A note with the article “On light”, under “Tags”, and 2 earlier versions of it. Only our staff can see them.')
-    await change('journal', article.id, { tags: [], _status: 'published' })
+    await change('journal', article.id, { subtitle: 'Told by nobody', layout: kept('Told by Gowri Changename', 'By Fousiya Keptname'), _status: 'published' })
+    expect((await only('journal', 'Gowri Changename')).says).toBe(`A note with the article “On light”, under “${BOX}”, and 2 earlier versions of it. Only our staff can see them.`)
+    await change('journal', article.id, { layout: [], _status: 'published' })
     expect(await only('journal', 'Gowri Changename')).toMatchObject({ ...at, says: '3 earlier versions of the article “On light”. Only our staff can see them.' })
-    expect((await only('journal', 'Fousiya Tagname')).says).toBe('4 earlier versions of the article “On light”. Only our staff can see them.')
+    expect((await only('journal', 'Fousiya Keptname')).says).toBe('4 earlier versions of the article “On light”. Only our staff can see them.')
+    // Tags are told to search engines, so everybody may read them.
+    await change('journal', article.id, { tags: ['By Fousiya Tagname'], _status: 'published' }); expect(await only('journal', 'Fousiya Tagname')).toMatchObject({ seen: true, places: [{ name: 'Tags', seen: true }] })
   })
   it('one earlier version is one, and an entry that is not on the site has no address', async () => {
     const quiet = await page({ title: 'Quiet hours', introduction: 'Kept by Jameela Onceonly.' })
@@ -408,9 +412,11 @@ describe('where visitors can see it', () => {
     expect((await only('documents', 'Saraswathi Papername')).notes).toEqual([])
     await sql(`UPDATE documents SET prefix = NULL WHERE id = $1`, [e.id])
   })
-  it('a notice, as long as the site shows none, and an address that holds a name, which is said once', async () => {
+  it('a notice, on its days alone, and an address that holds a name, which is said once', async () => {
     await payload.updateGlobal({ slug: 'announcements', data: { items: [{ text: 'Closed for the wedding of Wahida Noticename.' }] } as never })
+    expect(await only('announcements', 'Wahida Noticename')).toMatchObject({ open: ['/'], places: [{ seen: true }] })
     // Neither the notices nor the settings are a page. What visitors do not see there is told as it is, and not with an address.
+    await payload.updateGlobal({ slug: 'announcements', data: { items: [{ text: 'Closed for the wedding of Wahida Noticename.', until: '2026-01-01T00:00:00.000Z' }] } as never })
     expect(await only('announcements', 'Wahida Noticename')).toMatchObject({ open: [], notes: [], places: [{ seen: false }] })
     await story({ title: 'Uma Slugname' })
     expect((await only('bridal-stories', 'Uma Slugname')).places.map((p) => p.name)).toEqual(['Title', 'Address'])

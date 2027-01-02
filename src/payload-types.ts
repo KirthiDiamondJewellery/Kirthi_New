@@ -12182,6 +12182,11 @@ export interface Navigation {
     title?: string | null;
     text?: string | null;
   };
+  onTheWay?: {
+    soon?: string | null;
+    late?: string | null;
+    open?: string | null;
+  };
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -12338,7 +12343,7 @@ export interface Announcement {
   items?:
     | {
         /**
-         * At most 120 characters. On a phone that is two lines.
+         * At most 90 characters. On a phone that is two lines.
          */
         text: string;
         link?: string | null;
@@ -13131,6 +13136,13 @@ export interface NavigationSelect<T extends boolean = true> {
     | {
         title?: T;
         text?: T;
+      };
+  onTheWay?:
+    | T
+    | {
+        soon?: T;
+        late?: T;
+        open?: T;
       };
   updatedAt?: T;
   createdAt?: T;
