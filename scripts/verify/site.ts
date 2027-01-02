@@ -5,6 +5,7 @@ import { chromium, webkit, type Browser, type BrowserType } from '@playwright/te
 import sharp from 'sharp'
 import { AI_AGENTS } from '../../src/lib/aiAgents'
 import { DEFAULT_BANNED, findBanned } from '../../src/lib/bannedVocabulary'
+import { lookInto } from '../../src/lib/filmPlace'
 import { backCloses, byHand, comesUp, goesOn, goesOnBeneath, menuByKeys, noJump, placesWithin, staysOpen, staysWhileComing } from './keys'
 import { provenanceProblems, type MediaLike } from '../../src/lib/mediaRules'
 import { check, closeWithCheck, hear, key, openChromium, plan, sleep, until, withKey, type Say } from './lib'
@@ -407,7 +408,12 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       const r = await fetch(base + path, { headers: { range: 'bytes=0-1' } }), reader = r.body?.getReader(), got = (await reader?.read())?.value?.length
       await reader?.cancel()
       if (!r.ok || !got) fail(`${page} shows ${name}, which does not open (${r.status}${r.ok ? ', empty' : ''})`)
-      else if (r.headers.get('content-type')?.startsWith('video/') && (r.status !== 206 || got !== 2)) fail(`${page}: the film ${name} is not handed out in the pieces that are asked for, so no iPhone plays it`)
+      else if (r.headers.get('content-type')?.startsWith('video/')) {
+        if (r.status !== 206 || got !== 2) { fail(`${page}: the film ${name} is not handed out in the pieces that are asked for, so no iPhone plays it`); continue }
+        // Whether it says where it was taken stands in its table.
+        const film = await lookInto(async (at, length) => new Uint8Array(await (await fetch(base + path, { headers: { range: `bytes=${at}-${at + length - 1}` } })).arrayBuffer()), Number(r.headers.get('content-range')?.split('/')[1]))
+        if (!film?.readable || (await film.tells())) fail(`${page} shows ${name}, a film that ${film?.readable ? 'says where it was taken' : 'cannot be read'}`)
+      }
     }
     // Whoever does not need the captions of a film never notices that they are gone.
     const said = new Map([...pages.values()].flatMap((p) => [...p.html.matchAll(/<track\b[^>]*\ssrc="([^"]*)"/g)].map((m) => [m[1].replace(/&amp;/g, '&'), p.path] as const)))

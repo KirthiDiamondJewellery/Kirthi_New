@@ -1,8 +1,8 @@
-import { randomUUID } from 'node:crypto'
 import { writeFile } from 'node:fs/promises'
 import type { CollectionBeforeOperationHook } from 'payload'
 import { APIError } from 'payload'
-import { plainName, storedFile } from './storage'
+import { placeInOwn } from './leftovers'
+import { freeName, plainName, storedFile, storedFilm } from './storage'
 
 /** The longest side of a photograph, in pixels. No screen shows more of it. */
 export const LONGEST = { width: 2880, height: 2880, fit: 'inside', withoutEnlargement: true } as const
@@ -35,7 +35,9 @@ export const edges: CollectionBeforeOperationHook = async ({ args, operation, re
   }
   req.query.uploadEdits = { focalPoint: middle }
   if (whole) return args
-  const file = (req.file ??= { name: plainName(stored!.filename!, 'photograph'), data: await storedFile(req, 'media', stored!.filename!), mimetype: stored!.mimeType!, size: 0 })
+  // It gets a new name, so that no browser goes on showing what it kept under the old one, and a folder of its own.
+  if (!req.file) Object.assign(data!, placeInOwn(req))
+  const file = (req.file ??= { name: await freeName(req, 'media', plainName(stored!.filename!, 'photograph'), '.webp'), data: await storedFile(req, 'media', stored!.filename!), mimetype: stored!.mimeType!, size: 0 })
   const sharp = req.payload.config.sharp!, from = file.tempFilePath || file.data, { autoOrient: seen } = await sharp(from).metadata()
   const left = Math.min(seen.width - 1, Math.round((x / 100) * seen.width)), top = Math.min(seen.height - 1, Math.round((y / 100) * seen.height))
   // Without a loss: the version for the site is made from it afterwards.
@@ -57,6 +59,7 @@ export const copyHere: CollectionBeforeOperationHook = async ({ args, operation,
   if (operation !== 'create' || !duplicateFromID || !req.user) return args
   const doc = await req.payload.findByID({ collection: 'media', id: duplicateFromID, depth: 0, req, overrideAccess: true })
   if (doc.withheld) throw new APIError('This was taken off the site, so no copy of it is made.', 400, undefined, true)
-  req.file = { name: doc.filename!, data: await storedFile(req, 'media', doc.filename!), mimetype: doc.mimeType!, size: doc.filesize ?? 0 }
-  return { ...rest, data: { ...Object.fromEntries(Object.entries(doc).filter(([k]) => !ITS_OWN.includes(k))), ...rest.data, ...(process.env.BLOB_READ_WRITE_TOKEN && { prefix: randomUUID() }) } } as typeof args
+  const film = doc.mimeType?.startsWith('video/')
+  req.file = { name: doc.filename!, ...(film ? await storedFilm(req, doc.filename!) : { data: await storedFile(req, 'media', doc.filename!) }), mimetype: doc.mimeType!, size: doc.filesize ?? 0 }
+  return { ...rest, data: { ...Object.fromEntries(Object.entries(doc).filter(([k]) => !ITS_OWN.includes(k))), ...rest.data } } as typeof args
 }

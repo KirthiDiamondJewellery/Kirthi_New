@@ -3,6 +3,9 @@ import { afterwards, noteProblem, plain } from './problems'
 
 type Broken = { name?: string; message?: string; stack?: string; code?: string; status?: number; isPublic?: boolean; constraint?: string; table?: string; column?: string; cause?: unknown }
 
+/** When the store does not take a file, the storage plugin writes its name into the log. A paper or a photograph is often called after a client. */
+export const withoutNames = (line: string) => line.replace(/( with filename )(\\.|[^"\\])*/g, '$1[name]')
+
 /** An error as it goes into the host's log: its kind, and where in the code it happened. Never what somebody typed. */
 export function forTheLog(error: unknown): Record<string, unknown> {
   const e = (error ?? {}) as Broken

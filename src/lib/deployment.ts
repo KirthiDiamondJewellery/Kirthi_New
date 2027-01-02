@@ -1,4 +1,5 @@
 import { isLocalDatabase } from './liveDatabase'
+import { storeOf } from './stores'
 
 type Settings = Record<string, string | undefined>
 const main = (version: string) => version.trim().split('.')[0]
@@ -25,6 +26,9 @@ export function notReady(settings: Settings, node: { running: string; pinned: st
   else if (!isLocalDatabase(settings.DATABASE_URL) && !isEncrypted(settings.DATABASE_URL)) out.push('DATABASE_URL does not ask for an encrypted connection, so names and telephone numbers would be readable on their way to the database. Write ?sslmode=require&uselibpqcompat=true behind the address.')
   if ((settings.PAYLOAD_SECRET ?? '').length < 32) out.push('PAYLOAD_SECRET is missing or shorter than 32 characters. It protects every sign-in, so it has to be long and random.')
   if ((live || settings.NEXT_PUBLIC_SITE_URL) && !isAddress(settings.NEXT_PUBLIC_SITE_URL)) out.push(`NEXT_PUBLIC_SITE_URL has to be the address of the site and nothing more: with https, in small letters, without www and without a slash at the end, such as https://kirthidiamonds.com. It is ${settings.NEXT_PUBLIC_SITE_URL ? `“${settings.NEXT_PUBLIC_SITE_URL}”` : 'not set'}. The sitemap, shared links and e-mails are made from it.`)
+  const papers = settings.PAPERS_READ_WRITE_TOKEN
+  if (papers && !storeOf(papers)) out.push('PAPERS_READ_WRITE_TOKEN is not the key of a file store. Copy it once more from the settings of the store for papers, or take it away.')
+  else if (papers && storeOf(papers) === storeOf(settings.BLOB_READ_WRITE_TOKEN)) out.push('PAPERS_READ_WRITE_TOKEN opens the same store as BLOB_READ_WRITE_TOKEN. That one is open, and signed papers would lie in it. Make a second store with the access “Private”, and put its key here, or take this setting away.')
   if (!live) return out
   if ((settings.CRON_SECRET ?? '').length < 16) out.push('CRON_SECRET is missing or shorter than 16 characters. Without it the gold rate is not read, planned pages are not published and mails that failed are not sent again.')
   if (!settings.BLOB_READ_WRITE_TOKEN) out.push('BLOB_READ_WRITE_TOKEN is not set. Photographs could not be kept.')
@@ -36,6 +40,7 @@ export function worthKnowing(settings: Settings): string[] {
   if (settings.VERCEL_ENV !== 'production') return settings.SMTP_HOST ? ['SMTP_HOST is set for this trial version, so whatever is tried in it is mailed to the house. Take it away for Preview.'] : []
   return [
     ...(settings.SMTP_HOST ? [] : ['SMTP_HOST is not set, so the site sends no mail. Requests are stored in the admin, which says that nobody was told.']),
+    ...(settings.PAPERS_READ_WRITE_TOKEN ? [] : ['PAPERS_READ_WRITE_TOKEN is not set, so the site takes no signed papers. Every story of a client asks for one.']),
     ...(settings.INDEXNOW_KEY ? [] : ['INDEXNOW_KEY is not set, so Bing hears of changes later.']),
     ...(settings.NEW_DATABASE === 'yes' ? ['NEW_DATABASE is set. Take it away after this deployment.'] : []),
   ]

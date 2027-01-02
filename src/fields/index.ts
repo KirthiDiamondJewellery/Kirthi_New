@@ -128,7 +128,8 @@ export const consent: Field = {
   admin: { description: 'Nothing about a client is published without their written consent.' },
   fields: [
     { name: 'confirmed', type: 'checkbox', label: 'The client has agreed in writing to this being published', hooks: { beforeDuplicate: [() => false] } },
-    { name: 'document', type: 'upload', relationTo: 'documents', label: 'Consent document', hooks: ANOTHER_CLIENT },
+    // Whoever may name a paper in the order of a list learns from that order what it is called. Contributors do not see this one, as in the list of papers.
+    { name: 'document', type: 'upload', relationTo: 'documents', label: 'Consent document', access: { read: editorField }, hooks: ANOTHER_CLIENT },
     { name: 'coversAi', type: 'checkbox', label: 'The paper also covers pictures extended with AI', hooks: { beforeDuplicate: [() => false] }, admin: { description: 'Needed only when this entry shows such a picture.' } },
     { type: 'row', fields: [
       { name: 'signedOn', type: 'date', hooks: ANOTHER_CLIENT, admin: { description: 'For your own records, as it stands on the paper.' } },

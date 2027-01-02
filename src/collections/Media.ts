@@ -5,6 +5,7 @@ import { editorField, fileOrStaff, isEditorOrOwner, isStaff, nobody, ownerField,
 import { UNSEEN } from '@/fields'
 import { wordProblems } from '@/hooks/publishRules'
 import { captions, captionsDoor } from '@/lib/captions'
+import { lockAway, signedOnlyLocked } from '@/lib/closedStore'
 import { copyHere, edges, LONGEST } from '@/lib/edits'
 import { kindOf, MEDIA_TYPES, PAPER_TYPES } from '@/lib/fileKinds'
 import { detailProblems, mayBeShown, standing } from '@/lib/mediaRules'
@@ -12,6 +13,7 @@ import { mediaUsage, paperUsage, restingOn, type Usage } from '@/lib/mediaUsage'
 import { oneAtATime } from '@/lib/oneAtATime'
 import { forgetCopies, forgetDeleted, forgetHidden } from '@/lib/pictures'
 import { fileDoor, folder, forgetUpload, keepOnlyOurs, sayPlainly, uploadRules } from '@/lib/storage'
+import { heldBack, papersKey } from '@/lib/stores'
 
 const isAi = (_: unknown, s: { provenance?: string }) => s?.provenance === 'ai-extended'
 const isOriginal = (_: unknown, s: { provenance?: string }) => s?.provenance === 'original'
@@ -178,30 +180,40 @@ export const Media: CollectionConfig = {
   ],
 }
 
-/** Certificates, consent forms and other files. No page leads to them. But whoever has the exact address of one can open it, as long as the file store is an open one. */
+/** Certificates, consent forms and other files. No page leads to them. In which store they lie, and who can open them there: src/lib/closedStore.ts. */
 export const Documents: CollectionConfig = {
   slug: 'documents',
   labels: { singular: 'Document', plural: 'Documents' },
-  admin: { useAsTitle: 'filename', group: 'Library', defaultColumns: ['filename', 'title', 'kind', 'createdAt'], description: 'Consent forms and certificate files. No page leads to them, but whoever has the exact address of a file can open it. Contributors see and add certificates only.' },
+  admin: { useAsTitle: 'filename', group: 'Library', defaultColumns: ['filename', 'title', 'kind', 'createdAt'],
+    // What the house may upload here depends on whether there is a store with a lock.
+    description: () => papersKey() ? 'Consent forms and certificate files. What is uploaded here lies in a locked store, where only staff who are signed in can open it. Contributors see and add certificates only.'
+      : 'Certificate files. No page leads to them, but whoever has the exact address of a file can open it. So signed papers do not belong here yet: keep them in the house until the locked file store is set up. Contributors see and add certificates only.',
+    components: { beforeListTable: ['@/components/admin/OpenPaper#OpenPapers'] },
+  },
   access: { read: papersFor, create: isStaff, update: papersFor, delete: isEditorOrOwner },
   // A second copy of somebody’s consent would only be one more to find when it has to go.
   disableDuplicate: true,
   // Nothing on the way to the reader, and no browser on a shared computer, may keep a copy.
-  endpoints: [fileDoor('papers')],
+  endpoints: [fileDoor('papers'), lockAway],
   hooks: {
     beforeOperation: [uploadRules('papers')],
     afterError: [forgetUpload, sayPlainly('papers')],
     beforeValidate: [({ data, req }) => {
       if (roleOf(req) === 'contributor' && data?.kind !== 'Certificate') throw new APIError('Contributors can add certificates: choose “Certificate” as the kind. Consent forms are added by an editor or the owner.', 403, undefined, true)
       return data
-    }],
+    }, signedOnlyLocked],
     beforeDelete: [async ({ id, req }) => {
       const used = await paperUsage(req.payload, id, req)
       if (used.length) throw new APIError(`This paper belongs to ${titles(used)}, so it is kept as long as that is there. Delete that first, or choose another paper in it.`, 400, { used }, true)
     }],
   },
-  upload: { mimeTypes: PAPER_TYPES, staticDir: folder('documents'), pasteURL: false },
-  fields: [{ name: 'title', type: 'text' }, { name: 'kind', type: 'select', options: ['Consent', 'Certificate', 'Other'], admin: { description: 'Say what it is. A consent form stays between the owner and the editors.' } }],
+  upload: { mimeTypes: PAPER_TYPES, staticDir: folder('documents'), pasteURL: false, crop: false },
+  fields: [
+    { name: 'title', type: 'text' },
+    // Where the kind decides whether a file may set out at all, it is chosen for each paper by itself: “Edit all” does not tell it to the browser's part (PaperKind.tsx).
+    { name: 'kind', type: 'select', options: ['Consent', 'Certificate', 'Other'], admin: { disableBulkEdit: Boolean(heldBack(undefined)), description: 'Say what it is. A consent form stays between the owner and the editors.', components: { afterInput: [{ path: '@/components/admin/PaperKind#PaperKind', clientProps: { refused: heldBack('Consent') } }] } } },
+    { name: 'openPaper', type: 'ui', admin: { disableListColumn: true, components: { Field: '@/components/admin/OpenPaper#OpenPaper' } } },
+  ],
 }
 
 /** Written by the site itself (src/lib/leftovers.ts). The owner sees what storage would not delete; the rest is gone within a day. */

@@ -1,5 +1,5 @@
 /** A value for every secret, long and found nowhere else, so that a trace of one in what browsers receive is noticed. */
-export const MARKERS = { BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_verifymarker_0123456789abcdef', SMTP_PASS: 'verify-marker-of-the-mail-password', CRON_SECRET: 'verify-marker-of-the-timed-calls', VERCEL_AUTOMATION_BYPASS_SECRET: 'verify-marker-of-the-key-for-previews' }
+export const MARKERS = { BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_verifymarker_0123456789abcdef', PAPERS_READ_WRITE_TOKEN: 'vercel_blob_rw_verifypapers_fedcba9876543210', SMTP_PASS: 'verify-marker-of-the-mail-password', CRON_SECRET: 'verify-marker-of-the-timed-calls', VERCEL_AUTOMATION_BYPASS_SECRET: 'verify-marker-of-the-key-for-previews' }
 
 /**
  * The checks that need a site of their own: they build it, fill it, change its settings or take its database away. A run
@@ -16,6 +16,7 @@ export const ONLY_HERE: [id: string, title: string][] = [
   ['first-account', 'The first account: not for whoever comes first, but by a link for the owner'],
   ['ahead', 'A tap opens the page at once: every kind of page can be fetched while its link is in view'],
   ['health', '/health: all is well with a photograph on the site, and not when the storage has lost it'],
+  ['papers', 'A signed paper lies in the locked store alone, and only staff can open it'],
   ['ai-switches', 'The AI settings never close the site to Google or Bing'],
   ['boutique', 'The Boutique: empty by default, and one published piece appears everywhere'],
   ['planted-faults', 'The checks notice faults put into a copy of the site on purpose'],

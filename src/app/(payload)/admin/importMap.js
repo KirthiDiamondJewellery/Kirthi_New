@@ -29,6 +29,9 @@ import { StillUnsaved as StillUnsaved_2f14c839f3c17fda09a4bb1944d79321 } from '@
 import { Consent as Consent_ee9975c864956d38473dec623bd9a2e5 } from '@/components/admin/Consent'
 import { WhyNot as WhyNot_ead102fb4b7f16feaabe907a5e853669 } from '@/components/admin/WhyNot'
 import { CaptionsFile as CaptionsFile_7394843ac277fa32e2f8e0bb89d7a10a } from '@/components/admin/CaptionsFile'
+import { PaperKind as PaperKind_226a0e7500763c72c333c6565e6762f2 } from '@/components/admin/PaperKind'
+import { OpenPaper as OpenPaper_0ed7f0caef1570d9905c767992ab2998 } from '@/components/admin/OpenPaper'
+import { OpenPapers as OpenPapers_0ed7f0caef1570d9905c767992ab2998 } from '@/components/admin/OpenPaper'
 import { Answer as Answer_34762def7b1e87ebb84d1d2b9d8724c6 } from '@/components/admin/Answer'
 import { Remark as Remark_1ea4fbc643ee8043814fbbd7d16b4aa1 } from '@/components/admin/Remark'
 import { WordsInUse as WordsInUse_8feea8418209888c555954a937f56ee7 } from '@/components/admin/WordsInUse'
@@ -42,6 +45,7 @@ import { Uploads as Uploads_d416eb3c7a4c8fd134f1d1bcf280f6fb } from '@/component
 import { InTurn as InTurn_4d4c5c4d0d8c8e8b1df5663388a5098f } from '@/components/admin/InTurn'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 import { VercelBlobClientUploadHandler as VercelBlobClientUploadHandler_16c82c5e25f430251a3e3ba57219ff4e } from '@payloadcms/storage-vercel-blob/client'
+import { PapersUpload as PapersUpload_cbcdf307e605d7f973d2a0864bc4a2c7 } from '@/components/admin/PapersUpload'
 
 /** @type import('payload').ImportMap */
 export const importMap = {
@@ -76,6 +80,9 @@ export const importMap = {
   "@/components/admin/Consent#Consent": Consent_ee9975c864956d38473dec623bd9a2e5,
   "@/components/admin/WhyNot#WhyNot": WhyNot_ead102fb4b7f16feaabe907a5e853669,
   "@/components/admin/CaptionsFile#CaptionsFile": CaptionsFile_7394843ac277fa32e2f8e0bb89d7a10a,
+  "@/components/admin/PaperKind#PaperKind": PaperKind_226a0e7500763c72c333c6565e6762f2,
+  "@/components/admin/OpenPaper#OpenPaper": OpenPaper_0ed7f0caef1570d9905c767992ab2998,
+  "@/components/admin/OpenPaper#OpenPapers": OpenPapers_0ed7f0caef1570d9905c767992ab2998,
   "@/components/admin/Answer#Answer": Answer_34762def7b1e87ebb84d1d2b9d8724c6,
   "@/components/admin/Remark#Remark": Remark_1ea4fbc643ee8043814fbbd7d16b4aa1,
   "@/components/admin/WordsInUse#WordsInUse": WordsInUse_8feea8418209888c555954a937f56ee7,
@@ -88,5 +95,6 @@ export const importMap = {
   "@/components/admin/Uploads#Uploads": Uploads_d416eb3c7a4c8fd134f1d1bcf280f6fb,
   "@/components/admin/InTurn#InTurn": InTurn_4d4c5c4d0d8c8e8b1df5663388a5098f,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1,
-  "@payloadcms/storage-vercel-blob/client#VercelBlobClientUploadHandler": VercelBlobClientUploadHandler_16c82c5e25f430251a3e3ba57219ff4e
+  "@payloadcms/storage-vercel-blob/client#VercelBlobClientUploadHandler": VercelBlobClientUploadHandler_16c82c5e25f430251a3e3ba57219ff4e,
+  "@/components/admin/PapersUpload#PapersUpload": PapersUpload_cbcdf307e605d7f973d2a0864bc4a2c7
 }

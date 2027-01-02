@@ -1,7 +1,9 @@
 import { randomBytes } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import http from 'node:http'
 import { DEFAULT_BANNED } from '../../src/lib/bannedVocabulary'
 import { aside, check } from './lib'
+import { papersCheck, type Stores } from './papers'
 import { siteChecks, WIDTHS } from './site'
 
 /**
@@ -28,7 +30,7 @@ const ANY = /^\/(shop|journal|contact)?$/
 const IN_THE_BUILD = 'Celebrated craftsmanship'
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
 
-const faults = (site: string, secret: string): [string, Fault[]][] => [
+const faults = (site: string, secret: string, store: Stores): [string, Fault[]][] => [
   ['crawl', [
     { what: 'a page without a title', at: '/contact', says: /\/contact has no title/, change: swap(/<title>[^<]*<\/title>/, '') },
     { what: 'two pages with one title', at: /^\/(shop|journal)$/, says: /share the title “Twice”/, change: swap(/<title>[^<]*<\/title>/, '<title>Twice</title>') },
@@ -84,6 +86,8 @@ const faults = (site: string, secret: string): [string, Fault[]][] => [
     { what: 'a first photograph that a phone waits for too long', at: '/journal', says: /\/journal: its first photograph weighs 205 KB on a phone, over 200/, change: add('<img alt="A ring" src="/api/media/file/heavy.webp" fetchpriority="high" srcset="/_next/image?url=%2Fapi%2Fmedia%2Ffile%2Fheavy.webp&amp;w=640&amp;q=75 640w, /_next/image?url=%2Fapi%2Fmedia%2Ffile%2Fheavy.webp&amp;w=1200&amp;q=75 1200w, /_next/image?url=%2Fapi%2Fmedia%2Ffile%2Fheavy.webp&amp;w=1920&amp;q=75 1920w">') },
     { what: '', at: '/_next/image?url=%2Fapi%2Fmedia%2Ffile%2Fheavy.webp&w=1200&q=75', says: /./, change: (a) => { a.status = 200; a.headers['content-type'] = 'image/avif'; a.body = randomBytes(205 * 1024) } },
     { what: 'a photograph the library does not know', at: '/', says: /\/ shows stranger\.webp, which is not in the library/, change: add('<img alt="A ring" src="/api/media/file/stranger.webp">') },
+    { what: 'a film with its place', at: '/journal', says: /\/journal shows placed\.mp4, a film that says where it was taken/, change: add('<video src="/api/media/file/placed.mp4" aria-label="A ring"></video>') },
+    { what: '', at: '/api/media/file/placed.mp4', says: /./, change: (a) => { a.status = 200; a.headers['content-type'] = 'video/mp4'; a.body = readFileSync('tests/films/table-first.mp4') } },
     { what: 'a photograph nobody has said where it is from', at: '/api/media?limit=0&depth=0', says: /shows silent\.webp: .*source/i, change: (a) => { a.body = Buffer.from(JSON.stringify({ docs: [{ filename: 'silent.webp', mimeType: 'image/webp', alt: 'A ring', provenance: 'original' }] })) } },
   ]],
   ['structured-data', [
@@ -133,6 +137,10 @@ const faults = (site: string, secret: string): [string, Fault[]][] => [
     { what: 'a stranger who gets as far as asking whether an entry is there', at: '/api/media/999999999', says: /A stranger who sends DELETE to \/api\/media\/999999999 is not turned away but answered with 404/, change: (a, _, method) => { if (method === 'DELETE') a.status = 404 } },
     { what: 'a key in what the site says of its health', at: '/health', says: /\/health contains PAYLOAD_SECRET/, change: (a) => { a.body = Buffer.concat([a.body, Buffer.from(secret)]) } },
     { what: 'a key in a file of the build', at: '/shop', says: /\.next\/server\/app\/index\.html contains PLANTED_TOKEN/, change: () => {} },
+  ]],
+  ['papers', [
+    { what: 'a paper handed to a stranger', at: /^\/api\/documents\/file\//, says: /A stranger can open a signed paper \(200\)/, change: answer(200) },
+    { what: 'a paper in the open store', at: '/api/documents', says: /A signed paper lies in the open store: locked\//, change: (a, _, method) => { if (method === 'POST') for (const [place, f] of store.locked) store.files.set(place, f) } },
   ]],
   ['bundle', [
     { what: 'too much JavaScript', at: '/', says: /^FAIL: \/ sends/, change: add('<script src="/planted/heavy.js"></script>') },
@@ -208,15 +216,15 @@ async function copyWith(origin: string, list: Fault[], trouble: Set<string>) {
   return { base: `http://localhost:${(server.address() as { port: number }).port}`, stop: () => { server.closeAllConnections(); server.close() } }
 }
 
-export async function plantedFaults(base: string, site: string, secrets: Record<string, string>, admin: { email: string; password: string }) {
+export async function plantedFaults(base: string, site: string, secrets: Record<string, string>, admin: { email: string; password: string }, store: Stores) {
   await check('planted-faults', 'The checks notice faults put into a copy of the site on purpose', async ({ fail, note }) => {
     const all = WIDTHS.splice(0, WIDTHS.length, 390), seen = new Set<string>()
     let n = 0
     try {
-      for (const [id, list] of faults(site, secrets.PAYLOAD_SECRET)) {
+      for (const [id, list] of faults(site, secrets.PAYLOAD_SECRET, store)) {
         const trouble = new Set<string>(), copy = await copyWith(base, list, trouble)
         try {
-          const found = (await aside([id], () => siteChecks(copy.base, site, { admin: id === 'media-rules' ? admin : undefined, build: id === 'security' ? { dir: '.next', secrets: { ...secrets, PLANTED_TOKEN: IN_THE_BUILD } } : undefined }))).find((r) => r.id === id)
+          const found = (await aside([id], () => id === 'papers' ? papersCheck(copy.base, admin, store) : siteChecks(copy.base, site, { admin: id === 'media-rules' ? admin : undefined, build: id === 'security' ? { dir: '.next', secrets: { ...secrets, PLANTED_TOKEN: IN_THE_BUILD } } : undefined }))).find((r) => r.id === id)
           const said = found?.notes.filter((m) => m.startsWith('FAIL')) ?? []
           for (const f of list) if (f.what) { n++; if (!said.some((m) => f.says.test(m))) fail(`“${id}” does not notice ${f.what}. It says: ${said.slice(0, 3).join(' | ').slice(0, 300) || found?.reason || 'nothing'}`) }
           for (const t of trouble) fail(`A planted fault in “${id}” has gone out of date: ${t}`)
@@ -232,7 +240,7 @@ export async function plantedFaults(base: string, site: string, secrets: Record<
           for (const f of list) if (f.what) { n++; if (!said.some((m) => f.says.test(m))) fail(`“crawlers” does not notice ${f.what}. It says: ${said.slice(0, 3).join(' | ').slice(0, 300) || 'nothing'}`) }
         } finally { copy.stop() }
       }
-    } finally { WIDTHS.splice(0, WIDTHS.length, ...all) }
+    } finally { WIDTHS.splice(0, WIDTHS.length, ...all); for (const place of store.files.keys()) if (place.startsWith('locked/')) store.files.delete(place) }
     note(`${n} faults were put into a copy of the site, and noticed, by ${seen.size} checks: ${[...seen].join(', ')}.`)
     note('Not tried this way: speed, which takes too long, and the checks that write test entries of their own.')
   })

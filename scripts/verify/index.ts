@@ -28,10 +28,12 @@ import { MARKERS, ONLY_HERE } from './onlyHere'
 import { PARTS } from './parts'
 import { plantedFaults } from './planted'
 import { outageCheck } from './outage'
+import { papersCheck } from './papers'
 import { writeReport } from './report'
 import { silenceCheck } from './silence'
 import { siteChecks } from './site'
 import { STORE_MARK } from '../../src/lib/liveStore'
+import { LOCKED } from '../../src/lib/stores'
 import { storageStandIn } from '../../tests/storageStandIn'
 import { storyChecks, templateChecks } from './templates'
 import { toldChecks } from './told'
@@ -57,7 +59,7 @@ const local = `http://localhost:${PORT}`
 const env = { DATABASE_URL: dbUrl, TEST_DATABASE_URL: dbUrl, PAYLOAD_SECRET: 'verify-' + dbName, NEXT_PUBLIC_SITE_URL: local, INTERNAL_ORIGIN: local, NODE_ENV: 'production',
   // Whatever this machine has: a check never writes to the real storage, sends a real mail or tells Bing of a test page.
   // The site that is looked at in the browser gets a stand-in for the storage, see "store".
-  BLOB_READ_WRITE_TOKEN: '', SMTP_HOST: '', SMTP_PASS: '', INDEXNOW_KEY: '', CRON_SECRET: MARKERS.CRON_SECRET,
+  BLOB_READ_WRITE_TOKEN: '', PAPERS_READ_WRITE_TOKEN: '', SMTP_HOST: '', SMTP_PASS: '', INDEXNOW_KEY: '', CRON_SECRET: MARKERS.CRON_SECRET,
   // The pictures made for the run lie in a folder of their own, and go with it.
   FILES_DIR: path.join(os.tmpdir(), dbName) }
 /** The build gets a value for every secret, as on the host, so that one that reaches a browser can be found. The server runs without mail. */
@@ -72,7 +74,7 @@ async function ask(connectionString: string, statement: string) {
 const sql = async (statement: string) => { await ask(adminDb, statement) }
 
 let server: Awaited<ReturnType<typeof startServer>> | null = null
-/** Stands in for the host's storage, so that photographs, films and papers go the way they will go on the host. */
+/** Stands in for the two stores at the host, so that photographs, films and papers go the way they will go on the host. */
 let store: Awaited<ReturnType<typeof storageStandIn>> | null = null
 const cleanUp = async () => { server?.stop(); await store?.close(); fs.rmSync(env.FILES_DIR, { recursive: true, force: true }); if (!remote) for (const name of [copyName, dbName]) await sql(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`).catch(() => {}) }
 // Stopped by hand or by GitHub's own limit: nothing is left running, and the report keeps what was found.
@@ -119,27 +121,31 @@ async function main() {
       await sql(`CREATE DATABASE ${dbName}`)
       await check('schema', 'The migrations make exactly the tables the site asks for, with and without picture storage', ({ fail, note }) => {
         const dir = 'src/migrations', before = new Set(fs.readdirSync(dir)), index = fs.readFileSync(`${dir}/index.ts`)
-        for (const token of ['', 'vercel_blob_rw_verify_abcdef']) {
-          const m = run('pnpm', ['payload', 'migrate:create', 'verify_schema', '--skip-empty'], { ...env, BLOB_READ_WRITE_TOKEN: token })
+        for (const stored of [false, true]) {
+          const m = run('pnpm', ['payload', 'migrate:create', 'verify_schema', '--skip-empty'], { ...env, ...(stored ? { BLOB_READ_WRITE_TOKEN: secrets.BLOB_READ_WRITE_TOKEN, PAPERS_READ_WRITE_TOKEN: secrets.PAPERS_READ_WRITE_TOKEN } : {}) })
           if (!m.ok) fail(tail(m.out))
           // Whatever this wrote is only an answer to the question, so it is read and taken away again.
           for (const f of fs.readdirSync(dir).filter((f) => !before.has(f) && f.includes('verify_schema'))) {
-            if (f.endsWith('.ts')) fail(`A migration is missing${token ? ' for picture storage' : ''}: ${(fs.readFileSync(`${dir}/${f}`, 'utf8').match(/(CREATE|ALTER|DROP)[^;]*;/g) ?? []).slice(0, 4).join(' ')}`)
+            if (f.endsWith('.ts')) fail(`A migration is missing${stored ? ' for the file stores' : ''}: ${(fs.readFileSync(`${dir}/${f}`, 'utf8').match(/(CREATE|ALTER|DROP)[^;]*;/g) ?? []).slice(0, 4).join(' ')}`)
             fs.rmSync(`${dir}/${f}`)
           }
           fs.writeFileSync(`${dir}/index.ts`, index)
         }
-        note('Asked twice: once with the pictures in a folder, once with them in storage.')
+        note('Asked twice: once with the files in a folder, once with them in the two stores.')
       })
       const built = await check('build', 'Database migration and production build', async ({ fail, note }) => {
         // The live site leaves a mark in its storage too, so the stand-in is there before the first deployment.
-        store = await storageStandIn(PORT + 1)
-        Object.assign(env, store.env, { BLOB_READ_WRITE_TOKEN: secrets.BLOB_READ_WRITE_TOKEN })
+        store = await storageStandIn(PORT + 1, { BLOB_READ_WRITE_TOKEN: secrets.BLOB_READ_WRITE_TOKEN, PAPERS_READ_WRITE_TOKEN: secrets.PAPERS_READ_WRITE_TOKEN })
+        Object.assign(env, store.env)
         // The same steps as on the host, and first the mistakes that must stop before anything is changed.
         const settings = { ...env, ...secrets, NEXT_PUBLIC_SITE_URL: 'https://house.test' }
         const deploy = (stage: string, more: Record<string, string> = {}) => runBeside('pnpm', ['exec', 'tsx', 'scripts/deploy-database.ts'], { ...settings, VERCEL_ENV: stage, NEW_DATABASE: '', ...more })
         const bare = await deploy('production', { NEXT_PUBLIC_SITE_URL: '', CRON_SECRET: '', BLOB_READ_WRITE_TOKEN: '' })
         if (bare.ok || !['NEXT_PUBLIC_SITE_URL', 'CRON_SECRET', 'BLOB_READ_WRITE_TOKEN'].every((n) => bare.out.includes(n))) fail('A deployment without the settings it needs does not stop and name them: ' + tail(bare.out, 6))
+        const twice = await deploy('production', { PAPERS_READ_WRITE_TOKEN: secrets.BLOB_READ_WRITE_TOKEN }); if (twice.ok || !twice.out.includes('opens the same store')) fail('The site may be deployed with one key for photographs and papers: ' + tail(twice.out, 6))
+        store.busy.lock = 'broken'
+        const unlocked = await deploy('production', { NEW_DATABASE: 'yes' }); if (unlocked.ok || !unlocked.out.includes('The store for papers is not locked')) fail('The site may keep papers in a store that is not locked: ' + tail(unlocked.out, 6))
+        delete store.busy.lock
         if ((await deploy('production')).ok) fail('The live site would start over in an empty database without asking')
         const m = await deploy('production', { NEW_DATABASE: 'yes' }); if (!m.ok) return fail(tail(m.out))
         // The first deployment makes everything in one go and holds all of it until it is done, about two locks for each table
@@ -151,11 +157,12 @@ async function main() {
         const laptop = await runBeside('pnpm', ['payload', 'migrate'], env)
         if (laptop.ok || !laptop.out.includes('This is the live database')) fail('A laptop with the live address may change the live tables: ' + tail(laptop.out, 6))
         // A copy of it for a preview: refused while it holds anybody, cleaned by one command, and never with the storage of the live site.
-        const at = { DATABASE_URL: dbUrl.replace(dbName, copyName), BLOB_READ_WRITE_TOKEN: '' }
+        const at = { DATABASE_URL: dbUrl.replace(dbName, copyName), BLOB_READ_WRITE_TOKEN: '', PAPERS_READ_WRITE_TOKEN: '' }
         await sql(`CREATE DATABASE ${copyName} TEMPLATE ${dbName}`)
         if ((await deploy('preview', at)).ok) fail('A preview may use a copy of the live database that has not been cleaned')
         const clean = await runBeside('pnpm', ['-s', 'clean:copy'], { ...settings, COPY_DATABASE_URL: at.DATABASE_URL }); if (!clean.ok) fail('A copy cannot be cleaned: ' + tail(clean.out, 6))
         const trial = await deploy('preview', at); if (!trial.ok) fail('A preview with a clean copy is refused: ' + tail(trial.out, 6))
+        const papers = await deploy('preview', { ...at, PAPERS_READ_WRITE_TOKEN: secrets.PAPERS_READ_WRITE_TOKEN }); if (papers.ok || !papers.out.includes('This is the store for papers of the live site')) fail('A preview may use the store for papers of the live site: ' + tail(papers.out, 6))
         const shared = await deploy('preview', { DATABASE_URL: at.DATABASE_URL }); if (shared.ok || !shared.out.includes('This is the file store of the live site')) fail('A preview may use the storage of the live site: ' + tail(shared.out, 6))
         await sql(`DROP DATABASE ${copyName} WITH (FORCE)`)
         // Tables that cannot be made: the last step is asked for a second time, and finds its own tables in the way.
@@ -173,10 +180,11 @@ async function main() {
         if (!undone.ok || (await shape()) === before) fail('The newest migration cannot be undone: ' + tail(undone.out, 8))
         // When there has been only one step so far, nothing is left after it is undone, and the database is a new one again.
         const redone = await deploy('production', { NEW_DATABASE: 'yes' }); if (!redone.ok || (await shape()) !== before) fail('After the newest migration was undone, taking it again does not make the same tables: ' + tail(redone.out, 6))
-        note(`${things} tables and indexes. Rehearsed: missing settings, an empty database, a second deployment, a preview and a laptop with the live address, a copy for a preview before and after it was cleaned, a preview with the live storage, tables that cannot be made, and the newest migration undone and taken again. Each mistake stopped before it changed anything, and the next right one went through.`)
-        // From here on they are the database and the storage of a site on a developer's machine: neither the server nor the command for a link says that they are the live ones.
+        note(`${things} tables and indexes. Rehearsed: missing settings, one key for both stores, a store for papers without a lock, an empty database, a second deployment, a preview and a laptop with the live address, a copy for a preview before and after it was cleaned, a preview with each of the live stores, tables that cannot be made, and the newest migration undone and taken again. Each mistake stopped before it changed anything, and the next right one went through.`)
+        // From here on they are the database and the stores of a site on a developer's machine: neither the server nor the command for a link says that they are the live ones.
         await ask(dbUrl, 'COMMENT ON TABLE payload_migrations IS NULL')
         store.files.delete(STORE_MARK)
+        store.locked.delete(`${LOCKED}/${STORE_MARK}`)
         // The build asks the storage whose it is, and the stand-in lies in this program: so it must be able to answer.
         const b = await runBeside('pnpm', ['run', 'build'], { ...env, ...secrets }); if (!b.ok) return fail(tail(b.out, 40))
         note(tail(b.out, 22))
@@ -195,6 +203,7 @@ async function main() {
       })
       await check('ahead', 'A tap opens the page at once: every kind of page can be fetched while its link is in view', async ({ fail, note }) => everyKindAhead(fail, note))
       await healthCheck(local, admin, store!.files)
+      await papersCheck(local, admin, store!)
     }
 
     for (const [id, title] of remote ? ONLY_HERE : []) apart(id, title, 'Not part of a run against a site that is online.')
@@ -204,7 +213,7 @@ async function main() {
     const site = trial ? await ownAddress(base) : base
     await siteChecks(base, site, { admin: remote ? undefined : admin, build: remote ? undefined : { dir: '.next', secrets }, trial })
 
-    if (!remote) await plantedFaults(base, local, secrets, admin)
+    if (!remote) await plantedFaults(base, local, secrets, admin, store!)
     if (!remote) await templateChecks(base, admin)
     if (!remote) await storyChecks(base, admin)
     if (!remote) await filmChecks(base, admin)
@@ -212,7 +221,7 @@ async function main() {
     await addressChecks(base, remote ? undefined : admin, env)
     await answerChecks(base, remote ? undefined : admin)
     if (!remote) await requestForm(base, admin)
-    if (!remote) await adminJourneys(base, admin, 'verify-report/screens', store?.files)
+    if (!remote) await adminJourneys(base, admin, 'verify-report/screens', store!)
     if (!remote) await editingJourneys(base, admin, env, 'verify-report/screens')
     if (!remote) await outageCheck(base, dbName, sql, env, () => server!.log())
     if (!remote) await silenceCheck(base, admin, dbName, sql, env, () => server!.log())
