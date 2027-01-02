@@ -154,7 +154,8 @@ describe('words that come from several boxes', () => {
     const author = await make('authors', { name: 'Another writer', credentials: 'Test' })
     await make('journal', { title: 'GIA or IGI: which should you choose?', slug: 'gia-or-igi', summary: 's', directAnswer: 'a', author: author.id })
     const { title, openGraph } = await aboutArticle(at('gia-or-igi'))
-    expect([title, openGraph?.title]).toEqual([{ absolute: 'GIA or IGI: which should you choose? Kirthi Diamond Jewellery' }, 'GIA or IGI: which should you choose?'])
+    // With the full name of the house it would be 61 characters long, one more than a result shows. So its short name follows.
+    expect([title, openGraph?.title]).toEqual([{ absolute: 'GIA or IGI: which should you choose? Kirthi' }, 'GIA or IGI: which should you choose?'])
   })
   it('pages that say nothing themselves are described by the sentence for the whole site, each behind its own name', async () => {
     await payload.updateGlobal({ slug: 'site-settings', data: { defaultDescription: 'Diamond jewellery in Kochi and Calicut.' } as never })

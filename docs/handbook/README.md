@@ -501,6 +501,8 @@ The owner or an editor is needed only when one of these happens. The first scree
 
 **Published on** is filled in on the day it goes online. The Journal shows the newest article first, by this day. To keep one at the top, give it a number under **Sort order**: articles with a number stand before all others, the lowest first. If you change an article later in a way its readers should know about, enter that day under **Updated on**.
 
+**Tags** choose what stands under “Read next” when you choose no articles yourself: first those with most tags in common, then those of the same category, then the newest. Capitals do not count. Search engines are told the tags; visitors do not see them.
+
 ## Adding a bridal story
 
 1. Open **Bridal stories** and choose **Create new**.
@@ -576,7 +578,8 @@ Under **Layout** each section has settings of its own:
 Four sections with boxes that need a word:
 
 - **Scroll sequence** tells something in steps, each with a title, a few sentences and a photograph. When all its photographs have the same shape, the picture stays where it is while a visitor scrolls, and each step uncovers the next picture. Use it for photographs that belong together: the same ring at five moments of its making, the same table with one more thing on it each time. Take them one after the other from one tripod, in one light, and crop them all alike. Square ones have the most room on a phone. Write no more than 55 words for a step: as many fit beneath the picture on a phone, and words and picture then stand whole together. More are not lost, they run on beneath the picture. A step without a photograph keeps the one before it. If the shapes differ, or one of them is a film, every step simply has its picture beside its words. Take away the tick at **Number the steps** when the steps have no order, such as the parts of one piece. A step can have a link beneath its words: write both the words of the link and where it leads.
-- **Questions and answers** shows the questions with their answers. On a page with more than eight questions the answers are closed, except the first of each group, and a press on a question opens its answer. Give every group a **Heading** there: from three groups on, the page puts links to the headings above the first of them. The questions themselves are written once, under Writing, **Questions and answers**.
+- **Questions and answers** shows the questions with their answers. On a page with more than eight questions the answers are closed, except the first of each group, and a press on a question opens its answer. Give every group a **Heading** there: from three groups on, the page puts links to the headings above the first of them. The questions themselves are written once, under Writing, **Questions and answers**. What you write there under **Detail** stands beneath the answer, on a page and under an article.
+- **Testimonial** shows the words of a client or of a newspaper. A newspaper can have its **Publication logo** there, small above the words.
 - **Before and after** lays two pictures over each other, with a handle to push. Write under **Before Label** and **After Label** what they are, for example "Drawing" and "Finished piece". The words stand beneath the pictures. Without them it says "Before" and "After".
 - **Call to action** is a button. With "Request a consultation" and "A link" you choose the words on it. With WhatsApp, Call and Directions the website makes a button for each boutique and writes the words itself.
 
@@ -656,11 +659,28 @@ Links in the menu, in texts and on buttons find a page at its new address by the
 - **Facts** (Settings): lead times and how a piece is priced stand wherever a page has the section **Lead times and pricing**. The GST counts for every price. The two boxes with the terms, for ready pieces and for pieces made to order, stand beside the price while a piece can be bought online. Some facts are not on a page and are told to search engines and AI assistants only. Below each box it says where it appears.
 - **Boutiques** (The house): address, phone, hours.
 - **Home page** (Pages): the headline, the line below it, the list of the parts of the house with their captions, and any sections below that.
-- **Navigation** (Settings): the menu, its order and its wording. Under **How a page ends** stands the invitation at the foot of every bridal story, every commission and every boutique.
+- **Navigation** (Settings): the menu, its order and its wording. An entry can have links beneath it and a picture, which shows on a wide screen only. Under **When an address has no page** and **While a page is on its way** stand the words for those two moments. Under **How a page ends** stands the invitation at the foot of every bridal story, every commission and every boutique.
+
+## A notice on every page
+
+For what visitors have to know now, for example that both boutiques are closed on a holiday. It stands in one line above the top of every page, and AI assistants are told it too. It is no place for offers.
+
+1. Open Settings, **Announcements**, and choose **Add notice**.
+2. Write the text, at most 90 characters. On a phone that is two lines. Under **Where it leads** you can give the address of a page; then the whole line is the link.
+3. Choose the **First day** and the **Last day**. Both belong to it, by the time of India. After the last day it goes by itself.
+4. Press **Save**.
+
+Only one is shown at a time: the first in the list whose days include today. Each row says how it stands: "now", "from 14 April", "over". To take one away at once, tick **Hide this notice**.
+
+## The logo and the short name
+
+Both stand under Settings, **Site settings**, and only the owner changes them. A **Logo** from the library takes the place of the one the website was built with: at the top, in the menu, at the foot, on the card that people see when a page is shared, and in what search engines are told. Choose a file with a clear ground that can be seen on a dark page and on a light one. The small icon in the tab of a browser stays as it is.
+
+The **Short name** stands in the title of a search result when the full name of the house does not fit there, and beneath the icon when somebody keeps the website on the home screen of a phone.
 
 ## Search and sharing
 
-Every page has a **Search and sharing** tab. It shows how the page will look in a search result and counts the characters as you type. The website adds the name of the house to every title, so about 35 characters of your own can be read in full. Leave it empty and sensible defaults are used.
+Every page has a **Search and sharing** tab. It shows how the page will look in a search result and counts the characters as you type. The website adds the name of the house to every title, so about 35 characters of your own can be read in full. With a longer one the short name of the house follows, and the count says which of the two it will be. Leave it empty and sensible defaults are used.
 
 A page is shared with its **Sharing image**, or else with its own main photograph, or else with a card that carries the name of the house. The owner can choose a photograph for that card under Settings, Site settings, **Default sharing image**.
 
@@ -670,7 +690,7 @@ A page is shared with its **Sharing image**, or else with its own main photograp
 Online buying is built and closed: [Opening and closing online buying](#opening-and-closing-online-buying) says what it still waits for. These are not built:
 
 - Film made smaller for phones, and films from another website.
-- Announcements, links beneath a menu entry, and counting visitors.
-- 360-degree frames and the certificate file of a piece, the tags of an article, and the logo of a press mention.
+- Counting visitors.
+- 360-degree frames and the certificate file of a piece.
 
 Where a box for one of these is already in the admin, it says that it is not used yet.
