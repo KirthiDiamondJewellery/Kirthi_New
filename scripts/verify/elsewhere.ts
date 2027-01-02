@@ -61,8 +61,10 @@ export async function elsewhereChecks(base: string, admin: { email: string; pass
     await need('pages', { title: 'Films of other websites', slug: 'elsewhere', _status: 'published', layout: [
       { blockType: 'film', film: lying }, { blockType: 'film', film: upright }, { blockType: 'gallery', style: 'swipe', items: [{ item: still }, { item: lying }, { item: upright, caption: 'With a caption of its own' }] }, { blockType: 'image', media: lying, width: 'full' },
       { blockType: 'embed', url: MAP, title: 'The way to the boutique', picture: still }, { blockType: 'map', boutique: shop }, { blockType: 'certificate', heading: 'A report', laboratory: 'IGI', number: 'LG635416012', file: closed }] })
-    const PAGE = '/elsewhere', RING = '/shop/elsewhere-ring', BOUTIQUE = '/elsewhere-boutique', PATHS = [PAGE, RING, BOUTIQUE]
-    if (!(await until(async () => (await Promise.all(PATHS.map((p) => fetch(base + p)))).every((r) => r.status === 200), 20000, 500))) return fail('The pages of this check did not appear')
+    await need('pages', { title: 'Films in little room', slug: 'elsewhere-narrow', _status: 'published', layout: [
+      { blockType: 'gallery', style: 'grid', items: [{ item: lying }, { item: upright }] }, { blockType: 'imagePair', first: lying, second: upright }, { blockType: 'beforeAfter', before: lying, after: still }, { blockType: 'certificate', laboratory: 'GIA', number: '2141438171', image: lying, file: open }] })
+    const PAGE = '/elsewhere', NARROW = '/elsewhere-narrow', RING = '/shop/elsewhere-ring', BOUTIQUE = '/elsewhere-boutique', PATHS = [PAGE, RING, BOUTIQUE]
+    if (!(await until(async () => (await Promise.all([...PATHS, NARROW].map((p) => fetch(base + p)))).every((r) => r.status === 200), 20000, 500))) return fail('The pages of this check did not appear')
 
     const browser = await openChromium(), here = new URL(base).host
     try {
@@ -132,9 +134,29 @@ export async function elsewhereChecks(base: string, admin: { email: string; pass
         if ((await drawn()) === first) fail(`${RING} @${width}: the picture stays the same while the piece turns`)
         await stop.getByRole('button', { name: 'Done' }).click()
         if (!(await until(async () => button.evaluate((b) => document.activeElement === b), 3000, 100))) fail(`${RING} @${width}: after “Done” the focus is lost`)
+        if (width < 1024) {
+          // Two fingers enlarge the page. Neither of them turns the piece, which would leap between the two. This comes last, because the page stays enlarged.
+          await button.click(); await stop.locator('canvas[data-there]').waitFor()
+          await stop.locator('canvas').evaluate((c) => c.scrollIntoView({ block: 'center', behavior: 'instant' })); await page.waitForTimeout(300)
+          const here = (await stop.locator('canvas').boundingBox())!, mid = { x: here.x + here.width / 2, y: here.y + here.height / 2 }, was = await says(), cdp = await ctx.newCDPSession(page)
+          const two = (type: 'touchStart' | 'touchMove' | 'touchEnd', apart?: number) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: apart ? [{ x: mid.x - apart, y: mid.y, id: 1 }, { x: mid.x + apart, y: mid.y, id: 2 }] : [] })
+          await two('touchStart', 20); for (let i = 1; i < 16; i++) { await two('touchMove', 20 + i * 4); await page.waitForTimeout(16) }
+          await two('touchEnd'); await page.waitForTimeout(300)
+          if ((await says()) !== was) fail(`${RING} @${width}: two fingers turn the piece from “${was}” to “${await says()}”`)
+          if (width < 768 && (await page.evaluate(() => visualViewport!.scale)) < 1.2) fail(`${RING} @${width}: two fingers on the piece do not enlarge the page`)
+        }
         if (errors.length) fail(`@${width}: ${errors.slice(0, 2).join(' | ')}`)
         await ctx.close()
       }
+
+      // With everything at twice its size a phone has about 200 px. Each button lies whole in its film, and where no film can be played stands only its still.
+      const small = await (await browser.newContext({ viewport: { width: 200, height: 400 } })).newPage()
+      await small.goto(base + NARROW, { waitUntil: 'load' })
+      const cut = await small.evaluate(() => {
+        const box = (e: Element) => e.getBoundingClientRect(), inside = (a: DOMRect, b: DOMRect) => a.left >= b.left - 1 && a.right <= b.right + 1 && a.top >= b.top - 1 && a.bottom <= b.bottom + 1
+        return { films: document.querySelectorAll('main .beyond').length, cut: [...document.querySelectorAll('main .beyond .film')].filter((f) => !inside(box(f.querySelector('b')!), box(f))).length, wrong: document.querySelectorAll('main :is(.compare, .cert) .beyond').length, past: [...document.querySelectorAll('main .cert a')].filter((a) => box(a).right > box(a.closest('.wrap')!).right - 1).length }
+      })
+      if (JSON.stringify(cut) !== '{"films":4,"cut":0,"wrong":0,"past":0}') fail(`${NARROW} @200: ${cut.films} films of 4, ${cut.cut} with a button that is cut off, ${cut.wrong} where nobody can press it, ${cut.past} links past the edge`)
 
       await templatesInWebKit(base, PATHS, null, shared, fail, note, byTap(base, PAGE, BOUTIQUE, RING))
 

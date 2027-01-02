@@ -36,7 +36,7 @@ export function Turning({ frames, name, stage, done }: TurningProps) {
     c.getContext('2d')!.drawImage(img, 0, 0)
   }, [view, there, of])
   // The first finger turns it. A second one beside it enlarges the page, as everywhere, and turns nothing.
-  const take = (e: PointerEvent<HTMLElement>) => { if (e.button || hold.current) return; e.currentTarget.setPointerCapture(e.pointerId); hold.current = { finger: e.pointerId, x: e.clientX, from: view } }
+  const take = (e: PointerEvent<HTMLElement>) => { if (e.button || (hold.current && !e.isPrimary)) return; e.currentTarget.setPointerCapture(e.pointerId); hold.current = { finger: e.pointerId, x: e.clientX, from: view } }
   const move = (e: PointerEvent<HTMLElement>) => { if (hold.current?.finger === e.pointerId) setView(viewAfter({ from: hold.current.from, moved: e.clientX - hold.current.x, across: e.currentTarget.clientWidth, of })) }
   const leave = (e: PointerEvent<HTMLElement>) => { if (hold.current?.finger === e.pointerId) hold.current = null }
   // The browser has made something else of it: the page is scrolled or enlarged. Then it was never meant to turn.

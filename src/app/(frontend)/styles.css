@@ -877,6 +877,8 @@ section.wrap.full > .richtext > figure { grid-column: 1 / -1; width: calc(100% +
   .viewer-bottom button:last-child { justify-self: end; }
   /* The button of a film needs the whole width, so here two films never stand side by side. */
   :is(.pair, .grid-gallery):has(.beyond) { grid-template-columns: minmax(0, 1fr); }
+  .cert { grid-template-columns: minmax(0, 1fr); }
+  .cert .media { max-width: 104px; }
 }
 /* A window with little height: a phone on its side, or a page enlarged to four times its size. Bars that stay at both edges would leave half of it for reading, so there they go with the page. */
 @media (max-height: 420px) {
