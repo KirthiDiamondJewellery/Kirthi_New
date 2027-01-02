@@ -110,7 +110,10 @@ export async function writingJourneys(base: string, admin: { email: string; pass
       const middle = (box: Locator) => box.evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' }))
       const inside = (button: string | RegExp) => top().getByRole('button', { name: button }).filter({ visible: true }).last()
       /** What is written for several files is nowhere else until they are saved, so every way out of their window has to ask first. */
-      const stays = async (way: string) => { if (!(await until(() => inside(/stay/i).isVisible(), 5000, 50))) throw new Error(`${way} left the window without a question, and what was written for the photographs is gone.`); await closes(inside(/stay/i)) }
+      const stays = async (way: string) => { if (!(await until(() => inside(/stay/i).isVisible(), 5000, 50))) throw new Error(`${way} left the window without a question, and what was written for the photographs is gone.`); await closes(inside(/stay/i))
+        // The cursor comes back into its box. With everything in it chosen, the next letter would take the place of all the words.
+        const chosen = () => page.evaluate(() => { const e = document.activeElement as HTMLInputElement; return !e?.matches('dialog[open] input, dialog[open] textarea') ? 'no box' : e.value && e.selectionStart === 0 && e.selectionEnd === e.value.length ? 'all' : '' })
+        if (!(await until(async () => !(await chosen()), 3000, 50))) throw new Error(`${way}, and “Stay on this page”: ${(await chosen()) === 'all' ? 'everything in the box is chosen, and the next letter wipes it out' : 'the cursor is not back in the box'}.`) }
       const row = (name: string) => top().locator('tbody tr', { hasText: name })
       /** The button that takes what was ticked is in sight at the last picture of the list and at the first, where the list goes on behind it. */
       const takeTicked = async (n: number) => {

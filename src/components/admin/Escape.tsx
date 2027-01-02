@@ -13,6 +13,8 @@ const ASKS = '.doc-drawer__header-close, .bulk-upload--drawer-header .drawer-clo
  * within the window first. After that it does what the cross of the window does, which asks. On a telephone people close things
  * with the way back, and that left the page beneath, with the window and everything in it. There it does the same as Escape.
  * A press on the strip beside a window closed it at once as well. It presses the cross too.
+ * Whoever then stays has the cursor where it was. What keeps the keyboard in a window (focus-trap 7) chose everything in the box
+ * when it put the cursor back, and the next letter took the place of all the words that somebody had stayed for.
  */
 export function Escape({ children }: { children?: ReactNode }) {
   useEffect(() => {
@@ -40,13 +42,21 @@ export function Escape({ children }: { children?: ReactNode }) {
       e.stopPropagation()
       cross.click()
     }
+    const stood = new WeakMap<EventTarget, [number, number]>()
+    let key = ''
+    const goes = (e: FocusEvent) => { const box = e.target as HTMLInputElement; if (box.matches?.('input') && typeof box.selectionStart === 'number') stood.set(box, [box.selectionStart, box.selectionEnd!]) }
+    // Whoever comes with the Tab key finds everything chosen, as everywhere else.
+    const comes = (e: FocusEvent) => { const box = e.target as HTMLInputElement, at = stood.get(box); if (at && key !== 'Tab') setTimeout(() => { if (box.value && box.selectionStart === 0 && box.selectionEnd === box.value.length) box.setSelectionRange(...at) }) }
+    const last = (e: Event) => { key = (e as KeyboardEvent).key ?? '' }
+    const more = [['focusout', goes], ['focusin', comes], ['keydown', last], ['pointerdown', last]] as [string, EventListener][]
+    for (const [name, does] of more) window.addEventListener(name, does, true)
     // Not every browser can say yet that somebody goes back. There it stays as it was.
     const ways = (window as { navigation?: EventTarget }).navigation
     window.addEventListener('keydown', hear, true)
     document.documentElement.addEventListener('keydown', further, true)
     window.addEventListener('click', beside, true)
     ways?.addEventListener('navigate', back, true)
-    return () => { window.removeEventListener('keydown', hear, true); document.documentElement.removeEventListener('keydown', further, true); window.removeEventListener('click', beside, true); ways?.removeEventListener('navigate', back, true) }
+    return () => { for (const [name, does] of more) window.removeEventListener(name, does, true); window.removeEventListener('keydown', hear, true); document.documentElement.removeEventListener('keydown', further, true); window.removeEventListener('click', beside, true); ways?.removeEventListener('navigate', back, true) }
   }, [])
   return children
 }

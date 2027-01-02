@@ -65,6 +65,17 @@ it('the way back closes the uppermost window, and leaves the page only when none
   expect(goes('<dialog open></dialog>', 'push')).toEqual([true, undefined, 1])
   expect(goes('<dialog open></dialog>', 'traverse', false)).toEqual([true, undefined, 1])
 })
+it('whoever stays after the question writes on where the cursor stood, and not over every word', async () => {
+  document.querySelector('main')!.innerHTML = '<input value="A wedding by the river"><button></button>'
+  const box = document.querySelector('input')!, other = document.querySelector('button')!, stands = () => [box.selectionStart, box.selectionEnd]
+  // What keeps the keyboard in a window puts the cursor back and chooses everything.
+  const back = async (key?: string) => { other.focus(); if (key) other.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })); box.focus(); box.select(); await new Promise((r) => setTimeout(r, 5)); return stands() }
+  box.focus(); box.setSelectionRange(9, 9); expect(await back()).toEqual([9, 9])
+  // What somebody has chosen stays chosen, and the Tab key does what it does everywhere.
+  box.setSelectionRange(2, 9); expect(await back('Escape')).toEqual([2, 9]); expect(await back('Tab')).toEqual([0, 22])
+  // A touch that has put the cursor somewhere else counts.
+  box.setSelectionRange(9, 9); other.focus(); box.focus(); box.setSelectionRange(4, 4); await new Promise((r) => setTimeout(r, 5)); expect(stands()).toEqual([4, 4])
+})
 it('whoever loads the page anew while files wait to be saved is asked', () => {
   const asked = (page: string) => { document.querySelector('main')!.innerHTML = page; return !window.dispatchEvent(new Event('beforeunload', { cancelable: true })) }
   expect([asked('<div class="file-selections__fileRow"></div>'), asked('')]).toEqual([true, false])
