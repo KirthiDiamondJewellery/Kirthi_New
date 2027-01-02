@@ -320,6 +320,12 @@ describe('limits', () => {
     await placed(made, typed)
     expect((await refused(made, typed)).form).toContain('You have an order for this piece')
   })
+  it('nor more of them in one moment: one connection, or one buyer, cannot hold every piece of the house', async () => {
+    const at = async (sender: () => string, who: (i: number) => Typed) => { const made = await Promise.all(Array.from({ length: 9 }, async (_, i) => send(await piece(), who(i), undefined, sender()))); return [made.filter((a) => 'go' in a).length, (await all()).length] }
+    expect(await at(() => 'e'.repeat(32), (i) => ({ email: `buyer${i}@test.invalid`, phone: `98470 1000${i}` }))).toEqual([5, 5])
+    await w.forget()
+    expect(await at(connection, () => ({}))).toEqual([2, 2])
+  }, LONG)
   it('two orders that wait are enough', async () => {
     for (const x of [{ email: 'y@test.invalid' }, { phone: '9447033333' }]) await placed(await piece(), x)
     expect((await refused(await piece())).form).toBe('Two orders with this phone number or e-mail address are waiting for payment. Please pay or end one of them first, or call us.')

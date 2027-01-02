@@ -1,4 +1,4 @@
-import type { Payload, Where } from 'payload'
+import type { Payload, PayloadRequest, Where } from 'payload'
 import { fault } from '../fault'
 import { shopOf, siteNow } from '../selling'
 import type { Deps, FormState, Lock, Order, OrderNow, Piece, Quote, Site } from './contract'
@@ -85,17 +85,21 @@ export async function placeOrder(deps: Deps, { slug, form, sender }: { slug: str
       if ('errors' in checked || moved) return back(moved, { ...more, errors: 'errors' in checked ? checked.errors : {} })
 
       const { data } = checked, others: Where = { token: { not_equals: token } }
-      if ((await payload.count({ collection: 'orders', where: { and: [others, { sender: { equals: sender } }, { placedAt: { greater_than: new Date(now.getTime() - HOUR).toISOString() } }] }, overrideAccess: true })).totalDocs >= LIMITS.ordersAnHour) return back(SAYS.many, more)
+      const fromHere = async (req?: PayloadRequest) => (await payload.count({ collection: 'orders', where: { and: [others, { sender: { equals: sender } }, { placedAt: { greater_than: new Date(now.getTime() - HOUR).toISOString() } }] }, overrideAccess: true, req })).totalDocs
+      const waits = (o: Order) => o.state === 'awaiting' && o.token !== token && lockSays(lockOf(o), now).why
+      if ((await fromHere()) >= LIMITS.ordersAnHour) return back(SAYS.many, more)
       // The clock may end that one. It asks Razorpay first, and can find that the piece is paid.
       if (holder?.state === 'awaiting') { await settle(deps, holder.id, 'timer'); continue }
-      const his = await ordersOf(payload, data, mode), waiting = his.filter((o) => o.state === 'awaiting' && o.token !== token && lockSays(lockOf(o), now).why), here = waiting.find((o) => idOf(o.piece) === piece.id)
+      const his = await ordersOf(payload, data, mode), waiting = his.filter(waits), here = waiting.find((o) => idOf(o.piece) === piece.id)
       if (here) return back(await waitsAlready(deps, here, data, now), more)
       if (waiting.length >= 2) return back(SAYS.two, more)
       // An order that nobody could pay, and one for which somebody has asked for more time, is not one that he has let run out. What the house has promised to a client it does not count either.
       const ranOut = his.filter((o) => o.state === 'expired' && idOf(o.piece) === piece.id && o.linkId && !o.moreTime && Date.parse(o.placedAt ?? '') > now.getTime() - 7 * DAY)
       if (ranOut.length >= 2 && hold?.state !== 'held') return back(SAYS.twice, more)
 
-      const order = await make({ deps, site, piece, quote, hold, data, secret: checked.secret, token, sender, mode })
+      // Of many that are sent in one moment each has looked before the others were stored.
+      const room = async (req: PayloadRequest) => (await fromHere(req)) < LIMITS.ordersAnHour && (await ordersOf(payload, data, mode, req)).filter(waits).length < 2
+      const order = await make({ deps, site, piece, quote, hold, data, secret: checked.secret, token, sender, mode, room })
       if (order) { await afterwards(deps, order); return to(token, 'place') }
     }
     return (await orderNow(payload, { token })) ? to(token) : back(SAYS.held)
@@ -108,12 +112,13 @@ export async function placeOrder(deps: Deps, { slug, form, sender }: { slug: str
 }
 
 /** The order, its line and its mail, and the hold that steps back for it: all of it or nothing. Null: somebody was faster. */
-async function make({ deps, site: { s, facts, boutiques }, piece, quote, hold, data, secret, token, sender, mode }: { deps: Deps; site: Site; piece: Piece; quote: Quote; hold: Order | null; data: Partial<Order>; secret?: Secret; token: string; sender: string; mode: Order['mode'] }): Promise<Order | null> {
+async function make({ deps, site: { s, facts, boutiques }, piece, quote, hold, data, secret, token, sender, mode, room }: { deps: Deps; site: Site; piece: Piece; quote: Quote; hold: Order | null; data: Partial<Order>; secret?: Secret; token: string; sender: string; mode: Order['mode']; room: (req: PayloadRequest) => Promise<boolean> }): Promise<Order | null> {
   const now = deps.now(), at = now.toISOString(), reference = newReference(), copy = pieceCopyOf(piece, { s }), made = copy.madeToOrder, price = quote.price!
   const payBy = quote.byTransfer ? endOfNextWorkingDay(now, boutiques) : new Date(now.getTime() + s.payMinutes * MINUTE), holdUntil = quote.byTransfer ? payBy : new Date(payBy.getTime() + LIMITS.extraHold)
   const terms = [termsFor(piece, quote.ways, facts), ...(made ? [FOR_ME] : [])].join('\n\n')
   try {
     return await together(deps.payload, async (t) => {
+      await t.alone([sender, data.phoneClean, data.buyerEmail?.toLowerCase()].filter(Boolean).map((x) => `orders of ${x}`), room)
       if (hold?.state === 'held') await t.move({ id: hold.id, state: 'held', and: [{ holdUntil: { greater_than: at } }] }, { state: 'released', holdsPiece: null })
       const order = await t.make({
         mode, state: 'awaiting', reference, token, title: `${reference}, ${piece.name}`, sender, cameFrom: hold?.id ?? null, piece: piece.id, madeToOrder: made, holdsPiece: made ? null : lockKey(mode, piece.id),
@@ -156,8 +161,8 @@ function priceMoved(piece: Piece, { facts }: Site, { price }: Quote, was: { pais
 const mail = (x?: string | null) => x?.trim().toLowerCase()
 const samePhone = (o: Order, x: Partial<Order>) => Boolean(o.phoneClean && o.phoneClean === x.phoneClean), sameMail = (o: Order, x: Partial<Order>) => Boolean(mail(o.buyerEmail) && mail(o.buyerEmail) === mail(x.buyerEmail))
 /** The orders with this number or this address, however its letters are written. */
-const ordersOf = async (payload: Payload, x: Partial<Order>, mode: Order['mode']) => ((await payload.find({
-  collection: 'orders', where: { and: [{ mode: { equals: mode } }, { state: { in: ['awaiting', 'expired'] } }, { or: [{ phoneClean: { equals: x.phoneClean } }, { buyerEmail: { contains: x.buyerEmail } }] }] }, sort: '-id', pagination: false, depth: 0, showHiddenFields: true, overrideAccess: true,
+const ordersOf = async (payload: Payload, x: Partial<Order>, mode: Order['mode'], req?: PayloadRequest) => ((await payload.find({
+  collection: 'orders', where: { and: [{ mode: { equals: mode } }, { state: { in: ['awaiting', 'expired'] } }, { or: [{ phoneClean: { equals: x.phoneClean } }, { buyerEmail: { contains: x.buyerEmail } }] }] }, sort: '-id', pagination: false, depth: 0, showHiddenFields: true, overrideAccess: true, req,
 })).docs as Order[]).filter((o) => samePhone(o, x) || sameMail(o, x))
 /** This buyer has an order for this piece already. Whoever has both its number and its address gets the mail with the link once more. */
 async function waitsAlready(deps: Deps, o: Order | null, x: Partial<Order>, now: Date): Promise<string | null> {
