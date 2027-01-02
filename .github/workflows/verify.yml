@@ -3,7 +3,7 @@ on:
   pull_request:
   workflow_dispatch:
   push:
-    branches: [main, phase-4-templates, wip/verify-try]
+    branches: [main, phase-4-templates]
 jobs:
   # Every pull request and every change to main is checked. A failure holds back a merge only if the repository's
   # settings require the check "verify"; in a private repository that setting needs a paid plan. In any case the host lets
