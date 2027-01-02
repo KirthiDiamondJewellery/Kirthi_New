@@ -83,7 +83,25 @@ html[data-theme='dark'] .pill--style-white.pill--has-action { background: #f1efe
   /* These stand directly beneath each other, so each is as high itself. */
   .popup-button-list__button { padding-block: 12px; }
   .doc-controls__controls { padding-block: 7px; margin-block: -7px; }
+  /* A box of choice: the cross that empties it, the arrow beside it and the pencil each get 44 px of their own, so that none takes the place of another. Several chosen entries stand in lines far enough apart for theirs. */
+  .react-select .clear-indicator { padding: 12px; margin-block: -12px; }
+  .react-select .dropdown-indicator { padding: 13px; margin: -13px -12px -13px 0; }
+  .react-select :is(.rs__value-container, .relationship--single-value) { overflow: visible; }
+  .react-select-container { min-width: 0; }
+  .react-select .rs__control { flex-wrap: nowrap; .value-container { flex: 1; min-width: 0; } }
+  .relationship--single-value__drawer-toggler { padding: 15px; margin: -15px 0 -15px -10px; }
+  .multi-value.rs__multi-value { min-height: 36px; margin-block: 4px; align-items: center; .relationship--multi-value-label { flex: 0 1 auto; min-width: 0; } .relationship--multi-value-label__content { min-width: 0; } }
+  .multi-value.rs__multi-value :is(.multi-value-remove, .relationship--multi-value-label__drawer-toggler) { position: relative; flex: none; width: 44px; height: 36px; margin: 0; justify-content: center; align-items: center; .icon { width: 20px; height: 20px; } &::after { content: ''; position: absolute; inset: -4px 0; } }
+  /* Where several are chosen, the cross and the arrow for all of them stand beneath, so that the names keep their room. */
+  .react-select .rs__control:has(.rs__multi-value) { flex-wrap: wrap; .value-container { flex: 1 0 100%; } .rs__indicators { margin: 2px 0 0 auto; } .clear-indicator, .dropdown-indicator { margin-block: 0; } }
+  /* On a page without drafts nothing stands at the left of the buttons. Here that place is a line of its own, and was an empty band. The bar is made to slide up by the height of that line, so without it it stays where it is. */
+  .doc-controls__content:has(> .doc-controls__meta:only-child:empty) { display: none; }
+  .doc-controls.gutter:has(.doc-controls__meta:only-child:empty) { top: 0; .doc-controls__controls-wrapper { border-top: 0; } }
 }
+/* “Edit” without “Versions” beside it is a tab that leads nowhere. */
+.doc-tabs:not(:has(.doc-tab ~ .doc-tab)) { display: none; }
+/* A day that is only there to be read has neither a calendar nor a cross. The cross emptied the box on the screen, and nothing of that was kept. */
+.date-time-picker:has(input:disabled) .date-time-picker__icon-wrap { display: none; }
 /* The bar over words that were chosen in a text was wider than a phone: the button for a link lay outside, and the whole page could be pushed sideways. There it takes two lines, with the link in the first, and each button is large enough for a finger. */
 @media (max-width: 768px) {
   .inline-toolbar-popup { flex-wrap: wrap; width: max-content; max-width: min(300px, calc(100vw - 78px)); .caret { display: none; } }

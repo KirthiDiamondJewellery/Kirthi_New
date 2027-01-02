@@ -9,6 +9,7 @@ import { lookInto } from '../../src/lib/filmPlace'
 import { paper as pdf } from '../../tests/paper'
 import { indiaDate } from '../../src/lib/india'
 import { check, isBreak, openChromium, until } from './lib'
+import { headOfScreen } from './screens'
 import type { Stores } from './papers'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64')
@@ -374,6 +375,10 @@ export async function adminJourneys(base: string, admin: Who, shotsDir?: string,
     await page.goto(base + `/admin/collections/pieces/${id}`)
     await page.locator('#field-name').waitFor({ timeout: 20000 })
     if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) fail('The piece edit screen scrolls sideways on a phone')
+    // The first look on a phone is for the boxes: on a page that keeps earlier versions, and on one that keeps none.
+    for (const wrong of await headOfScreen(page, true)) fail(`At the head of a piece on a phone: ${wrong}`)
+    await page.goto(base + '/admin/globals/gold-rate'); await page.locator('#field-rate22').waitFor({ timeout: 20000 })
+    for (const wrong of await headOfScreen(page, false)) fail(`At the head of the gold rate on a phone: ${wrong}`)
     if (shotsDir) { await page.screenshot({ path: `${shotsDir}/admin-edit-phone.png` }); await page.goto(base + '/admin'); await page.locator('.kd').waitFor(); await page.screenshot({ path: `${shotsDir}/admin-dashboard-phone.png` }) }
     // Payload itself shows what is wrong with a box only on a wide screen. Here the name is missing, so nothing is saved.
     await page.goto(base + '/admin/collections/authors/create'); await page.locator('form[data-form-ready="true"]').first().waitFor()

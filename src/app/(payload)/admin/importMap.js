@@ -62,10 +62,10 @@ import { InTurn as InTurn_4d4c5c4d0d8c8e8b1df5663388a5098f } from '@/components/
 import { Escape as Escape_a0dc6bc68ee0433a035ecdcd396252cc } from '@/components/admin/Escape'
 import { OnAPhone as OnAPhone_40d7f455a9ba538896d3c76dc5d32617 } from '@/components/admin/OnAPhone'
 import { Messages as Messages_004e014e1e2c62282c5716f82dcbf2c2 } from '@/components/admin/Messages'
-import { SecondStep as SecondStep_135c0c66ba1109f9d08300508374489a } from '@/components/admin/SecondStep'
-import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 import { VercelBlobClientUploadHandler as VercelBlobClientUploadHandler_16c82c5e25f430251a3e3ba57219ff4e } from '@payloadcms/storage-vercel-blob/client'
 import { PapersUpload as PapersUpload_cbcdf307e605d7f973d2a0864bc4a2c7 } from '@/components/admin/PapersUpload'
+import { SecondStep as SecondStep_135c0c66ba1109f9d08300508374489a } from '@/components/admin/SecondStep'
+import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 
 /** @type import('payload').ImportMap */
 export const importMap = {
@@ -133,8 +133,8 @@ export const importMap = {
   "@/components/admin/Escape#Escape": Escape_a0dc6bc68ee0433a035ecdcd396252cc,
   "@/components/admin/OnAPhone#OnAPhone": OnAPhone_40d7f455a9ba538896d3c76dc5d32617,
   "@/components/admin/Messages#Messages": Messages_004e014e1e2c62282c5716f82dcbf2c2,
-  "@/components/admin/SecondStep#SecondStep": SecondStep_135c0c66ba1109f9d08300508374489a,
-  "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1,
   "@payloadcms/storage-vercel-blob/client#VercelBlobClientUploadHandler": VercelBlobClientUploadHandler_16c82c5e25f430251a3e3ba57219ff4e,
-  "@/components/admin/PapersUpload#PapersUpload": PapersUpload_cbcdf307e605d7f973d2a0864bc4a2c7
+  "@/components/admin/PapersUpload#PapersUpload": PapersUpload_cbcdf307e605d7f973d2a0864bc4a2c7,
+  "@/components/admin/SecondStep#SecondStep": SecondStep_135c0c66ba1109f9d08300508374489a,
+  "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1
 }

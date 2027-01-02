@@ -4,6 +4,7 @@ import pg from 'pg'
 import { decideRate } from '../../src/lib/goldRate'
 import { indiaDate } from '../../src/lib/india'
 import { check, openChromium, sleep, until } from './lib'
+import { choiceByFinger } from './screens'
 
 type Account = { email: string; password: string }
 type Entry = Record<string, unknown> & { id?: number }
@@ -271,6 +272,22 @@ export async function editingJourneys(base: string, admin: Account, env: Record<
       if (headline !== old) await shot(phone.page, 'admin-home-page-phone')
       await comes(async () => !(await phone.page.locator(button).isEnabled()))
     }
+
+    // 9. The small things in a box of choice, by finger: one entry with a long name, and several questions in a section.
+    const held = await make('collections', { name: 'A collection whose name is longer than the box on a phone is wide' }), ringed = await make('pieces', { name: 'In a collection', collection: held })
+    const asked3: number[] = []
+    for (const question of ['When are you open on a Sunday in August?', 'Do you ship?', 'What is a carat?']) asked3.push(await make('faqs', { question }))
+    const chosenOn = await make('pages', { title: 'Several questions', layout: [{ blockType: 'faqGroup', faqs: asked3 }] })
+    await phone.page.setViewportSize({ width: 390, height: 780 })
+    await open(phone.page, `/admin/collections/pieces/${ringed}`, '#field-collection .clear-indicator')
+    for (const wrong of await choiceByFinger(phone.page, '#field-collection')) fail(`A box with one chosen entry on a phone: ${wrong}`)
+    await open(phone.page, `/admin/collections/pages/${chosenOn}`, '.blocks-field')
+    const folded = phone.page.locator('.blocks-field__row .collapsible__toggle--collapsed').first()
+    if (await folded.count()) await folded.tap()
+    await phone.page.locator('#field-layout__0__faqs .multi-value-remove').first().waitFor({ timeout: 15000 })
+    await sleep(600)
+    for (const wrong of await choiceByFinger(phone.page, '#field-layout__0__faqs')) fail(`A box with several chosen entries on a phone: ${wrong}`)
+    await shot(phone.page, 'admin-chosen-phone')
 
     for (const [list, id] of made) await call('DELETE', `/api/${list}/${id}`)
     if (errors.length) fail('Script errors in the admin: ' + [...new Set(errors)].slice(0, 3).join(' | '))
