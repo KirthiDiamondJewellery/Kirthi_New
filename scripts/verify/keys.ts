@@ -401,6 +401,8 @@ export async function saysItIsComing(page: Page, base: string, fail: Say) {
     await page.locator('.foot a[href="/contact"]').first().click(); await page.waitForTimeout(1200)
     const again = await comingNow(page); if (!again.says) fail(`on the next page nothing says any more that a page is coming: ${page.url()} ${JSON.stringify(again)}`)
     await page.goBack(); await page.waitForTimeout(600); await quiet('on the way back')
+    // What is still held back comes first. Cut off by the next step, it would have Next.js load that page in full, in the middle of it.
+    letGo('*'); await page.waitForTimeout(600)
     await page.goto(base + '/shop', { waitUntil: 'load' }); await page.locator('html[data-ready]').waitFor(); free.clear()
     // A new tab, a place on the page, and a link to somewhere else are not waited for here.
     const [tab] = await Promise.all([page.context().waitForEvent('page'), home.click({ modifiers: ['ControlOrMeta'] })]); await tab.close(); await page.waitForTimeout(150); await quiet('after a link is opened in a new tab')

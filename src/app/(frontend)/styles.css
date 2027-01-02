@@ -669,7 +669,7 @@ dialog.menu .stagger > * { transition: opacity 200ms ease-out, transform 260ms c
   li:is(:hover, :focus-within) > .menu-pic { opacity: 1; }
   li:hover ~ li:focus-within > .menu-pic, li:focus-within:has(~ li:hover) > .menu-pic { opacity: 0; }
 }
-@media print { .notice, .coming { display: none; } }
+@media print { .notice { display: none; } }
 
 /* ---- While a page is on its way (Coming.tsx) ---- */
 /* The link that was tapped keeps the look it has under the finger. Nothing turns, and nothing moves. */
@@ -682,6 +682,7 @@ dialog.menu .stagger > * { transition: opacity 200ms ease-out, transform 260ms c
 .coming p { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 14px; min-height: 44px; padding: 4px 18px; border-radius: 4px; background: #26333c; color: #edf1f2; text-align: center; pointer-events: auto; box-shadow: 0 1px 8px rgba(0, 0, 0, 0.25); --focus: #d9b06a; }
 .coming a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; text-decoration-color: #d9b06a; text-underline-offset: 4px; }
 @media (max-height: 420px) { .coming { --up: 0px !important; } }
+@media print { .coming { display: none; } }
 
 /* ---- The same look, applied to what the real site adds ---- */
 .lede { color: var(--mute); font-size: 19.5px; }
