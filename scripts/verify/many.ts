@@ -8,7 +8,7 @@ import { check, openChromium, sleep, until } from './lib'
 import { whole } from './pictures'
 import { workbench } from './templates'
 
-const ALL = 200, DRAFTS = 40, PAGES = Math.ceil(ALL / PER_PAGE.pieces), REFUSED = 17, SCREENS = 'verify-report/screens'
+const HUES = [200, 28, 60, 340, 120, 280], ALL = 200, DRAFTS = 40, PAGES = Math.ceil(ALL / PER_PAGE.pieces), REFUSED = 17, SCREENS = 'verify-report/screens'
 /** In ms: how long one press of a button in the admin may work, how long until a change stands on the site, and how long until a screen shows what was asked for. The host stops everything after five minutes, and nobody waits that long. */
 const PATIENCE = 20_000, SECONDS = 10_000, SOON = 15_000
 const pad = (n: number) => String(n).padStart(3, '0')
@@ -33,13 +33,25 @@ export const few = (list: string[]) => `${list.slice(0, 3).join(', ')}${list.len
 
 export async function manyPieces(base: string, admin: { email: string; password: string }) {
   await check('many-pieces', 'Two hundred pieces: every page of the Boutique, the lists for search engines, the time each takes, the gold rate, and the admin', async ({ fail, note }) => {
-    const { auth, upload } = await workbench(base, admin), made: [string, number][] = [], begun = Date.now(), since = () => `${((Date.now() - begun) / 1000).toFixed(0)} s`
+    const { auth, upload } = await workbench(base, admin), made: [string, number][] = [], pieces: Piece[] = [], begun = Date.now(), since = () => `${((Date.now() - begun) / 1000).toFixed(0)} s`
     fs.mkdirSync(SCREENS, { recursive: true })
     const send = async (method: string, path: string, data: unknown) => { const t = Date.now(), r = await fetch(base + path, { method, headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify(data) }), said = await r.json(); if (!r.ok) throw new Error(`${method} ${path} was answered ${r.status}: ${JSON.stringify(said).slice(0, 300)}`); if (Date.now() - t > PATIENCE) fail(`${method} ${path} took ${((Date.now() - t) / 1000).toFixed(0)} s`); return said }
     const need = async <T extends object>(collection: string, data: T) => { const { doc } = await send('POST', '/api/' + collection, data) as { doc: { id: number; createdAt: string } }; made.push([collection, doc.id]); return { ...data, id: doc.id, createdAt: doc.createdAt } as T & { id: number; createdAt: string } }
     const get = async (path: string) => { const t = performance.now(), r = await fetch(base + path), body = (await r.text()).replaceAll('<!-- -->', ''); return { ms: performance.now() - t, status: r.status, kept: r.headers.get('x-nextjs-cache') === 'HIT', body } }
+    const main = (html: string) => html.split('<main')[1]?.split('</main>')[0] ?? ''
     /** The pieces a page shows, in its order, each once. */
-    const shown = (html: string) => [...new Set([...html.split('<main')[1]?.split('</main>')[0].matchAll(/href="\/shop\/((?:many|waiting)-\d+)"/g) ?? []].map((m) => m[1]))]
+    const shown = (html: string) => [...new Set([...main(html).matchAll(/href="\/shop\/((?:many|waiting)-\d+)"/g)].map((m) => m[1]))]
+    /** Whether what stands at a piece in a list is its own: its name, the line beneath it, and its picture. All of them could belong to the one before it, and the addresses would still be right. */
+    const strange = new Map<string, string>()
+    const owns = (path: string, html: string) => {
+      const tiles = [...main(html).matchAll(/<a class="tile" href="\/shop\/(many-\d+)">(.*?)<\/a>/g)]
+      for (const [, slug, inside] of tiles) {
+        const p = pieces.find((x) => x.slug === slug)!, part = (what: RegExp) => decodeURIComponent(inside.match(what)?.[1] ?? 'nothing').replace(/\s+/g, ' ').trim()
+        const says = [part(/<h3[^>]*>(.*?)<\/h3>/), part(/<p class="meta">(.*?)<\/p>/), part(/<img[^>]* src="[^"]*file%2F(many-\d+)/)].join(', '), want = `${p.name}, Ref. ${p.reference}, ${p.availability.replaceAll('-', ' ')}, many-${HUES[Number(slug.slice(5)) % HUES.length]}`
+        if (says !== want && !strange.has(path)) strange.set(path, `${path} says “${says}” of a piece, and it is “${want}”`)
+      }
+      if (tiles.length !== shown(html).length) strange.set(path, `${path} shows ${shown(html).length} pieces, and only ${tiles.length} of them with a name and a picture`)
+    }
     /** How long each page takes when it is made anew, which happens at once after the last change and once more five seconds later. The faster of the two counts. */
     const measured = async (paths: string[]) => {
       const best: Record<string, number> = {}, last = Date.now()
@@ -48,8 +60,8 @@ export async function manyPieces(base: string, admin: { email: string; password:
     }
     const rate = await (await fetch(base + '/api/globals/gold-rate', { headers: auth })).json() as { rate22?: number; rateDate?: string; keepDays?: number; automatic?: boolean }
     try {
-      const photographs = await several([[200, 1200, 1500], [28, 1200, 1500], [60, 1500, 1200], [340, 1200, 1500], [120, 1000, 1500], [280, 1200, 1200]], async ([hue, w, h]) => { const id = await upload(`many-${hue}.jpg`, hue, { alt: 'A test picture' }, w, h); made.push(['media', id]); return id })
-      const pieces: Piece[] = await several(Array.from({ length: 9 }, (_, i) => i + 1), (n) => need('pieces', pieceOf(n, photographs)))
+      const photographs = await several([[1200, 1500], [1200, 1500], [1500, 1200], [1200, 1500], [1000, 1500], [1200, 1200]].map((size, i) => [HUES[i], ...size]), async ([hue, w, h]) => { const id = await upload(`many-${hue}.jpg`, hue, { alt: 'A test picture' }, w, h); made.push(['media', id]); return id })
+      pieces.push(...(await several(Array.from({ length: 9 }, (_, i) => i + 1), (n) => need('pieces', pieceOf(n, photographs)))))
       // One of each for the wide screen and one for the phone.
       const collections = await several([1, 2], (n) => need('collections', { name: `Collection ${n} of the many`, slug: `many-collection-${n}`, pieces: pieces.slice(0, 5).map((p) => p.id), _status: 'published' }))
       const chosen = await several([1, 2], (n) => need('pages', { title: `Chosen of many ${n}`, slug: `many-chosen-${n}`, layout: [{ blockType: 'pieceSelection', heading: 'Chosen', mode: 'manual', pieces: [pieces[0].id] }], _status: 'published' }))
@@ -72,10 +84,13 @@ export async function manyPieces(base: string, admin: { email: string; password:
       note(`Made anew with nine pieces and with ${ALL}: ${Object.entries(many).map(([p, ms]) => `${p} ${nine[p] ? `${nine[p].toFixed(0)} and ` : ''}${ms.toFixed(0)} ms`).join(', ')}.`)
 
       // 2. The pages of the Boutique, one after another.
-      const onPages: string[] = [], named: string[] = [], told: string[] = []
+      const onPages: string[] = [], named: string[] = [], told: string[] = [], led: string[] = []
       for (let n = 1; n <= PAGES; n++) {
         const { status, body } = await get(n === 1 ? '/shop' : `/shop/page/${n}`), here = shown(body)
-        onPages.push(...here)
+        onPages.push(...here); owns(n === 1 ? '/shop' : `/shop/page/${n}`, body)
+        // The way from page to page, as somebody goes it who reads one after the other.
+        const ways = ['prev', 'next'].map((rel) => main(body).match(/<a [^>]*>/g)?.find((a) => a.includes(`rel="${rel}"`))?.match(/href="([^"]*)"/)?.[1]), to = [n - 1, n + 1].map((m) => (m < 1 || m > PAGES ? undefined : m === 1 ? '/shop' : `/shop/page/${m}`))
+        if (ways.join() !== to.join()) led.push(`from page ${n} “Previous page” leads to ${ways[0] ?? 'nothing'} and “Next page” to ${ways[1] ?? 'nothing'}`)
         if (status !== 200) fail(`Page ${n} of the Boutique is answered ${status}`)
         const says = body.match(/Page \d+ of \d+/)?.[0]
         if (says !== `Page ${n} of ${PAGES}`) named.push(`page ${n} says “${says ?? 'nothing'}”`)
@@ -83,6 +98,7 @@ export async function manyPieces(base: string, admin: { email: string; password:
         if (listed.join() !== here.join()) told.push(`page ${n} shows ${here.length} and tells of ${listed.length}${listed.length === here.length ? ' others, or in another order' : ''}`)
       }
       if (named.length) fail(`The pages of the Boutique do not say which of the ${PAGES} they are: ${few(named)}`)
+      if (led.length) fail(`The pages of the Boutique do not lead from one to the next: ${few(led)}`)
       if (told.length) fail(`The pages of the Boutique do not tell search engines of the pieces they show: ${few(told)}`)
       const twice = onPages.filter((s, i) => onPages.indexOf(s) !== i), nowhere = house.filter((s) => !onPages.includes(s)), first = onPages.findIndex((s, i) => s !== house[i])
       if (twice.length) fail(`${twice.length} pieces stand on two pages of the Boutique: ${few(twice)}`)
@@ -90,10 +106,17 @@ export async function manyPieces(base: string, admin: { email: string; password:
       else if (first >= 0) fail(`The pieces do not stand in the order of the house: at place ${first + 1} stands ${onPages[first]}, and ${house[first]} belongs there`)
       const after = await get(`/shop/page/${PAGES + 1}`)
       if (after.status !== 404 || !after.body.includes('This page is not here')) fail(`The page after the last page of the Boutique is answered ${after.status}, and not with a clear “not here”`)
-      const inCollection = shown((await get('/shop/collections/many-collection-1')).body), wanted = hundred.map((p) => p.slug)
+      const counted = (await get('/shop')).body.match(/<a [^>]*href="\/shop\/collections\/many-collection-1".*?<\/a>/)?.[0] ?? ''
+      if (!new RegExp(`\\b${hundred.length}\\spieces<`).test(counted)) fail(`The Boutique does not say that a collection has ${hundred.length} pieces. It says: ${counted.replace(/<[^>]*>/g, ' ').trim() || 'nothing'}`)
+      const collection = (await get('/shop/collections/many-collection-1')).body, inCollection = shown(collection), wanted = hundred.map((p) => p.slug)
       if (inCollection.join() !== wanted.join()) fail(`The collection of ${wanted.length} shows ${inCollection.length} pieces${inCollection.length === wanted.length ? ', and not in the order they were chosen in' : ''}`)
-      const latest = shown((await get('/many-latest')).body).slice(0, 6), newest = [...pieces].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, 6).map((p) => p.slug)
-      if (latest.join() !== newest.join()) fail(`A section that shows the latest shows ${few(latest)}, and the latest are ${few(newest)}`)
+      owns('The collection', collection)
+      const [, ofLatest = '', ofFeatured = ''] = main((await get('/many-latest')).body).split('data-block="pieceSelection"').map((part, i) => (i ? `<main${part}` : '')), latest = shown(ofLatest), newest = [...pieces].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, 6).map((p) => p.slug)
+      if (latest.join() !== newest.join()) fail(`A section that shows the latest shows ${few(latest) || 'nothing'}, and the latest are ${few(newest)}`)
+      const featured = shown(ofFeatured), chosenOnes = inOrder(pieces.filter((p) => p.featured)).map((p) => p.slug)
+      if (featured.join() !== chosenOnes.join()) fail(`A section that shows the featured ones shows ${few(featured) || 'nothing'}, and ${few(chosenOnes)} are featured`)
+      owns('A section', ofLatest + ofFeatured)
+      if (strange.size) fail(`What stands at a piece in a list belongs to another, or is not true: ${few([...strange.values()])}`)
 
       // 3. The lists for search engines and for the site itself: whole, and silent about what is not published.
       for (const [path, what, form] of [['/sitemap.xml', 'The sitemap', (s: string) => `/shop/${s}</loc>`], ['/site-index', 'The list of all addresses', (s: string) => `"/shop/${s}"`], ['/llms.txt', 'The summary for assistants', (s: string) => `/shop/${s})`]] as const) {
@@ -126,8 +149,9 @@ export async function manyPieces(base: string, admin: { email: string; password:
           const saved = Date.now(), follow = pieces.filter((p) => p.goldWeight && p.availability !== 'sold'), wrong: string[] = []
           // When a dozen are wrong, nobody waits any longer for the others.
           await several(follow, async (p) => {
-            const want = inr(priceOf(p, ratesFrom22(rate22), 3)!.total); let says = ''
-            const right = await until(async () => { says = (await get('/shop/' + p.slug)).body.match(/<p class="price"[^>]*>([^<]*)/)?.[1].trim() ?? 'nothing'; return says === want }, wrong.length < 12 ? SECONDS : 0, 300)
+            const { total } = priceOf(p, ratesFrom22(rate22), 3)!, want = [inr(total), inr(total), String(total)].join(', '); let says = ''
+            // It stands there three times: large, at the end of the list that explains it, and in what search engines are told.
+            const right = await until(async () => { const { body } = await get('/shop/' + p.slug); says = [/<p class="price"[^>]*>([^<]*)/, /<tr class="sum">.*?<td>([^<]*)/, /"price":([\d.]+)/].map((at) => body.match(at)?.[1].trim() ?? 'nothing').join(', '); return says === want }, wrong.length < 12 ? SECONDS : 0, 300)
             if (!right) wrong.push(`${p.slug} says ${says} and should say ${want}`)
           }, 6)
           if (wrong.length) fail(`${SECONDS / 1000} s after a new gold rate ${wrong.length} of ${follow.length} prices are not right: ${few(wrong)}`)

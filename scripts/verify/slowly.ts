@@ -142,12 +142,23 @@ async function comes(browser: Browser, rate: number, base: string, path: string,
   await page.addInitScript(watch)
   talk.on('Page.screencastFrame', (f) => { frames.push({ at: (f.metadata.timestamp ?? 0) * 1000, picture: Buffer.from(f.data, 'base64') }); void talk.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {}) })
   await talk.send('Page.startScreencast', { format: 'jpeg', quality: 85, maxWidth: SCREEN.width, maxHeight: SCREEN.height, everyNthFrame: 1 })
+  // What goes over the line: a photograph that nobody sees, one that is fetched in two sizes, or a film that nobody has asked for costs somebody on a train as much as the one they wait for.
+  const pictures = new Set<string>(), films = new Set<string>(), refused: string[] = [], made: string[] = [], nameOf = (url: string) => decodeURIComponent(url).replace(/^.*(?:url=|\/\/[^/]+)/, '')
+  let weight = 0
+  page.on('request', (r) => { if (r.url().includes('/_next/image')) pictures.add(r.url()); if (/\.(webm|mp4|mov)$/.test(r.url())) films.add(nameOf(r.url())) })
+  page.on('response', (r) => { if (r.request().resourceType() !== 'image') return; if (r.status() >= 400) refused.push(`${nameOf(r.url())} is answered ${r.status()}`); else if (r.headers()['x-nextjs-cache'] === 'MISS') made.push(nameOf(r.url())) })
+  talk.on('Network.loadingFinished', (f) => { weight += f.encodedDataLength })
   const begun = Date.now()
   await page.goto(base + path, { waitUntil: 'commit' })
   const there = () => page.evaluate(() => document.readyState === 'complete' && document.fonts.status === 'loaded' && Boolean(document.querySelector<HTMLElement>('.thread')?.style.transform) && [...document.images].every((i) => { const r = i.getBoundingClientRect(); return !i.getClientRects().length || r.top > innerHeight || r.left > innerWidth || i.complete })).catch(() => false)
   if (!(await until(there, ALL, 200))) say(`${path}: ${ALL / 1000} s after the tap something in sight has still not come`)
-  const took = Date.now() - begun
+  const took = Date.now() - begun, heavy = weight
   await sleep(450)
+  const used = new Set(await page.evaluate(() => [...document.images].map((i) => i.currentSrc))), idle = [...pictures].filter((url) => !used.has(url)).map(nameOf), hidden = (await arrived(page)).unseen
+  if (idle.length) say(`${path}: pictures are fetched that no place on the page shows: ${few(idle)}`)
+  if (films.size) say(`${path}: a film is fetched before anybody has asked for it: ${few([...films])}`)
+  if (refused.length) say(`${path}: a picture is refused: ${few(refused)}`)
+  if (hidden) say(`${path}: pictures have come and cannot be seen: ${hidden}`)
   const { origin, faults, shift, shifts, lines, words } = await page.evaluate(() => ({ ...(window as unknown as { coming: Coming }).coming, origin: performance.timeOrigin })), shown = (ms: number) => frames.filter((f) => f.at <= origin + ms).at(-1)?.picture
   await context.close()
   const told = Object.entries(faults).filter(([what]) => !what.startsWith(UNSEEN)), unseen = Object.entries(faults).filter(([what]) => what.startsWith(UNSEEN))
@@ -162,7 +173,39 @@ async function comes(browser: Browser, rate: number, base: string, path: string,
     if (blank.length) say(`${path}, ${(from / 1000).toFixed(1)} s after the tap: words are there and not drawn: ${few(blank)}`)
   }
   if (name) await board(name, [1000, 3000, 4000, 5000, 6000, 60_000].flatMap((ms) => shown(ms) ?? []))
-  return { words, took, shift }
+  return { words, took, shift, heavy, made }
+}
+
+/** Of the pictures in sight, those that have not come, and those that have come and cannot be seen, because something keeps them pale. */
+const arrived = (page: Page) => page.evaluate(() => {
+  const all = [...document.querySelectorAll<HTMLImageElement>('main img')].filter((i) => { const r = i.getBoundingClientRect(); return i.getClientRects().length && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth })
+  const light = (i: Element) => { let of = 1; for (let b: Element | null = i; b; b = b.parentElement) { const s = getComputedStyle(b); of *= s.visibility === 'visible' ? Number(s.opacity) : 0 } return of }
+  const [missing, unseen] = [all.filter((i) => !i.complete || !i.naturalWidth), all.filter((i) => i.complete && i.naturalWidth && light(i) < 0.9)].map((some) => some.map((i) => i.alt).join(', '))
+  return { count: all.length, missing, unseen }
+})
+/** Whoever has come by a tap sees the pictures of the page like whoever has opened its address. */
+const shows = async (page: Page, where: string, say: (m: string) => void) => { let is = await arrived(page); if (!(await soon(async () => { is = await arrived(page); return is.count && !is.missing && !is.unseen }, 8000))) say(`${where}, reached by a tap, ${is.missing ? `waits for its picture: ${is.missing}` : is.unseen ? `has a picture that has come and cannot be seen: ${is.unseen}` : 'shows no picture'}`) }
+
+/**
+ * A page whose words and pictures are there before its script is. Somebody may have gone down it by then, and have a finger over it: when the script comes,
+ * nothing may move, not even far below what is seen first. Then it is gone through to its end. Every picture comes, and the page stays as long as it was.
+ */
+async function wakes(browser: Browser, base: string, path: string, say: (m: string) => void) {
+  const context = await browser.newContext(PHONE), page = await context.newPage(), at = await door(base), script = later()
+  at.fate = (asked) => (/\.js(\?|$)/.test(asked) ? script.comes : undefined)
+  try {
+    await page.goto(at.base + path, { waitUntil: 'commit' })
+    if (!(await until(() => page.evaluate(() => document.readyState !== 'loading' && document.fonts.size > 0 && document.fonts.status === 'loaded' && Boolean(document.querySelector('footer'))).catch(() => false), 15000, 100))) return say(`${path}: without its script the page does not come`)
+    await sleep(300)
+    await page.evaluate(() => { (window as unknown as { places: [Element, number][] }).places = [...document.querySelectorAll('main *, footer *')].filter((e) => e.getClientRects().length).map((e) => [e, e.getBoundingClientRect().top + scrollY]) })
+    script.letGo(); await listens(page); await sleep(700)
+    const moved = await page.evaluate(() => (window as unknown as { places: [Element, number][] }).places.filter(([e, was]) => e.isConnected && e.getClientRects().length && Math.abs(e.getBoundingClientRect().top + scrollY - was) > 2).map(([e, was]) => `${e.tagName.toLowerCase()} “${(e.textContent || e.getAttribute('alt') || '').trim().replace(/\s+/g, ' ').slice(0, 30)}” moves by ${Math.round(e.getBoundingClientRect().top + scrollY - was)} px`))
+    if (moved.length) say(`${path}: when the script comes, ${moved[0]}, and ${moved.length - 1} more with it`)
+    const long = await page.evaluate(async () => { const is: number[] = []; for (let y = 0; ; y += 500) { scrollTo({ top: y, behavior: 'instant' }); await new Promise((r) => setTimeout(r, 120)); is.push(document.documentElement.scrollHeight); if (y >= document.documentElement.scrollHeight) return [Math.min(...is), Math.max(...is)] } })
+    if (long[1] - long[0] > 2) say(`${path} is once ${long[0]} and once ${long[1]} px long while somebody goes through it, so it jumps at its end`)
+    let never = ''
+    if (!(await until(async () => !(never = await page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>('main img')].filter((i) => i.getClientRects().length && !(i.complete && i.naturalWidth)).map((i) => i.alt).join(', '))), 15000, 200))) say(`${path}: somebody has gone through the page, and these pictures do not come: ${never}`)
+  } finally { await context.close(); at.close() }
 }
 
 /** What becomes of something a page asks for: it waits, never comes, breaks off after a third of it, or is refused. */
@@ -213,6 +256,11 @@ const FAULTS: Fault[] = [
   { what: 'words that wait for their typeface', at: '/slow-page', says: /^\/slow-page, .*words are there and not drawn/, change: swap(/(<link rel="stylesheet" href="[^"]*\.css)/, '$1?waits') },
   { what: 'words that wait for their typeface', at: /\.css\?waits/, says: /./, change: swap(/font-display:\s*swap/g, 'font-display:block') },
   { what: 'something that comes late and pushes the page down', at: '/contact', says: /^\/contact jumps while it comes, by 0\.\d\d/, change: onceSeen('setTimeout(()=>{const d=document.createElement("div");d.style.height="300px";document.body.prepend(d)},500)') },
+  { what: 'a film that is fetched unasked', at: '/brides/slow-story', says: /^\/brides\/slow-story: a film is fetched before anybody has asked for it/, change: swap(/preload="none"/g, 'preload="auto"') },
+  { what: 'a picture that is fetched and shown nowhere', at: '/contact', says: /^\/contact: pictures are fetched that no place on the page shows/, change: swap('</head>', '<link rel="preload" as="image" href="/_next/image?url=%2Flogo.png&amp;w=1920&amp;q=75"></head>') },
+  { what: 'pictures that stay pale', at: '/shop', says: /^\/shop: pictures have come and cannot be seen/, change: style('.media img{opacity:0}') },
+  { what: 'something that grows when the script comes', at: ARTICLE, says: /^\/journal\/slow-article: when the script comes, .* moves by/, change: style('html[data-ready] .byline{padding-bottom:60px}') },
+  { what: 'a page that grows shorter at its end', at: ARTICLE, says: /^\/journal\/slow-article is once \d+ and once \d+ px long/, change: style('[data-own-button] .dock{display:none!important}') },
   { what: 'a script in the head that keeps the page back', at: '/journal', says: /^\/journal: the first words come only after/, change: swap('<head>', '<head><script>for(const t=Date.now();Date.now()-t<5000;);</script>') },
 ]
 
@@ -357,7 +405,7 @@ const TRIALS: [name: string, what: string, run: (t: Trial) => Promise<void>][] =
     await link('slow-list-8').tap(); await sleep(300)
     const stood = await here(page); pages['slow-piece'].letGo(); await sleep(1200); await shot()
     if ((await here(page)).title !== 'The Boutique') say(`the page of the first link comes after all: “${(await here(page)).title}”`)
-    pages['slow-list-8'].letGo(); if (!(await arrives('Slow list piece 8'))) say(`the page of the second link does not come: ${JSON.stringify(await here(page))}`); await sleep(300); await shot()
+    pages['slow-list-8'].letGo(); if (!(await arrives('Slow list piece 8'))) say(`the page of the second link does not come: ${JSON.stringify(await here(page))}`); else await shows(page, 'the page of the second link', say); await sleep(300); await shot()
     // It has to stay there too, so it is asked only after a moment.
     await page.goBack(); await arrives('The Boutique'); await sleep(900); if (!(await soon(async () => Math.abs((await here(page)).y - stood.y) <= 60))) say(`the way back leads to another place on the page: ${(await here(page)).y} px, and it was ${stood.y}`)
     // And the other way round: the page that is wanted comes first, the other one after it.
@@ -371,7 +419,7 @@ const TRIALS: [name: string, what: string, run: (t: Trial) => Promise<void>][] =
     await open(page, door.base + '/journal')
     const link = page.locator('main a[href="/journal/slow-article"]').first(), began = await here(page), arrives = (path: string) => until(async () => (await here(page)).path === path, 8000, 100)
     await link.tap(); await sleep(900); await link.tap(); await sleep(400); await shot()
-    article.letGo(); if (!(await arrives(ARTICLE))) return say('tapped twice, a link does not lead on'); await sleep(400); await shot()
+    article.letGo(); if (!(await arrives(ARTICLE))) return say('tapped twice, a link does not lead on'); await shows(page, 'the article', say); await sleep(400); await shot()
     if ((await here(page)).steps !== began.steps + 1) say(`tapped twice, a link makes ${(await here(page)).steps - began.steps} steps, so the way back seems to do nothing`)
     const next = page.locator('main a[href="/shop/slow-list-1"]').first(); await middle(next)
     await next.tap(); await sleep(900); await shot()
@@ -453,19 +501,24 @@ export async function slowLine(base: string, admin: { email: string; password: s
     try {
       for (const [, path] of KINDS) if (!(await until(async () => (await fetch(base + path)).status === 200, 20000, 500))) return fail(`${path} did not appear`)
       // The smaller copies of the pictures are made when they are first asked for. That is this machine's time and not the line's.
-      await Promise.all(KINDS.map(async ([, path]) => { const html = await (await fetch(base + path)).text(); for (const url of new Set([...html.matchAll(/\/_next\/image\?url=[^"\s]+/g)].map((m) => m[0].replaceAll('&amp;', '&')))) await (await fetch(base + url, { headers: { accept: 'image/avif,image/webp,*/*' } })).arrayBuffer() }))
+      await Promise.all(KINDS.map(async ([, path]) => {
+        const html = await (await fetch(base + path)).text()
+        for (const url of new Set([...html.matchAll(/\/_next\/image\?url=[^"\s]+/g)].map((m) => m[0].replaceAll('&amp;', '&')))) { const r = await fetch(base + url, { headers: { accept: 'image/avif,image/webp,*/*' } }), said = Buffer.from(await r.arrayBuffer()); if (!r.ok) fail(`${path}: a picture is answered ${r.status} when it is asked for the first time: ${url}, ${said.toString().slice(0, 120)}`) }
+      }))
       const browser = await openChromium(), wrong = await door(base, FAULTS), { rate, took: pace } = await slower(browser), times: [string, Awaited<ReturnType<typeof comes>>][] = [], heard: string[] = [], ready = Date.now()
       // Words that wait for their typeface wait long enough to be seen waiting.
       wrong.fate = (asked) => (/\.woff2/.test(asked) ? sleep(6000) : undefined)
       const jobs = [
         ...KINDS.map(([name, path]) => async () => { times.push([path, await comes(browser, rate, base, path, fail, name)]) }),
+        ...KINDS.map(([, path]) => () => wakes(browser, base, path, fail)),
         ...TRIALS.map(([name, what, run]) => async () => { const t = await trial(browser, base, (m) => fail(`${what}: ${m}.`), note); await run(t).catch(async (e: Error) => { t.say(`it stopped, ${e.message.split('\n').slice(0, 4).join(' ').slice(0, 300)}`); await t.shot().catch(() => {}) }); await t.done(name) }),
         ...[...new Set(FAULTS.map((f) => f.at))].filter((at) => typeof at === 'string').map((path) => async () => { await comes(browser, rate, wrong.base, path, (m) => heard.push(m)) }),
+        async () => { await wakes(browser, wrong.base, ARTICLE, (m) => heard.push(m)) },
       ]
       await Promise.all(Array.from({ length: 5 }, async () => { for (let job = jobs.shift(); job; job = jobs.shift()) await job() }))
       for (const f of FAULTS) if (!heard.some((m) => f.says.test(m))) fail(`Nobody notices ${f.what}, put into a copy of the site on purpose. It says: ${heard.filter((m) => typeof f.at === 'string' && m.startsWith(f.at)).slice(0, 3).join(' | ').slice(0, 300) || 'nothing'}`)
       for (const s of wrong.stale) fail(`A planted fault has gone out of date: ${s}`)
-      for (const [path, { words, took, shift }] of times) note(`${path}: the first words after ${(words / 1000).toFixed(1)} s, everything in sight after ${(took / 1000).toFixed(1)} s, jumps of ${shift.toFixed(3)} in all.`)
+      for (const [path, { words, took, shift, heavy, made }] of times) note(`${path}: the first words after ${(words / 1000).toFixed(1)} s, everything in sight after ${(took / 1000).toFixed(1)} s and ${Math.round(heavy / 1024)} kB, jumps of ${shift.toFixed(3)} in all.${made.length ? ` Smaller copies made only then: ${few(made)}.` : ''}`)
       note(`${TRIALS.length} trials, and ${new Set(FAULTS.map((f) => f.what)).size} faults put into a copy of the site and noticed. The entries were ready after ${((ready - begun) / 1000).toFixed(0)} s, and all of it took ${((Date.now() - begun) / 1000).toFixed(0)} s. The phone was ${rate.toFixed(1)} times as slow as this machine, which takes ${pace.toFixed(0)} ms for its piece of work.`)
     } finally {
       const { auth } = await workbench(base, admin), sent = await (await fetch(`${base}/api/enquiries?where[name][equals]=Slow%20Line&limit=20&depth=0`, { headers: auth })).json().catch(() => null) as { docs?: { id: number }[] } | null

@@ -200,6 +200,14 @@ export async function writingJourneys(base: string, admin: { email: string; pass
         await page.goto(base + address)
         const never = await settle(page), wrong = wrongIn(await standing(page), parts)
         await page.screenshot({ path: `${shotsDir}/admin-writing-${what.replace(/\W+/g, '-').toLowerCase()}-${width}.png`, fullPage: true })
+        // The words about a picture can be right and the picture another one. And what is said beneath it is said again where it is seen large.
+        const mixed = await page.evaluate(() => {
+          const plain = (s?: string | null) => (s ?? '').replace(/\s+/g, ' ').trim()
+          const files = [...document.querySelectorAll<HTMLImageElement>('main img')].flatMap((i) => { const [, kind, n] = /^(Library picture|From the telephone) (\d+)$/.exec(i.alt) ?? []; return n && !decodeURIComponent(i.currentSrc).includes(kind === 'Library picture' ? `library-${n.padStart(2, '0')}` : `IMG_300${n}`) ? [`“${i.alt}” is said of the file ${decodeURIComponent(i.currentSrc).match(/file\/([^&]+)/)?.[1]}`] : [] })
+          const large = [...document.querySelectorAll<HTMLElement>('main figure [data-zoom]')].flatMap((z) => { const alt = z.querySelector('img')!.alt, want = plain(z.closest('figure')!.querySelector('figcaption span')?.textContent) || plain(alt), file = z.querySelector('img')!.currentSrc.match(/url=([^&]+)/)?.[1]; return plain(z.dataset.caption) !== want ? [`seen large, “${alt}” has the words “${plain(z.dataset.caption)}”, and beneath it on the page stands “${want}”`] : !file || !z.dataset.zoom!.includes(file) ? [`seen large, “${alt}” is another picture`] : [] })
+          return [...files, ...large]
+        })
+        if (mixed.length) fail(`${where}: pictures and their words are mixed up: ${mixed.slice(0, 3).join('; ')}`)
         if (never.length) fail(`${where}: pictures never came: ${never.join(', ')}`)
         if (wrong) fail(`${where}: ${wrong}`)
         const [plays, still] = await page.evaluate(async () => {
