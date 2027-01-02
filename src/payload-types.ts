@@ -922,6 +922,9 @@ export interface Piece {
              * Nothing from another website is shown yet.
              */
             url: string;
+            /**
+             * Not shown on the site yet.
+             */
             title: string;
             /**
              * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
@@ -1696,6 +1699,9 @@ export interface Collection {
              * Nothing from another website is shown yet.
              */
             url: string;
+            /**
+             * Not shown on the site yet.
+             */
             title: string;
             /**
              * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
@@ -2570,6 +2576,9 @@ export interface Journal {
              * Nothing from another website is shown yet.
              */
             url: string;
+            /**
+             * Not shown on the site yet.
+             */
             title: string;
             /**
              * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
@@ -3370,6 +3379,9 @@ export interface BridalStory {
              * Nothing from another website is shown yet.
              */
             url: string;
+            /**
+             * Not shown on the site yet.
+             */
             title: string;
             /**
              * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
@@ -4271,6 +4283,9 @@ export interface CaseStudy {
              * Nothing from another website is shown yet.
              */
             url: string;
+            /**
+             * Not shown on the site yet.
+             */
             title: string;
             /**
              * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
@@ -5251,6 +5266,9 @@ export interface Boutique {
              * Nothing from another website is shown yet.
              */
             url: string;
+            /**
+             * Not shown on the site yet.
+             */
             title: string;
             /**
              * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
@@ -6012,6 +6030,9 @@ export interface Page {
              * Nothing from another website is shown yet.
              */
             url: string;
+            /**
+             * Not shown on the site yet.
+             */
             title: string;
             /**
              * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
@@ -6156,6 +6177,14 @@ export interface Enquiry {
    */
   phoneTyped?: string | null;
   /**
+   * Only where the name above is wrong. What was sent stays as it was.
+   */
+  rightName?: string | null;
+  /**
+   * Only where the number above is wrong. The buttons at the top then use this one.
+   */
+  rightPhone?: string | null;
+  /**
    * The site found something unusual in how this was sent. Nothing is thrown away because of it: please look yourself.
    */
   doubt?: string | null;
@@ -6167,8 +6196,17 @@ export interface Enquiry {
   page?: string | null;
   status?: ('new' | 'in-hand' | 'done') | null;
   assignedTo?: (number | null) | User;
-  mail?: ('waiting' | 'sent' | 'failed' | 'many' | 'doubtful' | 'off' | 'given-up') | null;
+  mail?: ('waiting' | 'sent' | 'failed' | 'many' | 'doubtful' | 'off' | 'given-up' | 'marked') | null;
   mailedTo?: string | null;
+  /**
+   * For somebody who has asked for that. Nobody is asked to reply any more, and no mail goes out about it.
+   */
+  doNotUse?: boolean | null;
+  /**
+   * In the early hours of this day the site deletes the request for good. Empty means that it stays, and that the first screen asks about it after a month.
+   */
+  goesOn?: string | null;
+  markedOn?: string | null;
   notes?: string | null;
   sender?: string | null;
   updatedAt: string;
@@ -10842,6 +10880,8 @@ export interface EnquiriesSelect<T extends boolean = true> {
   phone?: T;
   email?: T;
   phoneTyped?: T;
+  rightName?: T;
+  rightPhone?: T;
   doubt?: T;
   boutique?: T;
   boutiqueChoice?: T;
@@ -10853,6 +10893,9 @@ export interface EnquiriesSelect<T extends boolean = true> {
   assignedTo?: T;
   mail?: T;
   mailedTo?: T;
+  doNotUse?: T;
+  goesOn?: T;
+  markedOn?: T;
   notes?: T;
   sender?: T;
   updatedAt?: T;
@@ -11705,6 +11748,9 @@ export interface Home {
              * Nothing from another website is shown yet.
              */
             url: string;
+            /**
+             * Not shown on the site yet.
+             */
             title: string;
             /**
              * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.

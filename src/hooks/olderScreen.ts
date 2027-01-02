@@ -97,16 +97,17 @@ async function tooLate(req: PayloadRequest, own: boolean, savedBy: unknown, at: 
 
 /**
  * The same for settings, photographs and the short lists, which have no versions: there the log knows who saved last. What
- * the site writes down by itself, such as the hourly reading of the gold rate, puts nobody off.
+ * the site writes down by itself, such as the hourly reading of the gold rate, puts nobody off. Without `grace` the same
+ * person's own save of a moment ago counts as well (see marks.ts).
  */
-async function notOverTheLog(req: PayloadRequest, area: string, document: number | string, sent: Record<string, unknown> | undefined) {
+export async function notOverTheLog(req: PayloadRequest, area: string, document: number | string, sent: Record<string, unknown> | undefined, grace = true) {
   if (!req.user || typeof sent?.updatedAt !== 'string') return
   // Lines of an earlier time bear the moment they were written, which is just after the save they tell of.
   const since = new Date(Date.parse(sent.updatedAt) + 2000).toISOString()
   const [last] = (await req.payload.find({ collection: 'audit-log', where: { and: [{ area: { equals: area } }, { document: { equals: String(document) } }, { userEmail: { not_equals: 'system' } }, { action: { not_in: ONLY_NOTED } }, { at: { greater_than: since } }] }, sort: '-at', limit: 1, pagination: false, depth: 0, overrideAccess: true, req })).docs
   if (!last?.at) return
   const own = last.user === req.user.id
-  if (own && onItsWay(last.at)) return
+  if (grace && own && onItsWay(last.at)) return
   throw new APIError(await tooLate(req, own, last.user, last.at), 409, undefined, true)
 }
 export const listNotOverNewer: CollectionBeforeOperationHook = async ({ args, collection, operation, req }) => {

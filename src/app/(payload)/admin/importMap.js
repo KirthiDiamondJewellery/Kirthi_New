@@ -33,7 +33,13 @@ import { PaperKind as PaperKind_226a0e7500763c72c333c6565e6762f2 } from '@/compo
 import { OpenPaper as OpenPaper_0ed7f0caef1570d9905c767992ab2998 } from '@/components/admin/OpenPaper'
 import { OpenPapers as OpenPapers_0ed7f0caef1570d9905c767992ab2998 } from '@/components/admin/OpenPaper'
 import { Answer as Answer_34762def7b1e87ebb84d1d2b9d8724c6 } from '@/components/admin/Answer'
+import { Name as Name_d7ed92f763485b2e89a6bc352d474dad } from '@/components/admin/RequestCells'
+import { Phone as Phone_d7ed92f763485b2e89a6bc352d474dad } from '@/components/admin/RequestCells'
 import { Remark as Remark_1ea4fbc643ee8043814fbbd7d16b4aa1 } from '@/components/admin/Remark'
+import { Status as Status_d7ed92f763485b2e89a6bc352d474dad } from '@/components/admin/RequestCells'
+import { Day as Day_4805a20bc8bb25c0345541d1bd07f4ca } from '@/components/admin/NotUsed'
+import { default as default_b170299315f66bca5b95d96d4e05c311 } from '@/components/admin/LookLink'
+import { Look as Look_21a93fb7f31fce77ae013c20d0fb7660 } from '@/components/admin/Look'
 import { SecondStepOf as SecondStepOf_135c0c66ba1109f9d08300508374489a } from '@/components/admin/SecondStep'
 import { WordsInUse as WordsInUse_8feea8418209888c555954a937f56ee7 } from '@/components/admin/WordsInUse'
 import { WayBack as WayBack_eb4d8db8b0e4ccaecc847c3da13b3624 } from '@/components/admin/WayBack'
@@ -87,7 +93,13 @@ export const importMap = {
   "@/components/admin/OpenPaper#OpenPaper": OpenPaper_0ed7f0caef1570d9905c767992ab2998,
   "@/components/admin/OpenPaper#OpenPapers": OpenPapers_0ed7f0caef1570d9905c767992ab2998,
   "@/components/admin/Answer#Answer": Answer_34762def7b1e87ebb84d1d2b9d8724c6,
+  "@/components/admin/RequestCells#Name": Name_d7ed92f763485b2e89a6bc352d474dad,
+  "@/components/admin/RequestCells#Phone": Phone_d7ed92f763485b2e89a6bc352d474dad,
   "@/components/admin/Remark#Remark": Remark_1ea4fbc643ee8043814fbbd7d16b4aa1,
+  "@/components/admin/RequestCells#Status": Status_d7ed92f763485b2e89a6bc352d474dad,
+  "@/components/admin/NotUsed#Day": Day_4805a20bc8bb25c0345541d1bd07f4ca,
+  "@/components/admin/LookLink#default": default_b170299315f66bca5b95d96d4e05c311,
+  "@/components/admin/Look#Look": Look_21a93fb7f31fce77ae013c20d0fb7660,
   "@/components/admin/SecondStep#SecondStepOf": SecondStepOf_135c0c66ba1109f9d08300508374489a,
   "@/components/admin/WordsInUse#WordsInUse": WordsInUse_8feea8418209888c555954a937f56ee7,
   "@/components/admin/WayBack#WayBack": WayBack_eb4d8db8b0e4ccaecc847c3da13b3624,

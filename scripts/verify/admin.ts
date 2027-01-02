@@ -97,6 +97,28 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
       const links = await ways.evaluateAll((all) => all.map((a) => a.getAttribute('href')))
       if (links.join(' ') !== 'tel:+919000000000 https://wa.me/919000000000') fail('A request does not offer to call or write to the visitor: ' + links.join(' '))
       if (shotsDir) await page.screenshot({ path: `${shotsDir}/admin-enquiry-phone.png` })
+      // A right number is dialled as soon as it stands in its box, also before it is saved.
+      await page.locator('#field-rightPhone').fill('090000 00001')
+      if (!(await page.locator('.kd-answer a[href="tel:+919000000001"]').waitFor({ timeout: 10000 }).then(() => true, () => false))) fail('A request with a right number still calls ' + (await ways.first().getAttribute('href')))
+      // The box for the day stands beneath the tick at once, also where the line is slow or gone for a moment.
+      await page.context().setOffline(true)
+      await page.locator('#field-doNotUse').click()
+      if (!(await page.locator('#field-goesOn').waitFor({ timeout: 10000 }).then(() => true, () => false))) fail('A request that is ticked as not used any more has no box for the day on which it goes')
+      await page.context().setOffline(false)
+      // Somebody asks what the house holds about them. A look by their number finds the request, writes the answer, and leaves nothing of it in the address.
+      await page.goto(base + '/admin')
+      await page.getByRole('link', { name: 'Look for a person' }).click()
+      await page.getByLabel('Name, telephone number or e-mail address').fill('090000-00000')
+      await page.getByRole('button', { name: 'Look', exact: true }).click()
+      const letter = await page.locator('.kd-letter').innerText({ timeout: 20000 }).catch(() => ''), wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+      if (!/^Dear Verification Visitor,/.test(letter) || !/\n• Your request of \d+ \w+ \d{4} at \d+:\d\d [ap]m, with your name, your phone number/.test(letter)) fail('A look for a person by their number does not write the answer to them: ' + (letter || 'nothing was found').slice(0, 300))
+      if (!page.url().endsWith('/admin/collections/enquiries/look')) fail(`After a look for a person the address is ${page.url()}`)
+      if (wide > 0) fail(`What a look for a person has found is ${wide} pixels wider than a phone`)
+      if (shotsDir) await page.screenshot({ path: `${shotsDir}/admin-look-phone.png`, fullPage: true })
+      // They want no more to do with it: the request asks nobody for a reply any more.
+      const marked = await call('PATCH', `/api/enquiries/${asked.id}`, { doNotUse: true })
+      await page.goto(base + '/admin')
+      if (!marked.ok || (await page.locator('.kd').innerText({ timeout: 20000 })).includes('Verification Visitor')) fail('A request that is not used any more still waits for a reply on the first screen')
       await page.setViewportSize({ width: 1280, height: 900 })
     }
 
@@ -127,6 +149,8 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
     await page.locator('input[type="file"]').first().setInputFiles({ name: 'IMG 2031.jpg', mimeType: 'image/jpeg', buffer: photograph })
     await page.fill('#field-alt', 'A ring on a table')
     await page.locator('label[for="field-provenance-original"]').click()
+    // Payload forgets to ask for the boxes beneath a choice that is made just before the answer to an earlier question. The next change brings them.
+    if (!(await page.locator('#field-source').waitFor({ timeout: 8000 }).then(() => true, () => false))) { note('On the upload screen the boxes beneath “Original” came only after another change.'); await page.fill('#field-alt', 'A ring on a wooden table') }
     await page.fill('#field-source', 'Verification')
     await page.locator('#field-takenOn input').fill('05/03/2026')
     await page.keyboard.press('Escape')
@@ -354,6 +378,7 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
     await browser.close()
     note('Driven through the screens: the public form, sign-in, the dashboard, the piece edit screen at desktop and phone width, preview and leaving it, also of a piece that was never published.')
     note('Driven through the same API the screens use: upload, blocked publish, publish, usage and delete guard, drafts, version restore, unpublish.')
+    note('A look for a person by their number, with the answer to them, on a phone. A request that is not used any more is gone from the first screen.')
     note('A bridal story: refused without consent, published with it, and taken off the site with its photograph by the button for a client who no longer agrees, on a phone.')
     note('Not covered yet: building an article with inline media.')
   })

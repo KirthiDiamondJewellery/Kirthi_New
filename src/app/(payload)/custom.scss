@@ -98,7 +98,8 @@ html[data-theme='dark'] .kd-card h3 b { color: #d9b06a; }
 .kd-card li a { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 10px 0; min-height: 44px; align-items: center; border-top: 1px solid var(--theme-elevation-100); text-decoration: none; overflow-wrap: anywhere; }
 .kd-card li span { opacity: 0.7; font-size: 13px; min-width: 0; }
 .kd-card p { margin: 0; opacity: 0.75; font-size: 14px; }
-.kd-card .kd-more { font-size: 14px; text-decoration: underline; min-height: 44px; display: inline-flex; align-items: center; }
+.kd-more { font-size: 14px; text-decoration: underline; min-height: 44px; display: inline-flex; align-items: center; }
+.kd-ways { display: flex; flex-wrap: wrap; column-gap: 22px; }
 
 /* Why a photograph or film is not ready */
 .kd-why { margin: -10px 0 22px; font-size: 14px; }
@@ -127,6 +128,32 @@ html[data-theme='dark'] .kd-card h3 b { color: #d9b06a; }
 .kd-answer { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 22px; }
 .kd-answer .btn { margin: 0; min-height: 44px; padding: 0 18px; display: inline-flex; align-items: center; font-size: 15px; text-decoration: none; }
 .kd-answer p { margin: 0; align-self: center; max-width: 60ch; }
+
+/* Look for a person. What was found stands in one column, so that it reads from top to bottom like the answer beneath it. */
+.kd-look > * { max-width: 760px; }
+.kd-look h1 { margin: 0 0 8px; }
+.kd-look form { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 20px 0 14px; }
+.kd-look form label, .kd-look form p { flex: 1 0 100%; margin: 0; }
+.kd-look form p { font-size: 14px; opacity: 0.75; }
+.kd-look input[type='text'] { flex: 1 1 200px; min-width: 0; min-height: 48px; padding: 0 14px; font: inherit; font-size: 16px; color: var(--theme-text); background: var(--theme-input-bg); border: 1px solid var(--theme-elevation-400); border-radius: 10px; }
+.kd-look form .btn { margin: 0; min-height: 48px; padding: 0 26px; font-size: 15px; }
+.kd-look .kd-says { margin: 0 0 4px; font-weight: 600; }
+.kd-look .kd-card { margin: 16px 0 0; }
+.kd-look .kd-card h2 { margin: 0; font-size: 18px; display: flex; justify-content: space-between; gap: 8px; }
+.kd-look .kd-card :is(ul, details ul) { gap: 0; }
+.kd-look .kd-card li { padding: 6px 0; border-top: 1px solid var(--theme-elevation-100); overflow-wrap: anywhere; }
+.kd-look .kd-card li p { margin: 4px 0; opacity: 0.85; }
+.kd-look .kd-card li span { font-size: inherit; opacity: 1; }
+.kd-look .kd-card li a { display: inline-flex; padding: 0; border: 0; text-decoration: underline; }
+.kd-look .kd-card li > a { font-size: 16px; font-weight: 600; }
+.kd-look .kd-card li p a { margin-right: 14px; }
+.kd-look .kd-card :is(li label, summary) { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.kd-look .kd-card li input { width: 20px; height: 20px; margin: 0; accent-color: var(--kirthi-gold-deep); }
+.kd-look summary { text-decoration: underline; border-top: 1px solid var(--theme-elevation-100); }
+.kd-look summary::before { content: '+'; }
+.kd-look [open] > summary::before { content: '\2212'; }
+.kd-look .kd-letter { white-space: pre-line; overflow-wrap: anywhere; padding: 16px 18px; border-radius: 10px; background: var(--theme-bg); }
+.kd-look mark { color: #18222a; background: #f0dcab; border-radius: 3px; padding: 0 2px; }
 
 .kd-consent { margin: 8px 0 32px; }
 .kd-consent .kd-answer { margin-bottom: 0; }

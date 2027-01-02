@@ -13,7 +13,7 @@ The first screen shows what is waiting for somebody. Some of its cards appear on
 | Card | What it means |
 |---|---|
 | **Gold rate** | The rate prices are worked out from today. When it needs you, it says so. See [The gold rate](#the-gold-rate). |
-| **New enquiries** | Requests from the website. The owner and editors see them. See [Requests from the website](#requests-from-the-website). |
+| **New enquiries** | Requests from the website. The owner and editors see them. See [Requests from the website](#requests-from-the-website). **Look for a person** beneath them is for somebody who asks [what the house holds about them](#when-somebody-asks-what-the-house-holds-about-them). |
 | **Drafts not yet published** | Written, but not on the website. |
 | **Planned** | What goes online or comes off the site by itself, and when. |
 | **Plans that did not happen** | Something was to be published or taken down at a set time, and was not. The card says why. |
@@ -34,7 +34,7 @@ Below that is everything you can edit, in groups: The Boutique, Writing, Stories
 |---|---|
 | Owner | Everything, including users, site settings, the banned words, and approving AI-extended media |
 | Editor | Write and publish, answer requests, look after the gold rate, manage redirects |
-| Contributor | Write drafts, add photographs and certificates. An editor or the owner publishes. Contributors do not see customers' requests or consent papers. |
+| Contributor | Write drafts, add photographs and certificates. An editor or the owner publishes. Contributors do not see customers' requests or consent papers, and cannot look for a person. |
 
 On the live website the owner's account is made with a link that works once, for a day. Whoever looks after the site sends it. Only the owner adds people or changes roles.
 
@@ -90,14 +90,39 @@ The lines stay for good. If the owner types a number under Settings, Site settin
 3. Write under **Notes for staff** what was agreed. The customer may ask what is kept about them, so write only what they may read.
 4. Set **Status** to "In hand", and to "Done" when it is finished.
 
-What the customer sent cannot be changed. Only the owner can delete a request.
+What the customer sent cannot be changed. Only the owner can delete a request at once.
 
+- **Right name** and **Right number.** When the customer mistyped one of them, write the right one here. What was sent stays beside it, and the name that was sent stays the heading of the page. The buttons at the top use the right number as soon as it stands there, and the right name stands beside them. The first screen shows the right name, and the list of requests shows both.
+- **Do not use this any more.** For somebody who has asked for that. Tick it and save. Nobody is asked to reply any more: the request leaves the first screen, and no mail goes out about it. It stays under **Enquiries**, where "Not used any more" stands in the place of its status. Under **Deleted on** you enter the day on which it is to go. In the early hours of that day the site deletes it for good. If that does not work it tries again every night, and after two days the first screen says so. Without a day the request stays, and after a month the first screen reminds you of it. To give several one day, tick them in the list, press **Edit** and choose **Deleted on**. A mail that has gone out cannot be taken back: the page of the request says which mailbox it went to, so that you can delete it there.
 - **May not be from a person.** The site found something unusual in how the request was sent, and says what. Most of these are mailed like every other request, for example when somebody sends links to pictures. Only what a program almost certainly sent is kept without a mail. Please look at it yourself.
 - **Phone number as it was typed** appears when the site had to add or leave out something, for example the country code. If nobody answers at the number above it, look there.
 - **Mail to the boutique** says whether the request also went out by mail. If the mail server does not take a mail, the site goes on trying for two days. As long as none has gone out, the page of the request says so at the top. Press **Send the mail now** to send it at once, or answer from there. That line and the button are there only when a mail server is set. In the record of the boutique, tab **The boutique**, you choose where to: **Send enquiries for this boutique to**. If that is empty it goes to the boutique's e-mail address, and if there is none, or no boutique was chosen, to the one in **Site settings**. A request made on the page of a boutique is for that boutique, unless the customer chooses another.
 - **Very many at once.** When more than 60 requests come in within an hour, they are no longer mailed one by one. One mail says so, and comes again every three hours with how many wait. All of them are under **Enquiries**.
 - **At the foot of every mail** the site sends stand the name of the house, the boutiques and the e-mail address. The owner can add who answers complaints, under **Site settings**, **Who answers complaints**.
 - **What the customer reads** after sending is that the request has arrived, and that they can call. If the house wants to say by when it answers, write that sentence under Settings, **Facts**, field **When a request is answered**, for example "The boutique answers by the next working day." Promise only what is kept.
+
+## When somebody asks what the house holds about them
+
+They can ask in any words, on the telephone, in a mail or in the boutique. The owner or an editor looks for them:
+
+1. Make sure that it is really this person: call the number the house already has, not one given now.
+2. Choose **Look for a person**, on the first screen beneath the new enquiries or above the list under **Enquiries**.
+3. Type their name, a telephone number and an e-mail address, as far as you know them, and choose **Look**. The site looks in every list of the admin, also in drafts, earlier versions and the trash.
+4. Read what was found. For each entry the page says in which box it stands, and where everybody can see it at this moment. Of a request it also says when it was sent, and with which number. **Without this, everybody can see it at** means that visitors read the entry, but not the box or the version in which the person stands: a bride who allows only her initials may still have her full name in your notes.
+5. Tick what belongs to this person. What was found by a whole number or an address is ticked already under **It is this person**. What was found by a name alone, or by a part of a number, is not, because two people can have the same name. Neither is a request with the number you typed and another name, because a family can share a number. Take the tick away where it is somebody else.
+6. **This person is mentioned here** stands beside an entry that may be about somebody else: what you typed is only in the message, in your notes, in a biography, among the credits of a story or as the photographer of a picture. Tick it if they are to be told of it. Do not delete it for this person alone.
+7. Beneath it stands an answer to them, written from what is ticked. Choose **Copy the answer**, put it into a mail and fill in what stands in square brackets. The site sends nothing.
+
+- **A name is found only where all of it stands, and as it is spelt.** A story may carry the first name alone, so look for that too, for other spellings, also in Malayalam letters, and for the number and the address. Capitals and accents make no difference. A number is found however it was written: with spaces, with the country code or without, with a zero in front. A part of one is enough if it has six figures or more.
+- **When nothing was found,** the answer has a gap that says what else to look for. That we hold nothing is for you to write, once you have looked for all of it: the person may stand on the site with the first name alone, under another spelling or under another number.
+- **When very much was found,** the page shows fifty entries of a list, and the answer has a gap for the others.
+- **A signed paper** is found by itself only when the name stands in its title or its file name. Where it belongs to a story, a commission or a photograph that was found, the answer names it there, together with your notes.
+- **Where the site does not look:** in the mailbox, in WhatsApp and the telephones, on paper, in lists on computers and in backups. It does not read what is written inside a scanned paper, and does not see who is in a photograph. Look there yourself.
+- **Only in an earlier version.** The name was taken out, and the versions before that still hold it. Only staff can see them. They cannot be deleted one by one: they go with the entry, when it is deleted for good.
+- **What an editor cannot open.** The accounts under **Users** and the record of changes are for the owner. The page says how many entries were found there, and the answer has a gap for them. Ask the owner to look too.
+- **What is kept of a look:** the record of changes says who looked, and when. What you typed is kept nowhere.
+
+To put right what is wrong, open the entry from there. For a request see **Right name** and **Do not use this any more** above, for a story [When the client no longer agrees](#when-the-client-no-longer-agrees).
 
 ## Adding a photograph or film
 
