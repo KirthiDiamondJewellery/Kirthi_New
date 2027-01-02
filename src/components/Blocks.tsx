@@ -1,5 +1,6 @@
 import Link from 'next/link'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
+import { Certificate, hasCertificate } from '@/components/Certificate'
 import { JsonLd } from '@/components/JsonLd'
 import { alone, asMedia, Beyond, drawn, Figure, Film, firstStill, isFilm, Media, piecePicture, shapeOf, stillOf, type Room } from '@/components/Media'
 import { Photographs } from '@/components/Photographs'
@@ -100,12 +101,12 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
       const items = ((b.items ?? []) as any[]).filter((i) => asMedia(i.item))
       if (!items.length) return null
       if (b.style === 'swipe') {
-        // All frames are as tall as the tallest, a film's is 4 by 5, and a lying photograph among them loses its sides.
+        // All frames are as tall as the tallest, a film's is 4 by 5, and a lying photograph among them loses its sides. Beneath each stand its own words, and the row is as tall as the one with the most.
         const tall = Math.min(...items.map((i) => (isFilm(asMedia(i.item)) ? 0.8 : ratioOf(shapeOf(i.item)))))
         return (
           <Section b={b}>
             <div className="gallery">
-              <div className="gallery-track">{items.map((i, n) => <Media key={i.id ?? n} media={i.item} caption={i.caption} credit={i.credit} zoom ratio={tall.toFixed(3)} sizes={drawn(roomOf(b), { high: roomOf(b) === 'column' ? 67 : undefined })} priority={priority && n === 0} />)}</div>
+              <div className="gallery-track" style={{ '--tall': tall.toFixed(3) } as CSSProperties}>{items.map((i, n) => <Figure key={i.id ?? n} media={i.item} caption={i.caption} credit={i.credit} zoom ratio={tall.toFixed(3)} sizes={drawn(roomOf(b), { high: roomOf(b) === 'column' ? 67 : undefined })} priority={priority && n === 0} />)}</div>
               <GalleryMeta count={items.length} />
             </div>
           </Section>
@@ -150,9 +151,9 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
       )
     }
     case 'certificate': {
-      const report = [b.laboratory ? `${b.laboratory} report` : null, b.number].filter(Boolean).join(' ')
-      if (!report && !asMedia(b.image) && !b.text) return null
-      return <Section b={b} label={b.heading || 'Certificate'}><div className={asMedia(b.image) ? 'cert' : undefined}>{asMedia(b.image) ? <Media media={b.image} ratio="3 / 4" zoom priority={priority} /> : null}<div>{report ? <p className="report">{report}</p> : null}{b.text ? <p className="sub" style={{ fontSize: 15, marginTop: 4 }}>{b.text}</p> : null}</div></div></Section>
+      const its = { lab: b.laboratory, number: b.number, file: b.file }
+      if (!hasCertificate(its) && !asMedia(b.image) && !b.text) return null
+      return <Section b={b} label={b.heading || 'Certificate'}><div className={asMedia(b.image) ? 'cert' : undefined}>{asMedia(b.image) ? <Media media={b.image} ratio="3 / 4" zoom priority={priority} /> : null}<div><Certificate {...its} />{b.text ? <p className="sub" style={{ fontSize: 15, marginTop: 4 }}>{b.text}</p> : null}</div></div></Section>
     }
     case 'specTable': {
       const rows = ((b.rows ?? []) as any[]).filter((r) => r.label && r.value)

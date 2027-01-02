@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PieceTile } from '@/components/Blocks'
 import { Film, isFilm, Media, shapeOf, stillOf } from '@/components/Media'
+import { Places } from '@/components/Places'
 import { filmProblem, filmThere, mapThere, tidyFilm, tidyMap } from '@/lib/elsewhere'
 import { filmsIn } from '@/lib/films'
 import { provenanceProblems, standing, soundProblems } from '@/lib/mediaRules'
@@ -111,5 +112,31 @@ describe('the tap on it', () => {
   it('with the key for a new tab leads there, as any link does', async () => {
     await show(); page.addEventListener('click', (e) => { if (!e.defaultPrevented) { e.preventDefault(); page.dataset.left = '' } })
     await tap({ ctrlKey: true }); expect(page.querySelector('iframe')).toBeNull(); expect(page.dataset.left).toBe('')
+  })
+})
+
+describe('the map of a boutique', () => {
+  const MAP = 'https://www.google.com/maps/embed?pb=!1m2!2d76.25!3d10.5'
+  const shop = (more = {}) => ({ id: 3, name: 'Kochi', slug: 'kochi', streetAddress: 'A street', locality: 'Kochi', phone: '+91 98000 00003', hours: [], mapUrl: 'https://maps.example.test/kochi', ...more }) as never
+  let page: HTMLElement, root: ReturnType<typeof createRoot>
+  beforeEach(() => { vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true); page = document.body.appendChild(document.createElement('div')); root = createRoot(page) })
+  afterEach(async () => { await act(async () => root.unmount()); page.remove(); vi.unstubAllGlobals() })
+
+  it('is a button beside the others, a link to the same place without this script, and its card keeps its five lines', () => {
+    const plain = html(<Places shops={[shop()]} />), seen = html(<Places shops={[shop({ mapEmbed: MAP })]} />)
+    expect(plain).toContain('Open the map'); expect(plain).not.toMatch(/Show the map|Google|<iframe/)
+    expect(seen).toMatch(/<a [^>]*href="https:\/\/maps\.example\.test\/kochi"[^>]*>Show the map<span class="vh">: Kochi<\/span><\/a>/)
+    expect(seen).toContain('The map is from Google. Once you open it, Google knows that you were here.')
+    // One button is enough for one map.
+    expect(seen).not.toMatch(/Open the map|<iframe|google\.com/)
+    page.innerHTML = seen; expect(page.querySelector('.place')!.childElementCount).toBe(5)
+    expect(html(<Places shops={[shop({ mapEmbed: MAP, mapUrl: null })]} />)).toContain('href="https://www.google.com/maps/search/?api=1&query=10.5%2C76.25"')
+  })
+  it('opens beneath the button, and an address that is none of Google is no map', async () => {
+    await act(async () => root.render(<Places shops={[shop({ mapEmbed: MAP })]} />))
+    await act(async () => page.querySelector<HTMLElement>('[role="button"]')!.click())
+    const there = page.querySelector('iframe')!
+    expect([there.getAttribute('src'), there.title]).toEqual([MAP, 'Map: Kochi']); expect(document.activeElement).toBe(there)
+    expect(html(<Places shops={[shop({ mapEmbed: 'https://example.org/map' })]} />)).toBe(html(<Places shops={[shop()]} />))
   })
 })

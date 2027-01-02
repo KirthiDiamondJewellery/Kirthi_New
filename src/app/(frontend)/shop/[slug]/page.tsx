@@ -2,10 +2,12 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Blocks, Compare, GalleryMeta, PieceTile } from '@/components/Blocks'
+import { Certificate, hasCertificate } from '@/components/Certificate'
 import { JsonLd } from '@/components/JsonLd'
 import { asMedia, drawn, Media, piecePicture, stillOf } from '@/components/Media'
 import { hasText, Rich } from '@/components/Rich'
 import { Reach } from '@/components/shop/AskUs'
+import { Turntable } from '@/components/Turntable'
 import { PriceParts } from '@/components/shop/PriceParts'
 import { NO_ENTRY } from '@/lib/ahead'
 import { boutiques, bySlug, facts, goldRate, lockedPieces, seller, settings, shop, shopTitle, siteInfo } from '@/lib/cms'
@@ -15,6 +17,8 @@ import { purityInWords } from '@/lib/pricing'
 import { pageMeta } from '@/lib/meta'
 import { ORIGIN, pieceCopyOf, quoteOf } from '@/lib/orders/quote'
 import { either, termsFor, text } from '@/lib/orders/texts'
+import { sized } from '@/lib/pictures'
+import { sidesProblem } from '@/lib/turning'
 import { moment, money } from '@/lib/orders/words'
 import { entries } from '@/lib/shown'
 import { breadcrumbList, product } from '@/lib/structuredData'
@@ -39,7 +43,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /**
  * A piece. Only its name is certain to exist: every other part appears when the house has filled it in,
- * and the page closes up around whatever is left out. Not shown yet: the file of the certificate and the 360-degree frames.
+ * and the page closes up around whatever is left out.
  */
 export default async function PiecePage({ params }: Props) {
   const { slug } = await params
@@ -50,10 +54,13 @@ export default async function PiecePage({ params }: Props) {
   const lock = (await lockedPieces(open.mode)).get(piece.id) ?? null, asked = { piece, rate, facts: f, shop: open, hold: false, now: house.now }
   const { price, why, until, ways, needsPan } = quoteOf({ ...asked, lock }), free = quoteOf({ ...asked, lock: null }).why
   const sold = why === 'sold', made = piece.availability === 'made-to-order', copy = pieceCopyOf(piece, open), sells = !sold && (free === null || free === 'rate-held')
+  const certificate = { lab: piece.certificateLab, number: piece.certificateNumber, file: piece.certificateFile }
   const images = (piece.images ?? []).filter((i) => asMedia(i.image))
   const sketch = images.find((i) => i.role === 'sketch')
   const hero = images.find((i) => i.role === 'hero') ?? images.find((i) => i.role !== 'sketch')
   const film = asMedia(piece.film)
+  // All round the piece. One photograph that may no longer be shown is left out. When too few are left, there is no such view.
+  const round = (piece.spin ?? []).map((i) => asMedia(i.item)).filter((m) => m !== null), sides = round.length && !sidesProblem(round) ? round : null
   const stones = piece.stones ?? []
   const collection = typeof piece.collection === 'object' ? piece.collection : null
   const related = entries(piece.relatedPieces).filter((p) => p.id !== piece.id), stories = entries(piece.bridalStories)
@@ -89,14 +96,15 @@ export default async function PiecePage({ params }: Props) {
   return (
     <article data-kind="piece" data-piece-name={piece.name} data-piece-id={piece.id} data-ask={ask}>
       <nav className="wrap crumbs" aria-label="Breadcrumb"><Link className="back mono" href="/shop"><span aria-hidden="true">&larr;</span> {title}</Link>{collection ? <Link className="back mono" href={`/shop/collections/${collection.slug}`}>{collection.name}</Link> : null}</nav>
-      <div className={images.length || film ? 'piece-top' : undefined}>
-        {images.length || film ? (
+      <div className={images.length || sides || film ? 'piece-top' : undefined}>
+        {images.length || sides || film ? (
           <div className="gallery wrap">
             <div className="gallery-track">
               {images.map((i, n) => <Media key={i.id ?? n} media={i.image} zoom priority={n === 0} ratio="4 / 5" sizes={drawn('page', { share: 0.5 })} />)}
+              {sides ? <Turntable frames={sides.map((m) => sized(m.url!, 828))} name={piece.name}><Media media={{ ...sides[0], filmLink: null }} plain sizes={drawn('page', { share: 0.5 })} /></Turntable> : null}
               {film ? <Media media={film} ratio="4 / 5" /> : null}
             </div>
-            <GalleryMeta count={images.length + (film ? 1 : 0)} />
+            <GalleryMeta count={images.length + (sides ? 1 : 0) + (film ? 1 : 0)} />
           </div>
         ) : null}
         <section className="wrap piece-info" style={{ paddingTop: 26 }}>
@@ -150,11 +158,11 @@ export default async function PiecePage({ params }: Props) {
         </section>
       ) : null}
 
-      {piece.certificateLab || piece.certificateNumber ? (
+      {hasCertificate(certificate) ? (
         <section className="wrap" style={{ paddingTop: 0 }}>
           <h2 className="sec">Certificate</h2>
-          <p className="report">{[piece.certificateLab ? `${piece.certificateLab} report` : 'Report', piece.certificateNumber].filter(Boolean).join(' ')}</p>
-          {why === null || f.certification ? <p className="sub" style={{ fontSize: 15, marginTop: 4 }}>{why === null ? 'The grading report belongs to this piece and comes with it. Ask us if you would like to see it before you buy.' : tie(f.certification)}</p> : null}
+          <Certificate {...certificate} />
+          {why === null || f.certification ? <p className="sub" style={{ fontSize: 15, marginTop: 4 }}>{why === null ? `The grading report belongs to this piece and comes with it.${piece.certificateFile ? '' : ' Ask us if you would like to see it before you buy.'}` : tie(f.certification)}</p> : null}
         </section>
       ) : null}
 

@@ -132,6 +132,21 @@ describe('a paper, once there is a locked store', () => {
     await remove(browser, form)
     await vi.waitFor(() => expect(lies()).toEqual(NOTHING))
   })
+  it('is given to a visitor only as a certificate with its tick that the site names, and the answer says nothing of the store', async () => {
+    const data = paper('a report'), type = 'application/pdf', doc = await saved(await inTheForm('report.pdf', data, { kind: 'Certificate' }, who.editor, undefined, type)), door = `/api/documents/${doc.id}/certificate`
+    const piece = await now.payload.create({ collection: 'pieces', data: { name: 'With a report', certificateFile: doc.id, _status: 'published' } as never })
+    expect((await call(door)).status).toBe(404)
+    await post(`/api/documents/${doc.id}`, { visitorsMayOpen: true }, who.editor, 'PATCH')
+    const given = await call(door), part = await call(door, { headers: { range: 'bytes=0-7' } })
+    expect([given.status, given.headers.get('content-type'), (await bytes(given)).equals(data), part.status, (await bytes(part)).toString()]).toEqual([200, type, true, 206, '%PDF-1.4'])
+    for (const r of [given, part]) expect(JSON.stringify([...r.headers])).not.toMatch(/locked|report|etag/i)
+    // Its own address stays closed to everybody who is not signed in.
+    expect([403, 404]).toContain((await read(doc)).status)
+    store.busy.get = /report/
+    const broken = await call(door); delete store.busy.get
+    expect([broken.status, await broken.text()]).toEqual([503, expect.stringContaining('This certificate cannot be opened at the moment.')])
+    await now.payload.delete({ collection: 'pieces', id: piece.id }); await remove(doc)
+  })
   it('cannot be copied, so no second one is made anywhere', async () => {
     const doc = await saved(await sent('once.png', await scan(), { kind: 'Consent' })), before = lies()
     expect((await post(`/api/documents/${doc.id}/duplicate`, {}, who.owner)).status, 'there is no such way').toBe(404)

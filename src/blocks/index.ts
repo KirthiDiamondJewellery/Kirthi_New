@@ -1,6 +1,6 @@
 import type { Block, Field, TextareaFieldValidation } from 'payload'
 import { textarea } from 'payload/shared'
-import { gallery, media, NEEDED, neededEntry, neededMedia, NOT_YET } from '@/fields'
+import { certificateFile, gallery, media, NEEDED, neededEntry, neededMedia } from '@/fields'
 import { linkTo } from '@/fields/links'
 import { embedProblem, tidyEmbed } from '@/lib/elsewhere'
 
@@ -53,9 +53,9 @@ export const blocks: Block[] = [
   block('imageText', 'Image and text', 'Image and text blocks', [heading, body, media('media', 'Image or film'), { name: 'mediaSide', type: 'select', defaultValue: 'start', options: [{ label: 'Media first', value: 'start' }, { label: 'Text first', value: 'end' }] }]),
   block('pullQuote', 'Pull quote', 'Pull quotes', [{ name: 'quote', type: 'textarea', required: true, admin: { description: 'For a sentence of the house, or one taken out of the text. What a client said belongs under Testimonials and press, where it is ticked that the person has agreed.' } }, { name: 'attribution', type: 'text' }]),
   block('scrollSequence', 'Scroll sequence', 'Scroll sequences', [heading, text, { name: 'numbered', type: 'checkbox', label: 'Number the steps', defaultValue: true, admin: { description: 'Take the tick away when the steps have no order, such as the parts of one piece.' } }, steps('steps', 'Steps', 'For photographs that belong together: the same thing taken again and again from the same place, best with one tripod. When all of them have the same shape, the picture keeps its place while a visitor scrolls, and each step uncovers the next one. Write no more than 55 words for a step: as many fit beneath the picture on a phone. A step without a photograph keeps the one before it. With different shapes, or with a film, every step has its picture beside its words.')]),
-  block('processSteps', 'Process steps', 'Process step blocks', [heading, text, steps('steps', 'Steps')]),
+  block('processSteps', 'Process steps', 'Process step blocks', [heading, text, steps('steps', 'Steps', 'For a course of things, one after the other, each with a picture of its own or with none. Where the photographs show the same thing again and again, taken from one place, take “Scroll sequence” instead: its picture stays while a visitor reads.')]),
   block('beforeAfter', 'Before and after', 'Before and after blocks', [heading, media('before', 'Before, for example the sketch'), { name: 'beforeLabel', type: 'text' }, media('after', 'After, for example the finished piece'), { name: 'afterLabel', type: 'text' }]),
-  block('certificate', 'Certificate panel', 'Certificate panels', [heading, { name: 'laboratory', type: 'select', options: ['GIA', 'IGI', 'Other'] }, { name: 'number', type: 'text' }, { name: 'file', type: 'upload', relationTo: 'documents', admin: { description: NOT_YET } }, media('image', 'Image of the certificate'), text]),
+  block('certificate', 'Certificate panel', 'Certificate panels', [heading, { name: 'laboratory', type: 'select', options: ['GIA', 'IGI', 'Other'] }, { name: 'number', type: 'text' }, certificateFile('file'), media('image', 'Image of the certificate'), text]),
   block('specTable', 'Specification table', 'Specification tables', [heading, { name: 'rows', type: 'array', fields: [{ type: 'row', fields: [{ name: 'label', type: 'text', required: true }, { name: 'value', type: 'text', required: true }] }] }]),
   block('comparisonTable', 'Comparison table', 'Comparison tables', [heading, { name: 'corner', label: 'Heading of the first column', type: 'text' }, { name: 'columns', type: 'array', minRows: 1, maxRows: 4, fields: [{ name: 'label', type: 'text', required: true }] }, { name: 'rows', type: 'array', fields: [{ name: 'label', type: 'text', required: true }, { name: 'cells', type: 'array', fields: [{ name: 'value', type: 'text' }] }] }]),
   block('pieceSelection', 'Selection of pieces', 'Selections of pieces', pick('pieces', 'pieces', 'Pieces', 'the day they were entered')),

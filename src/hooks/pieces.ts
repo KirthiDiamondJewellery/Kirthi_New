@@ -1,11 +1,13 @@
 import { sql } from '@payloadcms/db-postgres/drizzle'
 import { APIError, type CollectionBeforeChangeHook, type CollectionBeforeDeleteHook, type PayloadRequest, type TextFieldSingleValidation } from 'payload'
 import { savesDraft } from '@/lib/draftSave'
+import { idOf } from '@/lib/eachBox'
 import { wasLive } from '@/lib/live'
 import { everOrdered, holderOf, isFree } from '@/lib/orders/rules'
 import { moment } from '@/lib/orders/words'
 import { modeNow } from '@/lib/selling'
 import { andList } from '@/lib/text'
+import { sidesProblem } from '@/lib/turning'
 import type { Order, Piece } from '@/payload-types'
 
 /** As it is engraved: in capitals. Between two of them stand a comma and a space. */
@@ -49,10 +51,14 @@ export async function pieceProblems(req: PayloadRequest, data: Record<string, un
   const piece = data as Partial<Piece>
   const unsaid = (piece.stones ?? []).flatMap((s, i) => (/diamond/i.test(s.type ?? '') && !s.origin ? [`row ${i + 1}`] : []))
   // A slip of a finger is a person's. What the site saves by itself was typed by nobody.
+  const round = (piece.spin ?? []).map((i) => idOf(i.item)).filter((i) => i !== null)
+  const found = round.length ? (await req.payload.find({ collection: 'media', where: { id: { in: round } }, pagination: false, depth: 0, select: { width: true, height: true }, overrideAccess: true, req })).docs : []
+  const uneven = sidesProblem(round.map((i) => found.find((m) => m.id === i) ?? {}))
   const typed = req.user && piece.price && piece.priceAgain !== piece.price ? piece.price : null, before = typed && piece.id ? await lastPrice(req, piece.id) : null
   const again = typed && (!before || Math.abs(typed - before) > before / 5)
   return [
     ...(await elsewhere(req, piece)),
+    ...(uneven ? [uneven] : []),
     ...(unsaid.length ? [`Say of each diamond whether it is natural or laboratory-grown: Stones, ${andList(unsaid)}.`] : []),
     ...(again ? ['Please type the fixed price a second time. It is new, or differs by more than a fifth from the last one.'] : []),
   ]

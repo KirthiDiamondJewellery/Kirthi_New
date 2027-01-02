@@ -3,7 +3,7 @@ import { APIError } from 'payload'
 import { array, text } from 'payload/shared'
 import { contentAccess, isEditorOrOwner, isOwner, isStaff, listAccess, nobody, staffField } from '@/access'
 import { layout } from '@/blocks'
-import { consent, featured, gallery, lastReviewed, media, NOT_YET, place, seoTab, slug, sortOrder, UNSEEN, whole } from '@/fields'
+import { certificateFile, consent, featured, gallery, lastReviewed, media, NOT_YET, place, seoTab, sides, slug, sortOrder, UNSEEN, whole } from '@/fields'
 import { webLink } from '@/fields/links'
 import { notWhileUsed } from '@/hooks/inUse'
 import { isHuid, pieceProblems, priceSaidTwice, staysWhileTaken, staysWithOrders, tidyHuid, tidyNumber } from '@/hooks/pieces'
@@ -14,6 +14,7 @@ import { mailNow } from '@/jobs/mailEnquiry'
 import { addressesNow } from '@/lib/addresses'
 import { takeBackConsent } from '@/lib/consent'
 import { numberProblem, phoneProblem } from '@/lib/contact'
+import { mapProblem, tidyMap } from '@/lib/elsewhere'
 import { lookForPerson } from '@/lib/look'
 import { MARKS, oneAfterTheOther, RIGHT, tidyMarks, withItsMails } from '@/lib/marks'
 import { plansCarriedOut } from '@/lib/plans'
@@ -66,7 +67,7 @@ export const Pieces: CollectionConfig = {
           { name: 'role', type: 'select', defaultValue: 'detail', options: [{ label: 'Hero', value: 'hero' }, { label: 'On the body', value: 'on-body' }, { label: 'Detail', value: 'detail' }, { label: 'Scale', value: 'scale' }, { label: 'Sketch', value: 'sketch' }, { label: 'Packaging', value: 'packaging' }], admin: { description: '“Hero” is the photograph that stands beside the sketch when both are there. In lists the first photograph is shown. The other names are for your own order.' } },
         ] },
         media('film', 'Film'),
-        gallery('spin', '360-degree spin frames', `Frames in order, if supplied. ${NOT_YET}`),
+        sides('spin', 'View from all sides (360 degrees)'),
       ] },
       { label: 'Metal and stones', fields: [
         row({ name: 'metal', type: 'text' }, { name: 'dimensions', type: 'text' }),
@@ -82,7 +83,7 @@ export const Pieces: CollectionConfig = {
           { name: 'setting', label: 'Setting style', type: 'text' },
         ] },
         row({ name: 'certificateLab', label: 'Certificate laboratory', type: 'select', options: ['GIA', 'IGI', 'Other'], hooks: ofOnePiece }, { name: 'certificateNumber', type: 'text', hooks: { ...ofOnePiece, beforeValidate: [tidyNumber] } }),
-        { name: 'certificateFile', type: 'upload', relationTo: 'documents', hooks: ofOnePiece, admin: { description: NOT_YET } },
+        certificateFile('certificateFile', ofOnePiece),
       ] },
       { label: 'Price', description: 'The price is worked out for you: the gold at today\'s rate, plus what you enter here for diamonds, coloured stones, labour and hallmarking, plus GST. It follows the gold rate by itself.', fields: [
         row({ name: 'goldWeight', label: 'Gold weight to charge (g)', type: 'number', min: 0, admin: { description: 'Usually the net weight.' } }, { name: 'goldPurity', label: 'Gold purity', type: 'select', defaultValue: '18kt', options: [...PURITIES.map((value) => ({ label: purityInWords(value)!, value })), { label: 'No gold in this piece', value: NO_GOLD }], admin: { description: 'Gold of 18, 22 and 24 carat follows the rate of the day. The others need a fixed price.' } }),
@@ -238,6 +239,7 @@ export const Boutiques: CollectionConfig = {
         row({ name: 'latitude', type: 'number', min: -90, max: 90 }, { name: 'longitude', type: 'number', min: -180, max: 180 }),
         row({ name: 'phone', type: 'text', required: true, validate: dialled, admin: { placeholder: '+91 98765 43210' } }, { name: 'whatsapp', type: 'text', validate: numberProblem, admin: { placeholder: '+91 98765 43210' } }, { name: 'email', type: 'email' }),
         row(webLink('mapUrl', { label: 'Map link' }), webLink('directionsUrl', { label: 'Directions link' })),
+        { name: 'mapEmbed', label: 'The map on the page', type: 'textarea', hooks: { beforeValidate: [({ value }) => tidyMap(value)] }, validate: (v: string | null | undefined) => mapProblem(v), admin: { rows: 2, description: 'On Google Maps, open the boutique, then Share, Embed a map, Copy HTML, and paste it here. Only the address in it is kept. Visitors then get a button “Show the map”. Google hears of them only when they press it. Left empty, only the map link is there.' } },
         row({ name: 'parking', type: 'textarea' }, { name: 'landmarks', type: 'textarea' }),
       ] },
       { label: 'Hours', fields: [

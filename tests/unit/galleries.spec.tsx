@@ -8,3 +8,8 @@ it.each(['grid', 'swipe', 'sequence'])('in a gallery of the style “%s” every
   for (const words of ['On the third day', 'Test Studio', 'From the library 2']) expect(seen).toContain(words)
   expect(seen).not.toContain('From the library 1')
 })
+it.each(['grid', 'swipe', 'sequence'])('in the style “%s” these words stand beneath their photograph, and nothing stands beneath one that has none', async (style) => {
+  const seen = renderToStaticMarkup(await Blocks({ blocks: [{ blockType: 'gallery', style, items: [{ id: 'a', item: photograph(1), caption: 'On the third day', credit: 'Test Studio' }, { id: 'b', item: { ...photograph(2), caption: null } }] }] }))
+  expect(seen).toContain('<figcaption><span>On the third day</span> <span>Test Studio</span></figcaption></figure>')
+  expect(seen.match(/<figure class="fig">/g)).toHaveLength(2); expect(seen.match(/<figcaption>/g)).toHaveLength(1)
+})

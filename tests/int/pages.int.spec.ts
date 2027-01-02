@@ -75,7 +75,7 @@ describe('a piece', () => {
 describe('a certificate', () => {
   it('is named by its report in a line of its own, beneath one heading, and leaves no heading empty', async () => {
     await make('pieces', { name: 'With a report', certificateLab: 'GIA', certificateNumber: '2141438171' })
-    expect(await draw(PiecePage(at('with-a-report')))).toContain('<h2 class="sec">Certificate</h2><p class="report">GIA report 2141438171</p></section>')
+    expect(await draw(PiecePage(at('with-a-report')))).toContain('<h2 class="sec">Certificate</h2><p class="report">GIA report 2141438171</p><p class="checks"><a href="https://www.gia.edu/report-check?reportno=2141438171">Check it at GIA</a></p></section>')
     await make('pages', { title: 'Papers', slug: 'papers', layout: [{ blockType: 'certificate', heading: 'What comes with it', text: 'A report of its own.' }, { blockType: 'certificate', laboratory: 'IGI', number: 'LG123456789' }] })
     const html = await draw(AnyPage(page('papers')))
     expect(html).toContain('A report of its own.'); expect(html).toContain('<p class="report">IGI report LG123456789</p>')

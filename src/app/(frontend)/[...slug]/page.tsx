@@ -4,12 +4,14 @@ import { Blocks } from '@/components/Blocks'
 import { Invitation } from '@/components/Invitation'
 import { JsonLd } from '@/components/JsonLd'
 import { alone, asMedia, drawn, Figure, isFilm, Media } from '@/components/Media'
+import { MapHere } from '@/components/MapHere'
 import { MainFilm, mainFilmData, PageHead } from '@/components/PageHead'
 import { Rich } from '@/components/Rich'
 import { NO_ENTRY } from '@/lib/ahead'
 import { bySlug, navigation, siteInfo } from '@/lib/cms'
 import { tel, whatsapp } from '@/lib/contact'
 import { longDay, specialDays, specialTimes, weekLines } from '@/lib/hours'
+import { mapThere } from '@/lib/elsewhere'
 import { dayInWords } from '@/lib/india'
 import { pageMeta } from '@/lib/meta'
 import { pageGist } from '@/lib/stories'
@@ -72,7 +74,7 @@ async function BoutiqueView({ b, site, path }: { b: Boutique; site: Awaited<Retu
   const nav = await navigation()
   const exterior = (b.exterior ?? []).filter((g) => asMedia(g.item)), interior = (b.interior ?? []).filter((g) => asMedia(g.item)), films = (b.films ?? []).filter((g) => asMedia(g.item))
   const team = (b.team ?? []).filter((t): t is Exclude<typeof t, number> => typeof t === 'object')
-  const chat = whatsapp(b.whatsapp)
+  const chat = whatsapp(b.whatsapp), map = Boolean(mapThere(b.mapEmbed))
   const first = [...exterior, ...interior].map((g) => asMedia(g.item)).find((m) => m?.url && !isFilm(m))
   // The page is made again every few minutes, so yesterday's holiday drops away by itself.
   const special = specialDays(b.exceptions, new Date())
@@ -87,8 +89,9 @@ async function BoutiqueView({ b, site, path }: { b: Boutique; site: Awaited<Retu
         <p className="actions" style={{ margin: '18px 0' }}>
           <a className="btn primary" href={tel(b.phone)}>Call {tie(b.phone)}</a>{' '}
           {chat ? <a className="btn" href={chat}>WhatsApp</a> : null}{' '}
-          {b.directionsUrl ? <a className="btn" href={b.directionsUrl}>Directions</a> : b.mapUrl ? <a className="btn" href={b.mapUrl}>Open the map</a> : null}
+          {b.directionsUrl ? <a className="btn" href={b.directionsUrl}>Directions</a> : b.mapUrl && !map ? <a className="btn" href={b.mapUrl}>Open the map</a> : null}
         </p>
+        {map ? <div style={{ margin: '-10px 0 18px' }}><MapHere shop={b} /></div> : null}
         {b.introduction ? <p className="sub" style={{ margin: '0 0 18px' }}>{tie(b.introduction)}</p> : null}
       </div></section>
       {first ? <section className="wrap" style={{ paddingTop: 0 }}><Media media={first} priority natural sizes={alone(first)} zoom /></section> : null}

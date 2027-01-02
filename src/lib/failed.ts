@@ -87,10 +87,10 @@ export const sayWhatFailed: AfterErrorHook = ({ error, req, result }) => {
 /**
  * Every record is closed to visitors, but asked for one by its number, Payload says at some doors whether there is such a
  * record, and so how many requests, papers or colleagues there are. Whoever is not signed in is turned away before it
- * looks. And a door that answers with a fault of its own, as the one for photographs does, tells the owner too.
+ * looks. One door is for visitors (src/lib/openCertificate.ts): it says the same of everything that it does not give out. And a door that answers with a fault of its own, as the one for photographs does, tells the owner too.
  */
 export const guarded = (e: Endpoint): Endpoint => ({ ...e, handler: async (req) => {
-  if (/:id\b/.test(e.path) && !req.user) throw new Forbidden(req.t)
+  if (/:id\b/.test(e.path) && !req.user && !e.custom?.forVisitors) throw new Forbidden(req.t)
   const answer = await e.handler(req)
   if (answer.status >= 500) note(req, new Error(`This address answered ${answer.status}.`))
   return answer

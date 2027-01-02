@@ -1,8 +1,10 @@
-import type { Field, NumberFieldSingleValidation, RelationshipFieldSingleValidation, Tab, UploadFieldSingleValidation, Where } from 'payload'
+import type { Field, NumberFieldSingleValidation, RelationshipFieldSingleValidation, Tab, UploadField, UploadFieldSingleValidation, Where } from 'payload'
 import { APIError } from 'payload'
 import { relationship, upload } from 'payload/shared'
 import { editorField, staffField } from '@/access'
+import { orSay } from './kinds'
 import { savesDraft } from '@/lib/draftSave'
+import { idOf } from '@/lib/eachBox'
 import { codedSlug, kindOf, LIST_RESERVED, madeFrom, reservedProblem, rootSlug, slugify, TYPED_MAX } from '@/lib/slug'
 
 /** A box that staff neither fill in nor need to read. It is not on their screens either as a column, a filter, a box to change in several entries, or a difference between two versions. */
@@ -30,6 +32,13 @@ export const whole = (min: number, max = Infinity): NumberFieldSingleValidation 
 export const gallery = (name: string, label: string, description?: string): Field => ({
   name, label, type: 'array', labels: { singular: 'Image or film', plural: 'Images and films' }, admin: { description, initCollapsed: true, components: { afterInput: ['@/components/admin/SeveralAtOnce#SeveralAtOnce'] } },
   fields: [neededMedia('item', 'Image or film'), { name: 'caption', type: 'text' }, { name: 'credit', type: 'text', admin: { description: 'Photographer or videographer.' } }],
+})
+
+/** The photographs of a piece from all sides. They are turned with a finger, so each is only one of many and has no words of its own. */
+export const sides = (name: string, label: string): Field => ({
+  name, label, type: 'array', labels: { singular: 'Photograph', plural: 'Photographs' },
+  admin: { description: 'For a button “Turn the piece” in the gallery of this piece. Needed are 8 to 72 photographs of one size, taken all round it from one tripod, with the same step each time, in the order in which the piece turns. 24 or 36 are usual. The first is seen before the button is pressed.', initCollapsed: true, components: { afterInput: ['@/components/admin/SeveralAtOnce#SeveralAtOnce'] } },
+  fields: [{ ...neededMedia('item', 'Photograph'), filterOptions: { mimeType: { contains: 'image/' } } } as Field],
 })
 
 const ROOT = ['pages', 'policies', 'boutiques'] as const
@@ -116,6 +125,13 @@ export const prepared: Field = { name: 'prepared', type: 'text', hooks: { before
 
 /** Said beside every box that is kept but has no effect on a page yet. */
 export const NOT_YET = 'Not shown on the site yet.'
+
+/** The file of a certificate. A paper that was filed under another kind since keeps nobody from correcting the rest. */
+export const certificateFile = (name: string, hooks?: UploadField['hooks']): Field => ({
+  name, label: 'Certificate file', type: 'upload', relationTo: 'documents', hooks, filterOptions: { kind: { equals: 'Certificate' } },
+  validate: ((value, options) => idOf(value) === idOf(options.previousValue) || orSay('This paper is not filed as a certificate. Change its kind under Documents first, or choose another.')(value, { ...options, overrideAccess: true })) as UploadFieldSingleValidation,
+  admin: { description: 'Visitors can open it when “Visitors may open it” is ticked on the paper itself, under Documents. Without that tick nothing of it is shown.' },
+})
 
 export const sortOrder: Field = { name: 'sortOrder', type: 'number', admin: { position: 'sidebar', description: 'Lower numbers come first in the list. Those without a number follow, the newest first.' } }
 /** The same for boutiques, people and techniques, which are entered once and then stay. */

@@ -29,7 +29,7 @@ const WORDS = 'This film has sound. Add its captions, or tick “Nobody speaks i
 
 beforeAll(async () => {
   payload = await getPayload({ config: await config })
-  for (const c of ['audit-log', 'pages', 'bridal-stories', 'pieces', 'media', 'users'] as const) await payload.delete({ collection: c, where: { id: { exists: true } }, context: { internal: true } })
+  for (const c of ['audit-log', 'pages', 'bridal-stories', 'pieces', 'boutiques', 'media', 'users'] as const) await payload.delete({ collection: c, where: { id: { exists: true } }, context: { internal: true } })
   owner = { ...(await payload.create({ collection: 'users', data: { email: 'owner@there.invalid', name: 'The owner', password: 'test-password-1', role: 'owner' } })), collection: 'users' } as never
 }, 120_000)
 afterAll(async () => { await payload.db.destroy?.() })
@@ -73,6 +73,18 @@ describe('the section “Embed”', () => {
     expect((made.layout as { url: string }[])[0].url).toBe(map)
     expect(html).toContain('Show the map'); expect(html).toContain('The map is from Google. Once you open it, Google knows that you were here.')
     expect(html).toContain(': Where the house is'); expect(html).not.toMatch(/<iframe/)
+  })
+})
+
+describe('the map of a boutique', () => {
+  const map = 'https://www.google.com/maps/embed?pb=!1m2!2d76.25!3d10.5', base = { streetAddress: 'A street', locality: 'Kochi', phone: '+91 98000 00003', hours: [{ days: ['Monday'], opens: '10:00', closes: '19:00' }], _status: 'published' }
+  const shop = (data: object) => payload.create({ collection: 'boutiques', data: { ...base, name: `Shop ${++n}`, ...data } as never })
+  it('is kept as its address alone, only when it is one of Google, and opens on the page, on the card and in the section “Map”', async () => {
+    expect(await beneath(shop({ mapEmbed: '<iframe src="https://example.org/maps/embed?pb=1"></iframe>' }))).toEqual([expect.stringMatching(/^This is no map to be shown on a page\./)])
+    const b = await shop({ mapEmbed: `<iframe src="${map}" width="600" height="450" style="border:0;" allowfullscreen="" loading="lazy"></iframe>` }), without = await shop({})
+    expect([b.mapEmbed, without.mapEmbed]).toEqual([map, null])
+    expect(await seen(b.slug!)).toContain('Show the map'); expect(await seen(without.slug!)).not.toContain('Show the map')
+    for (const layout of [[{ blockType: 'map', boutique: b.id }], [{ blockType: 'boutiqueCard', boutiques: [b.id] }]]) expect((await seen((await page(layout)).slug!)).match(/Show the map/g)).toHaveLength(1)
   })
 })
 

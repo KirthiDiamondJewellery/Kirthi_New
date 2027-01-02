@@ -211,7 +211,7 @@ export interface Piece {
     | null;
   film?: (number | null) | Media;
   /**
-   * Frames in order, if supplied. Not shown on the site yet.
+   * For a button “Turn the piece” in the gallery of this piece. Needed are 8 to 72 photographs of one size, taken all round it from one tripod, with the same step each time, in the order in which the piece turns. 24 or 36 are usual. The first is seen before the button is pressed.
    */
   spin?:
     | {
@@ -219,11 +219,6 @@ export interface Piece {
          * Needed: this cannot be published without it.
          */
         item?: (number | null) | Media;
-        caption?: string | null;
-        /**
-         * Photographer or videographer.
-         */
-        credit?: string | null;
         id?: string | null;
       }[]
     | null;
@@ -266,7 +261,7 @@ export interface Piece {
   certificateLab?: ('GIA' | 'IGI' | 'Other') | null;
   certificateNumber?: string | null;
   /**
-   * Not shown on the site yet.
+   * Visitors can open it when “Visitors may open it” is ticked on the paper itself, under Documents. Without that tick nothing of it is shown.
    */
   certificateFile?: (number | null) | Document;
   /**
@@ -600,7 +595,7 @@ export interface Piece {
             laboratory?: ('GIA' | 'IGI' | 'Other') | null;
             number?: string | null;
             /**
-             * Not shown on the site yet.
+             * Visitors can open it when “Visitors may open it” is ticked on the paper itself, under Documents. Without that tick nothing of it is shown.
              */
             file?: (number | null) | Document;
             image?: (number | null) | Media;
@@ -1383,7 +1378,7 @@ export interface Collection {
             laboratory?: ('GIA' | 'IGI' | 'Other') | null;
             number?: string | null;
             /**
-             * Not shown on the site yet.
+             * Visitors can open it when “Visitors may open it” is ticked on the paper itself, under Documents. Without that tick nothing of it is shown.
              */
             file?: (number | null) | Document;
             image?: (number | null) | Media;
@@ -1949,6 +1944,10 @@ export interface Document {
    * Say what it is. A consent form stays between the owner and the editors.
    */
   kind?: ('Consent' | 'Certificate' | 'Other') | null;
+  /**
+   * For the owner and editors. A piece or a “Certificate panel” on the site that names this certificate then has a link that opens it, for everybody. Look through it first: no name or address of a client may stand on it. Its file name is not shown.
+   */
+  visitorsMayOpen?: boolean | null;
   prefix?: string | null;
   _objectKey?: string | null;
   updatedAt: string;
@@ -2279,7 +2278,7 @@ export interface Journal {
             laboratory?: ('GIA' | 'IGI' | 'Other') | null;
             number?: string | null;
             /**
-             * Not shown on the site yet.
+             * Visitors can open it when “Visitors may open it” is ticked on the paper itself, under Documents. Without that tick nothing of it is shown.
              */
             file?: (number | null) | Document;
             image?: (number | null) | Media;
@@ -3088,7 +3087,7 @@ export interface BridalStory {
             laboratory?: ('GIA' | 'IGI' | 'Other') | null;
             number?: string | null;
             /**
-             * Not shown on the site yet.
+             * Visitors can open it when “Visitors may open it” is ticked on the paper itself, under Documents. Without that tick nothing of it is shown.
              */
             file?: (number | null) | Document;
             image?: (number | null) | Media;
@@ -3998,7 +3997,7 @@ export interface CaseStudy {
             laboratory?: ('GIA' | 'IGI' | 'Other') | null;
             number?: string | null;
             /**
-             * Not shown on the site yet.
+             * Visitors can open it when “Visitors may open it” is ticked on the paper itself, under Documents. Without that tick nothing of it is shown.
              */
             file?: (number | null) | Document;
             image?: (number | null) | Media;
@@ -4617,6 +4616,10 @@ export interface Boutique {
   email?: string | null;
   mapUrl?: string | null;
   directionsUrl?: string | null;
+  /**
+   * On Google Maps, open the boutique, then Share, Embed a map, Copy HTML, and paste it here. Only the address in it is kept. Visitors then get a button “Show the map”. Google hears of them only when they press it. Left empty, only the map link is there.
+   */
+  mapEmbed?: string | null;
   parking?: string | null;
   landmarks?: string | null;
   /**
@@ -4987,7 +4990,7 @@ export interface Boutique {
             laboratory?: ('GIA' | 'IGI' | 'Other') | null;
             number?: string | null;
             /**
-             * Not shown on the site yet.
+             * Visitors can open it when “Visitors may open it” is ticked on the paper itself, under Documents. Without that tick nothing of it is shown.
              */
             file?: (number | null) | Document;
             image?: (number | null) | Media;
@@ -5759,7 +5762,7 @@ export interface Page {
             laboratory?: ('GIA' | 'IGI' | 'Other') | null;
             number?: string | null;
             /**
-             * Not shown on the site yet.
+             * Visitors can open it when “Visitors may open it” is ticked on the paper itself, under Documents. Without that tick nothing of it is shown.
              */
             file?: (number | null) | Document;
             image?: (number | null) | Media;
@@ -6965,8 +6968,6 @@ export interface PiecesSelect<T extends boolean = true> {
     | T
     | {
         item?: T;
-        caption?: T;
-        credit?: T;
         id?: T;
       };
   metal?: T;
@@ -10496,6 +10497,7 @@ export interface BoutiquesSelect<T extends boolean = true> {
   email?: T;
   mapUrl?: T;
   directionsUrl?: T;
+  mapEmbed?: T;
   parking?: T;
   landmarks?: T;
   hours?:
@@ -11207,6 +11209,7 @@ export interface MediaSelect<T extends boolean = true> {
 export interface DocumentsSelect<T extends boolean = true> {
   title?: T;
   kind?: T;
+  visitorsMayOpen?: T;
   prefix?: T;
   _objectKey?: T;
   updatedAt?: T;
@@ -11880,7 +11883,7 @@ export interface Home {
             laboratory?: ('GIA' | 'IGI' | 'Other') | null;
             number?: string | null;
             /**
-             * Not shown on the site yet.
+             * Visitors can open it when “Visitors may open it” is ticked on the paper itself, under Documents. Without that tick nothing of it is shown.
              */
             file?: (number | null) | Document;
             image?: (number | null) | Media;

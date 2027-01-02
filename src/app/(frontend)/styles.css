@@ -68,7 +68,7 @@ dialog.sheet[open]:not([data-closing]) + .beneath { display: block; }
   gap: 12px; padding: 6px; margin: -6px;
 }
 .gallery-track::-webkit-scrollbar { display: none; }
-.gallery-track > * { flex: 0 0 100%; scroll-snap-align: center; scroll-snap-stop: always; cursor: zoom-in; }
+.gallery-track > * { flex: 0 0 100%; scroll-snap-align: center; scroll-snap-stop: always; }
 
 /* Viewer */
 dialog.viewer { position: fixed; inset: 0; width: 100%; height: 100dvh; }
@@ -365,7 +365,7 @@ figure.fig figcaption { margin-top: 8px; font-size: 14px; color: var(--mute); di
 :is(.align-center, .align-end) > :is(:has(.media), .tiles, .stories, .strip, .journal-list, .people, .techniques, .rows, .questions, .cmp-frame, ul, ol, dl) { justify-self: stretch; }
 /* With the words go their buttons, a number to call, the marks and numbers of a list and the line beside a quotation. What names a picture, one side of it or a field of the form keeps its place beside it. */
 :is(.align-center, .align-end) :is(.cta, .place, .cert > div) { display: grid; justify-items: var(--at); }
-:is(.align-center, .align-end) :is(.actions, .map-links, .words) { justify-content: var(--at); }
+:is(.align-center, .align-end) :is(.actions, .map-links, .checks, .words) { justify-content: var(--at); }
 :is(.align-center, .align-end) .richtext :is(ul, ol) { padding-left: 0; list-style-position: inside; }
 :is(.align-center, .align-end) .richtext blockquote { width: fit-content; }
 :is(.align-center, .align-end) .rows > * { grid-template-columns: 1fr; align-content: start; }
@@ -378,6 +378,8 @@ figure.fig figcaption { margin-top: 8px; font-size: 14px; color: var(--mute); di
 .align-center .questions summary::before { content: "+"; visibility: hidden; font: 400 22px/1 var(--sans); }
 .space-s { height: 24px; } .space-m { height: 56px; } .space-l { height: 104px; }
 hr.rule { border: 0; border-top: 1px solid var(--rule); margin: 0 var(--pad); }
+.checks { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.checks a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; }
 .map-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .map-links .btn, .actions .btn, .empty .btn, .cta .btn { flex: 0 1 auto; padding-block: 12px; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -766,8 +768,20 @@ figcaption > span, .byline > span { min-width: 0; }
 /* A film is shown whole, in its own proportions, and never taller than the screen. In a row of photographs the row says how wide it is. In a gallery to swipe it stands in the shape of the pictures. */
 .film { max-width: calc(var(--ratio) * 84svh); max-height: 84svh; }
 .film video { object-fit: contain; }
-.photos .film, .gallery-track > .film { max-width: none; max-height: none; }
-.gallery-track > .film { aspect-ratio: 4 / 5; cursor: auto; }
+.photos .film, .gallery-track .film { max-width: none; max-height: none; }
+.gallery-track .film { aspect-ratio: var(--tall, 4 / 5); }
+/* A piece from all sides, as tall as the photographs beside it: the picture, whole, and beneath it the button, or what turns it. */
+.sides { aspect-ratio: 4 / 5; display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.sides-stage { position: relative; background: var(--behind); }
+.sides-stage .media { height: 100%; aspect-ratio: auto; }
+.sides-stage :is(.media img, canvas) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.sides-stage canvas { touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
+.sides-stage canvas:active { cursor: grabbing; }
+.sides-stage canvas[data-there] { background: var(--behind); }
+.sides > p { display: flex; align-items: center; gap: 14px; min-height: 64px; padding-top: 8px; }
+.sides input { flex: 1; min-width: 0; height: 44px; accent-color: var(--main); }
+.sides .mono { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sides p button:not(.btn) { min-height: 44px; font: 500 15px/1.4 var(--sans); color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .align-center .film { margin-inline: auto; }
 .align-end .film { margin-left: auto; }
 .fig:has(> :is(.film, .loop)) figcaption { justify-content: flex-start; }
@@ -779,6 +793,9 @@ figcaption > span, .byline > span { min-width: 0; }
 .beyond .film > a:focus-visible { outline-offset: -4px; }
 .beyond b { position: absolute; left: 14px; bottom: 14px; }
 .beyond > .note { margin-top: 8px; }
+/* The map of a boutique has no picture before the tap: only its button, beneath those that lead away. */
+.place .beyond, .beyond > .btn { margin-top: 8px; }
+.place .beyond > .btn { margin-top: 0; }
 .full .beyond > .note { padding-inline: var(--pad); }
 .split > .beyond { min-width: 0; }
 /* Where a section reaches both edges of the window, its film does so too, on a dark ground if it is not as wide itself. The words of the button stand where a caption would. */
@@ -838,9 +855,9 @@ section.wrap.full > :is(.richtext, blockquote), section.wrap.full > .richtext > 
 /* Of a text with a photograph only the photograph reaches the edges. */
 section.wrap.full > .richtext:has(> figure) { display: contents; }
 section.wrap.full > .richtext > figure { grid-column: 1 / -1; width: calc(100% + 2 * var(--pad)); margin-inline: calc(var(--pad) * -1); }
-.bleed :is(.gallery-track > *, .compare .media) { max-height: 84svh; }
+.bleed :is(.gallery-track, .compare) .media { max-height: 84svh; }
 /* What stands beneath a picture that reaches the edge begins at the margin. A picture that stays between the margins has its name right beneath it. */
-.full > figure > figcaption, .full > div > figure > figcaption, .full > .gallery > .gallery-meta { padding-inline: var(--pad); }
+.full > figure > figcaption, .full > div > figure > figcaption, .full .gallery-track figcaption, .full > .gallery > .gallery-meta { padding-inline: var(--pad); }
 .full > :is(.pair, .grid-gallery) figcaption { padding-inline: 12px; }
 .full .split > :not(.media, .loop) { padding-inline: var(--margin); }
 @media (min-width: 900px) {
@@ -981,7 +998,7 @@ html:has(.buying) :is(.dock, .bar-actions) { display: none; }
 @media print {
   :root { --bg: #fff; --behind: #fff; }
   .bar.top { position: static; }
-  .thread, .skip, .dock, .bar-actions, .menu-btn, .back-home, .gallery-meta, .btn, .loop button, [data-block="jumps"] { display: none !important; }
+  .thread, .skip, .dock, .bar-actions, .menu-btn, .back-home, .gallery-meta, .btn, .loop button, .beyond > .note, [data-block="jumps"] { display: none !important; }
   /* The answers that are closed on the screen are printed too. */
   .questions ::details-content { content-visibility: visible; }
   .questions summary::before, .questions summary::after { content: none !important; }
