@@ -251,15 +251,15 @@ describe('the links on the first screen', () => {
 
 describe('every mail names its sender at the foot', () => {
   it('with the house, its boutiques, its address and who answers complaints, as far as they are filled in', async () => {
-    await payload.updateGlobal({ slug: 'site-settings', data: { email: 'house@house.test', complaints: { name: 'A Person', contact: '+91 98470 86004' } } as never })
-    const foot = 'Kirthi Diamond Jewellery\nKirthi, Kochi: 1 Test Road, Test Junction, Kochi, Kerala 682024. Telephone +91 98470 86990\nKirthi, Calicut: 2 Test Road, Calicut. Telephone +91 98470 86002\nEmail: house@house.test\nComplaints: A Person, +91 98470 86004'
+    await payload.updateGlobal({ slug: 'site-settings', data: { email: 'house@house.test', complaints: { name: 'A Person', title: 'Manager', phone: '+91 98470 86004', landline: '0484 400 0000', email: 'person@house.test' } } as never })
+    const foot = 'Kirthi Diamond Jewellery\nKirthi, Kochi: 1 Test Road, Test Junction, Kochi, Kerala 682024. Telephone +91 98470 86990\nKirthi, Calicut: 2 Test Road, Calicut. Telephone +91 98470 86002\nEmail: house@house.test\nComplaints: A Person, Manager, +91 98470 86004, 0484 400 0000, person@house.test'
     expect(await mailFoot(payload)).toBe(foot)
     await send(); await settle()
     expect(mail.mock.calls[0][0].text.endsWith(`\n\n${foot}`)).toBe(true)
     expect(mail.mock.calls[0][0].text).toMatch(/^Name: Anita Test\nPhone: \+91 90000 00001 \(typed: 90000 00001\)\n/)
   })
   it('whatever the mail is about, because all of them go out through one door', async () => {
-    await payload.updateGlobal({ slug: 'site-settings', data: { email: 'house@house.test', complaints: { name: 'A & B <Test>', contact: null } } as never })
+    await payload.updateGlobal({ slug: 'site-settings', data: { email: 'house@house.test', complaints: { name: 'A & B <Test>', title: null, phone: null, landline: null, email: null } } as never })
     mail.mockClear()
     await sendMail(payload, { to: 'a@test.invalid', subject: 'Test', html: '<p>Words.</p>' })
     expect(mail.mock.calls[0][0].from!.name).toBe('Kirthi Diamond Jewellery website')
@@ -275,7 +275,7 @@ describe('every mail names its sender at the foot', () => {
     }
   })
   it('and leaves out what is empty', async () => {
-    await payload.updateGlobal({ slug: 'site-settings', data: { email: null, complaints: { name: ' ', contact: null } } as never })
+    await payload.updateGlobal({ slug: 'site-settings', data: { email: null, complaints: { name: ' ' } } as never })
     const { docs } = await payload.find({ collection: 'boutiques', where: { _status: { equals: 'published' } } })
     for (const b of docs) await payload.update({ collection: 'boutiques', id: b.id, data: { _status: 'draft' } })
     expect(await mailFoot(payload)).toBe('Kirthi Diamond Jewellery')

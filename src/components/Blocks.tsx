@@ -6,7 +6,7 @@ import { Photographs } from '@/components/Photographs'
 import { Places } from '@/components/Places'
 import { hasText, Rich } from '@/components/Rich'
 import { Said, Telling } from '@/components/Telling'
-import { boutiques as allBoutiques, facts, navigation, people, publishedArticles, publishedCommissions, publishedPieces, publishedStories, settings, siteInfo, techniques, timeline } from '@/lib/cms'
+import { boutiques as allBoutiques, facts, isSold, navigation, people, publishedArticles, publishedCommissions, publishedPieces, publishedStories, settings, siteInfo, techniques, timeline } from '@/lib/cms'
 import { chats, tel } from '@/lib/contact'
 import { filmsIn } from '@/lib/films'
 import { dayInWords } from '@/lib/india'
@@ -336,13 +336,18 @@ export const StoryCard = ({ story: s, sizes }: { story: any; sizes?: string }) =
   <Entry sizes={sizes} href={`/brides/${s.slug}`} picture={stillOf(s.hero)} title={s.title} line={[s.location, s.weddingDate ? new Date(s.weddingDate).getUTCFullYear() : null].filter(Boolean).join(', ')} />
 export const CommissionCard = ({ commission: c }: { commission: any }) => <Entry href={`/bespoke/${c.slug}`} picture={commissionPicture(c)} title={c.title} line={c.timeTaken} />
 
+/** The quiet line of a piece in a list. */
+async function Standing({ piece }: { piece: any }) {
+  const is = piece.availability === 'made-to-order' ? 'made to order' : (await isSold(piece)) ? 'sold' : 'available'
+  return [piece.reference ? `Ref. ${piece.reference}` : null, is].filter(Boolean).join(', ').replace(/^./, (c: string) => c.toUpperCase())
+}
 export function PieceTile({ piece, sizes = drawn('column', { share: 1 / 3, phone: HALF }), priority }: { piece: any; sizes?: string; priority?: boolean }) {
   const first = piecePicture(piece)
   return (
     <Link className="tile" href={`/shop/${piece.slug}`}>
       {first ? <Media media={first} sizes={sizes} priority={priority} /> : null}
       <h3 lang={langOf(piece.name)}>{tie(piece.name, 'title')}</h3>
-      <p className="meta">{[piece.reference ? `Ref. ${piece.reference}` : null, piece.availability === 'made-to-order' ? 'made to order' : piece.availability === 'sold' ? 'sold' : 'available'].filter(Boolean).join(', ').replace(/^./, (c: string) => c.toUpperCase())}</p>
+      {piece.id ? <p className="meta"><Standing piece={piece} /></p> : null}
     </Link>
   )
 }

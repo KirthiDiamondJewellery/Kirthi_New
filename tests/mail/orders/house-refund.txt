@@ -1,0 +1,55 @@
+=== the buyer cancelled a piece that is still there
+Subject: Money to go back: W2627-0001, ₹2,46,099
+
+The buyer cancelled at 11:40. Open the order, it says what to do next. The buyer was told that the refund starts by 29 December.
+
+https://test.invalid/admin/collections/orders/100
+
+=== the house cancelled, and nobody has looked for the piece
+Subject: Money to go back: W2627-0001, ₹2,46,099
+
+A stone has a crack we had not seen. First see where the piece is. Open the order, it says what to do next. The buyer was told that the refund starts by 29 December.
+
+https://test.invalid/admin/collections/orders/100
+
+=== staff cancelled because the buyer asked for it
+Subject: Money to go back: W2627-0001, ₹2,46,099
+
+The order was cancelled because the buyer asked for it. First see where the piece is. Open the order, it says what to do next. The buyer was told that the refund starts by 29 December.
+
+https://test.invalid/admin/collections/orders/100
+
+=== late money
+Subject: Money to go back: 7KQ2M9XRTW, ₹2,46,099
+
+The payment came after the time had ended, and the piece could not be kept for it. Open the order, it says what to do next. The buyer was told that the refund starts by 29 December.
+
+https://test.invalid/admin/collections/orders/100
+
+=== the parcel did not arrive
+Subject: Money to go back: W2627-0001, ₹2,46,099
+
+The parcel did not arrive. Open the order, it says what to do next. The buyer was told that the refund starts by 29 December.
+
+https://test.invalid/admin/collections/orders/100
+
+=== taken back
+Subject: Money to go back: W2627-0001, ₹2,46,099
+
+The piece has been taken back. Open the order, it says what to do next. The buyer was told that the refund starts by 29 December.
+
+https://test.invalid/admin/collections/orders/100
+
+=== a part went back before, so only the rest is named
+Subject: Money to go back: W2627-0001, ₹2,45,099
+
+The buyer cancelled at 11:40. Open the order, it says what to do next. The buyer was told that the refund starts by 29 December.
+
+https://test.invalid/admin/collections/orders/100
+
+=== the bank has taken a part, so the house owes the rest
+Subject: Money to go back: W2627-0001, ₹2,36,099
+
+A stone has a crack we had not seen. Open the order, it says what to do next. The buyer was told that the refund starts by 29 December.
+
+https://test.invalid/admin/collections/orders/100

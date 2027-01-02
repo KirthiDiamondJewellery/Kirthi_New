@@ -291,4 +291,5 @@ describe('what a stranger learns by asking for one number after another', () => 
 const SAMPLE: Record<string, Record<string, unknown>> = {
   authors: { name: 'Somebody', credentials: 'A goldsmith' }, people: { name: 'Somebody', role: 'Goldsmith' }, testimonials: { source: 'Somebody', text: 'A sentence.' }, timeline: { year: '2006', title: 'A year' }, techniques: { name: 'A technique', explanation: 'A sentence.' },
   enquiries: { name: 'Somebody', phone: '+910000000000' }, redirects: { from: '/old', to: '/new' }, leftovers: { path: 'media/sample.webp', library: 'media' }, users: { email: 'sample@test.invalid', role: 'contributor' }, 'second-steps': { account: 999_998, sealed: 'x', last: 1, spares: [] }, 'payload-kv': { key: 'sample', data: {} },
+  orders: { mode: 'test', state: 'expired', reference: 'SAMPLE2345', token: 'a'.repeat(40) }, 'order-events': { at: '2026-12-25T09:00:00.000Z', kind: 'note', what: 'note' }, complaints: { name: 'Somebody', phone: '+910000000000', text: 'A sentence.', state: 'new' },
 }

@@ -28,8 +28,11 @@ export async function whose(db: Asks): Promise<{ empty: boolean; owner: Owner }>
 }
 /** Only the live site calls this, when it is deployed and with every timed call: its host may move the database to another server. */
 export async function markAsLive(db: Asks) {
-  const mark = `live ${await itself(db)}`.trim()
-  if ((await read(db)).mark !== mark) await db.query(`COMMENT ON TABLE payload_migrations IS '${mark}'`)
+  const { mark } = await read(db), now = `live ${await itself(db)}`.trim()
+  if (mark === now) return
+  // A database that was never the live one may come from a trial, and there online buying opens whatever is missing. Here the owner opens it.
+  if (!mark) await db.query('UPDATE selling SET "on" = false')
+  await db.query(`COMMENT ON TABLE payload_migrations IS '${now}'`)
 }
 
 /**

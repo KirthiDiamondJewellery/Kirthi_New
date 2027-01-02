@@ -1,5 +1,6 @@
-import { boutiques, cms, facts, frame, journalTitle, navigation, publishedArticles, publishedPieces, settings, shopTitle, SITE_URL } from '@/lib/cms'
+import { boutiques, cms, facts, frame, journalTitle, navigation, publishedArticles, publishedPieces, seller, settings, shopTitle, SITE_URL } from '@/lib/cms'
 import { longDay, specialDays, specialTimes, weekInWords } from '@/lib/hours'
+import { madePages } from '@/lib/selling'
 import { isFrame } from '@/lib/slug'
 import { commissionGist, inOrder, pageGist, storyGist } from '@/lib/stories'
 import { addressLine, collectionGist, oneLine as o } from '@/lib/text'
@@ -16,8 +17,8 @@ export async function GET() {
   // A page hidden from search engines is left out here too.
   const open = (d: { seo?: { noindex?: boolean | null } }) => !d.seo?.noindex
   const live = { _status: { equals: 'published' } } as const
-  const [s, f, nav, shops, allArticles, allPieces, shop, journal, contact, shopName, journalName] = await Promise.all([settings(), facts(), navigation(), boutiques(), publishedArticles(), publishedPieces(), frame('shop'), frame('journal'), frame('contact'), shopTitle(), journalTitle()])
-  const articles = allArticles.filter(open), pieces = allPieces.filter(open)
+  const [s, f, nav, shops, allArticles, allPieces, shop, journal, contact, shopName, journalName, site] = await Promise.all([settings(), facts(), navigation(), boutiques(), publishedArticles(), publishedPieces(), frame('shop'), frame('journal'), frame('contact'), shopTitle(), journalTitle(), seller()])
+  const articles = allArticles.filter(open), pieces = allPieces.filter(open), made = madePages(site.house, site.s)
   const pages = (await p.find({ collection: 'pages', where: live, limit: 200, depth: 0 })).docs.filter((d) => open(d) && !isFrame(d.slug))
   const policies = (await p.find({ collection: 'policies', where: live, limit: 50, depth: 0 })).docs.filter(open)
   const collections = (await p.find({ collection: 'collections', where: live, limit: 100, depth: 0, sort: ['sortOrder', '-createdAt'], select: { name: true, slug: true, season: true, seo: { noindex: true, description: true } } })).docs.filter(open)
@@ -53,6 +54,8 @@ export async function GET() {
   if (!shop || open(shop)) L.push(`- [${o(shopName)}](${u('/shop')}): ${o(shop?.introduction) || (pieces.length ? 'pieces with their prices' : 'the pieces of the house; nothing is listed yet')}`)
   if (!journal || open(journal)) L.push(`- [${o(journalName)}](${u('/journal')}): ${o(journal?.introduction) || (articles.length ? 'articles on diamonds and craft' : 'articles on diamonds and craft; none is listed yet')}`)
   if (!contact || open(contact)) L.push(`- [${o(contact?.title) || nav.primaryActionLabel || 'Request a consultation'}](${u('/contact')}): ${o(contact?.introduction) || 'the form that reaches the boutiques'}`)
+  if (made.includes('/who-you-buy-from')) L.push(`- [Who you buy from](${u('/who-you-buy-from')}): name, address and registration of the seller, and who answers for it`)
+  if (made.includes('/complaints')) L.push(`- [Complaints](${u('/complaints')}): the form for complaints, and who answers them`)
   for (const d of pages) L.push(`- [${o(d.title)}](${u('/' + d.slug)})${pageGist(d) ? `: ${pageGist(d)}` : ''}`)
   for (const d of policies) L.push(`- [${o(d.title)}](${u('/' + d.slug)})${d.summary ? `: ${o(d.summary)}` : ''}`)
   L.push('')

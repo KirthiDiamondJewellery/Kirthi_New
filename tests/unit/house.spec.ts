@@ -25,7 +25,8 @@ describe('what holds for every field in the admin', async () => {
     const PAYLOADS = ['id', 'updatedAt', 'createdAt', 'deletedAt', 'url', 'thumbnailURL', 'mimeType', 'filesize', 'width', 'height', 'focalX', 'focalY', 'filename', 'sizes']
     const offered = (fields: Field[], where: string): string[] => fields.flatMap((f) => {
       const a = (f.admin ?? {}) as Record<string, unknown>, here = `${where}.${'name' in f && f.name ? f.name : f.type}`
-      if (f.type === 'ui') return a.disableListColumn ? [] : [here]
+      // Some columns are worked out from the whole row, such as what is needed for an order.
+      if (f.type === 'ui') return a.disableListColumn || (a.components as { Cell?: unknown } | undefined)?.Cell ? [] : [here]
       if (a.hidden === true) return PAYLOADS.includes((f as { name: string }).name) || (a.disableListColumn && a.disableListFilter && a.disableBulkEdit) ? [] : [here]
       return f.type === 'tabs' ? f.tabs.flatMap((t) => offered(t.fields, here)) : 'fields' in f ? offered(f.fields, here) : []
     })
@@ -56,7 +57,7 @@ describe('what holds for every field in the admin', async () => {
     const labels = all.flatMap(({ where, field }) => ('label' in field && typeof field.label === 'string' ? [[where, field.label] as const] : []))
     expect(labels.length).toBeGreaterThan(200)
     // Names and short forms keep their capitals.
-    const kept = /\b(WhatsApp|Google|Bing|Instagram|Kirthi|Kochi|Calicut|Boutique|Journal|Heritage|Maison|India|GST|PAN|GIA|IGI|AI|ID|OG|URL|HUID|FAQ|IndexNow|Search Console|YouTube|Embed|Facebook)\b/g
+    const kept = /\b(WhatsApp|Google|Bing|Instagram|Kirthi|Kochi|Calicut|Boutique|Journal|Heritage|Maison|India|GST|PAN|GIA|IGI|AI|ID|OG|URL|HUID|FAQ|IndexNow|Search Console|YouTube|Embed|Facebook|Razorpay|National Consumer Helpline)\b/g
     expect(labels.filter(([, l]) => /\s[A-Z]/.test(l.replace(kept, 'x')) || /\b(Url|Faqs|Id)\b/.test(l)).map(([w, l]) => `${w}: ${l}`)).toEqual([])
   })
   it('a row is known by its name where it has one', () => {

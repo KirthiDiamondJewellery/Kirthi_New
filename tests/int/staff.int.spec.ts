@@ -23,7 +23,8 @@ const TYPING = '?autosave=true&depth=0&draft=true'
 /** The address with which the list changes all that was ticked. */
 const several = (ids: number[], more = '') => `?${ids.map((id, i) => `where[id][in][${i}]=${id}`).join('&')}${more}`
 type Entry = { id: number; slug: string; name: string; _status: string; updatedAt: string; shortDescription?: string }
-const piece = async (data: Record<string, unknown>) => (await payload.create({ collection: 'pieces', data: { _status: 'published', ...data } as never })) as unknown as Entry
+/** Made to order, because a ready one is taken off the site on a tab of its own (pieces.int.spec.ts), and here the button of the form is pressed, as in every other list. */
+const piece = async (data: Record<string, unknown>) => (await payload.create({ collection: 'pieces', data: { _status: 'published', availability: 'made-to-order', ...data } as never })) as unknown as Entry
 /** What the form holds that was opened just now: the newest version, with the time at which it was saved. */
 const open = async (id: number) => (await payload.findByID({ collection: 'pieces', id, draft: true, depth: 0 })) as unknown as Entry
 const onSite = async (id: number) => (await payload.findByID({ collection: 'pieces', id, depth: 0, disableErrors: true })) as unknown as Entry | null
@@ -797,7 +798,7 @@ describe('a copy', () => {
   })
   it('of a piece has none of what belongs to one piece alone', async () => {
     const paper = await payload.create({ collection: 'documents', data: { title: 'Report', kind: 'Certificate' } as never, file: { data: png, mimetype: 'image/png', name: 'staff-report.png', size: png.length } })
-    const own = { reference: 'K 7', certificateLab: 'GIA', certificateNumber: '1234567', certificateFile: paper.id, hallmark: 'BIS 750, HUID AB12CD' } as const
+    const own = { reference: 'K 7', certificateLab: 'GIA', certificateNumber: '1234567', certificateFile: paper.id, huid: 'AB12CD' } as const
     const ring = await payload.create({ collection: 'pieces', data: { name: 'Ring seven', metal: 'Gold', ...own, _status: 'published' } as never })
     const copy = (await ask('POST', `/pieces/${ring.id}/duplicate?draft=true&depth=0`, 'editor', { _status: 'draft' })).json.doc
     expect(copy).toMatchObject({ name: 'Ring seven', metal: 'Gold', ...Object.fromEntries(Object.keys(own).map((name) => [name, null])) })

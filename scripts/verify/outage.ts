@@ -30,6 +30,12 @@ export async function outageCheck(base: string, database: string, sql: (statemen
       const said = await page.locator('h1').first().textContent({ timeout: 5000 }).catch(() => null)
       if ((r?.status() ?? 0) < 500 || !/could not be shown/i.test(said ?? '')) fail(`A page that cannot be made answers ${r?.status()} and says “${said}”`)
       await page.screenshot({ path: 'verify-report/screens/outage.png' })
+      // Somebody who has just paid must not take it for a reason to pay again. Everybody else reads nothing of paying.
+      const paying = await browser.newPage()
+      await paying.goto(`${base}/order/${'a'.repeat(40)}`)
+      const [atOrder, elsewhere] = await Promise.all([paying, page].map((p) => p.getByText('please do not pay a second time').count()))
+      if (atOrder !== 1 || elsewhere) fail(`“Please do not pay a second time” stands ${atOrder} times on the page of an order that cannot be shown, and ${elsewhere} times on another page`)
+      await paying.close()
       const signIn = await get('/api/users/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'somebody@test.invalid', password: 'a wrong one' }) })
       if (signIn.status !== 503) fail(`A sign-in that nobody can look up is answered with ${signIn.status} ${signIn.text.slice(0, 200)}`)
       // "Try again" has to work once the database is back, without loading the page by hand.

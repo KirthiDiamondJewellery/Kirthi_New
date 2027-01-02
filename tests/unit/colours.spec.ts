@@ -15,9 +15,10 @@ describe('the colours of the site', () => {
     expect(manifest()).toMatchObject({ background_color: plate, theme_color: plate })
   })
   it('are those of the admin and of the page for a total failure', () => {
-    const [admin, failure] = [read('src/app/(payload)/custom.scss'), read('src/app/global-error.tsx')]
+    const [admin, failure] = [read('src/app/(payload)/custom.scss'), read('src/lib/bareStyle.ts')]
     for (const c of [colour('paper'), plate]) expect(admin).toContain(`--theme-bg: ${c}`)
     for (const rule of [`background:${colour('card')}`, `background:${plate}`]) expect(failure).toContain(rule)
+    expect(read('src/app/global-error.tsx')).toContain('<style>{BARE}</style>')
   })
   it('are those of the card that stands for a page without a picture', () => {
     const card = read('src/app/(frontend)/share.png/route.tsx')

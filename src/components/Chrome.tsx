@@ -1,9 +1,11 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { EnquiryForm } from '@/components/EnquiryForm'
-import { boutiques, linked, navigation, settings } from '@/lib/cms'
+import { boutiques, linked, navigation, seller, sellerPages, settings } from '@/lib/cms'
 import { chats, tel } from '@/lib/contact'
+import { madePages } from '@/lib/selling'
 import { addressLine, tie } from '@/lib/text'
+import { certificate } from '@/lib/whoSells'
 
 /** What the button that leads to the house is called, everywhere. */
 const STANDARD_ACTION = 'Request a consultation'
@@ -129,9 +131,16 @@ export async function BackHome() {
   )
 }
 
+/** The pages that say who sells and what applies, as far as there are any. Whatever the house has put into the foot itself is not named again. */
+async function aboutTheSeller(there: string[]) {
+  const [site, pages] = await Promise.all([seller(), sellerPages()]), made = madePages(site.house, site.s), who = made.includes('/who-you-buy-from')
+  const all = [who && { name: 'Who you buy from', path: '/who-you-buy-from' }, made.includes('/complaints') && { name: 'Complaints', path: '/complaints' }, ...pages, who && certificate(site) && { name: 'Yearly check', path: '/who-you-buy-from#check' }]
+  return all.flatMap((p) => (p && !there.includes(p.path) ? [p] : []))
+}
+
 export async function Footer() {
   const [s, nav, shops] = await Promise.all([settings(), navigation(), boutiques()])
-  const footer = await linked(nav.footer)
+  const footer = await linked(nav.footer), seller = await aboutTheSeller(footer.map((m) => m.link))
   return (
     <footer className="wrap foot">
       {shops.length > 0 && (
@@ -145,7 +154,12 @@ export async function Footer() {
           ))}
         </div>
       )}
-      {footer.length > 0 && <nav aria-label="Footer"><ul className="foot-links">{footer.map((m) => <li key={m.link}><Link href={m.link}>{m.label}</Link></li>)}</ul></nav>}
+      {footer.length + seller.length > 0 && (
+        <nav aria-label="Footer">
+          {footer.length > 0 && <ul className="foot-links">{footer.map((m) => <li key={m.link}><Link href={m.link}>{m.label}</Link></li>)}</ul>}
+          {seller.length > 0 && <ul className="foot-links">{seller.map((p) => <li key={p.path}><Link href={p.path}>{p.name}</Link></li>)}</ul>}
+        </nav>
+      )}
       <Image src="/logo.png" alt={s.name} width={507} height={640} loading="lazy" sizes="120px" />
       <p className="mono">{s.name}</p>
     </footer>

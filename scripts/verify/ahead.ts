@@ -5,7 +5,7 @@ type Say = (m: string) => void
 type Ways = readonly (readonly [from: string, to: string])[]
 
 /** Pages that are worked out for every visitor on purpose. There is nothing to fetch of them before the tap. */
-const FRESH = ['/contact']
+const FRESH = ['/contact', '/buy/[slug]', '/order/[token]', '/complaints', '/complaints/[number]']
 
 /**
  * Next.js fetches the page behind a link in view only for kinds of pages of which it made one during the build, and says nothing

@@ -1,5 +1,6 @@
 import type { Payload, PayloadRequest } from 'payload'
 import type { RedirectRule } from './redirects'
+import { madePages } from './selling'
 
 /** How many entries a list page shows before it continues on the next page. */
 export const PER_PAGE = { pieces: 24, journal: 12 } as const
@@ -11,9 +12,10 @@ export function pathOf(collection: string, entry: unknown): string | null {
   return collection in PREFIX && typeof slug === 'string' && slug ? PREFIX[collection as keyof typeof PREFIX] + slug : null
 }
 
-/** Every address of the site that leads to a page right now. Only the addresses are read, never the documents. */
+/** Every address of the site that leads to a page right now. Of each entry only the address is read, never the document. */
 export async function addressesNow(payload: Payload, req?: PayloadRequest): Promise<Set<string>> {
-  const out = new Set<string>(['/', '/shop', '/journal', '/contact'])
+  const [house, s] = await Promise.all([payload.findGlobal({ slug: 'site-settings', depth: 0, select: { complaints: true }, req }), payload.findGlobal({ slug: 'selling', depth: 0, select: { legalName: true }, req })])
+  const out = new Set<string>(['/', '/shop', '/journal', '/contact', ...madePages(house, s)])
   await Promise.all((Object.keys(PREFIX) as (keyof typeof PREFIX)[]).map(async (collection) => {
     const docs = (await payload.find({ collection, where: { _status: { equals: 'published' } }, limit: 5000, depth: 0, pagination: false, select: { slug: true }, req })).docs
     for (const d of docs) out.add(PREFIX[collection] + d.slug)

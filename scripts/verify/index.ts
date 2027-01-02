@@ -24,13 +24,14 @@ import { editingJourneys } from './editing'
 import { secondStepCheck } from './door'
 import { filmChecks } from './films'
 import { healthCheck } from './health'
-import { apart, check, NEEDED, plan, results, run, runBeside, startServer, tail, bringKey } from './lib'
+import { apart, check, NEEDED, plan, results, run, runBeside, startServer, tail, until, bringKey } from './lib'
 import { MARKERS, ONLY_HERE } from './onlyHere'
 import { PARTS } from './parts'
 import { plantedFaults } from './planted'
 import { outageCheck } from './outage'
 import { papersCheck } from './papers'
 import { writeReport } from './report'
+import { shopChecks } from './shop'
 import { silenceCheck } from './silence'
 import { siteChecks } from './site'
 import { STORE_MARK } from '../../src/lib/liveStore'
@@ -58,9 +59,10 @@ const dbName = `kirthi_verify_${Date.now()}`
 const dbUrl = adminDb.replace(/\/[^/]*$/, '/' + dbName), copyName = dbName + '_copy'
 const local = `http://localhost:${PORT}`
 const env = { DATABASE_URL: dbUrl, TEST_DATABASE_URL: dbUrl, PAYLOAD_SECRET: 'verify-' + dbName, NEXT_PUBLIC_SITE_URL: local, INTERNAL_ORIGIN: local, NODE_ENV: 'production',
-  // Whatever this machine has: a check never writes to the real storage, sends a real mail or tells Bing of a test page.
+  // Whatever this machine has: a check never writes to the real storage, sends a real mail, tells Bing of a test page or asks Razorpay.
   // The site that is looked at in the browser gets a stand-in for the storage, see "store".
   BLOB_READ_WRITE_TOKEN: '', PAPERS_READ_WRITE_TOKEN: '', SMTP_HOST: '', SMTP_PASS: '', INDEXNOW_KEY: '', CRON_SECRET: MARKERS.CRON_SECRET,
+  RAZORPAY_KEY_ID: '', RAZORPAY_KEY_SECRET: '', RAZORPAY_WEBHOOK_SECRET: '', RAZORPAY_API: '', NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: '',
   // The pictures made for the run lie in a folder of their own, and go with it.
   FILES_DIR: path.join(os.tmpdir(), dbName) }
 /** The build gets a value for every secret, as on the host, so that one that reaches a browser can be found. The server runs without mail. */
@@ -77,6 +79,13 @@ const sql = async (statement: string) => { await ask(adminDb, statement) }
 let server: Awaited<ReturnType<typeof startServer>> | null = null
 /** Stands in for the two stores at the host, so that photographs, films and papers go the way they will go on the host. */
 let store: Awaited<ReturnType<typeof storageStandIn>> | null = null
+/** The same site with other settings, and at the same address: that one was written into its pages when they were built. */
+const anew = async (more: Record<string, string>) => {
+  server?.stop()
+  if (!(await until(async () => !(await fetch(`${local}/robots.txt`).catch(() => null)), 30_000, 250))) throw new Error('The server is still there half a minute after it was stopped.')
+  server = await startServer(PORT, { ...env, ...more })
+  return server.log
+}
 const cleanUp = async () => { server?.stop(); await store?.close(); fs.rmSync(env.FILES_DIR, { recursive: true, force: true }); if (!remote) for (const name of [copyName, dbName]) await sql(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`).catch(() => {}) }
 // Stopped by hand or by GitHub's own limit: nothing is left running, and the report keeps what was found.
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => { void cleanUp().then(() => process.exit(130)) })
@@ -104,7 +113,8 @@ async function main() {
 
       await sql(`CREATE DATABASE ${dbName}`)
       await check('tests', 'Unit and integration tests, on a throwaway database', ({ fail, note }) => {
-        const r = run('pnpm', ['exec', 'vitest', 'run', '--config', './vitest.config.mts'], { ...env, NODE_ENV: 'test' })
+        // One file after the other, all on one database: since pieces can be bought that is a quarter of an hour, and more on a machine with other work.
+        const r = run('pnpm', ['exec', 'vitest', 'run', '--config', './vitest.config.mts'], { ...env, NODE_ENV: 'test' }, 35)
         const said = r.out.replace(/\u001b\[[0-9;]*m/g, ''), sum = said.split('\n').filter((l) => /^\s*(Test Files|Tests)\s+\d/.test(l)).map((l) => l.trim())
         if (!r.ok) {
           // The last lines tell of one or two. The report names them all, and everything that was said lies beside it.
@@ -215,7 +225,7 @@ async function main() {
     await siteChecks(base, site, { admin: remote ? undefined : admin, build: remote ? undefined : { dir: '.next', secrets }, trial })
 
     if (!remote) await plantedFaults(base, local, secrets, admin, env, store!)
-    if (!remote) await templateChecks(base, admin)
+    if (!remote) await templateChecks(base, admin, env)
     if (!remote) await storyChecks(base, admin)
     if (!remote) await filmChecks(base, admin)
     if (!remote) await toldChecks(base, admin)
@@ -227,6 +237,7 @@ async function main() {
     if (!remote) await secondStepCheck(base, admin, env, { log: () => server!.log(), shots: 'verify-report/screens' })
     if (!remote) await outageCheck(base, dbName, sql, env, () => server!.log())
     if (!remote) await silenceCheck(base, admin, dbName, sql, env, () => server!.log())
+    if (!remote) await shopChecks(base, admin, { env, database: dbName, sql, anew })
 
     if (!remote) await check('visual', 'Visual regression: a baseline for the home page', ({ wait }) => wait('Piece, lists, collection, article, boutique, page, bridal story, commission and the blocks that show the house have baselines. The home page gets its own when the owner has chosen its motion.'))
     if (!remote) await check('audit', 'Dependency audit', ({ fail, note, skip }) => {

@@ -1,0 +1,47 @@
+=== it could not be confirmed
+Subject: Order W2627-0001: the PAN we spoke about
+
+Dear Test Buyer,
+
+On 24 December 2026 you ordered Lotus ring, order W2627-0001. Anu from our boutique in Kochi called you today about the PAN ending 234F. We could not confirm it. Please open your order and type it exactly as it stands on the card:
+https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+If you would rather not type it, show us the card at a boutique, or call us. Please do not send the PAN by e-mail.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== the orders belong together
+Subject: Order W2627-0001: the PAN we spoke about
+
+Dear Test Buyer,
+
+On 24 December 2026 you ordered Lotus ring, order W2627-0001. Anu from our boutique in Kochi called you today about your PAN. The law asks for it because your orders belong together. Please open your order and type it exactly as it stands on the card:
+https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+If you would rather not type it, show us the card at a boutique, or call us. Please do not send the PAN by e-mail.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== it was deleted when the time ran out
+Subject: Order W2627-0001: the PAN we spoke about
+
+Dear Test Buyer,
+
+On 24 December 2026 you ordered Lotus ring, order W2627-0001. Anu from our boutique in Kochi called you on 25 December about your PAN. We deleted it when the time ran out, and your order stands after all. Please open your order and type it exactly as it stands on the card:
+https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+If you would rather not type it, show us the card at a boutique, or call us. Please do not send the PAN by e-mail.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints

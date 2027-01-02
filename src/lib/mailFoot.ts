@@ -14,7 +14,7 @@ export async function mailFoot(payload: Payload): Promise<string> {
     payload.find({ collection: 'boutiques', where: { _status: { equals: 'published' } }, sort: BOUTIQUES_IN_ORDER, limit: 10, depth: 0 }),
   ])
   const address = (b: (typeof shops.docs)[number]) => line([...b.streetAddress.split('\n'), b.locality, line([b.region, b.postalCode], ' ')])
-  const complaints = line([s.complaints?.name, s.complaints?.contact])
+  const who = s.complaints, complaints = line([who?.name, who?.title, who?.phone, who?.landline, who?.email])
   return line([s.name, ...shops.docs.map((b) => `${b.name}: ${address(b)}. Telephone ${b.phone}`), s.email && `Email: ${s.email}`, complaints && `Complaints: ${complaints}`], '\n')
 }
 

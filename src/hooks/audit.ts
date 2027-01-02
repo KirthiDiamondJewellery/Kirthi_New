@@ -37,7 +37,9 @@ export const auditChange: CollectionAfterChangeHook = async ({ doc, previousDoc,
   return doc
 }
 export const auditDelete: CollectionAfterDeleteHook = async ({ doc, collection, req }) => {
-  if (collection.slug !== 'audit-log') await write(req, { action: 'deleted', area: collection.slug, document: String(doc.id) })
+  // The trail goes with its order. Of an order that was paid one line stays, with its number and nothing else.
+  const nothing = collection.slug === 'audit-log' || collection.slug === 'order-events' || (collection.slug === 'orders' && !doc.number)
+  if (!nothing) await write(req, { action: 'deleted', area: collection.slug, document: String(doc.id), ...(collection.slug === 'orders' ? { title: doc.number } : {}) })
   return doc
 }
 /** What a person or a reading decides about the gold rate. The rest is the site's own notes, written every hour. The address can be somebody's own, and this record is kept for ever, so it says only that it was changed. */

@@ -1,15 +1,13 @@
 import { getPayload, type Payload } from 'payload'
-import { text as read } from 'node:stream/consumers'
-import { prerenderToNodeStream } from 'react-dom/static'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import config from '@/payload.config'
+import { dataOf, draw, words } from '../draw'
+import { orderFor } from '../shop'
 
 /** Fills the house with published, hidden and unpublished things, asks the real sitemap, robots.txt, llms.txt and pages, and compares what a visitor, Google and an assistant get with what they should get. */
 vi.mock('next/headers', () => ({ draftMode: async () => ({ isEnabled: false }), headers: async () => new Headers() }))
 let payload: Payload
 const lines: string[] = [], say = (what: string, r: unknown) => { lines.push(`${what}: ${typeof r === 'string' ? r : JSON.stringify(r)}`) }
-const draw = async (node: unknown) => (await read((await prerenderToNodeStream(node as never)).prelude as never)).replace(/<!--.*?-->/g, '')
-const words = (html: string) => html.replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|\s+/g, ' ').replace(/&#x27;|&rsquo;/g, '’').trim()
 const make = (collection: string, data: object) => payload.create({ collection: collection as 'pieces', data: data as never, draft: (data as { _status?: string })._status === 'draft' })
 const RATE = { rate22: 12000, rate18: 10000, rate24: 13000 }
 const running = (text: string) => ({ root: { type: 'root', format: '', indent: 0, version: 1, direction: null, children: [{ type: 'paragraph', format: '', indent: 0, version: 1, direction: null, textFormat: 0, children: [{ type: 'text', text, detail: 0, format: 0, mode: 'normal', style: '', version: 1 }] }] } })
@@ -32,9 +30,12 @@ beforeAll(async () => {
   const gold = { goldWeight: 10, labour: 20000 }
   for (const p of [
     { name: 'Coin of 24kt', slug: 'coin-24', goldPurity: '24kt', ...gold }, { name: 'Ring of 22kt', slug: 'ring-22', goldPurity: '22kt', ...gold },
-    { name: 'Ring that is sold', slug: 'ring-sold', goldPurity: '22kt', availability: 'sold', ...gold }, { name: 'Ring to ask for', slug: 'ring-ask', goldPurity: '22kt', sellingMode: 'enquire', ...gold },
+    { name: 'Ring that is sold', slug: 'ring-sold', goldPurity: '22kt', ...gold }, { name: 'Ring to ask for', slug: 'ring-ask', goldPurity: '22kt', sellingMode: 'enquire', ...gold },
     { name: 'Ring at a fixed price', slug: 'ring-fixed', goldPurity: '22kt', price: 99000, ...gold }, { name: 'Ring made to order', slug: 'ring-made', goldPurity: '22kt', availability: 'made-to-order', ...gold }, { name: 'Dear ring', slug: 'ring-dear', goldPurity: '22kt', goldWeight: 10, labour: 130000 },
-  ]) await make('pieces', { ...p, _status: 'published' })
+  ]) {
+    const { id } = await make('pieces', { ...p, _status: 'published' })
+    if (p.slug === 'ring-sold') await make('orders', orderFor(id, { state: 'sold' }))
+  }
 }, 120_000)
 afterAll(async () => { await payload.db.destroy?.() })
 
@@ -93,8 +94,8 @@ it('what a visitor reads', async () => {
   const { default: Piece } = await import('@/app/(frontend)/shop/[slug]/page')
   for (const slug of ['coin-24', 'ring-22', 'ring-sold', 'ring-ask', 'ring-fixed', 'ring-made', 'ring-dear']) {
     const html = await draw(await Piece({ params: Promise.resolve({ slug }) }))
-    const price = html.match(/class="price"[^>]*>([^<]*)/)?.[1].trim() ?? 'no price', gst = html.match(/GST at [\d.]+%/)?.[0] ?? 'no line for GST', data = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].flatMap((m) => JSON.parse(m[1])).find((d) => d['@type'] === 'Product')
-    say(`/shop/${slug}`, `${price}, ${gst}${/your PAN/.test(html) ? ', note about PAN' : ''}; for Google: ${data?.offers ? `offer ${data.offers.price} ${String(data.offers.availability).split('/').pop()}` : 'no offer'}`)
+    const price = html.match(/class="price"[^>]*>([^<]*)/)?.[1].trim() ?? 'no price', gst = html.match(/GST at [\d.]+%/)?.[0] ?? 'no line for GST', data = dataOf(html, 'Product')
+    say(`/shop/${slug}`, `${price}, ${gst}${/your PAN/.test(html) ? ', note about PAN' : ''}; for Google: ${data ? `offer ${data.offers.price} ${String(data.offers.availability).split('/').pop()}` : 'nothing'}`)
   }
   // As long as nothing can be bought online, a price is for the boutique, and search engines are told so.
   expect(lines).toEqual([
@@ -103,10 +104,10 @@ it('what a visitor reads', async () => {
     'words of a customer who no longer agrees: nothing',
     '/shop/coin-24: ₹1,58,550, GST at 5%; for Google: offer 158550 InStoreOnly',
     '/shop/ring-22: ₹1,47,000, GST at 5%; for Google: offer 147000 InStoreOnly',
-    '/shop/ring-sold: no price, no line for GST; for Google: no offer',
+    '/shop/ring-sold: no price, no line for GST; for Google: nothing',
     '/shop/ring-ask: ₹1,47,000, GST at 5%; for Google: offer 147000 InStoreOnly',
-    '/shop/ring-fixed: ₹99,000, no line for GST; for Google: offer 99000 InStoreOnly',
+    '/shop/ring-fixed: ₹99,000, GST at 5%; for Google: offer 99000 InStoreOnly',
     '/shop/ring-made: ₹1,47,000, GST at 5%; for Google: offer 147000 InStoreOnly',
-    '/shop/ring-dear: ₹2,62,500, GST at 5%, note about PAN; for Google: offer 262500 InStoreOnly',
+    '/shop/ring-dear: ₹2,62,500, GST at 5%; for Google: offer 262500 InStoreOnly',
   ])
 })

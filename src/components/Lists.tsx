@@ -3,7 +3,7 @@ import { ArticleCard, Blocks, PieceTile } from '@/components/Blocks'
 import { JsonLd } from '@/components/JsonLd'
 import { drawn, Media, stillOf } from '@/components/Media'
 import { MainFilm, mainFilmData, PageHead } from '@/components/PageHead'
-import { articlesPage, boutiques, frame, journalTitle, navigation, piecesPage, publishedCollections, shopTitle, siteInfo } from '@/lib/cms'
+import { articlesPage, boutiques, frame, journalTitle, navigation, piecesPage, publishedCollections, shop, shopTitle, siteInfo } from '@/lib/cms'
 import { atTheBoutiques } from '@/lib/contact'
 import { breadcrumbList, collectionPage } from '@/lib/structuredData'
 import { langOf, tie } from '@/lib/text'
@@ -45,12 +45,13 @@ async function Empty({ list, words, title, text }: { list: 'boutique' | 'journal
  */
 export async function BoutiqueList({ page }: { page: number }) {
   const first = page === 1
-  const [list, collections, site, shops, own, title] = await Promise.all([piecesPage(page), first ? publishedCollections() : Promise.resolve([]), siteInfo(), boutiques(), first ? frame('shop') : null, shopTitle()])
+  const [list, collections, site, shops, own, title, sells] = await Promise.all([piecesPage(page), first ? publishedCollections() : Promise.resolve([]), siteInfo(), boutiques(), first ? frame('shop') : null, shopTitle(), shop()])
   if (!first && list.docs.length === 0) return null
   const path = first ? '/shop' : `/shop/page/${page}`
   // Whichever picture a visitor sees first is the one fetched first.
   const firstPictured = collections.findIndex((c) => stillOf(c.hero))
-  const count = list.totalDocs === 0 ? null : list.totalDocs === 1 ? 'One piece. Ask us about it.' : `${list.totalDocs} pieces. Ask us about any piece.`
+  const one = list.totalDocs === 1, asks = `${sells.state === 'closed' ? 'Ask' : `Buy ${one ? 'it ' : ''}online, or ask`} us about ${one ? 'it' : 'any piece'}.`
+  const count = list.totalDocs === 0 ? null : `${one ? 'One piece' : `${list.totalDocs} pieces`}. ${asks}`
   return (
     <div data-kind="boutique">
       <PageHead kicker={own?.kicker} title={title} text={own?.introduction || count} />

@@ -52,9 +52,9 @@ async function main() {
   const stopped = new Promise<void>((done) => { for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => done()) })
   try {
     await sql(`CREATE DATABASE ${name}`)
-    // Whatever the settings of this computer say: no real storage, no real mail, and nobody is told of a page that is only tried.
+    // Whatever the settings of this computer say: no real storage, no real mail, no real payment, and nobody is told of a page that is only tried.
     const env = { DATABASE_URL: postgres.replace(/\/[^/]*$/, `/${name}`), PAYLOAD_SECRET: `try-${name}-${randomBytes(12).toString('hex')}`, NEXT_PUBLIC_SITE_URL: site, INTERNAL_ORIGIN: site, NODE_ENV: 'production', CRON_SECRET: MARKERS.CRON_SECRET,
-      SMTP_HOST: '', SMTP_PASS: '', INDEXNOW_KEY: '', FILES_DIR: files, ...store.env }
+      SMTP_HOST: '', SMTP_PASS: '', INDEXNOW_KEY: '', RAZORPAY_KEY_ID: '', RAZORPAY_KEY_SECRET: '', RAZORPAY_WEBHOOK_SECRET: '', FILES_DIR: files, ...store.env }
     // While somebody works on the code the tables follow it, so this makes them, and the owner's link with them.
     const link = await runBeside('pnpm', ['-s', 'owner:link', who.email], { ...env, NODE_ENV: 'development' }), token = link.out.match(/\/admin\/reset\/([0-9a-f]{40})/)?.[1]
     if (!token) throw new Error(`The tables could not be made.\n${tail(link.out, 40)}`)

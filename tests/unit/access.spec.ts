@@ -21,8 +21,12 @@ const lists: Record<string, Record<string, string>> = {
   'audit-log': { read: '---y', create: '----', update: '----', delete: '----' },
   problems: { read: '---y', create: '----', update: '----', delete: '---y' },
   leftovers: { read: '---p', create: '----', update: '----', delete: '----' },
+  // Orders are written by the site's own steps alone. A complaint that comes by telephone is typed in by staff, and nobody deletes one by hand.
+  orders: { read: '--yy', create: '----', update: '----', delete: '----' },
+  'order-events': { read: '--yy', create: '----', update: '----', delete: '----' },
+  complaints: { read: '--yy', create: '--yy', update: '--yy', delete: '----' },
 }
-const settings: Record<string, string> = { home: '--yy', 'gold-rate': '--yy', navigation: '--yy', facts: '--yy', announcements: '--yy', 'site-settings': '---y', 'banned-vocabulary': '---y', verification: '---y' }
+const settings: Record<string, string> = { home: '--yy', 'gold-rate': '--yy', navigation: '--yy', facts: '--yy', announcements: '--yy', 'site-settings': '---y', 'banned-vocabulary': '---y', verification: '---y', selling: '---y' }
 const fields: Record<string, string> = { 'media.approved create': '---y', 'media.approved update': '---y', 'media.withheld create': '--yy', 'media.withheld update': '--yy', 'users.role create': '---y', 'users.role update': '---y' }
 
 type Rule = ((a: never) => unknown) | undefined
@@ -49,6 +53,13 @@ it('so do the fields that only some may fill in', async () => {
   const walk = async (where: string, list: Field[]) => { for (const f of list) { for (const op of ['create', 'update']) { const at = `${where}.${f.name} ${op}`; if (at in fields) real[at] = f.access?.[op] ? await answers(f.access[op]) : 'open' } await walk(where, [...(f.fields ?? []), ...(f.tabs ?? [])]) } }
   for (const c of own) await walk(c.slug, c.fields as Field[])
   expect(real).toEqual(fields)
+})
+it('what opens an order, locks a piece or shows a PAN is given to nobody, whoever asks', async () => {
+  const secret = ['orders.token', 'orders.sender', 'orders.holdsPiece', 'orders.panSealed', 'orders.dobSealed', 'complaints.sender']
+  const real: Record<string, string> = {}
+  const walk = async (where: string, list: Field[]) => { for (const f of list) { const at = `${where}.${f.name}`; if (secret.includes(at)) real[at] = `${await answers(f.access?.read)} ${(f as { hidden?: boolean }).hidden}`; await walk(where, [...(f.fields ?? []), ...(f.tabs ?? [])]) } }
+  for (const c of own) await walk(c.slug, c.fields as Field[])
+  expect(real).toEqual(Object.fromEntries(secret.map((at) => [at, '---- true'])))
 })
 it('a part is the right part: one’s own account, certificates, finished photographs whose right has not ended', async () => {
   const rule = (slug: string, op: string) => (own.find((c) => c.slug === slug)!.access as Record<string, Rule>)[op]

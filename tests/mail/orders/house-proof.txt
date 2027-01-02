@@ -1,0 +1,4 @@
+=== a test
+Subject: The site can send mail
+
+The code is 123456. Enter it in the admin under Selling online.

@@ -5,6 +5,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import config from '@/payload.config'
 import { runTogether } from '../../scripts/verify/reading'
 import { sameEverywhere } from '../../scripts/verify/vocabulary'
+import type { Order } from '@/payload-types'
+import { orderFor } from '../shop'
 
 vi.mock('next/headers', () => ({ draftMode: async () => ({ isEnabled: false }), headers: async () => new Headers() }))
 const { default: PiecePage } = await import('@/app/(frontend)/shop/[slug]/page')
@@ -52,10 +54,21 @@ describe('a collection', () => {
 
 
 describe('a piece', () => {
-  it('says that it is sold, whatever else is known of it', async () => {
+  const has = (piece: { id: number }, state: Order['state'], mode: Order['mode'] = 'live') => payload.create({ collection: 'orders', data: orderFor(piece.id, { state, mode }) })
+  it('says that it is sold, whatever else is known of it, as soon as an order says so', async () => {
     const line = async (slug: string) => (await draw(PiecePage(at(slug)))).match(/<\/h1><p class="meta">([^<]*)</)?.[1]
-    await make('pieces', { name: 'Sold ring', category: 'Ring', reference: 'KD-0301', availability: 'sold' }); await make('pieces', { name: 'Sold and no more', availability: 'sold' }); await make('pieces', { name: 'To be had' })
-    expect([await line('sold-ring'), await line('sold-and-no-more'), await line('to-be-had')]).toEqual(['Ring, ref. KD-0301, sold', 'Sold', undefined])
+    await has(await make('pieces', { name: 'Sold ring', category: 'Ring', reference: 'KD-0301' }), 'sold'); await has(await make('pieces', { name: 'Sold and no more' }), 'delivered')
+    expect([await line('sold-ring'), await line('sold-and-no-more'), await line('a')]).toEqual(['Ring, ref. KD-0301, sold', 'Sold', undefined])
+    const page = words(await draw(PiecePage(at('sold-and-no-more'))))
+    expect([page.includes('Ask for one like it'), page.includes('Enquire about this piece')]).toEqual([true, false])
+  })
+  it('is marked as sold in every list, and not while it is only held, nor because of a trial', async () => {
+    const names = ['Gone', 'Held for somebody', 'Tried', 'Made again'], [gone, held, tried, again] = [await make('pieces', { name: names[0], reference: 'KD-0302' }), await make('pieces', { name: names[1] }), await make('pieces', { name: names[2] }), await make('pieces', { name: names[3], availability: 'made-to-order' })]
+    await has(gone, 'paid'); await has(held, 'held'); await has(tried, 'sold', 'test')
+    const shown = await make('collections', { name: 'Four of them' })
+    await payload.update({ collection: 'collections', id: shown.id, data: { pieces: [gone, held, tried, again].map((p) => p.id) } })
+    const page = await draw(CollectionPage(at('four-of-them')))
+    expect([...page.matchAll(/<h3>([^<]*)<\/h3><p class="meta">([^<]*)</g)].map((m) => `${m[1].replaceAll('\u00a0', ' ')}: ${m[2]}`)).toEqual(['Gone: Ref. KD-0302, sold', 'Held for somebody: Available', 'Tried: Available', 'Made again: Made to order'])
   })
 })
 
@@ -187,7 +200,8 @@ describe('an invitation', () => {
 describe('The Boutique without a piece', () => {
   it('still leads to a collection, because nothing else does', async () => {
     await make('collections', { name: 'Before the first piece' })
-    await payload.delete({ collection: 'pieces', where: { id: { exists: true } }, context: { internal: true } })
+    // A piece with an order is not deleted, so the orders go first.
+    for (const collection of ['orders', 'pieces'] as const) await payload.delete({ collection, where: { id: { exists: true } }, context: { internal: true } })
     const page = await draw(BoutiqueList({ page: 1 }))
     expect(words(page)).toContain('No piece is listed here yet.')
     expect(page).toContain('href="/shop/collections/before-the-first-piece"')

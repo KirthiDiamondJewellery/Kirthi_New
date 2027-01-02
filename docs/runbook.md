@@ -8,7 +8,8 @@ For the person who looks after the site. The people who write in it need the [ha
 |---|---|
 | Put the site online for the first time | [Settings on the host](#settings-on-the-host), [Before the first deployment](#before-the-first-deployment), [The first deployment](#the-first-deployment), [Moving the domain](#moving-the-domain), in this order |
 | Put a new version online | [A change of the tables](#a-change-of-the-tables), [Every later deployment](#every-later-deployment) |
-| Repair something | [When something breaks](#when-something-breaks), [Back to the version before](#back-to-the-version-before), [Backups](#backups) |
+| Open online buying | [Opening online buying](#opening-online-buying) |
+| Repair something | [When something breaks](#when-something-breaks), [Razorpay, its keys and its messages](#razorpay-its-keys-and-its-messages), [Back to the version before](#back-to-the-version-before), [Backups](#backups), [Restoring a backup when pieces are sold online](#restoring-a-backup-when-pieces-are-sold-online) |
 | Let somebody in again | [Somebody has lost their password](#somebody-has-lost-their-password), [Somebody has lost the phone](#somebody-has-lost-the-phone) |
 | Look after it while it runs | [The nightly check](#the-nightly-check), [Once a month: the packages](#once-a-month-the-packages) |
 
@@ -25,13 +26,15 @@ Every setting is listed in `.env.example`. In the project at the host they are t
 | Setting | What it is, and what happens without it |
 |---|---|
 | `DATABASE_URL` | The pooled address of the database, see [Before the first deployment](#before-the-first-deployment). Without it nothing works. Production and Preview get different databases. |
-| `PAYLOAD_SECRET` | A long random value: `openssl rand -hex 32` makes one. Without it nobody can sign in. A new one signs everybody out, and their passwords stay. If the site asks for a second step at sign-in, read [A new PAYLOAD_SECRET](#a-new-payload_secret) before you change it. A request from a page that was open at that moment arrives with the remark that its time stamp is not one of ours, and is mailed like every other. |
+| `PAYLOAD_SECRET` | A long random value: `openssl rand -hex 32` makes one. Without it nobody can sign in. A new one signs everybody out, and their passwords stay. If the site asks for a second step at sign-in, read [A new PAYLOAD_SECRET](#a-new-payload_secret) before you change it. The PAN of a buyer is locked with it: after a new one nobody can read those that are stored, so press **Ask for the PAN again** in each order that has not left the house. A request from a page that was open at that moment arrives with the remark that its time stamp is not one of ours, and is mailed like every other. |
 | `NEXT_PUBLIC_SITE_URL` | The one address of the site: with `https://`, in small letters, without `www`, and nothing behind it. The sitemap, shared links and mails are made from it. Until the domain is moved it is the address the host has given the site, `https://<project>.vercel.app`. At every other address the pages tell search engines to stay away. |
 | `BLOB_READ_WRITE_TOKEN` | The key of the store for photographs and films. Without it none can be uploaded. The store of the live site is for Production alone. |
-| `CRON_SECRET` | A long random value too, made the same way. The host proves its timed calls with it. Without it nothing is published at a set time, the gold rate is not read (every hour from 8:45 to 18:45, India time), the nightly round does not run, a mail that failed is not tried again, and the nightly check cannot say what it has found. |
+| `CRON_SECRET` | A long random value too, made the same way. The host proves its timed calls with it. Without it nothing is published at a set time, the gold rate is not read (every hour from 8:45 to 18:45, India time), the nightly round does not run, a mail that failed is not tried again, nobody looks after the orders (every ten minutes), and the nightly check cannot say what it has found. |
 | `PAPERS_READ_WRITE_TOKEN` | The key of a second store, for papers. It gives out nothing without this key, see [The locked store for papers](#the-locked-store-for-papers). Without it certificates go into the first store, and the site takes no signed papers, although every story of a client asks for one. The store of the live site is for Production alone. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | The mail server. Without it the site sends no mail: no requests to the boutiques, no warnings about the gold rate, no result of the nightly check, no links for a forgotten password. Requests are still stored in the admin. Those that came before a mail server was set are not mailed later. |
 | `INDEXNOW_KEY` | 32 characters, the figures and the letters a to f. Without it Bing hears of changes later. It stays empty until the domain has moved. |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Razorpay's keys for online buying. Without all three it stays closed, and everything else works. Keys that begin with `rzp_live_` count for Production alone, those that begin with `rzp_test_` for Preview alone. The third is a long random value of your own, made like the others. It is typed in here and at Razorpay under "Webhooks". How each of them is changed: [Razorpay, its keys and its messages](#razorpay-its-keys-and-its-messages). |
+| `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` | 32 random bytes, in a form that `openssl rand -base64 32` makes. With it a form that somebody has open keeps working when a new version of the site goes live. A new one can be typed in at any time. Whoever has a form open at that moment has to load the page again. |
 | `DATABASE_POOL_MAX` | The connections that each running copy of the site may open, five when nothing is typed in. Lower it when the database says that it has too many, but not below three: with one, everybody waits for everybody else. |
 | `NEW_DATABASE` | `yes` for one deployment, see [The first deployment](#the-first-deployment). Otherwise empty. |
 | `INTERNAL_ORIGIN`, `FILES_DIR` | For a machine other than the host. Here they stay empty. Should the live site ever move to another host, it also needs `VERCEL_ENV=production` there, which Vercel sets by itself. Without it the site takes itself for a trial and does not open the live database. |
@@ -88,6 +91,51 @@ The whole day, with the way back, stands in [launch.md](launch.md). For the site
 2. Set `NEXT_PUBLIC_SITE_URL` to `https://kirthidiamonds.com`, type in `INDEXNOW_KEY`, and deploy again without the build cache. Only then change the records of the domain. From this deployment on search engines are let in at the domain, and nowhere else.
 3. The admin works at the address of the host too, before and after. At the domain everybody signs in once more.
 4. Deploy once more afterwards, so that there is a version to go back to. One from before step 2 must not come back: it was built for the address of the host, and tells search engines to leave the pages out.
+
+## Opening online buying
+
+Online buying is built and closed. It opens with a tick that the owner sets, and the admin says under **Selling online**, line by line, what is still missing. It was built against a stand-in for Razorpay, so a trial with Razorpay itself comes first.
+
+**The trial.** Razorpay gives out keys for its test mode as soon as there is an account, before it has approved the website. No money moves with them.
+
+1. Give a trial version a database of its own ([Backups](#backups) says how), and `NEXT_PUBLIC_SITE_URL` with its own address.
+2. Type in for Preview the key ID and the key secret of the test mode, a `RAZORPAY_WEBHOOK_SECRET` and a `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY`, and deploy. Keys for trials work everywhere but on the live site, and the live ones only there. With the five settings of the mail server its mails go out as well, each with "Test order" in front. Take those away again afterwards.
+3. At Razorpay, in test mode, enter the address for its messages ([below](#razorpay-its-keys-and-its-messages)). The host locks trial versions, and would turn the messages away. Make a second secret under **Settings**, **Deployment Protection**, **Protection Bypass for Automation**, and put it behind the address: `?x-vercel-protection-bypass=` and the secret.
+4. The timer does not come to a trial version. Press **Run it now** on the tab **Check** under **Selling online** instead.
+5. Buy a piece, and answer these questions. The site was built on the answers in the second column. Test mode allows 30 payment links, so plan them.
+
+| Question | The site expects | If it is not so |
+|---|---|---|
+| Is a payment link accepted without the name, e-mail and number of the buyer? | Yes | They have to be sent along, and the notice above the button has to say so |
+| When does a link name its order at Razorpay? What do the link and the list of payments show after an attempt that failed, and after one that was broken off at the page of the bank? | As soon as paying begins, and every attempt | The page of a waiting order has to ask the buyer to wait ten minutes before he tries again |
+| Do the values on the way back, and their signature, look as in Razorpay's documents? | Yes | `src/app/(frontend)/order/return/route.ts` |
+| Which messages does one sale send, in what order, how late? Do our notes come along? | Four, within seconds, with the notes | The timer finds the payment all the same, ten minutes later |
+| Is a cancelled link closed at once? What does the buyer see on one whose time is over? | Closed. Razorpay's own words | |
+| Does the time of a link end to the second? Can it be made longer ten times? | Yes | **30 minutes more** has to work less often |
+| What stands on Razorpay's page, and which name on the bank statement? Does the way back work on an iPhone, and inside Instagram? Is a number from the Gulf accepted? | Not known | If the name on the bank statement is another one, the page of the order has to name it |
+| Does a refund that is made by hand send `refund.processed`, and does the list show it? | Yes | The timer asks |
+| One whole payment each with TalkBack, with VoiceOver, with the keyboard alone, with text at 200%, and with JavaScript switched off | Not known | The page on accessibility has to say what does not work |
+
+UPI apps, real limits, late payments and disputes cannot be tried there. A UPI payment that is cancelled counts as paid in test mode.
+
+**Ask Razorpay's support, in writing:**
+
+- the category for jewellers and the status of a verified merchant, without which UPI ends at ₹1,00,000, and a higher limit for one payment, with the price of the dearest piece;
+- whether bank transfers can be offered inside payment links;
+- whether a payment on a link is always captured by itself;
+- what happens to a payment that is under way when its link ends or is cancelled;
+- what was done to make its payment page usable for people with disabilities;
+- whether the address for complaints in `src/lib/selling.ts` (`RAZORPAY_CONTACT`) is right.
+
+**The day itself:**
+
+1. The pages on returns, delivery, prices and payment, privacy, terms and accessibility are approved, published and chosen under **Selling online**. Razorpay wants to see most of them, and the pages about the house and its addresses, before it gives out the live keys.
+2. In the admin everything that is listed as missing has been entered. The test mail has arrived, and the yearly check is signed.
+3. At the host, for Production: the three live keys and `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY`. A service outside looks at `/health` every five minutes and tells a person: a timer that has stopped cannot say so itself.
+4. At Razorpay: the address for messages, with a mailbox for alerts that somebody reads; telephone, e-mail and website for the payment page; payments captured automatically; the fees paid by the house, and no offers, because either would change the amount and stop every order; cards from abroad off; and two people of the house who may refund.
+5. On every piece of gold that is to be sold its HUID and the boutique that has it, and on a ring the size and the inner diameter. The first screen of the admin says how many pieces lack something, and names three of them.
+6. The owner sets the tick.
+7. Somebody of the house buys the least expensive piece with real money, all the way: "Paid", the mail, the receipt, "Last message from Razorpay" on the tab **Check**, **Delivered**, **Take the piece back**, the refund. It costs Razorpay's fee, and it is the only proof that everything is joined up.
 
 ## Every later deployment
 
@@ -246,15 +294,39 @@ When the site says that a paper is not in the file store any more, look first wh
 | `requests: lost` | Within the last hour a visitor's request could not be stored. The visitor was asked to call | The same |
 | `mail: stuck` | The mail about a new request is more than an hour late | Look at the mail server and its five settings. The requests stand in the admin |
 | `photographs: down` | The newest photograph that visitors may see is not given out | Look at the store at the host, and at `BLOB_READ_WRITE_TOKEN` |
-| `timed: late` | The host has stopped its timed calls, or something planned is more than an hour late. It notices a missing call after an hour, one for the gold rate or the nightly round after 26 hours | At the host, **Observability**, **Schedules**, **Cron Jobs**: do the three calls of `vercel.json` stand there, and are they switched on? **View Logs** shows what became of each |
+| `timed: late` | The host has stopped its timed calls, or something planned is more than an hour late. It notices a missing call after an hour, one for the gold rate or the nightly round after 26 hours | At the host, **Observability**, **Schedules**, **Cron Jobs**: do the four calls of `vercel.json` stand there, and are they switched on? **View Logs** shows what became of each |
+| `orders: did not run` | Online buying is open, and for an hour the call that looks after the orders has not come. Nobody asks Razorpay whether a buyer has paid, and no mail about an order goes out | The same, for `/orders/tidy`. In the meantime press **Run it now**, every now and then: in the admin under **Selling online**, tab **Check** |
+| `orders: could not finish` | The call comes, but has not got to its end for an hour. Mostly Razorpay does not answer | The tab **Check** names what was left undone. https://status.razorpay.com says whether Razorpay has a fault. If it has none, look at the host's log |
 
 - **The first screen of the admin** shows the owner the faults the site noted, how often each came and on which page, without anything a visitor typed. The last figure of a fault's kind is the number to look for in the host's log. The host keeps its log for 30 days as long as **Observability Plus** is on, which it is from the start in a new team, and for one day without it ([Vercel](https://vercel.com/docs/observability/observability-plus)). It holds nothing that a visitor has written. Its list of calls keeps whole addresses, so a name that somebody looked for in a list of the admin stands in it for as long. What is typed under **Look for a person** does not. The database has a log of its own: if somebody switches on there that slow questions are written down (`log_min_duration_statement`), names and numbers stand in it, also those that were looked for. The first screen also shows plans that did not happen and requests whose mail did not go out.
 - **The database is gone, or says nothing:** pages that were built stay. All others say after ten seconds at the latest that the fault is ours, and give the numbers of the boutiques. A request that cannot be stored is not thanked for. When the database is back the site recovers without a restart.
 - **Work that was cut off.** The host ends every call after five minutes. A plan or a mail that was cut off in the middle is taken up again a quarter of an hour later. After the fifth time it is given up, and the first screen of the admin says so.
 - **A photograph that must not be seen any more** is taken off in the admin (**Take it off the site**). The site then tells the host to throw away the sizes it has made of it. If the first screen of the admin says that this did not work, remove them by hand: in the host's project open **CDN**, then **Caches**, press **Purge**, choose **Delete** and **Source Image**, and enter the address `/api/media/file/` with the file's name as the admin shows it (a space is written `%20`). After the first deployment, try once whether it works: open a photograph on a page, copy the address of the picture (it begins with `/_next/image`), take it off, and open that address again. It must not show anything.
 - Every night, ten minutes past midnight in India, the host calls `/housekeeping`. All pages are made new, so that nothing that follows the calendar stays behind on a page that is seldom opened, and photographs whose right has ended are forgotten. What has lain in the trash for thirty days is deleted for good, and so are lines of the record of changes that are older than the owner has set. Requests that are not used any more are deleted for good on the day staff have set. One that cannot be deleted is tried again every night. The log says its number, and after two days the first screen of the admin says so too. Then the file store is asked again to delete what it did not delete before, and what a browser sent without a form that was ever saved goes after a day. As long as something could not be deleted, it stands on the first screen of the admin.
+- Every ten minutes the host calls `/orders/tidy`, also while online buying is closed. It asks Razorpay about the orders that wait for money and about refunds, sends the mails about orders and tries those again that failed, rings the alarms that depend on the clock, and frees a piece whose buyer has not paid in time. Once a day it compares Razorpay's payments with the orders. It also deletes what may not be kept any longer: orders that were never paid, the PAN and the date of birth of a buyer, and requests. How long they are kept, the owner sets under **Selling online**, **Rarely changed**. What was paid stays for the seven tax years the law asks for.
 - Nothing is saved, and nobody is signed in, without the line in the record of changes. When it cannot be written, the person is told that nothing was saved, and **Look for a person** does not look. Only that a request was opened, or the list of them, is written after the answer has gone, because a request must be readable whatever happens. If that line cannot be written, the host's log says so.
 - **Look for a person could not be finished:** it reads every word of every list, with one question to the database after the other, and one of them took longer than five seconds or was not answered. The host's log then has the line "A look for a person could not be finished", with the code of the fault and without what was typed. Try again when there is less to do. Nothing is wrong with the entries.
+
+## Razorpay, its keys and its messages
+
+What staff have to do for an order stands in the [handbook](handbook/README.md#orders). This is for the person who has the settings of the host. The names in quotation marks are those of Razorpay's dashboard as its documents gave them in December 2026.
+
+**The keys.** Razorpay's key ID stays the same. The two secrets can be changed at any time:
+
+| Setting | How it is changed |
+|---|---|
+| `RAZORPAY_KEY_SECRET` | At Razorpay "Account & Settings", "Websites & API keys", "Secrets", "Rotate secret". Choose "In 24 hours": both work until then. Type the new one in at the host and deploy at once. "Immediately" is for a secret that a stranger may have seen: until the host has the new one, nobody can pay. The site then says that Razorpay does not accept our key |
+| `RAZORPAY_WEBHOOK_SECRET` | Make a new one, type it in at the host and deploy. Then type it in at Razorpay too, "Account & Settings", "Webhooks", the address, "Edit". A message that comes in between is refused, and the site says so once. Nothing is lost by it: the timer finds what the message would have said. Look there again the next day whether the address is still "Enabled" |
+
+A key belongs into the settings of the host and nowhere else. One that has stood in a chat, a mail or a file is changed.
+
+**The address for messages** is entered at Razorpay under "Account & Settings", "Webhooks". The tab **Check** under **Selling online** shows it, with a button to copy it, and names the events to tick. It has no `www`: from there the site leads on to the bare name, and a message does not follow. Under "Alert Email" goes a mailbox that somebody reads.
+
+**The messages have stopped.** When a message is not taken for 24 hours, Razorpay switches the address off and writes to the alert mailbox. The site notices it too, and says that the messages may be switched off, once two orders in a row became paid without one. Until it is mended the timer asks Razorpay itself, so an order becomes paid up to ten minutes later, and nothing else changes.
+
+1. Find out why. Does the address at Razorpay match the one on the tab **Check**? Do the two secrets match? Was the site down for a day?
+2. At Razorpay choose the address, and set it to "Enabled" again.
+3. On the tab **Check** press **Compare**, with the days since it stopped and one more. What the site can settle, it settles. What does not fit is named there, and rings its alarm.
 
 ## The nightly check
 
@@ -337,7 +409,7 @@ pnpm keep:files ../kirthi-files
 
 This fetches every photograph, film and paper from both stores into that folder, and the next time only what is new. It names what a store no longer has. Without the second key the copy lacks what lies in the locked store, and the command says so. Close the window when you are done, and the keys are gone from the machine.
 
-Both hold names and telephone numbers of customers, and their papers. Keep them where the house keeps such things, never in this repository, and delete them when they are no longer needed. What somebody has asked the house to delete has to go there too. The files are those of the site, not of the camera: the site makes a version of its own from every photograph, and one that was exchanged is gone. The house has to keep its originals itself.
+Both hold names and telephone numbers of customers, their orders and their papers. Keep them where the house keeps such things, never in this repository, and delete them when they are no longer needed. What somebody has asked the house to delete has to go there too. The files are those of the site, not of the camera: the site makes a version of its own from every photograph, and one that was exchanged is gone. The house has to keep its originals itself.
 
 **Bringing them back.** Never over the live database, always into a new, empty one beside it, with its Data API switched off. `read -rs NEW_ADDRESS` takes its address, which has the same form as the one above. Then:
 
@@ -345,7 +417,7 @@ Both hold names and telephone numbers of customers, and their papers. Keep them 
 pg_restore --schema=public --no-owner --no-privileges --exit-on-error --dbname "$NEW_ADDRESS" ../kirthi-backup.dump
 ```
 
-Give the pooled address of the new database to the live site as `DATABASE_URL`, and deploy. The old database stays untouched until everybody is content. What came in after the backup stands only there.
+Give the pooled address of the new database to the live site as `DATABASE_URL`, and deploy. The old database stays untouched until everybody is content. What came in after the backup stands only there. Once pieces are sold online or in the boutiques with the admin, there is more to do, and the first step comes before the deployment: [Restoring a backup when pieces are sold online](#restoring-a-backup-when-pieces-are-sold-online).
 
 **Who can sign in is then what it was on the day of the backup.** Somebody who has left since has an account again, and the old password of whoever changed theirs is the right one again. A lost phone that was taken off counts again, and so does a spare code that was used. A phone that was set up after the backup does not count: [Somebody has lost the phone](#somebody-has-lost-the-phone) says how its owner gets in. So the first thing an owner does on the new database, before the others sign in:
 
@@ -366,13 +438,33 @@ read -rs DATABASE_URL && export DATABASE_URL
 COPY_DATABASE_URL="$NEW_ADDRESS&uselibpqcompat=true" pnpm clean:copy
 ```
 
-This takes out the requests, the accounts with the keys of their phones, the record of changes, and every paper, story, commission, testimonial and photograph that visitors do not see. The live database is refused, and until the copy has been cleaned no trial version may use it. Always make such a copy with `pg_dump`. One that the database host makes by itself, by restoring into a new project, cannot be told from the live database and is refused like it.
+This takes out the requests, the orders and complaints, the accounts with the keys of their phones, the record of changes, and every paper, story, commission, testimonial and photograph that visitors do not see. The live database is refused, and until the copy has been cleaned no trial version may use it. Always make such a copy with `pg_dump`. One that the database host makes by itself, by restoring into a new project, cannot be told from the live database and is refused like it.
 
 Then, for Preview alone: its pooled address as `DATABASE_URL`, a `PAYLOAD_SECRET` of its own, stores of its own or none, and no mail server, so that a trial writes to nobody. `pnpm owner:link` makes the first account there. It takes the same three lines in `.env` as for the live site, but those of the trial version. If the live site asks for a second step, the copy does too. In the app it has a name of its own, "Kirthi admin trial".
 
 The host makes its timed calls to the live site alone. So nothing is published at a set time on a trial version, and after a day `/health` says `timed: late` there. That is no fault.
 
 **Rehearsed** on 25 December 2026 on a computer, with a small database that held parts of its own like one at Supabase: backup, bringing it back, the same content in every table, the trial version refused until the copy was cleaned. The files the same way, against stand-ins for the two stores. Before the launch, do all of it once at the two hosts with a third database, and delete that one afterwards.
+
+## Restoring a backup when pieces are sold online
+
+A backup knows nothing of what was sold after it was made. In it those pieces are free, and their orders are not there. Razorpay has the money, and the buyers have their papers. So online buying stays closed until both sides agree again.
+
+1. If the admin still opens, take the tick **Online buying is open** away under **Selling online**, and save. Note the number of the last order that was paid. It also stands in the newest mail "Paid" that the house has got.
+2. Bring the backup into a new database, as above. Before the site gets its address, close online buying in there as well, because on the day of the backup it was open:
+
+   ```bash
+   psql "$NEW_ADDRESS" --command 'UPDATE selling SET "on" = false'
+   ```
+
+3. Give its address to the live site, and deploy. Under **Selling online** it must say "Online buying is closed".
+4. On the tab **Check** the owner opens **Set the last order number** and types in the number of step 1. The next order goes on from there, and no number is given out twice.
+5. On the same tab press **Compare**, with as many days as the backup is old and one more, at most 60.
+6. Every payment without an order now stands on the first screen, with its number. Search the mailbox of the house for that number: the mail "Paid" holds the whole receipt, with the piece, the name and the address. The telephone number of the buyer stands beside the payment at Razorpay. Open the piece, press **Sold in the boutique** and enter the number of the payment. Then call the buyer. The page of his order is gone, so everything about it is settled by telephone, and his receipt still holds. A piece that is made to order has no such button: keep that order on paper, and press **Done** beside the payment.
+7. What was sold or held in the boutiques since the backup is pressed once more. Go through the showcase with the list of pieces.
+8. When nothing is left over, and nothing in the list is free that has been sold, the owner sets the tick again.
+
+The tables of the orders are never taken back on the live site: every order would be gone with them. The only way back is a backup.
 
 ## Safe connections (HSTS)
 

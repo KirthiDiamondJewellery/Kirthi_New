@@ -5,6 +5,8 @@ export const indiaDate = (now: Date) => inIndia(now).toISOString().slice(0, 10)
 export const indiaHour = (now: Date) => inIndia(now).getUTCHours()
 /** The moment a day begins in India, this one or one some days away. */
 export const dayBegins = (now: Date, days = 0) => new Date(Date.parse(`${indiaDate(now)}T00:00:00+05:30`) + days * 24 * 3600_000).toISOString()
+/** A day, given as 2026-12-25, as the database keeps it: its noon in India. So it stays that day wherever it is read. */
+export const noonOf = (day: string) => new Date(`${day}T12:00:00+05:30`).toISOString()
 /**
  * The day in whose early hours something is deleted that is due on this one. The night of a day that has begun is over, so
  * it goes in the next. Nothing when that one is over as well: then it should be gone, and nobody can say when it goes.

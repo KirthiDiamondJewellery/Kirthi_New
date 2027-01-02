@@ -1,5 +1,8 @@
 /** A value for every secret, long and found nowhere else, so that a trace of one in what browsers receive is noticed. */
-export const MARKERS = { BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_verifymarker_0123456789abcdef', PAPERS_READ_WRITE_TOKEN: 'vercel_blob_rw_verifypapers_fedcba9876543210', SMTP_PASS: 'verify-marker-of-the-mail-password', CRON_SECRET: 'verify-marker-of-the-timed-calls', VERCEL_AUTOMATION_BYPASS_SECRET: 'verify-marker-of-the-key-for-previews' }
+export const MARKERS = { BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_verifymarker_0123456789abcdef', PAPERS_READ_WRITE_TOKEN: 'vercel_blob_rw_verifypapers_fedcba9876543210', SMTP_PASS: 'verify-marker-of-the-mail-password', CRON_SECRET: 'verify-marker-of-the-timed-calls', VERCEL_AUTOMATION_BYPASS_SECRET: 'verify-marker-of-the-key-for-previews',
+  RAZORPAY_KEY_ID: 'rzp_test_verifymarkerofthekey', RAZORPAY_KEY_SECRET: 'verify-marker-of-the-secret-of-that-key', RAZORPAY_WEBHOOK_SECRET: 'verify-marker-of-the-messages-from-razorpay',
+  // Next.js works with this one while it builds, so it is a real key: 32 letters in base64.
+  NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: 'dmVyaWZ5LW1hcmtlci1vZi10aGUtYWN0aW9ucy1rZXk=' }
 
 /**
  * The checks that need a site of their own: they build it, fill it, change its settings or take its database away. A run
@@ -23,16 +26,23 @@ export const ONLY_HERE: [id: string, title: string][] = [
   ['template-piece', 'Piece page: full, minimal and stress entries at every width'],
   ['template-pages', 'Lists, collection, article, boutique, page and policy: full and minimal entries, paging, every width'],
   ['filled-lists', 'Links, words, data, pictures and headers of every page once more, with entries in the lists'],
+  ['buying-closed', 'Buying without the keys of Razorpay: every page leads to the house, and none speaks of buying or paying'],
+  ['buying-pages', 'Buying: the piece, the form, an order in every state, complaints and the seller, by finger, by keyboard, without script and in large letters'],
   ['template-stories', 'Bridal stories, commissions and the house blocks: full, minimal, hostile and sixty photographs, at every width'],
   ['filled-stories', 'Links, words, data, pictures and headers of every page once more, with stories and commissions'],
   ['consent', 'Consent: no trace of the consent record, of a hidden block or of the day of a wedding reaches a visitor'],
   ['taking-down', 'Taking down a story and a commission: gone within seconds from everywhere'],
   ['request-form', 'The request form: a slip is said at the field, a line that hangs is noticed, and nothing typed is lost'],
   ['admin-journeys', 'Admin journeys: sign in, enquiry, upload, blocked publish, publish, edit, preview, restore, unpublish, consent'],
+  ['admin-boutique', 'The boutique on a phone: a piece held for a client, sold and back on sale, two taps for each, and no order or name for whoever looks after texts'],
   ['admin-editing', 'Editing in the admin: two screens, the last word, no connection, links, a plan that is carried out, and a gold rate that waits for a yes'],
   ['second-step', 'The second step at sign-in: off, nothing is different; on, the password alone opens nothing'],
   ['outage', 'The database is gone for a moment: what was built stays, the rest says so, and the site recovers by itself'],
   ['silence', 'The database falls silent, or takes nothing new: nobody waits long, everybody is told, and all of it works again at once'],
+  ['shop-walk', 'Online buying by finger, the whole way: a new gold rate, a failed attempt, paid, sent, given back, refunded, and on sale again'],
+  ['shop-bare', 'Online buying without script, the whole way: a wrong field, a bank that answers late, “Look again”, and an order that the buyer cancels'],
+  ['shop-doors', 'Online buying: an order opens at its whole address alone, and no payment is lost when the database is gone for a moment'],
+  ['shop-race', 'Two buyers in the same second, fifty times, and the boutique against the website, ten times: one piece is sold once'],
   ['films', 'Films: whole, named and with their words, and a silent one can be stopped. A list loads its own pictures only'],
   ['scroll-story', 'A story told while scrolling: the picture keeps its place, and each step uncovers its own'],
   ['visual', 'Visual regression: a baseline for the home page'],

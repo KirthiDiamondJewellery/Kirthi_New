@@ -433,9 +433,9 @@ describe('where visitors can see it', () => {
     ])
   })
   it('who answers complaints stands in the mails of the site, on no page, and who is warned stands nowhere', async () => {
-    await payload.updateGlobal({ slug: 'site-settings', data: { name: 'The house', complaints: { name: 'Usha Complaintname', contact: '0484 0000000' } } as never })
+    await payload.updateGlobal({ slug: 'site-settings', data: { name: 'The house', complaints: { name: 'Usha Complaintname', phone: '0484 0000000', email: 'complaints@test.invalid' } } as never })
     expect(await only('site-settings', 'Usha Complaintname')).toMatchObject({ open: [], notes: [], places: [{ name: 'Who answers complaints, Name', seen: false }], says: 'A note with the list of settings of our website, under “Who answers complaints, Name”. Only our staff can see it.' })
-    expect((await look('Usha Complaintname')).contact).toBe('Usha Complaintname, 0484 0000000')
+    expect((await look('Usha Complaintname')).contact).toBe('Usha Complaintname, 0484 0000000, complaints@test.invalid')
     await payload.updateGlobal({ slug: 'gold-rate', data: { warnTo: 'viji.warnname@mail.test' } as never })
     expect(await only('gold-rate', 'viji.warnname@mail.test')).toMatchObject({ open: [], notes: [], places: [{ name: 'Send warnings to', seen: false }], says: 'The address to which warnings about the gold rate go.' })
     await payload.updateGlobal({ slug: 'verification', data: { mailTo: 'viji.toldname@mail.test' } as never })

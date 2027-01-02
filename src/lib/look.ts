@@ -194,7 +194,7 @@ export async function lookFor(req: PayloadRequest, sought: Sought, most = { entr
     lists.push({ list, name: String(config.labels.plural), href, count: ids.length, closed: ids.length - may.length, rest: entries[0]?.once ? 0 : may.length - first.length, entries })
   }
   const { complaints } = await payload.findGlobal({ slug: 'site-settings', depth: 0, overrideAccess: true, req })
-  return { lists, contact: [complaints?.name, complaints?.contact].filter(Boolean).join(', ') || null }
+  return { lists, contact: [complaints?.name, complaints?.phone, complaints?.email].filter(Boolean).join(', ') || null }
 }
 
 const says = (message: string, status: number) => Response.json({ errors: [{ message }] }, { status })

@@ -1,0 +1,110 @@
+=== by courier, with the PAN
+Subject: Paid: W2627-0001, Lotus ring
+
+Take Lotus ring, ref. KD-014, out of the showcase now in Kochi, then press “The piece is with me, I take this order”. Test Buyer has paid ₹2,46,099. By courier to Kochi. A PAN has to be checked. Promised by 7 January 2027.
+
+Open the order:
+https://test.invalid/admin/collections/orders/100
+
+RECEIPT VOUCHER
+Number: W2627-0001 (until you paid: 7KQ2M9XRTW)
+Date: 24 December 2026
+From: Test House LLP, Test Building, A street, Kochi 682001, GSTIN 32ABCDE1234F1Z5
+To: Test Buyer, House 7, Test Lane, Test Nagar, Kochi 682024, Kerala
+Delivered to: Test Buyer, House 7, Test Lane, Test Nagar, Kochi 682024, Kerala (32)
+For: Lotus ring, ref. KD-014. Quantity: 1
+Gold, 18 carat (750), 4.2 g net. Round Diamond, 0.9 ct, natural, colour F, clarity VS1. Certificate GIA 2141000000.
+Gold, 4.2 g of 18 carat (750): ₹37,821 (₹9,005 per gram, rate of 26 December 2026)
+Diamonds: ₹1,80,000
+Labour: ₹21,110
+Value before GST: ₹2,38,931
+CGST 1.5%: ₹3,584 and SGST 1.5%: ₹3,584
+Insured delivery: included
+Received: ₹2,46,099
+Place of supply: Kerala (32)
+Reverse charge: no
+Paid by card through Razorpay on 24 December 2026 at 12:00, payment number pay_1
+Issued electronically by Test House LLP. Customers: +91 98000 00003, orders@test.invalid
+
+=== collected in the other boutique, below the limit
+Subject: Paid: W2627-0001, Lotus ring
+
+Take Lotus ring, ref. KD-014, out of the showcase now in Kochi, then press “The piece is with me, I take this order”. Test Buyer has paid ₹1,22,499. Collected in Calicut. Promised by 7 January 2027.
+
+Open the order:
+https://test.invalid/admin/collections/orders/100
+
+RECEIPT VOUCHER
+Number: W2627-0001 (until you paid: 7KQ2M9XRTW)
+Date: 24 December 2026
+From: Test House LLP, Test Building, A street, Kochi 682001, GSTIN 32ABCDE1234F1Z5
+To: Test Buyer, House 7, Test Lane, Kochi 682024, Kerala
+Collected at: Test House Calicut, A street, Calicut
+For: Lotus ring, ref. KD-014. Quantity: 1
+Gold, 18 carat (750), 4.2 g net. Round Diamond, 0.9 ct, natural, colour F, clarity VS1. Certificate GIA 2141000000.
+Gold, 4.2 g of 18 carat (750): ₹37,821 (₹9,005 per gram, rate of 26 December 2026)
+Diamonds: ₹60,000
+Labour: ₹21,110
+Value before GST: ₹1,18,931
+CGST 1.5%: ₹1,784 and SGST 1.5%: ₹1,784
+Received: ₹1,22,499
+Place of supply: Kerala (32)
+Reverse charge: no
+Paid by card through Razorpay on 24 December 2026 at 12:00, payment number pay_1
+Issued electronically by Test House LLP. Customers: +91 98000 00003, orders@test.invalid
+
+=== made to order
+Subject: Paid: W2627-0001, Lotus ring
+
+Lotus ring, ref. KD-014, made to order: call about the size, and press “I take this order”. Test Buyer has paid ₹2,46,099. By courier to Kochi. A PAN has to be checked. Promised by 7 January 2027.
+
+Open the order:
+https://test.invalid/admin/collections/orders/100
+
+RECEIPT VOUCHER
+Number: W2627-0001 (until you paid: 7KQ2M9XRTW)
+Date: 24 December 2026
+From: Test House LLP, Test Building, A street, Kochi 682001, GSTIN 32ABCDE1234F1Z5
+To: Test Buyer, House 7, Test Lane, Test Nagar, Kochi 682024, Kerala
+Delivered to: Test Buyer, House 7, Test Lane, Test Nagar, Kochi 682024, Kerala (32)
+For: Lotus ring, ref. KD-014. Quantity: 1
+Gold, 18 carat (750), 4.2 g net. Round Diamond, 0.9 ct, natural, colour F, clarity VS1. Certificate GIA 2141000000.
+Gold, 4.2 g of 18 carat (750): ₹37,821 (₹9,005 per gram, rate of 26 December 2026)
+Diamonds: ₹1,80,000
+Labour: ₹21,110
+Value before GST: ₹2,38,931
+CGST 1.5%: ₹3,584 and SGST 1.5%: ₹3,584
+Insured delivery: included
+Received: ₹2,46,099
+Place of supply: Kerala (32)
+Reverse charge: no
+Paid by card through Razorpay on 24 December 2026 at 12:00, payment number pay_1
+Issued electronically by Test House LLP. Customers: +91 98000 00003, orders@test.invalid
+
+=== somebody was faster than the mail
+Subject: Paid: W2627-0001, Lotus ring
+
+Test Buyer has paid ₹2,46,099. By courier to Kochi. A PAN has to be checked. Promised by 7 January 2027.
+
+Open the order:
+https://test.invalid/admin/collections/orders/100
+
+RECEIPT VOUCHER
+Number: W2627-0001 (until you paid: 7KQ2M9XRTW)
+Date: 24 December 2026
+From: Test House LLP, Test Building, A street, Kochi 682001, GSTIN 32ABCDE1234F1Z5
+To: Test Buyer, House 7, Test Lane, Test Nagar, Kochi 682024, Kerala
+Delivered to: Test Buyer, House 7, Test Lane, Test Nagar, Kochi 682024, Kerala (32)
+For: Lotus ring, ref. KD-014. Quantity: 1
+Gold, 18 carat (750), 4.2 g net. Round Diamond, 0.9 ct, natural, colour F, clarity VS1. Certificate GIA 2141000000.
+Gold, 4.2 g of 18 carat (750): ₹37,821 (₹9,005 per gram, rate of 26 December 2026)
+Diamonds: ₹1,80,000
+Labour: ₹21,110
+Value before GST: ₹2,38,931
+CGST 1.5%: ₹3,584 and SGST 1.5%: ₹3,584
+Insured delivery: included
+Received: ₹2,46,099
+Place of supply: Kerala (32)
+Reverse charge: no
+Paid by card through Razorpay on 24 December 2026 at 12:00, payment number pay_1
+Issued electronically by Test House LLP. Customers: +91 98000 00003, orders@test.invalid

@@ -5,8 +5,9 @@ import { savesDraft } from '@/lib/draftSave'
  * Published changes appear within seconds, without a deploy. Outside Next (tests, scripts) this is a no-op.
  * A page that somebody asks for while the change is being stored still reads the old state, and Next.js keeps it as if it
  * were newer than the change, for five minutes or longer. So a little later everything is made new once more.
+ * The address of one page stands alone, as Next.js wants it. With a type beside it, it would fit no page, and nobody would say so.
  */
-export async function refresh(path = '/', type: 'page' | 'layout' = 'layout') {
+export async function refresh(path = '/', type: 'page' | 'layout' | undefined = path === '/' ? 'layout' : undefined) {
   try {
     const { revalidatePath } = await import('next/cache'), { after } = await import('next/server')
     revalidatePath(path, type)
@@ -30,8 +31,8 @@ export const revalidateOnDelete: CollectionAfterDeleteHook = async ({ doc }) => 
   await refresh()
   return doc
 }
-/** What a visitor can see of the gold rate. It is read eleven times a day, and most readings change none of it. */
-const SEEN = ['rate22', 'rate18', 'rate24', 'rateDate', 'keepDays']
+/** What a visitor can see of the gold rate: the prices, and whether a piece can be bought, which waits while a reading is held. The rate is read eleven times a day, and most readings change none of it. */
+const SEEN = ['rate22', 'rate18', 'rate24', 'rateDate', 'keepDays', 'heldRate22']
 export const revalidateGlobal: GlobalAfterChangeHook = async ({ doc, previousDoc, global }) => {
   if (global.slug === 'verification') return doc
   if (global.slug !== 'gold-rate') await refresh()

@@ -1,0 +1,116 @@
+=== by the buyer
+Subject: Order W2627-0001 is cancelled
+
+Dear Test Buyer,
+
+Your order for Lotus ring is cancelled, as you asked. The full amount goes back to the account or card you paid from. We start the refund by 29 December. Your bank then needs up to 10 working days to show it. We will write to you when Razorpay has sent it.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== by the house
+Subject: Order W2627-0001 is cancelled
+
+Dear Test Buyer,
+
+We have to cancel your order for Lotus ring, and we are sorry. A stone has a crack we had not seen. The full amount goes back to the account or card you paid from. We start the refund by 29 December. Your bank then needs up to 10 working days to show it. If you would like another of our pieces instead, call Anu: +91 98000 00001. We will write to you when Razorpay has sent it.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== by staff, because the buyer asked for it
+Subject: Order W2627-0001 is cancelled
+
+Dear Test Buyer,
+
+Your order for Lotus ring is cancelled, as you asked. The full amount goes back to the account or card you paid from. We start the refund by 29 December. Your bank then needs up to 10 working days to show it. We will write to you when Razorpay has sent it.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== paid by transfer
+Subject: Order W2627-0001 is cancelled
+
+Dear Test Buyer,
+
+Your order for Lotus ring is cancelled, as you asked. The full amount goes back to the account your transfer came from. We start the refund by 29 December. Your bank then needs up to 10 working days to show it. We will write to you when we have sent it.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== by the house, while his bank questions the payment
+Subject: Order W2627-0001 is cancelled
+
+Dear Test Buyer,
+
+We have to cancel your order for Lotus ring, and we are sorry. Your bank questions the payment. Your bank is looking into this payment. When it has decided, the money comes back to you: through your bank, or from us. If you would like another of our pieces instead, call Anu: +91 98000 00001. We will write to you when the money is on its way.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== by the house, while the refund is under way
+Subject: Order W2627-0001 is cancelled
+
+Dear Test Buyer,
+
+We have to cancel your order for Lotus ring, and we are sorry. A stone has a crack we had not seen. The full amount is on its way back to the account or card you paid from. If you would like another of our pieces instead, call Anu: +91 98000 00001. We will write to you when Razorpay has sent it.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== by the house, after all of it has gone back
+Subject: Order W2627-0001 is cancelled
+
+Dear Test Buyer,
+
+We have to cancel your order for Lotus ring, and we are sorry. A stone has a crack we had not seen. The full amount is on its way back to the account or card you paid from. If you would like another of our pieces instead, call Anu: +91 98000 00001.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== by the house, because Razorpay itself asked for the refund
+Subject: Order W2627-0001 is cancelled
+
+Dear Test Buyer,
+
+We have to cancel your order for Lotus ring, and we are sorry. Razorpay has asked us to refund this payment. The full amount is on its way back to the account or card you paid from. If you would like another of our pieces instead, call Anu: +91 98000 00001.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== by the house, after his bank has taken the money
+Subject: Order W2627-0001 is cancelled
+
+Dear Test Buyer,
+
+We have to cancel your order for Lotus ring, and we are sorry. Your bank has taken the payment back. The dispute about your payment is settled, and the money goes back to the account or card you paid from. If you would like another of our pieces instead, call Anu: +91 98000 00001.
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints

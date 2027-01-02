@@ -15,8 +15,11 @@ const MINUTE = 60_000
 /** What an error says about the site, without what it says about a person: a database error repeats all that was to be written behind "params", and in quotes what it could not read. */
 export const plain = (message: string, length = 200) => message.split(/\bparams\b/)[0].replace(/(\.{3})?"[^]*"(\.{3})?(?= is not valid JSON)/, '…').replace(/: "[^"]*"/g, ': …').replace(/[^\s@]+@[^\s@]+/g, '…').replace(/\+?\d[\d\s-]{6,}\d/g, '…').slice(0, length).trim()
 
-/** The address of a story or a commission can be the name of a client. And what stands behind /reset/ is the key to somebody's account: the owner shows this list to whoever looks after the site. */
-const nameless = (path: string) => path.split('?')[0].replace(/^\/(brides|bespoke)\/.+/, '/$1/…').replace(/(\/reset\/).+/, '$1…')
+/**
+ * The address of a story or a commission can be the name of a client, that of an order is the key to it, and what stands behind
+ * /reset/ is the key to somebody's account. The owner shows this list to whoever looks after the site.
+ */
+const nameless = (path: string) => path.split('?')[0].replace(/^\/(brides|bespoke|order|complaints)\/.+/, '/$1/…').replace(/(\/reset\/).+/, '$1…')
 
 /** Whether somebody who is signed in sent this. A database that does not say leaves it open, and then what failed is noted. */
 export async function fromTheHouse(sent: Record<string, string | string[] | undefined>) {

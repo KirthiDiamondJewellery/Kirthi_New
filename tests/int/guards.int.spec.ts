@@ -49,13 +49,13 @@ describe('the gold rate', () => {
 
 describe('the timed calls', () => {
   it('are all there, as often as they have to be', () => {
-    expect(JSON.parse(readFileSync('vercel.json', 'utf8')).crons).toEqual([{ path: '/api/payload-jobs/run', schedule: '*/10 * * * *' }, { path: '/gold-rate/refresh', schedule: '15 3-13 * * *' }, { path: '/housekeeping', schedule: '40 18 * * *' }])
+    expect(JSON.parse(readFileSync('vercel.json', 'utf8')).crons).toEqual([{ path: '/api/payload-jobs/run', schedule: '*/10 * * * *' }, { path: '/gold-rate/refresh', schedule: '15 3-13 * * *' }, { path: '/housekeeping', schedule: '40 18 * * *' }, { path: '/orders/tidy', schedule: '*/10 * * * *' }])
   })
   it('answer nobody while the secret is not set at all, and no stranger when it is', async () => {
     vi.stubEnv('CRON_SECRET', undefined)
     for (const authorization of ['Bearer undefined', 'Bearer', '']) expect(isTimedCall(new Headers({ authorization })), authorization).toBe(false)
     vi.stubEnv('CRON_SECRET', 'a-long-random-secret-for-the-host')
-    for (const route of [await import('@/app/(frontend)/gold-rate/refresh/route'), await import('@/app/(frontend)/housekeeping/route')]) expect((await route.GET(new Request('http://localhost/'))).status).toBe(401)
+    for (const route of [await import('@/app/(frontend)/gold-rate/refresh/route'), await import('@/app/(frontend)/housekeeping/route'), await import('@/app/(frontend)/orders/tidy/route')]) expect((await route.GET(new Request('http://localhost/'))).status).toBe(401)
   })
 })
 

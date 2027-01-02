@@ -1,17 +1,124 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import AxeBuilder from '@axe-core/playwright'
+import type { Locator, Page } from '@playwright/test'
 import sharp from 'sharp'
 import { LIMITS, MB } from '../../src/lib/fileKinds'
 import { lookInto } from '../../src/lib/filmPlace'
 import { paper as pdf } from '../../tests/paper'
+import { indiaDate } from '../../src/lib/india'
 import { check, openChromium, until } from './lib'
 import type { Stores } from './papers'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64')
 
+type Who = { email: string; password: string }
+/** Signs somebody in through the real screen. */
+export async function signIn(page: Page, base: string, { email, password }: Who) {
+  await page.goto(base + '/admin/login')
+  await page.fill('input[name="email"]', email)
+  await page.fill('input[name="password"]', password)
+  await page.locator('form button[type="submit"]').click()
+  await page.waitForURL((u) => !u.pathname.includes('/login'), { timeout: 20000 })
+  // The first screen is still on its way, and would break off whatever is opened next.
+  await page.locator('.kd').waitFor({ timeout: 20000 })
+}
+type Res = { ok: boolean; status: number; body: Record<string, any> } // eslint-disable-line @typescript-eslint/no-explicit-any
+/** The same signed-in browser session the admin screens use: requests are made from inside the page. */
+const callFrom = (page: Page) => (method: string, path: string, data?: unknown): Promise<Res> =>
+  page.evaluate(async ([m, p, d]) => {
+    const r = await fetch(p as string, { method: m as string, headers: d ? { 'content-type': 'application/json' } : {}, body: d ? JSON.stringify(d) : undefined })
+    const text = await r.text()
+    let body: unknown = {}
+    try { body = JSON.parse(text) } catch { body = { text: text.slice(0, 300) } }
+    return { ok: r.ok, status: r.status, body } as never
+  }, [method, path, data] as const)
+const uploadFrom = (page: Page) => (name: string, b64: string, to = 'media', data: unknown = {}): Promise<Res> =>
+  page.evaluate(async ([n, file, list, fields]) => {
+    const form = new FormData()
+    form.append('file', new Blob([Uint8Array.from(atob(file), (c) => c.charCodeAt(0))], { type: 'image/png' }), n)
+    form.append('_payload', fields)
+    const r = await fetch('/api/' + list, { method: 'POST', body: form })
+    return { ok: r.ok, status: r.status, body: await r.json() } as never
+  }, [name, b64, to, JSON.stringify(data)] as const)
+
+/**
+ * A step on a screen of staff, by finger: a tap opens it, a second one does it. Gives back what the site says about it: at
+ * the top of the screen that comes anew, or beside the button when nothing has changed.
+ */
+async function press(page: Page, button: string, fill: (form: Locator) => Promise<unknown> = async () => {}): Promise<string> {
+  const step = page.locator('.ko-step', { has: page.locator('form button', { hasText: new RegExp(`^${button}$`) }) }).first(), shut = step.locator('xpath=ancestor-or-self::details[not(@open)]')
+  // Some of them lie in a part of the screen that is closed itself.
+  while (await shut.count()) await shut.first().locator('> summary').tap()
+  await fill(step.locator('form'))
+  const anew = page.waitForEvent('load', { timeout: 20000 }).then(() => true, () => false), no = step.locator('.ko-no:not(:empty)')
+  await step.getByRole('button', { name: button, exact: true }).tap()
+  return (await Promise.race([anew, no.waitFor({ timeout: 20000 }).then(() => false, () => false)])) ? page.locator('.ko-said').innerText() : no.innerText()
+}
+/** These may stand there at once: they send nothing, end nothing, and write to nobody but the house itself and the buyer whose order somebody takes. */
+const AT_ONCE = ['I take this order', 'The piece is with me, I take this order', 'Show the PAN', 'Ask Razorpay now', '30 minutes more', 'Send a test mail', 'Run it now', 'Compare']
+/** A screen for staff on a phone: nothing sticks out at the side, everything to press has room for a finger, no single tap sells, sends or ends anything, and the accessibility engine finds nothing in it. */
+async function easyByFinger(page: Page, name: string, fail: (m: string) => void) {
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    const { across, small, buttons } = await page.evaluate(() => {
+      const seen = (e: Element) => e.checkVisibility() && e.getClientRects().length > 0, room = (e: Element) => e.getBoundingClientRect()
+      return {
+        across: document.documentElement.scrollWidth,
+        small: [...document.querySelectorAll('.ko summary, .ko button, .ko .ko-pick, .ko .ko-link, .ko input:not([type="checkbox"], [type="radio"]), .ko select, .ko textarea')].filter((e) => seen(e) && (room(e).height < 44 || room(e).width < 44)).map((e) => `${e.textContent || e.getAttribute('name')} ${Math.round(room(e).width)} × ${Math.round(room(e).height)}`),
+        buttons: [...document.querySelectorAll('.ko form button')].filter(seen).map((e) => e.textContent ?? ''),
+      }
+    })
+    if (across > width) fail(`${name} is ${across} pixels wide on a phone of ${width}`)
+    if (small.length) fail(`${name} has no room for a finger on a phone of ${width}: ${small.slice(0, 4).join('; ')}`)
+    if (buttons.some((b) => !AT_ONCE.includes(b))) fail(`${name}: one tap is enough for “${buttons.filter((b) => !AT_ONCE.includes(b)).join('”, “')}”`)
+  }
+  const { violations } = await new AxeBuilder({ page }).include('.ko').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
+  for (const v of violations) fail(`${name}: ${v.id} (${v.impact}): ${v.help}. ${v.nodes.slice(0, 2).map((x) => x.target.join(' ')).join('; ')}`)
+}
+
+/**
+ * What staff do with a piece that has been paid, by finger on a phone, until it has arrived (27.3, 2). `page` is signed in,
+ * and as big as a phone. The order needs a PAN, goes by courier, nobody has taken it, and it was paid on an earlier day:
+ * nothing leaves the house on the day of payment. The checks of online buying make such an order and call this.
+ */
+export async function staffWalk(page: Page, base: string, order: number, fail: (m: string) => void, shotsDir?: string) {
+  const now = page.locator('.ko-now :is(li, h2 + p)').first(), state = () => page.locator('.ko-head .ko-state').innerText()
+  const step = async (button: string, says: RegExp, then: string, next: RegExp, fill?: (form: Locator) => Promise<unknown>) => {
+    const said = await press(page, button, fill), stands = await state(), what = await now.innerText()
+    if (!says.test(said)) fail(`After “${button}” staff read “${said}”`)
+    if (stands !== then) fail(`After “${button}” the order stands at “${stands}” and not at “${then}”`)
+    if (!next.test(what)) fail(`After “${button}” the first thing to do is “${what}”`)
+  }
+  await page.goto(`${base}/admin/collections/orders/${order}`)
+  if (!(await now.innerText()).includes('Take it out of the showcase')) fail(`On a new order the first thing to do is “${await now.innerText()}”`)
+  await easyByFinger(page, 'A new order', fail)
+  if (shotsDir) await page.screenshot({ path: `${shotsDir}/admin-order-phone.png` })
+  await step('The piece is with me, I take this order', /^You look after this order/, 'Paid', /PAN/)
+
+  await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Show the PAN', exact: true }).tap()])
+  if (!/\b[A-Z]{5}[0-9]{4}[A-Z]\b/.test(await page.locator('body').innerText())) fail('The page of the PAN does not show it')
+  await Promise.all([page.waitForEvent('load'), page.getByRole('link', { name: 'Back to the order' }).tap()])
+  if (/\b[A-Z]{5}[0-9]{4}[A-Z]\b/.test(await page.locator('body').innerText())) fail('The PAN stands on the screen of the order')
+  await step('PAN checked', /date of birth has been deleted/, 'Paid', /^Write the bill and send it/)
+  await step('I am packing this', /can only ask to cancel/, 'Paid', /^Write the bill and send it/)
+  await step('The courier has the parcel', /^The buyer gets an e-mail/, 'Sent', /./, async (form) => {
+    const box = (name: string) => form.locator(`[name="${name}"]`), full = (await form.innerText()).match(/The full amount: ₹([\d,.]+?)\.?\s/)?.[1] ?? ''
+    for (const [name, value] of Object.entries({ billNumber: 'V-1', billDate: indiaDate(new Date()), courier: 'Test Courier', tracking: 'TC-1', seal: 'S-1', declared: '1000' })) await box(name).fill(value)
+    if (!(await box('huid').inputValue())) await box('huid').fill('AB12CD')
+    await box('how').first().check(); await box('panOnBill').check(); await box('film').check()
+    // Whoever declares less than the full amount cannot even send this off.
+    if (await form.evaluate((f) => (f as HTMLFormElement).checkValidity())) fail('A parcel can be given to the courier for less than its full value')
+    await box('declared').fill(full)
+    if (shotsDir) await page.screenshot({ path: `${shotsDir}/admin-order-send-phone.png` })
+  })
+  await step('Delivered', /^Done\. The buyer can return the piece until/, 'Delivered', /./, async (form) => { await form.locator('[name="day"]').fill(indiaDate(new Date())); await form.locator('[name="proof"]').check() })
+  await easyByFinger(page, 'An order that has arrived', fail)
+}
+
 /** The journeys staff make in the admin, driven through the real screens and the same API the screens use. */
-export async function adminJourneys(base: string, admin: { email: string; password: string }, shotsDir?: string, stores?: Stores) {
+export async function adminJourneys(base: string, admin: Who, shotsDir?: string, stores?: Stores) {
   await check('admin-journeys', 'Admin journeys: sign in, enquiry, upload, blocked publish, publish, edit, preview, restore, unpublish, consent', async ({ fail, note }) => {
     const browser = await openChromium()
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } })
@@ -43,11 +150,7 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
     if ((await send({ name: 'Hidden Field', phone: '+91 90000 00001', website: 'x' })).status !== 200) fail('A request with the hidden field filled in was turned away; it should be stored, with a note for staff')
 
     // 2. Staff sign in through the real sign-in screen and see it on the dashboard.
-    await page.goto(base + '/admin/login')
-    await page.fill('input[name="email"]', admin.email)
-    await page.fill('input[name="password"]', admin.password)
-    await page.locator('form button[type="submit"]').click()
-    await page.waitForURL((u) => !u.pathname.includes('/login'), { timeout: 20000 })
+    await signIn(page, base, admin)
     await page.goto(base + '/admin')
     const dash = page.locator('.kd')
     await dash.waitFor({ timeout: 20000 })
@@ -55,24 +158,7 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
     if (!seen.includes('Verification Visitor')) fail('The new enquiry is not on the dashboard')
     if (seen.includes('Hidden Field') || !/1 more may not be from a person/.test(seen)) fail('The dashboard does not keep the doubtful request apart')
     if (shotsDir) { fs.mkdirSync(shotsDir, { recursive: true }); await page.screenshot({ path: `${shotsDir}/admin-dashboard-desktop.png` }) }
-    // The same signed-in browser session the admin screens use: requests are made from inside the page.
-    type Res = { ok: boolean; status: number; body: Record<string, any> } // eslint-disable-line @typescript-eslint/no-explicit-any
-    const call = (method: string, path: string, data?: unknown): Promise<Res> =>
-      page.evaluate(async ([m, p, d]) => {
-        const r = await fetch(p as string, { method: m as string, headers: d ? { 'content-type': 'application/json' } : {}, body: d ? JSON.stringify(d) : undefined })
-        const text = await r.text()
-        let body: unknown = {}
-        try { body = JSON.parse(text) } catch { body = { text: text.slice(0, 300) } }
-        return { ok: r.ok, status: r.status, body } as never
-      }, [method, path, data] as const)
-    const upload = (name: string, b64: string, to = 'media', data: unknown = {}): Promise<Res> =>
-      page.evaluate(async ([n, file, list, fields]) => {
-        const form = new FormData()
-        form.append('file', new Blob([Uint8Array.from(atob(file), (c) => c.charCodeAt(0))], { type: 'image/png' }), n)
-        form.append('_payload', fields)
-        const r = await fetch('/api/' + list, { method: 'POST', body: form })
-        return { ok: r.ok, status: r.status, body: await r.json() } as never
-      }, [name, b64, to, JSON.stringify(data)] as const)
+    const call = callFrom(page), upload = uploadFrom(page)
 
     const requests = await call('GET', '/api/enquiries?limit=10')
     const names = (requests.body.docs ?? []).map((d: { name: string }) => d.name)
@@ -340,7 +426,16 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
       const back = await call('GET', `/api/pieces/${id}?draft=true`)
       if (back.body.name !== 'Journey piece') fail(`After restoring, the name is “${back.body.name}”`)
     }
-    await call('PATCH', `/api/pieces/${id}`, { _status: 'draft' })
+    // Payload's own button asks first whether the piece has been sold. Whoever only wants to hide it does that on the tab beside it.
+    const sold = await call('PATCH', `/api/pieces/${id}`, { _status: 'draft' })
+    if (sold.ok || !JSON.stringify(sold.body).includes('Has it been sold?')) fail('A free piece came off the site without a question whether it has been sold')
+    await page.goto(base + `/admin/collections/pieces/${id}/now`)
+    // The first press opens the step and says what it does, the second one does it.
+    const hide = page.locator('.ko-step', { hasText: 'Take it off the site' })
+    if (await hide.getByRole('button').isVisible()) fail('One press is enough to take a piece off the site')
+    await hide.locator('summary').click()
+    await hide.getByRole('button', { name: 'Take it off the site' }).click()
+    await page.getByText('The piece is off the site. Nothing has been sold.').waitFor({ timeout: 20000 }).catch(() => fail('Nobody is told that the piece is off the site'))
     const gone = await until(async () => (await fetch(base + '/shop/journey-piece')).status === 404 && !(await text('/shop')).includes('Journey piece'), 20000, 700)
     if (!gone) fail('An unpublished piece is still on the site after 20 seconds')
 
@@ -381,5 +476,60 @@ export async function adminJourneys(base: string, admin: { email: string; passwo
     note('A look for a person by their number, with the answer to them, on a phone. A request that is not used any more is gone from the first screen.')
     note('A bridal story: refused without consent, published with it, and taken off the site with its photograph by the button for a client who no longer agrees, on a phone.')
     note('Not covered yet: building an article with inline media.')
+  })
+
+  await check('admin-boutique', 'The boutique on a phone: a piece held for a client, sold and back on sale, two taps for each, and no order or name for whoever looks after texts', async ({ fail, note, wait }) => {
+    const browser = await openChromium(), phone = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }
+    const page = await (await browser.newContext(phone)).newPage(), other = await (await browser.newContext(phone)).newPage()
+    await signIn(page, base, admin)
+    const call = callFrom(page), texts = { email: 'verification-texts@test.invalid', password: admin.password }
+    const account = await call('POST', '/api/users', { ...texts, name: 'Verification Texts', role: 'contributor' })
+    const picture = await uploadFrom(page)('verification-boutique.png', png.toString('base64'), 'media', { alt: 'A ring on a table', provenance: 'original', source: 'Verification', takenOn: '2026-01-01' })
+    const made = await call('POST', '/api/pieces', { name: 'Boutique piece', slug: 'boutique-piece', images: [{ image: picture.body.doc?.id }], _status: 'published' }), id = made.body.doc?.id
+    if (!id || !account.ok) return fail('The piece or the account for this check could not be made: ' + JSON.stringify([made.body, account.body]).slice(0, 300))
+    const tab = `${base}/admin/collections/pieces/${id}/now`, state = (p: Page) => p.locator('.ko .ko-state').first().innerText()
+    const step = async (p: Page, button: string, says: RegExp, then: RegExp, fill?: (form: Locator) => Promise<unknown>) => {
+      const said = await press(p, button, fill), stands = await state(p)
+      if (!says.test(said) || !then.test(stands)) fail(`After “${button}” the screen says “${said}”, and the piece stands at “${stands}”`)
+    }
+    await signIn(other, base, texts)
+    const theirs = callFrom(other)
+    for (const address of ['orders', 'order-events', 'complaints']) if ((await theirs('GET', `/api/${address}`)).status !== 403) fail(`Whoever looks after texts can read /api/${address}`)
+    for (const address of ['orders/1/step', 'globals/selling/run', 'globals/selling/proof']) if ((await theirs('POST', `/api/${address}`)).status !== 403) fail(`Whoever looks after texts can press what stands behind /api/${address}`)
+
+    for (const [p, who] of [[page, 'the owner'], [other, 'whoever looks after texts']] as const) {
+      await p.goto(tab)
+      if ((await state(p)) !== 'Free.') fail(`A piece that nobody has stands at “${await state(p)}” for ${who}`)
+      await easyByFinger(p, `The tab “Sold or held” of ${who}`, fail)
+    }
+    if (shotsDir) await page.screenshot({ path: `${shotsDir}/admin-boutique-phone.png` })
+    await page.goto(base + '/admin/globals/selling')
+    if (!/^Online buying is closed\./.test(await page.locator('.ko-panel').innerText())) fail('The settings do not say that online buying is closed')
+    await page.goto(base + '/admin/globals/selling/check')
+    await easyByFinger(page, 'The tab “Check” of the settings', fail)
+
+    if (fs.readFileSync('src/lib/orders/claim.ts', 'utf8').includes('Not built yet')) wait('The steps on a piece in the boutique are not built yet.')
+    else {
+      await step(other, 'Hold for a client', /^Held for a client until/, /^Held for a client until/, async (form) => { await form.locator('[name="name"]').fill('Verification Client'); await form.locator('[name="phone"]').fill('+91 98000 00001') })
+      if ((await other.locator('body').innerText()).includes('Verification Client')) fail('Whoever looks after texts reads the name of a client')
+      // Everybody who may know who it is finds the hold on the first screen, and goes on from there.
+      await page.goto(base + '/admin')
+      const held = page.locator('.kd-card', { hasText: 'Held now' }).getByRole('link', { name: 'Boutique piece' })
+      if (!(await held.innerText()).includes('for Verification Client until')) fail('The first screen does not say for whom a piece is held: ' + (await held.innerText()))
+      await held.tap(); await page.waitForURL(/collections\/orders\/\d+$/, { timeout: 20000 }); await page.locator('.ko-now').waitFor()
+      await easyByFinger(page, 'The screen of a hold', fail)
+      if (shotsDir) await page.screenshot({ path: `${shotsDir}/admin-hold-phone.png` })
+      await step(page, 'Sold to this client', /^Noted/, /^Sold in the boutique$/)
+      await other.goto(tab)
+      if (!/^Sold in the boutique on /.test(await state(other)) || (await other.locator('.ko form button').count())) fail(`After the sale somebody else in the boutique reads “${await state(other)}”, or can press something`)
+      await step(page, 'Back on sale', /can be bought again/, /^Free again$/)
+      await page.goto(tab)
+      if ((await state(page)) !== 'Free.') fail(`After the sale was undone the piece stands at “${await state(page)}”`)
+      note('Held by whoever looks after texts, found on the first screen, sold to this client on the screen of the hold, and put back on sale.')
+    }
+    await page.goto(tab)
+    await step(page, 'Take it off the site', /^The piece is off the site/, /^Free\.$/)
+    await call('DELETE', `/api/users/${account.body.doc.id}`); await call('DELETE', `/api/pieces/${id}`); await call('DELETE', `/api/media/${picture.body.doc.id}`)
+    note('At 320 and 390 pixels: room for a finger, nothing sticks out at the side, nothing that sells or ends anything at the first tap, and nothing for the accessibility engine to say.')
   })
 }

@@ -10,11 +10,13 @@ import { roleOf } from './access'
 import * as content from './collections/content'
 import { Documents, Leftovers, Media } from './collections/Media'
 import { SecondSteps } from './collections/SecondSteps'
+import { Complaints, OrderEvents, Orders } from './collections/shop'
 import { Users } from './collections/Users'
 import { prepared } from './fields'
 import { editor } from './fields/editor'
 import { houseFields } from './fields/house'
 import { Announcements, BannedVocabulary, Facts, GoldRate, Home, Navigation, SiteSettings, Verification } from './globals'
+import { Selling } from './globals/selling'
 import { auditChange, auditDelete, auditGlobal } from './hooks/audit'
 import { withoutTheGone, withoutTheGoneInSettings } from './hooks/gone'
 import { listNotCovered, listNotOverNewer, noteSaver, notOverNewer, SAVER, settingsNotOverNewer } from './hooks/olderScreen'
@@ -32,6 +34,7 @@ import { keepTrack } from './lib/leftovers'
 import { isLocalDatabase } from './lib/liveDatabase'
 import { onlyOurStore } from './lib/liveStore'
 import { mailServer } from './lib/mailServer'
+import { orderRules } from './lib/orders/tableRules'
 import { forgotten } from './lib/ownerLink'
 import { siteOrigin } from './lib/site'
 import { fileAddress, limitUploads } from './lib/storage'
@@ -49,6 +52,8 @@ const storage = {
   clientUploads: true,
 }
 
+/** An order has a trail of its own, and a page changes with it only when the step says so (`Deps.refresh`). */
+const OWN_TRAIL = ['orders', 'order-events'], NO_PAGE = ['audit-log', 'enquiries', 'problems', 'users', 'complaints', ...OWN_TRAIL]
 /** Every collection and global is audited, and every published change refreshes the public pages. Staff see no technical tab. */
 const withHouseRules = (c: CollectionConfig): CollectionConfig => {
   // What is written over hours, by more than one person: nobody's work is lost, by them or by another screen.
@@ -63,15 +68,15 @@ const withHouseRules = (c: CollectionConfig): CollectionConfig => {
       afterOperation: [...(c.hooks?.afterOperation ?? []), nameTheRefused],
       beforeValidate: [...(c.hooks?.beforeValidate ?? []), ...(written ? [withoutTheGone] : [])],
       beforeChange: [...(c.hooks?.beforeChange ?? []), written ? noteSaver : listNotCovered],
-      afterChange: [...(c.hooks?.afterChange ?? []), auditChange, ...(['audit-log', 'enquiries', 'problems', 'users'].includes(c.slug) ? [] : [revalidateOnChange])],
-      afterDelete: [...(c.hooks?.afterDelete ?? []), auditDelete, revalidateOnDelete],
+      afterChange: [...(c.hooks?.afterChange ?? []), ...(OWN_TRAIL.includes(c.slug) ? [] : [auditChange]), ...(NO_PAGE.includes(c.slug) ? [] : [revalidateOnChange])],
+      afterDelete: [...(c.hooks?.afterDelete ?? []), auditDelete, ...(['complaints', ...OWN_TRAIL].includes(c.slug) ? [] : [revalidateOnDelete])],
     },
   }
 }
 const withGlobalRules = (g: GlobalConfig): GlobalConfig => ({ ...g, fields: houseFields(g.fields), admin: { ...g.admin, hideAPIURL: true, components: { ...g.admin?.components, elements: { ...g.admin?.components?.elements, beforeDocumentControls: ['@/components/admin/KeepWork#StillUnsaved'] } } }, hooks: { ...g.hooks, beforeOperation: [settingsNotOverNewer, ...(g.hooks?.beforeOperation ?? [])], beforeValidate: [...(g.hooks?.beforeValidate ?? []), withoutTheGoneInSettings], afterChange: [...(g.hooks?.afterChange ?? []), auditGlobal, revalidateGlobal] } })
 
 const withGuardedDoors = (config: SanitizedConfig) => {
-  for (const c of config.collections) if (c.endpoints) c.endpoints = c.endpoints.map(guarded)
+  for (const c of [...config.collections, ...config.globals]) if (c.endpoints) c.endpoints = c.endpoints.map(guarded)
   return config
 }
 
@@ -121,8 +126,9 @@ export default buildConfig({
     content.Pieces, content.Collections, content.Journal, content.Faqs, content.Authors, content.BridalStories, content.CaseStudies, content.Testimonials,
     content.Pages, content.Policies, content.Boutiques, content.People, content.Timeline, content.Techniques,
     Media, Documents, content.Enquiries, content.Redirects, Users, SecondSteps, content.AuditLog, content.Problems, Leftovers,
+    Orders, OrderEvents, Complaints,
   ].map(withHouseRules),
-  globals: [Home, GoldRate, Navigation, SiteSettings, Facts, Announcements, BannedVocabulary, Verification].map(withGlobalRules),
+  globals: [Home, GoldRate, Navigation, SiteSettings, Facts, Announcements, BannedVocabulary, Verification, Selling].map(withGlobalRules),
   // Beside every box for a link stands where it leads just now.
   endpoints: [{ path: '/leads-to', method: 'get', handler: async (req) => {
     if (!roleOf(req)) throw new APIError('Please sign in.', 403, undefined, true)
@@ -160,6 +166,7 @@ export default buildConfig({
     blocksAsJSON: true,
     // A mistyped name is an error, not a new and empty database.
     disableCreateDatabase: true,
+    afterSchemaInit: [orderRules],
   })),
   sharp,
   // The host keeps what is logged, so it holds no person's words. What a colleague is told on the screen is no fault of the

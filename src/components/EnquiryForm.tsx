@@ -1,5 +1,8 @@
-import { boutiques, facts } from '@/lib/cms'
+import { boutiques, cms, facts, seller } from '@/lib/cms'
 import { AMONG_ROBOTS, CHECK_PHONE, signTime } from '@/lib/enquiry'
+import { pagesOf } from '@/lib/selling'
+import { tie } from '@/lib/text'
+import { keeper } from '@/lib/whoSells'
 
 /** Said when a form comes back without JavaScript: what is wrong with a field, at the field, and what stands in the way of the whole request, above it. The address of the page names it, and holds nothing that was typed. */
 const FIELD: Record<string, string> = { name: 'Please give your name.', phone: CHECK_PHONE, message: 'Please keep the message to 4,000 characters.' }
@@ -12,7 +15,7 @@ const WHOLE: Record<string, string> = { many: 'Too many requests have come from 
  * of time, so there the stamp is fetched when it opens.
  */
 export async function EnquiryForm({ page, context, piece, boutique, sent = false, errors = [], inSheet }: { page: string; context: string; piece?: { id: number; name: string } | null; boutique?: string; sent?: boolean; errors?: string[]; inSheet?: boolean }) {
-  const [shops, f] = await Promise.all([boutiques(), facts()])
+  const [shops, f, site] = await Promise.all([boutiques(), facts(), seller()]), privacy = (await pagesOf(await cms(), site.s)).find((p) => p.field === 'privacyPage')
   const call = shops.length ? `Please call ${shops.map((b) => `${b.locality} ${b.phone}`).join(' or ')}.` : 'Please call the boutique.'
   /** When they will hear from the house, as far as the house has said it, and that they can call. */
   const afterwards = [f.answerTime?.trim(), shops.length ? 'If it cannot wait, call us.' : null].filter(Boolean).join(' ')
@@ -46,6 +49,7 @@ export async function EnquiryForm({ page, context, piece, boutique, sent = false
         <input type="hidden" name="context" defaultValue={context} />
         <input type="hidden" name="piece" defaultValue={piece?.id ?? ''} />
         <button className="btn primary" type="submit">Send request</button>
+        <p className="note">{tie(`We use your name, number and message only to answer you. ${keeper(site)} keeps them for ${site.s.enquiryMonths} months.`)}{privacy ? <> How we handle your data, and how to have it deleted: <a href={privacy.path}>Privacy</a>.</> : null}</p>
         {/* What concerns the whole request, and for a screen reader that it is on its way. */}
         <p className="wrong" data-errors role="alert" />
         <p className="vh" role="status" />

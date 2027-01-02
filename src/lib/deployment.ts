@@ -35,10 +35,19 @@ export function notReady(settings: Settings, node: { running: string; pinned: st
   return out
 }
 
+/** Online buying needs all four of its settings or none. With only some of them it stays closed, or a form breaks off when a new version goes live, and nobody would know why. */
+function halfSet(settings: Settings): string[] {
+  const four = { RAZORPAY_KEY_ID: settings.RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET: settings.RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET: settings.RAZORPAY_WEBHOOK_SECRET, NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: settings.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY }
+  const open = Object.entries(four).filter(([, v]) => !v?.trim()).map(([name]) => name)
+  return open.length && open.length < 4 ? [`Online buying has only some of its four settings. Not set: ${open.join(', ')}. Type in all four, or none.`] : []
+}
+
 /** Gaps that do not stop a deployment. They are said, so that nobody is surprised later. */
 export function worthKnowing(settings: Settings): string[] {
-  if (settings.VERCEL_ENV !== 'production') return settings.SMTP_HOST ? ['SMTP_HOST is set for this trial version, so whatever is tried in it is mailed to the house. Take it away for Preview.'] : []
+  const buying = halfSet(settings)
+  if (settings.VERCEL_ENV !== 'production') return [...(settings.SMTP_HOST ? ['SMTP_HOST is set for this trial version, so whatever is tried in it is mailed to the house. Take it away for Preview.'] : []), ...buying]
   return [
+    ...buying,
     ...(settings.SMTP_HOST ? [] : ['SMTP_HOST is not set, so the site sends no mail. Requests are stored in the admin, which says that nobody was told.']),
     ...(settings.PAPERS_READ_WRITE_TOKEN ? [] : ['PAPERS_READ_WRITE_TOKEN is not set, so the site takes no signed papers. Every story of a client asks for one.']),
     ...(settings.INDEXNOW_KEY ? [] : ['INDEXNOW_KEY is not set, so Bing hears of changes later.']),

@@ -1,0 +1,95 @@
+=== by courier, within the 7 days
+Subject: Order W2627-0001: delivered
+
+Dear Test Buyer,
+
+Your piece was delivered on 25 December 2026. We hope that it is what you wished for.
+
+If you change your mind, tell us by 1 January. Trying it on is fine; it must not have been worn beyond that, and its certificate comes back with it. We collect it at an address in India, insured, at our cost, and refund what you paid.
+If it is faulty or not as described, tell us, also later. You choose: we repair it, replace it if we can, or take it back and refund you in full. It costs you nothing.
+You can have the purity of this hallmarked jewellery checked at any Assaying and Hallmarking Centre recognised by the Bureau of Indian Standards.
+
+For all this there is a button in your order:
+https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== collected, while there is no courier
+Subject: Order W2627-0001: collected
+
+Dear Test Buyer,
+
+Your piece was collected on 25 December 2026. We hope that it is what you wished for.
+
+If you change your mind, tell us by 1 January. Trying it on is fine; it must not have been worn beyond that, and its certificate comes back with it. Bring it back to a boutique, or call us and we collect it at our cost, and refund what you paid.
+If it is faulty or not as described, tell us, also later. You choose: we repair it, replace it if we can, or take it back and refund you in full. It costs you nothing.
+You can have the purity of this hallmarked jewellery checked at any Assaying and Hallmarking Centre recognised by the Bureau of Indian Standards.
+
+For all this there is a button in your order:
+https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== made to order, too light for a hallmark
+Subject: Order W2627-0001: delivered
+
+Dear Test Buyer,
+
+Your piece was delivered on 25 December 2026. We hope that it is what you wished for.
+
+If it is faulty or not as described, tell us, also later. You choose: we repair it, replace it if we can, or take it back and refund you in full. It costs you nothing.
+
+For all this there is a button in your order:
+https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== said late, when the 7 days are over
+Subject: Order W2627-0001: delivered
+
+Dear Test Buyer,
+
+Your piece was delivered on 17 December 2026. We hope that it is what you wished for.
+
+If it is faulty or not as described, tell us, also later. You choose: we repair it, replace it if we can, or take it back and refund you in full. It costs you nothing.
+You can have the purity of this hallmarked jewellery checked at any Assaying and Hallmarking Centre recognised by the Bureau of Indian Standards.
+
+For all this there is a button in your order:
+https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== for the second time, after a repair
+Subject: Order W2627-0001: delivered
+
+Dear Test Buyer,
+
+Your piece is with you again. We hope that all is well with it now.
+
+If it is faulty or not as described, tell us, also later. You choose: we repair it, replace it if we can, or take it back and refund you in full. It costs you nothing.
+You can have the purity of this hallmarked jewellery checked at any Assaying and Hallmarking Centre recognised by the Bureau of Indian Standards.
+
+For all this there is a button in your order:
+https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints

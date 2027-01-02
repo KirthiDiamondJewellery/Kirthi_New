@@ -41,8 +41,8 @@ async function load(origin: string, maxAge: number, patience: number, event?: Ne
   return index
 }
 
-/** Addresses the site answers that are not documents. */
-const BUILT_IN = /^\/(health|site-index|page-not-found|page-removed|preview|enquire(\/stamp)?|gold-rate\/refresh|housekeeping|admin(\/.*)?)$/
+/** Addresses the site answers that are not documents. That of an order or a complaint is known to one person, so it stands on no list. */
+const BUILT_IN = /^\/(health|site-index|page-not-found|page-removed|preview|enquire(\/stamp)?|buy\/[^/]+|order\/(return|unknown|[0-9a-f]{40}(\/step)?)|complaints\/[^/]+|orders\/tidy|gold-rate\/refresh|housekeeping|admin(\/.*)?)$/
 const HOUSE = siteOrigin().replace(/^https?:\/\//, '')
 
 export async function proxy(request: NextRequest, event?: NextFetchEvent) {
