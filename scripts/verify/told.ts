@@ -22,23 +22,24 @@ async function roundTheLine(page: Page, story: Locator) {
     const box = stage.querySelector('.media')!.getBoundingClientRect(), top = next.getBoundingClientRect().top
     return top > innerHeight - 10 ? null : { x: Math.ceil(box.left) + 2, y: Math.floor(top) - 4, width: Math.floor(box.width) - 6, height: 10 }
   }, from)
-  let most = 0, line = 1
+  let most = 0, line = 1, thick = 0
   for (const from of [30, 7]) {
     const clip = await at(from)
     if (!clip) continue
     const { data, info } = await sharp(await page.screenshot({ clip })).removeAlpha().raw().toBuffer({ resolveWithObject: true }), row = info.width * 3, phone = (await page.evaluate(() => innerWidth)) < 900
     for (let i = 0; i < data.length; i++) most = Math.max(most, Math.abs(data[i] - data[(phone ? 0 : Math.floor(i / row) * row) + (i % 3)]))
   }
-  const clip = await at(-0.5), width = page.viewportSize()!.width, colour = await story.evaluate((l) => getComputedStyle(l.querySelectorAll('.edge')[1], '::before').backgroundColor.match(/[\d.]+/g)!.slice(0, 3).map(Number))
+  const clip = await at(-0.5), width = page.viewportSize()!.width, { colour, high } = await story.evaluate((l) => { const s = getComputedStyle(innerWidth < 900 ? l.querySelectorAll('.edge')[1] : l.children[1], '::before'); return { colour: s.backgroundColor.match(/[\d.]+/g)!.slice(0, 3).map(Number), high: parseFloat(getComputedStyle(l).getPropertyValue('--line-high')) } })
   if (clip) {
     const { data } = await sharp(await page.screenshot({ clip: { ...clip, x: clip.x + clip.width / 2, width: 1 } })).removeAlpha().raw().toBuffer({ resolveWithObject: true })
     const off = Array.from({ length: data.length / 3 }, (_, i) => Math.max(...colour.map((c, n) => Math.abs(c - data[i * 3 + n]))))
     // One picture of it for whoever reads the report.
     await page.screenshot({ path: `verify-report/screens/told-${page.context().browser()!.browserType().name()}-${width}.png` })
+    thick = off.filter((v) => v < 12).length - high
     line = Math.min(...off) / Math.max(1, Math.min(off[0], off.at(-1)!))
   }
   await story.evaluate((l) => l.querySelectorAll<HTMLElement>('.said').forEach((s) => { s.style.visibility = '' }))
-  return { most, line }
+  return { most, line, thick }
 }
 
 /**
@@ -144,8 +145,9 @@ export async function toldWhileScrolling(page: Page, url: string, fail: Say) {
         return [...out]
       })
       if (wrong.length) { say(`${name}: ${wrong.slice(0, 4).join('; ')}`); continue }
-      const { most, line } = await roundTheLine(page, story)
+      const { most, line, thick } = await roundTheLine(page, story)
       if (most > 8) say(`${name}: something of the next picture or of its line shows before the line has reached the picture (${most} of 255 from the ground beside it)`)
+      if (thick > 0) say(`${name}: the line on the picture is ${thick} px thicker than it should be`)
       if (line > 0.6) say(`${name}: no line is to be seen where the next picture begins (${Math.round(line * 100)}% as far from its colour as the photograph)`)
       const second = () => story.evaluate((l) => { const to = l.querySelectorAll('[data-zoom]')[1], b = to.getBoundingClientRect(); return [b.top + 5, b.bottom - 5].every((y) => to.contains(document.elementFromPoint(b.left + b.width / 2, y))) })
       const lines = () => story.evaluate((l) => [...l.children].map((li) => Math.round(li.getBoundingClientRect().top)).join(', '))
