@@ -65,10 +65,11 @@ What the house leaves empty is left out, and the page closes up.
 - Drafts save themselves. A preview shows them as on a phone, a tablet and a desktop screen. An entry can be published at a set time, and the first screen says what is planned and what did not happen. The last 50 versions are kept, to go back to. The home page, the settings, and the lists "Authors", "People", "Timeline", "Craft techniques" and "Testimonials and press" have no drafts: what is saved there counts on the site at once.
 - When an entry, a photograph or a page of the settings is open on two screens, the older one cannot write over the newer one: nothing is saved from it, and it says who changed what it holds, and when. Whatever the house writes, from a piece to a quote, lies in a trash for 30 days when it is deleted, and can be brought back. Photographs, films, papers, requests, redirects and accounts are deleted for good.
 - A link that would lead nowhere says so while it is being written, and is left out of the page.
-- Three roles: owner, editor, and contributor, who writes drafts and cannot publish. A record says who changed which entry, and when.
+- Three roles: owner, editor, and contributor, who writes drafts and cannot publish. A record says who changed which entry and when, who signed in, and who opened a request.
 - It refuses to publish a word the house does not use, a gap in square brackets that nobody has filled in, a link to a page that does not exist, a picture without a description or its origin, a picture extended with AI that the owner has not approved, and the story of a client without the consent ticked and the signed paper attached.
 - The words of a client, entered under "Testimonials and press" or in their story or commission, appear nowhere until the house has ticked that the person agreed. The section "Pull quote" asks for no tick, so the words of a client do not belong there. When a client takes back their consent, the button "The client no longer agrees" takes the story down, and with it every photograph and film in it that no other page shows. Those that are shown elsewhere too are listed, and the house decides about them.
-- The library keeps a web version of each photograph, at most 2,880 pixels on the longer side. The camera's own files stay with the house. What is said in a film can stand on it as captions, from a file or as pasted text.
+- For somebody who asks what the house holds about them, one look searches every list, and an answer to them is written from what was found, for staff to copy. A request can carry the right name and number beside what was sent, and a tick that it is not used any more, with the day on which the site deletes it.
+- The library keeps a web version of each photograph, at most 2,880 pixels on the longer side. The camera's own files stay with the house. What is said in a film can stand on it as captions, from a file or as pasted text. The place and the hour that a phone writes into its pictures and films do not reach the site. A film that still tells its place is refused.
 
 ### By itself, once it is hosted
 
@@ -100,15 +101,15 @@ One app: Next.js 16 for the pages, Payload CMS 3 for the admin, with a Postgres 
 | Send mail | No mail service is connected (A11). Requests are kept in the admin. |
 | Sell online | Designed, not built yet. To open, it needs the Razorpay account, the final terms and the accountant's answers. |
 | Have the necklace on the home page, and more movement | Three versions are being made, and the owner chooses one, or none. The necklace also needs its photograph. |
-| Ask for a second step at sign-in | Not decided (A13) |
+| Ask for a second step at sign-in | Built and switched off. Who is asked for it is not decided (A13). |
 | Count visitors | Not decided (A20). Search Console shows how many come from Google. |
-| Say under the request form what happens to the data | The owner decides the sentence, and how long requests are kept (`docs/questions.md`). Until then nothing deletes them by itself. |
+| Say under the request form what happens to the data | The owner decides the sentence, and how long requests are kept (`docs/questions.md`). Until then the site deletes only those for which staff have set a day. |
 
 **Waits for whoever looks after the site**
 
 | Not yet | Why |
 |---|---|
-| Keep signed papers under lock | The store for files is open to everybody who has the address of a file. The closed store has to be there before the first signed consent is uploaded. |
+| Take signed papers | The store with a lock is built, and waits for its key from the host (`docs/runbook.md`, "The locked store for papers"). Until then the admin refuses a signed paper, because the other store opens a file to everybody who has its address. |
 | Make lighter copies of films for phones | The owner has put it off until the first real film is ready. |
 | Show its speed with real photographs | So far only a small test picture was used: 1.6 to 1.8 seconds measured, up to 3.2 estimated. The hosted site will tell (A17). |
 | Let the house change every word | Titles and introductions of The Boutique, The Journal and Contact, and what the first two say while nothing is listed, can be written in the admin, under Pages. How a bridal story, a commission and the page of a boutique end is written under Navigation, "How a page ends". Still in the code: headings inside pages, the words on some buttons, the labels of the form, the error pages. |
