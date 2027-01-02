@@ -19,7 +19,7 @@ On 26 December 2026 nothing in this paper had been tried at either host. What ha
 Every setting is listed in `.env.example`. In the project at the host they are typed in under **Settings**, **Environment Variables**, once for **Production**, the live site, and once for **Preview**, the trial versions.
 
 - Secrets are typed in there and nowhere else: not into a file, a chat or an e-mail. There are two exceptions, both short. [Commands against the live site](#commands-against-the-live-site) read two of them from a file that is deleted afterwards. The commands under [Backups](#backups) take theirs from one window, which is closed afterwards.
-- Keep a copy of `DATABASE_URL`, `PAYLOAD_SECRET` and `BLOB_READ_WRITE_TOKEN` in a password manager. The commands below need them, and the host never shows a setting of the kind "Secret" again.
+- Keep a copy of `DATABASE_URL`, `PAYLOAD_SECRET`, `BLOB_READ_WRITE_TOKEN` and `PAPERS_READ_WRITE_TOKEN` in a password manager. The commands below need them, and the host never shows a setting of the kind "Secret" again.
 - **A changed setting counts only from the next deployment.** Open **Deployments**, press the three dots beside the one marked **Current**, or the newest while none is, and choose **Redeploy**. Its code has passed the [two checks](#every-later-deployment) already, so it goes live at once. Look at `/health` and the home page then.
 
 | Setting | What it is, and what happens without it |
@@ -351,7 +351,8 @@ Give the pooled address of the new database to the live site as `DATABASE_URL`, 
 
 1. Under **Users**, delete whoever has left, and type a new password for whoever has changed theirs because somebody else knew it.
 2. If the site asks for a second step: under **Site settings**, **Signing in and the record**, set **Ask for a second step** to "Nobody", save, and then back to what it was. Everybody sets it up anew at their next sign-in, and deletes the old entry in the app.
-3. Delete the requests once more that somebody had asked the house to delete.
+3. Delete the requests once more that somebody had asked the house to delete. Those that were marked before the backup and whose day has come go by themselves in the next night.
+4. Look at the list **Documents**. Papers that were moved into the locked store since the backup are named there as lying in the open one, where their files are gone. Bring the files back as below, and move these papers once more.
 
 When files are missing in a store, `pnpm bring:files ../kirthi-files` puts back those that the database names, each into the store it belongs in, and overwrites nothing. It needs the keys of both stores as above, and in the same window the address of the database that the live site uses:
 

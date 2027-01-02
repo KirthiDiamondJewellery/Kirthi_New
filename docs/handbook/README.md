@@ -2,7 +2,7 @@
 
 This is for everybody who writes on the website, answers its requests or looks after its prices. You sign in at `/admin` on the website's address, on a phone or a computer.
 
-It describes the admin as it is on 25 December 2026. The last part says what is still missing.
+It describes the admin as it is on 2 January 2027. The last part says what is still missing.
 
 ![The dashboard on a phone](admin-dashboard-phone.png)
 
@@ -77,7 +77,7 @@ On the page of your account you see how many spare codes are left, and can have 
 
 ## Who did what
 
-Under Settings, **Record of changes**, the owner sees who changed, published, took down or deleted something, and when. It also says who signed in and from which kind of device, for example "a phone with Android", that a wrong code was refused, and who opened a request from the website: one line for each person, request and day. The list of requests shows names and numbers too, so whoever reads it stands there as well, once a day, as "list opened". The first page of the admin names the five newest requests, and that leaves no line. Nobody can change the record.
+Under Settings, **Record of changes**, the owner sees who changed, published, took down or deleted something, and when. It also says who signed in and from which kind of device, for example "a phone with Android", that a wrong code was refused, who has looked for a person, and who opened a request from the website: one line for each person, request and day. The list of requests shows names and numbers too, so whoever reads it stands there as well, once a day, as "list opened". The first page of the admin names the five newest requests, and that leaves no line. Nobody can change the record.
 
 A line keeps the list and the number of an entry, and not what it is called. The title you read there is looked up at that moment, so it is the one the entry has now. When an entry is gone for good, only its kind and number are left, for example "Enquiry 12". Lines from before that was so keep the title they were written with.
 
@@ -272,7 +272,7 @@ Each story has its own address, `/brides/` followed by its name, and leads to th
 
 Within seconds the page is gone from its address, from every page that showed it, and from the lists search engines read. Every photograph and film in it goes too, unless another page shows it. The screen names those: open each one and decide. When you have removed one from the other page, come back to the story: it then offers to take it off the site as well. If the client is quoted on the site too, open their words under **Testimonials and press** and untick **The person has agreed to be quoted**. A search engine removes its own copy when it next visits.
 
-The story and the signed paper stay in the admin, so that the house can show what was agreed, and until when. If the story lies in the trash already, open it there and do the same: its page is gone, but its photographs are not. Restore it if the house is to keep what it says about the consent, because the trash is emptied after a month. To remove everything for good, delete the story first and tick **Skip trash and delete permanently**, then delete the photographs, then the paper.
+The story and the signed paper stay in the admin, so that the house can show what was agreed, and until when. Only the owner and the editors can open the paper. If its page offers **Move it into the locked store**, do that now. If the story lies in the trash already, open it there and do the same: its page is gone, but its photographs are not. Restore it if the house is to keep what it says about the consent, because the trash is emptied after a month. To remove everything for good, delete the story first and tick **Skip trash and delete permanently**, then delete the photographs, then the paper.
 
 If the client signs a new paper later, choose it in the story and clear the day under **Taken back on**. Untick **Take it off the site** on each photograph, and publish.
 
