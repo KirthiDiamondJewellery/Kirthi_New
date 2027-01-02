@@ -29,10 +29,10 @@ describe('the chapter on orders in the handbook', () => {
 })
 
 describe('the handbook', () => {
-  it('leads to parts of its own, and shows pictures that are there', () => {
+  it('leads to parts of its own, and to files and pictures that are there', () => {
     const parts = [...handbook.matchAll(/^##+ (.+)$/gm)].map((m) => `#${m[1].toLowerCase().replace(/[^\w -]/g, '').replaceAll(' ', '-')}`)
     const links = [...handbook.matchAll(/(!?)\[[^\]]+\]\(([^)]+)\)/g)].map(([, picture, to]) => ({ picture, to }))
     expect(links.length).toBeGreaterThan(20)
-    expect(links.filter(({ picture, to }) => (picture ? !existsSync(path.join('docs/handbook', to)) : !parts.includes(to))).map(({ to }) => to)).toEqual([])
+    expect(links.filter(({ picture, to }) => (!picture && to.startsWith('#') ? !parts.includes(to) : !existsSync(path.join('docs/handbook', to)))).map(({ to }) => to)).toEqual([])
   })
 })

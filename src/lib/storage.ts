@@ -164,7 +164,7 @@ export const uploadRules = (library: Library): CollectionBeforeOperationHook => 
     if (library === 'media' && staff) await noPlace(req.file)
   }
   // Before anything is held for this entry: noting the folder ends the transaction (see atOnce), and would let it go.
-  if (ours && staff && hasStore(shelf)) await ownFolder(req, shelf)
+  if (ours && staff && hasStore(shelf) && !placeInOwn(req)) await ownFolder(req, shelf)
   if (req.file && (ours || photograph)) req.file.name = await freeName(req, shelf, req.file.name, photograph ? '.webp' : undefined)
   if (ours && req.file) {
     // Where a file lies is for the site to say, not for a form: of a paper it also tells which store has it. In the folder of the one it replaces it would be looked for in the wrong store, once the key for papers has been set or taken away in between.

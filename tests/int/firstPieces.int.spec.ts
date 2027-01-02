@@ -516,6 +516,15 @@ describe('pnpm load:pieces', () => {
       expect((await run([folder, 'write'], store.env)).said).toContain('1 piece made')
     }, 120_000)
 
+    it('sends each photograph once, although two people load the same folder at the same moment', async () => {
+      const folder = await folderWith({ Pieces: [{ 'Reference number': 'P7', Name: 'Invented' }] }, Object.fromEntries([1, 2, 3].map((n) => [`P7-${n}.jpg`, photo(`P7 ${n}`)]))), was = (await newest('media')).length, before = await forgotten()
+      const both = await Promise.all([run([folder, 'write'], store.env), run([folder, 'write'], store.env)])
+      expect(both.map((r) => r.ok), both.map((r) => r.said).join('\n')).toEqual([true, true])
+      expect([(await newest('media')).length - was, store.files.size, await photographs(await piece('P7'))]).toEqual([3, 6, ['P7-1.webp', 'P7-2.webp', 'P7-3.webp']])
+      // A folder that was noted and then not needed is empty. The night takes it off the list.
+      expect((await forgotten()).filter((f) => !before.includes(f) && [...store.files.keys()].some((k) => k.startsWith(f)))).toEqual([])
+    }, 120_000)
+
     it('writes down first what it is about to send, so that nothing is forgotten in the store when it is ended at that very moment', async () => {
       const folder = await own('P6', 'P6'), before = await forgotten(), set = store.files.set.bind(store.files)
       const command = spawn('pnpm', ['-s', 'load:pieces', folder, 'write'], { env: { ...process.env, ...NONE, VERCEL_ENV: '', NODE_ENV: 'production', ...store.env }, detached: true, stdio: 'ignore' })
@@ -523,7 +532,7 @@ describe('pnpm load:pieces', () => {
       await new Promise((ended) => command.on('exit', ended))
       store.files.set = set
       const lost = [...store.files.keys()], noted = (await forgotten()).filter((f) => !before.includes(f))
-      expect([lost.length > 0, lost.filter((f) => !noted.includes(f)), await piece('P6')]).toEqual([true, [], undefined])
+      expect([lost.length > 0, lost.filter((f) => !noted.some((folder) => f.startsWith(folder))), await piece('P6')]).toEqual([true, [], undefined])
       // The next run makes it whole, and the site takes the others out in the night.
       expect((await run([folder, 'write'], store.env)).said).toContain('1 piece made')
       expect((await forgotten()).filter((f) => !before.includes(f)).sort()).toEqual(noted.sort())

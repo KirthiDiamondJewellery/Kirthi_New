@@ -330,7 +330,8 @@ describe('the price that the site works out', () => {
   it('is said to be too low when nothing is written for the labour or for the stones', async () => {
     expect(await says([{ Labour: null }, {}, { Labour: 0 }, { Labour: null, 'Fixed price instead': 90000 }, { Labour: null, 'Gold to charge': null }, { Labour: null }])).toEqual([without('Labour', 'KD-1 and KD-6')])
     const diamond = { Stone: 'Polki' }, ruby = { Stone: 'Ruby' }
-    expect(await says([{}, { Diamonds: 50000 }, { 'Coloured stones': 900 }, { Diamonds: 0, 'Coloured stones': 0 }], [[1, diamond], [1, ruby], [2, diamond], [3, diamond], [3, ruby], [4, diamond], [4, ruby]])).toEqual([without('Diamonds', 'KD-1 and KD-3'), without('Coloured stones', 'KD-1')])
+    // For the first one no stone has a value at all. Then the site works out no price, and the report says so under “Still missing”.
+    expect(await says([{}, { Diamonds: 50000 }, { 'Coloured stones': 900 }, { Diamonds: 0, 'Coloured stones': 0 }], [[1, diamond], [1, ruby], [2, diamond], [3, diamond], [3, ruby], [4, diamond], [4, ruby]])).toEqual([without('Diamonds', 'KD-3')])
   })
   it('does not count when a fixed one is written, and that is said', async () => {
     const fixed = { 'Fixed price instead': 90000 }, none = { ...fixed, Labour: null }

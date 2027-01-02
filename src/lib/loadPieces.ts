@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto'
+import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { APIError, type CollectionSlug, createLocalReq, type Field, isolateObjectProperty, type Payload, type Where } from 'payload'
@@ -8,7 +8,7 @@ import type { Piece as Entry } from '@/payload-types'
 import { bare, numbered } from './cells'
 import { inOrder, type Photograph, type Piece, type Read, some as someOf } from './firstPieces'
 import { ratesToday } from './goldRate'
-import { remember } from './leftovers'
+import { ownFolder } from './leftovers'
 import { whose } from './liveDatabase'
 import { storeFor } from './liveStore'
 import { type MediaLike, provenanceProblems } from './mediaRules'
@@ -19,6 +19,7 @@ import { alone, backWhen, GONE, inHand, markOf, problemsOf, TRASHED } from './pr
 import { gapsOf } from './pricing'
 import { modeNow } from './selling'
 import { forgetUpload } from './storage'
+import { hasStore } from './stores'
 import { andList, oneLine } from './text'
 
 type Row = Record<string, unknown>
@@ -164,14 +165,13 @@ export async function loadPieces(payload: Payload, read: Read, { write = false, 
     tell(p.name, [...toSend].indexOf(p) + 1, toSend.size)
     const data = await readFile(p.path).catch(() => null), name = `${path.basename(p.name, path.extname(p.name))}.${p.type.slice('image/'.length).replace('jpeg', 'jpg')}`
     if (!data || createHash('sha256').update(data).digest('hex') !== p.mark) throw new Error(`${p.name} has changed since the folder was read. Run the same command again.`)
-    const by = await fresh(), aside = await fresh(), forget = () => forgetUpload({ collection: payload.collections.media.config, req: by } as never)
-    // Noted over another connection, so that it stays when this is ended in the middle: the site then takes these files out of the store in the night.
-    by.context.beforeSending = (files: string[]) => remember(aside, 'media', files)
+    const by = await fresh(), forget = () => forgetUpload({ collection: payload.collections.media.config, req: by } as never)
+    // In the store each photograph has a folder of its own, at an address that nobody can guess. It is noted down now: when this is ended in the middle, the site takes the files out of the store in the night.
+    if (hasStore('media')) await ownFolder(by, 'media')
     const done = await alone(by, 'pieces', p.name, async () => {
       const had = (await library(by, p))(p)
       if (had?.entry) return { id: had.entry.id, is: 'same' as const }
-      // In the store each upload has a folder of its own, at an address that nobody can guess.
-      const { id } = await payload.create({ collection: 'media', data: { ...p.boxes, ...(process.env.BLOB_READ_WRITE_TOKEN && { prefix: randomUUID() }) }, file: { data, mimetype: p.type, name, size: data.length }, req: by })
+      const { id } = await payload.create({ collection: 'media', data: { ...p.boxes }, file: { data, mimetype: p.type, name, size: data.length }, req: by })
       await note(ofPhoto(p), { id, mark: wordsOf(p.boxes) }, by)
       return { id, is: 'made' as const }
     }).catch(async (e) => { await forget(); throw e })

@@ -26,7 +26,11 @@ export async function remember(req: PayloadRequest, library: Shelf, paths: strin
 }
 
 const OWN = 'ownFolder'
-/** What the site itself sends gets a folder of its own, as an upload does. That stands on the list before anything is sent, and until the entry is stored. */
+/**
+ * What the site itself sends gets a folder of its own, as an upload does. That stands on the list before anything is sent,
+ * and until the entry is stored. Whoever holds something for the entry asks for the folder before: noting it ends the
+ * transaction (see atOnce), and whatever was held would be let go.
+ */
 export async function ownFolder(req: PayloadRequest, library: Shelf) {
   const prefix = newFolder(library)
   await atOnce(req, () => remember(req, library, [`${prefix}/`]))
@@ -105,8 +109,6 @@ export const keepTrack = (config: Config): Config => ({
       const { doc, previousDoc, req } = args
       if (!(req.file ?? (req.context._payloadCloudStorage as { file?: unknown } | undefined)?.file) || req.context.skipCloudStorage) return doc
       req.context[SENT] = placesOf(doc)
-      // Whoever can be ended at any moment notes down first what is about to be sent (see loadPieces.ts).
-      await (req.context.beforeSending as ((files: string[]) => Promise<unknown>) | undefined)?.(placesOf(doc))
       // The plugin deletes the files of the entry as it was before. It is not told of any.
       const now = await Promise.resolve(send({ ...args, previousDoc: undefined })).catch((e) => {
         if (e instanceof BlobError || e instanceof TypeError) throw new APIError('Nothing was saved, because the file store did not take the file. Please try again in a few minutes.', 503, undefined, true)
@@ -114,6 +116,8 @@ export const keepTrack = (config: Config): Config => ({
       })
       const places = placesOf(now)
       await req.payload.db.deleteMany({ collection: 'leftovers', where: { path: { equals: `${(now as Filed).prefix}/` } }, req })
+      // It belongs to this entry now. Another file of the same request gets one of its own.
+      delete req.context[OWN]
       await takeOut(req, library, placesOf(previousDoc ?? {}).filter((p) => !places.includes(p)))
       return now
     }
