@@ -193,6 +193,29 @@ describe('a paper, once there is a locked store', () => {
     await now.payload.delete({ collection: 'bridal-stories', id })
     await remove(paper)
   })
+  it('does not show its name or its place to a contributor, however the question is put', async () => {
+    const paper = await saved(await sent('consent of zulekha.png', await scan(), { kind: 'Consent', title: 'Of Zulekha Nobody' })), area = '/api/bridal-stories'
+    const { doc: { id } } = (await (await post(`${area}?draft=true`, { title: 'A story', _status: 'draft', consent: { document: paper.id } }, who.editor)).json()) as { doc: { id: number } }
+    const shot = (await now.payload.create({ collection: 'media', data: { alt: 'A ring', provenance: 'original', source: 'Studio', takenOn: '2026-01-01', consentPaper: paper.id } as never, file: { data: await scan(30), mimetype: 'image/png', name: 'ring.png', size: (await scan(30)).length } })) as { id: number }
+    const all = 'depth=5&draft=true&trash=true&showHiddenFields=true&overrideAccess=true&populate[documents][filename]=true&populate[documents][prefix]=true&select[consent]=true&select[consentPaper]=true&joins=false'
+    const ask = async (path: string, as: Record<string, string>) => { const r = await call(path, { headers: as }); return [r.status, await r.text()] as const }
+    const places = [`${area}/${id}?${all}`, `${area}?${all}`, `${area}/versions?${all.replace('select[', 'select[version][')}`, `${area}/versions?depth=5`, `/api/media?${all}`, `/api/media/${shot.id}?${all}`, `/api/documents?${all}`, `/api/documents/${paper.id}?${all}`, `/api/documents/access/${paper.id}`, `/api/audit-log?depth=5`, '/api/leftovers?depth=5']
+    for (const path of places) for (const as of [who.contributor, stranger]) expect((await ask(path, as))[1], path).not.toMatch(/zulekha|locked\//i)
+    // That they see it if they may proves that the questions are good ones.
+    expect((await ask(`${area}/${id}?depth=5&draft=true`, who.editor))[1]).toMatch(/consent of zulekha/)
+    // A list that is narrowed by what somebody must not see would answer letter by letter.
+    for (const [list, by] of [[area, 'consent.document.filename'], [`${area}/versions`, 'version.consent.document.title'], ['/api/media', 'consentPaper.filename'], ['/api/documents', 'filename']]) {
+      const hit = await ask(`${list}?draft=true&where[${by}][like]=zulekha`, who.contributor), miss = await ask(`${list}?draft=true&where[${by}][like]=nobodyatall`, who.contributor)
+      expect([by, hit[0], hit[1]]).toEqual([by, miss[0], miss[1]])
+      for (const way of [`where[or][0][and][0][${by}][contains]=zulekha`, `where[${by}][exists]=true`]) expect((await ask(`${list}/count?draft=true&${way}`, who.contributor))[1], way).not.toMatch(/"totalDocs":[1-9]/)
+    }
+    // A copy of the story made by a contributor does not show it either.
+    const copy = await call(`${area}/${id}/duplicate?draft=true&depth=5`, { method: 'POST', headers: { ...who.contributor, 'content-type': 'application/json' }, body: '{}' })
+    expect(await copy.text()).not.toMatch(/zulekha|locked\//i)
+    await now.payload.delete({ collection: 'bridal-stories', where: { id: { exists: true } } })
+    await now.payload.delete({ collection: 'media', id: shot.id })
+    await remove(paper)
+  })
   it('says why it is not given out, in letters that can be read on a phone', async () => {
     const doc = await saved(await sent('consent.png', await scan(), { kind: 'Consent' }))
     // Bare text has no width of its own. A phone lays it out for a wide screen, and its letters are five pixels high.
@@ -450,7 +473,7 @@ describe('a paper from the time before there was a locked store', () => {
     expect((await now.payload.find({ collection: 'leftovers', where: { tries: { exists: true } }, pagination: false })).docs.filter((l) => l.path.endsWith('/signed.png'))).toEqual([])
     const { docs: [line] } = await now.payload.find({ collection: 'audit-log', where: { document: { equals: String(signed.id) } }, sort: '-id', limit: 1 })
     // The name of a file can be the name of a client, so the log does not have it.
-    expect(line).toMatchObject({ action: 'moved into the locked store', title: `Paper ${signed.id}`, userEmail: 'editor@test.invalid' })
+    expect(line).toMatchObject({ action: 'moved into the locked store', document: String(signed.id), title: null, userEmail: 'editor@test.invalid' })
     // Asked once more by a page that was open since before, it is done already. That is no fault, and the page shows how it is.
     const again = await move(signed, who.editor)
     expect([again.status, await again.json()]).toEqual([200, { moved: false }])

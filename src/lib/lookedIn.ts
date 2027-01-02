@@ -1,4 +1,6 @@
+import { liesOpen } from './closedStore'
 import type { Row } from './eachBox'
+import { hasStore } from './stores'
 
 /** How the look for a person speaks of a list, and what of it visitors never see. Only `as` is needed. */
 export type Looked = {
@@ -18,8 +20,8 @@ export type Looked = {
   person?: string[]
   /** Boxes that only staff see, `true` for all of them. One whose note says that it is not shown yet does not have to be named. */
   kept?: true | string[]
-  /** What the page says instead of “Only staff can see it.”, when no page leads to an entry and somebody else can open it all the same. */
-  note?: string
+  /** What the page says of an entry that only staff see when somebody else can open it all the same. */
+  note?: (entry: Row) => string | undefined
   /** An entry is about whoever stands in it, or in the boxes of `own` where it has some, and is no mere mention. They hear where everybody can see it, also when their name stands only in what visitors do not see. */
   theirs?: true
   /** Boxes in which nobody has written anything: the site fills them for itself. */
@@ -47,10 +49,10 @@ export const LOOKED_IN: Record<string, Looked> = {
   testimonials: { as: 'a quote about our house', yours: 'what “{title}” has said about our house', own: () => ['source'] },
   people: { as: 'an entry among the people of our house', yours: 'your entry among the people of our house', own: () => ['name'], person: ['name'], holds: { name: 'your name', role: 'your role', ...YOU } },
   authors: { as: 'an entry among the authors of our articles', yours: 'your entry among the authors of our articles', own: () => ['name'], person: ['name'], holds: { name: 'your name', ...YOU } },
-  users: { as: 'an account for our website', yours: 'your account for our website and what signing in needs', own: () => ['name', 'email'], person: ['name'], holds: { name: 'your name', email: 'your e-mail address', role: 'your role' }, kept: true, skip: ['salt', 'hash', 'resetPasswordToken', 'sessions'] },
+  users: { as: 'an account for our website', yours: 'your account for our website and what signing in needs', own: () => ['name', 'email'], person: ['name'], holds: { name: 'your name', email: 'your e-mail address', role: 'your role' }, kept: true, skip: ['salt', 'hash', 'resetPasswordToken', 'sessions', 'usedPasses'] },
   // Whoever took it, holds the rights or approved it is not in it.
   media: { as: 'a photograph or film', yours: 'the photograph or film “{title}”', own: () => ['title', 'filename', 'alt', 'caption', 'peopleShown'], theirs: true, beside: { peopleShown: 'a note of who can be seen in it', location: 'a note of where it was taken', consentPaper: 'the signed consent paper' }, kept: ['peopleShown', 'source', 'aiTool', 'aiNote', 'approvedBy', 'location', 'album', 'tags', 'usageRights'], skip: [...FILE, 'sizes'] },
-  documents: { as: 'the paper “{title}”', kept: true, skip: FILE, note: 'No page leads to it. As long as the store for papers is an open one, whoever has the exact address of the file can open it.' },
+  documents: { as: 'the paper “{title}”', kept: true, skip: FILE, note: (paper) => (hasStore('documents') && liesOpen(paper) ? 'No page leads to it, but it lies in the open file store: whoever has the exact address of the file can open it.' : undefined) },
   boutiques: { as: 'the page of our boutique “{title}”', kept: ['enquiryEmail'] },
   pages: { as: 'the page “{title}”' },
   policies: { as: 'the page “{title}”' },
@@ -69,13 +71,15 @@ export const LOOKED_IN: Record<string, Looked> = {
   'gold-rate': { as: 'the address to which warnings about the gold rate go', kept: true, skip: ['heldSession', 'warned', 'overruled'] },
   verification: { as: 'the settings and the last report of the nightly check of our website', kept: true, skip: ['told'] },
   'banned-vocabulary': { as: 'a word in the list of words we do not use', kept: true },
-  'audit-log': { as: 'lines in the record of changes of our website', kept: true },
+  // A line holds no name of a client, only the address of whoever did something. What an entry is called is looked up when the owner reads, so it is found in the entry itself.
+  'audit-log': { as: 'lines in the record of changes of our website', kept: true, skip: ['about', 'once'] },
   problems: { as: 'a fault that our website has noted', kept: true, skip: ['key'] },
   leftovers: { as: 'the address of a file that waits to be deleted', kept: true },
 }
 
 /** Lists in which nobody is looked for, and why. */
 export const NOBODY_IN: Record<string, string> = {
+  'second-steps': 'What the codes of a phone are looked at with, by the number of an account. All of it is closed or made into sums, so nobody can read it.',
   'payload-jobs': 'Work that waits, such as the mail about a request. Only the number of the request stands there.',
   'payload-kv': 'Short notes of the program for itself.',
   'payload-locked-documents': 'Who has which entry open just now, by number.',

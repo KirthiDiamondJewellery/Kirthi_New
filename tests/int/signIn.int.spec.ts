@@ -72,7 +72,7 @@ describe('the lock on an account', () => {
     const full = vi.spyOn(payload, 'create').mockImplementation(((asked: { collection: string }) => (asked.collection === 'audit-log' ? Promise.reject(new Error('No room.')) : create(asked as never))) as never)
     const said = await owner.ask('/api/users/unlock', { email: COLLEAGUE })
     full.mockRestore()
-    expect([said.status, (await said.json()).errors[0].message]).toEqual([500, 'Nothing was saved, because this change could not be written into the log. Please try again.'])
+    expect([said.status, (await said.json()).errors[0].message]).toEqual([500, 'Nothing was saved, because this change could not be written into the record of changes. Please try again.'])
     expect((await user(COLLEAGUE)).lockUntil).toBeTruthy()
     expect((await owner.ask('/api/users/unlock', { email: COLLEAGUE })).status).toBe(200)
     expect((await browser().signIn(COLLEAGUE)).status).toBe(200)

@@ -121,7 +121,7 @@ const LEFT_OUT: Record<string, string[]> = {
   '*': ['savedFrom', 'prepared'],
   media: ['prefix', '_objectKey', 'url', 'thumbnailURL', 'mimeType', 'sizes.thumb.url', 'sizes.thumb.mimeType', 'sizes.thumb.filename', 'sizes.blur.url', 'sizes.blur.mimeType', 'sizes.blur.filename'],
   documents: ['prefix', '_objectKey', 'url', 'thumbnailURL', 'mimeType'],
-  enquiries: ['doubt', 'sender'], users: ['resetPasswordToken', 'salt', 'hash'], problems: ['key'],
+  enquiries: ['doubt', 'sender'], users: ['resetPasswordToken', 'salt', 'hash', 'usedPasses'], 'audit-log': ['about', 'once'], problems: ['key'],
   'gold-rate': ['heldSession', 'warned', 'overruled'], verification: ['told'],
 }
 const searched = (slug: string, fields: Field[]) => boxesOf(fields).filter((b) => ![...LEFT_OUT['*'], ...(LEFT_OUT[slug] ?? [])].includes(b.path))
@@ -394,7 +394,17 @@ describe('where visitors can see it', () => {
     await make('documents', { title: 'Of a client', kind: 'Consent' }, file('consent-saraswathi-papername.png'))
     const e = await only('documents', 'Saraswathi Papername')
     expect(e).toMatchObject({ open: [], places: [{ name: 'Filename', text: 'consent-saraswathi-papername.png' }] })
-    expect(e.notes.join(' ')).toMatch(/No page leads to it\. As long as the store for papers is an open one, whoever has the exact address of the file can open it\./)
+    // On this computer it lies in a folder, which is no store at all.
+    expect(e.notes).toEqual([])
+    const open = /^No page leads to it, but it lies in the open file store: whoever has the exact address of the file can open it\.$/
+    vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_rw_openstore_abc')
+    expect((await only('documents', 'Saraswathi Papername')).notes).toEqual([expect.stringMatching(open)])
+    // A locked store that came later changes nothing about a paper that lies in the open one.
+    vi.stubEnv('PAPERS_READ_WRITE_TOKEN', 'vercel_blob_rw_lockedstore_abc')
+    expect((await only('documents', 'Saraswathi Papername')).notes).toEqual([expect.stringMatching(open)])
+    await sql(`UPDATE documents SET prefix = 'locked/11111111-1111-4111-8111-111111111111' WHERE id = $1`, [e.id])
+    expect((await only('documents', 'Saraswathi Papername')).notes).toEqual([])
+    await sql(`UPDATE documents SET prefix = NULL WHERE id = $1`, [e.id])
   })
   it('a notice, as long as the site shows none, and an address that holds a name, which is said once', async () => {
     await payload.updateGlobal({ slug: 'announcements', data: { items: [{ text: 'Closed for the wedding of Wahida Noticename.' }] } as never })
@@ -609,6 +619,18 @@ function optionsOf(fields: Field[]): [string, string][] {
 }
 
 describe('what stays of a look', () => {
+  it('is one line each time, which does not say besides that somebody has read the list of requests', async () => {
+    const asked = await make('enquiries', { name: 'Parvathi Linetest', phone: '+919847055555' }), lines = async () => (await sql(`SELECT action, document FROM audit_log WHERE user_email = 'editor@test.invalid' AND action <> 'signed in' ORDER BY id`))
+    const before = (await lines()).length
+    expect((await only('enquiries', 'Parvathi Linetest', 'editor')).id).toBe(asked.id)
+    await new Promise((done) => setTimeout(done, 300))
+    expect((await lines()).slice(before)).toEqual([{ action: 'looked for a person', document: null }])
+  })
+  it('the record of changes keeps nobody’s name, so a request is found once and not again in the lines about it', async () => {
+    const asked = await make('enquiries', { name: 'Yashoda Recordtest', phone: '+919847066666' })
+    await change('enquiries', asked.id, { doNotUse: true })
+    expect(all(await look('Yashoda Recordtest')).map((e) => e.list)).toEqual(['enquiries'])
+  })
   it('is who made it and when, and nothing of what was typed, in the record, the database or the log', async () => {
     const said: string[] = [], keep = (...a: unknown[]) => { said.push(inspect(a, { depth: 8 })) }
     for (const level of ['info', 'warn', 'error', 'debug', 'trace', 'fatal'] as const) vi.spyOn(payload.logger, level).mockImplementation(keep as never)

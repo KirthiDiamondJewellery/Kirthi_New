@@ -1,8 +1,7 @@
-import { sql } from '@payloadcms/db-postgres'
 import { APIError, type CollectionAfterDeleteHook, type CollectionBeforeChangeHook, type CollectionBeforeOperationHook, type DateFieldValidation, type Field, type Payload, type Where } from 'payload'
 import { date } from 'payload/shared'
 import { isEditorOrOwner } from '@/access'
-import { notOverTheLog } from '@/hooks/olderScreen'
+import { itsTurnSoon, notOverTheLog } from '@/hooks/olderScreen'
 import type { Enquiry } from '@/payload-types'
 import { fullNumber, numberProblem } from './contact'
 import { dayBegins, dayInWords } from './india'
@@ -38,15 +37,14 @@ export const MARKS: Field[] = [
 
 /**
  * One save of a request after the other. Each writes the whole request as it found it, so the note that the mail has gone and
- * a tick of that very moment would each put back what the other has just written. Nobody waits here who may not change a
+ * a tick of that very moment would each put back what the other has just written. For one request the rule for every list does
+ * it (olderScreen.ts). Of several each is held here before the first of them is read. Nobody waits who may not change a
  * request: how long the answer takes would tell them something.
  */
 export const oneAfterTheOther: CollectionBeforeOperationHook = async ({ args, operation, overrideAccess, req }) => {
   if (operation !== 'update' || !(overrideAccess || isEditorOrOwner({ req }))) return args
-  const { id, where } = args as { id?: number | string; where?: Where }
-  const ids = (id ? [Number(id)] : where ? (await req.payload.find({ collection: 'enquiries', where, pagination: false, depth: 0, select: {}, overrideAccess: true, req })).docs.map((d) => d.id) : []).filter(Number.isSafeInteger)
-  const at = req.payload.db.sessions?.[String(await req.transactionID)]?.db as { execute: (q: unknown) => Promise<unknown> } | undefined
-  if (at && ids.length) await at.execute(sql`SELECT 1 FROM enquiries WHERE id IN ${ids} ORDER BY id FOR UPDATE`)
+  const { where } = args as { where?: Where }
+  if (where) await itsTurnSoon(req, 'enquiries', (await req.payload.find({ collection: 'enquiries', where, pagination: false, depth: 0, select: {}, overrideAccess: true, req })).docs.map((d) => d.id))
   return args
 }
 

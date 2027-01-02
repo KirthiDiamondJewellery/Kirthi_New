@@ -28,7 +28,7 @@ describe('roles', () => {
     const draft = await payload.create({ collection: 'pieces', data: { name: 'Draft piece', _status: 'draft' } as never, draft: true })
     await expect(payload.findByID({ collection: 'pieces', id: draft.id, draft: true, overrideAccess: false })).rejects.toThrow()
   })
-  it('a visitor cannot create an enquiry through the API, read enquiries or read the audit log', async () => {
+  it('a visitor cannot create an enquiry through the API, read enquiries or read the record of changes', async () => {
     const whole = { name: 'Anita', phone: '+91 98765 43210', message: 'A ring for my mother.' }
     await payload.create({ collection: 'enquiries', data: whole })
     await expect(payload.create({ collection: 'enquiries', data: whole, overrideAccess: false })).rejects.toThrow(/not allowed/)
@@ -47,13 +47,13 @@ describe('roles', () => {
     await expect(payload.delete({ collection: 'pieces', id: d.id, ...as('contributor') })).rejects.toThrow()
     await payload.delete({ collection: 'pieces', id: d.id, ...as('editor') })
   })
-  it('only the owner manages users and reads the audit log', async () => {
+  it('only the owner manages users and reads the record of changes', async () => {
     await expect(payload.create({ collection: 'users', data: { email: 'n@test.invalid', password: 'test-password-1', role: 'editor' }, ...as('editor') })).rejects.toThrow(/not allowed/)
     await expect(payload.find({ collection: 'audit-log', ...as('editor') })).rejects.toThrow(/not allowed/)
     const log = await payload.find({ collection: 'audit-log', ...as('owner') })
     expect(log.totalDocs).toBeGreaterThan(0)
   })
-  it('nobody can edit the audit log', async () => {
+  it('nobody can edit the record of changes', async () => {
     const log = await payload.find({ collection: 'audit-log', limit: 1 })
     await expect(payload.update({ collection: 'audit-log', id: log.docs[0].id, data: { action: 'x' }, ...as('owner') })).rejects.toThrow(/not allowed/)
   })

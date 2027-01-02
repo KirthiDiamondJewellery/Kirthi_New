@@ -23,6 +23,9 @@ export async function papersCheck(base: string, admin: { email: string; password
     if (part.status !== 206 || part.text !== '%PDF-1.4') fail(`A signed paper is not given out in pieces (${part.status})`)
     if (!own.kept.includes('no-store')) fail(`Somebody on the way may keep a copy of a signed paper: ${own.kept || 'nothing forbids it'}`)
     if (stranger.status < 400 || stranger.text.includes(WORDS)) fail(`A stranger can open a signed paper (${stranger.status})`)
+    // The part of the site that makes small pictures fetches the large one for itself, and keeps what it has made for everybody.
+    const small = await fetch(`${base}/_next/image?url=${encodeURIComponent(at)}&w=640&q=75`, { headers: staff })
+    if (small.status !== 400) fail(`The site makes small pictures of papers (${small.status})`)
     const lies = lyingIn(locked), stray = lyingIn(files)
     if (stray.length) fail(`A signed paper lies in the open store: ${stray.join(', ')}`)
     if (lies.length !== 1) fail(`A signed paper lies in the locked store ${lies.length} times instead of once`)

@@ -69,6 +69,8 @@ export async function POST(request: NextRequest) {
     const ago = (ms: number) => ({ greater_than: new Date(Date.now() - ms).toISOString() })
 
     const boutique = boutiqueChoice ? (await payload.find({ collection: 'boutiques', where: { and: [{ slug: { equals: boutiqueChoice } }, { _status: { equals: 'published' } }] }, limit: 1, depth: 0 })).docs[0] : null
+    // The page of a boutique says what the request is about before anybody has chosen. Whoever then asks for the other one, or for none, means that.
+    if (data.context?.startsWith('Consultation at ')) data.context = boutique ? `Consultation at ${boutique.name}` : 'Consultation request'
     // A piece that has been taken away since the page was opened must not stop the request.
     const piece = pieceId ? (await payload.find({ collection: 'pieces', where: { id: { equals: pieceId } }, limit: 1, depth: 0, select: { name: true } })).docs[0]?.id : undefined
 

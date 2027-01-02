@@ -34,11 +34,11 @@ export const nameTheEntries: CollectionAfterOperationHook = async ({ args, opera
 /**
  * Whoever opens a request sees somebody's name and number, so that is written down: one line for each person, request and day.
  * The list shows names and numbers too, and every request can be read by asking for it as a list of one. So who has read the
- * list stands there as well, once a day.
+ * list stands there as well, once a day. A look for a person has a line of its own each time.
  */
 export const noteOpened: CollectionAfterOperationHook = ({ args, operation, req, result }) => {
   const { payload, user } = req, { id, docs } = (result ?? {}) as { id?: number; docs?: unknown[] }
-  if (user && !(args as { overrideAccess?: boolean }).overrideAccess) {
+  if (user && !req.context.ownLine && !(args as { overrideAccess?: boolean }).overrideAccess) {
     if (operation === 'findByID' && id) afterwards(() => opened(payload, user, String(id)))
     if (operation === 'find' && docs?.length) afterwards(() => opened(payload, user))
   }

@@ -97,7 +97,7 @@ export const lockAway: Endpoint = { path: '/:id/lock-away', method: 'post', hand
       // In the same step the new file leaves the list and the old one goes on it, so none is forgotten when the site is cut off now.
       await payload.db.deleteMany({ collection: 'leftovers', where: { path: { equals: path } }, req })
       await remember(req, 'documents', [old])
-      await write(req, { at: docs[0].updatedAt, action: 'moved into the locked store', area: 'documents', document: id, title: `Paper ${id}` })
+      await write(req, { at: docs[0].updatedAt, action: 'moved into the locked store', area: 'documents', document: id })
     }
     await commitTransaction(req)
   } catch (e) {

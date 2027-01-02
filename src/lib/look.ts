@@ -69,7 +69,7 @@ function placesIn(list: string, { fields, admin }: Config, { doc, live = false }
 /** Where everybody can see an entry that is on the site, or what is to be said instead. A setting and an old address are no page: they are seen there only when what was found is. */
 async function reach(list: string, doc: Row, seen: boolean, shown: Shown): Promise<{ open: string[]; note?: string }> {
   const { at, kept, note } = LOOKED_IN[list], own = pathOf(list, doc)
-  if (kept === true) return { open: [], note }
+  if (kept === true) return { open: [], note: note?.(doc) }
   if (list === 'redirects') return { open: seen ? [String(doc.from)] : [] }
   if (!PAGELESS.includes(list)) return { open: own ? [own] : seen ? [at ?? '/'] : [] }
   if (list === 'media' && !mayBeShown(doc)) return { open: [], note: `${doc.withheld ? 'It was taken off the site.' : 'It may not be shown at present.'} ${STAFF}` }
@@ -212,6 +212,8 @@ export const lookForPerson: PayloadHandler = async (req) => {
   } catch {
     return says('This look could not be written into the record of changes, so it was not made. Please try again.', 500)
   }
+  // Its own line says more than that the list of requests was read.
+  req.context.ownLine = true
   try {
     return Response.json(await lookFor(req, sought), { headers: { 'cache-control': 'no-store' } })
   } catch (e) {

@@ -174,7 +174,7 @@ describe('a mail that did not go out is sent with one press', () => {
     expect(mail).toHaveBeenCalledTimes(1)
     expect(mail.mock.calls[0][0]).toMatchObject({ to: 'house@house.test', subject: 'Consultation request: Anita Test', text: expect.stringContaining('A ring.') })
     expect(await read(id)).toEqual(['sent', 'house@house.test'])
-    // It stands in the audit log as the act of a person, and without the name of the customer.
+    // It stands in the record of changes as the act of a person, and without the name of the customer.
     const [act] = (await payload.find({ collection: 'audit-log', sort: '-id', limit: 1, depth: 0 })).docs
     expect(act).toMatchObject({ action: 'updated', userEmail: state === 'many' ? 'owner@test.invalid' : 'editor@test.invalid', area: 'enquiries', document: String(id) })
     expect(JSON.stringify(act)).not.toContain('Anita')

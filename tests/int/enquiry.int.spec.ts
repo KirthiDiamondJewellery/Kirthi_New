@@ -147,6 +147,11 @@ describe('nobody is thanked for a request that is not stored', () => {
       ['anita@visitr.test', null, one.id, '/shop/solitaire-one'], ['anita@visitr.test', 'kochi', two.id, '/shop/solitaire-one'], ['anita@visitr.test', 'kochi', one.id, '/shop/solitaire-two'],
     ])
   })
+  it('from the page of one boutique is about the one that was chosen in the form, and about none when it is for either', async () => {
+    const from = { ...person, t: minutes(1), page: '/boutiques/kochi', context: 'Consultation at Kochi' }
+    for (const boutique of ['kochi', 'calicut', '', 'closed-since']) expect((await send({ ...from, boutique })).status).toBe(200)
+    expect((await stored()).map((d) => [d.boutiqueChoice ?? null, d.context])).toEqual([['kochi', 'Consultation at Kochi'], ['calicut', 'Consultation at Calicut'], [null, 'Consultation request'], ['closed-since', 'Consultation request']])
+  })
   it('the same number written in another way is still the same request', async () => {
     for (const phone of ['+91 90000 00001', '90000 00001', '090000-00001']) await send({ ...person, phone, t: minutes(1) })
     expect((await stored()).map((d) => [d.phone, d.phoneTyped ?? null])).toEqual([['+919000000001', null]])
@@ -339,7 +344,7 @@ describe('telling the boutique', () => {
     expect(mail.mock.calls[0][0].subject).toMatch(/very many requests/i)
     expect(mail.mock.calls[0][0].text).not.toMatch(/Late/)
   })
-  it('leaves no line in the audit log for the notes the site makes itself', async () => {
+  it('leaves no line in the record of changes for the notes the site makes itself', async () => {
     const before = (await payload.count({ collection: 'audit-log' })).totalDocs
     await send({ ...person, t: minutes(1) })
     await settle()
