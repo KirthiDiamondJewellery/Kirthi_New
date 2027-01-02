@@ -13,13 +13,14 @@ export function Elsewhere({ frame, page, player, press, name, title = name || pr
   useEffect(() => { if (open) there.current!.focus({ preventScroll: true }) }, [open])
   // With a key held down, or the middle button of a mouse, it leads there in a tab of its own, as every link does.
   const tap = (e: MouseEvent) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); setOpen(true) }
-  const words = <>{press}{name ? <span className="vh">: {name}</span> : null}</>
+  // Its name begins with the words that stand there, and says once what the picture shows.
+  const says = name ? `${press}: ${name}` : undefined
   return (
     <div className={folded ? 'beyond' : 'loop beyond'}>
-      {folded && !open ? <a className="btn" href={page} role="button" onClick={tap}>{words}</a> : <span {...frame}>
+      {folded && !open ? <a className="btn" href={page} role="button" aria-label={says} onClick={tap}>{press}</a> : <span {...frame}>
         {open
           ? <iframe ref={there} src={player} title={title} allow="autoplay; encrypted-media; fullscreen; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
-          : <a href={page} role="button" onClick={tap}>{children}<b className="btn primary">{words}</b></a>}
+          : <a href={page} role="button" aria-label={says} onClick={tap}>{children}<b className="btn primary">{press}</b></a>}
       </span>}
       <p className="note">{knows}</p>
     </div>

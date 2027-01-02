@@ -70,7 +70,7 @@ describe('a photograph whose film is on another website', () => {
     expect(seen).toContain('Play the film'); expect(seen).toContain('The film is on YouTube. Once you play it, YouTube knows that you were here.')
     expect(seen).not.toMatch(/<iframe|<video|data-zoom|nocookie/)
     expect(html(<Media media={frame(1080, 1920)} />)).toContain('--ratio:9 / 16')
-    expect(html(<Film film={frame(1600, 900, { filmLink: 'https://vimeo.com/123456789' })} poster={{ ...(frame() as object), url: '/api/media/file/other.webp' }} name="A morning" />)).toMatch(/other\.webp[\s\S]*A morning[\s\S]*The film is on Vimeo\. Once you play it, Vimeo knows that you were here\./)
+    expect(html(<Film film={frame(1600, 900, { filmLink: 'https://vimeo.com/123456789' })} poster={{ ...(frame() as object), url: '/api/media/file/other.webp' }} name="A morning" />)).toMatch(/aria-label="Play the film: A morning"[\s\S]*other\.webp[\s\S]*The film is on Vimeo\. Once you play it, Vimeo knows that you were here\./)
   })
   it('is only its photograph in a list, where a link leads to the entry', () => {
     const tile = html(<PieceTile piece={{ slug: 'p', name: 'P', images: [{ image: frame() }] }} />)
@@ -125,7 +125,7 @@ describe('the map of a boutique', () => {
   it('is a button beside the others, a link to the same place without this script, and its card keeps its five lines', () => {
     const plain = html(<Places shops={[shop()]} />), seen = html(<Places shops={[shop({ mapEmbed: MAP })]} />)
     expect(plain).toContain('Open the map'); expect(plain).not.toMatch(/Show the map|Google|<iframe/)
-    expect(seen).toMatch(/<a [^>]*href="https:\/\/maps\.example\.test\/kochi"[^>]*>Show the map<span class="vh">: Kochi<\/span><\/a>/)
+    expect(seen).toMatch(/<a [^>]*href="https:\/\/maps\.example\.test\/kochi"[^>]*aria-label="Show the map: Kochi"[^>]*>Show the map<\/a>/)
     expect(seen).toContain('The map is from Google. Once you open it, Google knows that you were here.')
     // One button is enough for one map.
     expect(seen).not.toMatch(/Open the map|<iframe|google\.com/)

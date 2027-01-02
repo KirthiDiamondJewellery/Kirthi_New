@@ -47,7 +47,7 @@ describe('a photograph whose film is on YouTube or Vimeo', () => {
     expect(await beneath(page([{ blockType: 'film', film: plain.id }]))).toEqual(['This is a photograph. Please choose a film here.'])
     const { slug } = await page([{ blockType: 'film', film: there.id }, { blockType: 'gallery', style: 'swipe', items: [{ item: there.id }] }, { blockType: 'imageText', heading: 'Words', media: there.id }], { mainFilm: there.id, mainFilmTitle: 'At the bench' })
     const html = await seen(slug!)
-    expect(html.match(/Play the film/g)).toHaveLength(4); expect(html.match(new RegExp(`href="${LINK.replace('?', '\\?')}"`, 'g'))).toHaveLength(4)
+    expect(html.match(/>Play the film</g)).toHaveLength(4); expect(html.match(new RegExp(`href="${LINK.replace('?', '\\?')}"`, 'g'))).toHaveLength(4)
     expect(html).not.toMatch(/<iframe/)
     expect(html).toContain('"embedUrl":"https://www.youtube-nocookie.com/embed/aB3_-xYz901"')
     expect((await mediaUsage(payload, there.id)).map((u) => u.published)).toEqual([true])
@@ -84,7 +84,7 @@ describe('the map of a boutique', () => {
     const b = await shop({ mapEmbed: `<iframe src="${map}" width="600" height="450" style="border:0;" allowfullscreen="" loading="lazy"></iframe>` }), without = await shop({})
     expect([b.mapEmbed, without.mapEmbed]).toEqual([map, null])
     expect(await seen(b.slug!)).toContain('Show the map'); expect(await seen(without.slug!)).not.toContain('Show the map')
-    for (const layout of [[{ blockType: 'map', boutique: b.id }], [{ blockType: 'boutiqueCard', boutiques: [b.id] }]]) expect((await seen((await page(layout)).slug!)).match(/Show the map/g)).toHaveLength(1)
+    for (const layout of [[{ blockType: 'map', boutique: b.id }], [{ blockType: 'boutiqueCard', boutiques: [b.id] }]]) expect((await seen((await page(layout)).slug!)).match(/>Show the map</g)).toHaveLength(1)
   })
 })
 

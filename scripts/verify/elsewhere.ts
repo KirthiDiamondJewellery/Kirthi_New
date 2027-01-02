@@ -82,6 +82,7 @@ export async function elsewhereChecks(base: string, admin: { email: string; pass
             if (!to) continue
             const one = all.nth(i), button = one.getByRole('button'), name = `${path} @${width}, number ${i + 1}`
             await one.scrollIntoViewIfNeeded()
+            if (!/^(Play the film|Show the map): \S/.test((await button.getAttribute('aria-label')) ?? '')) fail(`${name}: the button does not say of what it is`)
             const face = await one.locator('.btn').boundingBox(), folded = !(await one.locator('.media').count()), before = (await one.boundingBox())!.height
             if (!face || face.height < 44 || face.width < 44) fail(`${name}: the button is ${Math.round(face?.width ?? 0)} × ${Math.round(face?.height ?? 0)} px`)
             if (!/^(The film is on (YouTube|Vimeo)\. Once you play it|The map is from Google\. Once you open it), (YouTube|Vimeo|Google) knows that you were here\.$/.test((await one.locator('.note').innerText()).replace(/\s+/g, ' '))) fail(`${name}: nothing says who learns of the tap`)
