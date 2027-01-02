@@ -1,8 +1,8 @@
 import type { Payload, PayloadRequest } from 'payload'
 import { listings } from './kinds'
-import { kindsNow } from './kindsNow'
+import { kindsNow, locksNow, OF_KIND, type OfKind } from './kindsNow'
 import type { RedirectRule } from './redirects'
-import { madePages } from './selling'
+import { madePages, modeNow } from './selling'
 
 /** How many entries a list page shows before it continues on the next page. */
 export const PER_PAGE = { pieces: 24, journal: 12 } as const
@@ -14,18 +14,20 @@ export function pathOf(collection: string, entry: unknown): string | null {
   return collection in PREFIX && typeof slug === 'string' && slug ? PREFIX[collection as keyof typeof PREFIX] + slug : null
 }
 
-/** Every address of the site that leads to a page right now. Of each entry only the address is read, never the document. */
+/** Every address of the site that leads to a page right now. Of each entry only the address is read, and of a piece what its kind is, never the document. */
 export async function addressesNow(payload: Payload, req?: PayloadRequest): Promise<Set<string>> {
   const [house, s] = await Promise.all([payload.findGlobal({ slug: 'site-settings', depth: 0, select: { complaints: true }, req }), payload.findGlobal({ slug: 'selling', depth: 0, select: { legalName: true }, req })])
+  let pieces: OfKind[] = []
   const out = new Set<string>(['/', '/shop', '/journal', '/contact', ...madePages(house, s)])
-  await Promise.all((Object.keys(PREFIX) as (keyof typeof PREFIX)[]).map(async (collection) => {
-    const docs = (await payload.find({ collection, where: { _status: { equals: 'published' } }, limit: 5000, depth: 0, pagination: false, select: { slug: true }, req })).docs
+  const [locks] = await Promise.all([locksNow(payload, modeNow(), req), ...(Object.keys(PREFIX) as (keyof typeof PREFIX)[]).map(async (collection) => {
+    const docs = (await payload.find({ collection, where: { _status: { equals: 'published' } }, limit: 5000, depth: 0, pagination: false, select: { slug: true, ...(collection === 'pieces' && OF_KIND) }, req })).docs
+    if (collection === 'pieces') pieces = docs as unknown as OfKind[]
     for (const d of docs) out.add(PREFIX[collection] + d.slug)
     // Long lists continue on numbered pages.
     if (collection === 'pieces') for (let n = 2; n <= Math.ceil(docs.length / PER_PAGE.pieces); n++) out.add(`/shop/page/${n}`)
     if (collection === 'journal') for (let n = 2; n <= Math.ceil(docs.length / PER_PAGE.journal); n++) out.add(`/journal/page/${n}`)
-  }))
-  for (const { path, ids } of listings(await kindsNow(payload, null, { req }))) for (let n = 1; n <= Math.ceil(ids.length / PER_PAGE.pieces); n++) out.add(n > 1 ? `${path}/page/${n}` : path)
+  })])
+  for (const { path, ids } of listings(await kindsNow(payload, null, { req, locks, pieces }))) for (let n = 1; n <= Math.ceil(ids.length / PER_PAGE.pieces); n++) out.add(n > 1 ? `${path}/page/${n}` : path)
   return out
 }
 

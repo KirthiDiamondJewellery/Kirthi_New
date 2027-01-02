@@ -1,6 +1,6 @@
 import type { Payload, PayloadRequest } from 'payload'
 import { kindsAmong, type KindWords } from './kinds'
-import type { Lock, Order } from './orders/contract'
+import type { Lock, Order, Piece } from './orders/contract'
 import { takenNow } from './orders/quote'
 import { lockOf } from './orders/rules'
 import { modeNow } from './selling'
@@ -11,9 +11,11 @@ export async function locksNow(payload: Payload, mode: Order['mode'], req?: Payl
   return new Map(['test', 'live'].flatMap((of) => held.filter((o) => o.mode === of).map((o): [number, Lock] => [Number(o.holdsPiece!.replace('test-', '')), lockOf(o)])))
 }
 
-/** The kinds in the Boutique just now, or nothing as long as there is too little to choose from. */
-export async function kindsNow(payload: Payload, words?: KindWords[] | null, { req, locks }: { req?: PayloadRequest; locks?: Map<number, Lock> } = {}) {
-  const pieces = (await payload.find({ collection: 'pieces', where: { _status: { equals: 'published' } }, limit: 5000, pagination: false, depth: 0, select: { category: true, availability: true }, overrideAccess: true, req })).docs
-  const held = locks ?? (await locksNow(payload, modeNow(), req)), now = new Date()
-  return kindsAmong(pieces.map((p) => ({ id: p.id as number, category: p.category, availability: p.availability, sold: takenNow(p, held.get(p.id as number) ?? null, now).why === 'sold' })), words ?? [])
+/** What has to be read of a piece to know its kind and whether it is to be had. */
+export const OF_KIND = { category: true, availability: true } as const
+export type OfKind = { id: number; category?: string | null; availability: Piece['availability'] }
+/** The kinds in the Boutique just now, or nothing as long as there is too little to choose from. Whoever has read the published pieces or the locks already brings them along. */
+export async function kindsNow(payload: Payload, words?: KindWords[] | null, { req, locks, pieces }: { req?: PayloadRequest; locks?: Map<number, Lock>; pieces?: OfKind[] } = {}) {
+  const [all, held] = await Promise.all([pieces ?? payload.find({ collection: 'pieces', where: { _status: { equals: 'published' } }, limit: 5000, pagination: false, depth: 0, select: OF_KIND, overrideAccess: true, req }).then((r) => r.docs), locks ?? locksNow(payload, modeNow(), req)]), now = new Date()
+  return kindsAmong(all.map((p) => ({ id: p.id, category: p.category, availability: p.availability, sold: takenNow(p, held.get(p.id) ?? null, now).why === 'sold' })), words ?? [])
 }
