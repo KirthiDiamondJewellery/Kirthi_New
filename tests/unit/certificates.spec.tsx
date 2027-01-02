@@ -11,6 +11,10 @@ describe('the number of a certificate leads to the laboratory', () => {
     expect(checkAt('GIA', ' 2141438171 ')).toEqual({ says: 'Check it at GIA', href: 'https://www.gia.edu/report-check?reportno=2141438171' })
     expect(checkAt('GIA', '2141 438 171')!.href).toBe('https://www.gia.edu/report-check?reportno=2141438171')
     expect(checkAt('IGI', 'lg 635416012')).toEqual({ says: 'Check it at IGI', href: 'https://www.igi.org/verify-your-report/?r=LG635416012' })
+    // With the name of the laboratory before it, and with signs that nobody sees or other hyphens, as they come from a PDF or a telephone.
+    for (const number of ['GIA 2141438171', '2141\u2013438\u2013171', '\u200e2141438171\u200b', '2141\u00a0438\u00a0171']) expect(checkAt('GIA', number)?.href, number).toBe('https://www.gia.edu/report-check?reportno=2141438171')
+    expect(checkAt('IGI', 'IGI LG635416012')?.href).toBe('https://www.igi.org/verify-your-report/?r=LG635416012')
+    for (const [lab, number] of [['GIA', '1'.repeat(40)], ['IGI', '1'.repeat(40)], ['GIA', '\uff12\uff11\uff14\uff11\uff14\uff13\uff18\uff11\uff17\uff11'], ['IGI', '<script>12345'], ['IGI', 'LG635416012/../x']] as const) expect(checkAt(lab, number), number).toBeNull()
     for (const number of ['412345678', 'F4K78946', 'LG10123456']) expect(checkAt('IGI', number), number).not.toBeNull()
     for (const [lab, number] of [['GIA', 'LG635416012'], ['GIA', '123'], ['GIA', '2141438171 and 2141438172'], ['GIA', '2141438171&x=1'], ['IGI', 'see paper'], ['IGI', '12'], ['IGI', 'LG635416012, LG635416013'], ['Other', '2141438171'], [null, '2141438171'], ['GIA', null], ['IGI', '']] as const) expect(checkAt(lab, number), `${lab} ${number}`).toBeNull()
   })

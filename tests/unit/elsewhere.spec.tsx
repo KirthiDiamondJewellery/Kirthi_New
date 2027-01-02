@@ -3,7 +3,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PieceTile } from '@/components/Blocks'
+import { Compare, PieceTile } from '@/components/Blocks'
 import { Film, isFilm, Media, shapeOf, stillOf } from '@/components/Media'
 import { Places } from '@/components/Places'
 import { filmProblem, filmThere, mapThere, tidyFilm, tidyMap } from '@/lib/elsewhere'
@@ -19,6 +19,7 @@ describe('the address of a film on another website', () => {
   it.each([
     `https://youtu.be/${ID}`, `youtu.be/${ID}?si=abcDEF`, `https://www.youtube.com/watch?v=${ID}`, `https://m.youtube.com/watch?app=desktop&v=${ID}&list=PL1`, `youtube.com/watch?v=${ID}`,
     `https://www.youtube.com/shorts/${ID}`, `https://youtube.com/live/${ID}?feature=share`, `https://www.youtube.com/embed/${ID}`, `https://www.youtube-nocookie.com/embed/${ID}`, ` http://YouTube.com/watch?v=${ID} `,
+    `https://www.youtube.com/v/${ID}`, `https://music.youtube.com/watch?v=${ID}&si=x`, `<iframe width="560" height="315" src="https://www.youtube.com/embed/${ID}?si=x" title="YouTube video player" allowfullscreen></iframe>`, `\u200ehttps://youtu.be/${ID}\u200b`, `https://youtu.be/${ID}?si=${'x'.repeat(10_000)}`, `https://youtu.be/${ID}?t=99999999999999999999999`,
   ])('becomes that of the player of YouTube which keeps the least: %s', (typed) => {
     expect(filmThere(typed)).toEqual({ of: 'YouTube', page: `https://www.youtube.com/watch?v=${ID}`, player: `https://www.youtube-nocookie.com/embed/${ID}` })
     expect(tidyFilm(typed)).toBe(`https://www.youtube.com/watch?v=${ID}`)
@@ -31,11 +32,16 @@ describe('the address of a film on another website', () => {
   it.each([
     ['https://vimeo.com/123456789', 'https://player.vimeo.com/video/123456789?dnt=1', 'https://vimeo.com/123456789'],
     ['vimeo.com/123456789/a1b2c3d4e5?share=copy', 'https://player.vimeo.com/video/123456789?h=a1b2c3d4e5&dnt=1', 'https://vimeo.com/123456789/a1b2c3d4e5'],
+    ['https://vimeo.com/channels/staffpicks/123456789', 'https://player.vimeo.com/video/123456789?dnt=1', 'https://vimeo.com/123456789'],
+    ['https://vimeo.com/showcase/1234567/video/123456789', 'https://player.vimeo.com/video/123456789?dnt=1', 'https://vimeo.com/123456789'],
+    ['https://vimeo.com/manage/videos/123456789/a1b2c3d4e5', 'https://player.vimeo.com/video/123456789?h=a1b2c3d4e5&dnt=1', 'https://vimeo.com/123456789/a1b2c3d4e5'],
     ['https://player.vimeo.com/video/123456789?h=a1b2c3d4e5&badge=0', 'https://player.vimeo.com/video/123456789?h=a1b2c3d4e5&dnt=1', 'https://vimeo.com/123456789/a1b2c3d4e5'],
   ])('becomes that of the player of Vimeo, which is asked to count nobody: %s', (typed, player, page) => {
     expect(filmThere(typed)).toEqual({ of: 'Vimeo', player, page }); expect(tidyFilm(typed)).toBe(page)
   })
   it.each(['https://www.youtube.com/@somebody', 'https://www.youtube.com/playlist?list=PL1', `https://youtube.com.example.org/watch?v=${ID}`, `https://example.org/?u=https://youtu.be/${ID}`, 'https://youtu.be/short', `https://youtu.be/${ID}x`,
+    // Eleven signs long, as the name of a film is, and yet a playlist and a broadcast: the player would stay black.
+    'https://www.youtube.com/embed/videoseries?list=PL1', 'https://www.youtube.com/embed/live_stream?channel=UC1', `https://youtu.be/${ID}/more`, `https://youtube.com/redirect?q=https://youtu.be/${ID}`, `https://\u0443outube.com/watch?v=${ID}`, `https://example.org/youtube.com/watch?v=${ID}`, `ftp://youtu.be/${ID}`, 'https://vimeo.com/event/123456', 'https://vimeo.com/ondemand/a/123456789', 'x'.repeat(10_000),
     'https://vimeo.com/somebody', 'https://www.instagram.com/reel/abc/', 'https://example.org/film.mp4', `javascript:alert("youtu.be/${ID}")`, `https://somebody@youtu.be:8080/${ID}`, MAP, 'a film', '/films'])('is refused when it is none: %s', (typed) => {
     expect(filmThere(typed)).toBeNull(); expect(tidyFilm(typed)).toBe(typed)
     expect(filmProblem(typed)).toBe('This is no film on YouTube or Vimeo. Open the film there, press Share, and paste the address here. It looks like https://youtu.be/… or https://vimeo.com/….')
@@ -48,8 +54,12 @@ describe('a map of Google', () => {
     const html = `<iframe src="${MAP.replaceAll('&', '&amp;')}" width="600" height="450" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>`
     for (const typed of [MAP, ` ${MAP} `, html]) { expect(tidyMap(typed)).toBe(MAP); expect(mapThere(typed)).toEqual({ of: 'Google', player: MAP, page: 'https://www.google.com/maps/search/?api=1&query=10.5%2C76.25' }) }
   })
+  it('may have a name with an apostrophe or in brackets, which Google writes into the HTML in its own way', () => {
+    const there = MAP.replace('A%20place', "Mary's%20(Kochi)")
+    for (const typed of [there, `<iframe src="${there.replace("'", '&#39;')}" width="600"></iframe>`, `<iframe src="${there.replace("'", '&#x27;').replaceAll('&', '&amp;').replace('&amp;#', '&#')}"></iframe>`]) expect(tidyMap(typed)).toBe(there)
+  })
   it('is refused when it is the address of something else, and the sentence says where the right one is', () => {
-    for (const typed of ['https://maps.app.goo.gl/abc', 'https://www.google.com/maps/place/Thrissur', `<iframe src="https://example.org/maps/embed?pb=${PB}"></iframe>`, `https://www.google.com.example.org/maps/embed?pb=${PB}`, `https://www.google.com/maps/embed?pb=${PB}" onload="x`, `https://youtu.be/${ID}`]) { expect(mapThere(typed)).toBeNull(); expect(tidyMap(typed)).toBe(typed) }
+    for (const typed of ['https://maps.app.goo.gl/abc', 'https://www.google.com/maps/place/Thrissur', `<iframe src="https://example.org/maps/embed?pb=${PB}"></iframe>`, `<iframe src="https://example.org/" src="${MAP}"></iframe>`, `<iframe data-src="${MAP}" src="https://example.org/"></iframe>`, `<script>x</script>${MAP}`, `${MAP}&x=1`, MAP.replace('www.google.com', 'www.google.com@example.org'), MAP.replace('www.google.com', 'www.google.com:8443'), `https://www.google.com/maps/embed?pb=javascript:alert("x")`, `https://www.google.com.example.org/maps/embed?pb=${PB}`, `https://www.google.com/maps/embed?pb=${PB}" onload="x`, `https://youtu.be/${ID}`]) { expect(mapThere(typed)).toBeNull(); expect(tidyMap(typed)).toBe(typed) }
   })
 })
 
@@ -75,6 +85,15 @@ describe('a photograph whose film is on another website', () => {
   it('is only its photograph in a list, where a link leads to the entry', () => {
     const tile = html(<PieceTile piece={{ slug: 'p', name: 'P', images: [{ image: frame() }] }} />)
     expect(tile).toContain('frame.webp'); expect(tile).not.toMatch(/Play the film|youtube/)
+  })
+  it('is no film where it is only the still of an uploaded one: a list would hold a link within a link', () => {
+    const film = { id: 9, url: '/api/media/file/a.mp4', mimeType: 'video/mp4', alt: 'A film', poster: frame(), ...day } as never
+    expect(isFilm(stillOf(film))).toBe(false)
+    const tile = html(<PieceTile piece={{ slug: 'p', name: 'P', images: [{ image: film }] }} />)
+    expect(tile).toContain('frame.webp'); expect(tile).not.toMatch(/Play the film|youtube/)
+  })
+  it('is only its photograph beneath the handle of a comparison, where nothing can be pressed', () => {
+    expect(html(<Compare before={frame()} after={frame(900, 900, { filmLink: null })} names={['Before', 'After']} />)).not.toMatch(/Play the film|youtube/)
   })
   it('is told to search engines with the address of the player', () => {
     expect(filmsIn([{ id: 'a', item: frame(), caption: 'Setting a ring' }], { title: 'A page', createdAt: day.createdAt })).toEqual([{ name: 'Setting a ring', description: 'The ring is set', thumbnail: '/api/media/file/frame.webp', uploaded: day.createdAt, embedUrl: `https://www.youtube-nocookie.com/embed/${ID}` }])

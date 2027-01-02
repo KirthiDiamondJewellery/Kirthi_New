@@ -162,7 +162,7 @@ export const Media: CollectionConfig = {
     ] },
     { name: 'readyToPublish', label: 'Ready to appear on the site', type: 'checkbox', admin: { readOnly: true, position: 'sidebar' } },
     { name: 'whyNot', type: 'ui', admin: { position: 'sidebar', disableListColumn: true, components: { Field: '@/components/admin/WhyNot#WhyNot' } } },
-    { name: 'withheld', label: 'Take it off the site', type: 'checkbox', access: { create: editorField, update: editorField }, admin: { position: 'sidebar', description: 'At once and everywhere, whatever pages use it, and with it every picture that was made from it. For example when somebody no longer wants to be shown.' } },
+    { name: 'withheld', label: 'Take it off the site', type: 'checkbox', access: { create: editorField, update: editorField }, admin: { position: 'sidebar', description: 'At once and everywhere, whatever pages use it, and with it every picture that was made from it. For example when somebody no longer wants to be shown. A film on YouTube or Vimeo still plays over there: take it down there too.' } },
     { name: 'originalExpires', type: 'date', admin: UNSEEN },
     {
       name: 'filmLink', label: 'The film is on YouTube or Vimeo', type: 'text', hooks: { beforeValidate: [({ value }) => tidyFilm(value)] }, validate: (v: string | null | undefined) => filmProblem(v),

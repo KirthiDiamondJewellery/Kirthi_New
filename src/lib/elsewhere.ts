@@ -5,27 +5,34 @@
  */
 export type There = { of: 'YouTube' | 'Vimeo' | 'Google'; page: string; player: string }
 
+/** The address in what was pasted: alone, or within the HTML that each of these websites gives to embed a thing. A telephone sometimes copies signs along with it that nobody sees. */
+const pasted = (typed: string | null | undefined) => {
+  const raw = (typed ?? '').replace(/\p{Cf}/gu, '').trim()
+  return (/<iframe\b[^>]*?\ssrc\s*=\s*(["'])(.*?)\1/i.exec(raw)?.[2] ?? raw).trim().replace(/&#0*39;|&#x0*27;|&apos;/gi, "'").replaceAll('&amp;', '&')
+}
 const webAddress = (typed: string | null | undefined) => {
-  const raw = (typed ?? '').trim()
+  const raw = pasted(typed)
   if (!raw || /\s/.test(raw)) return null
   const url = URL.canParse(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`) ? new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`) : null
   return url && /^https?:$/.test(url.protocol) && !url.username && !url.port ? url : null
 }
 /** “90”, “90s” or “1h2m3s”, as YouTube writes the moment at which a film is to begin. */
-const seconds = (t: string | null) => { const m = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/.exec(t ?? ''); return m ? Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0) : 0 }
+const seconds = (t: string | null) => { const m = /^(?:(\d{1,3})h)?(?:(\d{1,4})m)?(?:(\d{1,6})s?)?$/.exec(t ?? ''); return m ? Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0) : 0 }
+/** Where the name of a film stands in an address, these two are a playlist and a broadcast. Without the rest of the address the player shows nothing. */
+const NO_FILM = ['videoseries', 'live_stream']
 
 /** A film on YouTube or Vimeo, from any of the addresses under which it can be found there. YouTube's player is the one that sets no cookie before the film runs, and Vimeo's is asked to count nobody. */
 export function filmThere(typed: string | null | undefined): There | null {
   const url = webAddress(typed)
   if (!url) return null
-  const host = url.hostname.replace(/^(www|m)\./, ''), path = url.pathname
+  const host = url.hostname.replace(/^(www|m|music)\./, ''), path = url.pathname
   if (['youtu.be', 'youtube.com', 'youtube-nocookie.com'].includes(host)) {
-    const id = host === 'youtu.be' ? path.slice(1).replace(/\/$/, '') : path.replace(/\/$/, '') === '/watch' ? url.searchParams.get('v') : /^\/(?:shorts|live|embed)\/([^/]+)\/?$/.exec(path)?.[1]
-    if (!id || !/^[\w-]{11}$/.test(id)) return null
+    const id = host === 'youtu.be' ? path.slice(1).replace(/\/$/, '') : path.replace(/\/$/, '') === '/watch' ? url.searchParams.get('v') : /^\/(?:shorts|live|embed|v)\/([^/]+)\/?$/.exec(path)?.[1]
+    if (!id || !/^[\w-]{11}$/.test(id) || NO_FILM.includes(id)) return null
     const from = seconds(url.searchParams.get('t') ?? url.searchParams.get('start'))
     return { of: 'YouTube', page: `https://www.youtube.com/watch?v=${id}${from ? `&t=${from}s` : ''}`, player: `https://www.youtube-nocookie.com/embed/${id}${from ? `?start=${from}` : ''}` }
   }
-  const m = host === 'vimeo.com' ? /^\/(\d{5,})(?:\/([\da-f]{6,}))?\/?$/i.exec(path) : host === 'player.vimeo.com' ? /^\/video\/(\d{5,})\/?$/.exec(path) : null
+  const m = host === 'vimeo.com' ? /^\/(?:(?:channels\/[\w-]+|groups\/[\w-]+\/videos|(?:album|showcase)\/\d+\/video|manage\/videos)\/)?(\d{5,})(?:\/([\da-f]{6,}))?\/?$/i.exec(path) : host === 'player.vimeo.com' ? /^\/video\/(\d{5,})\/?$/.exec(path) : null
   if (!m) return null
   // A film that is not listed has a second part in its address, and is found only with it.
   const key = m[2] ?? (/^[\da-f]{6,}$/i.test(url.searchParams.get('h') ?? '') ? url.searchParams.get('h') : null)
@@ -34,8 +41,8 @@ export function filmThere(typed: string | null | undefined): There | null {
 
 /** The map that Google gives under Share, Embed a map: a piece of HTML, or only the address in it. */
 export function mapThere(typed: string | null | undefined): There | null {
-  const raw = (typed ?? '').trim(), address = (/<iframe\b[^>]*?\ssrc\s*=\s*(["'])(.*?)\1/i.exec(raw)?.[2] ?? raw).trim().replaceAll('&amp;', '&')
-  const pb = /^https:\/\/www\.google\.com\/maps\/embed\?pb=([\w!.%:*~+-]+)$/.exec(address)?.[1]
+  // The name of a place stands in it, and may have an apostrophe or brackets.
+  const address = pasted(typed), pb = /^https:\/\/www\.google\.com\/maps\/embed\?pb=([\w!.%:*~+'()-]+)$/.exec(address)?.[1]
   if (!pb) return null
   const [, across, up] = /!2d(-?\d+(?:\.\d+)?)!3d(-?\d+(?:\.\d+)?)/.exec(pb) ?? []
   return { of: 'Google', player: address, page: up ? `https://www.google.com/maps/search/?api=1&query=${up}%2C${across}` : address }

@@ -6,14 +6,14 @@ export type OpenPaper = Pick<Document, 'id' | 'mimeType' | 'filesize'>
 export const openToAll = (paper: { kind?: unknown; visitorsMayOpen?: unknown; deletedAt?: unknown }) => paper.kind === 'Certificate' && paper.visitorsMayOpen === true && !paper.deletedAt
 export const certificateDoor = (id: number | string) => `/api/documents/${id}/certificate`
 
-/** How the numbers of the two laboratories look, without blanks and hyphens: figures alone, or at IGI figures with a few letters before or among them. */
+/** How the numbers of the two laboratories look, without blanks, hyphens and the name of the laboratory: figures alone, or at IGI figures with a few letters before or among them. */
 const LABS = {
   GIA: { looks: /^\d{7,10}$/, at: 'https://www.gia.edu/report-check?reportno=' },
   IGI: { looks: /^(?=(?:.*\d){5})[A-Z0-9]{7,14}$/, at: 'https://www.igi.org/verify-your-report/?r=' },
 }
 /** The page on which the laboratory itself says what it wrote. None when the number does not look like one of theirs: the link would lead to an error. */
 export function checkAt(lab: string | null | undefined, number: string | null | undefined): { says: string; href: string } | null {
-  const its = LABS[lab as keyof typeof LABS], signs = (number ?? '').toUpperCase().replace(/[\s-]/g, '')
+  const its = LABS[lab as keyof typeof LABS], signs = (number ?? '').toUpperCase().replace(/[\s\p{Pd}\p{Cf}]/gu, '').replace(new RegExp(`^${lab}`), '')
   return its?.looks.test(signs) ? { says: `Check it at ${lab}`, href: its.at + signs } : null
 }
 

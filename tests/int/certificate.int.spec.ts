@@ -27,7 +27,7 @@ beforeAll(async () => {
     who[role] = { Authorization: `JWT ${(await payload.login({ collection: 'users', data: { email: `${role}@paper.invalid`, password: PASSWORD } })).token}` }
   }
 }, 120_000)
-beforeEach(async () => { for (const c of ['audit-log', 'pieces', 'pages', 'journal', 'documents'] as const) await payload.delete({ collection: c, where: { id: { exists: true } }, context: { internal: true } }) })
+beforeEach(async () => { for (const c of ['audit-log', 'pieces', 'pages', 'journal', 'bridal-stories', 'case-studies', 'documents'] as const) await payload.delete({ collection: c, where: { id: { exists: true } }, context: { internal: true } }) })
 afterAll(async () => { await payload.db.destroy?.() })
 
 describe('a visitor opens a certificate', () => {
@@ -71,6 +71,26 @@ describe('a visitor opens a certificate', () => {
     await payload.create({ collection: 'pieces', data: { name: 'Ring', certificateFile: doc.id, _status: 'published' } as never })
     for (const kind of ['Consent', 'Other', null]) { await payload.db.updateOne({ collection: 'documents', id: doc.id, data: { kind, visitorsMayOpen: true } }); expect(await at(doc.id), String(kind)).toBe(404) }
     for (const odd of ['0', '999999999', '99999999999999999999', 'x', '1%20or%201', `${doc.id}.5`]) expect(await at(odd), odd).toBe(404)
+  })
+  it('and never the paper in which a client agreed, though somebody has since called it a certificate', async () => {
+    const doc = await make()
+    await payload.create({ collection: 'pieces', data: { name: 'Ring', certificateFile: doc.id, _status: 'published' } as never })
+    await payload.update({ collection: 'documents', id: doc.id, data: { kind: 'Consent' } })
+    const tick = () => send(`/api/documents/${doc.id}`, { kind: 'Certificate', visitorsMayOpen: true }, who.editor)
+    for (const collection of ['bridal-stories', 'case-studies'] as const) {
+      const entry = await payload.create({ collection, draft: true, data: { title: 'Two people', consent: { document: doc.id }, _status: 'draft' } as never })
+      const no = await tick(); expect([no.status, await no.text()]).toEqual([400, expect.stringContaining('In this paper a client has agreed to something')])
+      await payload.db.updateOne({ collection: 'documents', id: doc.id, data: { kind: 'Certificate', visitorsMayOpen: true } })
+      expect(await at(doc.id), collection).toBe(404)
+      await payload.update({ collection, id: entry.id, data: { deletedAt: new Date().toISOString() } as never }); expect(await at(doc.id), 'in the trash').toBe(404)
+      await payload.delete({ collection, id: entry.id, trash: true, context: { internal: true } })
+      expect(await at(doc.id), 'no longer named by anybody').toBe(200)
+      await payload.db.updateOne({ collection: 'documents', id: doc.id, data: { kind: 'Consent', visitorsMayOpen: false } })
+    }
+    const face = await payload.db.create({ collection: 'media', data: { filename: 'face.png', mimeType: 'image/png', consentPaper: doc.id } })
+    expect((await tick()).status, 'somebody in a photograph').toBe(400)
+    await payload.db.updateOne({ collection: 'documents', id: doc.id, data: { kind: 'Certificate', visitorsMayOpen: true } }); expect(await at(doc.id)).toBe(404)
+    await payload.db.deleteOne({ collection: 'media', where: { id: { equals: face.id } } }); expect((await tick()).status).toBe(200)
   })
   it('who reads over there what there is, and in words when it is nothing', async () => {
     const none = await open(1)

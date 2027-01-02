@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation'
 import { Blocks } from '@/components/Blocks'
 import { Invitation } from '@/components/Invitation'
 import { JsonLd } from '@/components/JsonLd'
-import { alone, asMedia, drawn, Figure, isFilm, Media } from '@/components/Media'
+import { alone, asMedia, drawn, Figure, isFilm, Media, stillOf } from '@/components/Media'
 import { MapHere } from '@/components/MapHere'
 import { MainFilm, mainFilmData, PageHead } from '@/components/PageHead'
 import { Rich } from '@/components/Rich'
@@ -122,7 +122,7 @@ async function BoutiqueView({ b, site, path }: { b: Boutique; site: Awaited<Retu
       ) : null}
       {exterior.length + interior.length > (first ? 1 : 0) ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">The boutique</h2><div className="grid-gallery" style={{ marginTop: 12 }}>{[...exterior, ...interior].filter((g) => asMedia(g.item) !== first).map((g, i) => <Figure key={g.id ?? i} media={g.item} caption={g.caption} credit={g.credit} zoom sizes={drawn('column', { share: 1 / 3, phone: 45 })} />)}</div></section> : null}
       {films.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Film</h2><div style={{ marginTop: 12, display: 'grid', gap: 16 }}>{films.map((g, i) => <Figure key={g.id ?? i} media={g.item} caption={g.caption} credit={g.credit} ratio="16 / 9" />)}</div></section> : null}
-      {team.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">The people</h2><div className="people" style={{ marginTop: 12 }}>{team.map((t) => <figure key={t.id}>{asMedia(t.portrait) ? <Media media={t.portrait} ratio="4 / 5" sizes={drawn('column', { share: 1 / 4, phone: 45 })} /> : null}<figcaption style={{ marginTop: 8 }}><h3>{t.name}</h3><p className="note">{sentences(t.role, t.credentials)}</p></figcaption></figure>)}</div></section> : null}
+      {team.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">The people</h2><div className="people" style={{ marginTop: 12 }}>{team.map((t) => <figure key={t.id}>{stillOf(t.portrait) ? <Media media={stillOf(t.portrait)} ratio="4 / 5" sizes={drawn('column', { share: 1 / 4, phone: 45 })} /> : null}<figcaption style={{ marginTop: 8 }}><h3>{t.name}</h3><p className="note">{sentences(t.role, t.credentials)}</p></figcaption></figure>)}</div></section> : null}
       <Blocks blocks={b.layout} />
       <Invitation words={nav.endOfBoutique} context={`Consultation at ${b.name}`} label={nav.primaryActionLabel} boutique={b.slug} />
       <JsonLd data={[

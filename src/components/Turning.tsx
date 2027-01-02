@@ -13,7 +13,7 @@ export type TurningProps = { frames: string[]; name: string; stage: HTMLElement;
  */
 export function Turning({ frames, name, stage, done }: TurningProps) {
   const of = frames.length, [view, setView] = useState(0), [there, setThere] = useState(0)
-  const sides = useRef<(HTMLImageElement | undefined)[]>([]), canvas = useRef<HTMLCanvasElement>(null), slider = useRef<HTMLInputElement>(null), hold = useRef<{ x: number; from: number } | null>(null)
+  const sides = useRef<(HTMLImageElement | undefined)[]>([]), canvas = useRef<HTMLCanvasElement>(null), slider = useRef<HTMLInputElement>(null), hold = useRef<{ finger: number; x: number; from: number } | null>(null)
   useEffect(() => slider.current!.focus({ preventScroll: true }), [])
   useEffect(() => {
     let here = true
@@ -35,13 +35,16 @@ export function Turning({ frames, name, stage, done }: TurningProps) {
     if (c.width !== img.naturalWidth || c.height !== img.naturalHeight) { c.width = img.naturalWidth; c.height = img.naturalHeight }
     c.getContext('2d')!.drawImage(img, 0, 0)
   }, [view, there, of])
-  const take = (e: PointerEvent<HTMLElement>) => { if (e.button) return; e.currentTarget.setPointerCapture(e.pointerId); hold.current = { x: e.clientX, from: view } }
-  const move = (e: PointerEvent<HTMLElement>) => { if (hold.current) setView(viewAfter({ from: hold.current.from, moved: e.clientX - hold.current.x, across: e.currentTarget.clientWidth, of })) }
-  const leave = () => { hold.current = null }
+  // The first finger turns it. A second one beside it enlarges the page, as everywhere, and turns nothing.
+  const take = (e: PointerEvent<HTMLElement>) => { if (e.button || hold.current) return; e.currentTarget.setPointerCapture(e.pointerId); hold.current = { finger: e.pointerId, x: e.clientX, from: view } }
+  const move = (e: PointerEvent<HTMLElement>) => { if (hold.current?.finger === e.pointerId) setView(viewAfter({ from: hold.current.from, moved: e.clientX - hold.current.x, across: e.currentTarget.clientWidth, of })) }
+  const leave = (e: PointerEvent<HTMLElement>) => { if (hold.current?.finger === e.pointerId) hold.current = null }
+  // The browser has made something else of it: the page is scrolled or enlarged. Then it was never meant to turn.
+  const lose = (e: PointerEvent<HTMLElement>) => { if (hold.current?.finger === e.pointerId) setView(hold.current.from); leave(e) }
   const says = `View ${view + 1} of ${of}`
   return (
     <>
-      {createPortal(<canvas ref={canvas} role="img" aria-label={`${name}, ${says.toLowerCase()}`} data-there={there > 0 || undefined} onPointerDown={take} onPointerMove={move} onPointerUp={leave} onPointerCancel={leave} />, stage)}
+      {createPortal(<canvas ref={canvas} role="img" aria-label={`${name}, ${says.toLowerCase()}`} data-there={there > 0 || undefined} onPointerDown={take} onPointerMove={move} onPointerUp={leave} onPointerCancel={lose} />, stage)}
       <p>
         <input ref={slider} type="range" min={1} max={of} step={1} value={view + 1} aria-label={`Turn the piece: ${name}`} aria-valuetext={says} onChange={(e) => setView(Number(e.target.value) - 1)} />
         <span className="mono">{says}</span>

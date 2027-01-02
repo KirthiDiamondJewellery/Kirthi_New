@@ -15,8 +15,8 @@ export const asMedia = (m: unknown): MediaDoc | null => (m && typeof m === 'obje
 const uploaded = (m: MediaDoc | null) => Boolean(m?.mimeType?.startsWith('video/'))
 /** A film that was uploaded, or a photograph whose film is on YouTube or Vimeo. */
 export const isFilm = (m: MediaDoc | null) => uploaded(m) || Boolean(filmThere(m?.filmLink))
-/** What a photograph shows, or the poster frame of a film: for a list, a sharing image, or anywhere nothing should play. Of a film on another website the photograph itself is the frame. */
-export const stillOf = (m: unknown): MediaDoc | null => { const x = asMedia(m); return uploaded(x) ? asMedia(x!.poster) : x?.filmLink ? { ...x, filmLink: null } : x }
+/** What a photograph shows, or the poster frame of a film: for a list, a sharing image, or anywhere nothing should play. Of a film on another website the photograph itself is the frame, and a frame is never a film again. */
+export const stillOf = (m: unknown): MediaDoc | null => { const x = asMedia(m), still = uploaded(x) ? asMedia(x!.poster) : x; return still?.filmLink ? { ...still, filmLink: null } : still }
 export const firstStill = (items: { item?: unknown }[] | null | undefined) => (items ?? []).map((i) => stillOf(i.item)).find((m) => m?.url) ?? null
 /** The picture a piece is known by: its first photograph. */
 export const piecePicture = (p: { images?: { image?: unknown }[] | null }) => firstStill((p.images ?? []).map((i) => ({ item: i.image })))

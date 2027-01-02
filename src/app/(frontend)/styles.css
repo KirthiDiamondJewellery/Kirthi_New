@@ -701,6 +701,8 @@ figcaption > span, .byline > span { min-width: 0; }
 .telling { container-type: inline-size; margin-top: 14px; }
 .steps { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 44px; }
 .steps > li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+/* Where every step has a picture of its own shape, a tall one is still seen whole, with the first of its words. */
+.steps:not([data-held]) .media:not(.film) { max-width: calc(var(--ratio) * 80svh); }
 .said { display: grid; grid-template-columns: minmax(30px, max-content) minmax(0, 1fr); gap: 6px 10px; align-content: start; }
 .said p { color: var(--mute); font-size: 16px; margin-top: 2px; overflow-wrap: anywhere; }
 .said .n { font: 400 19px/1.3 var(--serif); color: var(--gold-text); }
@@ -776,7 +778,7 @@ figcaption > span, .byline > span { min-width: 0; }
 .sides-stage { position: relative; background: var(--behind); }
 .sides-stage .media { height: 100%; aspect-ratio: auto; }
 .sides-stage :is(.media img, canvas) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-.sides-stage canvas { touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
+.sides-stage canvas { touch-action: pan-y pinch-zoom; cursor: grab; user-select: none; -webkit-user-select: none; }
 .sides-stage canvas:active { cursor: grabbing; }
 .sides-stage canvas[data-there] { background: var(--behind); }
 .sides > p { display: flex; align-items: center; gap: 14px; min-height: 64px; padding-top: 8px; }
@@ -873,6 +875,8 @@ section.wrap.full > .richtext > figure { grid-column: 1 / -1; width: calc(100% +
   .viewer-bottom { grid-template-columns: 1fr 1fr; row-gap: 0; }
   .viewer-bottom p { grid-area: 2 / 1 / auto / -1; }
   .viewer-bottom button:last-child { justify-self: end; }
+  /* The button of a film needs the whole width, so here two films never stand side by side. */
+  :is(.pair, .grid-gallery):has(.beyond) { grid-template-columns: minmax(0, 1fr); }
 }
 /* A window with little height: a phone on its side, or a page enlarged to four times its size. Bars that stay at both edges would leave half of it for reading, so there they go with the page. */
 @media (max-height: 420px) {
@@ -999,7 +1003,7 @@ html:has(.buying) :is(.dock, .bar-actions) { display: none; }
 @media print {
   :root { --bg: #fff; --behind: #fff; }
   .bar.top { position: static; }
-  .thread, .skip, .dock, .bar-actions, .menu-btn, .back-home, .gallery-meta, .btn, .loop button, .beyond > .note, [data-block="jumps"] { display: none !important; }
+  .thread, .skip, .dock, .bar-actions, .menu-btn, .back-home, .gallery-meta, .btn, .loop button, .beyond > .note, .sides > p, [data-block="jumps"] { display: none !important; }
   /* The answers that are closed on the screen are printed too. */
   .questions ::details-content { content-visibility: visible; }
   .questions summary::before, .questions summary::after { content: none !important; }

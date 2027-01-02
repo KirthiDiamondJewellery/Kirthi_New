@@ -72,6 +72,9 @@ const HALF = 45
 /** The questions of a group that are on the site. */
 const asked = (b: Block) => (b.blockType === 'faqGroup' ? entries(b.faqs as any[]) : [])
 
+/** Of a film its still, where there is no room for a film or nothing could be pressed. */
+const flat = (m: unknown) => stillOf(m) ?? m
+
 /** Whether any of these blocks shows a photograph or film of its own. The entries a block lists do not count. */
 const pictured = (b: Block) => !b.hidden && [b.media, b.first, b.second, b.film, b.image, b.before, b.after, b.picture, ...(b.items ?? []).map((i: any) => i.item), ...(b.steps ?? []).map((s: any) => s.media)].some((m) => asMedia(m)?.url)
 export const hasPicture = (blocks: unknown) => ((blocks ?? []) as Block[]).some(pictured)
@@ -153,7 +156,7 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
     case 'certificate': {
       const its = { lab: b.laboratory, number: b.number, file: b.file }
       if (!hasCertificate(its) && !asMedia(b.image) && !b.text) return null
-      return <Section b={b} label={b.heading || 'Certificate'}><div className={asMedia(b.image) ? 'cert' : undefined}>{asMedia(b.image) ? <Media media={b.image} ratio="3 / 4" zoom priority={priority} /> : null}<div><Certificate {...its} />{b.text ? <p className="sub" style={{ fontSize: 15, marginTop: 4 }}>{b.text}</p> : null}</div></div></Section>
+      return <Section b={b} label={b.heading || 'Certificate'}><div className={asMedia(b.image) ? 'cert' : undefined}>{asMedia(b.image) ? <Media media={flat(b.image)} ratio="3 / 4" zoom priority={priority} /> : null}<div><Certificate {...its} />{b.text ? <p className="sub" style={{ fontSize: 15, marginTop: 4 }}>{b.text}</p> : null}</div></div></Section>
     }
     case 'specTable': {
       const rows = ((b.rows ?? []) as any[]).filter((r) => r.label && r.value)
@@ -317,12 +320,13 @@ export const GalleryMeta = ({ count }: { count: number }) => (count > 1 ? (
 
 /** Two pictures of the same size, one over the other, with a handle to slide between them, and beneath each end what that one is. */
 export function Compare({ before, after, names: [left, right], ratio = '1', sizes, priority }: { before: unknown; after: unknown; names: [string, string]; ratio?: string; sizes?: string; priority?: boolean }) {
+  // The handle lies over both, so nothing beneath it can be pressed: of a film its still is compared.
   const across = { ['--across' as string]: ratio }
   return (
     <>
       <div className="compare" style={across}>
-        <Media media={after} ratio={ratio} sizes={sizes} priority={priority} />
-        <Media media={before} ratio={ratio} sizes={sizes} />
+        <Media media={flat(after)} ratio={ratio} sizes={sizes} priority={priority} />
+        <Media media={flat(before)} ratio={ratio} sizes={sizes} />
         <span className="divider" aria-hidden="true" />
         <input type="range" min={4} max={96} defaultValue={50} aria-label={`Slide between ${left} and ${right}`} />
       </div>

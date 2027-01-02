@@ -86,7 +86,7 @@ export default async function ArticlePage({ params }: Props) {
         <section className="wrap" style={{ paddingTop: 0 }}>
           <h2 className="sec">Written by</h2>
           <div className="author">
-            {asMedia(author.portrait) ? <Figure media={author.portrait} ratio="1" sizes="96px" /> : null}
+            {stillOf(author.portrait) ? <Figure media={stillOf(author.portrait)} ratio="1" sizes="96px" /> : null}
             <div><h3>{author.name}</h3><p className="sub">{author.credentials}</p>{author.biography ? <p className="sub" style={{ marginTop: 6 }}>{tie(author.biography)}</p> : null}</div>
           </div>
         </section>
@@ -95,7 +95,7 @@ export default async function ArticlePage({ params }: Props) {
       {others.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Read next</h2><div className="journal-list">{others.map((r) => <ArticleCard key={r.id} article={r} />)}</div></section> : null}
       <JsonLd data={[
         blogPosting(site, { title: a.title, path, description: a.summary, image: stillOf(cover)?.url ? absoluteUrl(site.url, stillOf(cover)!.url!) : undefined, author: author ? { name: author.name } : undefined, published, modified }),
-        author ? person(site, { name: author.name, credentials: author.credentials, image: asMedia(author.portrait)?.url ? absoluteUrl(site.url, asMedia(author.portrait)!.url!) : undefined }) : null,
+        author ? person(site, { name: author.name, credentials: author.credentials, image: stillOf(author.portrait)?.url ? absoluteUrl(site.url, stillOf(author.portrait)!.url!) : undefined }) : null,
         faqPage(faqs.map((f) => ({ question: f.question, answer: f.answer }))),
         ...filmsIn([cover, a.layout, films], a).map((f) => videoObject(site, f)),
         breadcrumbList(site, [{ name: 'Home', path: '/' }, { name: journal, path: '/journal' }, { name: a.title, path }]),

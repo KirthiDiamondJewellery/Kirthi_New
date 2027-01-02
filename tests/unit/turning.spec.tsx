@@ -66,6 +66,16 @@ describe('in the gallery of a piece', () => {
     expect(document.activeElement).toBe(slider)
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(slider, '5'); slider.dispatchEvent(new Event('input', { bubbles: true })) })
     expect(slider.getAttribute('aria-valuetext')).toBe('View 5 of 24'); expect(page.textContent).toContain('View 5 of 24')
+    // One finger turns it. What a second one does beside it, and what the browser takes for scrolling or enlarging, does not.
+    const canvas = page.querySelector('canvas')!, says = () => slider.getAttribute('aria-valuetext')
+    canvas.setPointerCapture = () => undefined; Object.defineProperty(canvas, 'clientWidth', { value: 240 })
+    const finger = (type: string, pointerId: number, x: number) => act(async () => { canvas.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: x }), { pointerId })) })
+    await finger('pointerdown', 1, 100); await finger('pointermove', 1, 80); expect(says()).toBe('View 7 of 24')
+    await finger('pointerdown', 2, 200); await finger('pointermove', 2, 230); expect(says(), 'a second finger').toBe('View 7 of 24')
+    await finger('pointermove', 1, 70); expect(says(), 'the first goes on where it was').toBe('View 8 of 24')
+    await finger('pointerup', 2, 230); await finger('pointermove', 1, 60); expect(says(), 'the second is lifted').toBe('View 9 of 24')
+    await finger('pointerup', 1, 60); await finger('pointermove', 1, 0); expect(says()).toBe('View 9 of 24')
+    await finger('pointerdown', 3, 100); await finger('pointermove', 3, 90); await finger('pointercancel', 3, 90); expect(says(), 'the page was scrolled').toBe('View 9 of 24')
     // The way back to the other photographs, for a finger, which would otherwise only turn.
     await act(async () => button('Done')!.click())
     expect(page.querySelector('canvas')).toBeNull(); expect(document.activeElement).toBe(button('Turn the piece'))

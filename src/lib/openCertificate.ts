@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { sql } from '@payloadcms/db-postgres/drizzle'
-import type { CollectionAfterChangeHook, CollectionBeforeChangeHook, Endpoint, PayloadRequest } from 'payload'
+import { APIError, type CollectionAfterChangeHook, type CollectionBeforeChangeHook, type Endpoint, type PayloadRequest } from 'payload'
 import { roleOf } from '@/access'
 import { refresh } from '@/hooks/revalidate'
 import type { Document } from '@/payload-types'
@@ -27,19 +27,29 @@ async function named(req: PayloadRequest, id: number): Promise<boolean> {
   return ((home.layout ?? []) as Section[]).some((s) => s.blockType === 'certificate' && !s.hidden && idOf(s.file) === id)
 }
 
+/** Whether a client has agreed to something in this paper: a story, a commission or a photograph names it so, or did in an earlier version. Then it stays inside, whatever kind somebody has since chosen for it. */
+async function agreedIn(req: PayloadRequest, id: number): Promise<boolean> {
+  const all = { overrideAccess: true, trash: true, req }
+  for (const collection of ['bridal-stories', 'case-studies'] as const) {
+    if ((await req.payload.count({ collection, where: { 'consent.document': { equals: id } }, ...all })).totalDocs) return true
+    if ((await req.payload.countVersions({ collection, where: { 'version.consent.document': { equals: id } }, ...all })).totalDocs) return true
+  }
+  return Boolean((await req.payload.count({ collection: 'media', where: { consentPaper: { equals: id } }, ...all })).totalDocs)
+}
+
 const CLOSED = { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow', 'X-Content-Type-Options': 'nosniff' }
 const refused = (why: string, status: number) => { const answer = inWords(why, status); for (const [k, v] of Object.entries(CLOSED)) answer.headers.set(k, v); return answer }
 
 /**
  * The door for visitors to the file of a certificate. It gives one out only while the paper is a certificate, an editor or the
- * owner has ticked that visitors may open it, and something on the site names it. Everything else gets one and the same
+ * owner has ticked that visitors may open it, and something on the site names it, and never the paper in which a client agreed. Everything else gets one and the same
  * answer, so nobody learns here which papers there are. The file comes from where it lies, the locked store or a folder,
  * and its name stays inside: it may be that of a client.
  */
 export const certificateForAll: Endpoint = { path: '/:id/certificate', method: 'get', custom: { forVisitors: true }, handler: async (req) => {
   const { payload } = req, typed = String(req.routeParams?.id), id = /^\d{1,9}$/.test(typed) ? Number(typed) : 0
   const paper = id ? await payload.findByID({ collection: 'documents', id, depth: 0, disableErrors: true, overrideAccess: true, req }) as Document | null : null
-  if (!paper?.filename || !openToAll(paper) || !(await named(req, id))) return refused('This certificate cannot be opened here. Please ask us for it.', 404)
+  if (!paper?.filename || !openToAll(paper) || !(await named(req, id)) || await agreedIn(req, id)) return refused('This certificate cannot be opened here. Please ask us for it.', 404)
   const headers = new Headers({ ...CLOSED, 'Content-Type': paper.mimeType!, 'Content-Disposition': `inline; filename="certificate.${ENDING[paper.mimeType!]}"` })
   const wrong = () => refused('This certificate cannot be opened at the moment. Please try again in a few minutes, or ask us for it.', 503)
   if (!hasStore('documents')) {
@@ -54,6 +64,10 @@ export const certificateForAll: Endpoint = { path: '/:id/certificate', method: '
 } }
 
 /** Another kind of paper, or another file in its place that no editor has seen, is not what was opened to visitors. */
-export const tickFalls: CollectionBeforeChangeHook = ({ data, req }) => ({ ...data, visitorsMayOpen: Boolean(data.visitorsMayOpen) && data.kind === 'Certificate' && !(req.file && roleOf(req) === 'contributor') })
+export const tickFalls: CollectionBeforeChangeHook = async ({ data, req, originalDoc }) => {
+  const visitorsMayOpen = Boolean(data.visitorsMayOpen) && data.kind === 'Certificate' && !(req.file && roleOf(req) === 'contributor')
+  if (visitorsMayOpen && originalDoc?.id && await agreedIn(req, originalDoc.id)) throw new APIError('In this paper a client has agreed to something: a story, a commission or a photograph names it. So visitors may not open it. Upload the certificate as a paper of its own.', 400, undefined, true)
+  return { ...data, visitorsMayOpen }
+}
 /** A page that names it shows its button, or loses it, at once. */
 export const tickSeen: CollectionAfterChangeHook = async ({ doc, previousDoc }) => { if (doc.visitorsMayOpen || previousDoc?.visitorsMayOpen) await refresh(); return doc }
