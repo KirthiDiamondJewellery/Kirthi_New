@@ -9,7 +9,8 @@ type Say = (m: string) => void
 
 /**
  * How far any dot round the line of the next step is from the dots beside it, while that line has not reached the picture, and how far
- * the line is from its own colour once it is half way up. Before its turn there is only the ground: on a phone nothing at all, for the
+ * the line is from its own colour once it is half way up, as a share of how far the photograph beside it is. Safari spreads a line between
+ * two rows of dots over both, each with half of its colour. Before its turn there is only the ground: on a phone nothing at all, for the
  * words stand there, and on a wide screen the line between two words. Rounded to the dots of a glass, a hair of the next picture or of
  * the line once showed beneath the picture.
  */
@@ -21,17 +22,20 @@ async function roundTheLine(page: Page, story: Locator) {
     const box = stage.querySelector('.media')!.getBoundingClientRect(), top = next.getBoundingClientRect().top
     return top > innerHeight - 10 ? null : { x: Math.ceil(box.left) + 2, y: Math.floor(top) - 4, width: Math.floor(box.width) - 6, height: 10 }
   }, from)
-  let most = 0, line = 255
+  let most = 0, line = 1
   for (const from of [30, 7]) {
     const clip = await at(from)
     if (!clip) continue
     const { data, info } = await sharp(await page.screenshot({ clip })).removeAlpha().raw().toBuffer({ resolveWithObject: true }), row = info.width * 3, phone = (await page.evaluate(() => innerWidth)) < 900
     for (let i = 0; i < data.length; i++) most = Math.max(most, Math.abs(data[i] - data[(phone ? 0 : Math.floor(i / row) * row) + (i % 3)]))
   }
-  const clip = await at(-0.5), colour = await story.evaluate((l) => getComputedStyle(l.querySelectorAll('.shot')[1], '::before').backgroundColor.match(/[\d.]+/g)!.slice(0, 3).map(Number))
+  const clip = await at(-0.5), width = page.viewportSize()!.width, colour = await story.evaluate((l) => getComputedStyle(l.querySelectorAll('.shot')[1], '::before').backgroundColor.match(/[\d.]+/g)!.slice(0, 3).map(Number))
   if (clip) {
     const { data } = await sharp(await page.screenshot({ clip: { ...clip, x: clip.x + clip.width / 2, width: 1 } })).removeAlpha().raw().toBuffer({ resolveWithObject: true })
-    for (let i = 0; i < data.length; i += 3) line = Math.min(line, Math.max(...colour.map((c, n) => Math.abs(c - data[i + n]))))
+    const off = Array.from({ length: data.length / 3 }, (_, i) => Math.max(...colour.map((c, n) => Math.abs(c - data[i * 3 + n]))))
+    // One picture of it for whoever reads the report.
+    await page.screenshot({ path: `verify-report/screens/told-${page.context().browser()!.browserType().name()}-${width}.png` })
+    line = Math.min(...off) / Math.max(1, Math.min(off[0], off.at(-1)!))
   }
   await story.evaluate((l) => l.querySelectorAll<HTMLElement>('.said').forEach((s) => { s.style.visibility = '' }))
   return { most, line }
@@ -136,7 +140,7 @@ export async function toldWhileScrolling(page: Page, url: string, fail: Say) {
       if (wrong.length) { say(`${name}: ${wrong.slice(0, 4).join('; ')}`); continue }
       const { most, line } = await roundTheLine(page, story)
       if (most > 8) say(`${name}: something of the next picture or of its line shows before the line has reached the picture (${most} of 255 from the ground beside it)`)
-      if (line > 30) say(`${name}: no line is to be seen where the next picture begins (${line} of 255 from its colour)`)
+      if (line > 0.6) say(`${name}: no line is to be seen where the next picture begins (${Math.round(line * 100)}% as far from its colour as the photograph)`)
       const second = () => story.evaluate((l) => { const to = l.querySelectorAll('[data-zoom]')[1], b = to.getBoundingClientRect(); return [b.top + 5, b.bottom - 5].every((y) => to.contains(document.elementFromPoint(b.left + b.width / 2, y))) })
       const lines = () => story.evaluate((l) => [...l.children].map((li) => Math.round(li.getBoundingClientRect().top)).join(', '))
       // Safari brings what has the focus into sight a moment after the page has been told of it.
