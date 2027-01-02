@@ -158,7 +158,7 @@ export async function buyingPages(base: string, admin: { email: string; password
     await thumb.context().close()
 
     // ---- Letters twice as large, the ring of the keyboard, the mouse, paper ----
-    const eye = await aPage(1280, { isMobile: false, hasTouch: false }), some = [form, at('waiting'), at('paid'), at('on-its-way-other'), '/complaints', '/who-you-buy-from']
+    const eye = await aPage(1280, { isMobile: false, hasTouch: false }), some = [form, at('waiting'), at('paid'), at('to-collect'), at('on-its-way-other'), '/complaints', '/who-you-buy-from']
     for (const path of some) {
       // Between two whole dates a line may end.
       for (const look of [keptTogether, onPaper, standsOut, staysPut, stopsInSight]) await look(eye, site + path, (m) => { if (!/: “[^”]*20\d\d to \d[^”]*”$/.test(m)) fail(`${path}: ${m}`) })
