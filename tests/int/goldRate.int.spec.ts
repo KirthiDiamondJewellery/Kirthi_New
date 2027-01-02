@@ -14,8 +14,8 @@ let payload: Payload
 const table = fs.readFileSync('tests/fixtures/keralagold-table.html', 'utf8')
 const month = fs.readFileSync('tests/fixtures/keralagold-table-month.html', 'utf8')
 // The fixture is the page as it stood on 2 December 2026; these tests are run "on" a day by rewriting its dates.
-const today = () => { const d = new Date(Date.now() + 5.5 * 3600_000); return `${d.getUTCDate()}-${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()]}-${String(d.getUTCFullYear()).slice(2)}` }
-const pageWith = (rate: string) => table.replaceAll('2-Dec-26', today()).replace('Rs. 11,615', `Rs. ${rate}`)
+const today = (at = Date.now()) => { const d = new Date(at + 5.5 * 3600_000); return `${d.getUTCDate()}-${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()]}-${String(d.getUTCFullYear()).slice(2)}` }
+const pageWith = (rate: string, at?: number) => table.replaceAll('2-Dec-26', today(at)).replace('Rs. 11,615', `Rs. ${rate}`)
 const serve = (body: string, status = 200) => (async () => new Response(body, { status })) as unknown as typeof fetch
 const rate = () => payload.findGlobal({ slug: 'gold-rate' })
 
@@ -121,10 +121,12 @@ describe('a rate typed by hand', () => {
     expect([r.rate22, r.rateDate?.slice(0, 10), r.keepDays]).toEqual([11615, indiaDate(new Date()), 4])
   })
   it('a held reading that is confirmed keeps the day on which it was read', async () => {
+    // Yesterday, and not a day of the calendar: a rate older than three days is refused, so this test would be right for three days only.
+    const yesterday = new Date(Date.now() - 86_400_000)
     await type({ rate22: 11000, sure: true })
-    expect((await refreshGoldRate(payload, serve(month), new Date('2026-12-25T10:30:00+05:30'))).outcome).toBe('held')
+    expect((await refreshGoldRate(payload, serve(pageWith('11,665', yesterday.getTime())), yesterday)).outcome).toBe('held')
     const r = await payload.updateGlobal({ slug: 'gold-rate', data: { applyHeld: true } })
-    expect([r.rate22, r.rateDate?.slice(0, 10)]).toEqual([11665, '2026-12-25'])
+    expect([r.rate22, r.rateDate?.slice(0, 10)]).toEqual([11665, indiaDate(yesterday)])
   })
 })
 
