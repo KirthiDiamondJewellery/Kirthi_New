@@ -85,7 +85,8 @@ export async function elsewhereChecks(base: string, admin: { email: string; pass
         if (!(await until(async () => (await slider.count()) === 1 && fetched.size === SIDES, 10000, 200))) { fail(`${RING} @${width}: of ${SIDES} sides ${fetched.size} came after the tap`); await ctx.close(); continue }
         if ((await says()) !== `View 1 of ${SIDES}`) fail(`${RING} @${width}: it begins with “${await says()}”`)
         await page.keyboard.press('ArrowRight'); if ((await says()) !== `View 2 of ${SIDES}`) fail(`${RING} @${width}: the arrow key leads to “${await says()}”`)
-        const stage = (await stop.locator('canvas').boundingBox())!, x = stage.x + stage.width / 2, y = stage.y + Math.min(stage.height, 500) / 2, drawn = () => stop.locator('canvas').evaluate((c) => (c as HTMLCanvasElement).toDataURL().length)
+        await stop.locator('canvas').evaluate((c) => c.scrollIntoView({ block: 'center', behavior: 'instant' })); await page.waitForTimeout(300)
+        const stage = (await stop.locator('canvas').boundingBox())!, x = stage.x + stage.width / 2, y = stage.y + stage.height / 2, drawn = () => stop.locator('canvas').evaluate((c) => (c as HTMLCanvasElement).toDataURL().length)
         const first = await drawn()
         if (width < 1024) {
           const cdp = await ctx.newCDPSession(page), drag = async (dx: number, dy: number) => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); for (let i = 1; i < 11; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + (dx * i) / 10, y: y + (dy * i) / 10 }] }); await page.waitForTimeout(16) } await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(500) }

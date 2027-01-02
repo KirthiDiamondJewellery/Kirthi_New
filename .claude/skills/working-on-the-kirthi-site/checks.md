@@ -30,6 +30,12 @@ In a private repository a complete run takes 56 of the some 2,000 minutes a mont
 6. Whoever publishes something and looks for it waits for it (`until`), and says how long it took: a page is made new once at once and once more five seconds later.
 7. Inside `page.evaluate` give no function a name: the program that runs the scripts wraps named functions in a helper that the page does not have.
 
+## A new box
+
+It has to do something. `tests/int/effectSections.int.spec.ts` goes through every box of every section by itself, writes into it, publishes, and looks at the page. A new section needs a line in `filled` there, with what it is filled with. A box that is for staff alone stands in `FOR_STAFF`, with the reason.
+
+No check ever asks YouTube, Vimeo or Google for anything. `scripts/verify/elsewhere.ts` catches what a frame asks for, reads the address, and answers it itself.
+
 ## Comparison pictures
 
 They lie in `tests/visual/`. A missing one is a failure, and the picture that was taken waits in `verify-report/screens/<name>.now.png` (with a difference also `.diff.png`), on GitHub in the report of the run. After a change on purpose open it beside the old one, and copy it over the old one when nothing but your change is to be seen. Only when all of them are to change:
