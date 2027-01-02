@@ -76,6 +76,7 @@ export async function manyPieces(base: string, admin: { email: string; password:
       for (const c of collections) await send('PATCH', `/api/collections/${c.id}`, { pieces: hundred.map((p) => p.id), _status: 'published' })
       const many = await measured([...paths, '/shop/page/2', `/shop/page/${PAGES}`])
       // 1. How long a page takes. A question that is asked once for every piece shows here first. What a slow machine adds is not counted: three pages of a piece take longer on it as well.
+      // So one question for each of the 24 pieces on one page of the Boutique stays unseen: it adds some 60 ms, and the same page varies by as much. For each of the 120 of a collection it is noticed.
       const much = Math.max(150, 3 * (nine['/shop/many-009'] ?? 0))
       for (const [path, ms] of Object.entries(many)) {
         const before = nine[path] ?? nine['/shop']

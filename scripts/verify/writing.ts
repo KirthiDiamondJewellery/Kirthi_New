@@ -82,9 +82,9 @@ export async function writingJourneys(base: string, admin: { email: string; pass
       const low = new Map<string, number>(), measure = async (box: Locator) => {
         const [high, name] = await box.evaluate((e) => {
           e.scrollIntoView({ block: 'nearest', behavior: 'instant' })
-          const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2
-          const reach = (way: number) => { let d = 0; while (d < 22) { const at = document.elementFromPoint(x, y + way * (d + 1)); if (at && at !== e && !e.contains(at)) break; d++ } return d }
-          return [reach(-1) + reach(1), `“${(e.getAttribute('aria-label') || e.textContent || e.className).toString().trim().slice(0, 40)}” ${e.tagName.toLowerCase()}.${e.className}`] as const
+          const met: string[] = [], more = getComputedStyle(e, '::after'), r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2
+          const reach = (way: number) => { let d = 0; while (d < 22) { const at = document.elementFromPoint(x, y + way * (d + 1)); if (at && at !== e && !e.contains(at)) { met.push(`${at.tagName}.${at.className}`.slice(0, 60)); break } d++ } return d }
+          return [reach(-1) + reach(1), `“${(e.getAttribute('aria-label') || e.textContent || e.className).toString().trim().slice(0, 40)}” ${e.tagName.toLowerCase()}.${e.className} {${more.content} ${more.height} ${more.position}} ${met.join(' and ')} at ${Math.round(r.top)}`] as const
         })
         if (high < 42) low.set(name, high)
       }

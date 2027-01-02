@@ -155,7 +155,7 @@ async function comes(browser: Browser, rate: number, base: string, path: string,
   if (!(await until(there, ALL, 200))) say(`${path}: ${ALL / 1000} s after the tap something in sight has still not come`)
   const took = Date.now() - begun, heavy = weight
   await sleep(450)
-  const used = new Set(await page.evaluate(() => [...document.images].map((i) => i.currentSrc))), idle = [...pictures].filter((url) => !used.has(url)).map(nameOf), hidden = (await arrived(page)).unseen
+  const used = new Set(await page.evaluate(() => [...[...document.images].map((i) => i.currentSrc), ...[...document.querySelectorAll('video')].map((v) => v.poster)])), idle = [...pictures].filter((url) => !used.has(url)).map(nameOf), hidden = (await arrived(page)).unseen
   if (idle.length) say(`${path}: pictures are fetched that no place on the page shows: ${few(idle)}`)
   const twice = [...asked].filter(([, n]) => n > 1).map(([url]) => nameOf(url))
   if (twice.length) say(`${path}: asked for twice: ${few(twice)}`)
@@ -205,7 +205,7 @@ async function wakes(browser: Browser, base: string, path: string, say: (m: stri
     script.letGo(); await listens(page); await sleep(700)
     const moved = await page.evaluate(() => (window as unknown as { places: [Element, number][] }).places.filter(([e, was]) => e.isConnected && e.getClientRects().length && Math.abs(e.getBoundingClientRect().top + scrollY - was) > 2).map(([e, was]) => `${e.tagName.toLowerCase()} “${(e.textContent || e.getAttribute('alt') || '').trim().replace(/\s+/g, ' ').slice(0, 30)}” moves by ${Math.round(e.getBoundingClientRect().top + scrollY - was)} px`))
     if (moved.length) say(`${path}: when the script comes, ${moved[0]}, and ${moved.length - 1} more with it`)
-    const long = await page.evaluate(async () => { const is: number[] = []; for (let y = 0; ; y += 500) { scrollTo({ top: y, behavior: 'instant' }); await new Promise((r) => setTimeout(r, 120)); is.push(document.documentElement.scrollHeight); if (y >= document.documentElement.scrollHeight) return [Math.min(...is), Math.max(...is)] } })
+    const long = await page.evaluate(async () => { const is: number[] = []; for (let y = 0; ; y += 500) { scrollTo({ top: y, behavior: 'instant' }); await new Promise((r) => setTimeout(r, 120)); is.push(document.documentElement.scrollHeight); if (y >= document.documentElement.scrollHeight) { await new Promise((r) => setTimeout(r, 600)); is.push(document.documentElement.scrollHeight) } if (y >= document.documentElement.scrollHeight) return [Math.min(...is), Math.max(...is)] } })
     if (long[1] - long[0] > 2) say(`${path} is once ${long[0]} and once ${long[1]} px long while somebody goes through it, so it jumps at its end`)
     let never = ''
     if (!(await until(async () => !(never = await page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>('main img')].filter((i) => i.getClientRects().length && !(i.complete && i.naturalWidth)).map((i) => i.alt).join(', '))), 15000, 200))) say(`${path}: somebody has gone through the page, and these pictures do not come: ${never}`)
@@ -262,9 +262,9 @@ const FAULTS: Fault[] = [
   { what: 'something that comes late and pushes the page down', at: '/contact', says: /^\/contact jumps while it comes, by 0\.\d\d/, change: onceSeen('setTimeout(()=>{const d=document.createElement("div");d.style.height="300px";document.body.prepend(d)},500)') },
   { what: 'a film that is fetched unasked', at: '/brides/slow-story', says: /^\/brides\/slow-story: a film is fetched before anybody has asked for it/, change: swap(/preload="none"/g, 'preload="auto"') },
   { what: 'a picture that is fetched and shown nowhere', at: '/contact', says: /^\/contact: pictures are fetched that no place on the page shows/, change: swap('</head>', '<link rel="preload" as="image" href="/_next/image?url=%2Flogo.png&amp;w=1920&amp;q=75"></head>') },
-  { what: 'a page that is fetched once more as soon as it is there', at: '/', says: /^\/: asked for twice: \//, change: onceSeen('setTimeout(()=>{fetch("/")},300)') },
+  { what: 'a page that is fetched once more as soon as it is there', at: '/', says: /^\/: asked for twice: \//, change: onceSeen('setTimeout(()=>{fetch("/",{cache:"no-store"})},300)') },
   { what: 'a page that is too heavy', at: '/journal', says: /^\/journal weighs \d+ kB/, change: swap('</head>', `<!--${randomBytes(330_000).toString('base64')}--></head>`) },
-  { what: 'pictures that stay pale', at: '/shop', says: /^\/shop: pictures have come and cannot be seen/, change: style('.media img{opacity:0}') },
+  { what: 'pictures that stay pale', at: '/slow-page', says: /^\/slow-page: pictures have come and cannot be seen/, change: style('.media img{opacity:0}') },
   { what: 'something that grows when the script comes', at: ARTICLE, says: /^\/journal\/slow-article: when the script comes, .* moves by/, change: style('html[data-ready] .byline{padding-bottom:60px}') },
   { what: 'a page that grows shorter at its end', at: ARTICLE, says: /^\/journal\/slow-article is once \d+ and once \d+ px long/, change: style('[data-own-button] .dock{display:none!important}') },
   { what: 'a script in the head that keeps the page back', at: '/journal', says: /^\/journal: the first words come only after/, change: swap('<head>', '<head><script>for(const t=Date.now();Date.now()-t<5000;);</script>') },
