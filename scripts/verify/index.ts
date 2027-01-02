@@ -194,12 +194,12 @@ async function main() {
         const papers = await deploy('preview', { ...at, PAPERS_READ_WRITE_TOKEN: secrets.PAPERS_READ_WRITE_TOKEN }); if (papers.ok || !papers.out.includes('This is the store for papers of the live site')) fail('A preview may use the store for papers of the live site: ' + tail(papers.out, 6))
         const shared = await deploy('preview', { DATABASE_URL: at.DATABASE_URL }); if (shared.ok || !shared.out.includes('This is the file store of the live site')) fail('A preview may use the storage of the live site: ' + tail(shared.out, 6))
         await sql(`DROP DATABASE ${copyName} WITH (FORCE)`)
-        // Tables that cannot be made: the last step is asked for a second time, and finds its own tables in the way.
+        // Tables that cannot be made: the last step is asked for a second time. It finds its own tables in the way, or misses what it took away the first time.
         const shape = async () => (await ask(dbUrl, `SELECT md5(string_agg(table_name || '.' || column_name || ' ' || data_type, ',' ORDER BY table_name, column_name)) AS shape FROM information_schema.columns WHERE table_schema = 'public'`))[0].shape
         const before = await shape(), last = '(SELECT max(id) FROM payload_migrations)'
         await ask(dbUrl, `UPDATE payload_migrations SET name = name || ' (put aside)' WHERE id = ${last}`)
         const broken = await deploy('production')
-        if (broken.ok || !/already exists[^]*stays as it is/.test(broken.out)) fail('A deployment whose tables cannot be made goes on, or does not say why it stopped: ' + tail(broken.out, 6))
+        if (broken.ok || !/(already exists|does not exist)[^]*stays as it is/.test(broken.out)) fail('A deployment whose tables cannot be made goes on, or does not say why it stopped: ' + tail(broken.out, 6))
         if ((await shape()) !== before) fail('A deployment that failed has changed the tables')
         await ask(dbUrl, `UPDATE payload_migrations SET name = replace(name, ' (put aside)', '')`)
         const cured = await deploy('production'); if (!cured.ok) fail('After a deployment that failed, the next one is refused: ' + tail(cured.out, 6))
