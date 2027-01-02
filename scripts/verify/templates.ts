@@ -1,5 +1,5 @@
 import fs from 'node:fs'
-import type { Page } from '@playwright/test'
+import type { Browser, Page } from '@playwright/test'
 import { PNG } from 'pngjs'
 import sharp from 'sharp'
 import { indiaDate } from '../../src/lib/india'
@@ -56,7 +56,44 @@ export async function settle(page: Page, patience = 20000): Promise<string[]> {
 }
 
 /** One page of every kind has its picture, on a phone and on a wide screen: a change nobody meant shows there first. The stories, the commissions, the pieces and the buying have theirs beside their own checks. */
-const PICTURED = ['/shop', '/shop/collections/template-collection', '/journal', '/journal/template-article', '/template-kochi', '/template-heritage', '/contact', '/pages/template-policy']
+const PICTURED = ['/shop', '/shop/kinds/rings', '/shop/collections/template-collection', '/journal', '/journal/template-article', '/template-kochi', '/template-heritage', '/contact', '/pages/template-policy']
+
+/** The button in the Boutique: the sheet comes, says which list is open, closes by its grip, under a finger and with Escape, and leads to a kind. Before the script has come the same links stand in the page. */
+async function chooseAKind(browser: Browser, base: string, fail: (m: string) => void) {
+  const open = '[data-open="kinds"]', isOpen = (page: Page) => page.evaluate(() => (document.getElementById('kinds') as HTMLDialogElement | null)?.open ?? false)
+  for (const width of [360, 1440]) {
+    const page = await (await browser.newContext({ viewport: { width, height: 800 } })).newPage(), say = (m: string) => fail(`The kinds of pieces at ${width} px: ${m}`)
+    await page.goto(base + '/shop/kinds/rings', { waitUntil: 'networkidle' })
+    const show = async () => { await page.locator(open).click(); await page.waitForTimeout(600); return isOpen(page) }
+    if (!(await show())) { say('the button opens nothing'); continue }
+    const lines = await page.locator('#kinds a').evaluateAll((all) => all.map((a) => ({ words: a.textContent, high: a.getBoundingClientRect().height, here: a.getAttribute('aria-current') })))
+    if (lines.length < 5) say(`the sheet has only ${lines.length} lines`)
+    for (const l of lines) if (l.high < 48) say(`“${l.words}” is ${l.high} px high`)
+    if (lines.filter((l) => l.here).map((l) => l.words?.split(' ')[0]).join() !== 'Rings') say('the open list is not marked')
+    for (const m of await barriers(page)) say(m)
+    await page.locator('#kinds .sheet-grip').click(); await page.waitForTimeout(600)
+    if (await isOpen(page)) say('what closes the sheet does not')
+    await show(); await page.keyboard.press('Escape'); await page.waitForTimeout(600)
+    if (await isOpen(page)) say('Escape does not close the sheet')
+    if (!(await page.evaluate((open) => document.activeElement?.matches(open), open))) say('afterwards the keyboard is not back at the button')
+    if (width < 900) {
+      await show()
+      const grip = (await page.locator('#kinds .sheet-grip').boundingBox())!
+      await page.mouse.move(grip.x + grip.width / 2, grip.y + 12); await page.mouse.down(); await page.mouse.move(grip.x + grip.width / 2, grip.y + 400, { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(600)
+      if (await isOpen(page)) say('the sheet does not follow the finger down')
+    }
+    await show(); await page.locator('#kinds a[href="/shop/kinds/earrings"]').click()
+    await page.waitForURL(/\/shop\/kinds\/earrings$/, { timeout: 8000 }).catch(() => say('a line leads nowhere'))
+    await page.waitForTimeout(400)
+    if (await isOpen(page)) say('the sheet stays open over the page that was chosen')
+    await page.context().close()
+    const plain = await (await browser.newContext({ viewport: { width, height: 800 }, javaScriptEnabled: false })).newPage()
+    await plain.goto(base + '/shop'); await plain.locator(open).click()
+    if (!(await plain.locator('#kinds a[href="/shop/kinds/rings"]').isVisible())) say('without JavaScript the links do not stand in the page')
+    else { await plain.locator('#kinds a[href="/shop/kinds/rings"]').click(); if (!plain.url().endsWith('/shop/kinds/rings')) say('without JavaScript a line leads nowhere') }
+    await plain.context().close()
+  }
+}
 
 /** Compares a screenshot with its stored baseline. Only UPDATE_BASELINES writes one: a picture that is missing would otherwise be taken from whatever the page looks like today. */
 function compare(name: string, shot: Buffer, fail: (m: string) => void, note: (m: string) => void) {
@@ -389,9 +426,9 @@ export async function templateChecks(base: string, admin: { email: string; passw
     const second = await upload('pages-second.jpg', 30, { alt: 'A workbench with tools' })
     made.push(['media', photo], ['media', second])
 
-    // Enough pieces and articles to need a second page of each.
+    // Enough pieces and articles to need a second page of each, and for the Boutique to offer their kinds. A single nose pin is a kind that search engines do not hear of.
     const pieceIds: number[] = []
-    for (let i = 1; i <= 26; i++) pieceIds.push(await need('a list piece', '/api/pieces', { name: `List piece ${String(i).padStart(2, '0')}`, slug: `list-piece-${i}`, images: i % 3 === 0 ? [{ image: second, role: 'hero' }] : [], _status: 'published' }))
+    for (let i = 1; i <= 26; i++) pieceIds.push(await need('a list piece', '/api/pieces', { name: `List piece ${String(i).padStart(2, '0')}`, slug: `list-piece-${i}`, category: i < 4 ? undefined : i === 4 ? 'Nose pin' : ['Ring', 'Earrings', 'rings '][i % 3], availability: i === 2 ? 'made-to-order' : 'available', images: i % 3 === 0 ? [{ image: second, role: 'hero' }] : [], _status: 'published' }))
     const author = await need('an author', '/api/authors', { name: 'Verification Author', credentials: 'Graduate gemologist (test entry)', biography: 'Writes for the verification run.' })
     const faq = await need('a question', '/api/faqs', { question: 'Is GIA stricter than IGI?', answer: 'Both grade to published standards; a stone is judged by its own report.', _status: 'published' })
     for (let i = 1; i <= 13; i++) await need('a list article', '/api/journal', { title: `List article ${String(i).padStart(2, '0')}`, slug: `list-article-${i}`, summary: `Summary of list article ${i}.`, directAnswer: `Direct answer of list article ${i}.`, author, category: i % 2 ? 'Craft' : 'Guide', publishedOn: `2026-0${(i % 9) + 1}-10T00:00:00.000Z`, _status: 'published' })
@@ -449,6 +486,9 @@ export async function templateChecks(base: string, admin: { email: string; passw
       // Newest first: the last pieces added are on page one, the first on page two.
       ['/shop', ['the boutique', 'pieces', 'list piece 26', 'page 1 of 2', 'next page', 'collections', 'full collection', '2026, 5 pieces', 'minimal collection', 'pieces. ask us about any piece.'], ['list piece 01', 'nothing is listed']],
       ['/shop/page/2', ['list piece 01', 'page 2 of 2', 'previous page'], ['collections', 'list piece 26', 'nothing is listed']],
+      ['/shop/kinds/rings', ['rings', 'choose a kind', 'list piece 26', 'list piece 06', 'pieces. ask us about any piece.'], ['list piece 25', 'collections', 'undefined']],
+      ['/shop/kinds/nose-pins', ['nose pins', 'one piece. ask us about it.', 'list piece 04'], ['list piece 05', 'next page']],
+      ['/shop/ready', ['ready to take home', 'list piece 26'], ['list piece 02', 'collections']],
       ['/shop/collections/template-collection', ['full collection', '2026', 'the idea behind the collection', 'pieces', 'list piece 01', 'a quote inside the collection'], []],
       ['/shop/collections/template-collection-minimal', ['minimal collection', 'no piece of this collection is listed today', 'ask about this collection'], ['pieces', 'film', 'undefined']],
       ['/journal', ['the journal', 'gia or igi', 'page 1 of 2', 'next page', 'how gia and igi reports differ', '16 articles, the newest first.'], ['no article is listed']],
@@ -488,7 +528,8 @@ export async function templateChecks(base: string, admin: { email: string; passw
     const onOne = (shop.html.match(/class="tile"/g) ?? []).length
     if (onOne !== 24) fail(`/shop shows ${onOne} pieces on its first page instead of 24`)
     const sitemap = await (await fetch(base + '/sitemap.xml')).text()
-    for (const u of ['/shop/page/2', '/journal/page/2', '/shop/collections/template-collection', '/journal/template-article', '/template-kochi', '/pages/template-policy']) if (!sitemap.includes(`${u}</loc>`)) fail(`${u} is not in the sitemap`)
+    if (sitemap.includes('/shop/kinds/nose-pins')) fail('A kind with one piece is in the sitemap')
+    for (const u of ['/shop/kinds/rings', '/shop/kinds/earrings', '/shop/ready', '/shop/page/2', '/journal/page/2', '/shop/collections/template-collection', '/journal/template-article', '/template-kochi', '/pages/template-policy']) if (!sitemap.includes(`${u}</loc>`)) fail(`${u} is not in the sitemap`)
 
     // Asked about a piece: the form names it and carries it, with and without the sheet, and a chat begins with its name and page.
     const first = pieceIds[0], asked = (await read(`/contact?piece=${first}`)).html
@@ -539,6 +580,8 @@ export async function templateChecks(base: string, admin: { email: string; passw
     }
     const plain = await (await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 800 } })).newPage()
     for (const [path, wants] of expect) { await plain.goto(base + path); const t = (await plain.locator('main').innerText()).toLowerCase(); if (!t.includes(wants[0])) fail(`Without JavaScript ${path} does not show “${wants[0]}”`) }
+
+    await chooseAKind(browser, base, fail)
 
     // The words of The Boutique, The Journal and Contact, written in Pages, take the place of the standard ones.
     const words2 = async (path: string) => words((await read(path)).html)

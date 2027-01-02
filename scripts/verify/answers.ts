@@ -25,6 +25,8 @@ const DEEDS: { what: string; needs: string; act: (page: Page) => Promise<unknown
     return until(async () => (await slide.inputValue()) !== was, 4000, 50)
   } },
   { what: 'a question is opened', needs: 'main details:not([open]) summary', act: async (p) => { const shut = p.locator('main details:not([open]) summary'), was = await shut.count(); await shut.first().tap(); return until(async () => (await shut.count()) < was, 4000, 50) } },
+  { what: 'the kinds of pieces are opened', needs: 'main [data-open="kinds"]', act: async (p) => { await p.locator('main [data-open="kinds"]').tap(); return until(() => isOpen(p, 'kinds'), 4000, 50) } },
+  { what: 'a kind is chosen', needs: 'main #kinds a[href^="/shop/kinds/"]', act: async (p) => { await p.locator('#kinds a[href^="/shop/kinds/"]').first().tap(); return until(async () => (await path(p)).startsWith('/shop/kinds/'), 8000, 50) } },
   { what: 'the request is opened', needs: '.dock [data-open="enquire"]', act: async (p) => { await p.locator('.dock [data-open="enquire"]:visible').last().tap(); return until(() => isOpen(p, 'enquire'), 4000, 50) } },
   { what: 'a name is typed', needs: '.dock [data-open="enquire"]', act: async (p) => { const field = p.locator('#enquire input[name="name"]'); await field.tap(); await p.keyboard.type('Test', { delay: 90 }); return until(async () => (await field.inputValue()).endsWith('Test'), 4000, 50) } },
   { what: 'the request is closed', needs: '.dock [data-open="enquire"]', act: async (p) => { await p.locator('#enquire [data-close]').first().tap(); return until(async () => !(await isOpen(p, 'enquire')), 4000, 50) } },
@@ -111,7 +113,7 @@ export async function answerChecks(base: string, admin?: { email: string; passwo
   await check('answers', 'A finger is answered within 200 ms on a slow phone: photographs, slider, questions, request, typing, menu', async ({ fail, note }) => {
     const { auth, post, upload } = admin ? await workbench(base, admin) : { auth: {}, post: null, upload: null }, made: [string, number][] = []
     try {
-      let paths = ['/', ...(await Promise.all(['/shop/', '/journal/'].map((l) => firstOf(base, l)))).filter((p) => p !== undefined)]
+      let paths = ['/', '/shop', ...(await Promise.all(['/shop/', '/journal/'].map((l) => firstOf(base, l)))).filter((p) => p !== undefined)]
       if (post && upload) {
         const photos: number[] = []
         for (const hue of [30, 120, 210]) { const id = await upload(`answers-${hue}.jpg`, hue, { alt: `Test picture ${hue}` }, 1600, 2000); made.push(['media', id]); photos.push(id) }
@@ -124,8 +126,10 @@ export async function answerChecks(base: string, admin?: { email: string; passwo
           { blockType: 'faqGroup', heading: 'Questions', faqs }, { blockType: 'gallery', style: 'grid', items: photos.map((item) => ({ item })) }, { blockType: 'richText', body: rich('Words that stand after it. '.repeat(60)) }] })
         if (!page.doc) return fail('Could not create the page: ' + JSON.stringify(page).slice(0, 300))
         made.push(['pages', page.doc.id])
-        if (!(await until(async () => (await fetch(base + '/verify-answers')).status === 200, 20_000, 500))) return fail('The page did not appear')
-        paths = ['/verify-answers']
+        // As many pieces as it takes for the Boutique to offer their kinds.
+        for (let i = 1; i <= 12; i++) { const p = await post('/api/pieces', { name: `Answering piece ${i}`, slug: `answers-${i}`, category: i % 2 ? 'Ring' : 'Pendant', _status: 'published' }); if (!p.doc) return fail('Could not create a piece: ' + JSON.stringify(p).slice(0, 300)); made.push(['pieces', p.doc.id]) }
+        if (!(await until(async () => (await fetch(base + '/verify-answers')).status === 200 && (await (await fetch(base + '/shop')).text()).includes('data-open="kinds"'), 20_000, 500))) return fail('The page, or the button in the Boutique, did not appear')
+        paths = ['/verify-answers', '/shop']
       }
       const browser = await openChromium(), { rate, pace, tried } = await measured(browser, base, paths, DEEDS, fail, note)
       for (const { what } of DEEDS) if (!tried.has(what)) (admin ? fail : note)(`Not tried, because no page here has it: ${what}.`)

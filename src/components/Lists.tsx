@@ -45,8 +45,8 @@ async function Empty({ list, words, title, text }: { list: 'boutique' | 'journal
  * enquiry, with plain links in it. Until the script has come the button leads to its address, and the links then stand in
  * the page (styles.css), as with the menu.
  */
-function Head({ name, count, all, here }: { name: string; count: number; all: Kinds | null; here: string }) {
-  const head = <h2 className="sec">{name} <span className="count">{count}</span></h2>
+function Head({ count, all, here }: { count: number; all: Kinds | null; here: string }) {
+  const head = <h2 className="sec">Pieces <span className="count">{count}</span></h2>
   if (!all) return head
   const entry = ({ path, name, ids: { length } }: { path: string; name: string; ids: { length: number } }) => <li key={path}><Link href={path} aria-current={path === here ? 'page' : undefined}><span lang={langOf(name)}>{name}</span>{' '}<span className="count">{length}</span></Link></li>
   return (
@@ -75,7 +75,7 @@ export async function KindList({ of, all, page }: { of: Listing; all: Kinds; pag
     <div data-kind="boutique">
       <PageHead title={name} text={(page === 1 && of.words?.text?.trim()) || count} back={{ name: 'All pieces', path: '/shop' }} />
       <section className="wrap" style={{ paddingTop: 0 }}>
-        <Head name="Pieces" count={of.ids.length} all={all} here={of.path} />
+        <Head count={of.ids.length} all={all} here={of.path} />
         <div className="tiles">{list.docs.map((p, i) => <PieceTile key={p.id} piece={p} priority={i < 2} />)}</div>
         <Pager base={of.path} page={page} pages={list.totalPages} />
       </section>
@@ -123,7 +123,7 @@ export async function BoutiqueList({ page }: { page: number }) {
         <Empty list="boutique" words={own?.whenEmpty} title={collections.length ? 'No piece is listed here yet.' : 'Nothing is listed here yet.'} text={`Ask ${atTheBoutiques(shops) || 'us'}, or have a piece made for you.`} />
       ) : (
         <section className="wrap" style={{ paddingTop: 0 }}>
-          <Head name="Pieces" count={list.totalDocs} all={all} here={first ? '/shop' : ''} />
+          <Head count={list.totalDocs} all={all} here={first ? '/shop' : ''} />
           <div className="tiles">{list.docs.map((p, i) => <PieceTile key={p.id} piece={p} priority={i < 2 && firstPictured < 0} />)}</div>
           <Pager base="/shop" page={page} pages={list.totalPages} />
         </section>

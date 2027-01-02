@@ -4,6 +4,7 @@ import pg from 'pg'
 import { PER_PAGE } from '../../src/lib/addresses'
 import { ratesFrom22 } from '../../src/lib/goldRate'
 import { indiaDate } from '../../src/lib/india'
+import { kindKey } from '../../src/lib/kinds'
 import { inr, priceOf } from '../../src/lib/pricing'
 import { check, openChromium, sleep, until } from './lib'
 import { whole } from './pictures'
@@ -24,7 +25,7 @@ type Piece = Entered & { id: number; createdAt: string }
  * before them: else the order in which they were last saved would be the same, and nobody would notice that it is the wrong one.
  */
 const pieceOf = (n: number, photographs: number[]): Entered => ({
-  name: nameOf(n), slug: `many-${pad(n)}`, reference: `KM-${pad(n)}`, category: 'Ring', shortDescription: n % 4 ? `Piece ${n} of the verification run.` : undefined, images: [{ image: photographs[n % photographs.length], role: 'hero' }], metal: 'Gold', purity: '18kt',
+  name: nameOf(n), slug: `many-${pad(n)}`, reference: `KM-${pad(n)}`, category: n % 8 === 0 ? 'Earrings' : n % 8 === 4 ? 'pendants' : n % 2 ? 'Ring' : 'rings ', shortDescription: n % 4 ? `Piece ${n} of the verification run.` : undefined, images: [{ image: photographs[n % photographs.length], role: 'hero' }], metal: 'Gold', purity: '18kt',
   availability: n % 10 === 3 ? 'sold' : n % 10 === 6 ? 'made-to-order' : 'available', sellingMode: n % 24 === 21 ? 'enquire' : 'buy', sortOrder: n <= 30 ? Math.ceil(n / 3) : undefined, featured: n % 50 === 0, ...(n > 100 && n <= 160 && { createdAt: '2026-01-01T06:00:00.000Z' }),
   ...(n % 3 === 0 ? { goldWeight: 1 + n / 10, goldPurity: '18kt', diamondValue: n * 1000, labour: 5000 } : n % 3 === 1 ? { price: 10000 + n * 100, priceAgain: 10000 + n * 100 } : {}), _status: 'published',
 })
@@ -85,7 +86,7 @@ export async function manyPieces(base: string, admin: { email: string; password:
       await several(Array.from({ length: DRAFTS }, (_, i) => i + 1), (n) => need('pieces', { ...pieceOf(n, photographs), name: `Waiting ${pad(n)}`, slug: `waiting-${pad(n)}`, reference: `KW-${pad(n)}`, availability: n === KEPT ? 'available' : 'made-to-order', sortOrder: undefined, createdAt: undefined, ...(n === REFUSED ? { shortDescription: 'A ring of [weight] g.' } : {}), _status: 'draft' }), 1)
       const hundred = Array.from({ length: 120 }, (_, i) => pieces[(i * 7) % ALL]), house = inOrder(pieces).map((p) => p.slug)
       for (const c of collections) await send('PATCH', `/api/collections/${c.id}`, { pieces: hundred.map((p) => p.id), _status: 'published' })
-      const many = await measured([...paths, '/shop/page/2', `/shop/page/${PAGES}`])
+      const many = await measured([...paths, '/shop/page/2', `/shop/page/${PAGES}`, '/shop/kinds/rings', '/shop/ready'])
       // 1. How long a page takes. A question that is asked once for every piece shows here first. What a slow machine adds is not counted: three pages of a piece take longer on it as well.
       // So one question for each of the 24 pieces on one page of the Boutique stays unseen: it adds some 60 ms, and the same page varies by as much. For each of the 120 of a collection it is noticed.
       const much = Math.max(150, 3 * (nine['/shop/many-009'] ?? 0))
@@ -119,7 +120,16 @@ export async function manyPieces(base: string, admin: { email: string; password:
       else if (first >= 0) fail(`The pieces do not stand in the order of the house: at place ${first + 1} stands ${onPages[first]}, and ${house[first]} belongs there`)
       const after = await get(`/shop/page/${PAGES + 1}`)
       if (after.status !== 404 || !after.body.includes('This page is not here')) fail(`The page after the last page of the Boutique is answered ${after.status}, and not with a clear “not here”`)
-      const counted = (await get('/shop')).body.match(/<a [^>]*href="\/shop\/collections\/many-collection-1".*?<\/a>/)?.[0] ?? ''
+      // The pages of each kind hold the same pieces as the whole list, in the same order, and the sheet says how many.
+      const front = (await get('/shop')).body, sheet = front.slice(front.indexOf('id="kinds"'), front.indexOf('</dialog>', front.indexOf('id="kinds"')))
+      for (const [name, path, of] of [['Rings', '/shop/kinds/rings', (p: Piece) => kindKey(p.category) === 'ring'], ['Earrings', '/shop/kinds/earrings', (p: Piece) => p.category === 'Earrings'], ['Pendants', '/shop/kinds/pendants', (p: Piece) => p.category === 'pendants'], ['Ready to take home', '/shop/ready', (p: Piece) => p.availability === 'available']] as const) {
+        const want = inOrder(pieces.filter(of)).map((p) => p.slug), last = Math.ceil(want.length / PER_PAGE.pieces), here: string[] = []
+        for (let n = 1; n <= last; n++) { const { status, body } = await get(n === 1 ? path : `${path}/page/${n}`); if (status !== 200) fail(`Page ${n} of ${path} is answered ${status}`); here.push(...shown(body)); owns(`${path}, page ${n}`, body) }
+        if (here.join() !== want.join()) fail(`${path} shows ${here.length} pieces and should show ${want.length}${here.length === want.length ? ', and they stand in another order' : ''}`)
+        if (!new RegExp(`href="${path}"[^>]*><span>${name}</span> <span class="count">${want.length}<`).test(sheet)) fail(`The sheet with the kinds does not lead to ${path} with the number ${want.length}`)
+        const beyond = await get(`${path}/page/${last + 1}`); if (beyond.status !== 404) fail(`The page after the last page of ${path} is answered ${beyond.status}`)
+      }
+      const counted = front.match(/<a [^>]*href="\/shop\/collections\/many-collection-1".*?<\/a>/)?.[0] ?? ''
       if (!new RegExp(`\\b${hundred.length}\\spieces<`).test(counted)) fail(`The Boutique does not say that a collection has ${hundred.length} pieces. It says: ${counted.replace(/<[^>]*>/g, ' ').trim() || 'nothing'}`)
       const collection = (await get('/shop/collections/many-collection-1')).body, inCollection = shown(collection), wanted = hundred.map((p) => p.slug)
       if (inCollection.join() !== wanted.join()) fail(`The collection of ${wanted.length} shows ${inCollection.length} pieces${inCollection.length === wanted.length ? ', and not in the order they were chosen in' : ''}`)
@@ -144,7 +154,7 @@ export async function manyPieces(base: string, admin: { email: string; password:
       // 4. What a visitor sees.
       const seen = Promise.all([390, 1440].map(async (width) => {
         const context = await browser.newContext({ viewport: { width, height: 800 }, deviceScaleFactor: 1 }), page = await context.newPage()
-        for (const [name, path] of [['first', '/shop'], ['last', `/shop/page/${PAGES}`], ['after', `/shop/page/${PAGES + 1}`], ['latest', '/many-latest'], ['collection', '/shop/collections/many-collection-1']]) {
+        for (const [name, path] of [['first', '/shop'], ['last', `/shop/page/${PAGES}`], ['kind', '/shop/kinds/rings'], ['after', `/shop/page/${PAGES + 1}`], ['latest', '/many-latest'], ['collection', '/shop/collections/many-collection-1']]) {
           await page.goto(base + path, { waitUntil: 'load' })
           const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (wide > 0) fail(`${path} at ${width} px is ${wide} px wider than the screen`)
           await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 1400) { scrollTo({ top: y, behavior: 'instant' }); await new Promise((r) => setTimeout(r, 40)) } scrollTo({ top: 0, behavior: 'instant' }) })
