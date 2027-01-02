@@ -15,6 +15,7 @@ import { addressesNow } from '@/lib/addresses'
 import { takeBackConsent } from '@/lib/consent'
 import { numberProblem, phoneProblem } from '@/lib/contact'
 import { lookForPerson } from '@/lib/look'
+import { kindKey, type KindWords } from '@/lib/kinds'
 import { MARKS, oneAfterTheOther, RIGHT, tidyMarks, withItsMails } from '@/lib/marks'
 import { plansCarriedOut } from '@/lib/plans'
 import { comesDown, knownState, restoredAsDraft } from '@/lib/draftSave'
@@ -38,6 +39,12 @@ const row = (...fields: Field[]): Field => ({ type: 'row', fields })
 const sent = (field: Field): Field => ({ ...field, access: { update: () => false } }) as Field
 /** A number that stands for one piece alone, and the paper that goes with it. A copy starts without them. */
 const ofOnePiece = { beforeDuplicate: [() => null] }
+/** Offers the kinds of pieces that are there already, and a first list. Any other word is taken as well. */
+const KINDS_OFFERED = '@/components/admin/KindsOffered#KindsOffered'
+const eachKindOnce: ArrayFieldValidation = (v, o) => {
+  const keys = ((v ?? []) as KindWords[]).map((r) => kindKey(r.kind)), i = keys.findIndex((k, n) => k && keys.indexOf(k) !== n)
+  return i < 0 ? array(v, o) : `“${(v as KindWords[])[i].kind}” stands here twice. Keep one of the two rows.`
+}
 const piecePage = page((s) => `/shop/${s}`, { fair: true, more: pieceProblems })
 const amount = rupees(1, 'Write the whole amount in rupees, for example 120000.')
 const wholeLabour = rupees(100, 'Write the labour of the whole piece in rupees, for example 11200. For a per cent of the gold, or rupees for each gram, choose that under “How it is reckoned”.')
@@ -62,7 +69,7 @@ export const Pieces: CollectionConfig = {
     ...slug('name'),
     tabs(
       { label: 'The piece', fields: [
-        row({ name: 'reference', label: 'Reference number', type: 'text', hooks: ofOnePiece }, { name: 'category', type: 'text' }),
+        row({ name: 'reference', label: 'Reference number', type: 'text', hooks: ofOnePiece }, { name: 'category', label: 'Kind of piece', type: 'text', admin: { description: 'Choose one, or write a word of your own.', components: { afterInput: [KINDS_OFFERED] } } }),
         { name: 'collection', type: 'relationship', relationTo: 'collections', admin: { description: 'The piece is shown on the page of this collection, after those chosen there.' } },
         { name: 'shortDescription', type: 'textarea' },
         { name: 'description', type: 'richText' },
@@ -279,6 +286,14 @@ export const Pages: CollectionConfig = {
     tabs({ label: 'Content', fields: [
       { name: 'kicker', type: 'text' }, { name: 'introduction', type: 'textarea' },
       { name: 'whenEmpty', label: 'While nothing is listed', type: 'group', admin: { description: 'Shown in place of the list as long as nothing is published. Left empty, the standard words are shown.', condition: (d) => d?.slug === 'shop' || d?.slug === 'journal' }, fields: [{ name: 'title', type: 'text' }, { name: 'text', type: 'textarea' }] },
+      { type: 'collapsible', label: 'Kinds', admin: { initCollapsed: true, condition: (d) => d?.slug === 'shop', description: 'Words for the page of a kind of piece, for example Ring. Each kind gets its page by itself from twelve pieces on. All of this may stay empty.' }, fields: [
+        { name: 'kinds', label: 'Words for a kind', labels: { singular: 'Kind', plural: 'Kinds' }, type: 'array', validate: eachKindOnce, fields: [
+          row({ name: 'kind', label: 'Kind of piece', type: 'text', required: true, admin: { description: 'As it stands on the pieces.', components: { afterInput: [KINDS_OFFERED] } } }, { name: 'name', label: 'Name above the list', type: 'text', admin: { description: 'Left empty: the plural, for example Rings.' } }),
+          { name: 'text', label: 'Two sentences beneath the name', type: 'textarea' },
+          { name: 'seoTitle', label: 'Title for search engines', type: 'text', admin: { description: 'Left empty: the name, and “with their prices”.' } },
+          { name: 'seoDescription', label: 'Description for search engines', type: 'textarea' },
+        ] },
+      ] },
       { type: 'collapsible', label: 'Main film', admin: { description: 'One film shown large at the top of the page, with controls. On Our Methodology this is the film of the whole process.' }, fields: [
         media('mainFilm', 'Film'), { name: 'mainFilmStreamUrl', label: 'Or a streaming link', type: 'text', admin: UNSEEN }, media('mainFilmPoster', 'Poster frame', 'A real frame from the film.'), { name: 'mainFilmTitle', label: 'Title shown with the film', type: 'text' },
       ] },

@@ -41,8 +41,10 @@ const isCoded = (slug: string, kind: string) => slug.startsWith(`${kind}-`) && /
 export const madeFrom = (slug: string, fromTitle: string, kind: string) =>
   isCoded(slug, kind) || (fromTitle !== '' && (slug === fromTitle || (slug.startsWith(`${fromTitle}-`) && /^\d{1,3}$/.test(slug.slice(fromTitle.length + 1)))))
 
-/** A piece or article cannot be called "page" or "collections": those addresses hold the numbered pages and the collections. */
-export const LIST_RESERVED = ['page', 'collections', 'feed.xml']
+/** A piece or article cannot be called "page" or "collections": those addresses hold the numbered pages and the collections. So it is with the kinds of pieces, and with those that are ready. */
+export const LIST_RESERVED = ['page', 'collections', 'kinds', 'ready', 'feed.xml']
+/** The address of the list of a kind, or of what is ready, without the number of a page in it. */
+export const ofKinds = (path: string) => /^(\/shop\/(?:kinds\/[a-z0-9-]+|ready))(?:\/page\/\d+)?$/.exec(path)?.[1]
 
 /** The addresses beneath these two pages belong to the entries they list. */
 const BENEATH: Record<string, string> = { brides: 'bridal stories', bespoke: 'custom commissions' }

@@ -1,4 +1,6 @@
 import type { Payload, PayloadRequest } from 'payload'
+import { listings } from './kinds'
+import { kindsNow } from './kindsNow'
 import type { RedirectRule } from './redirects'
 import { madePages } from './selling'
 
@@ -23,6 +25,7 @@ export async function addressesNow(payload: Payload, req?: PayloadRequest): Prom
     if (collection === 'pieces') for (let n = 2; n <= Math.ceil(docs.length / PER_PAGE.pieces); n++) out.add(`/shop/page/${n}`)
     if (collection === 'journal') for (let n = 2; n <= Math.ceil(docs.length / PER_PAGE.journal); n++) out.add(`/journal/page/${n}`)
   }))
+  for (const { path, ids } of listings(await kindsNow(payload, null, { req }))) for (let n = 1; n <= Math.ceil(ids.length / PER_PAGE.pieces); n++) out.add(n > 1 ? `${path}/page/${n}` : path)
   return out
 }
 

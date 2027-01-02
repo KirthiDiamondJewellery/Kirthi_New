@@ -27,6 +27,14 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); vi.useRealTimers() })
 
 describe('an address that does not exist', () => {
+  it('leads to the Boutique for the time being when it is that of a kind of piece, because there may be one again tomorrow', async () => {
+    for (const path of ['/shop/kinds/rings', '/shop/kinds/rings/page/2', '/shop/ready', '/shop/ready/page/3']) expect([path, await visit(path)]).toEqual([path, expect.objectContaining({ status: 307, to: 'http://house.test/shop' })])
+    for (const path of ['/shop/kinds', '/shop/readymade', '/shop/kinds/rings/x', '/shop/ready/2']) expect([path, (await visit(path)).shows]).toEqual([path, expect.stringContaining('page-not-found')])
+    paths.push('/shop/kinds/rings')
+    vi.resetModules()
+    expect((await visit('/shop/kinds/rings')).opens).toBe(true)
+    expect((await visit('/shop/kinds/rings/page/9')).status).toBe(404)
+  })
   it('is answered at the door, also when a visitor brings a preview cookie of their own making', async () => {
     expect(await visit('/never')).toMatchObject({ status: 404, shows: 'http://house.test/page-not-found' })
     expect(await visit('/never', { cookie: '__prerender_bypass=made-up' })).toMatchObject({ status: 404, shows: 'http://house.test/page-not-found' })

@@ -4,7 +4,8 @@ import path from 'node:path'
 import type { FlattenedField, Validate } from 'payload'
 import sharp from 'sharp'
 import { afterAll, describe, expect, it } from 'vitest'
-import { BOUTIQUES, CATEGORIES, EXAMPLE, HINT, plainHeading, readPieces, SHEETS, SOLD } from '@/lib/firstPieces'
+import { BOUTIQUES, EXAMPLE, HINT, plainHeading, readPieces, SHEETS, SOLD } from '@/lib/firstPieces'
+import { FIRST_KINDS } from '@/lib/kinds'
 import { sheetsIn, unzip } from '@/lib/sheet'
 import config from '@/payload.config'
 import { book, escaped, filled, type Line, parts, type Value, zip } from '../workbook'
@@ -68,7 +69,7 @@ describe('the workbook in the handbook', async () => {
     const choices = (Object.entries(SHEETS) as [Kind, (typeof SHEETS)[Kind]][]).flatMap(([name, columns]) => columns.filter((x) => ['choice', 'ready', 'laboratory', 'way'].includes(x.is)).map((x) => [x.heading, [...labels(IN[name].find((f) => f.name === x.box)), ...(x.is === 'ready' ? [SOLD.label] : [])]]))
     expect(choices.map(([heading]) => heading)).toHaveLength(8)
     for (const [heading, words] of choices) expect(column(heading as string), heading as string).toEqual(words)
-    expect(column('Category')).toEqual(CATEGORIES)
+    expect(column('Kind of piece')).toEqual(FIRST_KINDS)
     expect(column('Which boutique has it?')).toEqual(BOUTIQUES)
     expect(column('Yes or No')).toEqual(['Yes', 'No'])
   })
@@ -101,7 +102,7 @@ describe('the workbook in the handbook', async () => {
   })
   it('keeps a word of your own where the hint asks for one: without a box, LibreOffice takes it away again and says nothing', () => {
     const { found } = checks('Pieces'), own = SHEETS.Pieces.filter((_, i) => /word of your own|name of another/.test(String(page('Pieces').rows[1].cells[i]))).map((x) => x.heading)
-    expect(own).toEqual(['Category', 'Report from'])
+    expect(own).toEqual(['Kind of piece', 'Report from'])
     for (const [heading, { type, style, says }] of Object.entries(found)) if (type === 'list') expect([heading, style, says]).toEqual([heading, own.includes(heading) ? 'information' : undefined, expect.stringContaining(own.includes(heading) ? 'Press OK, and it stays as you have written it.' : 'Please choose one of the words in the list')])
   })
   it('takes the figures that the admin takes', () => {
@@ -249,7 +250,7 @@ describe('words', () => {
     ['No hallmark, because', 'under 2 grams', 'under-2-grams'],
     ['Which boutique has it?', 'Kannur', '“Kannur” is not in the list. Choose Kochi or Calicut.'],
     // One drawer has one name, whether the word was typed in capitals, in small letters or for a pair.
-    ['Category', 'RING', 'Ring'], ['Category', 'nose Pin', 'Nose pin'], ['Category', 'Bangles', 'Bangle'], ['Category', 'earring', 'Earrings'], ['Category', 'Brooches', 'Brooch'], ['Category', 'Toe ring', 'Toe ring'],
+    ['Kind of piece', 'RING', 'Ring'], ['Kind of piece', 'nose Pin', 'Nose pin'], ['Kind of piece', 'Bangles', 'Bangle'], ['Kind of piece', 'earring', 'Earrings'], ['Kind of piece', 'Brooches', 'Brooch'], ['Kind of piece', 'Toe ring', 'Toe ring'],
     ['Is it a ring?', 'yes', true], ['Is it a ring?', 'N', false], ['Is it a ring?', true, true], ['Is it a ring?', null, null], ['Is it a ring?', 'maybe', '“maybe” is not clear. Write Yes or No.'],
     // An empty cell looks forgotten, so somebody answers it. Visitors would read that answer: “On request: No”, “GIA report ?”.
     ['What can be changed on request?', 'No', null], ['Size', '?', null], ['Care', 'NIL', null], ['Report number', 'None', null], ['HUID', 'not known', null], ['Report from', 'No', null], ['Description', 'none.', null],
@@ -317,12 +318,12 @@ describe('the gold', () => {
   })
   it('does not weigh more than the whole piece', async () => { expect((await read({ 'Gross weight': 4.2, 'Net weight': 4.32 }, { 'Gross weight': 4, 'Net weight': 4 })).mistakes).toEqual(['Pieces, row 2, Net weight: 4.32 is more than the gross weight, 4.2. The net weight is the piece without its stones. Correct one of the two.']) })
   it('of a ring has an inner diameter, and of nothing else', async () => {
-    expect((await read({ 'Inner diameter': 16.5 }, { 'Inner diameter': 16.5, 'Is it a ring?': 'No' }, { 'Inner diameter': 16.5, 'Is it a ring?': 'Yes' }, { 'Inner diameter': 16.5, Category: 'Ring' })).mistakes).toEqual([2, 3].map((row) => `Pieces, row ${row}, Inner diameter: only a ring has one. Write Yes under “Is it a ring?”, or empty this cell.`))
+    expect((await read({ 'Inner diameter': 16.5 }, { 'Inner diameter': 16.5, 'Is it a ring?': 'No' }, { 'Inner diameter': 16.5, 'Is it a ring?': 'Yes' }, { 'Inner diameter': 16.5, 'Kind of piece': 'Ring' })).mistakes).toEqual([2, 3].map((row) => `Pieces, row ${row}, Inner diameter: only a ring has one. Write Yes under “Is it a ring?”, or empty this cell.`))
   })
-  it('is that of a ring when the category says so, and that is said', async () => {
-    const { pieces, remarks } = await readIn({ 'p.xlsx': filled({ Pieces: [{ Category: 'Ring' }, { Category: 'rings', 'Is it a ring?': 'Yes' }, { Category: 'Cocktail ring' }, { Category: 'Earrings' }, { Category: 'Nose ring' }, { Category: 'Ring', 'Is it a ring?': 'No' }, {}].map((l, i) => ({ 'Reference number': `KD-${i + 1}`, Name: 'a', ...l })) }) })
+  it('is that of a ring when the kind of piece says so, and that is said', async () => {
+    const { pieces, remarks } = await readIn({ 'p.xlsx': filled({ Pieces: [{ 'Kind of piece': 'Ring' }, { 'Kind of piece': 'rings', 'Is it a ring?': 'Yes' }, { 'Kind of piece': 'Cocktail ring' }, { 'Kind of piece': 'Earrings' }, { 'Kind of piece': 'Nose ring' }, { 'Kind of piece': 'Ring', 'Is it a ring?': 'No' }, {}].map((l, i) => ({ 'Reference number': `KD-${i + 1}`, Name: 'a', ...l })) }) })
     expect(pieces.map((p) => p.boxes.isRing)).toEqual([true, true, true, null, null, false, null])
-    expect(remarks).toEqual(['“Is it a ring?” is empty for KD-1 and KD-3, and the category says ring. Yes is entered there.'])
+    expect(remarks).toEqual(['“Is it a ring?” is empty for KD-1 and KD-3, and the kind of piece says ring. Yes is entered there.'])
   })
 })
 
@@ -383,6 +384,7 @@ describe('the labour', () => {
   it('is one amount in a copy of the workbook that was handed out before', async () => {
     const { pieces, mistakes, remarks } = await readIn({ 'p.xlsx': book({ Pieces: [['Reference number*', 'Name*', 'Labour (Rs)'], ['KD-1', 'Invented', 11200]] }) })
     expect([pieces[0].boxes.labour, pieces[0].boxes.labourBy, mistakes, remarks]).toEqual([11200, 'amount', [], []])
+    expect((await readIn({ 'p.xlsx': book({ Pieces: [['Reference number*', 'Name*', 'Category'], ['KD-1', 'Invented', 'rings']] }) })).pieces[0].boxes.category).toBe('Ring')
   })
   it('a way that is not clear is named once, and nothing else of the number beside it', async () => {
     expect((await read(14, 'by weight')).is).toBe(`Pieces, row 2, ${HOW}: “by weight” is not in the list. Choose ${AMOUNT}, ${GRAM} or ${PERCENT}.`)
@@ -477,7 +479,7 @@ describe('a piece', () => {
     expect(remarks).toEqual([])
   })
   it('that weighs too much for what it is, is named: “4,32” becomes 432 in a spreadsheet, and says nothing', async () => {
-    const lines = ([['Ring', 432], ['Earrings', 101.5], ['Ring', 14.2], ['Necklace', 320], ['Chain', 1625], [null, 432], ['Pearl string', 432]] as const).map(([category, grams], i) => ({ 'Reference number': `KD-${i + 1}`, Name: 'a', Category: category, 'Gross weight': grams }))
+    const lines = ([['Ring', 432], ['Earrings', 101.5], ['Ring', 14.2], ['Necklace', 320], ['Chain', 1625], [null, 432], ['Pearl string', 432]] as const).map(([category, grams], i) => ({ 'Reference number': `KD-${i + 1}`, Name: 'a', 'Kind of piece': category, 'Gross weight': grams }))
     expect((await readIn({ 'p.xlsx': filled({ Pieces: lines }) })).remarks.filter((r) => /weight/.test(r))).toEqual(['The weight of KD-1, KD-2 and KD-5 is very high for such a piece. Look whether the point is missing, as in 432 for 4.32 grams.'])
   })
   it('whose name was typed in capitals is named, because visitors read it so', async () => {

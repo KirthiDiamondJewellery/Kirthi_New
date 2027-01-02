@@ -1,5 +1,6 @@
-import { boutiques, cms, facts, frame, journalTitle, navigation, publishedArticles, publishedPieces, seller, settings, shopTitle, SITE_URL } from '@/lib/cms'
+import { boutiques, cms, facts, frame, journalTitle, kinds, navigation, publishedArticles, publishedPieces, seller, settings, shopTitle, SITE_URL } from '@/lib/cms'
 import { longDay, specialDays, specialTimes, weekInWords } from '@/lib/hours'
+import { listings } from '@/lib/kinds'
 import { madePages } from '@/lib/selling'
 import { isFrame } from '@/lib/slug'
 import { commissionGist, inOrder, pageGist, storyGist } from '@/lib/stories'
@@ -61,6 +62,8 @@ export async function GET() {
   L.push('')
 
   if (articles.length) L.push(`## ${o(journalName)}`, ...articles.map((a) => `- [${o(a.title)}](${u('/journal/' + a.slug)}): ${o(a.directAnswer)}`), '')
+  const listed = shop && !open(shop) ? [] : listings(await kinds()).filter((k) => k.listed)
+  if (listed.length) L.push('## Kinds of pieces', ...listed.map((k) => `- [${o(k.name)}](${u(k.path)}): ${o(k.words?.text) || `${k.ids.length} pieces`}`), '')
   if (collections.length) L.push('## Collections', ...collections.map((c) => `- [${o(c.name)}](${u('/shop/collections/' + c.slug)}): ${o(c.seo?.description) || o(collectionGist(c, s.name))}`), '')
   if (pieces.length) L.push('## Pieces', ...pieces.map((x) => `- [${o(x.name)}](${u('/shop/' + x.slug)})${x.shortDescription ? `: ${o(x.shortDescription)}` : ''}`), '')
   if (stories.length) L.push('## Bridal stories', ...stories.map((d) => `- [${o(d.title)}](${u('/brides/' + d.slug)}): ${o(d.seo?.description) || storyGist(d, s.name)}`), '')

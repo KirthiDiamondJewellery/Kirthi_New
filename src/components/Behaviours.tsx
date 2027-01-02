@@ -130,7 +130,7 @@ export function Behaviours() {
       const ask = t.closest('a[href="/contact"]') && $('main .ask')
       if (ask && $('form', ask)!.hidden) { thank(ask, false); ask.scrollIntoView() }
       // The menu stays until the chosen page lies beneath it (see the end), so that the old one is not seen once more. When that takes long, it goes all the same.
-      const entry = t.closest<HTMLAnchorElement>('dialog.menu a[href]')
+      const entry = t.closest<HTMLAnchorElement>('dialog:is(.menu, .kinds) a[href]')
       if (entry) {
         clearTimeout(way.menu)
         way.menu = setTimeout(() => entry.closest('dialog')!.close(), e.defaultPrevented && entry.pathname !== location.pathname ? 1000 : 0)
@@ -336,14 +336,15 @@ export function Behaviours() {
     }
 
     // Sheet: follows the finger exactly, and closes on distance or speed. On a wide screen it stands at the side and has a word to press.
-    const sheet = $<HTMLDialogElement>('dialog.sheet'), grip = sheet && $('.sheet-grip', sheet), panel = sheet && $('.panel', sheet), beneath = $('.beneath')
+    const sheet = $<HTMLDialogElement>('#enquire'), beneath = $('.beneath')
     /** The page goes on beneath the sheet in its colour (styles.css), also when the phone pushes the page about to make room for the keyboard. */
     const goOn = () => { if (sheet?.open && beneath) beneath.style.top = `${sheet.getBoundingClientRect().bottom - root.getBoundingClientRect().top}px` }
-    let startY = 0, lastY = 0, lastT = 0, v = 0, dragging = false
-    const down = (e: PointerEvent) => { if (matchMedia('(min-width: 900px)').matches) return; dragging = true; startY = lastY = e.clientY; lastT = e.timeStamp; v = 0; grip!.setPointerCapture(e.pointerId); sheet!.dataset.dragging = '' }
-    const move = (e: PointerEvent) => { if (!dragging) return; const dy = e.clientY - startY; v = (e.clientY - lastY) / (e.timeStamp - lastT || 16); lastY = e.clientY; lastT = e.timeStamp; panel!.style.transform = `translateY(${dy < 0 ? dy * 0.2 : dy}px)` }
-    const up = (e: PointerEvent) => { if (!dragging) return; dragging = false; delete sheet!.dataset.dragging; if (e.clientY - startY > panel!.offsetHeight * 0.35 || v > 0.6) close(sheet); else panel!.style.transform = '' }
-    grip?.addEventListener('pointerdown', down); grip?.addEventListener('pointermove', move); grip?.addEventListener('pointerup', up); grip?.addEventListener('pointercancel', up)
+    /** The sheet under the finger. There is more than one: a page can bring its own. */
+    let held: HTMLDialogElement | null = null, startY = 0, lastY = 0, lastT = 0, v = 0
+    const panelOf = (d: HTMLElement) => $('.panel', d)!
+    const down = (e: PointerEvent) => { const grip = (e.target as HTMLElement).closest?.('.sheet-grip'); if (!grip || matchMedia('(min-width: 900px)').matches) return; held = grip.closest('dialog')!; startY = lastY = e.clientY; lastT = e.timeStamp; v = 0; grip.setPointerCapture(e.pointerId); held.dataset.dragging = '' }
+    const move = (e: PointerEvent) => { if (!held) return; const dy = e.clientY - startY; v = (e.clientY - lastY) / (e.timeStamp - lastT || 16); lastY = e.clientY; lastT = e.timeStamp; panelOf(held).style.transform = `translateY(${dy < 0 ? dy * 0.2 : dy}px)` }
+    const up = (e: PointerEvent) => { if (!held) return; const d = held, panel = panelOf(d); held = null; delete d.dataset.dragging; if (e.clientY - startY > panel.offsetHeight * 0.35 || v > 0.6) close(d); else panel.style.transform = '' }
 
     const onInput = (e: Event) => {
       const r = e.target as HTMLInputElement; const c = r.closest<HTMLElement>('.compare'); if (c) c.style.setProperty('--split', r.value + '%')
@@ -378,10 +379,12 @@ export function Behaviours() {
 
     document.addEventListener('click', onClick); document.addEventListener('keydown', onKey); document.addEventListener('cancel', onCancel, true); document.addEventListener('close', onClose, true)
     document.addEventListener('submit', onSubmit); document.addEventListener('input', onInput); document.addEventListener('scroll', onTrack, { capture: true, passive: true }); document.addEventListener('focusin', onFocus)
+    document.addEventListener('pointerdown', down); document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up)
     addEventListener('scroll', onScroll, { passive: true }); addEventListener('resize', onScroll); addEventListener('click', onTap, true); addEventListener('popstate', onBack); addEventListener('hashchange', onJump)
     return () => {
       document.removeEventListener('click', onClick); document.removeEventListener('keydown', onKey); document.removeEventListener('cancel', onCancel, true); document.removeEventListener('close', onClose, true)
       document.removeEventListener('submit', onSubmit); document.removeEventListener('input', onInput); document.removeEventListener('scroll', onTrack, true); document.removeEventListener('focusin', onFocus)
+      document.removeEventListener('pointerdown', down); document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up)
       removeEventListener('scroll', onScroll); removeEventListener('resize', onScroll); removeEventListener('click', onTap, true); removeEventListener('popstate', onBack); removeEventListener('hashchange', onJump)
     }
   }, [])
@@ -416,7 +419,9 @@ export function Behaviours() {
     if (!stays && way.page && way.page !== location.pathname) {
       if (!way.back) way.deaf = performance.now() + 500
       const led = way.back && [...document.querySelectorAll<HTMLElement>('main a[href]')].find((a) => a.getAttribute('href') === way.by[location.pathname])
-      const to = led || document.getElementById(location.hash.slice(1)) || document.querySelector<HTMLElement>('main h1')
+      // A link in a window that is shut again cannot be reached, the button that opens it can.
+      const shut = led && led.closest('dialog:not([open])')?.id
+      const to = (shut ? document.querySelector<HTMLElement>(`main [data-open="${shut}"]`) : led) || document.getElementById(location.hash.slice(1)) || document.querySelector<HTMLElement>('main h1')
       if (to && !led) to.tabIndex = -1
       to?.focus({ preventScroll: true })
     }
@@ -429,8 +434,9 @@ export function Behaviours() {
     // Words that were typed before this script was there, or that the browser has brought back, count as well.
     document.querySelectorAll<HTMLInputElement>(`main ${FIELD} > :is(input, textarea)`).forEach((f) => { if (f.value) typed[f.name] ??= f.value })
     fill()
-    // A tap on Menu before this script was there has changed the address, and that alone has shown the menu (styles.css). From now on it is opened here. What Next.js has written into the entry stays in it, or the way back would end at the next page.
-    if (location.hash === '#menu') { history.replaceState(history.state, '', location.pathname + location.search); document.querySelector<HTMLElement>('header [data-open="menu"]')?.click() }
+    // A tap on Menu, or on “Choose a kind”, before this script was there has changed the address, and that alone has shown what it opens (styles.css). From now on it is opened here. What Next.js has written into the entry stays in it, or the way back would end at the next page.
+    const early = ['#menu', '#kinds'].includes(location.hash) && document.querySelector<HTMLElement>(`:is(header, main) [data-open="${location.hash.slice(1)}"]`)
+    if (early) { history.replaceState(history.state, '', location.pathname + location.search); early.click() }
     document.documentElement.dataset.ready = ''
     dispatchEvent(new Event('scroll'))
     // The main buttons of the page itself, between the bar and the dock. While one is in sight, the dock steps back (styles.css).

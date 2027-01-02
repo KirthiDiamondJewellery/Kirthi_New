@@ -4,10 +4,10 @@ import { BoutiqueList } from '@/components/Lists'
 import { NO_ENTRY } from '@/lib/ahead'
 import { frame, piecesPage, settings, shopTitle } from '@/lib/cms'
 import { pageMeta } from '@/lib/meta'
+import { pageNumber as number } from '@/lib/text'
 
 export const generateStaticParams = async () => [{ n: NO_ENTRY }]
 type Props = { params: Promise<{ n: string }> }
-const number = (n: string) => (/^[1-9]\d{0,3}$/.test(n) ? Number(n) : 0)
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const n = number((await params).n)

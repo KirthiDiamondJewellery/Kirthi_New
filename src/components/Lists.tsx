@@ -3,8 +3,9 @@ import { ArticleCard, Blocks, PieceTile } from '@/components/Blocks'
 import { JsonLd } from '@/components/JsonLd'
 import { drawn, Media, stillOf } from '@/components/Media'
 import { MainFilm, mainFilmData, PageHead } from '@/components/PageHead'
-import { articlesPage, boutiques, frame, journalTitle, navigation, piecesPage, publishedCollections, shop, shopTitle, siteInfo } from '@/lib/cms'
+import { articlesPage, boutiques, frame, journalTitle, kinds, navigation, piecesAmong, piecesPage, publishedCollections, shop, shopTitle, siteInfo } from '@/lib/cms'
 import { atTheBoutiques } from '@/lib/contact'
+import type { Kinds, Listing } from '@/lib/kinds'
 import { breadcrumbList, collectionPage } from '@/lib/structuredData'
 import { langOf, tie } from '@/lib/text'
 import type { Page } from '@/payload-types'
@@ -40,12 +41,59 @@ async function Empty({ list, words, title, text }: { list: 'boutique' | 'journal
 }
 
 /**
+ * The heading over a list of pieces, and beside it the button that lets somebody choose a kind. The sheet is that of the
+ * enquiry, with plain links in it. Until the script has come the button leads to its address, and the links then stand in
+ * the page (styles.css), as with the menu.
+ */
+function Head({ name, count, all, here }: { name: string; count: number; all: Kinds | null; here: string }) {
+  const head = <h2 className="sec">{name} <span className="count">{count}</span></h2>
+  if (!all) return head
+  const entry = ({ path, name, ids: { length } }: { path: string; name: string; ids: { length: number } }) => <li key={path}><Link href={path} aria-current={path === here ? 'page' : undefined}><span lang={langOf(name)}>{name}</span>{' '}<span className="count">{length}</span></Link></li>
+  return (
+    <>
+      <div className="sec-row">{head}{' '}<a className="btn" href="#kinds" data-open="kinds" role="button" aria-haspopup="dialog">Choose a kind</a></div>
+      <dialog className="sheet kinds" id="kinds" aria-labelledby="kinds-title">
+        <div className="panel">
+          <button className="sheet-grip" data-close aria-label="Close"><span>Close</span></button>
+          <nav className="sheet-body" aria-labelledby="kinds-title">
+            <h2 id="kinds-title">Choose a kind</h2>
+            <ul>{entry({ path: '/shop', name: 'All pieces', ids: { length: all.total } })}{all.kinds.map(entry)}</ul>
+            {all.ready ? <ul>{entry(all.ready)}</ul> : null}
+          </nav>
+        </div>
+      </dialog>
+    </>
+  )
+}
+
+/** The pieces of one kind, or those that can be taken home today: the list of the Boutique, with fewer pieces in it. */
+export async function KindList({ of, all, page }: { of: Listing; all: Kinds; page: number }) {
+  const [list, site, title, sells] = await Promise.all([piecesAmong(of.ids, page), siteInfo(), shopTitle(), shop()]), { name } = of
+  const path = page > 1 ? `${of.path}/page/${page}` : of.path, one = of.ids.length === 1
+  const count = `${one ? 'One piece' : `${of.ids.length} pieces`}. ${sells.state === 'closed' ? 'Ask' : `Buy ${one ? 'it ' : ''}online, or ask`} us about ${one ? 'it' : 'any piece'}.`
+  return (
+    <div data-kind="boutique">
+      <PageHead title={name} text={(page === 1 && of.words?.text?.trim()) || count} back={{ name: 'All pieces', path: '/shop' }} />
+      <section className="wrap" style={{ paddingTop: 0 }}>
+        <Head name="Pieces" count={of.ids.length} all={all} here={of.path} />
+        <div className="tiles">{list.docs.map((p, i) => <PieceTile key={p.id} piece={p} priority={i < 2} />)}</div>
+        <Pager base={of.path} page={page} pages={list.totalPages} />
+      </section>
+      <JsonLd data={[
+        breadcrumbList(site, [{ name: 'Home', path: '/' }, { name: title, path: '/shop' }, { name, path: of.path }, ...(page > 1 ? [{ name: `Page ${page}`, path }] : [])]),
+        collectionPage(site, { name, path }, list.docs.map((p) => ({ name: p.name, path: `/shop/${p.slug}` }))),
+      ]} />
+    </div>
+  )
+}
+
+/**
  * The Boutique: collections, then every piece, a page at a time. With nothing published it says so plainly.
  * The first page carries the words written for it in Pages, under the address "shop"; its sections follow the list.
  */
 export async function BoutiqueList({ page }: { page: number }) {
   const first = page === 1
-  const [list, collections, site, shops, own, title, sells] = await Promise.all([piecesPage(page), first ? publishedCollections() : Promise.resolve([]), siteInfo(), boutiques(), first ? frame('shop') : null, shopTitle(), shop()])
+  const [list, all, collections, site, shops, own, title, sells] = await Promise.all([piecesPage(page), kinds(), first ? publishedCollections() : Promise.resolve([]), siteInfo(), boutiques(), first ? frame('shop') : null, shopTitle(), shop()])
   if (!first && list.docs.length === 0) return null
   const path = first ? '/shop' : `/shop/page/${page}`
   // Whichever picture a visitor sees first is the one fetched first.
@@ -75,7 +123,7 @@ export async function BoutiqueList({ page }: { page: number }) {
         <Empty list="boutique" words={own?.whenEmpty} title={collections.length ? 'No piece is listed here yet.' : 'Nothing is listed here yet.'} text={`Ask ${atTheBoutiques(shops) || 'us'}, or have a piece made for you.`} />
       ) : (
         <section className="wrap" style={{ paddingTop: 0 }}>
-          <h2 className="sec">Pieces <span className="count">{list.totalDocs}</span></h2>
+          <Head name="Pieces" count={list.totalDocs} all={all} here={first ? '/shop' : ''} />
           <div className="tiles">{list.docs.map((p, i) => <PieceTile key={p.id} piece={p} priority={i < 2 && firstPictured < 0} />)}</div>
           <Pager base="/shop" page={page} pages={list.totalPages} />
         </section>

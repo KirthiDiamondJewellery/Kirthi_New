@@ -2,6 +2,7 @@ import { type NextFetchEvent, NextResponse, type NextRequest } from 'next/server
 import { PREVIEW, previews } from '@/lib/preview'
 import { cleanQuery, isExternal, isFile, normalisePath, readable, resolveRedirect, type RedirectRule } from '@/lib/redirects'
 import { siteOrigin } from '@/lib/site'
+import { ofKinds } from '@/lib/slug'
 
 /**
  * Runs before any page. It sends old addresses to new ones, keeps one spelling per address, and answers addresses that do
@@ -89,7 +90,9 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
     // It may have been published a moment ago: look once more before saying no. Whoever publishes a page goes to see it at
     // once, so the list may be a second old and no more. That is still one reading a second, however much junk is asked for.
     list = await load(origin, 1_000, LIMIT, event)
-    if (!list.paths.has(path)) return old(list) ?? NextResponse.rewrite(new URL('/page-not-found', url.origin), { status: 404 })
+    // A kind of piece that is not there just now may be there again tomorrow, so its address leads to the Boutique for the time being.
+    const kind = ofKinds(path)
+    if (!list.paths.has(path)) return old(list) ?? (kind && !list.paths.has(kind) ? go('/shop', 307) : null) ?? NextResponse.rewrite(new URL('/page-not-found', url.origin), { status: 404 })
   }
   return open()
 }

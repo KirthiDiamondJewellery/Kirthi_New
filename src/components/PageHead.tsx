@@ -1,12 +1,14 @@
+import Link from 'next/link'
 import { asMedia, Film } from '@/components/Media'
 import { videoObject, type SiteInfo } from '@/lib/structuredData'
 import { langOf, tie } from '@/lib/text'
 import type { Page } from '@/payload-types'
 
-/** The top of a page: a short line, the title, and a few words of introduction. */
-export function PageHead({ kicker, title, text }: { kicker?: string | null; title: string; text?: string | null }) {
+/** The top of a page: a short line, the title, and a few words of introduction. A page that belongs to another leads `back` to it. */
+export function PageHead({ kicker, title, text, back }: { kicker?: string | null; title: string; text?: string | null; back?: { name: string; path: string } }) {
   return (
     <section className="page-head"><div className="wrap">
+      {back ? <nav aria-label="Breadcrumb"><Link className="back mono" href={back.path}><span aria-hidden="true">&larr;</span> {back.name}</Link></nav> : null}
       {kicker ? <p className="meta">{tie(kicker)}</p> : null}
       <h1 lang={langOf(title)}>{tie(title, 'title')}</h1>
       {text ? <p className="sub" style={{ margin: '12px 0 18px' }}>{tie(text)}</p> : null}

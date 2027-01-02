@@ -1,12 +1,13 @@
 import type { MetadataRoute } from 'next'
 import { PREFIX } from '@/lib/addresses'
-import { cms, home, PER_PAGE, selling, settings, SITE_URL } from '@/lib/cms'
+import { cms, home, kinds, PER_PAGE, selling, settings, SITE_URL } from '@/lib/cms'
+import { listings } from '@/lib/kinds'
 import { madePages } from '@/lib/selling'
 import { isFrame } from '@/lib/slug'
 
 export const revalidate = 300
 
-type Entry = { slug: string; updatedAt: string; seo?: { noindex?: boolean | null } | null }
+type Entry = { id: number; slug: string; updatedAt: string; seo?: { noindex?: boolean | null } | null }
 const newest = (...dates: (string | undefined)[]) => dates.filter((d): d is string => Boolean(d)).sort().at(-1)
 
 /** Built from the CMS. Only published documents appear, each with the date it last changed; a list has the date of its newest entry. */
@@ -27,6 +28,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     if (perPage) for (let n = 2; n <= Math.ceil(entries.length / perPage); n++) add(`/${slug}/page/${n}`)
   }
   itself('shop', found.pieces, PER_PAGE.pieces)
+  // So do the kinds of pieces, while there are any.
+  if (!found.pages.find((d) => d.slug === 'shop')?.seo?.noindex) for (const { path, ids, listed } of listings(await kinds())) if (listed) {
+    add(path, newest(...found.pieces.filter((p) => ids.includes(p.id)).map((p) => p.updatedAt)))
+    for (let n = 2; n <= Math.ceil(ids.length / PER_PAGE.pieces); n++) add(`${path}/page/${n}`)
+  }
   itself('journal', found.journal, PER_PAGE.journal)
   itself('contact', found.boutiques)
   const house = await settings(), s = await selling()

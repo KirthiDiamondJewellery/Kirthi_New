@@ -5,10 +5,10 @@ import { cache } from 'react'
 import { addressesNow, PER_PAGE, redirectsNow } from './addresses'
 import { BOUTIQUES_IN_ORDER } from './contact'
 import type { Collection, Config, Piece } from '@/payload-types'
+import { kindsNow, locksNow } from './kindsNow'
 import { followLinks, leadsTo, type Ways } from './links'
-import type { Lock, Order } from './orders/contract'
+import type { Order } from './orders/contract'
 import { takenNow } from './orders/quote'
-import { lockOf } from './orders/rules'
 import { modeNow, pagesOf, shopOf, siteNow } from './selling'
 import { shown } from './shown'
 import { siteOrigin } from './site'
@@ -42,11 +42,7 @@ export const seller = cache(async () => siteNow(await cms(), new Date()))
 export const shop = cache(async () => shopOf(await cms(), await seller()))
 /** The pages that say what applies when somebody buys, as far as they are published: for the foot of every page. */
 export const sellerPages = cache(async () => (await pagesOf(await cms(), await selling())).map(({ name, path }) => ({ name, path })))
-/** Who has which piece just now: a buyer, a client of the house, or whoever has bought it. A trial has locks of its own beside the real ones, and the real one counts first. What a lock means says `quoteOf`. */
-export const lockedPieces = cache(async (mode: Order['mode']): Promise<Map<number, Lock>> => {
-  const held = (await (await cms()).find({ collection: 'orders', where: { and: [{ holdsPiece: { exists: true } }, ...(mode === 'live' ? [{ mode: { equals: mode } }] : [])] }, pagination: false, depth: 0, showHiddenFields: true, select: { mode: true, holdsPiece: true, state: true, holdUntil: true, byTransfer: true, attempt: true } })).docs as Order[]
-  return new Map(['test', 'live'].flatMap((of) => held.filter((o) => o.mode === of).map((o): [number, Lock] => [Number(o.holdsPiece!.replace('test-', '')), lockOf(o)])))
-})
+export const lockedPieces = cache(async (mode: Order['mode']) => locksNow(await cms(), mode))
 /** Whether a piece is sold is not written on it: the orders say so. */
 export const isSold = async (piece: Pick<Piece, 'id' | 'availability'>) => takenNow(piece, (await lockedPieces(modeNow())).get(piece.id) ?? null, new Date()).why === 'sold'
 
@@ -62,6 +58,8 @@ const listed = <T extends { docs: unknown[] }>(found: T): T => ({ ...found, docs
 const tile = { name: true, slug: true, reference: true, availability: true, images: true } as const
 /** One page of a list, with the count of pages. */
 export const piecesPage = cache(async (page: number) => listed(await (await cms()).find({ collection: 'pieces', where: published, sort: ['sortOrder', '-createdAt', '-id'], limit: PER_PAGE.pieces, page, depth: 1, select: tile })))
+/** One page of the list of a kind, in the order of the whole list. */
+export const piecesAmong = async (ids: number[], page: number) => listed(await (await cms()).find({ collection: 'pieces', where: { and: [published, { id: { in: ids } }] }, sort: ['sortOrder', '-createdAt', '-id'], limit: PER_PAGE.pieces, page, depth: 1, select: tile }))
 export const articlesPage = cache(async (page: number) => listed(await (await cms()).find({ collection: 'journal', where: published, sort: ['sortOrder', '-publishedOn', '-createdAt', '-id'], limit: PER_PAGE.journal, page, depth: 2, select: { title: true, slug: true, summary: true, category: true, cover: true, publishedOn: true, sortOrder: true } })))
 
 /** A piece belongs to a collection when either side says so: first those chosen in the collection, in that order, then those that name it themselves. */
@@ -103,6 +101,8 @@ export async function bySlug<T extends Sluggable>(collection: T, slug: string) {
 
 /** The words somebody wrote for a page the site makes itself. Without them it carries its standard words. */
 export const frame = (slug: (typeof FRAMES)[number]) => bySlug('pages', slug)
+/** The kinds of pieces there are to choose from just now, with the words of the house for them. Nothing as long as there are few pieces. */
+export const kinds = cache(async () => kindsNow(await cms(), (await frame('shop'))?.kinds, { locks: await lockedPieces(modeNow()) }))
 export const shopTitle = async () => (await frame('shop'))?.title ?? 'The Boutique'
 export const journalTitle = async () => (await frame('journal'))?.title ?? 'The Journal'
 

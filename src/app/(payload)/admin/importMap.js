@@ -2,6 +2,7 @@ import { PieceNow as PieceNow_29f1e5cba9c7271ea81f79757dd6e848 } from '@/compone
 import { PieceNowCell as PieceNowCell_29f1e5cba9c7271ea81f79757dd6e848 } from '@/components/admin/PieceNow'
 import { AddressField as AddressField_0d2249c5178fa27c7768c9b2fcc98ed8 } from '@/components/admin/AddressField'
 import { Nothing as Nothing_d7912b8554b5952d3ff95a3a27ab8f05 } from '@/components/admin/Nothing'
+import { KindsOffered as KindsOffered_35404a6de73beb7249015e55fbed241e } from '@/components/admin/KindsOffered'
 import { RscEntryLexicalCell as RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
 import { RscEntryLexicalField as RscEntryLexicalField_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
 import { LexicalDiffComponent as LexicalDiffComponent_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
@@ -74,6 +75,7 @@ export const importMap = {
   "@/components/admin/PieceNow#PieceNowCell": PieceNowCell_29f1e5cba9c7271ea81f79757dd6e848,
   "@/components/admin/AddressField#AddressField": AddressField_0d2249c5178fa27c7768c9b2fcc98ed8,
   "@/components/admin/Nothing#Nothing": Nothing_d7912b8554b5952d3ff95a3a27ab8f05,
+  "@/components/admin/KindsOffered#KindsOffered": KindsOffered_35404a6de73beb7249015e55fbed241e,
   "@payloadcms/richtext-lexical/rsc#RscEntryLexicalCell": RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e,
   "@payloadcms/richtext-lexical/rsc#RscEntryLexicalField": RscEntryLexicalField_44fe37237e0ebf4470c9990d8cb7b07e,
   "@payloadcms/richtext-lexical/rsc#LexicalDiffComponent": LexicalDiffComponent_44fe37237e0ebf4470c9990d8cb7b07e,

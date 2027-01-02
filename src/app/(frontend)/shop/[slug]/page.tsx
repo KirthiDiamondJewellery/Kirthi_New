@@ -8,10 +8,11 @@ import { hasText, Rich } from '@/components/Rich'
 import { Reach } from '@/components/shop/AskUs'
 import { PriceParts } from '@/components/shop/PriceParts'
 import { NO_ENTRY } from '@/lib/ahead'
-import { boutiques, bySlug, facts, goldRate, lockedPieces, seller, settings, shop, shopTitle, siteInfo } from '@/lib/cms'
+import { boutiques, bySlug, facts, goldRate, kinds, lockedPieces, seller, settings, shop, shopTitle, siteInfo } from '@/lib/cms'
 import { askAbout, atTheBoutiques, chats } from '@/lib/contact'
 import { dayInWords, indiaDate } from '@/lib/india'
 import { purityInWords } from '@/lib/pricing'
+import { kindOfPiece } from '@/lib/kinds'
 import { pageMeta } from '@/lib/meta'
 import { ORIGIN, pieceCopyOf, quoteOf } from '@/lib/orders/quote'
 import { either, termsFor, text } from '@/lib/orders/texts'
@@ -44,7 +45,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  */
 export default async function PiecePage({ params }: Props) {
   const { slug } = await params
-  const [piece, site, rate, f, s, shops, title, house, open] = await Promise.all([bySlug('pieces', slug), siteInfo(), goldRate(), facts(), settings(), boutiques(), shopTitle(), seller(), shop()])
+  const [piece, site, rate, f, s, shops, title, house, open, all] = await Promise.all([bySlug('pieces', slug), siteInfo(), goldRate(), facts(), settings(), boutiques(), shopTitle(), seller(), shop(), kinds()])
   if (!piece) notFound()
   const path = `/shop/${slug}`
   // Whether it can be bought, and for how much, is decided in one place, here as on the form. `free` is what would still stand in the way if nobody had it.
@@ -57,6 +58,8 @@ export default async function PiecePage({ params }: Props) {
   const film = asMedia(piece.film)
   const stones = piece.stones ?? []
   const collection = typeof piece.collection === 'object' ? piece.collection : null
+  // The list of all pieces of its kind, as soon as there are enough of them for a page that is listed.
+  const found = kindOfPiece(all, piece), kind = found?.listed ? found : null
   const related = entries(piece.relatedPieces).filter((p) => p.id !== piece.id), stories = entries(piece.bridalStories)
   // The purity is chosen beforehand in the admin. Only beside a weight of gold has somebody meant it.
   const purity = (piece.goldWeight ?? 0) > 0 ? purityInWords(piece.goldPurity) : null
@@ -89,7 +92,7 @@ export default async function PiecePage({ params }: Props) {
 
   return (
     <article data-kind="piece" data-piece-name={piece.name} data-piece-id={piece.id} data-ask={ask}>
-      <nav className="wrap crumbs" aria-label="Breadcrumb"><Link className="back mono" href="/shop"><span aria-hidden="true">&larr;</span> {title}</Link>{collection ? <Link className="back mono" href={`/shop/collections/${collection.slug}`}>{collection.name}</Link> : null}</nav>
+      <nav className="wrap crumbs" aria-label="Breadcrumb"><Link className="back mono" href="/shop"><span aria-hidden="true">&larr;</span> {title}</Link>{kind ? <Link className="back mono" href={kind.path} lang={langOf(kind.name)}>{kind.name}</Link> : null}{collection ? <Link className="back mono" href={`/shop/collections/${collection.slug}`}>{collection.name}</Link> : null}</nav>
       <div className={images.length || film ? 'piece-top' : undefined}>
         {images.length || film ? (
           <div className="gallery wrap">
@@ -171,13 +174,13 @@ export default async function PiecePage({ params }: Props) {
       <Blocks blocks={piece.layout} here={path} />
 
       {stories.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Worn by</h2><div className="rows" style={{ marginTop: 12 }}>{stories.map((s) => <Link key={s.id} href={`/brides/${s.slug}`}><h3>{s.title}</h3></Link>)}</div></section> : null}
-      {related.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Related pieces</h2><div className="tiles">{related.map((p) => <PieceTile key={p.id} piece={p} />)}</div></section> : null}
+      {related.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Related pieces</h2><div className="tiles">{related.map((p) => <PieceTile key={p.id} piece={p} />)}</div>{kind ? <p className="more"><Link href={kind.path}>{kind.all}</Link></p> : null}</section> : kind ? <section className="wrap" style={{ paddingTop: 0 }}><p className="more"><Link href={kind.path}>{kind.all}</Link></p></section> : null}
 
       <JsonLd data={[
         product(site, { name: piece.name, path, description: piece.shortDescription ?? undefined, images: absolute, sku: piece.reference ?? undefined, material: [piece.metal, purity].filter(Boolean).join(' ') || undefined,
           // A page, its form and its data say the same. For a piece that is made to order Google's list has no word that is true.
           price: price && !sold && why !== 'rate-held' ? price.total / 100 : null, currency: 'INR', availability: why === null ? (made ? null : 'InStock') : why === 'held' ? 'OutOfStock' : 'InStoreOnly' }),
-        breadcrumbList(site, [{ name: 'Home', path: '/' }, { name: title, path: '/shop' }, ...(collection ? [{ name: collection.name, path: `/shop/collections/${collection.slug}` }] : []), { name: piece.name, path }]),
+        breadcrumbList(site, [{ name: 'Home', path: '/' }, { name: title, path: '/shop' }, ...(kind ? [{ name: kind.name, path: kind.path }] : collection ? [{ name: collection.name, path: `/shop/collections/${collection.slug}` }] : []), { name: piece.name, path }]),
       ]} />
     </article>
   )

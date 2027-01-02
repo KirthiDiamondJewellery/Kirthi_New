@@ -9,6 +9,7 @@ import type { Piece as Entry } from '@/payload-types'
 import { askAdmin, bare, choice, dayOf, exactly, FIGURES, HOW_LABOUR, inWords, isoDay, labour, line, lines, numbered, optionsOf, paragraphs, plainly, purity, way, Wrong, wrong, yes } from './cells'
 import { LIMITS, MB, MEDIA_TYPES } from './fileKinds'
 import { indiaDate, noonOf } from './india'
+import { knownKind } from './kinds'
 import { isDiamond, puritiesIn } from './pieceWords'
 import { isRated, LABOUR_WAYS, NO_GOLD, priceOf, purityInWords } from './pricing'
 import { type Cell, NUMBERS, type Sheet, sheetsIn } from './sheet'
@@ -24,9 +25,6 @@ type Row = Record<string, unknown>
 type Kind = 'Pieces' | 'Stones' | 'Photographs'
 /** What the workbook, the folder and the calendar know. */
 type Known = { field?: FlattenedField; today: string; piece: (words: string) => Piece; file: (words: string) => string; is: Row }
-/** The drawers of the Boutique. A category of the house's own is taken as it is written. */
-export const CATEGORIES = ['Ring', 'Earrings', 'Pendant', 'Necklace', 'Mangalsutra', 'Choker', 'Chain', 'Bracelet', 'Bangle', 'Nose pin', 'Brooch', 'Cufflinks', 'Set']
-const one = (s: string) => bare(s).replace(/(?<=ch|sh|x)es$|s$/, '')
 export const BOUTIQUES = ['Kochi', 'Calicut']
 /** Other names of the two towns. */
 const TOWNS: Record<string, string> = { kozhikode: 'Calicut', cochin: 'Kochi', ernakulam: 'Kochi' }
@@ -35,7 +33,8 @@ export const SOLD = { label: 'Sold', value: 'sold' }
 /** How each kind of column is read. An empty cell gives nothing, and what is not clear is thrown as a sentence. */
 const READ = {
   line, lines, paragraphs, yes, entry: line, exact: exactly, ...FIGURES,
-  category: (cell: Cell) => { const s = line(cell); return s && (CATEGORIES.find((c) => one(c) === one(s)) ?? s) },
+  /** The kinds are those of the Boutique. One of the house's own is taken as it is written. */
+  category: (cell: Cell) => { const s = line(cell); return s && knownKind(s) },
   choice: (cell: Cell, { field }: Known) => (field?.name === 'goldPurity' ? purity : choice)(cell, optionsOf(field)),
   ready: (cell: Cell, { field }: Known) => choice(cell, [...optionsOf(field), SOLD]),
   way: (cell: Cell, { field }: Known) => way(cell, optionsOf(field)),
@@ -60,7 +59,7 @@ const columns = (...list: [string, string, Column['is'], string?][]): Column[] =
 export const SHEETS: Record<Kind, Column[]> = {
   Pieces: columns(
     ['Reference number*', 'reference', 'exact', 'Each piece has a number of its own, which ties the other sheets to it.'], ['Name*', 'name', 'line', 'Write the name that visitors will read, or empty the whole row if there is no piece in it.'],
-    ['Category', 'category', 'category'], ['Collection', 'collection', 'entry'], ['Short description', 'shortDescription', 'lines'], ['Description', 'description', 'paragraphs'], ['The story of its design', 'designStory', 'paragraphs'],
+    ['Kind of piece', 'category', 'category'], ['Collection', 'collection', 'entry'], ['Short description', 'shortDescription', 'lines'], ['Description', 'description', 'paragraphs'], ['The story of its design', 'designStory', 'paragraphs'],
     ['Metal', 'metal', 'line'], ['Gold purity', 'goldPurity', 'choice'], ['Gross weight (g)', 'grossWeight', 'grams'], ['Net weight (g)', 'netWeight', 'grams'], ['Gold to charge (g), if not the net weight', 'goldWeight', 'grams'],
     ['Measurements', 'dimensions', 'line'], ['Size', 'sizes', 'line'], ['Is it a ring?', 'isRing', 'yes'], ['Inner diameter (mm)', 'ringInside', 'millimetres'],
     ['Diamonds (Rs)', 'diamondValue', 'rupees'], ['Coloured stones (Rs)', 'colouredStoneValue', 'rupees'], [HOW_LABOUR, 'labourBy', 'way'], ['Labour', 'labour', 'labour'], ['Hallmarking (Rs)', 'hallmarkCharge', 'rupees'], ['Fixed price instead (Rs, with GST)', 'price', 'rupees'],
@@ -185,7 +184,7 @@ export async function readPieces(folder: string, config: SanitizedConfig, now = 
 
   // 1. Which sheet is which, and in which row and which columns its headings stand.
   /** A copy of the workbook from the days when all labour was in rupees is read as before. */
-  const WAS: Record<string, string> = { labour: 'Labour (Rs)' }
+  const WAS: Record<string, string> = { labour: 'Labour (Rs)', category: 'Category' }
   const columnOf = (kind: Kind, cell: Cell) => (typeof cell === 'string' ? SHEETS[kind].find((c) => [c.heading, plainHeading(c.heading), WAS[c.box] ?? c.heading].some((h) => bare(h) === bare(cell))) : undefined)
   /** The row that has the most of the headings: a title may stand above it. */
   const headOf = (sheet: Sheet, kind: Kind) => sheet.rows.slice(0, 20).map((r) => ({ ...r, at: r.cells.map((c) => columnOf(kind, c)) })).reduce<(Sheet['rows'][number] & { at: (Column | undefined)[] }) | null>((best, r) => (r.at.filter(Boolean).length > (best?.at.filter(Boolean).length ?? 0) ? r : best), null)
@@ -306,10 +305,10 @@ export async function readPieces(folder: string, config: SanitizedConfig, now = 
     }
     if (!p.goldWeight && netWeight && goldPurity !== NO_GOLD && (gold || !metal)) { boxes.goldWeight = netWeight; note(reference, 'The gold to charge is not written for {some}. The net weight is entered there.') }
     if (netWeight && p.goldWeight && Math.max(netWeight, p.goldWeight) > 2 * Math.min(netWeight, p.goldWeight)) note(reference, 'The gold to charge of {} is more than twice the net weight, or less than half of it. Look whether the point is in the right place.')
-    if (ring && is.isRing === null) { boxes.isRing = true; note(reference, '“Is it a ring?” is empty for {}, and the category says ring. Yes is entered there.') }
+    if (ring && is.isRing === null) { boxes.isRing = true; note(reference, '“Is it a ring?” is empty for {}, and the kind of piece says ring. Yes is entered there.') }
     // Of “4,32” a spreadsheet makes 432. No ring weighs a hundred grams, and no necklace a thousand.
     if (Math.max(grossWeight ?? 0, netWeight ?? 0, p.goldWeight ?? 0) >= (/(^|\s|ear)rings?$|nose|pendant|brooch|cufflink/i.test(p.category ?? '') ? 100 : 1000)) note(reference, 'The weight of {} is very high for such a piece. Look whether the point is missing, as in 432 for 4.32 grams.')
-    for (const box of ['name', 'category', 'metal'] as const) if (p[box] && p[box] === p[box].toUpperCase() && (p[box].match(/\p{Lu}/gu)?.length ?? 0) > 3) note(reference, `The ${box} of {} is written in capitals, and visitors will read it so. If that is not meant, write it in small letters.`)
+    for (const box of ['name', 'category', 'metal'] as const) if (p[box] && p[box] === p[box].toUpperCase() && (p[box].match(/\p{Lu}/gu)?.length ?? 0) > 3) note(reference, `The ${box === 'category' ? 'kind' : box} of {} is written in capitals, and visitors will read it so. If that is not meant, write it in small letters.`)
     pieces.push({ reference, name: p.name ?? '', row, boxes, named: { ...(is.collection ? { collection: String(is.collection) } : {}), ...(is.liesAt ? { liesAt: String(is.liesAt) } : {}) }, ...(sold && { sold }), stoneRows: [], photographs: [] })
   }
   if (!rows.length && !mistakes.length) mistakes.push('There is no piece on the sheet “Pieces” yet.')

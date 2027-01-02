@@ -160,6 +160,9 @@ export interface Piece {
   slug: string;
   publishedSlug?: string | null;
   reference?: string | null;
+  /**
+   * Choose one, or write a word of your own.
+   */
   category?: string | null;
   /**
    * The piece is shown on the page of this collection, after those chosen there.
@@ -5422,6 +5425,25 @@ export interface Page {
     title?: string | null;
     text?: string | null;
   };
+  kinds?:
+    | {
+        /**
+         * As it stands on the pieces.
+         */
+        kind: string;
+        /**
+         * Left empty: the plural, for example Rings.
+         */
+        name?: string | null;
+        text?: string | null;
+        /**
+         * Left empty: the name, and “with their prices”.
+         */
+        seoTitle?: string | null;
+        seoDescription?: string | null;
+        id?: string | null;
+      }[]
+    | null;
   mainFilm?: (number | null) | Media;
   mainFilmStreamUrl?: string | null;
   /**
@@ -9863,6 +9885,16 @@ export interface PagesSelect<T extends boolean = true> {
     | {
         title?: T;
         text?: T;
+      };
+  kinds?:
+    | T
+    | {
+        kind?: T;
+        name?: T;
+        text?: T;
+        seoTitle?: T;
+        seoDescription?: T;
+        id?: T;
       };
   mainFilm?: T;
   mainFilmStreamUrl?: T;

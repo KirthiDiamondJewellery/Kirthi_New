@@ -10,6 +10,8 @@ export function safeCanonical(site: string, value?: string | null): string | nul
   return v.startsWith(base + '/') || v === base ? v : null
 }
 
+/** The number in the address of one page of a long list, or 0 where it is none. */
+export const pageNumber = (n: string) => (/^[1-9]\d{0,3}$/.test(n) ? Number(n) : 0)
 /** One clean line: control characters removed, line breaks and runs of space collapsed. */
 export const oneLine = (s?: string | null) => (s ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim()
 
