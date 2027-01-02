@@ -1,6 +1,6 @@
 'use client'
 
-import { ConfirmationModal, useConfig, useDocumentInfo, useField, useForm, useFormBackgroundProcessing, useFormModified, useFormProcessing, useFormSubmitted, useModal, useRouteTransition, useTranslation } from '@payloadcms/ui'
+import { ConfirmationModal, useConfig, useDocumentDrawerContext, useDocumentInfo, useField, useForm, useFormBackgroundProcessing, useFormModified, useFormProcessing, useFormSubmitted, useModal, useRouteTransition, useTranslation } from '@payloadcms/ui'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 
@@ -99,10 +99,11 @@ export function KeepWork() {
   const { id, collectionSlug, hasPublishedDoc, mostRecentVersionIsAutosaved, setMostRecentVersionIsAutosaved, setUnpublishedVersionCount, unpublishedVersionCount } = useDocumentInfo()
   const { config } = useConfig()
   const { setBackgroundProcessing, submit } = useForm()
-  const modified = useFormModified(), saving = useFormBackgroundProcessing(), sending = useFormProcessing()
+  const modified = useFormModified(), saving = useFormBackgroundProcessing()
   const { openModal } = useModal()
   const { startRouteTransition } = useRouteTransition()
   const router = useRouter()
+  const sending = useFormProcessing(), { closeModal } = useModal(), { drawerSlug } = useDocumentDrawerContext()
   const asking = `kd-leave-${useId()}`
 
   // This screen's own name. The form fills itself in once more just after it has appeared, and what was set before that is
@@ -162,11 +163,13 @@ export function KeepWork() {
   const here = useRef(true)
   useEffect(() => { here.current = true; return () => { here.current = false } }, [])
   const leave = useCallback(async (go: () => void) => {
-    leaving.current = () => { givenUp.current = true; go() }
-    const saved = await now.current.save()
+    leaving.current = go
+    let saved = await now.current.save()
+    // Whoever pressed by mistake and writes on meanwhile has given nothing up. That is saved as well, here, or below while the next page loads.
+    for (let i = 0; i < 5 && saved && here.current && now.current.modified; i++) saved = await now.current.save()
     // Whoever did not wait for that is somewhere else by now, and is not fetched back.
     if (!here.current) return
-    if (saved) leaving.current()
+    if (saved) go()
     else openModal(now.current.asking)
   }, [openModal])
   useAskBeforeBack(modified || busy, leave)
@@ -174,11 +177,14 @@ export function KeepWork() {
   useEffect(() => {
     const open = () => !givenUp.current && (now.current.modified || now.current.saving)
     const onClick = (e: MouseEvent) => {
-      const href = open() ? leavingBy(e) : null
-      if (!href) return
+      if (!open()) return
+      // An entry can stand in a panel beside another one. The cross of that panel is a way out like a link.
+      const href = leavingBy(e), cross = drawerSlug && (e.target as Element).closest(`[id="${drawerSlug}"] .doc-drawer__header-close`)
+      const go = href ? () => startRouteTransition(() => router.push(href)) : cross ? () => closeModal(drawerSlug) : null
+      if (!go) return
       e.preventDefault()
       e.stopPropagation()
-      void leave(() => startRouteTransition(() => router.push(href)))
+      void leave(go)
     }
     const onUnload = (e: BeforeUnloadEvent) => { if (open()) e.preventDefault() }
     const saveNow = () => { if (now.current.modified && !now.current.saving && !givenUp.current) void now.current.save() }
@@ -192,10 +198,10 @@ export function KeepWork() {
       document.removeEventListener('visibilitychange', onHidden)
       window.removeEventListener('beforeunload', onUnload)
       window.removeEventListener('online', saveNow)
-      // The page goes in a way that was neither a link nor the way back: a panel is closed.
+      // The page goes in a way that asks nobody.
       saveNow()
     }
-  }, [leave, router, startRouteTransition])
+  }, [closeModal, drawerSlug, leave, router, startRouteTransition])
 
   const late = useLate(modified && !saving, `/${collectionSlug}/${id}?draft=true&depth=0&select[updatedAt]=true`)
   return (
@@ -204,7 +210,7 @@ export function KeepWork() {
         : late ? <p className="kd-unsaved" role="status">{LATE[late]}</p> : null}
       <ConfirmationModal
         modalSlug={asking} heading="Leave without saving?" body="What you typed last could not be saved. Stay on this page to try again, or to copy it."
-        cancelLabel="Stay on this page" confirmLabel="Leave without it" onConfirm={() => leaving.current()}
+        cancelLabel="Stay on this page" confirmLabel="Leave without it" onConfirm={() => { givenUp.current = true; leaving.current() }}
       />
     </>
   )

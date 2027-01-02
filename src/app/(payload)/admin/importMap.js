@@ -34,6 +34,7 @@ import { Remark as Remark_1ea4fbc643ee8043814fbbd7d16b4aa1 } from '@/components/
 import { WordsInUse as WordsInUse_8feea8418209888c555954a937f56ee7 } from '@/components/admin/WordsInUse'
 import { WayBack as WayBack_eb4d8db8b0e4ccaecc847c3da13b3624 } from '@/components/admin/WayBack'
 import { MenuShut as MenuShut_c316eee95fd578282116b5e844767241 } from '@/components/admin/MenuShut'
+import { PanelShut as PanelShut_8580144808f8c5795ceab035c6e0b55a } from '@/components/admin/PanelShut'
 import { Icon as Icon_a44df17d0fc3dcd873dae43dc3bf66bd } from '@/components/admin/Logo'
 import { Logo as Logo_a44df17d0fc3dcd873dae43dc3bf66bd } from '@/components/admin/Logo'
 import { Dashboard as Dashboard_0e7b23c75ea046975e1784ba01f82886 } from '@/components/admin/Dashboard'
@@ -80,6 +81,7 @@ export const importMap = {
   "@/components/admin/WordsInUse#WordsInUse": WordsInUse_8feea8418209888c555954a937f56ee7,
   "@/components/admin/WayBack#WayBack": WayBack_eb4d8db8b0e4ccaecc847c3da13b3624,
   "@/components/admin/MenuShut#MenuShut": MenuShut_c316eee95fd578282116b5e844767241,
+  "@/components/admin/PanelShut#PanelShut": PanelShut_8580144808f8c5795ceab035c6e0b55a,
   "@/components/admin/Logo#Icon": Icon_a44df17d0fc3dcd873dae43dc3bf66bd,
   "@/components/admin/Logo#Logo": Logo_a44df17d0fc3dcd873dae43dc3bf66bd,
   "@/components/admin/Dashboard#Dashboard": Dashboard_0e7b23c75ea046975e1784ba01f82886,
