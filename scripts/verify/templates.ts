@@ -55,6 +55,9 @@ export async function settle(page: Page, patience = 20000): Promise<string[]> {
   return missing
 }
 
+/** One page of every kind has its picture, on a phone and on a wide screen: a change nobody meant shows there first. The stories, the commissions, the pieces and the buying have theirs beside their own checks. */
+const PICTURED = ['/shop', '/shop/collections/template-collection', '/journal', '/journal/template-article', '/template-kochi', '/template-heritage', '/contact', '/pages/template-policy']
+
 /** Compares a screenshot with its stored baseline. Only UPDATE_BASELINES writes one: a picture that is missing would otherwise be taken from whatever the page looks like today. */
 function compare(name: string, shot: Buffer, fail: (m: string) => void, note: (m: string) => void) {
   const file = `${BASELINES}/${name}.png`
@@ -515,9 +518,10 @@ export async function templateChecks(base: string, admin: { email: string; passw
         await shared(page, path, width, fail)
         if (errors.length) fail(`${path} @${width}: ${errors.slice(0, 2).join(' | ')}`)
         for (const src of await settle(page)) fail(`${path} @${width}: a picture never came: ${src}`)
-        if (width === 390 && ['/shop', '/journal/template-article', '/template-kochi', '/template-heritage', '/shop/collections/template-collection'].includes(path)) compare(`${path.replace(/^\//, '').replace(/\//g, '-')}-390`, await whole(page), fail, note)
-        if (width === 1440 && ['/shop', '/journal/template-article'].includes(path)) compare(`${path.replace(/^\//, '').replace(/\//g, '-')}-1440`, await whole(page), fail, note)
+        if ((width === 390 || width === 1440) && PICTURED.includes(path)) compare(`${path.slice(1).replaceAll('/', '-')}-${width}`, await whole(page), fail, note)
       }
+      // The page that somebody meets whose address leads nowhere.
+      if (width === 390 || width === 1440) { await page.goto(base + '/no-such-page', { waitUntil: 'load' }); await settle(page); compare(`no-such-page-${width}`, await whole(page), fail, note) }
       // The pager is followed like a visitor would.
       await page.goto(base + '/shop', { waitUntil: 'load' })
       await page.locator('.pager a[rel="next"]').click()
@@ -874,7 +878,7 @@ export async function storyChecks(base: string, admin: { email: string; password
         if (p.shift > 0.02) fail(`${path} @${width}: the page moved while it loaded (${p.shift.toFixed(3)})`)
         if (/^\/(brides|bespoke)\/template-(story|commission)(-long|-sixty|-drawn|-blocks)?$/.test(path) && (p.eager !== 1 || p.first !== 0)) fail(`${path} @${width}: ${p.eager} pictures are loaded with priority; it should be the first one alone`)
         if (path.endsWith('sixty') && p.photos !== 60) fail(`${path} @${width}: ${p.photos} of 60 photographs are shown`)
-        const shot = { '/brides/template-story': 'template-story', '/bespoke/template-commission': 'template-commission', ...(width === 390 ? { '/template-house': 'template-house-blocks' } : {}) }[path]
+        const shot = { '/brides/template-story': 'template-story', '/bespoke/template-commission': 'template-commission', '/template-house': 'template-house-blocks', '/brides': 'brides', '/bespoke': 'bespoke' }[path]
         if (!dev && shot && (width === 390 || width === 1440)) compare(`${shot}-${width}`, await whole(page), fail, note)
       }
 
