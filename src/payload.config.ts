@@ -124,7 +124,7 @@ export default buildConfig({
       editAll: 'The same for all', editingLabel_one: 'Change this one', editingLabel_many: 'Change all {{count}} at once', editingLabel_other: 'Change all {{count}} at once', true: 'Yes', false: 'No' },
     upload: { bulkUpload: 'Upload several at once', selectFile: 'Choose from this device', dragAndDrop: 'drag and drop here' },
     fields: {
-      selectFieldsToEdit: 'Choose the boxes to fill in for all of them', chooseFromExisting: 'Choose from the library',
+      selectFieldsToEdit: 'Choose the boxes to fill in for all of them', chooseFromExisting: 'Choose from the library', searchForBlock: 'Search for a section',
       // The window for a link in a running text.
       textToDisplay: 'The words of the link', linkType: 'The link leads to', customURL: 'Any web address', internalLink: 'A page of this site', enterURL: 'Web address', chooseDocumentToLink: 'Which page',
       chooseBetweenCustomTextOrDocument: 'A link to a page of this site stays right when the address of that page changes.',

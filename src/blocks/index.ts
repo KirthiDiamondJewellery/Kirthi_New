@@ -1,6 +1,7 @@
 import type { Block, Field } from 'payload'
 import { gallery, media, NEEDED, neededEntry, neededMedia, NOT_YET } from '@/fields'
 import { linkTo } from '@/fields/links'
+import { inGroups } from './window'
 
 /** Options every block carries: how wide it sits, its ground, a caption and credit, and a switch to hide it. */
 const layoutOptions: Field = {
@@ -41,7 +42,7 @@ const listed = (name: string, relationTo: string, label: string, order: string, 
   { name, label, type: 'relationship', relationTo: relationTo as never, hasMany: true, admin: { condition: (_, s) => s?.mode === 'manual' } },
 ]
 
-export const blocks: Block[] = [
+export const blocks: Block[] = inGroups([
   block('hero', 'Hero', 'Heroes', [{ name: 'kicker', type: 'text' }, { name: 'heading', type: 'text', required: true }, text, media('media', 'Image or film'), { name: 'actionLabel', label: 'Words on the button', type: 'text' }, linkTo('actionLink', { label: 'Where the button leads' })]),
   block('richText', 'Text', 'Text blocks', [body]),
   block('image', 'Image', 'Images', [neededMedia('media', 'Image')]),
@@ -73,6 +74,6 @@ export const blocks: Block[] = [
   block('embed', 'Embed', 'Embeds', [{ name: 'url', type: 'text', required: true, admin: { description: 'Nothing from another website is shown yet.' } }, { name: 'title', type: 'text', required: true, admin: { description: NOT_YET } }]),
   block('spacer', 'Spacer', 'Spacers', [{ name: 'size', type: 'select', defaultValue: 'm', options: [{ label: 'Small', value: 's' }, { label: 'Medium', value: 'm' }, { label: 'Large', value: 'l' }] }]),
   block('divider', 'Divider', 'Dividers', []),
-]
+])
 
 export const layout = (description = 'Add, reorder or hide the parts of this page.'): Field => ({ name: 'layout', label: 'Content', type: 'blocks', labels: { singular: 'section', plural: 'sections' }, blocks, admin: { description, initCollapsed: true } })

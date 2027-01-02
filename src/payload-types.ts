@@ -323,26 +323,6 @@ export interface Piece {
   layout?:
     | (
         | {
-            kicker?: string | null;
-            heading: string;
-            text?: string | null;
-            media?: (number | null) | Media;
-            actionLabel?: string | null;
-            actionLink?: string | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'hero';
-          }
-        | {
             body?: {
               root: {
                 type: string;
@@ -370,6 +350,101 @@ export interface Piece {
             id?: string | null;
             blockName?: string | null;
             blockType: 'richText';
+          }
+        | {
+            /**
+             * For a sentence of the house, or one taken out of the text. What a client said belongs under Testimonials and press, where it is ticked that the person has agreed.
+             */
+            quote: string;
+            attribution?: string | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'pullQuote';
+          }
+        | {
+            heading?: string | null;
+            rows?:
+              | {
+                  label: string;
+                  value: string;
+                  id?: string | null;
+                }[]
+              | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'specTable';
+          }
+        | {
+            heading?: string | null;
+            corner?: string | null;
+            columns?:
+              | {
+                  label: string;
+                  id?: string | null;
+                }[]
+              | null;
+            rows?:
+              | {
+                  label: string;
+                  cells?:
+                    | {
+                        value?: string | null;
+                        id?: string | null;
+                      }[]
+                    | null;
+                  id?: string | null;
+                }[]
+              | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'comparisonTable';
+          }
+        | {
+            kicker?: string | null;
+            heading: string;
+            text?: string | null;
+            media?: (number | null) | Media;
+            actionLabel?: string | null;
+            actionLink?: string | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'hero';
           }
         | {
             /**
@@ -497,25 +572,6 @@ export interface Piece {
             blockType: 'imageText';
           }
         | {
-            /**
-             * For a sentence of the house, or one taken out of the text. What a client said belongs under Testimonials and press, where it is ticked that the person has agreed.
-             */
-            quote: string;
-            attribution?: string | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'pullQuote';
-          }
-        | {
             heading?: string | null;
             text?: string | null;
             /**
@@ -594,15 +650,14 @@ export interface Piece {
             blockType: 'beforeAfter';
           }
         | {
-            heading?: string | null;
-            laboratory?: ('GIA' | 'IGI' | 'Other') | null;
-            number?: string | null;
+            /**
+             * Nothing from another website is shown yet.
+             */
+            url: string;
             /**
              * Not shown on the site yet.
              */
-            file?: (number | null) | Document;
-            image?: (number | null) | Media;
-            text?: string | null;
+            title: string;
             /**
              * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
@@ -614,63 +669,7 @@ export interface Piece {
             hidden?: boolean | null;
             id?: string | null;
             blockName?: string | null;
-            blockType: 'certificate';
-          }
-        | {
-            heading?: string | null;
-            rows?:
-              | {
-                  label: string;
-                  value: string;
-                  id?: string | null;
-                }[]
-              | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'specTable';
-          }
-        | {
-            heading?: string | null;
-            corner?: string | null;
-            columns?:
-              | {
-                  label: string;
-                  id?: string | null;
-                }[]
-              | null;
-            rows?:
-              | {
-                  label: string;
-                  cells?:
-                    | {
-                        value?: string | null;
-                        id?: string | null;
-                      }[]
-                    | null;
-                  id?: string | null;
-                }[]
-              | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'comparisonTable';
+            blockType: 'embed';
           }
         | {
             heading?: string | null;
@@ -769,24 +768,6 @@ export interface Piece {
             blockType: 'commissionSelection';
           }
         | {
-            /**
-             * Needed: this cannot be published without it.
-             */
-            testimonial?: (number | null) | Testimonial;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'testimonial';
-          }
-        | {
             heading?: string | null;
             faqs?: (number | Faq)[] | null;
             /**
@@ -861,6 +842,66 @@ export interface Piece {
             id?: string | null;
             blockName?: string | null;
             blockType: 'techniques';
+          }
+        | {
+            /**
+             * Needed: this cannot be published without it.
+             */
+            testimonial?: (number | null) | Testimonial;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'testimonial';
+          }
+        | {
+            heading?: string | null;
+            laboratory?: ('GIA' | 'IGI' | 'Other') | null;
+            number?: string | null;
+            /**
+             * Not shown on the site yet.
+             */
+            file?: (number | null) | Document;
+            image?: (number | null) | Media;
+            text?: string | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'certificate';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * The figures come from Facts, so they read the same on every page.
+             */
+            show?: ('leadTimes' | 'pricing')[] | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'facts';
           }
         | {
             /**
@@ -940,47 +981,6 @@ export interface Piece {
             id?: string | null;
             blockName?: string | null;
             blockType: 'enquiryForm';
-          }
-        | {
-            heading?: string | null;
-            /**
-             * The figures come from Facts, so they read the same on every page.
-             */
-            show?: ('leadTimes' | 'pricing')[] | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'facts';
-          }
-        | {
-            /**
-             * Nothing from another website is shown yet.
-             */
-            url: string;
-            /**
-             * Not shown on the site yet.
-             */
-            title: string;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'embed';
           }
         | {
             size?: ('s' | 'm' | 'l') | null;
@@ -1100,26 +1100,6 @@ export interface Collection {
   layout?:
     | (
         | {
-            kicker?: string | null;
-            heading: string;
-            text?: string | null;
-            media?: (number | null) | Media;
-            actionLabel?: string | null;
-            actionLink?: string | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'hero';
-          }
-        | {
             body?: {
               root: {
                 type: string;
@@ -1147,6 +1127,101 @@ export interface Collection {
             id?: string | null;
             blockName?: string | null;
             blockType: 'richText';
+          }
+        | {
+            /**
+             * For a sentence of the house, or one taken out of the text. What a client said belongs under Testimonials and press, where it is ticked that the person has agreed.
+             */
+            quote: string;
+            attribution?: string | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'pullQuote';
+          }
+        | {
+            heading?: string | null;
+            rows?:
+              | {
+                  label: string;
+                  value: string;
+                  id?: string | null;
+                }[]
+              | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'specTable';
+          }
+        | {
+            heading?: string | null;
+            corner?: string | null;
+            columns?:
+              | {
+                  label: string;
+                  id?: string | null;
+                }[]
+              | null;
+            rows?:
+              | {
+                  label: string;
+                  cells?:
+                    | {
+                        value?: string | null;
+                        id?: string | null;
+                      }[]
+                    | null;
+                  id?: string | null;
+                }[]
+              | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'comparisonTable';
+          }
+        | {
+            kicker?: string | null;
+            heading: string;
+            text?: string | null;
+            media?: (number | null) | Media;
+            actionLabel?: string | null;
+            actionLink?: string | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'hero';
           }
         | {
             /**
@@ -1274,25 +1349,6 @@ export interface Collection {
             blockType: 'imageText';
           }
         | {
-            /**
-             * For a sentence of the house, or one taken out of the text. What a client said belongs under Testimonials and press, where it is ticked that the person has agreed.
-             */
-            quote: string;
-            attribution?: string | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'pullQuote';
-          }
-        | {
             heading?: string | null;
             text?: string | null;
             /**
@@ -1371,15 +1427,14 @@ export interface Collection {
             blockType: 'beforeAfter';
           }
         | {
-            heading?: string | null;
-            laboratory?: ('GIA' | 'IGI' | 'Other') | null;
-            number?: string | null;
+            /**
+             * Nothing from another website is shown yet.
+             */
+            url: string;
             /**
              * Not shown on the site yet.
              */
-            file?: (number | null) | Document;
-            image?: (number | null) | Media;
-            text?: string | null;
+            title: string;
             /**
              * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
@@ -1391,63 +1446,7 @@ export interface Collection {
             hidden?: boolean | null;
             id?: string | null;
             blockName?: string | null;
-            blockType: 'certificate';
-          }
-        | {
-            heading?: string | null;
-            rows?:
-              | {
-                  label: string;
-                  value: string;
-                  id?: string | null;
-                }[]
-              | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'specTable';
-          }
-        | {
-            heading?: string | null;
-            corner?: string | null;
-            columns?:
-              | {
-                  label: string;
-                  id?: string | null;
-                }[]
-              | null;
-            rows?:
-              | {
-                  label: string;
-                  cells?:
-                    | {
-                        value?: string | null;
-                        id?: string | null;
-                      }[]
-                    | null;
-                  id?: string | null;
-                }[]
-              | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'comparisonTable';
+            blockType: 'embed';
           }
         | {
             heading?: string | null;
@@ -1546,24 +1545,6 @@ export interface Collection {
             blockType: 'commissionSelection';
           }
         | {
-            /**
-             * Needed: this cannot be published without it.
-             */
-            testimonial?: (number | null) | Testimonial;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'testimonial';
-          }
-        | {
             heading?: string | null;
             faqs?: (number | Faq)[] | null;
             /**
@@ -1638,6 +1619,66 @@ export interface Collection {
             id?: string | null;
             blockName?: string | null;
             blockType: 'techniques';
+          }
+        | {
+            /**
+             * Needed: this cannot be published without it.
+             */
+            testimonial?: (number | null) | Testimonial;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'testimonial';
+          }
+        | {
+            heading?: string | null;
+            laboratory?: ('GIA' | 'IGI' | 'Other') | null;
+            number?: string | null;
+            /**
+             * Not shown on the site yet.
+             */
+            file?: (number | null) | Document;
+            image?: (number | null) | Media;
+            text?: string | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'certificate';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * The figures come from Facts, so they read the same on every page.
+             */
+            show?: ('leadTimes' | 'pricing')[] | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'facts';
           }
         | {
             /**
@@ -1717,47 +1758,6 @@ export interface Collection {
             id?: string | null;
             blockName?: string | null;
             blockType: 'enquiryForm';
-          }
-        | {
-            heading?: string | null;
-            /**
-             * The figures come from Facts, so they read the same on every page.
-             */
-            show?: ('leadTimes' | 'pricing')[] | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'facts';
-          }
-        | {
-            /**
-             * Nothing from another website is shown yet.
-             */
-            url: string;
-            /**
-             * Not shown on the site yet.
-             */
-            title: string;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'embed';
           }
         | {
             size?: ('s' | 'm' | 'l') | null;
@@ -1977,26 +1977,6 @@ export interface Journal {
   layout?:
     | (
         | {
-            kicker?: string | null;
-            heading: string;
-            text?: string | null;
-            media?: (number | null) | Media;
-            actionLabel?: string | null;
-            actionLink?: string | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'hero';
-          }
-        | {
             body?: {
               root: {
                 type: string;
@@ -2024,6 +2004,101 @@ export interface Journal {
             id?: string | null;
             blockName?: string | null;
             blockType: 'richText';
+          }
+        | {
+            /**
+             * For a sentence of the house, or one taken out of the text. What a client said belongs under Testimonials and press, where it is ticked that the person has agreed.
+             */
+            quote: string;
+            attribution?: string | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'pullQuote';
+          }
+        | {
+            heading?: string | null;
+            rows?:
+              | {
+                  label: string;
+                  value: string;
+                  id?: string | null;
+                }[]
+              | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'specTable';
+          }
+        | {
+            heading?: string | null;
+            corner?: string | null;
+            columns?:
+              | {
+                  label: string;
+                  id?: string | null;
+                }[]
+              | null;
+            rows?:
+              | {
+                  label: string;
+                  cells?:
+                    | {
+                        value?: string | null;
+                        id?: string | null;
+                      }[]
+                    | null;
+                  id?: string | null;
+                }[]
+              | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'comparisonTable';
+          }
+        | {
+            kicker?: string | null;
+            heading: string;
+            text?: string | null;
+            media?: (number | null) | Media;
+            actionLabel?: string | null;
+            actionLink?: string | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'hero';
           }
         | {
             /**
@@ -2151,25 +2226,6 @@ export interface Journal {
             blockType: 'imageText';
           }
         | {
-            /**
-             * For a sentence of the house, or one taken out of the text. What a client said belongs under Testimonials and press, where it is ticked that the person has agreed.
-             */
-            quote: string;
-            attribution?: string | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'pullQuote';
-          }
-        | {
             heading?: string | null;
             text?: string | null;
             /**
@@ -2248,15 +2304,14 @@ export interface Journal {
             blockType: 'beforeAfter';
           }
         | {
-            heading?: string | null;
-            laboratory?: ('GIA' | 'IGI' | 'Other') | null;
-            number?: string | null;
+            /**
+             * Nothing from another website is shown yet.
+             */
+            url: string;
             /**
              * Not shown on the site yet.
              */
-            file?: (number | null) | Document;
-            image?: (number | null) | Media;
-            text?: string | null;
+            title: string;
             /**
              * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
@@ -2268,63 +2323,7 @@ export interface Journal {
             hidden?: boolean | null;
             id?: string | null;
             blockName?: string | null;
-            blockType: 'certificate';
-          }
-        | {
-            heading?: string | null;
-            rows?:
-              | {
-                  label: string;
-                  value: string;
-                  id?: string | null;
-                }[]
-              | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'specTable';
-          }
-        | {
-            heading?: string | null;
-            corner?: string | null;
-            columns?:
-              | {
-                  label: string;
-                  id?: string | null;
-                }[]
-              | null;
-            rows?:
-              | {
-                  label: string;
-                  cells?:
-                    | {
-                        value?: string | null;
-                        id?: string | null;
-                      }[]
-                    | null;
-                  id?: string | null;
-                }[]
-              | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'comparisonTable';
+            blockType: 'embed';
           }
         | {
             heading?: string | null;
@@ -2423,24 +2422,6 @@ export interface Journal {
             blockType: 'commissionSelection';
           }
         | {
-            /**
-             * Needed: this cannot be published without it.
-             */
-            testimonial?: (number | null) | Testimonial;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'testimonial';
-          }
-        | {
             heading?: string | null;
             faqs?: (number | Faq)[] | null;
             /**
@@ -2515,6 +2496,66 @@ export interface Journal {
             id?: string | null;
             blockName?: string | null;
             blockType: 'techniques';
+          }
+        | {
+            /**
+             * Needed: this cannot be published without it.
+             */
+            testimonial?: (number | null) | Testimonial;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'testimonial';
+          }
+        | {
+            heading?: string | null;
+            laboratory?: ('GIA' | 'IGI' | 'Other') | null;
+            number?: string | null;
+            /**
+             * Not shown on the site yet.
+             */
+            file?: (number | null) | Document;
+            image?: (number | null) | Media;
+            text?: string | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'certificate';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * The figures come from Facts, so they read the same on every page.
+             */
+            show?: ('leadTimes' | 'pricing')[] | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'facts';
           }
         | {
             /**
@@ -2594,47 +2635,6 @@ export interface Journal {
             id?: string | null;
             blockName?: string | null;
             blockType: 'enquiryForm';
-          }
-        | {
-            heading?: string | null;
-            /**
-             * The figures come from Facts, so they read the same on every page.
-             */
-            show?: ('leadTimes' | 'pricing')[] | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'facts';
-          }
-        | {
-            /**
-             * Nothing from another website is shown yet.
-             */
-            url: string;
-            /**
-             * Not shown on the site yet.
-             */
-            title: string;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'embed';
           }
         | {
             size?: ('s' | 'm' | 'l') | null;
@@ -2780,26 +2780,6 @@ export interface BridalStory {
   layout?:
     | (
         | {
-            kicker?: string | null;
-            heading: string;
-            text?: string | null;
-            media?: (number | null) | Media;
-            actionLabel?: string | null;
-            actionLink?: string | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'hero';
-          }
-        | {
             body?: {
               root: {
                 type: string;
@@ -2827,6 +2807,101 @@ export interface BridalStory {
             id?: string | null;
             blockName?: string | null;
             blockType: 'richText';
+          }
+        | {
+            /**
+             * For a sentence of the house, or one taken out of the text. What a client said belongs under Testimonials and press, where it is ticked that the person has agreed.
+             */
+            quote: string;
+            attribution?: string | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'pullQuote';
+          }
+        | {
+            heading?: string | null;
+            rows?:
+              | {
+                  label: string;
+                  value: string;
+                  id?: string | null;
+                }[]
+              | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'specTable';
+          }
+        | {
+            heading?: string | null;
+            corner?: string | null;
+            columns?:
+              | {
+                  label: string;
+                  id?: string | null;
+                }[]
+              | null;
+            rows?:
+              | {
+                  label: string;
+                  cells?:
+                    | {
+                        value?: string | null;
+                        id?: string | null;
+                      }[]
+                    | null;
+                  id?: string | null;
+                }[]
+              | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'comparisonTable';
+          }
+        | {
+            kicker?: string | null;
+            heading: string;
+            text?: string | null;
+            media?: (number | null) | Media;
+            actionLabel?: string | null;
+            actionLink?: string | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'hero';
           }
         | {
             /**
@@ -2954,25 +3029,6 @@ export interface BridalStory {
             blockType: 'imageText';
           }
         | {
-            /**
-             * For a sentence of the house, or one taken out of the text. What a client said belongs under Testimonials and press, where it is ticked that the person has agreed.
-             */
-            quote: string;
-            attribution?: string | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'pullQuote';
-          }
-        | {
             heading?: string | null;
             text?: string | null;
             /**
@@ -3051,15 +3107,14 @@ export interface BridalStory {
             blockType: 'beforeAfter';
           }
         | {
-            heading?: string | null;
-            laboratory?: ('GIA' | 'IGI' | 'Other') | null;
-            number?: string | null;
+            /**
+             * Nothing from another website is shown yet.
+             */
+            url: string;
             /**
              * Not shown on the site yet.
              */
-            file?: (number | null) | Document;
-            image?: (number | null) | Media;
-            text?: string | null;
+            title: string;
             /**
              * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
@@ -3071,63 +3126,7 @@ export interface BridalStory {
             hidden?: boolean | null;
             id?: string | null;
             blockName?: string | null;
-            blockType: 'certificate';
-          }
-        | {
-            heading?: string | null;
-            rows?:
-              | {
-                  label: string;
-                  value: string;
-                  id?: string | null;
-                }[]
-              | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'specTable';
-          }
-        | {
-            heading?: string | null;
-            corner?: string | null;
-            columns?:
-              | {
-                  label: string;
-                  id?: string | null;
-                }[]
-              | null;
-            rows?:
-              | {
-                  label: string;
-                  cells?:
-                    | {
-                        value?: string | null;
-                        id?: string | null;
-                      }[]
-                    | null;
-                  id?: string | null;
-                }[]
-              | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'comparisonTable';
+            blockType: 'embed';
           }
         | {
             heading?: string | null;
@@ -3226,24 +3225,6 @@ export interface BridalStory {
             blockType: 'commissionSelection';
           }
         | {
-            /**
-             * Needed: this cannot be published without it.
-             */
-            testimonial?: (number | null) | Testimonial;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'testimonial';
-          }
-        | {
             heading?: string | null;
             faqs?: (number | Faq)[] | null;
             /**
@@ -3318,6 +3299,66 @@ export interface BridalStory {
             id?: string | null;
             blockName?: string | null;
             blockType: 'techniques';
+          }
+        | {
+            /**
+             * Needed: this cannot be published without it.
+             */
+            testimonial?: (number | null) | Testimonial;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'testimonial';
+          }
+        | {
+            heading?: string | null;
+            laboratory?: ('GIA' | 'IGI' | 'Other') | null;
+            number?: string | null;
+            /**
+             * Not shown on the site yet.
+             */
+            file?: (number | null) | Document;
+            image?: (number | null) | Media;
+            text?: string | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'certificate';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * The figures come from Facts, so they read the same on every page.
+             */
+            show?: ('leadTimes' | 'pricing')[] | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'facts';
           }
         | {
             /**
@@ -3397,47 +3438,6 @@ export interface BridalStory {
             id?: string | null;
             blockName?: string | null;
             blockType: 'enquiryForm';
-          }
-        | {
-            heading?: string | null;
-            /**
-             * The figures come from Facts, so they read the same on every page.
-             */
-            show?: ('leadTimes' | 'pricing')[] | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'facts';
-          }
-        | {
-            /**
-             * Nothing from another website is shown yet.
-             */
-            url: string;
-            /**
-             * Not shown on the site yet.
-             */
-            title: string;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'embed';
           }
         | {
             size?: ('s' | 'm' | 'l') | null;
@@ -3684,26 +3684,6 @@ export interface CaseStudy {
   layout?:
     | (
         | {
-            kicker?: string | null;
-            heading: string;
-            text?: string | null;
-            media?: (number | null) | Media;
-            actionLabel?: string | null;
-            actionLink?: string | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'hero';
-          }
-        | {
             body?: {
               root: {
                 type: string;
@@ -3731,6 +3711,101 @@ export interface CaseStudy {
             id?: string | null;
             blockName?: string | null;
             blockType: 'richText';
+          }
+        | {
+            /**
+             * For a sentence of the house, or one taken out of the text. What a client said belongs under Testimonials and press, where it is ticked that the person has agreed.
+             */
+            quote: string;
+            attribution?: string | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'pullQuote';
+          }
+        | {
+            heading?: string | null;
+            rows?:
+              | {
+                  label: string;
+                  value: string;
+                  id?: string | null;
+                }[]
+              | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'specTable';
+          }
+        | {
+            heading?: string | null;
+            corner?: string | null;
+            columns?:
+              | {
+                  label: string;
+                  id?: string | null;
+                }[]
+              | null;
+            rows?:
+              | {
+                  label: string;
+                  cells?:
+                    | {
+                        value?: string | null;
+                        id?: string | null;
+                      }[]
+                    | null;
+                  id?: string | null;
+                }[]
+              | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'comparisonTable';
+          }
+        | {
+            kicker?: string | null;
+            heading: string;
+            text?: string | null;
+            media?: (number | null) | Media;
+            actionLabel?: string | null;
+            actionLink?: string | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'hero';
           }
         | {
             /**
@@ -3858,25 +3933,6 @@ export interface CaseStudy {
             blockType: 'imageText';
           }
         | {
-            /**
-             * For a sentence of the house, or one taken out of the text. What a client said belongs under Testimonials and press, where it is ticked that the person has agreed.
-             */
-            quote: string;
-            attribution?: string | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'pullQuote';
-          }
-        | {
             heading?: string | null;
             text?: string | null;
             /**
@@ -3955,15 +4011,14 @@ export interface CaseStudy {
             blockType: 'beforeAfter';
           }
         | {
-            heading?: string | null;
-            laboratory?: ('GIA' | 'IGI' | 'Other') | null;
-            number?: string | null;
+            /**
+             * Nothing from another website is shown yet.
+             */
+            url: string;
             /**
              * Not shown on the site yet.
              */
-            file?: (number | null) | Document;
-            image?: (number | null) | Media;
-            text?: string | null;
+            title: string;
             /**
              * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
@@ -3975,63 +4030,7 @@ export interface CaseStudy {
             hidden?: boolean | null;
             id?: string | null;
             blockName?: string | null;
-            blockType: 'certificate';
-          }
-        | {
-            heading?: string | null;
-            rows?:
-              | {
-                  label: string;
-                  value: string;
-                  id?: string | null;
-                }[]
-              | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'specTable';
-          }
-        | {
-            heading?: string | null;
-            corner?: string | null;
-            columns?:
-              | {
-                  label: string;
-                  id?: string | null;
-                }[]
-              | null;
-            rows?:
-              | {
-                  label: string;
-                  cells?:
-                    | {
-                        value?: string | null;
-                        id?: string | null;
-                      }[]
-                    | null;
-                  id?: string | null;
-                }[]
-              | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'comparisonTable';
+            blockType: 'embed';
           }
         | {
             heading?: string | null;
@@ -4130,24 +4129,6 @@ export interface CaseStudy {
             blockType: 'commissionSelection';
           }
         | {
-            /**
-             * Needed: this cannot be published without it.
-             */
-            testimonial?: (number | null) | Testimonial;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'testimonial';
-          }
-        | {
             heading?: string | null;
             faqs?: (number | Faq)[] | null;
             /**
@@ -4222,6 +4203,66 @@ export interface CaseStudy {
             id?: string | null;
             blockName?: string | null;
             blockType: 'techniques';
+          }
+        | {
+            /**
+             * Needed: this cannot be published without it.
+             */
+            testimonial?: (number | null) | Testimonial;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'testimonial';
+          }
+        | {
+            heading?: string | null;
+            laboratory?: ('GIA' | 'IGI' | 'Other') | null;
+            number?: string | null;
+            /**
+             * Not shown on the site yet.
+             */
+            file?: (number | null) | Document;
+            image?: (number | null) | Media;
+            text?: string | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'certificate';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * The figures come from Facts, so they read the same on every page.
+             */
+            show?: ('leadTimes' | 'pricing')[] | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'facts';
           }
         | {
             /**
@@ -4303,47 +4344,6 @@ export interface CaseStudy {
             blockType: 'enquiryForm';
           }
         | {
-            heading?: string | null;
-            /**
-             * The figures come from Facts, so they read the same on every page.
-             */
-            show?: ('leadTimes' | 'pricing')[] | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'facts';
-          }
-        | {
-            /**
-             * Nothing from another website is shown yet.
-             */
-            url: string;
-            /**
-             * Not shown on the site yet.
-             */
-            title: string;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'embed';
-          }
-        | {
             size?: ('s' | 'm' | 'l') | null;
             /**
              * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
@@ -4407,35 +4407,6 @@ export interface CaseStudy {
   createdAt: string;
   deletedAt?: string | null;
   _status?: ('draft' | 'published') | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "testimonials".
- */
-export interface Testimonial {
-  id: number;
-  kind?: ('testimonial' | 'press') | null;
-  source: string;
-  text: string;
-  /**
-   * Shown after the name, if filled in.
-   */
-  date?: string | null;
-  /**
-   * For a press mention: the address where it was printed. Required before it can appear.
-   */
-  link?: string | null;
-  /**
-   * Not shown on the site yet.
-   */
-  logo?: (number | null) | Media;
-  /**
-   * Until this is ticked, the words appear nowhere on the site.
-   */
-  consentConfirmed?: boolean | null;
-  updatedAt: string;
-  createdAt: string;
-  deletedAt?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -4548,6 +4519,35 @@ export interface Technique {
    */
   sortOrder?: number | null;
   prepared?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  deletedAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "testimonials".
+ */
+export interface Testimonial {
+  id: number;
+  kind?: ('testimonial' | 'press') | null;
+  source: string;
+  text: string;
+  /**
+   * Shown after the name, if filled in.
+   */
+  date?: string | null;
+  /**
+   * For a press mention: the address where it was printed. Required before it can appear.
+   */
+  link?: string | null;
+  /**
+   * Not shown on the site yet.
+   */
+  logo?: (number | null) | Media;
+  /**
+   * Until this is ticked, the words appear nowhere on the site.
+   */
+  consentConfirmed?: boolean | null;
   updatedAt: string;
   createdAt: string;
   deletedAt?: string | null;
@@ -4667,26 +4667,6 @@ export interface Boutique {
   layout?:
     | (
         | {
-            kicker?: string | null;
-            heading: string;
-            text?: string | null;
-            media?: (number | null) | Media;
-            actionLabel?: string | null;
-            actionLink?: string | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'hero';
-          }
-        | {
             body?: {
               root: {
                 type: string;
@@ -4714,6 +4694,101 @@ export interface Boutique {
             id?: string | null;
             blockName?: string | null;
             blockType: 'richText';
+          }
+        | {
+            /**
+             * For a sentence of the house, or one taken out of the text. What a client said belongs under Testimonials and press, where it is ticked that the person has agreed.
+             */
+            quote: string;
+            attribution?: string | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'pullQuote';
+          }
+        | {
+            heading?: string | null;
+            rows?:
+              | {
+                  label: string;
+                  value: string;
+                  id?: string | null;
+                }[]
+              | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'specTable';
+          }
+        | {
+            heading?: string | null;
+            corner?: string | null;
+            columns?:
+              | {
+                  label: string;
+                  id?: string | null;
+                }[]
+              | null;
+            rows?:
+              | {
+                  label: string;
+                  cells?:
+                    | {
+                        value?: string | null;
+                        id?: string | null;
+                      }[]
+                    | null;
+                  id?: string | null;
+                }[]
+              | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'comparisonTable';
+          }
+        | {
+            kicker?: string | null;
+            heading: string;
+            text?: string | null;
+            media?: (number | null) | Media;
+            actionLabel?: string | null;
+            actionLink?: string | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'hero';
           }
         | {
             /**
@@ -4841,25 +4916,6 @@ export interface Boutique {
             blockType: 'imageText';
           }
         | {
-            /**
-             * For a sentence of the house, or one taken out of the text. What a client said belongs under Testimonials and press, where it is ticked that the person has agreed.
-             */
-            quote: string;
-            attribution?: string | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'pullQuote';
-          }
-        | {
             heading?: string | null;
             text?: string | null;
             /**
@@ -4938,15 +4994,14 @@ export interface Boutique {
             blockType: 'beforeAfter';
           }
         | {
-            heading?: string | null;
-            laboratory?: ('GIA' | 'IGI' | 'Other') | null;
-            number?: string | null;
+            /**
+             * Nothing from another website is shown yet.
+             */
+            url: string;
             /**
              * Not shown on the site yet.
              */
-            file?: (number | null) | Document;
-            image?: (number | null) | Media;
-            text?: string | null;
+            title: string;
             /**
              * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
@@ -4958,63 +5013,7 @@ export interface Boutique {
             hidden?: boolean | null;
             id?: string | null;
             blockName?: string | null;
-            blockType: 'certificate';
-          }
-        | {
-            heading?: string | null;
-            rows?:
-              | {
-                  label: string;
-                  value: string;
-                  id?: string | null;
-                }[]
-              | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'specTable';
-          }
-        | {
-            heading?: string | null;
-            corner?: string | null;
-            columns?:
-              | {
-                  label: string;
-                  id?: string | null;
-                }[]
-              | null;
-            rows?:
-              | {
-                  label: string;
-                  cells?:
-                    | {
-                        value?: string | null;
-                        id?: string | null;
-                      }[]
-                    | null;
-                  id?: string | null;
-                }[]
-              | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'comparisonTable';
+            blockType: 'embed';
           }
         | {
             heading?: string | null;
@@ -5113,24 +5112,6 @@ export interface Boutique {
             blockType: 'commissionSelection';
           }
         | {
-            /**
-             * Needed: this cannot be published without it.
-             */
-            testimonial?: (number | null) | Testimonial;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'testimonial';
-          }
-        | {
             heading?: string | null;
             faqs?: (number | Faq)[] | null;
             /**
@@ -5205,6 +5186,66 @@ export interface Boutique {
             id?: string | null;
             blockName?: string | null;
             blockType: 'techniques';
+          }
+        | {
+            /**
+             * Needed: this cannot be published without it.
+             */
+            testimonial?: (number | null) | Testimonial;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'testimonial';
+          }
+        | {
+            heading?: string | null;
+            laboratory?: ('GIA' | 'IGI' | 'Other') | null;
+            number?: string | null;
+            /**
+             * Not shown on the site yet.
+             */
+            file?: (number | null) | Document;
+            image?: (number | null) | Media;
+            text?: string | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'certificate';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * The figures come from Facts, so they read the same on every page.
+             */
+            show?: ('leadTimes' | 'pricing')[] | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'facts';
           }
         | {
             /**
@@ -5284,47 +5325,6 @@ export interface Boutique {
             id?: string | null;
             blockName?: string | null;
             blockType: 'enquiryForm';
-          }
-        | {
-            heading?: string | null;
-            /**
-             * The figures come from Facts, so they read the same on every page.
-             */
-            show?: ('leadTimes' | 'pricing')[] | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'facts';
-          }
-        | {
-            /**
-             * Nothing from another website is shown yet.
-             */
-            url: string;
-            /**
-             * Not shown on the site yet.
-             */
-            title: string;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'embed';
           }
         | {
             size?: ('s' | 'm' | 'l') | null;
@@ -5431,26 +5431,6 @@ export interface Page {
   layout?:
     | (
         | {
-            kicker?: string | null;
-            heading: string;
-            text?: string | null;
-            media?: (number | null) | Media;
-            actionLabel?: string | null;
-            actionLink?: string | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'hero';
-          }
-        | {
             body?: {
               root: {
                 type: string;
@@ -5478,6 +5458,101 @@ export interface Page {
             id?: string | null;
             blockName?: string | null;
             blockType: 'richText';
+          }
+        | {
+            /**
+             * For a sentence of the house, or one taken out of the text. What a client said belongs under Testimonials and press, where it is ticked that the person has agreed.
+             */
+            quote: string;
+            attribution?: string | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'pullQuote';
+          }
+        | {
+            heading?: string | null;
+            rows?:
+              | {
+                  label: string;
+                  value: string;
+                  id?: string | null;
+                }[]
+              | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'specTable';
+          }
+        | {
+            heading?: string | null;
+            corner?: string | null;
+            columns?:
+              | {
+                  label: string;
+                  id?: string | null;
+                }[]
+              | null;
+            rows?:
+              | {
+                  label: string;
+                  cells?:
+                    | {
+                        value?: string | null;
+                        id?: string | null;
+                      }[]
+                    | null;
+                  id?: string | null;
+                }[]
+              | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'comparisonTable';
+          }
+        | {
+            kicker?: string | null;
+            heading: string;
+            text?: string | null;
+            media?: (number | null) | Media;
+            actionLabel?: string | null;
+            actionLink?: string | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'hero';
           }
         | {
             /**
@@ -5605,25 +5680,6 @@ export interface Page {
             blockType: 'imageText';
           }
         | {
-            /**
-             * For a sentence of the house, or one taken out of the text. What a client said belongs under Testimonials and press, where it is ticked that the person has agreed.
-             */
-            quote: string;
-            attribution?: string | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'pullQuote';
-          }
-        | {
             heading?: string | null;
             text?: string | null;
             /**
@@ -5702,15 +5758,14 @@ export interface Page {
             blockType: 'beforeAfter';
           }
         | {
-            heading?: string | null;
-            laboratory?: ('GIA' | 'IGI' | 'Other') | null;
-            number?: string | null;
+            /**
+             * Nothing from another website is shown yet.
+             */
+            url: string;
             /**
              * Not shown on the site yet.
              */
-            file?: (number | null) | Document;
-            image?: (number | null) | Media;
-            text?: string | null;
+            title: string;
             /**
              * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
@@ -5722,63 +5777,7 @@ export interface Page {
             hidden?: boolean | null;
             id?: string | null;
             blockName?: string | null;
-            blockType: 'certificate';
-          }
-        | {
-            heading?: string | null;
-            rows?:
-              | {
-                  label: string;
-                  value: string;
-                  id?: string | null;
-                }[]
-              | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'specTable';
-          }
-        | {
-            heading?: string | null;
-            corner?: string | null;
-            columns?:
-              | {
-                  label: string;
-                  id?: string | null;
-                }[]
-              | null;
-            rows?:
-              | {
-                  label: string;
-                  cells?:
-                    | {
-                        value?: string | null;
-                        id?: string | null;
-                      }[]
-                    | null;
-                  id?: string | null;
-                }[]
-              | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'comparisonTable';
+            blockType: 'embed';
           }
         | {
             heading?: string | null;
@@ -5877,24 +5876,6 @@ export interface Page {
             blockType: 'commissionSelection';
           }
         | {
-            /**
-             * Needed: this cannot be published without it.
-             */
-            testimonial?: (number | null) | Testimonial;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'testimonial';
-          }
-        | {
             heading?: string | null;
             faqs?: (number | Faq)[] | null;
             /**
@@ -5969,6 +5950,66 @@ export interface Page {
             id?: string | null;
             blockName?: string | null;
             blockType: 'techniques';
+          }
+        | {
+            /**
+             * Needed: this cannot be published without it.
+             */
+            testimonial?: (number | null) | Testimonial;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'testimonial';
+          }
+        | {
+            heading?: string | null;
+            laboratory?: ('GIA' | 'IGI' | 'Other') | null;
+            number?: string | null;
+            /**
+             * Not shown on the site yet.
+             */
+            file?: (number | null) | Document;
+            image?: (number | null) | Media;
+            text?: string | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'certificate';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * The figures come from Facts, so they read the same on every page.
+             */
+            show?: ('leadTimes' | 'pricing')[] | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'facts';
           }
         | {
             /**
@@ -6048,47 +6089,6 @@ export interface Page {
             id?: string | null;
             blockName?: string | null;
             blockType: 'enquiryForm';
-          }
-        | {
-            heading?: string | null;
-            /**
-             * The figures come from Facts, so they read the same on every page.
-             */
-            show?: ('leadTimes' | 'pricing')[] | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'facts';
-          }
-        | {
-            /**
-             * Nothing from another website is shown yet.
-             */
-            url: string;
-            /**
-             * Not shown on the site yet.
-             */
-            title: string;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'embed';
           }
         | {
             size?: ('s' | 'm' | 'l') | null;
@@ -6960,15 +6960,10 @@ export interface PiecesSelect<T extends boolean = true> {
   layout?:
     | T
     | {
-        hero?:
+        richText?:
           | T
           | {
-              kicker?: T;
-              heading?: T;
-              text?: T;
-              media?: T;
-              actionLabel?: T;
-              actionLink?: T;
+              body?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -6978,10 +6973,81 @@ export interface PiecesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
-        richText?:
+        pullQuote?:
           | T
           | {
-              body?: T;
+              quote?: T;
+              attribution?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        specTable?:
+          | T
+          | {
+              heading?: T;
+              rows?:
+                | T
+                | {
+                    label?: T;
+                    value?: T;
+                    id?: T;
+                  };
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        comparisonTable?:
+          | T
+          | {
+              heading?: T;
+              corner?: T;
+              columns?:
+                | T
+                | {
+                    label?: T;
+                    id?: T;
+                  };
+              rows?:
+                | T
+                | {
+                    label?: T;
+                    cells?:
+                      | T
+                      | {
+                          value?: T;
+                          id?: T;
+                        };
+                    id?: T;
+                  };
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        hero?:
+          | T
+          | {
+              kicker?: T;
+              heading?: T;
+              text?: T;
+              media?: T;
+              actionLabel?: T;
+              actionLink?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -7071,20 +7137,6 @@ export interface PiecesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
-        pullQuote?:
-          | T
-          | {
-              quote?: T;
-              attribution?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
         scrollSequence?:
           | T
           | {
@@ -7151,67 +7203,11 @@ export interface PiecesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
-        certificate?:
+        embed?:
           | T
           | {
-              heading?: T;
-              laboratory?: T;
-              number?: T;
-              file?: T;
-              image?: T;
-              text?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        specTable?:
-          | T
-          | {
-              heading?: T;
-              rows?:
-                | T
-                | {
-                    label?: T;
-                    value?: T;
-                    id?: T;
-                  };
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        comparisonTable?:
-          | T
-          | {
-              heading?: T;
-              corner?: T;
-              columns?:
-                | T
-                | {
-                    label?: T;
-                    id?: T;
-                  };
-              rows?:
-                | T
-                | {
-                    label?: T;
-                    cells?:
-                      | T
-                      | {
-                          value?: T;
-                          id?: T;
-                        };
-                    id?: T;
-                  };
+              url?: T;
+              title?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -7285,19 +7281,6 @@ export interface PiecesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
-        testimonial?:
-          | T
-          | {
-              testimonial?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
         faqGroup?:
           | T
           | {
@@ -7357,6 +7340,51 @@ export interface PiecesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
+        testimonial?:
+          | T
+          | {
+              testimonial?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        certificate?:
+          | T
+          | {
+              heading?: T;
+              laboratory?: T;
+              number?: T;
+              file?: T;
+              image?: T;
+              text?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        facts?:
+          | T
+          | {
+              heading?: T;
+              show?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
         boutiqueCard?:
           | T
           | {
@@ -7407,34 +7435,6 @@ export interface PiecesSelect<T extends boolean = true> {
               heading?: T;
               text?: T;
               context?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        facts?:
-          | T
-          | {
-              heading?: T;
-              show?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        embed?:
-          | T
-          | {
-              url?: T;
-              title?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -7511,15 +7511,10 @@ export interface CollectionsSelect<T extends boolean = true> {
   layout?:
     | T
     | {
-        hero?:
+        richText?:
           | T
           | {
-              kicker?: T;
-              heading?: T;
-              text?: T;
-              media?: T;
-              actionLabel?: T;
-              actionLink?: T;
+              body?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -7529,10 +7524,81 @@ export interface CollectionsSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
-        richText?:
+        pullQuote?:
           | T
           | {
-              body?: T;
+              quote?: T;
+              attribution?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        specTable?:
+          | T
+          | {
+              heading?: T;
+              rows?:
+                | T
+                | {
+                    label?: T;
+                    value?: T;
+                    id?: T;
+                  };
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        comparisonTable?:
+          | T
+          | {
+              heading?: T;
+              corner?: T;
+              columns?:
+                | T
+                | {
+                    label?: T;
+                    id?: T;
+                  };
+              rows?:
+                | T
+                | {
+                    label?: T;
+                    cells?:
+                      | T
+                      | {
+                          value?: T;
+                          id?: T;
+                        };
+                    id?: T;
+                  };
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        hero?:
+          | T
+          | {
+              kicker?: T;
+              heading?: T;
+              text?: T;
+              media?: T;
+              actionLabel?: T;
+              actionLink?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -7622,20 +7688,6 @@ export interface CollectionsSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
-        pullQuote?:
-          | T
-          | {
-              quote?: T;
-              attribution?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
         scrollSequence?:
           | T
           | {
@@ -7702,67 +7754,11 @@ export interface CollectionsSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
-        certificate?:
+        embed?:
           | T
           | {
-              heading?: T;
-              laboratory?: T;
-              number?: T;
-              file?: T;
-              image?: T;
-              text?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        specTable?:
-          | T
-          | {
-              heading?: T;
-              rows?:
-                | T
-                | {
-                    label?: T;
-                    value?: T;
-                    id?: T;
-                  };
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        comparisonTable?:
-          | T
-          | {
-              heading?: T;
-              corner?: T;
-              columns?:
-                | T
-                | {
-                    label?: T;
-                    id?: T;
-                  };
-              rows?:
-                | T
-                | {
-                    label?: T;
-                    cells?:
-                      | T
-                      | {
-                          value?: T;
-                          id?: T;
-                        };
-                    id?: T;
-                  };
+              url?: T;
+              title?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -7836,19 +7832,6 @@ export interface CollectionsSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
-        testimonial?:
-          | T
-          | {
-              testimonial?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
         faqGroup?:
           | T
           | {
@@ -7908,6 +7891,51 @@ export interface CollectionsSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
+        testimonial?:
+          | T
+          | {
+              testimonial?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        certificate?:
+          | T
+          | {
+              heading?: T;
+              laboratory?: T;
+              number?: T;
+              file?: T;
+              image?: T;
+              text?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        facts?:
+          | T
+          | {
+              heading?: T;
+              show?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
         boutiqueCard?:
           | T
           | {
@@ -7958,34 +7986,6 @@ export interface CollectionsSelect<T extends boolean = true> {
               heading?: T;
               text?: T;
               context?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        facts?:
-          | T
-          | {
-              heading?: T;
-              show?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        embed?:
-          | T
-          | {
-              url?: T;
-              title?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -8061,15 +8061,10 @@ export interface JournalSelect<T extends boolean = true> {
   layout?:
     | T
     | {
-        hero?:
+        richText?:
           | T
           | {
-              kicker?: T;
-              heading?: T;
-              text?: T;
-              media?: T;
-              actionLabel?: T;
-              actionLink?: T;
+              body?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -8079,10 +8074,81 @@ export interface JournalSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
-        richText?:
+        pullQuote?:
           | T
           | {
-              body?: T;
+              quote?: T;
+              attribution?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        specTable?:
+          | T
+          | {
+              heading?: T;
+              rows?:
+                | T
+                | {
+                    label?: T;
+                    value?: T;
+                    id?: T;
+                  };
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        comparisonTable?:
+          | T
+          | {
+              heading?: T;
+              corner?: T;
+              columns?:
+                | T
+                | {
+                    label?: T;
+                    id?: T;
+                  };
+              rows?:
+                | T
+                | {
+                    label?: T;
+                    cells?:
+                      | T
+                      | {
+                          value?: T;
+                          id?: T;
+                        };
+                    id?: T;
+                  };
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        hero?:
+          | T
+          | {
+              kicker?: T;
+              heading?: T;
+              text?: T;
+              media?: T;
+              actionLabel?: T;
+              actionLink?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -8172,20 +8238,6 @@ export interface JournalSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
-        pullQuote?:
-          | T
-          | {
-              quote?: T;
-              attribution?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
         scrollSequence?:
           | T
           | {
@@ -8252,67 +8304,11 @@ export interface JournalSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
-        certificate?:
+        embed?:
           | T
           | {
-              heading?: T;
-              laboratory?: T;
-              number?: T;
-              file?: T;
-              image?: T;
-              text?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        specTable?:
-          | T
-          | {
-              heading?: T;
-              rows?:
-                | T
-                | {
-                    label?: T;
-                    value?: T;
-                    id?: T;
-                  };
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        comparisonTable?:
-          | T
-          | {
-              heading?: T;
-              corner?: T;
-              columns?:
-                | T
-                | {
-                    label?: T;
-                    id?: T;
-                  };
-              rows?:
-                | T
-                | {
-                    label?: T;
-                    cells?:
-                      | T
-                      | {
-                          value?: T;
-                          id?: T;
-                        };
-                    id?: T;
-                  };
+              url?: T;
+              title?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -8386,19 +8382,6 @@ export interface JournalSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
-        testimonial?:
-          | T
-          | {
-              testimonial?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
         faqGroup?:
           | T
           | {
@@ -8458,6 +8441,51 @@ export interface JournalSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
+        testimonial?:
+          | T
+          | {
+              testimonial?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        certificate?:
+          | T
+          | {
+              heading?: T;
+              laboratory?: T;
+              number?: T;
+              file?: T;
+              image?: T;
+              text?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        facts?:
+          | T
+          | {
+              heading?: T;
+              show?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
         boutiqueCard?:
           | T
           | {
@@ -8508,34 +8536,6 @@ export interface JournalSelect<T extends boolean = true> {
               heading?: T;
               text?: T;
               context?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        facts?:
-          | T
-          | {
-              heading?: T;
-              show?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        embed?:
-          | T
-          | {
-              url?: T;
-              title?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -8671,15 +8671,10 @@ export interface BridalStoriesSelect<T extends boolean = true> {
   layout?:
     | T
     | {
-        hero?:
+        richText?:
           | T
           | {
-              kicker?: T;
-              heading?: T;
-              text?: T;
-              media?: T;
-              actionLabel?: T;
-              actionLink?: T;
+              body?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -8689,10 +8684,81 @@ export interface BridalStoriesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
-        richText?:
+        pullQuote?:
           | T
           | {
-              body?: T;
+              quote?: T;
+              attribution?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        specTable?:
+          | T
+          | {
+              heading?: T;
+              rows?:
+                | T
+                | {
+                    label?: T;
+                    value?: T;
+                    id?: T;
+                  };
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        comparisonTable?:
+          | T
+          | {
+              heading?: T;
+              corner?: T;
+              columns?:
+                | T
+                | {
+                    label?: T;
+                    id?: T;
+                  };
+              rows?:
+                | T
+                | {
+                    label?: T;
+                    cells?:
+                      | T
+                      | {
+                          value?: T;
+                          id?: T;
+                        };
+                    id?: T;
+                  };
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        hero?:
+          | T
+          | {
+              kicker?: T;
+              heading?: T;
+              text?: T;
+              media?: T;
+              actionLabel?: T;
+              actionLink?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -8782,20 +8848,6 @@ export interface BridalStoriesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
-        pullQuote?:
-          | T
-          | {
-              quote?: T;
-              attribution?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
         scrollSequence?:
           | T
           | {
@@ -8862,67 +8914,11 @@ export interface BridalStoriesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
-        certificate?:
+        embed?:
           | T
           | {
-              heading?: T;
-              laboratory?: T;
-              number?: T;
-              file?: T;
-              image?: T;
-              text?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        specTable?:
-          | T
-          | {
-              heading?: T;
-              rows?:
-                | T
-                | {
-                    label?: T;
-                    value?: T;
-                    id?: T;
-                  };
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        comparisonTable?:
-          | T
-          | {
-              heading?: T;
-              corner?: T;
-              columns?:
-                | T
-                | {
-                    label?: T;
-                    id?: T;
-                  };
-              rows?:
-                | T
-                | {
-                    label?: T;
-                    cells?:
-                      | T
-                      | {
-                          value?: T;
-                          id?: T;
-                        };
-                    id?: T;
-                  };
+              url?: T;
+              title?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -8996,19 +8992,6 @@ export interface BridalStoriesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
-        testimonial?:
-          | T
-          | {
-              testimonial?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
         faqGroup?:
           | T
           | {
@@ -9068,6 +9051,51 @@ export interface BridalStoriesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
+        testimonial?:
+          | T
+          | {
+              testimonial?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        certificate?:
+          | T
+          | {
+              heading?: T;
+              laboratory?: T;
+              number?: T;
+              file?: T;
+              image?: T;
+              text?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        facts?:
+          | T
+          | {
+              heading?: T;
+              show?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
         boutiqueCard?:
           | T
           | {
@@ -9118,34 +9146,6 @@ export interface BridalStoriesSelect<T extends boolean = true> {
               heading?: T;
               text?: T;
               context?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        facts?:
-          | T
-          | {
-              heading?: T;
-              show?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        embed?:
-          | T
-          | {
-              url?: T;
-              title?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -9299,15 +9299,10 @@ export interface CaseStudiesSelect<T extends boolean = true> {
   layout?:
     | T
     | {
-        hero?:
+        richText?:
           | T
           | {
-              kicker?: T;
-              heading?: T;
-              text?: T;
-              media?: T;
-              actionLabel?: T;
-              actionLink?: T;
+              body?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -9317,10 +9312,81 @@ export interface CaseStudiesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
-        richText?:
+        pullQuote?:
           | T
           | {
-              body?: T;
+              quote?: T;
+              attribution?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        specTable?:
+          | T
+          | {
+              heading?: T;
+              rows?:
+                | T
+                | {
+                    label?: T;
+                    value?: T;
+                    id?: T;
+                  };
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        comparisonTable?:
+          | T
+          | {
+              heading?: T;
+              corner?: T;
+              columns?:
+                | T
+                | {
+                    label?: T;
+                    id?: T;
+                  };
+              rows?:
+                | T
+                | {
+                    label?: T;
+                    cells?:
+                      | T
+                      | {
+                          value?: T;
+                          id?: T;
+                        };
+                    id?: T;
+                  };
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        hero?:
+          | T
+          | {
+              kicker?: T;
+              heading?: T;
+              text?: T;
+              media?: T;
+              actionLabel?: T;
+              actionLink?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -9410,20 +9476,6 @@ export interface CaseStudiesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
-        pullQuote?:
-          | T
-          | {
-              quote?: T;
-              attribution?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
         scrollSequence?:
           | T
           | {
@@ -9490,67 +9542,11 @@ export interface CaseStudiesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
-        certificate?:
+        embed?:
           | T
           | {
-              heading?: T;
-              laboratory?: T;
-              number?: T;
-              file?: T;
-              image?: T;
-              text?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        specTable?:
-          | T
-          | {
-              heading?: T;
-              rows?:
-                | T
-                | {
-                    label?: T;
-                    value?: T;
-                    id?: T;
-                  };
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        comparisonTable?:
-          | T
-          | {
-              heading?: T;
-              corner?: T;
-              columns?:
-                | T
-                | {
-                    label?: T;
-                    id?: T;
-                  };
-              rows?:
-                | T
-                | {
-                    label?: T;
-                    cells?:
-                      | T
-                      | {
-                          value?: T;
-                          id?: T;
-                        };
-                    id?: T;
-                  };
+              url?: T;
+              title?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -9624,19 +9620,6 @@ export interface CaseStudiesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
-        testimonial?:
-          | T
-          | {
-              testimonial?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
         faqGroup?:
           | T
           | {
@@ -9696,6 +9679,51 @@ export interface CaseStudiesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
+        testimonial?:
+          | T
+          | {
+              testimonial?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        certificate?:
+          | T
+          | {
+              heading?: T;
+              laboratory?: T;
+              number?: T;
+              file?: T;
+              image?: T;
+              text?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        facts?:
+          | T
+          | {
+              heading?: T;
+              show?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
         boutiqueCard?:
           | T
           | {
@@ -9746,34 +9774,6 @@ export interface CaseStudiesSelect<T extends boolean = true> {
               heading?: T;
               text?: T;
               context?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        facts?:
-          | T
-          | {
-              heading?: T;
-              show?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        embed?:
-          | T
-          | {
-              url?: T;
-              title?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -9866,15 +9866,10 @@ export interface PagesSelect<T extends boolean = true> {
   layout?:
     | T
     | {
-        hero?:
+        richText?:
           | T
           | {
-              kicker?: T;
-              heading?: T;
-              text?: T;
-              media?: T;
-              actionLabel?: T;
-              actionLink?: T;
+              body?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -9884,10 +9879,81 @@ export interface PagesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
-        richText?:
+        pullQuote?:
           | T
           | {
-              body?: T;
+              quote?: T;
+              attribution?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        specTable?:
+          | T
+          | {
+              heading?: T;
+              rows?:
+                | T
+                | {
+                    label?: T;
+                    value?: T;
+                    id?: T;
+                  };
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        comparisonTable?:
+          | T
+          | {
+              heading?: T;
+              corner?: T;
+              columns?:
+                | T
+                | {
+                    label?: T;
+                    id?: T;
+                  };
+              rows?:
+                | T
+                | {
+                    label?: T;
+                    cells?:
+                      | T
+                      | {
+                          value?: T;
+                          id?: T;
+                        };
+                    id?: T;
+                  };
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        hero?:
+          | T
+          | {
+              kicker?: T;
+              heading?: T;
+              text?: T;
+              media?: T;
+              actionLabel?: T;
+              actionLink?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -9977,20 +10043,6 @@ export interface PagesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
-        pullQuote?:
-          | T
-          | {
-              quote?: T;
-              attribution?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
         scrollSequence?:
           | T
           | {
@@ -10057,67 +10109,11 @@ export interface PagesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
-        certificate?:
+        embed?:
           | T
           | {
-              heading?: T;
-              laboratory?: T;
-              number?: T;
-              file?: T;
-              image?: T;
-              text?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        specTable?:
-          | T
-          | {
-              heading?: T;
-              rows?:
-                | T
-                | {
-                    label?: T;
-                    value?: T;
-                    id?: T;
-                  };
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        comparisonTable?:
-          | T
-          | {
-              heading?: T;
-              corner?: T;
-              columns?:
-                | T
-                | {
-                    label?: T;
-                    id?: T;
-                  };
-              rows?:
-                | T
-                | {
-                    label?: T;
-                    cells?:
-                      | T
-                      | {
-                          value?: T;
-                          id?: T;
-                        };
-                    id?: T;
-                  };
+              url?: T;
+              title?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -10191,19 +10187,6 @@ export interface PagesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
-        testimonial?:
-          | T
-          | {
-              testimonial?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
         faqGroup?:
           | T
           | {
@@ -10263,6 +10246,51 @@ export interface PagesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
+        testimonial?:
+          | T
+          | {
+              testimonial?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        certificate?:
+          | T
+          | {
+              heading?: T;
+              laboratory?: T;
+              number?: T;
+              file?: T;
+              image?: T;
+              text?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        facts?:
+          | T
+          | {
+              heading?: T;
+              show?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
         boutiqueCard?:
           | T
           | {
@@ -10313,34 +10341,6 @@ export interface PagesSelect<T extends boolean = true> {
               heading?: T;
               text?: T;
               context?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        facts?:
-          | T
-          | {
-              heading?: T;
-              show?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        embed?:
-          | T
-          | {
-              url?: T;
-              title?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -10493,15 +10493,10 @@ export interface BoutiquesSelect<T extends boolean = true> {
   layout?:
     | T
     | {
-        hero?:
+        richText?:
           | T
           | {
-              kicker?: T;
-              heading?: T;
-              text?: T;
-              media?: T;
-              actionLabel?: T;
-              actionLink?: T;
+              body?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -10511,10 +10506,81 @@ export interface BoutiquesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
-        richText?:
+        pullQuote?:
           | T
           | {
-              body?: T;
+              quote?: T;
+              attribution?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        specTable?:
+          | T
+          | {
+              heading?: T;
+              rows?:
+                | T
+                | {
+                    label?: T;
+                    value?: T;
+                    id?: T;
+                  };
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        comparisonTable?:
+          | T
+          | {
+              heading?: T;
+              corner?: T;
+              columns?:
+                | T
+                | {
+                    label?: T;
+                    id?: T;
+                  };
+              rows?:
+                | T
+                | {
+                    label?: T;
+                    cells?:
+                      | T
+                      | {
+                          value?: T;
+                          id?: T;
+                        };
+                    id?: T;
+                  };
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        hero?:
+          | T
+          | {
+              kicker?: T;
+              heading?: T;
+              text?: T;
+              media?: T;
+              actionLabel?: T;
+              actionLink?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -10604,20 +10670,6 @@ export interface BoutiquesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
-        pullQuote?:
-          | T
-          | {
-              quote?: T;
-              attribution?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
         scrollSequence?:
           | T
           | {
@@ -10684,67 +10736,11 @@ export interface BoutiquesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
-        certificate?:
+        embed?:
           | T
           | {
-              heading?: T;
-              laboratory?: T;
-              number?: T;
-              file?: T;
-              image?: T;
-              text?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        specTable?:
-          | T
-          | {
-              heading?: T;
-              rows?:
-                | T
-                | {
-                    label?: T;
-                    value?: T;
-                    id?: T;
-                  };
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        comparisonTable?:
-          | T
-          | {
-              heading?: T;
-              corner?: T;
-              columns?:
-                | T
-                | {
-                    label?: T;
-                    id?: T;
-                  };
-              rows?:
-                | T
-                | {
-                    label?: T;
-                    cells?:
-                      | T
-                      | {
-                          value?: T;
-                          id?: T;
-                        };
-                    id?: T;
-                  };
+              url?: T;
+              title?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -10818,19 +10814,6 @@ export interface BoutiquesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
-        testimonial?:
-          | T
-          | {
-              testimonial?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
         faqGroup?:
           | T
           | {
@@ -10890,6 +10873,51 @@ export interface BoutiquesSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
+        testimonial?:
+          | T
+          | {
+              testimonial?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        certificate?:
+          | T
+          | {
+              heading?: T;
+              laboratory?: T;
+              number?: T;
+              file?: T;
+              image?: T;
+              text?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        facts?:
+          | T
+          | {
+              heading?: T;
+              show?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
         boutiqueCard?:
           | T
           | {
@@ -10940,34 +10968,6 @@ export interface BoutiquesSelect<T extends boolean = true> {
               heading?: T;
               text?: T;
               context?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        facts?:
-          | T
-          | {
-              heading?: T;
-              show?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        embed?:
-          | T
-          | {
-              url?: T;
-              title?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -11543,26 +11543,6 @@ export interface Home {
   layout?:
     | (
         | {
-            kicker?: string | null;
-            heading: string;
-            text?: string | null;
-            media?: (number | null) | Media;
-            actionLabel?: string | null;
-            actionLink?: string | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'hero';
-          }
-        | {
             body?: {
               root: {
                 type: string;
@@ -11590,6 +11570,101 @@ export interface Home {
             id?: string | null;
             blockName?: string | null;
             blockType: 'richText';
+          }
+        | {
+            /**
+             * For a sentence of the house, or one taken out of the text. What a client said belongs under Testimonials and press, where it is ticked that the person has agreed.
+             */
+            quote: string;
+            attribution?: string | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'pullQuote';
+          }
+        | {
+            heading?: string | null;
+            rows?:
+              | {
+                  label: string;
+                  value: string;
+                  id?: string | null;
+                }[]
+              | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'specTable';
+          }
+        | {
+            heading?: string | null;
+            corner?: string | null;
+            columns?:
+              | {
+                  label: string;
+                  id?: string | null;
+                }[]
+              | null;
+            rows?:
+              | {
+                  label: string;
+                  cells?:
+                    | {
+                        value?: string | null;
+                        id?: string | null;
+                      }[]
+                    | null;
+                  id?: string | null;
+                }[]
+              | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'comparisonTable';
+          }
+        | {
+            kicker?: string | null;
+            heading: string;
+            text?: string | null;
+            media?: (number | null) | Media;
+            actionLabel?: string | null;
+            actionLink?: string | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'hero';
           }
         | {
             /**
@@ -11717,25 +11792,6 @@ export interface Home {
             blockType: 'imageText';
           }
         | {
-            /**
-             * For a sentence of the house, or one taken out of the text. What a client said belongs under Testimonials and press, where it is ticked that the person has agreed.
-             */
-            quote: string;
-            attribution?: string | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'pullQuote';
-          }
-        | {
             heading?: string | null;
             text?: string | null;
             /**
@@ -11814,15 +11870,14 @@ export interface Home {
             blockType: 'beforeAfter';
           }
         | {
-            heading?: string | null;
-            laboratory?: ('GIA' | 'IGI' | 'Other') | null;
-            number?: string | null;
+            /**
+             * Nothing from another website is shown yet.
+             */
+            url: string;
             /**
              * Not shown on the site yet.
              */
-            file?: (number | null) | Document;
-            image?: (number | null) | Media;
-            text?: string | null;
+            title: string;
             /**
              * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
@@ -11834,63 +11889,7 @@ export interface Home {
             hidden?: boolean | null;
             id?: string | null;
             blockName?: string | null;
-            blockType: 'certificate';
-          }
-        | {
-            heading?: string | null;
-            rows?:
-              | {
-                  label: string;
-                  value: string;
-                  id?: string | null;
-                }[]
-              | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'specTable';
-          }
-        | {
-            heading?: string | null;
-            corner?: string | null;
-            columns?:
-              | {
-                  label: string;
-                  id?: string | null;
-                }[]
-              | null;
-            rows?:
-              | {
-                  label: string;
-                  cells?:
-                    | {
-                        value?: string | null;
-                        id?: string | null;
-                      }[]
-                    | null;
-                  id?: string | null;
-                }[]
-              | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'comparisonTable';
+            blockType: 'embed';
           }
         | {
             heading?: string | null;
@@ -11989,24 +11988,6 @@ export interface Home {
             blockType: 'commissionSelection';
           }
         | {
-            /**
-             * Needed: this cannot be published without it.
-             */
-            testimonial?: (number | null) | Testimonial;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'testimonial';
-          }
-        | {
             heading?: string | null;
             faqs?: (number | Faq)[] | null;
             /**
@@ -12081,6 +12062,66 @@ export interface Home {
             id?: string | null;
             blockName?: string | null;
             blockType: 'techniques';
+          }
+        | {
+            /**
+             * Needed: this cannot be published without it.
+             */
+            testimonial?: (number | null) | Testimonial;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'testimonial';
+          }
+        | {
+            heading?: string | null;
+            laboratory?: ('GIA' | 'IGI' | 'Other') | null;
+            number?: string | null;
+            /**
+             * Not shown on the site yet.
+             */
+            file?: (number | null) | Document;
+            image?: (number | null) | Media;
+            text?: string | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'certificate';
+          }
+        | {
+            heading?: string | null;
+            /**
+             * The figures come from Facts, so they read the same on every page.
+             */
+            show?: ('leadTimes' | 'pricing')[] | null;
+            /**
+             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
+             */
+            width?: ('text' | 'wide' | 'full') | null;
+            alignment?: ('start' | 'center' | 'end') | null;
+            tone?: ('page' | 'deep' | 'stone') | null;
+            caption?: string | null;
+            credit?: string | null;
+            hidden?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'facts';
           }
         | {
             /**
@@ -12160,47 +12201,6 @@ export interface Home {
             id?: string | null;
             blockName?: string | null;
             blockType: 'enquiryForm';
-          }
-        | {
-            heading?: string | null;
-            /**
-             * The figures come from Facts, so they read the same on every page.
-             */
-            show?: ('leadTimes' | 'pricing')[] | null;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'facts';
-          }
-        | {
-            /**
-             * Nothing from another website is shown yet.
-             */
-            url: string;
-            /**
-             * Not shown on the site yet.
-             */
-            title: string;
-            /**
-             * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
-             */
-            width?: ('text' | 'wide' | 'full') | null;
-            alignment?: ('start' | 'center' | 'end') | null;
-            tone?: ('page' | 'deep' | 'stone') | null;
-            caption?: string | null;
-            credit?: string | null;
-            hidden?: boolean | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'embed';
           }
         | {
             size?: ('s' | 'm' | 'l') | null;
@@ -12717,15 +12717,10 @@ export interface HomeSelect<T extends boolean = true> {
   layout?:
     | T
     | {
-        hero?:
+        richText?:
           | T
           | {
-              kicker?: T;
-              heading?: T;
-              text?: T;
-              media?: T;
-              actionLabel?: T;
-              actionLink?: T;
+              body?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -12735,10 +12730,81 @@ export interface HomeSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
-        richText?:
+        pullQuote?:
           | T
           | {
-              body?: T;
+              quote?: T;
+              attribution?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        specTable?:
+          | T
+          | {
+              heading?: T;
+              rows?:
+                | T
+                | {
+                    label?: T;
+                    value?: T;
+                    id?: T;
+                  };
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        comparisonTable?:
+          | T
+          | {
+              heading?: T;
+              corner?: T;
+              columns?:
+                | T
+                | {
+                    label?: T;
+                    id?: T;
+                  };
+              rows?:
+                | T
+                | {
+                    label?: T;
+                    cells?:
+                      | T
+                      | {
+                          value?: T;
+                          id?: T;
+                        };
+                    id?: T;
+                  };
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        hero?:
+          | T
+          | {
+              kicker?: T;
+              heading?: T;
+              text?: T;
+              media?: T;
+              actionLabel?: T;
+              actionLink?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -12828,20 +12894,6 @@ export interface HomeSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
-        pullQuote?:
-          | T
-          | {
-              quote?: T;
-              attribution?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
         scrollSequence?:
           | T
           | {
@@ -12908,67 +12960,11 @@ export interface HomeSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
-        certificate?:
+        embed?:
           | T
           | {
-              heading?: T;
-              laboratory?: T;
-              number?: T;
-              file?: T;
-              image?: T;
-              text?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        specTable?:
-          | T
-          | {
-              heading?: T;
-              rows?:
-                | T
-                | {
-                    label?: T;
-                    value?: T;
-                    id?: T;
-                  };
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        comparisonTable?:
-          | T
-          | {
-              heading?: T;
-              corner?: T;
-              columns?:
-                | T
-                | {
-                    label?: T;
-                    id?: T;
-                  };
-              rows?:
-                | T
-                | {
-                    label?: T;
-                    cells?:
-                      | T
-                      | {
-                          value?: T;
-                          id?: T;
-                        };
-                    id?: T;
-                  };
+              url?: T;
+              title?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -13042,19 +13038,6 @@ export interface HomeSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
-        testimonial?:
-          | T
-          | {
-              testimonial?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
         faqGroup?:
           | T
           | {
@@ -13114,6 +13097,51 @@ export interface HomeSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
+        testimonial?:
+          | T
+          | {
+              testimonial?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        certificate?:
+          | T
+          | {
+              heading?: T;
+              laboratory?: T;
+              number?: T;
+              file?: T;
+              image?: T;
+              text?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
+        facts?:
+          | T
+          | {
+              heading?: T;
+              show?: T;
+              width?: T;
+              alignment?: T;
+              tone?: T;
+              caption?: T;
+              credit?: T;
+              hidden?: T;
+              id?: T;
+              blockName?: T;
+            };
         boutiqueCard?:
           | T
           | {
@@ -13164,34 +13192,6 @@ export interface HomeSelect<T extends boolean = true> {
               heading?: T;
               text?: T;
               context?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        facts?:
-          | T
-          | {
-              heading?: T;
-              show?: T;
-              width?: T;
-              alignment?: T;
-              tone?: T;
-              caption?: T;
-              credit?: T;
-              hidden?: T;
-              id?: T;
-              blockName?: T;
-            };
-        embed?:
-          | T
-          | {
-              url?: T;
-              title?: T;
               width?: T;
               alignment?: T;
               tone?: T;
