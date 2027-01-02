@@ -26,7 +26,7 @@ const db = () => (payload.db as unknown as { drizzle: { execute: (q: unknown) =>
 const there = async (collection: 'orders' | 'complaints' | 'enquiries', id: number) => (await payload.count({ collection, where: { id: { equals: id } } })).totalDocs === 1
 const lines = async (id: number) => (await payload.count({ collection: 'order-events', where: { order: { equals: id } } })).totalDocs
 /** What the record of changes, which is kept for ever, says about everything that was deleted. */
-const record = async () => (await payload.find({ collection: 'audit-log', where: { action: { equals: 'deleted' } }, sort: 'id', pagination: false })).docs.map((d) => `${d.area} ${d.title}`)
+const record = async () => (await payload.find({ collection: 'audit-log', where: { action: { equals: 'deleted' } }, sort: 'id', pagination: false })).docs.map((d) => `${d.area} ${d.title ?? d.document}`)
 const write = (e: NewEvent) => together(payload, (t) => t.write({ at: w.at(0), ...e }))
 /** An order whose time ran out just now, and nobody has paid. */
 const over = async (x: Partial<Order> = {}) => w.order(await w.piece(), { state: 'expired', holdsPiece: null, closedAt: w.at(0), ...x }, [{ kind: 'step', what: 'place' }, { kind: 'step', what: 'expire' }])
@@ -157,7 +157,7 @@ describe('an order that was paid', () => {
     await run('2034-04-02T00:00:00+05:30')
     expect([await there('orders', settled.id), await there('complaints', a), await there('orders', open.id), await there('complaints', b)]).toEqual([false, false, true, true])
     expect((await payload.count({ collection: 'order-events', where: { what: { equals: 'complaint' } } })).totalDocs).toBe(0)
-    expect(await record()).toEqual([expect.stringMatching(/^complaints Complaint [0-9A-Z]{10}$/), `orders ${settled.number}`])
+    expect(await record()).toEqual([`complaints ${a}`, `orders ${settled.number}`])
   }, LONG)
 })
 
@@ -180,7 +180,14 @@ describe('what belongs to no order', () => {
     const [old, young] = [await enquiry('2025-11-26T06:30:00.000Z'), await enquiry('2025-11-26T06:31:00.000Z')]
     expect((await run()).done).toMatchObject({ 'Enquiries deleted': 1 })
     expect([await there('enquiries', old), await there('enquiries', young)]).toEqual([false, true])
-    expect(await record()).toEqual([`enquiries Enquiry ${old}`])
+    expect(await record()).toEqual([`enquiries ${old}`])
+  }, LONG)
+  it('without a number of months enquiries stay', async () => {
+    const old = await enquiry('2020-11-26T06:30:00.000Z')
+    await payload.updateGlobal({ slug: 'selling', data: { enquiryMonths: null }, context: { internal: true } })
+    await run(); expect(await there('enquiries', old)).toBe(true)
+    await payload.updateGlobal({ slug: 'selling', data: { enquiryMonths: 13 }, context: { internal: true } })
+    await run(); expect(await there('enquiries', old)).toBe(false)
   }, LONG)
   it('an enquiry that somebody opens again in this moment stays', async () => {
     const id = await enquiry('2025-01-01T06:30:00.000Z'), real = payload.db.updateOne.bind(payload.db)

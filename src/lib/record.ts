@@ -32,27 +32,27 @@ export const nameTheEntries: CollectionAfterOperationHook = async ({ args, opera
 }
 
 /**
- * Whoever opens a request sees somebody's name and number, so that is written down: one line for each person, request and day.
- * The list shows names and numbers too, and every request can be read by asking for it as a list of one. So who has read the
+ * Whoever opens a request, an order or a complaint sees somebody's name and number, so that is written down: one line for
+ * each person, entry and day. The list shows names and numbers too, and every entry can be read by asking for it as a list of one. So who has read the
  * list stands there as well, once a day. A look for a person has a line of its own each time.
  */
-export const noteOpened: CollectionAfterOperationHook = ({ args, operation, req, result }) => {
+export const noteOpened: CollectionAfterOperationHook = ({ args, collection, operation, req, result }) => {
   const { payload, user } = req, { id, docs } = (result ?? {}) as { id?: number; docs?: unknown[] }
   if (user && !req.context.ownLine && !(args as { overrideAccess?: boolean }).overrideAccess) {
-    if (operation === 'findByID' && id) afterwards(() => opened(payload, user, String(id)))
-    if (operation === 'find' && docs?.length) afterwards(() => opened(payload, user))
+    if (operation === 'findByID' && id) afterwards(() => opened(payload, user, collection, String(id)))
+    if (operation === 'find' && docs?.length) afterwards(() => opened(payload, user, collection))
   }
   return result
 }
 /** Done after the answer has gone, so nobody waits for it, and a request can be read although this cannot be written. */
-async function opened(payload: Payload, user: NonNullable<PayloadRequest['user']>, document?: string) {
-  const now = new Date(), once = `${document ?? 'list'} ${user.id} ${indiaDate(now)}`
+async function opened(payload: Payload, user: NonNullable<PayloadRequest['user']>, { slug: area, labels }: Parameters<CollectionAfterOperationHook>[0]['collection'], document?: string) {
+  const now = new Date(), once = `${area} ${document ?? 'list'} ${user.id} ${indiaDate(now)}`
   try {
     if (await payload.db.findOne({ collection: 'audit-log', where: { once: { equals: once } } })) return
-    await payload.db.create({ collection: 'audit-log', data: { at: now.toISOString(), user: user.id, userEmail: user.email, area: 'enquiries', ...(document ? { action: 'opened', document } : { action: 'list opened', title: 'Enquiries' }), once } })
+    await payload.db.create({ collection: 'audit-log', data: { at: now.toISOString(), user: user.id, userEmail: user.email, area, ...(document ? { action: 'opened', document } : { action: 'list opened', title: String(labels.plural) }), once } })
   } catch (e) {
     // Of several in the same moment the database takes one.
-    if ((e as Error).name !== 'ValidationError') payload.logger.error({ code: (e as { cause?: { code?: string } }).cause?.code, request: document ?? 'the list' }, 'That a request was opened could not be written into the record of changes.')
+    if ((e as Error).name !== 'ValidationError') payload.logger.error({ code: (e as { cause?: { code?: string } }).cause?.code, area, entry: document ?? 'the list' }, 'That an entry was opened could not be written into the record of changes.')
   }
 }
 

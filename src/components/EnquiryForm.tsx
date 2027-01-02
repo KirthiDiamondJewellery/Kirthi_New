@@ -49,7 +49,7 @@ export async function EnquiryForm({ page, context, piece, boutique, sent = false
         <input type="hidden" name="context" defaultValue={context} />
         <input type="hidden" name="piece" defaultValue={piece?.id ?? ''} />
         <button className="btn primary" type="submit">Send request</button>
-        <p className="note">{tie(`We use your name, number and message only to answer you. ${keeper(site)} keeps them for ${site.s.enquiryMonths} months.`)}{privacy ? <> How we handle your data, and how to have it deleted: <a href={privacy.path}>Privacy</a>.</> : null}</p>
+        {site.s.enquiryMonths ? <p className="note">{tie(`We use your name, number and message only to answer you. ${keeper(site)} keeps them for ${site.s.enquiryMonths} months.`)}{privacy ? <> How we handle your data, and how to have it deleted: <a href={privacy.path}>Privacy</a>.</> : null}</p> : null}
         {/* What concerns the whole request, and for a screen reader that it is on its way. */}
         <p className="wrong" data-errors role="alert" />
         <p className="vh" role="status" />

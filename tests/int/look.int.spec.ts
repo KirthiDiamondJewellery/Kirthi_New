@@ -10,6 +10,7 @@ import { finder, type Sought, understood } from '@/lib/lookFor'
 import { dayInWords, indiaDate, momentInWords } from '@/lib/india'
 import { placeOf } from '@/lib/placeOf'
 import config from '@/payload.config'
+import { orderFor } from '../shop'
 
 /** One look for a person over all lists. Zubeida Testperson does not exist, nor does anybody else in this file. */
 const NAME = 'Zubeida Testperson', PHONE = '+919847000001', MAIL = 'zubeida@test.invalid'
@@ -123,6 +124,7 @@ const LEFT_OUT: Record<string, string[]> = {
   documents: ['prefix', '_objectKey', 'url', 'thumbnailURL', 'mimeType'],
   enquiries: ['doubt', 'sender'], users: ['resetPasswordToken', 'salt', 'hash', 'usedPasses'], 'audit-log': ['about', 'once'], problems: ['key'],
   'gold-rate': ['heldSession', 'warned', 'overruled'], verification: ['told'],
+  orders: ['token', 'sender', 'holdsPiece', 'panSealed', 'dobSealed'], 'order-events': ['key'], complaints: ['sender'], selling: ['mailProvenFor'],
 }
 const searched = (slug: string, fields: Field[]) => boxesOf(fields).filter((b) => ![...LEFT_OUT['*'], ...(LEFT_OUT[slug] ?? [])].includes(b.path))
 /** The owner may open a file that waits to be deleted only once the store has refused it. */
@@ -436,6 +438,15 @@ describe('where visitors can see it', () => {
     await payload.updateGlobal({ slug: 'site-settings', data: { name: 'The house', complaints: { name: 'Usha Complaintname', phone: '0484 0000000', email: 'complaints@test.invalid' } } as never })
     expect(await only('site-settings', 'Usha Complaintname')).toMatchObject({ open: [], notes: [], places: [{ name: 'Who answers complaints, Name', seen: false }], says: 'A note with the list of settings of our website, under “Who answers complaints, Name”. Only our staff can see it.' })
     expect((await look('Usha Complaintname')).contact).toBe('Usha Complaintname, 0484 0000000, complaints@test.invalid')
+    // With the designation there is a page for complaints, and with the legal name one about the seller as well.
+    await payload.updateGlobal({ slug: 'site-settings', data: { complaints: { name: 'Usha Complaintname', title: 'Manager', phone: '0484 0000000', email: 'complaints@test.invalid' } } as never })
+    expect(await only('site-settings', 'Usha Complaintname')).toMatchObject({ open: ['/complaints'], places: [{ seen: true }], says: 'The list of settings of our website. Everybody can see it at /complaints.' })
+    expect(await only('site-settings', 'complaints@test.invalid')).toMatchObject({ open: [], places: [{ seen: false }] })
+    await payload.updateGlobal({ slug: 'selling', data: { legalName: 'Test House', checkedBy: 'Usha Complaintname', alertsTo: ['gowri.alarmname@mail.test'] } as never })
+    expect(await only('site-settings', 'complaints@test.invalid')).toMatchObject({ open: ['/who-you-buy-from'], places: [{ seen: true }] })
+    expect(await only('selling', 'Usha Complaintname')).toMatchObject({ open: ['/who-you-buy-from'], places: [{ name: 'Checked by', seen: true }] })
+    expect(await only('selling', 'gowri.alarmname@mail.test')).toMatchObject({ open: [], places: [{ seen: false }] })
+    await payload.updateGlobal({ slug: 'selling', data: { legalName: null, checkedBy: null, alertsTo: [] } as never })
     await payload.updateGlobal({ slug: 'gold-rate', data: { warnTo: 'viji.warnname@mail.test' } as never })
     expect(await only('gold-rate', 'viji.warnname@mail.test')).toMatchObject({ open: [], notes: [], places: [{ name: 'Send warnings to', seen: false }], says: 'The address to which warnings about the gold rate go.' })
     await payload.updateGlobal({ slug: 'verification', data: { mailTo: 'viji.toldname@mail.test' } as never })
@@ -510,6 +521,32 @@ describe('what is found', () => {
     expect(await ids('0484 234 5699')).toEqual([[kochi.id, true], [calicut.id, false]])
     expect(await ids('2345699')).toEqual([[calicut.id, false], [kochi.id, false]])
     expect(await ids('484234')).toEqual([[kochi.id, false]])
+  })
+  it('somebody who has bought, with what the order holds of them, and when it goes', async () => {
+    const at = '2026-12-25T09:00:00.000Z', row = (x: object) => ({ ...orderFor(1, { title: `${++n}, Lotus ring`, buyerName: 'Kamala Ordername', buyerEmail: 'kamala.ordername@mail.test', buyerPhone: '98470 11223', phoneClean: '919847011223', recipientName: 'Ravi Receivername', addressLine: '12 Rose Street', placedAt: at, ...x } as never), piece: null, holdsPiece: `${9000 + ++n}` })
+    const bought = await make('orders', row({ state: 'delivered', number: 'KD-2627-9001', paymentId: 'pay_look_1', paidAt: at, deliveredAt: at, panTail: '234F' }))
+    const line = await make('order-events', { order: bought.id, at, kind: 'note', what: 'note', text: 'Kamala Ordername has called.', byWhom: 'The editor' })
+    const told = await make('complaints', { name: 'Kamala Ordername', phone: '+91 98470 11223', text: 'The box came open.' })
+    const found = all(await look('Kamala Ordername'))
+    expect(found.map((e) => [e.list, e.id, e.mentions])).toEqual([['orders', bought.id, false], ['order-events', line.id, false], ['complaints', told.id, false]])
+    expect(found[0].says).toMatch(/^Your order of .*, with your name, your phone number, your e-mail address, the address it goes to, who receives it, .*your PAN, and your date of birth until the PAN has been checked, the number of your payment.*\. We delete it on 1 April 2034, when the tax law no longer asks for its papers\.$/)
+    expect(found[0].about).toMatch(/^Made on 25 December 2026 at 2:30 pm for Kamala Ordername with the number \+91 98470 11223\.$/)
+    expect(found[1].says).toBe('Lines about what has happened to orders and complaints.')
+    expect(found[2].says).toMatch(/^Your complaint of .* We delete it 3 years after it is settled\.$/)
+    // Whoever only receives the piece is mentioned, and the order is not taken for theirs.
+    expect(all(await look('Ravi Receivername'))).toMatchObject([{ list: 'orders', mentions: true, sure: false }])
+    // What nobody can read is not searched, and does not come along.
+    expect(all(await look(String((await sql('SELECT token FROM orders WHERE id = $1', [bought.id]))[0].token)))).toEqual([])
+    const waits = await make('orders', row({ state: 'awaiting', buyerName: 'Kamala Waitingname' }))
+    expect((await only('orders', 'Kamala Waitingname')).says).toMatch(/We delete it 7 days after it has ended, if nothing is paid for it\.$/)
+    await sql('DELETE FROM order_events'); await sql('DELETE FROM complaints'); await sql('DELETE FROM orders WHERE id IN ($1, $2)', [bought.id, waits.id])
+  })
+  it('a request goes by itself once the house has said after how many months', async () => {
+    const { id } = await make('enquiries', { name: 'Mohana Monthname', phone: '+919000000077' })
+    expect((await only('enquiries', 'Mohana Monthname')).goes).toBe(false)
+    await payload.updateGlobal({ slug: 'selling', data: { enquiryMonths: 13 } as never })
+    expect(await only('enquiries', 'Mohana Monthname')).toMatchObject({ id, goes: true, says: expect.stringMatching(/We delete it 13 months after our last contact about it\.$/) })
+    await payload.updateGlobal({ slug: 'selling', data: { enquiryMonths: null } as never })
   })
   it('what the answer says of the boutique is true, whoever has chosen it', async () => {
     const shop = await make('boutiques', { name: 'A boutique for a test', locality: 'Kochi', streetAddress: 'Somewhere 1', _status: 'draft' }, { draft: true })

@@ -11,7 +11,7 @@ import { NOW, orderFor } from './shop'
 /** Keys that nobody has given out. With them the shop is open as a trial, and Razorpay is the stand-in. */
 export const TRIAL = { VERCEL_ENV: 'preview', RAZORPAY_KEY_ID: 'rzp_test_made_up', RAZORPAY_KEY_SECRET: 'made-up-secret', RAZORPAY_WEBHOOK_SECRET: 'made-up-webhook' }
 const HOURS = [{ days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], opens: '10:00', closes: '19:00' }]
-const COURIER = { courierName: 'Test Courier', courierContract: 'C 1', courierLimit: 1000000, courierInsurer: 'Test Insurer', bankDetails: 'Test Bank, account 1', legalName: 'Test House LLP' }
+const COURIER = { courierName: 'Test Courier', courierContract: 'C 1', courierLimit: 1000000, courierInsurer: 'Test Insurer', bankDetails: 'Test Bank, account 1', legalName: 'Test House LLP', enquiryMonths: 13 }
 export const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR
 
 /**

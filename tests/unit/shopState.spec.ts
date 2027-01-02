@@ -41,12 +41,12 @@ const lacks = (x: Parameters<typeof look>[0]) => look(x).missing
 describe('what has to be there before the shop opens', () => {
   it('nothing more, once all of it is', () => expect(look()).toEqual({ missing: [], warnings: [] }))
   it('at the beginning everything is named, in the order of the page', () => {
-    expect(missing({ s: aSelling({ on: false, legalName: null, courierName: null, courierContract: null, courierLimit: null, courierInsurer: null }), house: { id: 1, name: 'Test House' } as Asked['house'], facts: { id: 1 } as Asked['facts'], env: {}, pages: {}, boutiques: [], now })).toEqual({
+    expect(missing({ s: aSelling({ on: false, legalName: null, enquiryMonths: null, courierName: null, courierContract: null, courierLimit: null, courierInsurer: null }), house: { id: 1, name: 'Test House' } as Asked['house'], facts: { id: 1 } as Asked['facts'], env: {}, pages: {}, boutiques: [], now })).toEqual({
       missing: [
         'Razorpay’s three keys are not set. They are entered at the host, not here.', 'The legal name is missing.', 'The form of business is missing.', 'The address of the head office is missing.', 'The GSTIN is missing.', 'The mobile number for customers is missing.', 'The e-mail for customers is missing.',
         'Nobody is named for complaints: name, designation, phone and e-mail. They are entered in the site settings.',
         'This page is not published yet: Returns and cancelling.', 'This page is not published yet: Delivery.', 'This page is not published yet: Prices and payment.', 'This page is not published yet: Privacy.', 'This page is not published yet: Terms.',
-        'There is no boutique with an address, a phone number and opening hours.', 'The yearly check is not signed, or older than a year.', 'The site cannot send mail. The mail server is entered at the host, not here.', 'The timer is not set (CRON_SECRET).',
+        'There is no boutique with an address, a phone number and opening hours.', 'It is not entered how many months an enquiry is kept. The box stands under “Rarely changed”.', 'The yearly check is not signed, or older than a year.', 'The site cannot send mail. The mail server is entered at the host, not here.', 'The timer is not set (CRON_SECRET).',
       ],
       warnings: [
         'No contract with an insured courier is entered. Pieces can only be collected.', 'The landline for customers is missing. The rules name one.', 'The house is not entered as a partner of the National Consumer Helpline. This is a duty from 1 January 2027.', 'The page Accessibility is not published.',

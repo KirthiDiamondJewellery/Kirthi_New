@@ -155,6 +155,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
     const hero = await upload('piece-hero.jpg', 205, { alt: 'A diamond ring, seen from above' })
     const worn = await upload('piece-worn.jpg', 28, { alt: 'The ring on a hand', caption: 'Shown for scale' })
     const sketch = await upload('piece-sketch.jpg', 60, { alt: 'The pencil sketch for the ring' })
+    const shop = await post('/api/boutiques', { name: 'Kept at 7713 boutique', slug: 'template-kept-at', streetAddress: '1 Test Road', locality: 'Calicut', phone: '+91 98470 86003', hours: [{ days: ['Monday'], opens: '10:00', closes: '19:00' }], _status: 'draft' })
     const minimal = await post('/api/pieces', { name: 'Minimal piece', slug: 'template-minimal', _status: 'published' })
     // A visitor gets the photograph and never the record about it, which holds names and rights.
     const media = (await (await fetch(base + `/api/media/${hero}`, { headers: auth })).json()) as { url?: string }
@@ -164,7 +165,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
     const full = await post('/api/pieces', {
       name: 'Full piece', slug: 'template-full', reference: 'KD-0001', category: 'Ring', shortDescription: 'A solitaire ring made for one stone.', description: rich('The ring was drawn for the stone it holds.'), designStory: rich('Four claws, cut by hand, hold the stone above a tapered band.'),
       images: [{ image: hero, role: 'hero' }, { image: worn, role: 'on-body' }, { image: sketch, role: 'sketch' }],
-      metal: 'Gold', goldWeight: 3.9, goldPurity: '18kt', grossWeight: 4.2, netWeight: 3.9, dimensions: '6.5 mm head', sizes: 'Made to size', isRing: true, ringInside: 16.5, huid: 'AB12CD',
+      metal: 'Gold', goldWeight: 3.9, goldPurity: '18kt', grossWeight: 4.2, netWeight: 3.9, dimensions: '6.5 mm head', sizes: 'Made to size', isRing: true, ringInside: 16.5, huid: 'AB12CD', liesAt: shop.doc?.id,
       stones: [{ type: 'Diamond', origin: 'natural', shape: 'Round brilliant', carat: 1.01, colour: 'F', clarity: 'VS1', cut: 'Excellent', count: 1, setting: 'Four-claw' }, { type: 'Diamond', origin: 'laboratory-grown', treatment: 'heated', shape: 'Round', carat: 0.12, count: 12, setting: 'Pavé' }],
       certificateLab: 'GIA', certificateNumber: '0000000000', availability: 'made-to-order', leadTime: '2 weeks', care: 'Clean with a soft brush.', sellingMode: 'enquire', price: 350000, priceAgain: 350000, priceNote: 'engraving included',
       relatedPieces: minimal.doc ? [minimal.doc.id] : [], _status: 'published',
@@ -178,7 +179,15 @@ export async function templateChecks(base: string, admin: { email: string; passw
     made.push(['pieces', priced.doc.id])
     for (const [n, d] of [['minimal', minimal], ['long', long], ['full', full]] as const) { if (!d.doc) return fail(`Could not create the ${n} test piece: ${JSON.stringify(d).slice(0, 300)}`); made.push(['pieces', d.doc.id]) }
     for (const id of [hero, worn, sketch]) made.push(['media', id])
+    if (!shop.doc) return fail('Could not create the boutique that has the test piece: ' + JSON.stringify(shop).slice(0, 300))
+    made.push(['boutiques', shop.doc.id])
     if (!(await until(async () => (await fetch(base + '/shop/template-full')).status === 200, 15000, 500))) return fail('The test piece did not appear')
+    // What stays in the house: the number of the hallmark, where the piece lies, and what the second price is for. The page holds none of it, and neither does the data that a click loads.
+    for (const [what, headers] of [['page', {}], ['data', { rsc: '1' }]] as [string, Record<string, string>][]) {
+      const source = await (await fetch(base + '/shop/template-full', { headers })).text(), told = ['AB12CD', '7713', 'liesAt', 'priceAgain'].filter((word) => source.includes(word))
+      if (!source.includes('Hallmarked, with HUID')) fail(`The ${what} of the full piece does not say that it is hallmarked`)
+      if (told.length) fail(`The ${what} of the full piece tells what stays in the house: ${told.join(', ')}`)
+    }
 
     {
       const page1 = async () => (await (await fetch(base + '/shop/template-priced')).text()).replace(/<[^>]+>/g, ' ').replace(/&#x27;|&rsquo;/g, "'").replace(/\s+/g, ' ')

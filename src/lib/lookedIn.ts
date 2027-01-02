@@ -28,6 +28,8 @@ export type Looked = {
   skip?: string[]
   /** Where visitors read it when it has no page of its own. */
   at?: string
+  /** Boxes that stand on a page of their own, and only once the settings have made that page (madePages in src/lib/selling.ts). Before that they are for staff. The first line that fits counts. */
+  on?: [boxes: RegExp, address: string][]
 }
 
 const YOU = { credentials: 'your qualifications', biography: 'a text about you', portrait: 'your portrait' }
@@ -44,6 +46,13 @@ export const LOOKED_IN: Record<string, Looked> = {
   // Where the right number stands beside it, the one that was sent is somebody else's.
   enquiries: { as: 'a request of {day}', yours: 'your request of {day}', own: ({ rightPhone }) => ['name', 'rightName', 'email', ...(rightPhone ? ['rightPhone'] : ['phone', 'phoneTyped'])], person: ['rightName', 'name'], kept: true, skip: ['doubt', 'sender'],
     holds: { name: 'your name', phone: 'your phone number', email: 'your e-mail address', boutique: 'the boutique it is for', boutiqueChoice: 'the boutique it is for', message: 'your message', piece: 'what it is about', context: 'what it is about', page: 'the page you sent it from', sender: 'a code made from your internet address', doubt: 'a remark about how it was sent', notes: 'our notes about it' } },
+  // An order is a hold or a sale in a boutique too. Whoever receives or collects the piece is named in it, and that can be somebody else.
+  orders: { as: 'an order of {day}', yours: 'your order of {day}', own: () => ['buyerName', 'buyerEmail', 'buyerPhone', 'phoneClean', 'panName'], person: ['buyerName', 'panName'], kept: true, skip: ['token', 'sender', 'holdsPiece', 'panSealed', 'dobSealed'],
+    holds: { buyerName: 'your name', buyerPhone: 'your phone number', buyerEmail: 'your e-mail address', reach: 'when you can be reached', addressLine: 'the address it goes to', ownAddress: 'your own address', recipientName: 'who receives it', otherCollects: 'who may collect it', piece: 'the piece', amount: 'what it cost', wishes: 'the size and your wishes', agreed: 'what we agreed', terms: 'the terms you agreed to',
+      panTail: 'your PAN, and your date of birth until the PAN has been checked', paymentId: 'the number of your payment', billNumber: 'the number of your bill', tracking: 'the number of the parcel', refundPaper: 'the paper about your refund', state: 'a line for every step of it and for every e-mail about it' } },
+  'order-events': { as: 'lines about what has happened to orders and complaints', kept: true, skip: ['key'] },
+  complaints: { as: 'a complaint of {day}', yours: 'your complaint of {day}', own: () => ['name', 'email', 'phone'], person: ['name'], kept: true, skip: ['sender'],
+    holds: { name: 'your name', phone: 'your phone number', email: 'your e-mail address', orderNumber: 'the number of your order', text: 'what you told us', answer: 'our answer', state: 'when each e-mail about it has gone out' } },
   'bridal-stories': { as: 'a bridal story', yours: 'the bridal story “{title}”', own: () => ['title', 'slug', 'brideName', 'consent.notes'], theirs: true, holds: { hero: 'its pictures', gallery: 'its pictures', films: 'its pictures' }, beside: CONSENT, kept: ['consent'] },
   'case-studies': { as: 'the story of a commission', yours: 'the story of a commission, “{title}”', own: () => ['title', 'slug', 'consent.notes'], theirs: true, holds: { sketches: 'its pictures', cad: 'its pictures', finished: 'its pictures' }, beside: CONSENT, kept: ['consent'] },
   testimonials: { as: 'a quote about our house', yours: 'what “{title}” has said about our house', own: () => ['source'] },
@@ -64,7 +73,9 @@ export const LOOKED_IN: Record<string, Looked> = {
   techniques: { as: '“{title}”, in the description of our work' },
   home: { as: 'our home page', kept: ['promptTitle', 'promptText', 'signatureDrawing'], at: '/' },
   navigation: { as: 'the menu of our website', at: '/' },
-  'site-settings': { as: 'the list of settings of our website', kept: ['complaints'], at: '/' },
+  // Whoever answers complaints stands at the foot of every mail besides.
+  'site-settings': { as: 'the list of settings of our website', at: '/', on: [[/^complaints\.(name|title)$/, '/complaints'], [/^complaints\./, '/who-you-buy-from']] },
+  selling: { as: 'the settings for buying on our website', kept: ['alertsTo', 'paymentNote', 'bankDetails', 'courierName', 'courierContract', 'courierInsurer'], skip: ['mailProvenFor'], on: [[/./, '/who-you-buy-from']] },
   facts: { as: 'the list of facts about our house', at: '/llms.txt' },
   announcements: { as: 'the list of notices on our website', at: '/' },
   redirects: { as: 'an old address of our website', kept: ['note'] },

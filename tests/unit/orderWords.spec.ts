@@ -115,7 +115,7 @@ describe('every code has a sentence', () => {
       ['look', 'staff', anOrder({ state: 'returned', returnWhy: 'mind' }), {}, 'Taken back.'], ['look', 'staff', anOrder({ state: 'returned', returnWhy: 'lost' }), {}, 'Did not arrive.'],
       ['look', 'buyer', anOrder({ state: 'returned', returnWhy: 'mind' }), {}, 'We have taken the piece back.'], ['look', 'buyer', anOrder({ state: 'returned', returnWhy: 'lost' }), {}, 'Your piece did not arrive.'],
       ['deliver', 'staff', anOrder({ state: 'delivered', deliveredAt: '2027-01-08T06:00:00.000Z' }), {}, 'Done. The buyer can return the piece until 15 January.'],
-      ['came-back', 'staff', anOrder({ state: 'paid' }), {}, 'Noted. Correct the address if it was wrong, then send it again.'], ['came-back', 'staff', anOrder({ state: 'paid', returnAskedAt: later(-60), returnWhy: 'mind' }), {}, 'Noted. He did not want the piece any more, so call him first.'],
+      ['came-back', 'staff', anOrder({ state: 'paid' }), {}, 'Noted. Correct the address if it was wrong, then send it again.'], ['came-back', 'staff', anOrder({ state: 'paid', returnAskedAt: later(-60), returnWhy: 'mind' }), {}, 'Noted. The buyer did not want the piece any more, so call them first.'],
       // Repaired, and with him again. The seven days are not counted anew.
       ['deliver', 'staff', anOrder({ state: 'delivered', deliveredAt: '2027-01-08T06:00:00.000Z', sentAt: '2027-02-01T06:00:00.000Z' }), {}, 'Done.'], ['deliver', 'staff', anOrder({ state: 'delivered', madeToOrder: true }), {}, 'Done.'],
       ['here', 'staff', ended, {}, 'Now refund ₹2,46,100 in Razorpay.'], ['take-back', 'staff', { ...ended, byTransfer: true }, {}, 'Now pay ₹2,46,100 to the account the money came from.'],

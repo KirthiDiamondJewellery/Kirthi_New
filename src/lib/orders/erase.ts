@@ -68,5 +68,6 @@ export const ERASE: Record<string, (x: Look) => Promise<number>> = {
   'Complaints deleted': async (x) => each(x.deps, (await rows<Complaint>(x, 'complaints', 'settledAt', 0, none('order'), before('settledAt', x.now, LIMITS.keepComplaintYears * 365))).filter((c) => due(x, c, 'all')), (c) => goes(x, 'complaints', c, [none('order'), is('settledAt', c.settledAt)], linesOf(x, 'complaint', c.id))),
   /** Messages that fitted nothing, and alarms about the house itself. */
   'Lines without an order deleted': async (x) => each(x.deps, (await rows<OrderEvent>(x, 'order-events', 'at', 50, none('order'), none('complaint'), before('at', x.now, LIMITS.keepTaxYears * 365))).filter((e) => due(x, e, 'all')), (e) => x.deps.payload.db.deleteOne({ collection: 'order-events', where: { and: [is('id', e.id), none('order'), none('complaint')] } } as never)),
-  'Enquiries deleted': async (x) => each(x.deps, (await rows<Enquiry>(x, 'enquiries', 'updatedAt', 50, before('updatedAt', x.now, 28 * x.site.s.enquiryMonths))).filter((e) => due(x, e, 'all')), (e) => goes(x, 'enquiries', e, [is('updatedAt', e.updatedAt)])),
+  /** While the house has set no time for them, they stay until the owner deletes them. */
+  'Enquiries deleted': async (x) => !x.site.s.enquiryMonths ? 0 : each(x.deps, (await rows<Enquiry>(x, 'enquiries', 'updatedAt', 50, before('updatedAt', x.now, 28 * x.site.s.enquiryMonths))).filter((e) => due(x, e, 'all')), (e) => goes(x, 'enquiries', e, [is('updatedAt', e.updatedAt)])),
 }

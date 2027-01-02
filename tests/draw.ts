@@ -27,6 +27,6 @@ export async function aHouse(payload: Payload) {
   const kochi = await make('boutiques', { ...shop, name: 'Test House Kochi', slug: 'kochi', locality: 'Kochi', phone: '+91 98000 00001' }), calicut = await make('boutiques', { ...shop, name: 'Test House Calicut', slug: 'calicut', locality: 'Calicut', phone: '+91 98000 00002' })
   await payload.updateGlobal({ slug: 'site-settings', data: { email: 'house@test.invalid', complaints: { name: 'Test Officer', title: 'Officer for complaints', phone: '+91 98000 00003', email: 'help@test.invalid' } } as never })
   await payload.updateGlobal({ slug: 'gold-rate', data: { rate22: 11000, rate18: 9005, rate24: 12010, rateDate: new Date().toISOString(), automatic: true } as never, context: { internal: true } })
-  await payload.updateGlobal({ slug: 'selling', data: { on: true, legalName: 'Test House LLP', businessForm: 'llp', companyNumber: 'AAA-0001', headOffice: 'A street, Kochi 682001', courierName: 'Test Courier', courierContract: 'C 1', courierLimit: 1000000, courierInsurer: 'Test Insurer', bankDetails: 'Test Bank, account 1' } as never, context: { internal: true } })
+  await payload.updateGlobal({ slug: 'selling', data: { on: true, legalName: 'Test House LLP', enquiryMonths: 13, businessForm: 'llp', companyNumber: 'AAA-0001', headOffice: 'A street, Kochi 682001', courierName: 'Test Courier', courierContract: 'C 1', courierLimit: 1000000, courierInsurer: 'Test Insurer', bankDetails: 'Test Bank, account 1' } as never, context: { internal: true } })
   return { make, kochi, calicut }
 }

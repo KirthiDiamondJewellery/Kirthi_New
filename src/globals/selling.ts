@@ -31,7 +31,7 @@ export const Selling: GlobalConfig = {
     { label: 'Open or closed', fields: [
       { name: 'panel', type: 'ui', admin: { components: { Field: '@/components/admin/SellingPanel#SellingPanel' } } },
       { name: 'on', label: 'Online buying is open', type: 'checkbox', defaultValue: false },
-      { name: 'alertsTo', label: 'New orders and alarms go to', type: 'text', hasMany: true, validate: eachAnAddress, admin: { description: 'One address for each person who has to know. The boutique that has the piece gets the mail about a new order as well, at its address for enquiries. Empty: the address in the site settings.' } },
+      { name: 'alertsTo', label: 'New orders and alarms go to', type: 'text', hasMany: true, validate: eachAnAddress, admin: { placeholder: 'Type an address, then press Enter', description: 'One address for each person who has to know. The boutique that has the piece gets the mail about a new order as well, at its address for enquiries. Empty: the address in the site settings.' } },
     ] },
     { label: 'Who sells', description: 'Stands on the page “Who you buy from”, beside every order and on its receipt. Who answers complaints is written in the site settings, because it also stands at the foot of every mail.', fields: [
       text('legalName', 'Legal name, exactly as registered'),
@@ -63,7 +63,7 @@ export const Selling: GlobalConfig = {
     { label: 'Rarely changed', fields: [
       figure('keepUnpaidDays', 'Days an unpaid order is kept', 7, [7]),
       figure('keepPanDays', 'Days after delivery until a PAN is deleted here', 30, [1, 90], 'At the latest 90 days after sending.'),
-      figure('enquiryMonths', 'Months an enquiry is kept after the last change', 13, [1]),
+      { name: 'enquiryMonths', label: 'Months an enquiry is kept after the last change', type: 'number', min: 12, max: 120, validate: whole(12, 120), admin: { description: 'Recommended: 13. From then on the site deletes older ones by itself, and every form for enquiries says how long they are kept. Empty: they stay until the owner deletes them, and the forms say nothing about it. Online buying cannot open without it.' } },
       row({ name: 'mailProvenAt', label: 'A test mail arrived', type: 'date', access: { update: () => false }, admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' }, description: 'Written by the site. The test mail is sent on the tab “Check”.' } }, { name: 'mailProvenFor', type: 'text', access: { update: () => false }, admin: { hidden: true } }),
     ] },
   ] }],

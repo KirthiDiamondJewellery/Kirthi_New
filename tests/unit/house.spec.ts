@@ -38,6 +38,11 @@ describe('what holds for every field in the admin', async () => {
     const other = days.filter(({ field }) => !/^dd\/MM\/yyyy/.test((field as { admin?: { date?: { displayFormat?: string } } }).admin?.date?.displayFormat ?? ''))
     expect(other.map(({ where }) => where)).toEqual([])
   })
+  it('a box that takes several words says that each of them ends with Enter', () => {
+    const several = all.filter(({ field }) => field.type === 'text' && field.hasMany)
+    expect(several.map(({ where }) => where)).toEqual(expect.arrayContaining([expect.stringMatching(/^selling\..*alertsTo$/), expect.stringMatching(/^boutiques\..*languages$/)]))
+    expect(several.filter(({ field }) => !/press Enter$/.test(String((field.admin as { placeholder?: unknown } | undefined)?.placeholder ?? ''))).map(({ where }) => where)).toEqual([])
+  })
   it('a folded row says what is in it, where it holds words', () => {
     const rows = all.filter(({ field }) => field.type === 'array')
     const named = rows.filter(({ field }) => (field as { admin?: { components?: { RowLabel?: unknown } } }).admin?.components?.RowLabel).map(({ where }) => where)

@@ -28,7 +28,7 @@ const body = { root: { type: 'root', direction: 'ltr', format: '', indent: 0, ve
 const pages: Record<string, number> = {}
 /** Everything the owner enters before the shop opens, but for the tick. */
 const WHOLE = () => ({
-  legalName: 'Test House', businessForm: 'proprietorship', headOffice: 'A street, a town', gstin: '32ABCDE1234F1Z5', mobile: '+91 98000 00001', ...pages,
+  legalName: 'Test House', businessForm: 'proprietorship', headOffice: 'A street, a town', gstin: '32ABCDE1234F1Z5', mobile: '+91 98000 00001', enquiryMonths: 13, ...pages,
   checkFrom: daysAgo(30), checkTo: daysAgo(29), checkFixed: daysAgo(28), signedOn: daysAgo(27), checkedBy: 'Somebody', signedBy: 'The owner',
 })
 

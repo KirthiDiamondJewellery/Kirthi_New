@@ -32,6 +32,8 @@ export function houseFields(fields: Field[]): Field[] {
   return fields.map((field): Field => {
     const f = 'name' in field && field.name && field.type !== 'ui' && field.type !== 'join' && field.label === undefined ? ({ ...field, label: called(field.name) } as Field) : field
     if ((f.type === 'text' || f.type === 'textarea') && f.required && !f.validate) return { ...f, validate: NOT_BLANK[f.type] } as Field
+    // Of several words each counts only after Enter, and what was typed without it is gone with the next tap. The admin's own “Select a value” does not say so.
+    if (f.type === 'text' && f.hasMany) return { ...f, admin: { placeholder: 'Type one, then press Enter', ...f.admin } } as Field
     if (f.type === 'tabs') return { ...f, tabs: f.tabs.map((t) => ({ ...t, fields: houseFields(t.fields) })) }
     if (f.type === 'blocks') return { ...f, blocks: f.blocks.map(houseBlock) }
     // A box that takes one kind of file only says so when the other stands in it.

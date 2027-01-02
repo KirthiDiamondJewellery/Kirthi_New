@@ -64,7 +64,7 @@ export const returnUntil = (o: Order): Date | null => (o.deliveredAt && !o.madeT
 export const pieceIsBack = (o: Order) => Boolean(!o.number || o.pieceHereAt || o.returnWhy === 'lost' || (o.madeToOrder && !o.workBegunAt))
 /** The piece has left the house. One that is in for repair, or waits to be collected, has not. */
 export const isAway = (o: Order) => (o.state === 'delivered' && !o.repairSince) || (o.state === 'sent' && o.delivery === 'courier')
-/** The buyer wants to return the piece, and it has not gone out to him again since he said so. */
+/** The buyer wants to return the piece, and it has not gone out to them again since they said so. */
 export const comesBack = (o: Order) => Boolean(o.returnAskedAt && !(o.sentAt && o.sentAt > o.returnAskedAt))
 /** Nothing of the money is left: all of it has gone back, or a bank has taken it. */
 export const allGone = (o: Order) => o.dispute === 'lost' || (o.refundSeen ?? 0) >= (o.paidAmount ?? Infinity)
@@ -265,27 +265,40 @@ export const keepUnpaidDays = (s: Pick<Selling, 'keepUnpaidDays'>, now: Date) =>
 const taxYearsOver = (sale: number) => { const from = 2000 + Number(financialYear(new Date(sale)).slice(0, 2)); return Date.parse(`${from + 1 + LIMITS.keepTaxYears}-04-01T00:00:00+05:30`) }
 
 /**
+ * The moment from which an entry may go as a whole, or null while nobody can say it: an order that is still under way, a
+ * complaint that is not settled, one that belongs to an order, or a request while the house has set no time for it.
+ */
+export function goesFrom(row: Order | OrderEvent | Complaint | Enquiry, s: Selling, now: Date): Date | null {
+  if ('mode' in row) {
+    const o = row, unpaid = !o.paymentId && !o.number, sold = o.state === 'sold'
+    if (['expired', 'cancelled', 'released'].includes(o.state) && unpaid) return o.closedAt ? new Date(time(o.closedAt) + keepUnpaidDays(s, now) * DAY) : null
+    // A sale in the boutique has no time of payment. Its row does not change any more once it is sold.
+    return !unpaid || sold ? new Date(taxYearsOver(later(o.paidAt, o.knownAt, o.placedAt, o.deliveredAt, o.closedAt, sold ? o.updatedAt : null, o.createdAt))) : null
+  }
+  if ('kind' in row) return row.order || row.complaint ? null : new Date(taxYearsOver(time(row.at)))
+  if ('settleBy' in row || 'receivedAt' in row) return !row.order && row.settledAt ? new Date(years(time(row.settledAt), LIMITS.keepComplaintYears)) : null
+  const d = new Date((row as Enquiry).updatedAt)
+  return s.enquiryMonths ? new Date(d.setUTCMonth(d.getUTCMonth() + s.enquiryMonths)) : null
+}
+
+/**
  * What has to go from this row by now. The timer asks, and nothing else decides. It sees one row: whoever deletes an order
  * looks first whether an alarm is still open on it, or a complaint that may not go yet. A line of the trail, and a complaint
  * that belongs to an order, go with the order.
  */
 export function dueForDeletion(row: Order | OrderEvent | Complaint | Enquiry, s: Selling, now: Date): ('sender' | 'birth' | 'pan' | 'all')[] {
   const t = now.getTime(), over = (from: number, days: number) => t >= from + days * DAY
-  const sender = 'sender' in row && row.sender && over(time(row.createdAt), 1) ? (['sender'] as const) : []
+  const end = goesFrom(row, s, now)
+  if (end && now >= end) return ['all']
+  // What a request stores is not changed here, so its connection stays with it until it goes.
+  const sender = ('mode' in row || 'settleBy' in row || 'receivedAt' in row) && row.sender && over(time(row.createdAt), 1) ? (['sender'] as const) : []
   if ('mode' in row) {
     const o = row, unpaid = !o.paymentId && !o.number, ended = ['expired', 'cancelled', 'released'].includes(o.state)
-    if (ended && unpaid && o.closedAt && over(time(o.closedAt), keepUnpaidDays(s, now))) return ['all']
-    // A sale in the boutique has no time of payment. Its row does not change any more once it is sold.
-    if (!unpaid || o.state === 'sold') if (t >= taxYearsOver(later(o.paidAt, o.knownAt, o.placedAt, o.deliveredAt, o.closedAt, o.state === 'sold' ? o.updatedAt : null, o.createdAt))) return ['all']
-    const done = time(o.state === 'cancelled' || o.state === 'returned' ? o.refundedAt : o.deliveredAt)
+    const done = time(ended || o.state === 'returned' ? o.refundedAt : o.deliveredAt)
     const pan = (ended && unpaid && Boolean(o.closedAt)) || over(done, s.keepPanDays) || over(time(o.sentAt), 90)
     return [...sender, ...(o.dobSealed && (pan || o.panProof) ? (['birth'] as const) : []), ...(pan && (o.panSealed || o.panTail || o.panName) ? (['pan'] as const) : [])]
   }
-  if ('kind' in row) return !row.order && !row.complaint && t >= taxYearsOver(time(row.at)) ? ['all'] : []
-  if ('settleBy' in row || 'receivedAt' in row) return !row.order && row.settledAt && t >= years(time(row.settledAt), LIMITS.keepComplaintYears) ? ['all'] : [...sender]
-  // What a request stores is not changed here, so its connection stays with it until it goes.
-  const e = row as Enquiry, d = new Date(e.updatedAt)
-  return t >= d.setUTCMonth(d.getUTCMonth() + s.enquiryMonths) ? ['all'] : []
+  return [...sender]
 }
 
 // ---- Reading ----
@@ -317,18 +330,23 @@ export async function everOrdered(payload: Payload, pieces: (number | string)[],
   const { docs } = await payload.find({ collection: 'orders', where: { piece: { in: pieces } }, pagination: false, depth: 0, select: { piece: true }, overrideAccess: true, req })
   return [...new Set(docs.map((o) => idOf(o.piece)).filter((id) => id !== null))]
 }
-/** Every order that may need somebody: under way, held, by transfer, money owed or waiting, a paper missing, a lock left behind, an open alarm, a mail that does not go out. */
+/** Every order that may need somebody: under way, held, by transfer, money owed or waiting, a paper missing, a dispute, a piece that comes back or that nobody has seen, a lock left behind, an open alarm, a mail that does not go out. */
 export async function openOrders(payload: Payload): Promise<OrderNow[]> {
   const calls = (await payload.find({ collection: 'order-events', where: { and: [{ order: { exists: true } }, { doneAt: { exists: false } }, { or: [{ kind: { equals: 'alarm' } }, { and: [{ kind: { equals: 'mail' } }, { tries: { greater_than_equal: 3 } }] }] }] }, limit: 0, pagination: false, depth: 0, select: { order: true } })).docs
   const ids = [...new Set(calls.map((e) => idOf(e.order)).filter((id) => id !== null))]
-  return complete(payload, await find(payload, { or: [
-    { state: { in: ['awaiting', 'paid', 'making', 'sent', 'held'] } },
+  const open = await find(payload, { or: [
+    { state: { in: ['awaiting', 'paid', 'making', 'sent', 'held'] } }, { dispute: { equals: 'open' } },
     { and: [{ state: { equals: 'delivered' } }, { or: [{ proofAt: { exists: false } }, { repairSince: { exists: true } }] }] },
     { and: [{ state: { in: ['cancelled', 'returned'] } }, { holdsPiece: { exists: true } }] },
-    { and: [{ refundDue: { exists: true } }, { or: [{ refundedAt: { exists: false } }, { refundPaper: { exists: false } }] }] },
+    { and: [{ state: { equals: 'cancelled' } }, { workBegunAt: { exists: true } }, { pieceHereAt: { exists: false } }] },
+    { and: [{ refundDue: { exists: true } }, { refundedAt: { exists: false } }] },
+    { and: [{ or: [{ refundDue: { exists: true } }, { refunded: { greater_than: 0 } }] }, { refundPaper: { exists: false } }] },
     { and: [{ state: { in: ['expired', 'cancelled'] } }, { paymentId: { exists: true } }, { number: { exists: false } }, { refundDue: { exists: false } }] },
     ...(ids.length ? [{ id: { in: ids } }] : []),
-  ] }))
+  ] })
+  // The wish stays in the row after a repair, so the row is asked whether the piece has gone out again since.
+  const asked = (await find(payload, { and: [{ state: { equals: 'delivered' } }, { returnAskedAt: { exists: true } }] })).filter((o) => comesBack(o) && !open.some((x) => x.id === o.id))
+  return complete(payload, [...open, ...asked])
 }
 async function complete(payload: Payload, orders: Order[]): Promise<OrderNow[]> {
   if (!orders.length) return []

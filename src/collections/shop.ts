@@ -3,6 +3,7 @@ import { textarea } from 'payload/shared'
 import { isEditorOrOwner, nobody } from '@/access'
 import { complaintChanged, newComplaint } from '@/lib/complaints'
 import { orderStep } from '@/lib/orders/staffEndpoints'
+import { noteOpened } from '@/lib/record'
 import { STATES } from '@/lib/states'
 
 /**
@@ -36,7 +37,7 @@ export const Orders: CollectionConfig = {
     description: 'Every order on the site, and every piece that is held for a client or was sold in a boutique. Open one to see what to do next.',
     components: { views: { edit: { root: { Component: '@/components/admin/OrderView#OrderView' } } } },
   },
-  access: written, disableDuplicate: true,
+  access: written, disableDuplicate: true, hooks: { afterOperation: [noteOpened] },
   endpoints: [{ path: '/:id/step', method: 'post', handler: orderStep }],
   fields: [
     { name: 'needed', label: 'What is needed', type: 'ui', admin: { components: { Field: '@/components/admin/Nothing#Nothing', Cell: '@/components/admin/OrderView#OrderNeedsCell' } } },
@@ -135,7 +136,7 @@ export const Complaints: CollectionConfig = {
     description: 'Every complaint is confirmed within 48 hours and settled within one month. Type in here what somebody tells you by telephone or in a boutique: it gets a number too.',
   },
   access: { read: isEditorOrOwner, create: isEditorOrOwner, update: isEditorOrOwner, delete: nobody }, disableDuplicate: true,
-  hooks: { beforeChange: [newComplaint], afterChange: [complaintChanged] },
+  hooks: { beforeChange: [newComplaint], afterChange: [complaintChanged], afterOperation: [noteOpened] },
   fields: [
     { name: 'daysLeft', label: 'Time left', type: 'ui', admin: { components: { Field: '@/components/admin/Nothing#Nothing', Cell: '@/components/admin/DaysLeft#DaysLeft' } } },
     row(text('number', 'Number', { unique: true, ...recorded, admin: { readOnly: true, description: 'Given by the site when this is saved.' } }), moment('receivedAt', 'Received', { ...recorded, admin: { date: { pickerAppearance: 'dayAndTime' }, description: 'Empty: now.' } }), day('settleBy', 'To be settled by', { ...recorded, admin: { readOnly: true, description: 'One month later.' } })),

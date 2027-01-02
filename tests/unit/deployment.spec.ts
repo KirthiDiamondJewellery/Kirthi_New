@@ -59,7 +59,7 @@ describe('a deployment', () => {
     expect(worthKnowing({ VERCEL_ENV: 'preview', SMTP_HOST: 'm' })).toEqual([expect.stringMatching(/^SMTP_HOST is set for this trial/)])
   })
   it('says when online buying has only some of its settings, in a trial as well, and nothing when it has none or all', () => {
-    const quiet = { ...live, SMTP_HOST: 'm', INDEXNOW_KEY: 'k' }, all = { RAZORPAY_KEY_ID: 'a', RAZORPAY_KEY_SECRET: 'b', RAZORPAY_WEBHOOK_SECRET: 'c', NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: 'd' }
+    const quiet = { ...live, SMTP_HOST: 'm', INDEXNOW_KEY: 'k', PAPERS_READ_WRITE_TOKEN: PAPERS }, all = { RAZORPAY_KEY_ID: 'a', RAZORPAY_KEY_SECRET: 'b', RAZORPAY_WEBHOOK_SECRET: 'c', NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: 'd' }
     for (const at of [quiet, { VERCEL_ENV: 'preview' }]) {
       expect([worthKnowing(at), worthKnowing({ ...at, ...all })]).toEqual([[], []])
       expect(worthKnowing({ ...at, ...all, RAZORPAY_KEY_SECRET: '', NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: undefined })).toEqual([expect.stringMatching(/^Online buying has only some of its four settings\. Not set: RAZORPAY_KEY_SECRET, NEXT_SERVER_ACTIONS_ENCRYPTION_KEY\./)])

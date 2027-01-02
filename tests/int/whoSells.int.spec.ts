@@ -83,9 +83,11 @@ describe('the form for a request', () => {
     const after = words(html.slice(html.indexOf('Send request')))
     expect(after).toMatch(/^Send request We use your name, number and message only to answer you\. Test House LLP, A street, Kochi 682001, keeps them for 13 months\. How we handle your data, and how to have it deleted: Privacy\./)
     expect(html).toContain('<a href="/privacy">Privacy</a>'); expect(words(await at(true))).toContain('keeps them for 13 months')
-    await set('selling', { privacyPage: null, legalName: null, headOffice: null, enquiryMonths: 6 })
+    await set('selling', { privacyPage: null, legalName: null, headOffice: null, enquiryMonths: 24 })
     const bare = words(await at())
-    expect(bare).toMatch(/only to answer you\. [^.(,]+ keeps them for 6 months\./); expect(bare).not.toContain('How we handle your data')
+    expect(bare).toMatch(/only to answer you\. [^.(,]+ keeps them for 24 months\./); expect(bare).not.toContain('How we handle your data')
+    // Nothing is promised before the house has said it.
+    await set('selling', { enquiryMonths: null }); expect(words(await at())).not.toContain('only to answer you')
     await set('selling', { legalName: 'Test House LLP', headOffice: 'A street\nKochi 682001', enquiryMonths: 13 })
   })
 })

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import type { Lock, Order, OrderNow, Quote, Site } from '@/lib/orders/contract'
 import { indiaDate } from '@/lib/india'
 import { callDay, openWhen, opensAt } from '@/lib/orders/days'
-import { can, keepUnpaidDays, LABEL, LIMITS, openAlarms, returnUntil } from '@/lib/orders/rules'
+import { can, comesBack, keepUnpaidDays, LABEL, LIMITS, openAlarms, returnUntil } from '@/lib/orders/rules'
 import { isSaid, said } from '@/lib/orders/said'
 import { boutique, pieceName, text } from '@/lib/orders/texts'
 import { clock, day, masked, money, near, weekday } from '@/lib/orders/words'
@@ -22,8 +22,6 @@ export const PAYS: Case[] = ['waiting', 'failed']
 const ahead = (iso: string | null | undefined, now: Date) => Boolean(iso && new Date(iso) > now)
 /** The line of the trail that says how the order ended: who did it, and why. */
 export const ending = ({ events }: OrderNow) => events.find((e) => e.kind === 'step' && ['late', 'cancel', 'end', 'end-paid', 'replaced'].includes(e.what))
-/** The buyer has said that the piece comes back, and it has not been sent to him again since. */
-const comesBack = (o: Order) => Boolean(o.returnAskedAt && !(o.sentAt && o.sentAt > o.returnAskedAt))
 /** The parcel has come back to the house, and the piece has not left it again since. In its row the order then stands where it stood before. */
 const cameBack = ({ events }: OrderNow) => events.find((e) => e.kind === 'step' && ['came-back', 'send', 'ready'].includes(e.what))?.what === 'came-back'
 /** He has said that he does not want what was on its way to him, and nobody has settled that with him yet. */

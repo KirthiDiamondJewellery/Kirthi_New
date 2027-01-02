@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { keepHouse } from '@/lib/housekeeping'
 import config from '@/payload.config'
 import { asBrowser, says } from '../asBrowser'
+import { orderFor } from '../shop'
 
 /** Who did what, and when. Everything is read as the owner reads it, or straight from the table. All names are made up. */
 let payload: Payload
@@ -187,6 +188,19 @@ describe('who opened a request', () => {
     expect(await opened(id)).toEqual([])
     expect(JSON.stringify(await stored('enquiries'))).not.toContain('Rohini')
   })
+  it('so are orders and complaints, which hold the same and more', async () => {
+    vi.setSystemTime(new Date('2027-02-06T10:00:00+05:30')); await editor.signIn(EDITOR, PASSWORD)
+    const order = await payload.create({ collection: 'orders', data: { ...orderFor(1), piece: null, buyerName: 'Rohini Made Up' } as never }), complaint = await payload.create({ collection: 'complaints', data: { name: 'Rohini Made Up', phone: '+91 98470 11223', text: 'The box came open.' } as never })
+    for (const [list, { id }] of [['orders', order], ['complaints', complaint]] as const) for (const how of [`/${id}`, `/${id}`, '']) expect((await editor.ask(`/api/${list}${how}`, undefined, 'GET')).status).toBe(200)
+    await until(async () => (await stored('orders', `AND action LIKE '%opened'`)).length > 1 && (await stored('complaints', `AND action LIKE '%opened'`)).length > 1)
+    await quiet()
+    expect((await stored('orders', `AND action LIKE '%opened'`)).map((l) => [l.action, l.document, l.title]).sort()).toEqual([['list opened', null, 'Orders'], ['opened', String(order.id), null]])
+    expect((await stored('complaints', `AND action LIKE '%opened'`)).map((l) => [l.action, l.document, l.title]).sort()).toEqual([['list opened', null, 'Complaints'], ['opened', String(complaint.id), null]])
+    for (const list of ['orders', 'complaints']) expect(JSON.stringify(await stored(list))).not.toContain('Rohini')
+    await owner.signIn(OWNER, PASSWORD)
+    expect((await seen('complaints')).find((l) => l.action === 'opened')).toMatchObject({ about: complaint.number })
+    await payload.delete({ collection: 'complaints', id: complaint.id }); await payload.delete({ collection: 'orders', id: order.id })
+  })
   it('neither stops nor slows the reading when it cannot be written', async () => {
     const { id } = await request('Usha Made Up'), error = vi.spyOn(payload.logger, 'error').mockImplementation(() => {}), create = payload.db.create.bind(payload.db)
     // The line is held up until the answer has been read. Whoever waited for it would wait for ever.
@@ -199,7 +213,7 @@ describe('who opened a request', () => {
     goOn()
     await until(async () => error.mock.calls.length > 0)
     // Why and which request, and nobody's name or address.
-    expect(error.mock.calls).toEqual([[{ code: '25006', request: String(id) }, 'That a request was opened could not be written into the record of changes.']])
+    expect(error.mock.calls).toEqual([[{ code: '25006', area: 'enquiries', entry: String(id) }, 'That an entry was opened could not be written into the record of changes.']])
   })
   it('does not count as a change of the request, so whoever has it open can save', async () => {
     const { id, updatedAt } = await request('Sita Made Up')

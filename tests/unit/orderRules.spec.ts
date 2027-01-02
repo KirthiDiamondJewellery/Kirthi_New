@@ -283,6 +283,9 @@ describe('what is deleted, and when', () => {
     expect([due(anOrder({ state: 'sent', ...pan, sentAt: days(0) }), new Date(days(89))), due(anOrder({ state: 'sent', ...pan, sentAt: days(0) }), new Date(days(90)))]).toEqual([[], ['birth', 'pan']])
     expect([due(paidThenEnded(pan), new Date(days(200))), due(paidThenEnded({ ...pan, refundedAt: days(0) }), new Date(days(29))), due(paidThenEnded({ ...pan, refundedAt: days(0) }), new Date(days(30)))]).toEqual([[], [], ['birth', 'pan']])
     expect(due(anOrder({ state: 'expired', ...pan, closedAt: days(0) }), NOW)).toEqual(['birth', 'pan'])
+    // Money that came after the time had run out, and went back.
+    const tooLate = anOrder({ state: 'expired', ...pan, closedAt: days(0), paymentId: 'pay_1', paidAt: days(0), refundDue: 24610000 })
+    expect([due(tooLate, new Date(days(200))), due({ ...tooLate, refundedAt: days(1) }, new Date(days(30.9))), due({ ...tooLate, refundedAt: days(1) }, new Date(days(31)))]).toEqual([[], [], ['birth', 'pan']])
     expect(due(anOrder({ state: 'delivered', ...sent, panSealed: null, panTail: null, dobSealed: null }), new Date(days(40)))).toEqual([])
   })
   it('a line of the trail and a complaint go with their order, or on their own when they have none', () => {

@@ -6,6 +6,9 @@ import { readable } from './contact'
 import { eachBox, type Id, type Row } from './eachBox'
 import { headingOf } from './heading'
 import { dayInWords, momentInWords, nightOf } from './india'
+import type { Complaint, Order, Site } from './orders/contract'
+import { goesFrom, keepUnpaidDays } from './orders/rules'
+import { madePages } from './selling'
 import type { Told } from './lookAnswer'
 import { LOOKED_IN } from './lookedIn'
 import { type Finder, finder, type Sought, understood } from './lookFor'
@@ -34,6 +37,8 @@ type Config = SanitizedCollectionConfig | SanitizedGlobalConfig
 type Doc = Row & { id: Id }
 /** An entry as it is on the site, as it was saved last, or as it once was. */
 type State = { doc: Row; live?: boolean; old?: boolean; href: string; note?: string }
+/** What the settings say: which pages they make, and how long something is kept. */
+type House = Pick<Site, 's' | 'house' | 'now'>
 type Shown = (list: string, id: Id) => Promise<string[]>
 
 const STAFF = 'Only staff can see it.'
@@ -50,8 +55,8 @@ function passage(text: string, f: Finder, length = 160): string {
 }
 
 /** The boxes of an entry in which some of it stands, the most telling first, and what of it they hold together. `mine` is what those hold that show whose entry it is, and `ours` are those that visitors never see and that the answer has no words of its own for. */
-function placesIn(list: string, { fields, admin }: Config, { doc, live = false }: State, f: Finder): { places: Place[]; bits: number; mine: number; ours: string[] } {
-  const { skip = [], own, holds, beside } = LOOKED_IN[list], whose = own?.(doc), held: { place: Place; bits: number; mine: boolean; ours: boolean }[] = []
+function placesIn(list: string, { fields, admin }: Config, { doc, live = false }: State, f: Finder, made: string[] = []): { places: Place[]; bits: number; mine: number; ours: string[]; at: string[] } {
+  const { skip = [], own, holds, beside, on = [], at } = LOOKED_IN[list], whose = own?.(doc), held: { place: Place; bits: number; mine: boolean; ours: boolean; at?: string }[] = []
   eachBox(fields, doc, (box, holder, section, path, notes) => {
     const value = holder[box.name]
     if (!WORDS.includes(box.type) || NOBODYS.includes(box.name) || skip.includes(path.split('.')[0])) return
@@ -59,29 +64,29 @@ function placesIn(list: string, { fields, admin }: Config, { doc, live = false }
     if (box.name === 'publishedSlug' && value === holder.slug) return
     const texts = typeof value === 'string' && !section ? [value] : wordsIn(value), bits = texts.map(f.bits)
     if (!bits.some(Boolean)) return
-    const open = visitorsSee(list, box.name, holder, section, path, notes)
-    held.push({ bits: bits.reduce((a, b) => a | b), mine: whose?.includes(path) ?? true, ours: !open && !(path in { ...holds, ...beside }), place: { name: placeOf(fields, doc, path), text: passage(texts[bits.indexOf(Math.max(...bits))], f), seen: live && open } })
+    const page = on.find(([boxes]) => boxes.test(path))?.[1], open = visitorsSee(list, box.name, holder, section, path, notes) && (!page || made.includes(page))
+    held.push({ at: live && open ? (page ?? at) : undefined, bits: bits.reduce((a, b) => a | b), mine: whose?.includes(path) ?? true, ours: !open && !(path in { ...holds, ...beside }), place: { name: placeOf(fields, doc, path), text: passage(texts[bits.indexOf(Math.max(...bits))], f), seen: live && open } })
   }, undefined, '', typeof admin?.description === 'string' ? admin.description : '')
   const together = (some: typeof held) => some.reduce((all, h) => all | h.bits, 0)
-  return { places: held.sort((a, b) => b.bits - a.bits).map((h) => h.place), bits: together(held), mine: together(held.filter((h) => h.mine)), ours: held.flatMap((h) => (h.ours ? h.place.name : [])) }
+  return { places: held.sort((a, b) => b.bits - a.bits).map((h) => h.place), bits: together(held), mine: together(held.filter((h) => h.mine)), ours: held.flatMap((h) => (h.ours ? h.place.name : [])), at: [...new Set(held.flatMap((h) => h.at ?? []))] }
 }
 
 /** Where everybody can see an entry that is on the site, or what is to be said instead. A setting and an old address are no page: they are seen there only when what was found is. */
-async function reach(list: string, doc: Row, seen: boolean, shown: Shown): Promise<{ open: string[]; note?: string }> {
-  const { at, kept, note } = LOOKED_IN[list], own = pathOf(list, doc)
+async function reach(list: string, doc: Row, seen: boolean, at: string[], shown: Shown): Promise<{ open: string[]; note?: string }> {
+  const { kept, note } = LOOKED_IN[list], own = pathOf(list, doc)
   if (kept === true) return { open: [], note: note?.(doc) }
   if (list === 'redirects') return { open: seen ? [String(doc.from)] : [] }
-  if (!PAGELESS.includes(list)) return { open: own ? [own] : seen ? [at ?? '/'] : [] }
+  if (!PAGELESS.includes(list)) return { open: own ? [own] : seen ? (at.length ? at : ['/']) : [] }
   if (list === 'media' && !mayBeShown(doc)) return { open: [], note: `${doc.withheld ? 'It was taken off the site.' : 'It may not be shown at present.'} ${STAFF}` }
   if (list === 'testimonials' && !maySpeak(doc)) return { open: [], note: `It may not be shown yet. ${STAFF}` }
-  const open = [...(at ? [at] : []), ...(await shown(list, doc.id as Id))]
+  const open = [...(LOOKED_IN[list].at ? [LOOKED_IN[list].at] : []), ...(await shown(list, doc.id as Id))]
   return open.length ? { open } : { open, note: list === 'media' ? 'No page shows it, but whoever has the address of its file can open it.' : `No page shows it. ${STAFF}` }
 }
 
 /**
  * What is held of somebody in one entry. `first` is the entry as it is on the site, and else as it was saved last, `waits`
  * whether they stand in a change to it that is not published yet, `older` in how many earlier versions they stand
- * besides, `ours` what only staff see of it, `under` where they stand when it may not be theirs, and `goes` when it is deleted.
+ * besides, `ours` what only staff see of it, `under` where they stand when it may not be theirs, and `goes` when it is deleted, as “on 5 January 2027”.
  */
 type Held = { state: State; first: State; title: string; seen: boolean; ours: string[]; under: string | null; open: string[]; waits: boolean; older: number; goes: string | null }
 
@@ -119,7 +124,18 @@ function line(list: string, held: Held): string {
   const of = named(holds), more = [...named(beside), ...(under ? [`what stands ${under}`] : []), ...(waits ? [`a change ${CHANGE}`] : []), ...versions(held).map((v) => `${v} of it`)]
   const all = open.length ? of : [...of, ...more], told = sentence(`${what}${held.under ? ` that mentions you, under ${held.under}` : ''}${all.length ? `, with ${andList(all)}` : ''}`)
   const seenBy = open.length ? ` Everybody can see it at ${andList(open.map((path) => siteOrigin() + path))}.` : kept === true ? '' : list === 'media' ? ' No page shows it.' : ' Only our staff can see it.'
-  return `${told}${seenBy}${open.length && more.length ? ` With it we keep ${andList(more)}, which no page shows.` : ''}${goes ? ` We delete it on ${dayInWords(goes)}.` : ''}${own}`
+  return `${told}${seenBy}${open.length && more.length ? ` With it we keep ${andList(more)}, which no page shows.` : ''}${goes ? ` We delete it ${goes}.` : ''}${own}`
+}
+
+/** When an entry is deleted by the site itself, as far as it can be said. What a sale leaves behind stays as long as the tax law asks for it. */
+function deleted(list: string, doc: Row, { s, now }: House): string | null {
+  const on = (day: Date | null) => day && `on ${dayInWords(day.toISOString())}`
+  if (list === 'enquiries') return s.enquiryMonths ? `${s.enquiryMonths} months after our last contact about it` : null
+  if (list === 'complaints') return doc.order ? 'together with the order it is about' : (on(goesFrom(doc as unknown as Complaint, s, now)) ?? '3 years after it is settled')
+  if (list !== 'orders') return null
+  const o = doc as unknown as Order, paid = Boolean(o.number || o.paymentId || o.state === 'sold')
+  if (!paid) return on(goesFrom(o, s, now)) ?? `${keepUnpaidDays(s, now)} days after it has ended, if nothing is paid for it`
+  return ['paid', 'making', 'sent', 'awaiting'].includes(o.state) ? 'seven full tax years after the sale, because the tax law asks for its papers so long' : `${on(goesFrom(o, s, now))}, when the tax law no longer asks for its papers`
 }
 
 /** What an entry is called: by its title, and where it has none that headingOf knows, such as an old address, by what its list takes for one. */
@@ -130,17 +146,19 @@ function called(list: string, config: Config, doc: Row): string {
 }
 
 /** One entry, told by the first of its states that holds what was typed. */
-async function told(list: string, config: Config, id: Id, states: State[], hit: Hit, f: Finder, most: number, shown: Shown): Promise<Entry> {
-  const read = states.map((state) => ({ state, ...placesIn(list, config, state, f) })), [first] = states
-  const { state, places, ours, mine } = read.find((r) => f.enough(r.bits)) ?? { state: { ...first, note: 'It stands in a part of it that cannot be shown here.' }, places: [], ours: [], mine: 0 }
-  const { doc } = state, seen = places.some((p) => p.seen), { open, note } = first.live ? await reach(list, first.doc, seen, shown) : { open: [] as string[], note: undefined }
+async function told(list: string, config: Config, id: Id, states: State[], hit: Hit, f: Finder, most: number, shown: Shown, site: House): Promise<Entry> {
+  const pages = madePages(site.house, site.s), read = states.map((state) => ({ state, ...placesIn(list, config, state, f, pages) })), [first] = states
+  const { state, places, ours, mine, at } = read.find((r) => f.enough(r.bits)) ?? { state: { ...first, note: 'It stands in a part of it that cannot be shown here.' }, places: [], ours: [], mine: 0, at: [] as string[] }
+  const { doc } = state, seen = places.some((p) => p.seen), { open, note } = first.live ? await reach(list, first.doc, seen, at, shown) : { open: [] as string[], note: undefined }
   const { as, yours = as, own, person = [] } = LOOKED_IN[list], under = own && !(person.length ? f.enough(mine) : mine) ? quoted([...new Set(places.map((p) => p.name))]) || 'a box that cannot be shown here' : null, another = person.length > 0 && !under && !f.named(mine)
-  const day = doc.doNotUse && doc.goesOn ? String(doc.goesOn) : null, goes = day && nightOf(day), change = Boolean(first.live) && states.some((s) => !s.live && !s.old), waits = change && hit.last
+  const day = doc.doNotUse && doc.goesOn ? String(doc.goesOn) : null, goes = day && nightOf(day), when = goes ? `on ${dayInWords(goes)}` : doc.doNotUse ? null : deleted(list, doc, site), change = Boolean(first.live) && states.some((s) => !s.live && !s.old), waits = change && hit.last
   // The last version is the entry as it was saved last, and beneath a change that waits there is one for what is on the site.
   const same = Number(hit.last) + Number(Boolean(state.old) || (change && f.enough(hit.now))), older = first.doc.deletedAt && !state.old ? 0 : Math.max(0, hit.times - same)
   return {
-    id, title: called(list, config, doc), href: state.href, sure: own ? f.sure(mine) && !another : f.sure(hit.now | hit.then), mentions: Boolean(under), places: places.slice(0, most), more: Math.max(0, places.length - most), seen, open, goes: Boolean(goes), once: !yours.includes('{'),
-    about: list === 'enquiries' ? `Sent on ${momentInWords(String(doc.createdAt))} with the number ${readable(String(doc.phone))}.${doc.rightPhone ? ` The right number is ${readable(String(doc.rightPhone))}.` : ''}` : null,
+    id, title: called(list, config, doc), href: state.href, sure: own ? f.sure(mine) && !another : f.sure(hit.now | hit.then), mentions: Boolean(under), places: places.slice(0, most), more: Math.max(0, places.length - most), seen, open, goes: Boolean(when), once: !yours.includes('{'),
+    about: list === 'enquiries' ? `Sent on ${momentInWords(String(doc.createdAt))} with the number ${readable(String(doc.phone))}.${doc.rightPhone ? ` The right number is ${readable(String(doc.rightPhone))}.` : ''}`
+      : list === 'orders' ? `Made on ${momentInWords(String(doc.placedAt ?? doc.createdAt))} for ${doc.buyerName || 'somebody whose name is not entered'}${doc.phoneClean ? ` with the number ${readable(`+${doc.phoneClean}`)}` : ''}.`
+      : list === 'complaints' ? `Received on ${momentInWords(String(doc.receivedAt ?? doc.createdAt))} from ${doc.name}.` : null,
     careful: under ? `What you typed stands only under ${under}, so this may be about somebody else. Do not delete it for this person alone.` : another ? 'The name is not the one you typed. A family can share a number or an address, so make sure before you tick this.' : null,
     notes: [
       state.note && (open.length ? state.note : `${state.note} ${STAFF}`),
@@ -149,7 +167,7 @@ async function told(list: string, config: Config, id: Id, states: State[], hit: 
       waits && state.live ? 'It also stands in a change that is not published yet.' : null,
       older ? `It stands in ${older === 1 ? '1 earlier version' : `${older} earlier versions`} too.` : null,
     ].filter((n) => typeof n === 'string'),
-    says: line(list, { state, first, title: called(list, config, LOOKED_IN[list].theirs ? first.doc : doc), seen, ours, under, open, waits, older, goes }), name: under || another ? undefined : (person.map((box) => doc[box]).find(Boolean) as string | undefined),
+    says: line(list, { state, first, title: called(list, config, LOOKED_IN[list].theirs ? first.doc : doc), seen, ours, under, open, waits, older, goes: when }), name: under || another ? undefined : (person.map((box) => doc[box]).find(Boolean) as string | undefined),
   }
 }
 
@@ -157,6 +175,8 @@ async function told(list: string, config: Config, id: Id, states: State[], hit: 
 export async function lookFor(req: PayloadRequest, sought: Sought, most = { entries: 50, places: 6 }): Promise<Look> {
   const { payload } = req, f = finder(sought), found = await lookInto(payload, f), lists: Found[] = []
   let at: ReturnType<typeof shownAt> | undefined
+  // One question after the other, like all of it.
+  const s = await payload.findGlobal({ slug: 'selling', depth: 0, overrideAccess: true, req }), house = await payload.findGlobal({ slug: 'site-settings', depth: 0, overrideAccess: true, req }), site = { s, house, now: new Date() }
   const shown: Shown = async (list, id) => (await (at ??= shownAt(payload, req)))(list, id)
   const once = (updatedAt: unknown) => `Only in an earlier version, of ${momentInWords(String(updatedAt))}.`
 
@@ -166,7 +186,7 @@ export async function lookFor(req: PayloadRequest, sought: Sought, most = { entr
       const [hit] = hits.values(), href = `/admin/globals/${list}`, asked = { slug: list as GlobalSlug, depth: 0, overrideAccess: false, disableErrors: true, req }
       const doc = (await payload.findGlobal(asked)) as unknown as Row | null, states: State[] = doc ? [{ doc, live: true, href }] : []
       if (doc && hit.version && !f.enough(hit.now)) for (const v of (await payload.findGlobalVersions({ ...asked, where: { id: { equals: hit.version } } })).docs) states.push({ doc: v.version as unknown as Row, old: true, href: `${href}/versions/${v.id}`, note: once(v.updatedAt) })
-      lists.push({ list, name: String(setting.label), href, count: 1, closed: doc ? 0 : 1, rest: 0, entries: doc ? [await told(list, setting, list, states, hit, f, most.places, shown)] : [] })
+      lists.push({ list, name: String(setting.label), href, count: 1, closed: doc ? 0 : 1, rest: 0, entries: doc ? [await told(list, setting, list, states, hit, f, most.places, shown, site)] : [] })
       continue
     }
     const { config } = payload.collections[list as CollectionSlug], href = `/admin/collections/${list}`, drafts = Boolean(config.versions?.drafts)
@@ -190,10 +210,10 @@ export async function lookFor(req: PayloadRequest, sought: Sought, most = { entr
       states.get(v.parent)!.push({ doc: v.version, old: true, href: `${now.href}/versions/${v.id}`, note: [now.note, once(v.updatedAt)].filter(Boolean).join(' ') })
     }
     const entries: Entry[] = []
-    for (const id of here) entries.push(await told(list, config, id, states.get(id)!, hits.get(id)!, f, most.places, shown))
+    for (const id of here) entries.push(await told(list, config, id, states.get(id)!, hits.get(id)!, f, most.places, shown, site))
     lists.push({ list, name: String(config.labels.plural), href, count: ids.length, closed: ids.length - may.length, rest: entries[0]?.once ? 0 : may.length - first.length, entries })
   }
-  const { complaints } = await payload.findGlobal({ slug: 'site-settings', depth: 0, overrideAccess: true, req })
+  const { complaints } = site.house
   return { lists, contact: [complaints?.name, complaints?.phone, complaints?.email].filter(Boolean).join(', ') || null }
 }
 

@@ -282,7 +282,7 @@ export interface Piece {
   labour?: number | null;
   hallmarkCharge?: number | null;
   /**
-   * Not used yet. Once online buying is open, every piece can be bought unless you choose otherwise here.
+   * Once online buying is open, every piece can be bought unless you choose otherwise here.
    */
   sellingMode?: ('buy' | 'enquire') | null;
   /**
@@ -12680,7 +12680,10 @@ export interface Selling {
    * At the latest 90 days after sending.
    */
   keepPanDays: number;
-  enquiryMonths: number;
+  /**
+   * Recommended: 13. From then on the site deletes older ones by itself, and every form for enquiries says how long they are kept. Empty: they stay until the owner deletes them, and the forms say nothing about it. Online buying cannot open without it.
+   */
+  enquiryMonths?: number | null;
   /**
    * Written by the site. The test mail is sent on the tab “Check”.
    */

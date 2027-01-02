@@ -67,7 +67,7 @@ async function aShop(base: string, admin: Who, run: Run) {
     await save('boutiques', { ...shop, name: 'Test House Calicut', slug: 'test-house-calicut', locality: 'Calicut', phone: '+91 98000 00002' })
     await save('users', { ...deepa, name: 'Deepa', role: 'editor' })
     await save('globals/site-settings', { email: HOUSE })
-    await save('globals/selling', { on: true, alertsTo: [HOUSE], legalName: 'Test House LLP', businessForm: 'llp', companyNumber: 'AAA-0001', headOffice: '1 Test Road, Kochi 682001', gstin: '32ABCDE1234F1Z5', courierName: 'Test Courier', courierContract: 'C 1', courierLimit: 1000000, courierInsurer: 'Test Insurer' })
+    await save('globals/selling', { on: true, alertsTo: [HOUSE], legalName: 'Test House LLP', enquiryMonths: 13, businessForm: 'llp', companyNumber: 'AAA-0001', headOffice: '1 Test Road, Kochi 682001', gstin: '32ABCDE1234F1Z5', courierName: 'Test Courier', courierContract: 'C 1', courierLimit: 1000000, courierInsurer: 'Test Insurer' })
     let day = 0, rings = 0, people = 0
     /** From now on gold costs something else. */
     const gold = () => save('globals/gold-rate', { rate22: 11000 + (day++ % 2) * 100, rateDate: new Date().toISOString(), automatic: false, sure: true })

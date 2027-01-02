@@ -83,6 +83,7 @@ export function missing({ s, house, facts, env, pages, boutiques, now }: Asked):
       ...unless(s.businessForm !== 'company' || is(person?.nodalOfficer), 'The nodal officer is missing. The name is entered in the site settings, beside who answers complaints.'),
       ...SELLER_PAGES.flatMap(({ field, name }) => unless(field === 'accessPage' || pages[field], `This page is not published yet: ${name}.`)),
       ...unless(boutiques.some((b) => is(b.streetAddress) && is(b.phone) && b.hours?.some((h) => h.days?.length)), 'There is no boutique with an address, a phone number and opening hours.'),
+      ...unless(s.enquiryMonths, 'It is not entered how many months an enquiry is kept. The box stands under “Rarely changed”.'),
       ...unless(checked || open, unchecked),
       ...unless(server, 'The site cannot send mail. The mail server is entered at the host, not here.'), ...unless(!server || (s.mailProvenAt && (same || open)), 'No test mail has arrived yet.'),
       ...unless(is(env.CRON_SECRET), 'The timer is not set (CRON_SECRET).'),
