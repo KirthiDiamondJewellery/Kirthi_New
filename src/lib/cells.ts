@@ -20,12 +20,13 @@ export const plainly = (s: string) => oneLine(s.normalize('NFC').replace(/[\u00a
 const orList = (words: string[]) => `${words.slice(0, -1).join(', ')} or ${words.at(-1)}`
 
 /** What a cell shows on the screen, in one line. */
-export const inWords = (cell: Cell) => oneLine(typeof cell !== 'object' ? String(cell ?? '') : 'day' in cell ? dayInWords(cell.day) : 'time' in cell ? cell.time : cell.fault)
+export const inWords = (cell: Cell) => oneLine(typeof cell !== 'object' ? String(cell ?? '') : 'day' in cell ? dayInWords(cell.day) : 'time' in cell ? cell.time : 'percent' in cell ? `${cell.percent}%` : cell.fault)
 /** What somebody writes where there is nothing to say, and where the same is meant as in the row above. An error that was copied from another list comes as words. */
 const NOTHING = /^([-–—.]+|n\.?\/?a\.?)$/i, ABOVE = /^[-–—\s]*(["“”„″〃]|''|’’|,,|do|ditto|same|(same )?as above)[-–—.\s]*$/i, ERROR = /^(#[A-Z]+(\/0)?[!?]|#N\/A|#{3,}|Err:\d+)$/
 /** What stands in a cell, or nothing. `instead`: what to do when a tick or a date stands in it. */
 function said(cell: Cell, instead: string): string | null {
   if (typeof cell === 'boolean') return wrong(`there is a tick in this cell. ${instead}`)
+  if (typeof cell === 'object' && 'percent' in cell) return inWords(cell)
   if (typeof cell === 'object' && !('fault' in cell)) return wrong(`the spreadsheet has made a ${'day' in cell ? 'date' : 'time'} of this, ${inWords(cell)}. ${instead}`)
   if (typeof cell === 'object' && !cell.fault) return wrong('there is a formula in this cell whose result was not saved. Open the file in Excel, save it again, or write the value itself.')
   // A sum keeps traces of how a computer counts, such as 4.2000000000000455, which nobody has written and no cell shows.
@@ -83,7 +84,7 @@ const figure = ({ unit, same = [], other = [], write, weight, money, time }: Fig
   // Paise have two figures, but for those that a formula has worked out.
   if (money && typeof cell === 'string' && /^[1-9]\d{0,2}\.\d{3}$/.test(n)) unclear(`Write ${n.replace('.', '')} or ${Number(n)}.`)
   if (Number(n) < 0 || (weight && !Number(n))) wrong(`“${s}” cannot be right. Leave the cell empty if it is not known.`)
-  // Many shops reckon their labour in per cent, and of “14%” a cell for figures makes 0.14. Taken for rupees it would leave the labour out of the price.
+  // Of labour in per cent a cell for figures may make 0.14. Taken for rupees it would leave the labour out of the price.
   if (money && Number(n) && Number(n) < money) unclear(write, money > 1 ? `looks like ${Number(n) < 1 ? times(100) : Number(n)} per cent` : 'is less than one rupee')
   return times(turned ?? 1)
 }
@@ -96,13 +97,36 @@ export const FIGURES = {
   many: figure({ unit: /^(nos?|pcs?|pieces?|stones?)$/i, write: 'Write the number of stones, for example 12.' }),
   days: figure({ unit: /^days?$/i, same: [[/^weeks?$/i, 7]], other: [[/^months?$/i, 30]], write: 'Write the number of days, for example 21.', time: true }),
   rupees: figure({ ...RUPEES, write: 'Write the whole amount in rupees, for example 120000.', money: 1 }),
-  labour: figure({ ...RUPEES, write: 'Write the labour of the whole piece in rupees, for example 11200.', money: 100 }),
+}
+/** The heading over the way in which the labour is reckoned. */
+export const HOW_LABOUR = 'How is the labour reckoned?'
+const labourWhole = figure({ ...RUPEES, write: `Choose under “${HOW_LABOUR}” what the number means, or write the amount for the whole piece in rupees, for example 11200.`, money: 100 }), labourGram = figure({ ...RUPEES, write: 'Write the rupees for each gram of gold, for example 850.', money: 1 })
+const labourPercent = figure({ unit: /^(%|per ?cent|pct)$/i, write: 'Write the per cent of the gold as a figure alone, for example 14.' })
+/**
+ * The number of the labour. `chosen` is the way that stands in the column beside it, or nothing. Many write the way behind
+ * the number, “14%” or “850 per gram”, and then it counts without the other column. Where the two say different things,
+ * neither is chosen.
+ */
+export function labour(cell: Cell, chosen: Option | null): { n: number; by: string } | null {
+  const s = said(cell, 'Write the number, for example 11200.'), no = (is: string) => wrong(`“${s}” is ${is}, and “${chosen!.label}” is chosen under “${HOW_LABOUR}”. Correct one of the two.`)
+  if (s === null) return null
+  const [, percent] = /^(.*?\d\s*(?:%|per ?cent|pct))(?:\s+of\s+(?:the\s+)?gold)?\.?$/i.exec(s) ?? [], [, gram] = /^(.*\d.*?)\s*(?:\/|\bper|\b(?:for )?(?:an?|each|every))\s*(?:g|gr|gms?|gram(?:me)?s?)(?:\s+of\s+(?:the\s+)?gold)?\.?$/i.exec(s) ?? []
+  if (chosen && percent && chosen.value !== 'percent') no('a per cent of the gold')
+  if (chosen && gram && chosen.value !== 'gram') no('for each gram')
+  if (!percent && chosen?.value === 'percent' && /₹|rs|inr|rupee|lakh|\//i.test(s)) no('an amount in rupees')
+  if (/^\d+,\d+\D*$/.test(percent ?? '')) wrong(`“${s}” is not clear. Write ${percent.replace(',', '.').replace(/\D*$/, '')}%.`)
+  const by = percent ? 'percent' : gram ? 'gram' : (chosen?.value ?? 'amount'), n = (by === 'percent' ? labourPercent : by === 'gram' ? labourGram : labourWhole)(percent ?? gram ?? cell)
+  // The sign was lost on the way from another list.
+  if (by === 'percent' && !percent && n && n < 1) wrong(`“${s}” is not clear. Write ${Number((n * 100).toPrecision(12))} if that is meant.`)
+  return n === null ? null : { n, by }
 }
 
 export type Option = { label: string; value: string }
 export const optionsOf = (field?: FlattenedField): Option[] => ((field as { options?: (string | Option)[] } | undefined)?.options ?? []).map((o) => (typeof o === 'string' ? { label: o, value: o } : o))
 /** Words that say the same as one of the admin. */
 const ALSO: Record<string, string> = { ready: 'available', labgrown: 'laboratory-grown' }
+/** The ways to reckon the labour, in fewer words than those of the admin. */
+const WAYS: [RegExp, string][] = [[/%|per ?cent/i, 'percent'], [/\bgrams?\b|\/ ?g|\bgm/i, 'gram'], [/rupees|\brs\b|amount|whole/i, 'amount']]
 /** One of the choices of the admin, by its words, however they are written. */
 export function choice(cell: Cell, options: Option[], also = (s: string) => ALSO[bare(s)]): string | null {
   const s = words(cell)
@@ -112,6 +136,8 @@ export function choice(cell: Cell, options: Option[], also = (s: string) => ALSO
 }
 /** The purity of gold, by either of its numbers: “22K”, “916”, “18 carat (750)”. */
 export const purity = (cell: Cell, options: Option[]) => choice(cell, options, (s) => { const all = s.match(/\d+/g) ?? []; return PURITIES.find((p) => all.length && all.every((n) => numbersOf(p).includes(n)))! })
+
+export const way = (cell: Cell, options: Option[]) => choice(cell, options, (s) => WAYS.find(([is]) => is.test(s))?.[1] ?? '')
 
 export function yes(cell: Cell): boolean | null {
   if (typeof cell === 'boolean') return cell
@@ -142,10 +168,10 @@ export function dayOf(cell: Cell, today: string): string | null {
 }
 
 /** What the admin itself says of a value: its limits and its rules, so that they stand in one place. */
-export function askAdmin(value: unknown, field: FlattenedField | { validate: unknown }, written: Cell, config: SanitizedConfig) {
-  const { min, max, validate } = field as { min?: number; max?: number; validate?: Validate }, no = (says: string) => wrong(`“${oneLine(String(written))}” cannot be entered. ${says}`)
+export function askAdmin(value: unknown, field: FlattenedField | { validate: unknown }, written: Cell, config: SanitizedConfig, beside: Record<string, unknown> = {}) {
+  const { min, max, validate } = field as { min?: number; max?: number; validate?: Validate }, no = (says: string) => wrong(`“${inWords(written)}” cannot be entered. ${says}`)
   if (typeof value === 'number' && ((min !== undefined && value < min) || (max !== undefined && value > max))) no(max === undefined ? `Write a number, at least ${min}.` : `Write a number from ${min} to ${max}.`)
   // The rules that Payload brings along want these things too, and have nothing to say here: the kind of the value and its limits are known.
-  const says = validate?.(value, { ...field, data: {}, siblingData: {}, req: { payload: { config }, t: String } } as never)
+  const says = validate?.(value, { ...field, data: beside, siblingData: beside, req: { payload: { config }, t: String } } as never)
   if (typeof says === 'string') no(says)
 }

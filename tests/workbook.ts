@@ -29,7 +29,7 @@ export function zip(files: Record<string, string | Buffer | Packed>, { long = fa
   return Buffer.concat([...parts, all, far, end])
 }
 
-export type Value = string | number | boolean | null | undefined | { day: string } | { time: string }
+export type Value = string | number | boolean | null | undefined | { day: string } | { time: string } | { percent: number }
 const X = 'http://schemas.openxmlformats.org', MAIN = `${X}/spreadsheetml/2006/main`, HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
 export const escaped = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 const column = (i: number): string => (i < 26 ? '' : column(Math.floor(i / 26) - 1)) + String.fromCharCode(65 + (i % 26))
@@ -46,8 +46,8 @@ export function parts(sheets: string[], more: Record<string, string | Buffer> = 
     '_rels/.rels': rels(rel('rId3', 'extended-properties', 'docProps/app.xml') + rel('rId1', 'officeDocument', 'xl/workbook.xml')),
     'xl/workbook.xml': `${HEAD}<workbook xmlns="${MAIN}" xmlns:r="${X}/officeDocument/2006/relationships"><workbookPr defaultThemeVersion="166925"/><sheets>${sheets.map((s, i) => `<sheet name="${escaped(s)}" sheetId="${i + 7}" r:id="rId${i + 1}"/>`).join('')}</sheets><calcPr calcId="191029"/></workbook>`,
     'xl/_rels/workbook.xml.rels': rels(sheets.map((_, i) => rel(`rId${i + 1}`, 'worksheet', `worksheets/sheet${i + 1}.xml`)).join('') + rel('rId98', 'styles', 'styles.xml') + rel('rId99', 'sharedStrings', 'sharedStrings.xml')),
-    // The first style is for everything, the second for days, the third for words, the fourth for rupees, the fifth for a time.
-    'xl/styles.xml': `${HEAD}<styleSheet xmlns="${MAIN}"><numFmts count="1"><numFmt numFmtId="164" formatCode="&quot;Rs&quot;\\ #,##0"/></numFmts><cellStyleXfs count="1"><xf numFmtId="14" fontId="0"/></cellStyleXfs><cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="14" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="20" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs></styleSheet>`,
+    // The first style is for everything, the second for days, the third for words, the fourth for rupees, the fifth for a time, the sixth for a per cent.
+    'xl/styles.xml': `${HEAD}<styleSheet xmlns="${MAIN}"><numFmts count="1"><numFmt numFmtId="164" formatCode="&quot;Rs&quot;\\ #,##0"/></numFmts><cellStyleXfs count="1"><xf numFmtId="14" fontId="0"/></cellStyleXfs><cellXfs count="6"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="14" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="20" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="9" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs></styleSheet>`,
     ...more,
   }
 }
@@ -55,7 +55,7 @@ export function parts(sheets: string[], more: Record<string, string | Buffer> = 
 /** A workbook with these rows, in the way Excel writes one. A row that is `null` is left out, as Excel leaves out an empty one. */
 export function book(sheets: Record<string, (Value[] | null)[]>) {
   const words: string[] = [], word = (s: string) => (words.includes(s) ? words.indexOf(s) : words.push(s) - 1)
-  const cell = (v: Value, at: string) => (v == null || v === '' ? '' : typeof v === 'string' ? `<c r="${at}" s="2" t="s"><v>${word(v)}</v></c>` : typeof v === 'number' ? `<c r="${at}"><v>${v}</v></c>` : typeof v === 'boolean' ? `<c r="${at}" t="b"><v>${Number(v)}</v></c>` : 'day' in v ? `<c r="${at}" s="1"><v>${serial(v.day)}</v></c>` : `<c r="${at}" s="4"><v>${part(v.time)}</v></c>`)
+  const cell = (v: Value, at: string) => (v == null || v === '' ? '' : typeof v === 'string' ? `<c r="${at}" s="2" t="s"><v>${word(v)}</v></c>` : typeof v === 'number' ? `<c r="${at}"><v>${v}</v></c>` : typeof v === 'boolean' ? `<c r="${at}" t="b"><v>${Number(v)}</v></c>` : 'day' in v ? `<c r="${at}" s="1"><v>${serial(v.day)}</v></c>` : 'percent' in v ? `<c r="${at}" s="5"><v>${v.percent / 100}</v></c>` : `<c r="${at}" s="4"><v>${part(v.time)}</v></c>`)
   const pages = Object.values(sheets).map((rows) => `${HEAD}<worksheet xmlns="${MAIN}"><sheetData>${rows.map((row, r) => (row ? `<row r="${r + 1}" spans="1:${row.length}">${row.map((v, c) => cell(v, column(c) + (r + 1))).join('')}</row>` : '')).join('')}</sheetData></worksheet>`)
   return zip({
     ...parts(Object.keys(sheets)), ...Object.fromEntries(pages.map((xml, i) => [`xl/worksheets/sheet${i + 1}.xml`, xml])),

@@ -149,14 +149,26 @@ it('of a diamond it is said whether it is natural or laboratory-grown', async ()
 
 describe('an amount that is no amount in rupees is refused', () => {
   const field = (name: string) => payload.collections.pieces.config.flattenedFields.find((f) => f.name === name) as unknown as { validate: (v: unknown, o: object) => unknown }
-  it('labour in per cent, or a part of a rupee, because the price would then leave it out', async () => {
-    const labour = 'Write the labour of the whole piece in rupees, not in per cent. For example 11200.', amount = 'Write the whole amount in rupees, for example 120000.'
+  it('labour that can only be a per cent, or a part of a rupee, because the price would then leave it out', async () => {
+    const labour = 'Write the labour of the whole piece in rupees, for example 11200. For a per cent of the gold, or rupees for each gram, choose that under “How it is reckoned”.', amount = 'Write the whole amount in rupees, for example 120000.'
     const says = (name: string, value: unknown) => field(name).validate(value, { ...field(name), data: {}, siblingData: {} })
     expect([0.14, 14, 99.5, -100].map((v) => says('labour', v))).toEqual(Array(4).fill(labour))
     expect([null, undefined, 0, 100, 11200.5].map((v) => says('labour', v))).toEqual(Array(5).fill(true))
     for (const name of ['diamondValue', 'colouredStoneValue', 'hallmarkCharge']) expect([name, ...[0.25, -1, null, 0, 1, 45].map((v) => says(name, v))]).toEqual([name, amount, amount, true, true, true, true])
     const r = await publish({ labour: 14 })
-    expect([r.status, r.says]).toEqual([400, expect.stringContaining('Price > Labour (Rs)')])
+    expect([r.status, r.says]).toEqual([400, expect.stringContaining('Price > Labour')])
+  })
+  it('labour that is reckoned from the gold, on a piece without gold or with a fixed price, and what to do is said', async () => {
+    const gold = { goldWeight: 4.2, goldPurity: '18kt', labour: 14 }
+    for (const labourBy of ['gram', 'percent']) {
+      const good = await publish({ ...gold, labourBy }), at = `/pieces/${good.doc!.id}`
+      expect([good.status, good.doc!.labourBy]).toEqual([201, labourBy])
+      expect([(await publish({ ...gold, labourBy, goldPurity: 'none', goldWeight: null })), await ask('PATCH', at, { goldPurity: 'none' }), await ask('PATCH', at, { price: 90000, priceAgain: 90000, _status: 'published' })].map((r) => [r.status, /Price > How it is reckoned/.test(r.says)])).toEqual(Array(3).fill([400, true]))
+      expect((await ask('PATCH', at, { price: 90000, priceAgain: 90000, labourBy: 'amount', labour: 0, _status: 'published' })).status).toBe(200)
+    }
+    expect((await publish({ ...gold, labour: 301, labourBy: 'percent' })).says).toContain('Price > Labour')
+    // What was there before this could be chosen, and what is sent without it, is one amount.
+    expect((await publish({ ...gold, labour: 11200 })).doc!.labourBy).toBe('amount')
   })
 })
 

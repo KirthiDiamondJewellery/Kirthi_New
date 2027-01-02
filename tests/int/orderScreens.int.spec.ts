@@ -283,6 +283,16 @@ describe('what stands on the screens', () => {
     expect((await board('editor')).match(/<h3>Complaints[\s\S]*?<\/section>/)![0].match(/kd-urgent/g)).toHaveLength(1)
     expect(all['Selling online'][0]).toMatch(/^Razorpay’s three keys are not set\. .* \d+ more things are missing\.$/)
   })
+  it('asks about labour that looks like a slip, of every piece on the site that is not sold, and says nothing where there is none', async () => {
+    expect(Object.keys(await cards('editor'))).not.toContain('Labour to look at')
+    await payload.updateGlobal({ slug: 'gold-rate', data: { rate22: 11000, rate18: 9005, rate24: 12010, rateDate: new Date().toISOString(), automatic: true } as never, context: { internal: true } })
+    for (const [name, x] of [['Odd ring', { labour: 140, labourBy: 'percent' }], ['Dear ring', { labour: 11200, labourBy: 'gram', sellingMode: 'enquire' }], ['Usual ring', { labour: 14, labourBy: 'percent' }]] as const) await piece(name, x)
+    // The quiet ring is paid for: nobody sees its price any more.
+    await payload.update({ collection: 'pieces', id: fresh.piece, data: { labour: 140, labourBy: 'percent' } })
+    const card = (await cards('editor'))['Labour to look at']
+    expect(card).toEqual(expect.arrayContaining(['Dear ring', 'Labour is ₹11,200 for each gram, and a gram of this gold costs ₹9,005 today. Is that right?', 'Odd ring', 'Labour is 140 per cent of the gold. Is that right?']))
+    expect(card).toHaveLength(5)
+  })
   it('a contributor is asked for the piece in the showcase, and sees no order, no complaint and no name', async () => {
     const html = await board('contributor'), all = await cards('contributor')
     expect([html.includes('Is Waiting anklet still in the showcase?'), html.includes('Star pendant'), /Secret|W2627|\/admin\/collections\/(orders|complaints)|globals\/selling"/.test(html), Object.keys(all).some((k) => ['Orders', 'Complaints', 'Selling online'].includes(k))]).toEqual([true, false, false, false])

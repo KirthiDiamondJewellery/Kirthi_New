@@ -6,11 +6,11 @@ import sharp from 'sharp'
 import { whole } from '@/fields'
 import { huidsOf, sameReport, tidyHuid, tidyNumber } from '@/hooks/pieces'
 import type { Piece as Entry } from '@/payload-types'
-import { askAdmin, bare, choice, dayOf, exactly, FIGURES, inWords, isoDay, line, lines, numbered, optionsOf, paragraphs, plainly, purity, Wrong, wrong, yes } from './cells'
+import { askAdmin, bare, choice, dayOf, exactly, FIGURES, HOW_LABOUR, inWords, isoDay, labour, line, lines, numbered, optionsOf, paragraphs, plainly, purity, way, Wrong, wrong, yes } from './cells'
 import { LIMITS, MB, MEDIA_TYPES } from './fileKinds'
 import { indiaDate, noonOf } from './india'
 import { isDiamond, puritiesIn } from './pieceWords'
-import { isRated, NO_GOLD, priceOf, purityInWords } from './pricing'
+import { isRated, LABOUR_WAYS, NO_GOLD, priceOf, purityInWords } from './pricing'
 import { type Cell, NUMBERS, type Sheet, sheetsIn } from './sheet'
 import { andList, oneLine } from './text'
 
@@ -23,7 +23,7 @@ import { andList, oneLine } from './text'
 type Row = Record<string, unknown>
 type Kind = 'Pieces' | 'Stones' | 'Photographs'
 /** What the workbook, the folder and the calendar know. */
-type Known = { field?: FlattenedField; today: string; piece: (words: string) => Piece; file: (words: string) => string }
+type Known = { field?: FlattenedField; today: string; piece: (words: string) => Piece; file: (words: string) => string; is: Row }
 /** The drawers of the Boutique. A category of the house's own is taken as it is written. */
 export const CATEGORIES = ['Ring', 'Earrings', 'Pendant', 'Necklace', 'Mangalsutra', 'Choker', 'Chain', 'Bracelet', 'Bangle', 'Nose pin', 'Brooch', 'Cufflinks', 'Set']
 const one = (s: string) => bare(s).replace(/(?<=ch|sh|x)es$|s$/, '')
@@ -38,6 +38,14 @@ const READ = {
   category: (cell: Cell) => { const s = line(cell); return s && (CATEGORIES.find((c) => one(c) === one(s)) ?? s) },
   choice: (cell: Cell, { field }: Known) => (field?.name === 'goldPurity' ? purity : choice)(cell, optionsOf(field)),
   ready: (cell: Cell, { field }: Known) => choice(cell, [...optionsOf(field), SOLD]),
+  way: (cell: Cell, { field }: Known) => way(cell, optionsOf(field)),
+  /** The way in which it is reckoned may stand behind the number, and is then entered as if it had been chosen. Without an answer to the way, because that was not clear, nothing is said of the number. */
+  labour: (cell: Cell, { is }: Known) => {
+    if (is.labourBy === undefined) return null
+    const found = labour(cell, is.labourBy ? LABOUR_WAYS.find((o) => o.value === is.labourBy)! : null)
+    if (found) is.labourBy = found.by
+    return found && found.n
+  },
   /** One of the admin, or the name of another. */
   laboratory: (cell: Cell, { field }: Known) => { const s = line(cell); return s && (optionsOf(field).find((o) => bare(o.label) === bare(s))?.value ?? s) },
   boutique: (cell: Cell) => choice(cell, BOUTIQUES.map((b) => ({ label: b, value: b })), (s) => TOWNS[bare(s)]),
@@ -55,7 +63,7 @@ export const SHEETS: Record<Kind, Column[]> = {
     ['Category', 'category', 'category'], ['Collection', 'collection', 'entry'], ['Short description', 'shortDescription', 'lines'], ['Description', 'description', 'paragraphs'], ['The story of its design', 'designStory', 'paragraphs'],
     ['Metal', 'metal', 'line'], ['Gold purity', 'goldPurity', 'choice'], ['Gross weight (g)', 'grossWeight', 'grams'], ['Net weight (g)', 'netWeight', 'grams'], ['Gold to charge (g), if not the net weight', 'goldWeight', 'grams'],
     ['Measurements', 'dimensions', 'line'], ['Size', 'sizes', 'line'], ['Is it a ring?', 'isRing', 'yes'], ['Inner diameter (mm)', 'ringInside', 'millimetres'],
-    ['Diamonds (Rs)', 'diamondValue', 'rupees'], ['Coloured stones (Rs)', 'colouredStoneValue', 'rupees'], ['Labour (Rs)', 'labour', 'labour'], ['Hallmarking (Rs)', 'hallmarkCharge', 'rupees'], ['Fixed price instead (Rs, with GST)', 'price', 'rupees'],
+    ['Diamonds (Rs)', 'diamondValue', 'rupees'], ['Coloured stones (Rs)', 'colouredStoneValue', 'rupees'], [HOW_LABOUR, 'labourBy', 'way'], ['Labour', 'labour', 'labour'], ['Hallmarking (Rs)', 'hallmarkCharge', 'rupees'], ['Fixed price instead (Rs, with GST)', 'price', 'rupees'],
     ['How it is sold', 'sellingMode', 'choice'], ['Is it ready, or made to order?', 'availability', 'ready'], ['Days until delivery', 'promiseDays', 'days'], ['What can be changed on request?', 'customisable', 'lines'], ['Care', 'care', 'lines'],
     ['Report from', 'certificateLab', 'laboratory'], ['Report number', 'certificateNumber', 'exact'], ['HUID', 'huid', 'exact'], ['No hallmark, because', 'hallmarkExempt', 'choice'], ['Which boutique has it?', 'liesAt', 'boutique'],
   ),
@@ -176,7 +184,9 @@ export async function readPieces(folder: string, config: SanitizedConfig, now = 
   const first = (kind: Kind, box: string) => (FIELDS[kind].find((f) => f.name === box) as { defaultValue?: unknown }).defaultValue ?? null
 
   // 1. Which sheet is which, and in which row and which columns its headings stand.
-  const columnOf = (kind: Kind, cell: Cell) => (typeof cell === 'string' ? SHEETS[kind].find((c) => [c.heading, plainHeading(c.heading)].some((h) => bare(h) === bare(cell))) : undefined)
+  /** A copy of the workbook from the days when all labour was in rupees is read as before. */
+  const WAS: Record<string, string> = { labour: 'Labour (Rs)' }
+  const columnOf = (kind: Kind, cell: Cell) => (typeof cell === 'string' ? SHEETS[kind].find((c) => [c.heading, plainHeading(c.heading), WAS[c.box] ?? c.heading].some((h) => bare(h) === bare(cell))) : undefined)
   /** The row that has the most of the headings: a title may stand above it. */
   const headOf = (sheet: Sheet, kind: Kind) => sheet.rows.slice(0, 20).map((r) => ({ ...r, at: r.cells.map((c) => columnOf(kind, c)) })).reduce<(Sheet['rows'][number] & { at: (Column | undefined)[] }) | null>((best, r) => (r.at.filter(Boolean).length > (best?.at.filter(Boolean).length ?? 0) ? r : best), null)
   const used = new Set<Sheet>(), isKind = (s: Sheet, kind: string) => bare(s.name) === bare(kind)
@@ -218,7 +228,7 @@ export async function readPieces(folder: string, config: SanitizedConfig, now = 
     const begins = pieces.filter(({ reference }) => bare(reference) && beginning(reference).test(name))
     return { found: begins.filter((p) => begins.every((o) => bare(o.reference).length <= bare(p.reference).length)), n: Infinity, loose: true }
   }
-  const known: Known = {
+  const known: Omit<Known, 'is'> = {
     today,
     piece: (words) => { const found = fitting(words); return found.length === 1 ? found[0] : wrong(found.length ? `“${words}” fits ${andList(found.map((p) => p.reference))}. Write it as it stands on the sheet “Pieces”.` : `“${words}” is not on the sheet “Pieces”.${meant(words, pieces.map((p) => p.reference), numbered)} Write it as it stands there.`) },
     file: (cell) => {
@@ -238,9 +248,9 @@ export async function readPieces(folder: string, config: SanitizedConfig, now = 
       for (const c of SHEETS[kind]) {
         const cell = cells.get(c), field = FIELDS[kind].find((f) => f.name === c.box)
         try {
-          let value: unknown = READ[c.is](cell, { ...known, field })
+          let value: unknown = READ[c.is](cell, { ...known, field, is })
           if (value !== null && c.box in TIDY) value = TIDY[c.box as keyof typeof TIDY]({ value })
-          if (value !== null && (c.is in FIGURES || c.is === 'exact')) askAdmin(value, c.is === 'many' ? { validate: whole(1) } : field!, cell, config)
+          if (value !== null && (c.is in FIGURES || c.is === 'labour' || c.is === 'exact')) askAdmin(value, c.is === 'many' ? { validate: whole(1) } : field!, cell, config, { labourBy: is.labourBy })
           if (value === null && c.is === 'piece' && is.filename) { const { found } = byName(is.filename as string); value = found.length === 1 ? found[0] : null }
           is[c.box] = value
           if (value === null && c.needs) empty.push(c)
@@ -279,6 +289,9 @@ export async function readPieces(folder: string, config: SanitizedConfig, now = 
     if (p.ringInside && !ring) no('ringInside', 'only a ring has one. Write Yes under “Is it a ring?”, or empty this cell.')
     const named = puritiesIn(metal ?? ''), gold = (/\bgold\b/i.test(metal ?? '') || named.length > 0) && !/plated|vermeil|filled|gilt/i.test(metal!)
     if (gold && goldPurity && (goldPurity === NO_GOLD || (named.length && !named.includes(goldPurity as never)))) no('goldPurity', `${called(goldPurity)} is chosen, and the metal is “${metal}”. Correct one of the two.`)
+    const fromGold = p.labourBy === 'gram' || p.labourBy === 'percent'
+    if (fromGold && goldPurity === NO_GOLD) no('labour', 'there is no gold in this piece, so its labour cannot be reckoned from the gold. Write the amount for the whole piece in rupees.')
+    else if (fromGold && p.price) no('labour', 'a fixed price is written for this piece, so nothing is reckoned from the gold. Empty this cell, or the fixed price.')
     if (!reference || twin) continue
     const like = pieces.find((o) => numbered(o.reference) === numbered(reference))
     if (like) remarks.push(`Only a hyphen or a blank tells ${reference} from ${like.reference}. Each is loaded as a piece of its own. If they are one, take one of the two rows out.`)
@@ -312,13 +325,17 @@ export async function readPieces(folder: string, config: SanitizedConfig, now = 
     if (stones.some((s) => /diamond/i.test(s.type) && Number.isInteger(s.carat) && s.carat! > 2 && each(s) >= 1)) note(reference, 'The diamonds of {} weigh a carat or more each. If cents are meant, write 0.30 for 30: a hundred of them are one carat.')
     if (sold) continue
     if (!p.price && p.sellingMode !== 'enquire' && purityInWords(p.goldPurity) && !isRated(p.goldPurity)) note(reference, 'There is no rate of the day for the gold of {}, so the site works out no price, and nobody can buy it online. Write one under “Fixed price instead”.')
+    const LOOK = 'Look whether that is meant.', by = p.labourBy, n = p.labour
+    if (by !== 'amount' && n === null) note(reference, 'It is chosen for {} how the labour is reckoned, and its number is missing. Without it the site works out no price. Write it, or 0 if there is none.')
+    if (n && by === 'percent' && (n > 60 || n < 1)) note(reference, `The labour of {} is ${n > 60 ? 'more than 60' : 'less than 1'} per cent of the gold. ${LOOK}`)
+    if (n && by === 'gram' && (n < 100 || n > 5000)) note(reference, `The labour of {} is ${n < 100 ? 'less than 100' : 'more than 5000'} rupees for each gram of gold. ${n < 100 ? LOOK : 'Look whether it is the amount for the whole piece.'}`)
     if (!priceOf(p, ANY_RATE, 0)) continue
     if (p.price && (p.labour || p.diamondValue || p.colouredStoneValue)) note(reference, 'A fixed price is written for {}, and also the amounts that make up a price. The site shows the fixed one, which does not follow the gold rate. Empty that cell if it should.')
     // An empty box counts as nothing, so a price is shown that leaves out what somebody has forgotten.
     if (p.price) continue
     for (const [box, heading, asked] of [['diamondValue', 'Diamonds', stones.some((s) => isDiamond(s.type))], ['colouredStoneValue', 'Coloured stones', stones.some((s) => !isDiamond(s.type))], ['labour', 'Labour', true]] as const)
       if (asked && p[box] === null) note(reference, `Nothing is written under ${heading} for {}. The site works out a price without it, and that is too low. Write the amount there, or 0 if there is none.`)
-    if (p.labour && p.goldWeight && p.labour / p.goldWeight < 100) note(reference, 'The labour of {} is less than 100 rupees for each gram of gold. Look whether it is written for the whole piece, and not for one gram.')
+    if (by === 'amount' && p.labour && p.goldWeight && p.labour / p.goldWeight < 100) note(reference, 'The labour of {} is less than 100 rupees for each gram of gold. Look whether it is written for the whole piece, and not for one gram.')
   }
 
   // 3. Which photograph shows which piece, and in which place. A row says it, or else its name.

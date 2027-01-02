@@ -25,6 +25,7 @@ import { OrderedListFeatureClient as OrderedListFeatureClient_e70f5e05f09f93e00b
 import { UnorderedListFeatureClient as UnorderedListFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { RowName as RowName_4bc5b34265e34b6c90d42272753cf8e8 } from '@/components/admin/RowName'
 import { SeveralAtOnce as SeveralAtOnce_76cf8a24581b48463c0290900cd4adfc } from '@/components/admin/SeveralAtOnce'
+import { LabourMeans as LabourMeans_aab1ed7118ec5c263b3318b5b3220e7e } from '@/components/admin/LabourMeans'
 import { PriceToday as PriceToday_001407a888c730822cfd50e45c9bae07 } from '@/components/admin/PriceToday'
 import { SeoPreview as SeoPreview_4c7afb572ddc29943378234c0fe6a0ae } from '@/components/admin/SeoPreview'
 import { KeepWork as KeepWork_2f14c839f3c17fda09a4bb1944d79321 } from '@/components/admin/KeepWork'
@@ -96,6 +97,7 @@ export const importMap = {
   "@payloadcms/richtext-lexical/client#UnorderedListFeatureClient": UnorderedListFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@/components/admin/RowName#RowName": RowName_4bc5b34265e34b6c90d42272753cf8e8,
   "@/components/admin/SeveralAtOnce#SeveralAtOnce": SeveralAtOnce_76cf8a24581b48463c0290900cd4adfc,
+  "@/components/admin/LabourMeans#LabourMeans": LabourMeans_aab1ed7118ec5c263b3318b5b3220e7e,
   "@/components/admin/PriceToday#PriceToday": PriceToday_001407a888c730822cfd50e45c9bae07,
   "@/components/admin/SeoPreview#SeoPreview": SeoPreview_4c7afb572ddc29943378234c0fe6a0ae,
   "@/components/admin/KeepWork#KeepWork": KeepWork_2f14c839f3c17fda09a4bb1944d79321,

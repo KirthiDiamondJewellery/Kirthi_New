@@ -119,6 +119,11 @@ describe('a day', () => {
     const old = { 'xl/workbook.xml': parts(['Pieces'])['xl/workbook.xml'].replace('<workbookPr ', '<workbookPr date1904="1" ') }
     expect(day('dd/mm/yyyy', '44918', undefined, old)).toEqual({ day: '2026-12-24' })
   })
+  it.each<[string, string, number | undefined, unknown]>([
+    ['General', '0.14', 9, { percent: 14 }], ['General', '0.145', 10, { percent: 14.5 }], ['0.0%', '0.07', undefined, { percent: 7 }], ['0.00\\ %;[Red]-0.00%', '0.0825', undefined, { percent: 8.25 }], ['0%', '0.29', undefined, { percent: 29 }], ['0%', '0', undefined, { percent: 0 }],
+    // A sign that is only written behind the number changes nothing of it: the cell shows 14%, and 14 stands in it.
+    ['0&quot;%&quot;', '14', undefined, { percent: 14 }], ['0.0\\%', '14.5', undefined, { percent: 14.5 }], ['&quot;100% sure&quot; 0', '4', undefined, 4],
+  ])('is no per cent, and that is told from a number in the same way: %s, %s', (code, v, id, is) => expect(day(code, v, id)).toEqual(is))
   it('can be written out in the strict form of the format', () => expect(page('<row r="1"><c r="A1" t="d"><v>2026-12-24T10:30:00</v></c><c r="B1" t="d"><v>16:42:00</v></c><c r="C1" t="d"><v>PT4H2M</v></c></row>')).toEqual({ Pieces: [[1, { day: '2026-12-24' }, { time: '16:42' }, 'PT4H2M']] }))
 })
 

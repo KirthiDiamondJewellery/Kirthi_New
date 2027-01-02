@@ -1,15 +1,17 @@
 import Link from 'next/link'
 import type { Payload } from 'payload'
 import type { ReactNode } from 'react'
+import { lockedPieces } from '@/lib/cms'
+import { ratesToday } from '@/lib/goldRate'
 import type { Complaint, Kept, Order, OrderEvent, OrderNow, Shop, Site } from '@/lib/orders/contract'
 import { alarmSays, alarmsOf, isPressing, needs } from '@/lib/orders/needs'
-import { lockSays } from '@/lib/orders/quote'
+import { lockSays, takenNow } from '@/lib/orders/quote'
 import { DONE_BY_HAND, lockOf, openOrders } from '@/lib/orders/rules'
 import { askPiece, staffOf } from '@/lib/orders/staffSteps'
 import { pieceName } from '@/lib/orders/texts'
 import { money, near, shortDay } from '@/lib/orders/words'
-import { gapsOf } from '@/lib/pricing'
-import { KV, shopOf, siteNow } from '@/lib/selling'
+import { gapsOf, labourDoubt } from '@/lib/pricing'
+import { KV, modeNow, shopOf, siteNow } from '@/lib/selling'
 import { timeLeft } from './DaysLeft'
 import { Step } from './Steps'
 
@@ -19,8 +21,8 @@ const SILENT = 30 * MINUTE
 /** A form on this screen brings its reader back to it. */
 const HERE = { from: 'first' }
 const pieceOf = (o: Order) => (o.piece && typeof o.piece === 'object' ? o.piece.id : o.piece)
-/** What `gapsOf` looks at. */
-const ASKED = { name: true, price: true, goldWeight: true, goldPurity: true, diamondValue: true, colouredStoneValue: true, labour: true, hallmarkCharge: true, stones: true, availability: true, huid: true, hallmarkExempt: true, liesAt: true, isRing: true, sizes: true, ringInside: true, promiseDays: true } as const
+/** What `gapsOf` and `labourDoubt` look at. */
+const ASKED = { name: true, price: true, goldWeight: true, goldPurity: true, diamondValue: true, colouredStoneValue: true, labour: true, labourBy: true, hallmarkCharge: true, stones: true, availability: true, sellingMode: true, huid: true, hallmarkExempt: true, liesAt: true, isRing: true, sizes: true, ringInside: true, promiseDays: true } as const
 
 export const STATE = { live: 'open', test: 'in trial', closed: 'closed' } as const satisfies Record<Shop['state'], string>
 /** Whether somebody can buy, and if not, why: the site has closed itself, the owner has not opened it, or something is missing. */
@@ -79,13 +81,15 @@ export async function ShopCards({ payload, user }: { payload: Payload; user?: un
     const { docs } = await payload.find({ collection: 'orders', where: { and: [{ state: { equals: 'held' } }, { holdUntil: { less_than: site.now.toISOString() } }] }, sort: 'holdUntil', pagination: false, depth: 0, overrideAccess: true, select: { piece: true, pieceCopy: true, state: true, holdUntil: true, returnWhy: true } })
     return docs.length ? <Card title="Held now" count={docs.length}><ul>{(docs as Order[]).map((o) => <Question key={o.id} o={o} site={site} />)}</ul></Card> : null
   }
-  const [open, shop, complaints, trouble, pieces] = await Promise.all([
+  const [open, shop, complaints, trouble, pieces, rate] = await Promise.all([
     openOrders(payload), shopOf(payload, site), payload.find({ collection: 'complaints', where: { state: { not_equals: 'settled' } }, pagination: false, depth: 0, overrideAccess: true }), shopTroubles(payload, site),
-    payload.find({ collection: 'pieces', where: { and: [{ _status: { equals: 'published' } }, { sellingMode: { not_equals: 'enquire' } }] }, pagination: false, depth: 0, select: ASKED }),
+    payload.find({ collection: 'pieces', where: { _status: { equals: 'published' } }, pagination: false, depth: 0, select: ASKED }), payload.findGlobal({ slug: 'gold-rate', depth: 0 }),
   ])
   // A hold whose time is over is asked about in the card beneath, with its buttons.
   const urgent = (x: OrderNow) => Number(needs(x, site)[0]?.level !== 'urgent'), pressing = open.flatMap((x) => { const [need] = needs(x, site).filter(isPressing); return need && x.order.state !== 'held' ? [{ o: x.order, need, late: urgent(x) }] : [] }).sort((a, b) => a.late - b.late || a.o.id - b.o.id)
-  const lacking = pieces.docs.filter((p) => gapsOf(p, null).length), sells = shop.state !== 'closed', why = whyClosed(shop), check = shop.warnings.find((w) => w.includes('yearly check'))
+  const lacking = pieces.docs.filter((p) => p.sellingMode !== 'enquire' && gapsOf(p, null).length), sells = shop.state !== 'closed', why = whyClosed(shop), check = shop.warnings.find((w) => w.includes('yearly check'))
+  // Of a sold piece nobody sees a price any more.
+  const rates = ratesToday(rate, site.now), asked = pieces.docs.flatMap((p) => { const says = labourDoubt(p, rates); return says ? [{ p, says }] : [] }), locks = asked.length ? await lockedPieces(modeNow()) : null, doubts = asked.filter(({ p }) => takenNow(p, locks!.get(p.id) ?? null, site.now).why !== 'sold')
   return (
     <>
       {sells || open.length ? <Card title="Orders" count={pressing.length} wide>
@@ -96,6 +100,11 @@ export async function ShopCards({ payload, user }: { payload: Payload; user?: un
       {complaints.totalDocs ? <Card title="Complaints" count={complaints.totalDocs}>
         <ul>{(complaints.docs as Complaint[]).sort((a, b) => owed(a) - owed(b)).slice(0, TWELVE).map((c) => <li key={c.id} className={`kd-line${owed(c) - site.now.getTime() < DAY ? ' kd-urgent' : ''}`}><Link href={`/admin/collections/complaints/${c.id}`}>{c.number}<span>{c.copySentAt ? `Settle by ${shortDay(new Date(owed(c)))}, ${timeLeft(c, site.now)}` : `Confirm by ${near(new Date(owed(c)), site.now)}`}</span></Link></li>)}</ul>
         <More n={complaints.totalDocs} href="/admin/collections/complaints" />
+      </Card> : null}
+      {doubts.length ? <Card title="Labour to look at" count={doubts.length}>
+        <ul>{doubts.slice(0, TWELVE).map(({ p, says }) => <li key={p.id} className="kd-line"><Link href={`/admin/collections/pieces/${p.id}`}>{p.name}<span>{says}</span></Link></li>)}</ul>
+        {doubts.length > TWELVE ? <p>And {doubts.length - TWELVE} more.</p> : null}
+        <p>Nothing has to be done where the number is right.</p>
       </Card> : null}
       <Card title="Selling online" count={{ live: 'Open', test: 'Trial', closed: 'Closed' }[shop.state]}>
         {why ? <p>{why}{shop.missing.length > 1 && !shop.pause ? ` ${shop.missing.length - 1} more ${shop.missing.length === 2 ? 'thing is' : 'things are'} missing.` : ''}</p> : null}

@@ -51,7 +51,7 @@ describe('the workbook in the handbook', async () => {
   })
 
   it('has a column only for a box that is there, of the kind that is written into it', () => {
-    const TYPE: Record<string, string[]> = { line: ['text'], category: ['text'], ready: ['select'], laboratory: ['select'], exact: ['text'], lines: ['textarea'], paragraphs: ['richText'], grams: ['number'], carats: ['number'], millimetres: ['number'], rupees: ['number'], labour: ['number'], many: ['number'], days: ['number'], choice: ['select', 'radio'], yes: ['checkbox'], entry: ['relationship'], boutique: ['relationship'], day: ['date'], file: ['text'], piece: ['text'] }
+    const TYPE: Record<string, string[]> = { line: ['text'], category: ['text'], ready: ['select'], laboratory: ['select'], exact: ['text'], lines: ['textarea'], paragraphs: ['richText'], grams: ['number'], carats: ['number'], millimetres: ['number'], rupees: ['number'], labour: ['number'], way: ['select'], many: ['number'], days: ['number'], choice: ['select', 'radio'], yes: ['checkbox'], entry: ['relationship'], boutique: ['relationship'], day: ['date'], file: ['text'], piece: ['text'] }
     for (const [name, columns] of Object.entries(SHEETS) as [Kind, (typeof SHEETS)[Kind]][]) for (const { heading, box, is } of columns)
       expect(TYPE[is], `${name}, ${heading}`).toContain((name !== 'Pieces' && box === 'reference' ? boxes('pieces') : IN[name]).find((f) => f.name === box)?.type)
   })
@@ -65,8 +65,8 @@ describe('the workbook in the handbook', async () => {
 
   it('offers the words of the admin in its lists, all of them and in the same order', () => {
     // That a piece is sold is no word of the admin, and the last one here.
-    const choices = (Object.entries(SHEETS) as [Kind, (typeof SHEETS)[Kind]][]).flatMap(([name, columns]) => columns.filter((x) => ['choice', 'ready', 'laboratory'].includes(x.is)).map((x) => [x.heading, [...labels(IN[name].find((f) => f.name === x.box)), ...(x.is === 'ready' ? [SOLD.label] : [])]]))
-    expect(choices.map(([heading]) => heading)).toHaveLength(7)
+    const choices = (Object.entries(SHEETS) as [Kind, (typeof SHEETS)[Kind]][]).flatMap(([name, columns]) => columns.filter((x) => ['choice', 'ready', 'laboratory', 'way'].includes(x.is)).map((x) => [x.heading, [...labels(IN[name].find((f) => f.name === x.box)), ...(x.is === 'ready' ? [SOLD.label] : [])]]))
+    expect(choices.map(([heading]) => heading)).toHaveLength(8)
     for (const [heading, words] of choices) expect(column(heading as string), heading as string).toEqual(words)
     expect(column('Category')).toEqual(CATEGORIES)
     expect(column('Which boutique has it?')).toEqual(BOUTIQUES)
@@ -93,7 +93,7 @@ describe('the workbook in the handbook', async () => {
       const { page, found } = checks(name)
       expect(page).toMatch(/<pane [^>]*topLeftCell="B2"[^>]*state="frozen"/)
       expect(page).toMatch(/<autoFilter ref="A1:[A-Z]+\d{4}"/)
-      for (const { heading, is, box } of columns) if (['choice', 'yes'].includes(is) || ['category', 'liesAt'].includes(box)) {
+      for (const { heading, is, box } of columns) if (['choice', 'yes', 'way'].includes(is) || ['category', 'liesAt'].includes(box)) {
         const list = lists.rows[0].cells.indexOf(is === 'yes' ? 'Yes or No' : heading), letter = String.fromCharCode(65 + list)
         expect([found[heading]?.type, found[heading]?.figures[0]], heading).toEqual(['list', `Lists!$${letter}$2:$${letter}$${column(lists.rows[0].cells[list] as string).length + 1}`])
       }
@@ -106,7 +106,7 @@ describe('the workbook in the handbook', async () => {
   })
   it('takes the figures that the admin takes', () => {
     const { found } = checks('Pieces')
-    for (const { heading, box, is } of SHEETS.Pieces) if (['grams', 'millimetres', 'rupees', 'labour', 'days'].includes(is)) {
+    for (const { heading, box, is } of SHEETS.Pieces) if (['grams', 'millimetres', 'rupees', 'days'].includes(is)) {
       const { min, max } = IN.Pieces.find((f) => f.name === box) as { min?: number; max?: number }, { figures, operator } = found[heading], [least, most] = figures.map(Number)
       if (max !== undefined) expect([least, most], heading).toEqual([min, max])
       else if (is === 'grams') expect([operator, least], heading).toEqual(['greaterThan', 0])
@@ -115,12 +115,18 @@ describe('the workbook in the handbook', async () => {
         expect([says(least), says(most), typeof says(least - 1), typeof says(most + 1)], heading).toEqual([true, true, 'string', 'string'])
       } else if (box === 'price') expect(least, heading).toBe(min)
       else {
-        // Nothing, or as much as the admin asks for. Of “14%” a spreadsheet makes 0.14.
+        // Nothing, or as much as the admin asks for.
         const [, from] = /^AND\(ISNUMBER\((\w+3)\),OR\(\1=0,\1&gt;=(\d+)\)\)$/.exec(figures[0])?.slice(1) ?? [], says = (v: number) => (IN.Pieces.find((f) => f.name === box) as { validate: Validate }).validate(v, {} as never)
         expect([says(0), says(Number(from)), typeof says(Number(from) - 0.01), found[heading].says], heading).toEqual([true, true, 'string', expect.stringContaining('The commas come by themselves.')])
-        expect(/per cent/.test(found[heading].says!), heading).toBe(box === 'labour')
       }
     }
+  })
+
+  it('takes for the labour what the loader understands, and asks about a small number as long as nobody has said what it means', () => {
+    const { found } = checks('Pieces'), [how, labour] = SHEETS.Pieces.filter((x) => /labour/i.test(x.heading)).map((x) => String.fromCharCode(65 + SHEETS.Pieces.indexOf(x)))
+    // Of “14%” a spreadsheet makes 0.14, and “850 per gram” stays words. The way is chosen in the column before it.
+    expect([how.charCodeAt(0) + 1, found.Labour.figures]).toEqual([labour.charCodeAt(0), [`OR(ISTEXT(${labour}3),AND(${labour}3&gt;=0,OR(${labour}3&lt;=3,${labour}3&gt;=100,${how}3&lt;&gt;"")))`]])
+    expect(found.Labour.says).toContain('How is the labour reckoned?')
   })
 
   it('names an example that does not exist, in words on its first sheet, and nowhere else', () => {
@@ -171,10 +177,9 @@ describe('a figure', () => {
     ['Diamonds', '-500', '“-500” cannot be right. Leave the cell empty if it is not known.'],
     ['Diamonds', 0.25, '“0.25” is less than one rupee. Write the whole amount in rupees, for example 120000.'], ['Hallmarking', 45, 45],
     // Many shops reckon their labour in per cent. A cell for figures makes 0.14 of “14%”, and shows nothing of it.
-    ['Labour', 0.14, '“0.14” looks like 14 per cent. Write the labour of the whole piece in rupees, for example 11200.'],
-    ['Labour', 12.5, '“12.5” looks like 12.5 per cent. Write the labour of the whole piece in rupees, for example 11200.'],
-    ['Labour', '14 %', '“14 %” is a percentage, and not an amount. Write the labour of the whole piece in rupees, for example 11200.'],
-    ['Labour', '14 per cent', '“14 per cent” is a percentage, and not an amount. Write the labour of the whole piece in rupees, for example 11200.'],
+    ['Labour', 0.14, '“0.14” looks like 14 per cent. Choose under “How is the labour reckoned?” what the number means, or write the amount for the whole piece in rupees, for example 11200.'],
+    ['Labour', 12.5, '“12.5” looks like 12.5 per cent. Choose under “How is the labour reckoned?” what the number means, or write the amount for the whole piece in rupees, for example 11200.'],
+    ['Diamonds', { percent: 14 }, '“14%” is a percentage, and not an amount. Write the whole amount in rupees, for example 120000.'], ['Net weight', { percent: 4.2 }, '“4.2%” is not clear. Write the weight in grams, for example 4.2.'],
     ['Labour', 'Rs. 11,200/-', 11200], ['Labour', 0, 0], ['Labour', 100, 100],
     // Somebody writes something, because an empty cell looks forgotten.
     ['Net weight', '?', '“?” is not a number. Write the weight in grams, for example 4.2, or leave the cell empty until it is known.'],
@@ -269,7 +274,7 @@ describe('words', () => {
   })
   it('that nobody has written leave the box empty, but where the admin has a first choice of its own', async () => {
     const { pieces: [{ boxes: all }] } = await readIn({ 'p.xlsx': filled({ Pieces: [RING] }) }), given = Object.fromEntries(Object.entries(all).filter(([, v]) => v !== null))
-    expect(given).toEqual({ reference: 'KD-1001', name: 'Invented ring', sellingMode: 'buy', availability: 'available', stones: [] })
+    expect(given).toEqual({ reference: 'KD-1001', name: 'Invented ring', sellingMode: 'buy', availability: 'available', labourBy: 'amount', stones: [] })
     expect(Object.keys(all).sort()).toEqual([...SHEETS.Pieces.filter((x) => !['entry', 'boutique'].includes(x.is)).map((x) => x.box), 'stones'].sort())
   })
 })
@@ -349,6 +354,41 @@ describe('the price that the site works out', () => {
   })
 })
 
+describe('the labour', () => {
+  const GOLD: Line = { Metal: 'Yellow gold', 'Gold purity': '22 carat (916)', 'Net weight': 8 }, HOW = 'How is the labour reckoned?', AMOUNT = 'One amount, in rupees', GRAM = 'Rupees for each gram of gold', PERCENT = 'Per cent of the gold'
+  const read = async (labour: Value, how?: Value, more: Line = {}) => { const { pieces, mistakes, remarks } = await readIn({ 'p.xlsx': filled({ Pieces: [{ ...RING, ...GOLD, ...(how !== undefined && { [HOW]: how }), Labour: labour, ...more }] }) }); return { is: mistakes.length ? mistakes.join('\n') : [pieces[0].boxes.labour, pieces[0].boxes.labourBy], remarks: remarks.filter((r) => /abour/.test(r)) } }
+  it.each<[Value, Value, unknown]>([
+    // What a cell shows as 14% is 14 per cent, whatever the other column lacks, and so are words that say it.
+    [{ percent: 14 }, undefined, [14, 'percent']], [{ percent: 14.5 }, PERCENT, [14.5, 'percent']], [{ percent: 7 }, null, [7, 'percent']], ['14%', undefined, [14, 'percent']], ['14 %', undefined, [14, 'percent']], ['14.5 per cent', undefined, [14.5, 'percent']], ['14 percent of gold', undefined, [14, 'percent']], ['14 Per cent of the gold.', undefined, [14, 'percent']],
+    ['850/g', undefined, [850, 'gram']], ['Rs 850 per gram', undefined, [850, 'gram']], ['₹1,250 / gm', undefined, [1250, 'gram']], ['850/- per gram', undefined, [850, 'gram']], ['850 rupees a gram', undefined, [850, 'gram']], ['Rs. 850 for each gram of gold', undefined, [850, 'gram']],
+    [14, PERCENT, [14, 'percent']], ['14', 'per cent', [14, 'percent']], [14, '%', [14, 'percent']], [850, GRAM, [850, 'gram']], [90, 'per gram', [90, 'gram']], ['Rs 850', 'rupees for each gram', [850, 'gram']], [11200, AMOUNT, [11200, 'amount']], [11200, 'in rupees', [11200, 'amount']], [11200, undefined, [11200, 'amount']],
+    [0, PERCENT, [0, 'percent']], [null, undefined, [null, 'amount']], [null, AMOUNT, [null, 'amount']],
+    // The two columns say different things, and neither is chosen.
+    [{ percent: 14 }, AMOUNT, `“14%” is a per cent of the gold, and “${AMOUNT}” is chosen under “${HOW}”. Correct one of the two.`], ['850/g', PERCENT, `“850/g” is for each gram, and “${PERCENT}” is chosen under “${HOW}”. Correct one of the two.`], ['Rs 1400', PERCENT, `“Rs 1400” is an amount in rupees, and “${PERCENT}” is chosen under “${HOW}”. Correct one of the two.`],
+    [0.14, PERCENT, '“0.14” is not clear. Write 14 if that is meant.'], [14, AMOUNT, '“14” looks like 14 per cent. Choose under “How is the labour reckoned?” what the number means, or write the amount for the whole piece in rupees, for example 11200.'],
+    ['12-14%', undefined, '“12-14%” is not clear. Write the per cent of the gold as a figure alone, for example 14.'], ['14,5 %', undefined, '“14,5 %” is not clear. Write 14.5%.'], ['1.2 lakh per gram', undefined, '“1.2 lakh” is not clear. Write 120000 if that is meant.'], [{ percent: 1400 }, undefined, '“1400%” cannot be entered. Write the per cent of the gold as a number from 0 to 300, for example 14.'], [-5, PERCENT, '“-5” cannot be right. Leave the cell empty if it is not known.'],
+    ['14%', undefined, [14, 'percent']],
+  ])('%j, and %j beside it', async (labour, how, want) => { expect((await read(labour, how)).is).toEqual(typeof want === 'string' ? `Pieces, row 2, Labour: ${want}` : want) })
+  it('that is reckoned from the gold needs gold, and no fixed price', async () => {
+    expect([(await read({ percent: 14 }, undefined, { 'Gold purity': 'No gold in this piece', Metal: 'Platinum' })).is, (await read(850, GRAM, { 'Fixed price instead': 90000 })).is]).toEqual([
+      'Pieces, row 2, Labour: there is no gold in this piece, so its labour cannot be reckoned from the gold. Write the amount for the whole piece in rupees.', 'Pieces, row 2, Labour: a fixed price is written for this piece, so nothing is reckoned from the gold. Empty this cell, or the fixed price.'])
+  })
+  it('is said to be missing when only the way is chosen, and looked at once more when it is far from what is usual', async () => {
+    const LOOK = 'Look whether that is meant.'
+    expect([await read(null, PERCENT), await read({ percent: 140 }), await read('0.5%'), await read(14, GRAM), await read(11200, GRAM), await read({ percent: 14 }), await read(850, GRAM)].map((r) => r.remarks)).toEqual([
+      ['It is chosen for KD-1001 how the labour is reckoned, and its number is missing. Without it the site works out no price. Write it, or 0 if there is none.'],
+      [`The labour of KD-1001 is more than 60 per cent of the gold. ${LOOK}`], [`The labour of KD-1001 is less than 1 per cent of the gold. ${LOOK}`], [`The labour of KD-1001 is less than 100 rupees for each gram of gold. ${LOOK}`], [`The labour of KD-1001 is more than 5000 rupees for each gram of gold. Look whether it is the amount for the whole piece.`], [], [],
+    ])
+  })
+  it('is one amount in a copy of the workbook that was handed out before', async () => {
+    const { pieces, mistakes, remarks } = await readIn({ 'p.xlsx': book({ Pieces: [['Reference number*', 'Name*', 'Labour (Rs)'], ['KD-1', 'Invented', 11200]] }) })
+    expect([pieces[0].boxes.labour, pieces[0].boxes.labourBy, mistakes, remarks]).toEqual([11200, 'amount', [], []])
+  })
+  it('a way that is not clear is named once, and nothing else of the number beside it', async () => {
+    expect((await read(14, 'by weight')).is).toBe(`Pieces, row 2, ${HOW}: “by weight” is not in the list. Choose ${AMOUNT}, ${GRAM} or ${PERCENT}.`)
+  })
+})
+
 describe('a day', () => {
   const taken = async (value: Value) => { const { pieces, mistakes } = await readIn({ 'p.xlsx': filled({ Pieces: [RING], Photographs: [{ 'File name': 'a.jpg', 'Reference number': 'KD-1001', 'Taken on': value }] }), 'a.jpg': await picture('gold') }); return mistakes.length ? mistakes.join('\n').replace('Photographs, row 2, Taken on: ', '') : String(pieces[0].photographs[0].photo.boxes.takenOn).replace('T06:30:00.000Z', '') }
   it.each<[Value, string]>([
@@ -386,9 +426,9 @@ describe('the sheets', () => {
     expect([await says(), await says('image1.jpeg'), await says('image1.jpeg', 'image2.png')]).toEqual([[], ['There is 1 picture inside the workbook, which is not loaded. A photograph lies beside the workbook, as a file in the folder.'], ['There are 2 pictures inside the workbook, which are not loaded. A photograph lies beside the workbook, as a file in the folder.']])
   })
   it('say which heading is missing when one was written in another way', async () => {
-    expect((await readIn({ 'p.xlsx': book({ Pieces: [[...SHEETS.Pieces.map((x) => x.heading.replace('Net weight', 'Net wieght')), null, { day: '2026-12-24' }, { time: '10:30' }], ['KD-1', 'Invented', ...Array(8).fill(null), 4.2, ...Array(20).fill(null), 'by the window', 'weighed again', 'later']] }) })).remarks).toEqual([
+    expect((await readIn({ 'p.xlsx': book({ Pieces: [[...SHEETS.Pieces.map((x) => x.heading.replace('Net weight', 'Net wieght')), null, { day: '2026-12-24' }, { time: '10:30' }], ['KD-1', 'Invented', ...Array(8).fill(null), 4.2, ...Array(21).fill(null), 'by the window', 'weighed again', 'later']] }) })).remarks).toEqual([
       'Pieces: “Net wieght (g)” is not a heading of the workbook, so nothing beneath it is read. The sheet has no “Net weight (g)”.',
-      'Pieces: something stands in column AF, which has no heading. It is not read.',
+      'Pieces: something stands in column AG, which has no heading. It is not read.',
       'Pieces: “24 December 2026” is not a heading of the workbook, so nothing beneath it is read. The sheet has no “Net weight (g)”.',
       'Pieces: “10:30” is not a heading of the workbook, so nothing beneath it is read. The sheet has no “Net weight (g)”.',
     ])

@@ -7,8 +7,8 @@ import { MB } from './fileKinds'
  * looks. A small reader of our own does for the one spreadsheet of this site; a package for all of them is a thousand
  * times as large, and has to be kept up to date.
  */
-/** A day has no time and no place on earth. A `time` stands alone, as a spreadsheet makes one of “4:2”. A `fault` is what a formula gives instead of a value, or nothing when the program that saved the file did not work it out. */
-export type Cell = string | number | boolean | { day: string } | { time: string } | { fault: string } | undefined
+/** A day has no time and no place on earth. A `time` stands alone, as a spreadsheet makes one of “4:2”. A `percent` is the number that the cell shows before the sign: 14 where 0.14 is kept. A `fault` is what a formula gives instead of a value, or nothing when the program that saved the file did not work it out. */
+export type Cell = string | number | boolean | { day: string } | { time: string } | { percent: number } | { fault: string } | undefined
 /** Only rows in which something stands, each with the number it has on the screen. */
 export type Sheet = { name: string; rows: { row: number; cells: Cell[] }[] }
 
@@ -60,6 +60,7 @@ function read(file: Buffer): { sheets: Sheet[]; pictures: number } {
   const words = wordsIn(other('sharedStrings')), shown = shownIn(other('styles')), first = old ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, 30)
   const seen = (style: number, n: number) => {
     const as = shown.get(style)
+    if (as === 'percent' || as === 'sign') return { percent: Number((n * (as === 'sign' ? 1 : 100)).toPrecision(12)) }
     if (!as || n < (as === 'day' ? 1 : 0) || n >= 2958466) return n
     if (as === 'time') return { time: new Date(Math.round(n * 1440) * 60000).toISOString().slice(11, 16) }
     // Excel counts a 29th of February in 1900, which there was not.
@@ -157,13 +158,15 @@ function wordsIn(xml: string) {
   return words.map(said)
 }
 
-/** The styles that show a number as a day, or as a time alone. The first 163 ways of showing one have no words of their own in the file. */
+/** The styles that show a number as a day, as a time alone, or as a per cent: most work that out, and some only write the `sign` behind it. The first 163 ways of showing one have no words of their own in the file. */
 function shownIn(xml: string) {
-  const codes = new Map<string | undefined, string>(), shown = new Map<number, 'day' | 'time'>()
+  const codes = new Map<string | undefined, string>(), shown = new Map<number, 'day' | 'time' | 'percent' | 'sign'>()
   let used = false, n = 0
   const as = (id = '') => {
     const code = codes.get(id)?.replace(/"[^"]*"|\[(?![hms]+\])[^\]]*\]|[\\_*]./gi, '')
     if (code === undefined ? /^(1[4-7]|22|2[7-9]|3[0-6]|5[0-8])$/.test(id) : /[dy]|mmm/i.test(code)) return 'day'
+    if (code === undefined ? /^(9|10)$/.test(id) : code.includes('%')) return 'percent'
+    if (/^[#0.,]+\s*("\s*%\s*"|\\%)/.test(codes.get(id) ?? '')) return 'sign'
     // “Rs” has an s as well, and figures behind it. In a time only the parts of a second are written like those.
     return (code === undefined ? /^(1[89]|2[01]|4[5-7])$/.test(id) : /[hs]/i.test(code) && !/[#?]|(^|[^.0])0/.test(code)) && 'time'
   }

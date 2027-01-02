@@ -25,7 +25,7 @@ export const neededEntry: RelationshipFieldSingleValidation = (v, options) => re
 export const whole = (min: number, max = Infinity): NumberFieldSingleValidation => (v) =>
   v === null || v === undefined || (Number.isInteger(v) && Number(v) >= min && Number(v) <= max) || `Write a whole number${max < Infinity ? ` from ${min} to ${max}` : `, at least ${min}`}.`
 
-/** A box for an amount. A part of a rupee is a slip, and labour in per cent would be left out of the price. Nothing at all is 0. */
+/** A box for an amount. A part of a rupee is a slip, and the price would leave it out. Nothing at all is 0. */
 export const rupees = (min: number, says: string): NumberFieldSingleValidation => (v) => !v || Number(v) >= min || says
 
 export const gallery = (name: string, label: string, description?: string): Field => ({

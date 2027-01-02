@@ -347,7 +347,7 @@ An entry shows its name and one quiet line; the first article also its summary. 
 
 - **Facts of a piece**: 2 columns, 4 on wide screens. Each fact is a small label with its value below and a thin line above.
 - **Stones**: name at the left, weight at the right, details below.
-- **Price breakdown**: gold, diamonds, coloured stones, labour, GST and total, with the figures at the right, at most 420 wide.
+- **Price breakdown**: gold, diamonds, coloured stones, labour (with its way, where it is reckoned from the gold: “Labour, 14% of the gold”), GST and total, with the figures at the right, at most 420 wide.
 - **Comparison table**, a block for articles and other pages: headings at weight 600, first column in `mute`. It lies in a frame. Where it is wider than its place one pushes it sideways, on a phone from edge to edge of the screen.
 - Lines between rows only. No stripes, no vertical lines.
 

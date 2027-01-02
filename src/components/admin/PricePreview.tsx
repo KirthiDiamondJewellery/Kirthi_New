@@ -4,7 +4,7 @@ import { useFormFields } from '@payloadcms/ui'
 import { useEffect, useState } from 'react'
 import type { Fact } from '@/payload-types'
 import type { StoredRate } from '@/lib/goldRate'
-import { inr, inWords, priceToday } from '@/lib/pricing'
+import { inr, inWords, type LabourBy, priceToday } from '@/lib/pricing'
 
 const num = (f: { value?: unknown } | undefined) => (typeof f?.value === 'number' ? f.value : Number(f?.value) || 0)
 /** Nothing is another answer than 0 where the value of the stones is asked for. */
@@ -14,7 +14,7 @@ const words = (f: { value?: unknown } | undefined) => String(f?.value ?? '')
 /** Shows the worked-out price as the figures are typed, at the current gold rate, and what the piece still lacks before it can be bought online. */
 export function PricePreview({ sold, waits }: { sold: boolean; waits: string[] }) {
   const piece = useFormFields(([f]) => ({
-    goldWeight: num(f.goldWeight), goldPurity: words(f.goldPurity), diamondValue: typed(f.diamondValue), colouredStoneValue: typed(f.colouredStoneValue), labour: num(f.labour), hallmarkCharge: num(f.hallmarkCharge), price: num(f.price),
+    goldWeight: num(f.goldWeight), goldPurity: words(f.goldPurity), diamondValue: typed(f.diamondValue), colouredStoneValue: typed(f.colouredStoneValue), labour: typed(f.labour), labourBy: words(f.labourBy) as LabourBy, hallmarkCharge: num(f.hallmarkCharge), price: num(f.price),
     stones: f.stones?.rows, availability: words(f.availability), sellingMode: words(f.sellingMode), promiseDays: num(f.promiseDays), liesAt: Boolean(f.liesAt?.value), huid: words(f.huid), hallmarkExempt: words(f.hallmarkExempt), isRing: Boolean(f.isRing?.value), sizes: words(f.sizes), ringInside: num(f.ringInside),
   }))
   const [rate, setRate] = useState<StoredRate | null>(null)

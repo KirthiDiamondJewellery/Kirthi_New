@@ -118,7 +118,7 @@ describe('the first pieces, loaded from a spreadsheet', () => {
 
     const [ring, bangle, pendant, chain] = all, kochi = (await newest('boutiques'))[0].id
     expect(ring).toMatchObject({
-      name: 'Lotus ring', category: 'Ring', shortDescription: 'A ring.', metal: 'Yellow gold', goldPurity: '18kt', grossWeight: 4.32, netWeight: 4.2, goldWeight: 4.2, sizes: '12', isRing: true, ringInside: 16.5, diamondValue: 120000, labour: 18000, hallmarkCharge: null,
+      name: 'Lotus ring', category: 'Ring', shortDescription: 'A ring.', metal: 'Yellow gold', goldPurity: '18kt', grossWeight: 4.32, netWeight: 4.2, goldWeight: 4.2, sizes: '12', isRing: true, ringInside: 16.5, diamondValue: 120000, labour: 18000, labourBy: 'amount', hallmarkCharge: null,
       certificateLab: 'IGI', certificateNumber: '0012345678901234567', huid: 'AB12CD', liesAt: kochi, sellingMode: 'buy', availability: 'available',
       stones: [{ type: 'Diamond', origin: 'natural', shape: 'Round brilliant', count: 1, carat: 0.5, colour: 'F', clarity: 'VS1' }, { type: 'Ruby', count: 2, origin: null }],
     })
@@ -175,9 +175,9 @@ describe('the first pieces, loaded from a spreadsheet', () => {
     const was = await written(), again = await load(folder)
     expect([did(again), again.photographs, await written()]).toEqual([[[], [], [], ALL, []], { made: [], renewed: [], same: FILES }, was])
     // A cell that was emptied empties its box, and a stone that was taken out goes.
-    await fill(folder, { Pieces: [{ ...RING, Category: null, Size: null, 'Is it a ring?': null, 'Inner diameter': null, 'Which boutique has it?': null, Labour: 19000 }, ...PIECES.slice(1)], Stones: STONES.slice(1), Photographs: PHOTOS })
+    await fill(folder, { Pieces: [{ ...RING, Category: null, Size: null, 'Is it a ring?': null, 'Inner diameter': null, 'Which boutique has it?': null, Labour: { percent: 14.5 } }, ...PIECES.slice(1)], Stones: STONES.slice(1), Photographs: PHOTOS })
     expect(did(await load(folder))).toEqual([[], [], [ALL[0]], ALL.slice(1), []])
-    expect(await piece('KD-1001')).toMatchObject({ category: null, sizes: null, isRing: null, ringInside: null, liesAt: null, labour: 19000, stones: [{ type: 'Ruby' }], _status: 'draft', savedBy: null })
+    expect(await piece('KD-1001')).toMatchObject({ category: null, sizes: null, isRing: null, ringInside: null, liesAt: null, labour: 14.5, labourBy: 'percent', stones: [{ type: 'Ruby' }], _status: 'draft', savedBy: null })
     expect(await photographs(await piece('KD-1001'))).toEqual(['KD-1001-1.webp', 'KD-1001-2.webp'])
     expect((await newest('pieces')).filter((d) => d.reference === 'KD-1001')).toHaveLength(1)
   }, 60_000)

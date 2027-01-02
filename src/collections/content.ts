@@ -1,6 +1,6 @@
-import type { ArrayFieldValidation, CollectionBeforeChangeHook, CollectionBeforeDeleteHook, CollectionConfig, Field, TextFieldSingleValidation } from 'payload'
+import type { ArrayFieldValidation, CollectionBeforeChangeHook, CollectionBeforeDeleteHook, CollectionConfig, Field, NumberFieldSingleValidation, SelectFieldSingleValidation, TextFieldSingleValidation } from 'payload'
 import { APIError } from 'payload'
-import { array, text } from 'payload/shared'
+import { array, select, text } from 'payload/shared'
 import { contentAccess, isEditorOrOwner, isOwner, isStaff, listAccess, nobody, staffField } from '@/access'
 import { layout } from '@/blocks'
 import { consent, featured, gallery, lastReviewed, media, NOT_YET, place, rupees, seoTab, slug, sortOrder, UNSEEN, whole } from '@/fields'
@@ -22,7 +22,7 @@ import { doubledDay, isTime, WEEK, type Opening } from '@/lib/hours'
 import { indiaDate } from '@/lib/india'
 import { nameTheEntries, noteOpened } from '@/lib/record'
 import { pieceNow } from '@/lib/orders/staffEndpoints'
-import { NO_GOLD, PURITIES, purityInWords, USUAL_PURITY } from '@/lib/pricing'
+import { LABOUR_MOST, LABOUR_WAYS, labourRefused, NO_GOLD, PURITIES, type Priced, purityInWords, USUAL_PURITY } from '@/lib/pricing'
 import { redirectProblem, tidyAddress } from '@/lib/redirects'
 
 /** What is typed is saved as soon as the hands rest for a moment. What is deleted can be brought back for a month (see src/lib/tidy.ts). */
@@ -40,6 +40,13 @@ const sent = (field: Field): Field => ({ ...field, access: { update: () => false
 const ofOnePiece = { beforeDuplicate: [() => null] }
 const piecePage = page((s) => `/shop/${s}`, { fair: true, more: pieceProblems })
 const amount = rupees(1, 'Write the whole amount in rupees, for example 120000.')
+const wholeLabour = rupees(100, 'Write the labour of the whole piece in rupees, for example 11200. For a per cent of the gold, or rupees for each gram, choose that under “How it is reckoned”.')
+/** What the number of the labour can be depends on how it is reckoned. Far more than is usual is asked about beside the price (labourDoubt). */
+const labour: NumberFieldSingleValidation = (v, o) => {
+  const by = (o.siblingData as Priced).labourBy
+  return by === 'percent' ? !v || (Number(v) > 0 && Number(v) <= LABOUR_MOST) || `Write the per cent of the gold as a number from 0 to ${LABOUR_MOST}, for example 14.` : by === 'gram' ? !v || Number(v) > 0 || 'Write the rupees for each gram of gold, for example 850.' : wholeLabour(v, o)
+}
+const labourBy: SelectFieldSingleValidation = (v, o) => labourRefused({ ...(o.siblingData as Priced), labourBy: v as Priced['labourBy'] }) ?? select(v, o)
 
 export const Pieces: CollectionConfig = {
   slug: 'pieces',
@@ -87,8 +94,9 @@ export const Pieces: CollectionConfig = {
       ] },
       { label: 'Price', description: 'The price is worked out for you: the gold at today\'s rate, plus what you enter here for diamonds, coloured stones, labour and hallmarking, plus GST. It follows the gold rate by itself.', fields: [
         row({ name: 'goldWeight', label: 'Gold weight to charge (g)', type: 'number', min: 0, admin: { description: 'Usually the net weight.' } }, { name: 'goldPurity', label: 'Gold purity', type: 'select', defaultValue: USUAL_PURITY, options: [...PURITIES.map((value) => ({ label: purityInWords(value)!, value })), { label: 'No gold in this piece', value: NO_GOLD }], admin: { description: 'Gold of 18, 22 and 24 carat follows the rate of the day. The others need a fixed price.' } }),
-        row({ name: 'diamondValue', label: 'Diamonds (Rs)', type: 'number', min: 0, validate: amount }, { name: 'colouredStoneValue', label: 'Coloured stones (Rs)', type: 'number', min: 0, validate: amount },
-          { name: 'labour', label: 'Labour (Rs)', type: 'number', min: 0, validate: rupees(100, 'Write the labour of the whole piece in rupees, not in per cent. For example 11200.'), admin: { description: 'For the whole piece, and not in per cent.' } }, { name: 'hallmarkCharge', label: 'Hallmarking (Rs, before GST)', type: 'number', min: 0, validate: amount }),
+        row({ name: 'diamondValue', label: 'Diamonds (Rs)', type: 'number', min: 0, validate: amount }, { name: 'colouredStoneValue', label: 'Coloured stones (Rs)', type: 'number', min: 0, validate: amount }, { name: 'hallmarkCharge', label: 'Hallmarking (Rs, before GST)', type: 'number', min: 0, validate: amount }),
+        row({ name: 'labour', label: 'Labour', type: 'number', min: 0, validate: labour, admin: { components: { Description: '@/components/admin/LabourMeans#LabourMeans' } } },
+          { name: 'labourBy', label: 'How it is reckoned', type: 'select', defaultValue: 'amount', validate: labourBy, options: LABOUR_WAYS }),
         { name: 'pricePreview', type: 'ui', admin: { disableListColumn: true, components: { Field: '@/components/admin/PriceToday#PriceToday' } } },
         { name: 'sellingMode', label: 'How it is sold', type: 'radio', defaultValue: 'buy', options: [{ label: 'Buy online, or enquire', value: 'buy' }, { label: 'By enquiry only', value: 'enquire' }], admin: { description: 'Once online buying is open, every piece can be bought unless you choose otherwise here.' } },
         row({ name: 'price', label: 'Fixed price instead (Rs, including GST)', type: 'number', min: 1, validate: whole(1), admin: { description: 'Leave empty to use the worked-out price. Fill only for a piece whose price should not follow the gold rate.' } },

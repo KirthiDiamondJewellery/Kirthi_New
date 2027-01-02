@@ -282,11 +282,9 @@ export interface Piece {
   goldPurity?: ('9kt' | '14kt' | '18kt' | '20kt' | '22kt' | '23kt' | '24kt' | 'none') | null;
   diamondValue?: number | null;
   colouredStoneValue?: number | null;
-  /**
-   * For the whole piece, and not in per cent.
-   */
-  labour?: number | null;
   hallmarkCharge?: number | null;
+  labour?: number | null;
+  labourBy?: ('amount' | 'gram' | 'percent') | null;
   /**
    * Once online buying is open, every piece can be bought unless you choose otherwise here.
    */
@@ -6949,8 +6947,9 @@ export interface PiecesSelect<T extends boolean = true> {
   goldPurity?: T;
   diamondValue?: T;
   colouredStoneValue?: T;
-  labour?: T;
   hallmarkCharge?: T;
+  labour?: T;
+  labourBy?: T;
   sellingMode?: T;
   price?: T;
   priceAgain?: T;

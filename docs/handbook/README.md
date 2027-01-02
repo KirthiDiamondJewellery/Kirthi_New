@@ -449,8 +449,16 @@ To put a piece into a collection, choose the **Collection** in the tab **The pie
 The website works the price out from what you enter in the tab **Price**:
 
 1. The **gold weight to charge**, in grams, and the **gold purity**.
-2. The **diamonds**, the **coloured stones**, the **labour** and the **hallmarking**, in rupees, without GST. When stones are listed on the piece and their value is not entered, no price is shown. If the stones are in the labour charge, enter 0.
+2. The **diamonds**, the **coloured stones**, the **labour** and the **hallmarking**, without GST. When stones are listed on the piece and their value is not entered, no price is shown. If the stones are in the labour charge, enter 0.
 3. The box **Price today** adds the gold at today's rate and the GST, and shows every line as visitors will see it. Read it before you publish: whatever else you leave empty counts as nothing, so a labour charge you forgot makes the price too low. When there is no price, it says why.
+
+The box **How it is reckoned** beside the labour says what its number means. Take a ring with 4.2 grams of gold, on a day on which a gram costs ₹9,500, so that its gold comes to ₹39,900. The figures are invented.
+
+- **One amount, in rupees**: 11200 is ₹11,200, on every day.
+- **Rupees for each gram of gold**: 850 is ₹3,570, which is 4.2 times 850.
+- **Per cent of the gold**: 14 is ₹5,586 on this day. It rises and falls with the gold rate.
+
+The page names the way beside the word, for example "Labour, 14% of the gold". The last two need gold in the piece, and no fixed price. A number that is far from what is usual is asked about, beside the price and on the first screen. If it is right, leave it.
 
 Visitors see the total, its parts, and the day of the gold rate. From then on the price follows the gold rate by itself.
 

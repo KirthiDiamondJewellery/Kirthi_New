@@ -48,6 +48,10 @@ describe('a piece that can be bought', () => {
     expect(words(p.html)).toContain('You can cancel without charge until we pack the piece.')
     expect(p.html).toContain('rel="nofollow" href="/buy/')
   })
+  it('says of the labour how it is reckoned, where that is for each gram or in per cent of the gold', async () => {
+    const labour = async (labour: number, labourBy: Piece['labourBy']) => { const p = await page({ labour, labourBy }); return [p.parts[2], p.price, p.offer] }
+    expect([await labour(14, 'percent'), await labour(850, 'gram')]).toEqual([['Labour, 14% of the gold ₹5,295', '₹2,29,809 including GST', '229809 InStock'], ['Labour, ₹850 a gram ₹3,570', '₹2,28,033 including GST', '228033 InStock']])
+  })
   it('names UPI, and no PAN, below the limits of both', async () => {
     const p = await page({ diamondValue: 20000 })
     expect([/law asks/.test(p.info), /, or by UPI\. A card issued abroad/.test(p.info), p.price]).toEqual([false, true, '₹81,299 including GST'])
