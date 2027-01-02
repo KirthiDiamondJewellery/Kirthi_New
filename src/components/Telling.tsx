@@ -18,16 +18,16 @@ export const Said = ({ step }: { step: Step }) => <><h3>{step.title}</h3>{step.t
 export function Telling({ steps, room, priority, numbered = true }: { steps: Step[]; room: Room; priority?: boolean; numbered?: boolean }) {
   const pictures = steps.map((s) => { const m = asMedia(s.media); return m?.url ? m : null }), first = pictures.find(Boolean)
   const held = oneShape(pictures.map((m) => (isFilm(m) ? 'film' : m))), shape = ratioOf(first)
-  // On a phone and a tablet the picture leaves 350 px of the window's height for the bars and the words, on a wide screen 136.
-  const phone = held ? `clamp(20vw, ${Math.round(shape * 100)}vh - ${Math.round(shape * 350)}px, 95vw)` : 100
+  // On a phone and a tablet the picture leaves 370 px of the window's height for the bars and the words, on a wide screen 136.
+  const phone = held ? `clamp(20vw, ${Math.round(shape * 100)}vh - ${Math.round(shape * 370)}px, 95vw)` : 100
   const sizes = drawn(room, { share: 0.56, high: held ? shape * 87 : undefined, phone }), List = numbered ? 'ol' : 'ul'
   return (
     <div className="telling">
-      <List className="steps" data-held={held ? '' : undefined} style={{ '--n': steps.length + 1, '--ratio': shape } as CSSProperties}>
+      <List className="steps" data-held={held ? '' : undefined} style={{ '--n': steps.length - 1, '--ratio': shape } as CSSProperties}>
         {steps.map((s, i) => (
-          <li key={s.id ?? i} style={{ '--k': i + 1 } as CSSProperties}>
-            {pictures[i] ? <div className="shot"><div className="stage"><Media media={pictures[i]} ratio={held ? `${first!.width} / ${first!.height}` : undefined} zoom sizes={sizes} priority={priority && pictures[i] === first} /></div></div> : null}
-            <div className="said">{numbered ? <span className="n">{i + 1}</span> : null}<div><Said step={s} /></div></div>
+          <li key={s.id ?? i} data-long={(s.text?.length ?? 0) + (s.moreLink ? 90 : 0) > 360 ? '' : undefined} style={{ '--k': i + 1 } as CSSProperties}>
+            {pictures[i] ? <div className="shot"><div className="cut"><div className="stage"><Media media={pictures[i]} ratio={held ? `${first!.width} / ${first!.height}` : undefined} zoom sizes={sizes} priority={priority && pictures[i] === first} /></div></div></div> : null}
+            <div className="lane"><div className="said">{numbered ? <span className="n">{i + 1}</span> : null}<div><Said step={s} /></div></div></div>
           </li>
         ))}
       </List>

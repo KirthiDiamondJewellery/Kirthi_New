@@ -240,10 +240,10 @@ export function Behaviours() {
     // It goes through the pictures of a gallery, or else of the whole page, and leaves the page at the one seen last.
     /** Whether the last key pressed was the one that moves on. */
     let tab = false
-    /** In a story told while scrolling a picture is uncovered once its step has come up. Whoever reaches it by key, or through the large view, is taken to its step. */
+    /** In a story told while scrolling a picture is uncovered once its step has come up. Whoever reaches it by key, or through the large view, is taken to its step, and on to a link that stands beneath many words. */
     const toStep = (el: Element) => {
       const li = el.closest('[data-held] > li')
-      if (li && (li.previousElementSibling || li.getBoundingClientRect().top < 0)) li.scrollIntoView()
+      if (li && (li.previousElementSibling || li.getBoundingClientRect().top < 0)) { li.scrollIntoView(); el.scrollIntoView({ block: 'nearest' }) }
       return li
     }
     const viewer = document.getElementById('viewer') as HTMLDialogElement | null
