@@ -3,6 +3,7 @@ import { paper } from '../../tests/paper'
 import { filled } from './filled'
 import { check, openChromium, until } from './lib'
 import { shared, workbench } from './templates'
+import { templatesInWebKit, type ByTap } from './webkit'
 
 /**
  * What lies with somebody else, and what comes only after a tap: a film on YouTube or Vimeo, a map of Google, a piece turned
@@ -14,6 +15,32 @@ const SIDES = 12
 
 /** One of the photographs taken all round a piece: a plain ground with a bar that wanders, so that every side is another picture. */
 const side = (i: number) => sharp({ create: { width: 800, height: 800, channels: 3, background: '#d9d2c4' } }).composite([{ input: { create: { width: 60, height: 500, channels: 3, background: { r: 20 * i, g: 90, b: 120 } } }, left: 40 + i * 55, top: 150 }]).jpeg().toBuffer()
+
+/** The same by tap in the engine of an iPhone: one film, the map of a boutique, and a piece turned with the finger of a mouse, which is all that engine can play here. */
+const byTap = (base: string, film: string, boutique: string, piece: string): ByTap => async (browser, fail, note) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 664 }, hasTouch: true }), page = await ctx.newPage(), asked: string[] = [], here = new URL(base).host
+  await ctx.route((u) => /^(http|ws)/.test(u.protocol) && u.host !== here, (r) => { asked.push(r.request().url()); return r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>x</title><body>An answer of this test' }) })
+  for (const [path, press, to] of [[film, /^Play the film/, /^https:\/\/www\.youtube-nocookie\.com\/embed\/aB3_-xYz012\?/], [boutique, /^Show the map/, /^https:\/\/www\.google\.com\/maps\/embed\?pb=/]] as const) {
+    await page.goto(base + path, { waitUntil: 'load' }); await page.waitForTimeout(600)
+    if (asked.length) fail(`${path}: before any tap ${asked[0]} was asked`)
+    const one = page.locator('main .beyond').first(); await one.getByRole('button', { name: press }).tap()
+    if (!(await until(async () => asked.length === 1, 8000, 100)) || !to.test(asked[0])) fail(`${path}: the tap asked ${asked.join(' and ') || 'nobody'}`)
+    if (!(await one.locator('iframe').evaluate((f) => document.activeElement === f).catch(() => false))) fail(`${path}: the focus is not in what was opened`)
+    asked.length = 0
+  }
+  await page.goto(base + piece, { waitUntil: 'load' }); await page.waitForTimeout(600)
+  const track = page.locator('.gallery-track'), stop = page.locator('.sides'), says = () => stop.locator('input').getAttribute('aria-valuetext')
+  await track.evaluate((t) => t.scrollTo({ left: [...t.children].findIndex((c) => c.matches('.sides')) * t.clientWidth, behavior: 'instant' })); await page.waitForTimeout(500)
+  await stop.getByRole('button', { name: 'Turn the piece' }).tap()
+  const canvas = stop.locator('canvas[data-there]')
+  if (!(await until(async () => (await canvas.count()) === 1, 10000, 200))) return fail(`${piece}: nothing came that could be turned`)
+  await page.waitForTimeout(1500); await canvas.evaluate((c) => c.scrollIntoView({ block: 'center', behavior: 'instant' })); await page.waitForTimeout(300)
+  const drawn = () => canvas.evaluate((c) => (c as HTMLCanvasElement).toDataURL().length), first = await drawn(), stage = (await canvas.boundingBox())!, x = stage.x + stage.width / 2, y = stage.y + stage.height / 2
+  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x - 120, y, { steps: 8 }); await page.mouse.up()
+  if ((await says()) === `View 1 of ${SIDES}` || (await drawn()) === first) fail(`${piece}: the piece does not turn`)
+  note('a film and a map were opened by a tap, and a piece was turned.')
+  await ctx.close()
+}
 
 export async function elsewhereChecks(base: string, admin: { email: string; password: string }) {
   const { auth, post, send, upload } = await workbench(base, admin), made: [string, number][] = []
@@ -107,6 +134,8 @@ export async function elsewhereChecks(base: string, admin: { email: string; pass
         if (errors.length) fail(`@${width}: ${errors.slice(0, 2).join(' | ')}`)
         await ctx.close()
       }
+
+      await templatesInWebKit(base, PATHS, null, shared, fail, note, byTap(base, PAGE, BOUTIQUE, RING))
 
       // Without script every film and every map is a link to where it lies, and the piece is a photograph without a button.
       const plain = await (await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } })).newPage()
