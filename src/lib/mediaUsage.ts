@@ -5,7 +5,7 @@ import { headingOf } from './heading'
 export type Usage = { area: string; id: number | string; title: string; published: boolean }
 type Id = number | string
 
-const LISTS = ['media', 'documents', 'leftovers', 'audit-log', 'problems', 'enquiries', 'redirects', 'users', 'payload-preferences', 'payload-migrations', 'payload-locked-documents', 'payload-jobs', 'payload-kv']
+const LISTS = ['media', 'documents', 'leftovers', 'audit-log', 'problems', 'enquiries', 'redirects', 'users', 'second-steps', 'payload-preferences', 'payload-migrations', 'payload-locked-documents', 'payload-jobs', 'payload-kv']
 
 /** One line for each entry, under the name it has now. */
 function together(all: Usage[]): Usage[] {

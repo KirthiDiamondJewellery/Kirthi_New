@@ -483,7 +483,9 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
     // The host calls these by the clock. A stranger has to hear "not allowed". "Not found" would mean that the host finds nothing there either.
     const timed = (JSON.parse(fs.readFileSync('vercel.json', 'utf8')) as { crons: { path: string }[] }).crons.map((c) => c.path)
     for (const p of timed) { const { status } = await fetch(base + p); if (status !== 401) fail(`${p}, which the host calls by the clock, answers a stranger with ${status} instead of 401${status === 404 ? ', so the host does not reach it either' : ''}`) }
-    for (const [p, body] of [['/api/pieces', { name: 'x' }], ['/api/enquiries', { name: 'x', phone: '1' }], ['/api/users', { email: 'x@test.invalid', password: 'a long enough pass phrase' }], ['/api/users/first-register', { email: 'x@test.invalid', password: 'a long enough pass phrase' }], ['/api/globals/site-settings', { name: 'x' }]] as const) if ((await send(p, body)).ok) fail(`A stranger could write to ${p}`)
+    for (const [p, body] of [['/api/pieces', { name: 'x' }], ['/api/enquiries', { name: 'x', phone: '1' }], ['/api/users', { email: 'x@test.invalid', password: 'a long enough pass phrase' }], ['/api/users/first-register', { email: 'x@test.invalid', password: 'a long enough pass phrase' }], ['/api/globals/site-settings', { name: 'x' }],
+      // The doors of the second step at sign-in: past it, to a new one, to new spare codes, and to one taken off.
+      ['/api/users/second-step', { code: '123456' }], ['/api/users/second-step/set-up', { code: '123456' }], ['/api/users/second-step/spare-codes', { code: '123456' }], ['/api/users/1/second-step/take-off', {}]] as const) if ((await send(p, body)).ok) fail(`A stranger could write to ${p}`)
 
     // The image service works for the house's own pictures only, and makes one picture once.
     const image = async (url: string) => (await fetch(`${base}/_next/image?url=${encodeURIComponent(url)}&w=640&q=75`)).status

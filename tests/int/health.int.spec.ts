@@ -195,6 +195,7 @@ describe('the health address', () => {
       ['a sign-in that broke off', '/users/login', form(cut('{"email":', gone), 'application/json')], ['a file that broke off', '/users/login', form(cut(part('a', words), gone))], ['a file that does not go on', '/users/login', form(cut(part('file"; filename="Anita Test.jpg', 'xxxx')))],
       ['a question that is none', `/pieces?where=${words}`, {}], ['another one', `/globals/facts?data=${words}`, {}], ['half a letter in the address', `/pieces/${words}%E0`, {}],
     ] as [string, string, RequestInit][]) expect(await door(path, init), what).toMatch(/^400 .*cannot be read, or it did not arrive in full, so nothing was saved/)
+    for (const second of ['/users/second-step', '/users/second-step/set-up']) for (const [what, init] of [['half a form', form(part('a', words))], ['no form at all', form(words, 'multipart/form-data')], ['words in the place of the fields', form(part('_payload', words) + end)]] as [string, RequestInit][]) expect([second, what, (await door(second, init)).slice(0, 3)]).toEqual([second, what, '400'])
     delete all.uploadTimeout
     // Payload reads this one before it minds its own errors, so it is Next that hears of it.
     const thrown = await door('/pieces', { method: 'POST', headers: { 'content-type': 'application/json', 'X-HTTP-Method-Override': 'GET' }, body: `{"a": ${words}` }).catch((e) => e)

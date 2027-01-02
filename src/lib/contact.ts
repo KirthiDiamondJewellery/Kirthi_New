@@ -8,7 +8,7 @@ export const BOUTIQUES_IN_ORDER = ['sortOrder', 'createdAt']
 /** Figures as 0 to 9, whatever the keyboard wrote, and none of the invisible marks that a contacts app copies along with a number. */
 const plain = (typed: unknown) => String(typed ?? '').normalize('NFKC').replace(/\p{Cf}/gu, '')
   .replace(/[\u0660-\u0669\u06f0-\u06f9\u0966-\u096f\u0d66-\u0d6f]/g, (c) => String((c.charCodeAt(0) - (c > '\u0900' ? 6 : 0)) & 15))
-const figures = (typed: unknown) => plain(typed).replace(/\D/g, '')
+export const figures = (typed: unknown) => plain(typed).replace(/\D/g, '')
 
 /** Without the words around it, such as "Mob." or "(WhatsApp)". */
 const alone = (typed: unknown) => plain(typed).replace(/^[^\d+]+|\D+$/g, '')

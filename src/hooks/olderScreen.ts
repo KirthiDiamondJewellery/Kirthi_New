@@ -5,6 +5,7 @@ import { UNSEEN } from '@/fields'
 import { newestOf } from '@/lib/draftSave'
 import { momentInWords } from '@/lib/india'
 import { oneAtATime } from '@/lib/oneAtATime'
+import { ONLY_NOTED } from '@/lib/record'
 
 /** Who saved an entry last, and in which window. They are kept with every version, for the rule below. */
 export const SAVER: Field[] = [
@@ -102,7 +103,7 @@ async function notOverTheLog(req: PayloadRequest, area: string, document: number
   if (!req.user || typeof sent?.updatedAt !== 'string') return
   // Lines of an earlier time bear the moment they were written, which is just after the save they tell of.
   const since = new Date(Date.parse(sent.updatedAt) + 2000).toISOString()
-  const [last] = (await req.payload.find({ collection: 'audit-log', where: { and: [{ area: { equals: area } }, { document: { equals: String(document) } }, { userEmail: { not_equals: 'system' } }, { at: { greater_than: since } }] }, sort: '-at', limit: 1, pagination: false, depth: 0, overrideAccess: true, req })).docs
+  const [last] = (await req.payload.find({ collection: 'audit-log', where: { and: [{ area: { equals: area } }, { document: { equals: String(document) } }, { userEmail: { not_equals: 'system' } }, { action: { not_in: ONLY_NOTED } }, { at: { greater_than: since } }] }, sort: '-at', limit: 1, pagination: false, depth: 0, overrideAccess: true, req })).docs
   if (!last?.at) return
   const own = last.user === req.user.id
   if (own && onItsWay(last.at)) return

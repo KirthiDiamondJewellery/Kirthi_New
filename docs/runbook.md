@@ -9,7 +9,7 @@ For the person who looks after the site. The people who write in it need the [ha
 | Put the site online for the first time | [Settings on the host](#settings-on-the-host), [Before the first deployment](#before-the-first-deployment), [The first deployment](#the-first-deployment), [Moving the domain](#moving-the-domain), in this order |
 | Put a new version online | [A change of the tables](#a-change-of-the-tables), [Every later deployment](#every-later-deployment) |
 | Repair something | [When something breaks](#when-something-breaks), [Back to the version before](#back-to-the-version-before), [Backups](#backups) |
-| Let somebody in again | [Somebody has lost their password](#somebody-has-lost-their-password) |
+| Let somebody in again | [Somebody has lost their password](#somebody-has-lost-their-password), [Somebody has lost the phone](#somebody-has-lost-the-phone) |
 | Look after it while it runs | [The nightly check](#the-nightly-check), [Once a month: the packages](#once-a-month-the-packages) |
 
 On 26 December 2026 nothing in this paper had been tried at either host. What happens there was read in their documents. Everything else was tried on a computer or on GitHub's machines, with stand-ins for the store, the mail server, the pooled address of a database, the secure address and the host's lock.
@@ -25,7 +25,7 @@ Every setting is listed in `.env.example`. In the project at the host they are t
 | Setting | What it is, and what happens without it |
 |---|---|
 | `DATABASE_URL` | The pooled address of the database, see [Before the first deployment](#before-the-first-deployment). Without it nothing works. Production and Preview get different databases. |
-| `PAYLOAD_SECRET` | A long random value: `openssl rand -hex 32` makes one. Without it nobody can sign in. A new one signs everybody out, and their passwords stay. A request from a page that was open at that moment arrives with the remark that its time stamp is not one of ours, and is mailed like every other. |
+| `PAYLOAD_SECRET` | A long random value: `openssl rand -hex 32` makes one. Without it nobody can sign in. A new one signs everybody out, and their passwords stay. If the site asks for a second step at sign-in, read [A new PAYLOAD_SECRET](#a-new-payload_secret) before you change it. A request from a page that was open at that moment arrives with the remark that its time stamp is not one of ours, and is mailed like every other. |
 | `NEXT_PUBLIC_SITE_URL` | The one address of the site: with `https://`, in small letters, without `www`, and nothing behind it. The sitemap, shared links and mails are made from it. Until the domain is moved it is the address the host has given the site, `https://<project>.vercel.app`. At every other address the pages tell search engines to stay away. |
 | `BLOB_READ_WRITE_TOKEN` | The key of the store for photographs and films. Without it none can be uploaded. The store of the live site is for Production alone. |
 | `CRON_SECRET` | A long random value too, made the same way. The host proves its timed calls with it. Without it nothing is published at a set time, the gold rate is not read (every hour from 8:45 to 18:45, India time), the nightly round does not run, a mail that failed is not tried again, and the nightly check cannot say what it has found. |
@@ -162,7 +162,47 @@ pnpm owner:link name@example.com
 
 It never changes what that person may do.
 
-**Too many tries.** Five wrong passwords close an account for a quarter of an hour. A phone or computer on which the person has signed in before is let in all the same, because the wrong tries may be a stranger's. The owner can end the wait at once: **Users**, the person, **Force Unlock**. The audit log notes it.
+**Too many tries.** Five wrong passwords close an account for a quarter of an hour. A phone or computer on which the person has signed in before is let in all the same, because the wrong tries may be a stranger's. The owner can end the wait at once: **Users**, the person, **Force Unlock**. The record of changes notes it.
+
+Wrong codes of the second step count together with wrong passwords. After every five of them in a row the wait for the next one doubles as well, up to sixteen hours, for each device the person has used by itself and for all others together. Whoever comes that far knows the password, so the person should choose a new one. That and **Force Unlock** end the wait.
+
+## Somebody has lost the phone
+
+This is about the second step at sign-in, the code from an app on the phone. The owner switches it on and off under **Site settings**, **Signing in and the record**.
+
+If it is you who cannot get in: nothing is lost. The site goes on, everything in the admin is as you left it, and your password stays. There are four ways back in, the quickest first.
+
+1. **A spare code.** When the second step was set up, ten of them were shown to print or write down. Type one in place of the code from the phone. Each counts once. When you are in, open your account, press **I have a new phone** and type another one, so that the lost phone is signed out.
+2. **Another owner.** They open **Users**, your name, and press **The phone is lost**, then **Take it off**.
+3. **Nobody else is an owner, and you are still signed in somewhere**, on a computer for example. Set **Ask for a second step** to "Nobody" there and save. Then choose a new password on the page of your account: only that signs you out on the lost phone. When you have a phone again, set the second step back. Everybody then sets it up anew.
+4. **Nobody else is an owner, and you are signed in nowhere.** Whoever looks after the site types this on a machine that has the live settings (see [Commands against the live site](#commands-against-the-live-site)), with the address you sign in with:
+
+   ```bash
+   pnpm owner:link name@example.com lost-phone
+   ```
+
+   It takes the second step off that account, and off no other. It also prints a link for a new password. If you know yours, you do not need the link.
+
+After the second or the fourth way your account is signed out everywhere, on the lost phone too, and its codes count no longer. You sign in with your password, and the site leads you through the set-up on another phone. The record of changes says who took the second step off. After the fourth way it says "system".
+
+**If the set-up itself does not work**, on no phone, and no owner is signed in any more who could choose "Nobody" in the site settings, the same command does that with another word:
+
+```bash
+pnpm owner:link name@example.com no-second-step
+```
+
+Nobody in the house is asked for a code then, and what everybody has set up is forgotten. The passwords alone let in, as before it was switched on.
+
+**Before you do this for somebody**, call them at a number you know. Whoever has found out a password may write in that person's name and ask for exactly this.
+
+When codes are refused although the phone is there, look at its clock first. A code is made from the time, and when the phone is a minute out none is taken. In its settings the time has to come from the network.
+
+## A new PAYLOAD_SECRET
+
+The keys of the phones lie in the database under a lock that is made from `PAYLOAD_SECRET`. With a new one the site cannot read them any more. It then says so on the page for the code, and lets nobody in who has a second step.
+
+- **Before you change it**, an owner sets **Ask for a second step** to "Nobody", and back again after the change. Everybody sets it up anew at their next sign-in, and deletes the old entry in the app.
+- **If it has been changed already**, take the second step off the account of one owner, with the command above. They sign in, set it up on their phone, and take it off everybody else's account under **Users**. The others then set it up anew as well.
 
 ## What a deployment does to the database
 
@@ -212,8 +252,8 @@ When the site says that a paper is not in the file store any more, look first wh
 - **The database is gone, or says nothing:** pages that were built stay. All others say after ten seconds at the latest that the fault is ours, and give the numbers of the boutiques. A request that cannot be stored is not thanked for. When the database is back the site recovers without a restart.
 - **Work that was cut off.** The host ends every call after five minutes. A plan or a mail that was cut off in the middle is taken up again a quarter of an hour later. After the fifth time it is given up, and the first screen of the admin says so.
 - **A photograph that must not be seen any more** is taken off in the admin (**Take it off the site**). The site then tells the host to throw away the sizes it has made of it. If the first screen of the admin says that this did not work, remove them by hand: in the host's project open **CDN**, then **Caches**, press **Purge**, choose **Delete** and **Source Image**, and enter the address `/api/media/file/` with the file's name as the admin shows it (a space is written `%20`). After the first deployment, try once whether it works: open a photograph on a page, copy the address of the picture (it begins with `/_next/image`), take it off, and open that address again. It must not show anything.
-- Every night, ten minutes past midnight in India, the host calls `/housekeeping`. All pages are made new, so that nothing that follows the calendar stays behind on a page that is seldom opened, and photographs whose right has ended are forgotten. What has lain in the trash for thirty days is deleted for good. Then the file store is asked again to delete what it did not delete before, and what a browser sent without a form that was ever saved goes after a day. As long as something could not be deleted, it stands on the first screen of the admin.
-- Nothing is saved without its line in the audit log. When the log cannot be written, the person is told that nothing was saved.
+- Every night, ten minutes past midnight in India, the host calls `/housekeeping`. All pages are made new, so that nothing that follows the calendar stays behind on a page that is seldom opened, and photographs whose right has ended are forgotten. What has lain in the trash for thirty days is deleted for good, and so are lines of the record of changes that are older than the owner has set. Then the file store is asked again to delete what it did not delete before, and what a browser sent without a form that was ever saved goes after a day. As long as something could not be deleted, it stands on the first screen of the admin.
+- Nothing is saved, and nobody is signed in, without the line in the record of changes. When it cannot be written, the person is told that nothing was saved. Only that a request was opened, or the list of them, is written after the answer has gone, because a request must be readable whatever happens. If that line cannot be written, the host's log says so.
 
 ## The nightly check
 
@@ -306,6 +346,12 @@ pg_restore --schema=public --no-owner --no-privileges --exit-on-error --dbname "
 
 Give the pooled address of the new database to the live site as `DATABASE_URL`, and deploy. The old database stays untouched until everybody is content. What came in after the backup stands only there.
 
+**Who can sign in is then what it was on the day of the backup.** Somebody who has left since has an account again, and the old password of whoever changed theirs is the right one again. A lost phone that was taken off counts again, and so does a spare code that was used. A phone that was set up after the backup does not count: [Somebody has lost the phone](#somebody-has-lost-the-phone) says how its owner gets in. So the first thing an owner does on the new database, before the others sign in:
+
+1. Under **Users**, delete whoever has left, and type a new password for whoever has changed theirs because somebody else knew it.
+2. If the site asks for a second step: under **Site settings**, **Signing in and the record**, set **Ask for a second step** to "Nobody", save, and then back to what it was. Everybody sets it up anew at their next sign-in, and deletes the old entry in the app.
+3. Delete the requests once more that somebody had asked the house to delete.
+
 When files are missing in a store, `pnpm bring:files ../kirthi-files` puts back those that the database names, each into the store it belongs in, and overwrites nothing. It needs the keys of both stores as above, and in the same window the address of the database that the live site uses:
 
 ```bash
@@ -318,9 +364,9 @@ read -rs DATABASE_URL && export DATABASE_URL
 COPY_DATABASE_URL="$NEW_ADDRESS&uselibpqcompat=true" pnpm clean:copy
 ```
 
-This takes out the requests, the accounts, the record of changes, and every paper, story, commission, testimonial and photograph that visitors do not see. The live database is refused, and until the copy has been cleaned no trial version may use it. Always make such a copy with `pg_dump`. One that the database host makes by itself, by restoring into a new project, cannot be told from the live database and is refused like it.
+This takes out the requests, the accounts with the keys of their phones, the record of changes, and every paper, story, commission, testimonial and photograph that visitors do not see. The live database is refused, and until the copy has been cleaned no trial version may use it. Always make such a copy with `pg_dump`. One that the database host makes by itself, by restoring into a new project, cannot be told from the live database and is refused like it.
 
-Then, for Preview alone: its pooled address as `DATABASE_URL`, a `PAYLOAD_SECRET` of its own, stores of its own or none, and no mail server, so that a trial writes to nobody. `pnpm owner:link` makes the first account there. It takes the same three lines in `.env` as for the live site, but those of the trial version.
+Then, for Preview alone: its pooled address as `DATABASE_URL`, a `PAYLOAD_SECRET` of its own, stores of its own or none, and no mail server, so that a trial writes to nobody. `pnpm owner:link` makes the first account there. It takes the same three lines in `.env` as for the live site, but those of the trial version. If the live site asks for a second step, the copy does too. In the app it has a name of its own, "Kirthi admin trial".
 
 The host makes its timed calls to the live site alone. So nothing is published at a set time on a trial version, and after a day `/health` says `timed: late` there. That is no fault.
 

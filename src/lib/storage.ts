@@ -162,8 +162,6 @@ export const uploadRules = (library: Library): CollectionBeforeOperationHook => 
     if (req.file.size > LIMITS[kind] * MB) throw new APIError(`This ${kind} has ${Math.ceil(req.file.size / MB)} MB. The largest that can be uploaded has ${LIMITS[kind]} MB.`, 400, undefined, true)
     // This comes before the question who may save. Whoever is not signed in is refused there, and the site does not work through a film for them.
     if (library === 'media' && staff) await noPlace(req.file)
-    // A film that takes the place of a photograph would keep the measures of that, and the names of its small pictures, which are gone.
-    if (kind === 'film' && operation === 'update') Object.assign(((args as { data?: object }).data ??= {}), { width: null, height: null, sizes: Object.fromEntries((collection.upload.imageSizes ?? []).map((s) => [s.name, { filename: null, filesize: null, height: null, mimeType: null, url: null, width: null }])) })
   }
   // Before anything is held for this entry: noting the folder ends the transaction (see atOnce), and would let it go.
   if (ours && staff && hasStore(shelf)) await ownFolder(req, shelf)

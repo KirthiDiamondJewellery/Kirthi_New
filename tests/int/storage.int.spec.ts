@@ -43,6 +43,8 @@ async function send(collection: string, file: string | Blob, fields: object, who
   const r = await call(`/api/${collection}${onto && `${typeof onto === 'number' ? '/' : '?'}${onto}`}`, { method: onto ? 'PATCH' : 'POST', headers: who, body: form })
   return { status: r.status, body: (await r.json()) as Answer }
 }
+/** What the answer says first. */
+const saidFirst = (r: { status: number; body: Answer }) => [r.status, r.body.errors?.[0].message]
 /** Sends a file ahead, and gives back what its form says of it. */
 async function ahead(collection: keyof typeof route, name: string, type: string, data: Buffer, who: Record<string, string>, given?: Awaited<ReturnType<typeof permission>>) {
   const p = given ?? (await permission(collection, name, type, who))
@@ -393,16 +395,14 @@ describe('a second file with the same name', () => {
     await remove('media', first)
     expect(kept()).toEqual([])
   })
-  it('that takes the place of a photograph does not keep its small pictures, which are gone, and is exchanged for one again', async () => {
-    const small = (d: Answer['doc']) => ({ ...d!, picture: (d as { thumbnailURL?: string | null }).thumbnailURL ?? null, names: Object.values(d!.sizes ?? {}).map((s) => s.filename ?? null) })
-    for (const way of ['ahead', 'inside its form'] as const) {
-      const photo = (await upload('media', 'bench.jpg', 'image/jpeg', await photograph(), ready, editor)).body.doc!, onto = async (name: string, type: string, data: Buffer) => small((way === 'ahead' ? await upload('media', name, type, data, {}, editor, photo.id) : await send('media', new Blob([new Uint8Array(data)], { type }), {}, editor, photo.id, name)).body.doc)
-      expect(small(photo).names, way).toEqual([expect.stringMatching(/^bench-320x\d+\.webp$/), expect.stringMatching(/^bench-24x\d+\.webp$/)])
-      expect([await onto('bench.mp4', 'video/mp4', film), kept()], way).toEqual([expect.objectContaining({ id: photo.id, picture: null, names: [null, null], width: null, height: null }), ['<key>/bench.mp4']])
-      expect([(await onto('bench.jpg', 'image/jpeg', await photograph())).names.filter(Boolean).length, kept().length], way).toEqual([2, 3])
-      await remove('media', photo)
-      expect(kept(), way).toEqual([])
-    }
+  it('does not become the file of a photograph when it is a film, whichever way it comes, and leaves nothing behind', async () => {
+    const photo = (await upload('media', 'bench.jpg', 'image/jpeg', await photograph(), ready, editor)).body.doc!, before = kept()
+    const said = [400, 'This is a photograph, and the places that show it are made for one. Upload the film as an item of its own.']
+    expect(saidFirst(await upload('media', 'bench.mp4', 'video/mp4', film, {}, editor, photo.id))).toEqual(said)
+    expect(saidFirst(await send('media', new Blob([new Uint8Array(film)], { type: 'video/mp4' }), {}, editor, photo.id, 'bench.mp4'))).toEqual(said)
+    expect([kept(), await open('media', photo.filename)]).toEqual([before, 200])
+    await remove('media', photo)
+    expect(kept()).toEqual([])
   })
   it('can be a photograph of its own, or take the place of another', async () => {
     const add = async (tone: number) => (await upload('media', 'IMG 0001.jpg', 'image/jpeg', await photograph(300, 400, tone), ready, editor)).body
@@ -555,7 +555,6 @@ describe('whatever goes wrong with an upload', () => {
   const film = readFileSync(new URL('../film.mp4', import.meta.url)), of = (data: Buffer, type: string) => new Blob([new Uint8Array(data)], { type }), JPEG = 'image/jpeg', MP4 = 'video/mp4', PNG = 'image/png'
   const night = async () => (await import('@/lib/housekeeping')).keepHouse(payload, new Date(Date.now() + 2 * 864e5))
   const open = async (c: string, name: string) => (await call(`/api/${c}/file/${encodeURIComponent(name)}`, { headers: editor })).status
-  const first = (r: { status: number; body: Answer }) => [r.status, r.body.errors?.[0].message]
 
   it('nothing is left in either store after the night when the entry was not stored after all, however the file came', async () => {
     const jpeg = await photograph(), png = await sharp(jpeg).png().toBuffer(), looks = { ...ready, alt: 'The bench' }, { db } = payload
@@ -611,7 +610,7 @@ describe('whatever goes wrong with an upload', () => {
     const twice = [400, 'This form arrived twice, and it is saved only once. Look in the list whether the file is there. If it is not, upload it again.'], other = (await upload('media', 'other.mp4', MP4, film, { ...ready, alt: 'Another' }, editor)).body.doc!
     for (const [name, type, data] of [['twice.mp4', MP4, film], ['twice.jpg', JPEG, await photograph()]] as const) {
       const file = await ahead('media', name, type, data, editor), [one, two] = (await Promise.all([send('media', file, ready, editor), send('media', file, ready, editor)])).sort((a, b) => a.status - b.status)
-      expect([one.status, first(two), first(await send('media', file, {}, editor, other.id))]).toEqual([201, twice, twice])
+      expect([one.status, saidFirst(two), saidFirst(await send('media', file, {}, editor, other.id))]).toEqual([201, twice, twice])
       expect([await open('media', one.body.doc!.filename), await open('media', other.filename)], name).toEqual([200, 200])
       await remove('media', one.body.doc)
     }
@@ -622,7 +621,7 @@ describe('whatever goes wrong with an upload', () => {
     const add = async () => upload('media', 'IMG 0007.jpg', JPEG, await photograph(), ready, editor), there = (await add()).body.doc!, before = kept(), { db } = payload, find = db.find.bind(db)
     // It has looked for a free name before the other was stored.
     const looks = vi.spyOn(db, 'find').mockImplementation((async (args: Parameters<typeof find>[0]) => ((args.where as { filename?: { like?: string } })?.filename?.like ? { docs: [] } : find(args))) as never)
-    try { expect(first(await add())).toEqual([400, 'Nothing was saved, because another file of this name was saved a moment ago. Please save again. This one then gets a name of its own.']) } finally { looks.mockRestore() }
+    try { expect(saidFirst(await add())).toEqual([400, 'Nothing was saved, because another file of this name was saved a moment ago. Please save again. This one then gets a name of its own.']) } finally { looks.mockRestore() }
     expect(kept()).toEqual(before)
     const again = (await add()).body.doc!
     expect(again.filename).toBe('IMG 0007-1.webp')
@@ -632,7 +631,7 @@ describe('whatever goes wrong with an upload', () => {
   it('one file does not become that of several entries', async () => {
     const said = [400, 'A file belongs to one entry, so nothing was saved. Open the entry it is for, and upload it there.'], both = [(await upload('media', 'one.mp4', MP4, film, { ...ready, alt: 'One' }, editor)).body.doc!, (await upload('media', 'two.mp4', MP4, film, { ...ready, alt: 'Two' }, editor)).body.doc!], before = kept()
     const which = `where[id][in]=${both.map((d) => d.id).join(',')}`
-    for (const file of [await ahead('media', 'three.mp4', MP4, film, editor), of(film, MP4)]) expect(first(await send('media', file, {}, editor, which, 'three.mp4'))).toEqual(said)
+    for (const file of [await ahead('media', 'three.mp4', MP4, film, editor), of(film, MP4)]) expect(saidFirst(await send('media', file, {}, editor, which, 'three.mp4'))).toEqual(said)
     expect([kept(), await open('media', both[0].filename), await open('media', both[1].filename)]).toEqual([before, 200, 200])
     await remove('media', ...both)
     expect(kept()).toEqual([])

@@ -361,7 +361,7 @@ describe('a story on the site while a change to it is waiting', () => {
   })
 })
 
-describe('the record of changes, which is never erased', () => {
+describe('the record of changes, which outlives what it tells of', () => {
   it('holds no name of a client, only what was changed and its number', async () => {
     const name = 'Zuleikha Panikkar', slug = 'zuleikha-panikkar'
     const portrait = await picture(`${slug}.png`, { peopleShown: name })
@@ -373,9 +373,9 @@ describe('the record of changes, which is never erased', () => {
     for (const [collection, id] of [['bridal-stories', story.id], ['case-studies', commission.id], ['testimonials', quote.id], ['media', portrait], ['documents', signed]] as const) await payload.delete({ collection, id })
     const lines = (await payload.find({ collection: 'audit-log', limit: 0, pagination: false })).docs
     expect(lines.filter((l) => /zuleikha|panikkar/i.test(JSON.stringify(l)))).toEqual([])
-    const titles = lines.map((l) => `${l.action} ${l.title}`)
-    for (const line of [`published Bridal story ${story.id}`, `deleted Commission ${commission.id}`, `created Testimonial ${quote.id}`, `deleted Photograph of people ${portrait}`, `created Paper ${signed}`]) expect(titles).toContain(line)
-    expect(titles.some((t) => /^created Old address \d+$/.test(t))).toBe(true)
+    const said = lines.map((l) => `${l.action} ${l.area} ${l.document}`)
+    for (const line of [`published bridal-stories ${story.id}`, `deleted case-studies ${commission.id}`, `created testimonials ${quote.id}`, `deleted media ${portrait}`, `created documents ${signed}`]) expect(said).toContain(line)
+    expect(said.some((t) => /^created redirects \d+$/.test(t))).toBe(true)
   })
 })
 

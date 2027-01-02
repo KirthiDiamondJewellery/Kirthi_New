@@ -9,6 +9,7 @@ import { fileURLToPath } from 'url'
 import { roleOf } from './access'
 import * as content from './collections/content'
 import { Documents, Leftovers, Media } from './collections/Media'
+import { SecondSteps } from './collections/SecondSteps'
 import { Users } from './collections/Users'
 import { prepared } from './fields'
 import { editor } from './fields/editor'
@@ -88,6 +89,8 @@ export default buildConfig({
       providers: ['@/components/admin/Uploads#Uploads', '@/components/admin/InTurn#InTurn'],
       graphics: { Logo: '@/components/admin/Logo#Logo', Icon: '@/components/admin/Logo#Icon' },
       header: ['@/components/admin/WayBack#WayBack', '@/components/admin/MenuShut#MenuShut', '@/components/admin/PanelShut#PanelShut'],
+      beforeLogin: ['@/components/admin/SecondStep#LeadOn'],
+      views: { secondStep: { Component: '@/components/admin/SecondStep#SecondStep', path: '/second-step', exact: true, meta: { title: 'Second step' } } },
     },
     // See a draft on the real page, at phone, tablet and desktop widths, beside the editor.
     livePreview: {
@@ -117,7 +120,7 @@ export default buildConfig({
   collections: [
     content.Pieces, content.Collections, content.Journal, content.Faqs, content.Authors, content.BridalStories, content.CaseStudies, content.Testimonials,
     content.Pages, content.Policies, content.Boutiques, content.People, content.Timeline, content.Techniques,
-    Media, Documents, content.Enquiries, content.Redirects, Users, content.AuditLog, content.Problems, Leftovers,
+    Media, Documents, content.Enquiries, content.Redirects, Users, SecondSteps, content.AuditLog, content.Problems, Leftovers,
   ].map(withHouseRules),
   globals: [Home, GoldRate, Navigation, SiteSettings, Facts, Announcements, BannedVocabulary, Verification].map(withGlobalRules),
   // Beside every box for a link stands where it leads just now.

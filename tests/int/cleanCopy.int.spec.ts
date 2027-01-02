@@ -43,6 +43,8 @@ beforeAll(async () => {
   const user = await make('users', { email: 'colleague@test.invalid', password: 'a long enough pass phrase', role: 'owner' })
   await payload.login({ collection: 'users', data: { email: 'colleague@test.invalid', password: 'a long enough pass phrase' } })
   await payload.forgotPassword({ collection: 'users', data: { email: 'colleague@test.invalid' }, disableEmail: true })
+  await payload.db.create({ collection: 'second-steps', data: { account: user.id, sealed: 'SECRET key', last: 1, spares: ['SECRET sum'], wrong: { of: 'SECRET' } } })
+  await payload.db.updateOne({ collection: 'users', id: user.id, data: { usedPasses: { SECRET: 1 } } })
   // What the house shows.
   const ring = await picture('ring', { title: 'SECRET', peopleShown: 'Anita', location: 'SECRET', album: 'SECRET', tags: ['SECRET'], usageRights: 'SECRET' })
   const inText = await picture('in-the-text'), bride = await picture('meera')
@@ -118,7 +120,7 @@ describe('pnpm clean:copy', () => {
     const changed = now.filter((r, i) => r.answer !== live[i].answer).map((r) => r.t)
     // Among the people of the house only somebody in the trash goes, where there is one.
     expect(changed.filter((t) => t !== 'people')).toEqual(['_boutiques_v', '_bridal_stories_v', '_bridal_stories_v_version_gallery', '_case_studies_v', '_case_studies_v_version_finished', 'audit_log', 'boutiques', 'bridal_stories', 'bridal_stories_gallery', 'case_studies', 'case_studies_finished',
-      'documents', 'enquiries', 'gold_rate', 'media', 'media_texts', 'payload_jobs', 'payload_kv', 'payload_preferences', 'payload_preferences_rels', 'problems', 'testimonials', 'users', 'users_sessions'])
+      'documents', 'enquiries', 'gold_rate', 'media', 'media_texts', 'payload_jobs', 'payload_kv', 'payload_preferences', 'payload_preferences_rels', 'problems', 'second_steps', 'testimonials', 'users', 'users_sessions'])
     const left = await on(copyUrl, async (c) => ({
       pictures: (await c.query('SELECT filename FROM media ORDER BY filename')).rows.map((r) => r.filename),
       papers: (await c.query('SELECT filename FROM documents ORDER BY filename')).rows.map((r) => r.filename),

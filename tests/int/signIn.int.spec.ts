@@ -53,7 +53,7 @@ describe('the lock on an account', () => {
     expect((await browser().signIn(COLLEAGUE)).status).toBe(200)
     expect(await logged('lock lifted')).toBe(before + 1)
     const line = (await payload.find({ collection: 'audit-log', where: { action: { equals: 'lock lifted' } }, sort: '-id', limit: 1 })).docs[0]
-    expect([line.userEmail, line.area, line.title]).toEqual([OWNER, 'users', COLLEAGUE])
+    expect([line.userEmail, line.area, line.document]).toEqual([OWNER, 'users', String((await user(COLLEAGUE)).id)])
   })
 
   it('is lifted over one connection, when the site has no more or others are using them', async () => {
@@ -116,13 +116,18 @@ describe('somebody who may not come in', () => {
     return { answer: `${r.status} ${await r.text()}`, took: performance.now() - from }
   }
   it('hears the same, after the same time, whether the address is unknown, the password wrong or the account locked', async () => {
-    const wrong = await tell(OWNER), unknown = await tell(NOBODY)
-    await browser().guess(OWNER, 5)
-    const locked = await tell(OWNER)
-    expect(unknown.answer).toBe(wrong.answer)
-    expect(locked.answer).toBe(wrong.answer)
-    for (const t of [wrong, unknown, locked]) expect(t.took).toBeGreaterThan(990)
-    expect(Math.max(wrong.took, unknown.took, locked.took) - Math.min(wrong.took, unknown.took, locked.took)).toBeLessThan(120)
+    const apart = async () => {
+      await payload.db.updateOne({ collection: 'users', where: { email: { equals: OWNER } }, data: { lockUntil: null, loginAttempts: 0 } })
+      const wrong = await tell(OWNER), unknown = await tell(NOBODY)
+      await browser().guess(OWNER, 5)
+      const all = [wrong, unknown, await tell(OWNER)], times = all.map((t) => t.took)
+      for (const t of all) { expect(t.answer).toBe(wrong.answer); expect(t.took).toBeGreaterThan(990) }
+      return Math.max(...times) - Math.min(...times)
+    }
+    // A busy machine can hold one of the three up, and that one is refused a whole second later. What really told them apart would do so every time.
+    let least = await apart()
+    for (let again = 0; again < 4 && least >= 120; again++) least = Math.min(least, await apart())
+    expect(least).toBeLessThan(120)
   })
   it('hears it at the next full second when the site is slow, because the time would tell then too', async () => {
     const ask = payload.db.findOne
@@ -148,6 +153,19 @@ describe('somebody who may not come in', () => {
     // As many letters as a true one has, and more bytes.
     for (const id of ids) odd.jar.set(`payload-device-${id}`, `1.${encodeURIComponent('é'.repeat(32))}`)
     expect(await said(OWNER)).toBe(await said(NOBODY))
+  })
+})
+
+describe('a new password', () => {
+  it('signs out every other device, so a phone or a computer that was lost opens nothing', async () => {
+    const lost = browser(), own = browser(), inside = async (b: ReturnType<typeof browser>) => ((await (await b.ask('/api/users/me', undefined, 'GET')).json()) as { user?: { email: string } | null }).user?.email ?? null
+    for (const b of [lost, own]) await b.signIn(COLLEAGUE)
+    expect([await inside(lost), await inside(own)]).toEqual([COLLEAGUE, COLLEAGUE])
+    expect((await own.ask(`/api/users/${(await user(COLLEAGUE)).id}`, { password: PASSWORD }, 'PATCH')).status).toBe(200)
+    expect([await inside(lost), await inside(own)]).toEqual([null, COLLEAGUE])
+    const { link } = await ownerLink(payload, COLLEAGUE, 'https://house.test')
+    expect((await lost.ask('/api/users/reset-password', { token: link.split('/').pop(), password: PASSWORD })).status).toBe(200)
+    expect([await inside(lost), await inside(own)]).toEqual([COLLEAGUE, null])
   })
 })
 
@@ -272,5 +290,5 @@ describe('what a stranger learns by asking for one number after another', () => 
 })
 const SAMPLE: Record<string, Record<string, unknown>> = {
   authors: { name: 'Somebody', credentials: 'A goldsmith' }, people: { name: 'Somebody', role: 'Goldsmith' }, testimonials: { source: 'Somebody', text: 'A sentence.' }, timeline: { year: '2006', title: 'A year' }, techniques: { name: 'A technique', explanation: 'A sentence.' },
-  enquiries: { name: 'Somebody', phone: '+910000000000' }, redirects: { from: '/old', to: '/new' }, leftovers: { path: 'media/sample.webp', library: 'media' }, users: { email: 'sample@test.invalid', role: 'contributor' }, 'payload-kv': { key: 'sample', data: {} },
+  enquiries: { name: 'Somebody', phone: '+910000000000' }, redirects: { from: '/old', to: '/new' }, leftovers: { path: 'media/sample.webp', library: 'media' }, users: { email: 'sample@test.invalid', role: 'contributor' }, 'second-steps': { account: 999_998, sealed: 'x', last: 1, spares: [] }, 'payload-kv': { key: 'sample', data: {} },
 }

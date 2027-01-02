@@ -30,7 +30,7 @@ export async function ownerLink(payload: Payload, email: string, site: string): 
   if (!/^https?:\/\//.test(site)) throw new Error('The address of the site is not set (NEXT_PUBLIC_SITE_URL).')
   const known = (await payload.count({ collection: 'users', where: { email: { equals: address } } })).totalDocs > 0
   if (!known) {
-    if ((await payload.count({ collection: 'users', where: { role: { equals: 'owner' } } })).totalDocs) throw new Error('This site has an owner, who adds people in the admin under Settings, Users.')
+    if ((await payload.count({ collection: 'users', where: { role: { equals: 'owner' } } })).totalDocs) throw new Error('There is no account with this address. This site has an owner, who adds people in the admin under Settings, Users.')
     await payload.create({ collection: 'users', data: { email: address, password: randomBytes(24).toString('base64url'), role: 'owner' } })
   }
   const token = await payload.forgotPassword({ collection: 'users', data: { email: address }, disableEmail: true, expiration: DAY })

@@ -3,13 +3,15 @@ import { refresh } from '@/hooks/revalidate'
 import { dayBegins } from './india'
 import { clearLeftovers } from './leftovers'
 import { forgetCopies } from './pictures'
+import { forgetOldLines } from './record'
 import { clearAway } from './tidy'
 
 /**
  * What the calendar changes although nobody has saved anything: the right to a photograph ends, a gold rate grows too
  * old, a holiday begins. A page that is seldom opened would show the old state to the next visitor, so every night all
  * pages are made new. Rights are looked at a week back, so that a night on which nothing ran does no harm.
- * What lies in the trash for a month goes for good, with what else nobody will miss. Last of all, storage is asked again
+ * What lies in the trash for a month goes for good, with what else nobody will miss, and so do lines of the record that are
+ * older than the owner has set. Last of all, storage is asked again
  * to delete what it did not delete before.
  */
 export async function keepHouse(payload: Payload, now = new Date()) {
@@ -17,5 +19,6 @@ export async function keepHouse(payload: Payload, now = new Date()) {
   await refresh()
   await forgetCopies(payload, ended)
   await clearAway(payload, now)
+  await forgetOldLines(payload, now)
   return { rightsEnded: ended.length, filesLeft: await clearLeftovers(payload, now) }
 }

@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import http from 'node:http'
 import { DEFAULT_BANNED } from '../../src/lib/bannedVocabulary'
+import { lettersIn, secondStepCheck } from './door'
 import { aside, check } from './lib'
 import { papersCheck, type Stores } from './papers'
 import { siteChecks, WIDTHS } from './site'
@@ -29,6 +30,9 @@ const ANY = /^\/(shop|journal|contact)?$/
 /** Words that stand on the home page, and so in a file of the build. They play the part of a secret there. */
 const IN_THE_BUILD = 'Celebrated craftsmanship'
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+
+/** The key for a phone as the page has just shown it, so that it can be put where it must never stand. */
+let shown = ''
 
 const faults = (site: string, secret: string, store: Stores): [string, Fault[]][] => [
   ['crawl', [
@@ -126,6 +130,7 @@ const faults = (site: string, secret: string, store: Stores): [string, Fault[]][
     { what: 'a call by the clock that the site does not know', at: '/housekeeping', says: /\/housekeeping, which the host calls by the clock, answers a stranger with 404/, change: answer(404) },
     { what: 'requests of customers that anybody can read', at: '/api/enquiries', says: /\/api\/enquiries answers a stranger with 200/, change: answer(200) },
     { what: 'an owner’s account that anybody can make', at: '/api/users/first-register', says: /write to \/api\/users\/first-register/, change: answer(200) },
+    { what: 'a second step that anybody can take off somebody’s account', at: '/api/users/1/second-step/take-off', says: /write to \/api\/users\/1\/second-step\/take-off/, change: answer(200) },
     { what: 'a key inside a page', at: '/contact', says: /\/contact contains PAYLOAD_SECRET/, change: add(`<!-- ${secret} -->`) },
     { what: 'an image service that works for strangers', at: /^\/_next\/image\?url=https%3A%2F%2Fexample\.com/, says: /converts a picture from another site/, change: answer(200) },
     { what: 'a page, not the first one, without a header', at: '/shop', says: /^FAIL: \/shop is missing the permissions-policy header/, change: (a) => { delete a.headers['permissions-policy'] } },
@@ -141,6 +146,20 @@ const faults = (site: string, secret: string, store: Stores): [string, Fault[]][
   ['papers', [
     { what: 'a paper handed to a stranger', at: /^\/api\/documents\/file\//, says: /A stranger can open a signed paper \(200\)/, change: answer(200) },
     { what: 'a paper in the open store', at: '/api/documents', says: /A signed paper lies in the open store: locked\//, change: (a, _, method) => { if (method === 'POST') for (const [place, f] of store.locked) store.files.set(place, f) } },
+  ]],
+  ['second-step', [
+    { what: 'a password that signs in by itself', at: '/api/users/login', says: /The password alone is answered with 202 \{"token"/, change: (a) => { if (a.status === 202) swap('{', '{"token":"planted",')(a) } },
+    { what: 'a pass that a script can read', at: '/api/users/login', says: /A script in the page can read the pass/, change: (a) => { if (a.status === 202) a.headers['set-cookie'] = a.headers['set-cookie']!.map((c) => c.replace(/; HttpOnly[^;]*/i, '')) } },
+    { what: 'a pass that opens a list', at: '/api/enquiries', says: /\/api\/enquiries answers whoever has only the password with 200/, change: answer(200) },
+    { what: 'a page with the key that a browser may keep', at: '/admin/second-step', says: /The page that shows the key may be kept: public/, change: (a) => { shown = lettersIn(a.body.toString('utf8')) ?? shown; a.headers['cache-control'] = 'public, max-age=600' } },
+    { what: 'a page for the code that a stranger is shown', at: '/admin/second-step', says: /A stranger is shown the page for the code/, change: add('<p>An owner can take the second step off your account.</p>') },
+    { what: 'a pass that counts again once nothing is set up any more', at: '/admin/second-step', says: /a pass that was used opens the set-up once more/, change: add(`<a href="otpauth://totp/planted?secret=${'A'.repeat(32)}">Planted</a>`) },
+    { what: 'a set-up that a stranger can finish', at: '/api/users/second-step/set-up', says: /A stranger can set up a second step/, change: (a) => { if (a.status === 403) a.status = 200 } },
+    { what: 'a code that counts twice', at: '/api/users/second-step', says: /A code that was used counts a second time/, change: (a) => { if (a.status === 401) a.status = 200 } },
+    { what: 'a key that the site goes on telling', at: '/api/users', says: /\/api\/users gives away the key of a phone/, change: (a) => { a.body = Buffer.concat([a.body, Buffer.from(` ${shown}`)]) } },
+    { what: 'a record of changes that forgets who opened a request', at: /^\/api\/audit-log\?where.*document/, says: /leaves 0 lines in the record/, change: (a) => { if (a.body.includes('"opened"')) swap(/"opened"/g, '"updated"')(a) } },
+    { what: 'a record of changes that forgets who read the list of requests', at: /^\/api\/audit-log\?where.*list%20opened/, says: /Whoever reads the list of requests, with its names and numbers, leaves no line/, change: (a) => { a.body = Buffer.from('{"docs":[]}') } },
+    { what: 'a record of changes that forgets who signed in', at: '/api/audit-log?limit=100', says: /does not say “signed in: a phone with Android”/, change: swap(/"signed in"/g, '"updated"') },
   ]],
   ['bundle', [
     { what: 'too much JavaScript', at: '/', says: /^FAIL: \/ sends/, change: add('<script src="/planted/heavy.js"></script>') },
@@ -216,7 +235,7 @@ async function copyWith(origin: string, list: Fault[], trouble: Set<string>) {
   return { base: `http://localhost:${(server.address() as { port: number }).port}`, stop: () => { server.closeAllConnections(); server.close() } }
 }
 
-export async function plantedFaults(base: string, site: string, secrets: Record<string, string>, admin: { email: string; password: string }, store: Stores) {
+export async function plantedFaults(base: string, site: string, secrets: Record<string, string>, admin: { email: string; password: string }, env: Record<string, string>, store: Stores) {
   await check('planted-faults', 'The checks notice faults put into a copy of the site on purpose', async ({ fail, note }) => {
     const all = WIDTHS.splice(0, WIDTHS.length, 390), seen = new Set<string>()
     let n = 0
@@ -224,7 +243,7 @@ export async function plantedFaults(base: string, site: string, secrets: Record<
       for (const [id, list] of faults(site, secrets.PAYLOAD_SECRET, store)) {
         const trouble = new Set<string>(), copy = await copyWith(base, list, trouble)
         try {
-          const found = (await aside([id], () => id === 'papers' ? papersCheck(copy.base, admin, store) : siteChecks(copy.base, site, { admin: id === 'media-rules' ? admin : undefined, build: id === 'security' ? { dir: '.next', secrets: { ...secrets, PLANTED_TOKEN: IN_THE_BUILD } } : undefined }))).find((r) => r.id === id)
+          const found = (await aside([id], () => id === 'papers' ? papersCheck(copy.base, admin, store) : id === 'second-step' ? secondStepCheck(copy.base, admin, env) : siteChecks(copy.base, site, { admin: id === 'media-rules' ? admin : undefined, build: id === 'security' ? { dir: '.next', secrets: { ...secrets, PLANTED_TOKEN: IN_THE_BUILD } } : undefined }))).find((r) => r.id === id)
           const said = found?.notes.filter((m) => m.startsWith('FAIL')) ?? []
           for (const f of list) if (f.what) { n++; if (!said.some((m) => f.says.test(m))) fail(`“${id}” does not notice ${f.what}. It says: ${said.slice(0, 3).join(' | ').slice(0, 300) || found?.reason || 'nothing'}`) }
           for (const t of trouble) fail(`A planted fault in “${id}” has gone out of date: ${t}`)
@@ -242,6 +261,6 @@ export async function plantedFaults(base: string, site: string, secrets: Record<
       }
     } finally { WIDTHS.splice(0, WIDTHS.length, ...all); for (const place of store.files.keys()) if (place.startsWith('locked/')) store.files.delete(place) }
     note(`${n} faults were put into a copy of the site, and noticed, by ${seen.size} checks: ${[...seen].join(', ')}.`)
-    note('Not tried this way: speed, which takes too long, and the checks that write test entries of their own.')
+    note('Not tried this way: speed, which takes too long, and the other checks that write test entries of their own.')
   })
 }

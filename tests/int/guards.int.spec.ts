@@ -92,7 +92,7 @@ it('an address counts as a page only while the page is on the site', async () =>
   for (const data of [{ _status: 'published' }, { _status: 'draft' }, { _status: 'published' }, { deletedAt: new Date().toISOString() }]) { await payload.update({ collection: 'pages', id, data: data as never }); was.push(await there()) }
   expect(was).toEqual([false, true, false, true, false])
 })
-it('the log, which is never erased, holds no customer’s name', async () => {
+it('the record of changes, which outlives a request, holds no customer’s name', async () => {
   await make('enquiries', { name: 'Anita Customer', phone: '+919000000001', status: 'new' })
   const log = (await payload.find({ collection: 'audit-log', where: { area: { equals: 'enquiries' } }, limit: 10 })).docs
   expect(log).toHaveLength(1); expect(JSON.stringify(log)).not.toContain('Anita')

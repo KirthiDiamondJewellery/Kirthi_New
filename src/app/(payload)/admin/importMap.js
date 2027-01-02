@@ -34,6 +34,7 @@ import { OpenPaper as OpenPaper_0ed7f0caef1570d9905c767992ab2998 } from '@/compo
 import { OpenPapers as OpenPapers_0ed7f0caef1570d9905c767992ab2998 } from '@/components/admin/OpenPaper'
 import { Answer as Answer_34762def7b1e87ebb84d1d2b9d8724c6 } from '@/components/admin/Answer'
 import { Remark as Remark_1ea4fbc643ee8043814fbbd7d16b4aa1 } from '@/components/admin/Remark'
+import { SecondStepOf as SecondStepOf_135c0c66ba1109f9d08300508374489a } from '@/components/admin/SecondStep'
 import { WordsInUse as WordsInUse_8feea8418209888c555954a937f56ee7 } from '@/components/admin/WordsInUse'
 import { WayBack as WayBack_eb4d8db8b0e4ccaecc847c3da13b3624 } from '@/components/admin/WayBack'
 import { MenuShut as MenuShut_c316eee95fd578282116b5e844767241 } from '@/components/admin/MenuShut'
@@ -41,8 +42,10 @@ import { PanelShut as PanelShut_8580144808f8c5795ceab035c6e0b55a } from '@/compo
 import { Icon as Icon_a44df17d0fc3dcd873dae43dc3bf66bd } from '@/components/admin/Logo'
 import { Logo as Logo_a44df17d0fc3dcd873dae43dc3bf66bd } from '@/components/admin/Logo'
 import { Dashboard as Dashboard_0e7b23c75ea046975e1784ba01f82886 } from '@/components/admin/Dashboard'
+import { LeadOn as LeadOn_135c0c66ba1109f9d08300508374489a } from '@/components/admin/SecondStep'
 import { Uploads as Uploads_d416eb3c7a4c8fd134f1d1bcf280f6fb } from '@/components/admin/Uploads'
 import { InTurn as InTurn_4d4c5c4d0d8c8e8b1df5663388a5098f } from '@/components/admin/InTurn'
+import { SecondStep as SecondStep_135c0c66ba1109f9d08300508374489a } from '@/components/admin/SecondStep'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 import { VercelBlobClientUploadHandler as VercelBlobClientUploadHandler_16c82c5e25f430251a3e3ba57219ff4e } from '@payloadcms/storage-vercel-blob/client'
 import { PapersUpload as PapersUpload_cbcdf307e605d7f973d2a0864bc4a2c7 } from '@/components/admin/PapersUpload'
@@ -85,6 +88,7 @@ export const importMap = {
   "@/components/admin/OpenPaper#OpenPapers": OpenPapers_0ed7f0caef1570d9905c767992ab2998,
   "@/components/admin/Answer#Answer": Answer_34762def7b1e87ebb84d1d2b9d8724c6,
   "@/components/admin/Remark#Remark": Remark_1ea4fbc643ee8043814fbbd7d16b4aa1,
+  "@/components/admin/SecondStep#SecondStepOf": SecondStepOf_135c0c66ba1109f9d08300508374489a,
   "@/components/admin/WordsInUse#WordsInUse": WordsInUse_8feea8418209888c555954a937f56ee7,
   "@/components/admin/WayBack#WayBack": WayBack_eb4d8db8b0e4ccaecc847c3da13b3624,
   "@/components/admin/MenuShut#MenuShut": MenuShut_c316eee95fd578282116b5e844767241,
@@ -92,8 +96,10 @@ export const importMap = {
   "@/components/admin/Logo#Icon": Icon_a44df17d0fc3dcd873dae43dc3bf66bd,
   "@/components/admin/Logo#Logo": Logo_a44df17d0fc3dcd873dae43dc3bf66bd,
   "@/components/admin/Dashboard#Dashboard": Dashboard_0e7b23c75ea046975e1784ba01f82886,
+  "@/components/admin/SecondStep#LeadOn": LeadOn_135c0c66ba1109f9d08300508374489a,
   "@/components/admin/Uploads#Uploads": Uploads_d416eb3c7a4c8fd134f1d1bcf280f6fb,
   "@/components/admin/InTurn#InTurn": InTurn_4d4c5c4d0d8c8e8b1df5663388a5098f,
+  "@/components/admin/SecondStep#SecondStep": SecondStep_135c0c66ba1109f9d08300508374489a,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1,
   "@payloadcms/storage-vercel-blob/client#VercelBlobClientUploadHandler": VercelBlobClientUploadHandler_16c82c5e25f430251a3e3ba57219ff4e,
   "@/components/admin/PapersUpload#PapersUpload": PapersUpload_cbcdf307e605d7f973d2a0864bc4a2c7
