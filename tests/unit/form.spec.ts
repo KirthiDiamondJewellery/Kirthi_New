@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { checkForm, checkPan, readForm } from '@/lib/orders/form'
-import { open, seal } from '@/lib/orders/seal'
+import { open, seal, termsSign } from '@/lib/orders/seal'
 import { STATES } from '@/lib/states'
 import { CALICUT, KOCHI, NOW } from '../shop'
 
@@ -11,6 +11,10 @@ describe('the hidden value of the form', () => {
     expect(open(ours, x, secret)).toEqual({ token: x.token, from: x.from, paise: x.paise, at: x.at })
     expect(ours).toMatch(/^v1\.a{40}\.b{40}\.24610000\.1798266600000\.[0-9a-f]{64}$/)
     expect(open(seal({ ...x, from: null }, secret), x, secret)).toMatchObject({ from: null })
+  })
+  it('carries a sign of the terms that stood there as well', () => {
+    const terms = termsSign('Terms'), own = seal({ ...x, terms }, secret)
+    expect([open(own, x, secret), open(own.replace(terms, termsSign('Others')), x, secret), open(own.replace(`.${terms}`, ''), x, secret)]).toEqual([{ token: x.token, from: x.from, paise: x.paise, at: x.at, terms }, null, null])
   })
   it('makes a new address where none is given, another one each time', () => {
     const [a, b] = [1, 2].map(() => open(seal({ ...x, token: null }, secret), x, secret)!.token)
@@ -91,6 +95,8 @@ describe('the form', () => {
     // Nobody who collects his piece gives a PIN code.
     expect(errors({ ...COLLECTED, state: '29' })).toEqual({})
     for (const pin of ['68203', '6820311', '082031', 'Kochi']) expect(errors({ ...SENT, pin })).toEqual({ pin: 'A PIN code in India has six digits. Please check it.' })
+    // A phone that writes in Malayalam or Hindi has its own figures. The telephone number is taken with them, and so is the PIN code.
+    expect(data({ ...SENT, phone: '൯൮൪൭൦ ൧൨൩൪൫', pin: '൬൮൨ ൦൩൧' })).toMatchObject({ phoneClean: '919847012345', pin: '682031' })
     for (const state of ['', '99', 'Kerala']) expect(errors({ ...SENT, state })).toEqual({ state: 'Please choose the State.' })
     for (const { code } of STATES) expect(check({ ...COLLECTED, state: code })).toHaveProperty('data')
   })
@@ -143,6 +149,7 @@ describe('the PAN, on the form and later on the page of the order', () => {
     for (const pan of ['ABCPE1234', 'ABCPE12345', '1BCPE1234F', 'ABCPE1234FF', 'ABCP']) expect(says({ pan }), pan).toEqual({ pan: 'A PAN has five letters, four digits and one letter. Please check it.' })
     for (const fourth of 'CHFATBLJG') expect(says({ pan: `ABC${fourth}E1234F` })).toEqual({ pan: 'This is not the PAN of a person. Online we sell to private buyers only. Please write to us.' })
     expect(says({ pan: ' abc pe\u200b1234-f ' })).toEqual({})
+    expect(says({ pan: 'ABCPE१२३४F', bornDay: '൫', bornMonth: '൭', bornYear: '൧൯൮൦' })).toEqual({})
   })
   it('wants the name on the card when it is written differently', () => {
     expect(says({ panOther: 'on' })).toEqual({ panName: 'Please write the name as it stands on the card.' })

@@ -404,6 +404,7 @@ export async function together<R>(payload: Payload, work: (t: T) => Promise<R>):
           move: (w, data) => write(async (req) => { const row = await update(w, data)(req); if (!row) throw new Faster(); return row }),
           also: (w, data) => write(update(w, data)),
           write: (e) => write(async (req) => { await payload.create({ collection: 'order-events', data: { at: new Date().toISOString(), ...e } as never, req, depth: 0 }) }),
+          alone: (thing, look) => write(async (req) => { await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${thing}))`); return look(req) }),
           close: (a) => write(async (req) => Boolean(await db.updateOne({ collection: 'order-events', data: { doneAt: new Date().toISOString() }, req, options: { atomic: true },
             where: { and: [{ kind: { equals: 'alarm' } }, { doneAt: { exists: false } }, ...('id' in a ? [{ id: { equals: a.id } }] : [{ order: a.order === null ? { exists: false } : { equals: a.order } }, { what: { in: a.codes } }])] } }))),
         })

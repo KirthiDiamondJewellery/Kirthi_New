@@ -1,4 +1,4 @@
-import type { Payload, Where } from 'payload'
+import type { Payload, PayloadRequest, Where } from 'payload'
 import { fault } from '../fault'
 import { shopOf, siteNow } from '../selling'
 import type { Deps, FormState, Lock, Order, OrderNow, Piece, Quote, Site } from './contract'
@@ -8,7 +8,7 @@ import { checkForm, readForm, type Secret, sureOf } from './form'
 import { ensureLink } from './link'
 import { inTheWay, lockSays, pieceCopyOf, quoteOf, waysOf } from './quote'
 import { can, clashOf, holderOf, LIMITS, lockKey, lockOf, moveOrder, newReference, newToken, orderNow, rootOf, together, Unsure } from './rules'
-import { open, seal } from './seal'
+import { open, seal, termsSign } from './seal'
 import { settle } from './settle'
 import { termsFor, text } from './texts'
 import { masked, money, near, weekday } from './words'
@@ -21,6 +21,7 @@ const SAYS = {
   gone: 'This piece is no longer on the site. Please ask us.',
   held: 'This piece is held at the moment. Please ask us.',
   day: 'This page has been open for more than a day. Please look at the price once more and press Continue again. What you typed is kept.',
+  terms: 'The terms have changed since you opened this page. Please read them once more and press Continue again. What you typed is kept.',
   two: 'Two orders with this phone number or e-mail address are waiting for payment. Please pay or end one of them first, or call us.',
   many: 'Too many orders have come from this connection in the last hour. Please call us.',
   twice: 'The time has run out twice for this piece. Please call us, and we will see whether we can hold it for you.',
@@ -61,7 +62,7 @@ export async function placeOrder(deps: Deps, { slug, form, sender }: { slug: str
     const { mode } = shop, piece = found.docs[0] as (Piece & { deletedAt?: string | null }) | undefined
     if (!piece) return back(SAYS.gone)
     const opened = open(sent, { mode, piece: piece.id }, payload.secret), token = opened?.token ?? newToken(), good = opened && !website && now.getTime() - opened.at >= OPEN_FOR
-    const fresh = (paise: number, from = opened?.from ?? null) => seal({ mode, piece: piece.id, token, from, paise, at: now.getTime() - OPEN_FOR }, payload.secret)
+    const fresh = (paise: number, terms?: string) => seal({ mode, piece: piece.id, token, from: opened?.from ?? null, paise, at: now.getTime() - OPEN_FOR, terms }, payload.secret)
     const came = opened?.from ? (await orderNow(payload, { token: opened.from }))?.order : null, root = came && came.id !== rootOf(came) ? (await orderNow(payload, { id: rootOf(came) }))?.order ?? null : (came ?? null)
 
     // Whoever loses a race looks at everything once more: who has the piece now, and until when.
@@ -70,32 +71,38 @@ export async function placeOrder(deps: Deps, { slug, form, sender }: { slug: str
       const holder = await holderOf(payload, piece.id, mode), own = await orderNow(payload, { token })
       if (good && own) return await change(deps, own, values, site, back)
       const hold = root && round ? ((await orderNow(payload, { id: root.id }))?.order ?? null) : root, lock = inTheWay(holder && lockOf(holder), hold, now)
-      const quote = quoteOf({ piece, rate, facts: site.facts, shop, lock, hold: hold?.state === 'held', now }), price = quote.price?.total
+      const quote = quoteOf({ piece, rate, facts: site.facts, shop, lock, hold: hold?.state === 'held', now }), price = quote.price?.total, terms = termsSign(termsFor(piece, quote.ways, site.facts))
       // What the piece lacks is for the admin. The answer goes to the browser of the visitor.
-      const more = { quote: { ...quote, gaps: [] }, seal: price ? fresh(price) : sent || null }
+      const more = { quote: { ...quote, gaps: [] }, seal: price ? fresh(price, terms) : sent || null }
 
-      if (!good) return back(SAYS.doubt, { ...more, seal: opened ? fresh(opened.paise) : more.seal })
+      if (!good) return back(SAYS.doubt, { ...more, seal: opened ? fresh(opened.paise, opened.terms) : more.seal })
       if (shop.state === 'closed') return back(whyNot({ why: 'closed', until: null }, null, site), more)
       if (piece._status !== 'published' || piece.deletedAt) return back(SAYS.gone, more)
       const checked = checkForm(values, { madeToOrder: piece.availability === 'made-to-order', needsPan: quote.needsPan && !hold?.panProof, ways: quote.ways, boutiques: site.boutiques, now, limit: idThreshold(site) })
       values.sure = sureOf(values)
       // While the piece cannot be had it does not matter what else is wrong. The buyer may be the one who has it, from another page.
       if (quote.why) return back((quote.why === 'held' && 'data' in checked && (await waitsAlready(deps, holder, checked.data, now))) || whyNot(quote, lock, site), more)
-      const moved = price !== opened.paise ? priceMoved(piece, site, quote, opened) : now.getTime() - opened.at > DAY ? SAYS.day : null
+      // His order keeps the words he has agreed to, so they have to be the ones that he had before him.
+      const moved = price !== opened.paise ? priceMoved(piece, site, quote, opened) : now.getTime() - opened.at > DAY ? SAYS.day : opened.terms && opened.terms !== terms ? SAYS.terms : null
       if ('errors' in checked || moved) return back(moved, { ...more, errors: 'errors' in checked ? checked.errors : {} })
 
       const { data } = checked, others: Where = { token: { not_equals: token } }
-      if ((await payload.count({ collection: 'orders', where: { and: [others, { sender: { equals: sender } }, { placedAt: { greater_than: new Date(now.getTime() - HOUR).toISOString() } }] }, overrideAccess: true })).totalDocs >= LIMITS.ordersAnHour) return back(SAYS.many, more)
       // The clock may end that one. It asks Razorpay first, and can find that the piece is paid.
       if (holder?.state === 'awaiting') { await settle(deps, holder.id, 'timer'); continue }
-      const his = await ordersOf(payload, data, mode), waiting = his.filter((o) => o.state === 'awaiting' && o.token !== token && lockSays(lockOf(o), now).why), here = waiting.find((o) => idOf(o.piece) === piece.id)
-      if (here) return back(await waitsAlready(deps, here, data, now), more)
-      if (waiting.length >= 2) return back(SAYS.two, more)
-      // An order that nobody could pay, and one for which somebody has asked for more time, is not one that he has let run out. What the house has promised to a client it does not count either.
-      const ranOut = his.filter((o) => o.state === 'expired' && idOf(o.piece) === piece.id && o.linkId && !o.moreTime && Date.parse(o.placedAt ?? '') > now.getTime() - 7 * DAY)
-      if (ranOut.length >= 2 && hold?.state !== 'held') return back(SAYS.twice, more)
+      /** What of this buyer, or of this connection, is enough: an order for the same piece that still waits, or a sentence. Asked now, and once more when nobody else is ordering at the same moment. */
+      const enough = async (req?: PayloadRequest): Promise<Order | string | null> => {
+        if ((await payload.count({ collection: 'orders', where: { and: [others, { sender: { equals: sender } }, { placedAt: { greater_than: new Date(now.getTime() - HOUR).toISOString() } }] }, req, overrideAccess: true })).totalDocs >= LIMITS.ordersAnHour) return SAYS.many
+        const his = await ordersOf(payload, data, mode, req), waiting = his.filter((o) => o.state === 'awaiting' && o.token !== token && lockSays(lockOf(o), now).why), here = waiting.find((o) => idOf(o.piece) === piece.id)
+        if (here) return here
+        if (waiting.length >= 2) return SAYS.two
+        // An order that nobody could pay, and one for which somebody has asked for more time, is not one that he has let run out. What the house has promised to a client it does not count either.
+        const ranOut = his.filter((o) => o.state === 'expired' && idOf(o.piece) === piece.id && o.linkId && !o.moreTime && Date.parse(o.placedAt ?? '') > now.getTime() - 7 * DAY)
+        return ranOut.length >= 2 && hold?.state !== 'held' ? SAYS.twice : null
+      }
+      const already = await enough()
+      if (already) return back(typeof already === 'string' ? already : await waitsAlready(deps, already, data, now), more)
 
-      const order = await make({ deps, site, piece, quote, hold, data, secret: checked.secret, token, sender, mode })
+      const order = await make({ deps, site, piece, quote, hold, data, secret: checked.secret, token, sender, mode, enough })
       if (order) { await afterwards(deps, order); return to(token, 'place') }
     }
     return (await orderNow(payload, { token })) ? to(token) : back(SAYS.held)
@@ -107,13 +114,15 @@ export async function placeOrder(deps: Deps, { slug, form, sender }: { slug: str
   }
 }
 
-/** The order, its line and its mail, and the hold that steps back for it: all of it or nothing. Null: somebody was faster. */
-async function make({ deps, site: { s, facts, boutiques }, piece, quote, hold, data, secret, token, sender, mode }: { deps: Deps; site: Site; piece: Piece; quote: Quote; hold: Order | null; data: Partial<Order>; secret?: Secret; token: string; sender: string; mode: Order['mode'] }): Promise<Order | null> {
+/** The order, its line and its mail, and the hold that steps back for it: all of it or nothing. Null: somebody was faster, or this buyer has enough by now. */
+async function make({ deps, site: { s, facts, boutiques }, piece, quote, hold, data, secret, token, sender, mode, enough }: { deps: Deps; site: Site; piece: Piece; quote: Quote; hold: Order | null; data: Partial<Order>; secret?: Secret; token: string; sender: string; mode: Order['mode']; enough: (req: PayloadRequest) => Promise<unknown> }): Promise<Order | null> {
   const now = deps.now(), at = now.toISOString(), reference = newReference(), copy = pieceCopyOf(piece, { s }), made = copy.madeToOrder, price = quote.price!
   const payBy = quote.byTransfer ? endOfNextWorkingDay(now, boutiques) : new Date(now.getTime() + s.payMinutes * MINUTE), holdUntil = quote.byTransfer ? payBy : new Date(payBy.getTime() + LIMITS.extraHold)
   const terms = [termsFor(piece, quote.ways, facts), ...(made ? [FOR_ME] : [])].join('\n\n')
   try {
     return await together(deps.payload, async (t) => {
+      // Twelve forms for twelve pieces at the same moment: each is counted after the one before it is stored.
+      if (await t.alone('place an order', enough)) return null
       if (hold?.state === 'held') await t.move({ id: hold.id, state: 'held', and: [{ holdUntil: { greater_than: at } }] }, { state: 'released', holdsPiece: null })
       const order = await t.make({
         mode, state: 'awaiting', reference, token, title: `${reference}, ${piece.name}`, sender, cameFrom: hold?.id ?? null, piece: piece.id, madeToOrder: made, holdsPiece: made ? null : lockKey(mode, piece.id),
@@ -156,8 +165,8 @@ function priceMoved(piece: Piece, { facts }: Site, { price }: Quote, was: { pais
 const mail = (x?: string | null) => x?.trim().toLowerCase()
 const samePhone = (o: Order, x: Partial<Order>) => Boolean(o.phoneClean && o.phoneClean === x.phoneClean), sameMail = (o: Order, x: Partial<Order>) => Boolean(mail(o.buyerEmail) && mail(o.buyerEmail) === mail(x.buyerEmail))
 /** The orders with this number or this address, however its letters are written. */
-const ordersOf = async (payload: Payload, x: Partial<Order>, mode: Order['mode']) => ((await payload.find({
-  collection: 'orders', where: { and: [{ mode: { equals: mode } }, { state: { in: ['awaiting', 'expired'] } }, { or: [{ phoneClean: { equals: x.phoneClean } }, { buyerEmail: { contains: x.buyerEmail } }] }] }, sort: '-id', pagination: false, depth: 0, showHiddenFields: true, overrideAccess: true,
+const ordersOf = async (payload: Payload, x: Partial<Order>, mode: Order['mode'], req?: PayloadRequest) => ((await payload.find({
+  collection: 'orders', where: { and: [{ mode: { equals: mode } }, { state: { in: ['awaiting', 'expired'] } }, { or: [{ phoneClean: { equals: x.phoneClean } }, { buyerEmail: { contains: x.buyerEmail } }] }] }, sort: '-id', pagination: false, depth: 0, showHiddenFields: true, overrideAccess: true, req,
 })).docs as Order[]).filter((o) => samePhone(o, x) || sameMail(o, x))
 /** This buyer has an order for this piece already. Whoever has both its number and its address gets the mail with the link once more. */
 async function waitsAlready(deps: Deps, o: Order | null, x: Partial<Order>, now: Date): Promise<string | null> {

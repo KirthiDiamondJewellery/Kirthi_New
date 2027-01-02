@@ -4,7 +4,7 @@ import { indiaDate } from '@/lib/india'
 import type { FormState, Order, Piece } from '@/lib/orders/contract'
 import { placeOrder } from '@/lib/orders/place'
 import { orderNow } from '@/lib/orders/rules'
-import { open, seal } from '@/lib/orders/seal'
+import { open, seal, termsSign } from '@/lib/orders/seal'
 import { settle } from '@/lib/orders/settle'
 import { TERMS } from '@/lib/orders/texts'
 import config from '@/payload.config'
@@ -162,6 +162,14 @@ describe('the form comes back', () => {
 })
 
 describe('the piece cannot be bought', () => {
+  it('when the house has written other terms since, also at the same price: nobody agrees to words that he has not seen', async () => {
+    const p = await piece(), own = sealed(p, { terms: termsSign(TERMS.ready) }), facts = (orderTerms: string | null) => payload.updateGlobal({ slug: 'facts', data: { orderTerms } as never, context: { internal: true } })
+    await facts('Other terms.')
+    const s = await refused(p, {}, own)
+    expect([s.form, s.errors, await all()]).toEqual(['The terms have changed since you opened this page. Please read them once more and press Continue again. What you typed is kept.', {}, []])
+    expect((await placed(...again(p, s))).terms!.text).toBe('Other terms.')
+    await facts(null)
+  })
   it('says why, whatever else is wrong with the form', async () => {
     const said = async (x: Partial<Piece>, typed: Typed = {}) => { const s = await refused(await piece(x), typed); expect(JSON.stringify(s)).not.toMatch(/HUID/); return [s.form, s.errors] }
     expect(await said({ _status: 'draft' })).toEqual(['This piece is no longer on the site. Please ask us.', {}])
@@ -326,6 +334,17 @@ describe('limits', () => {
     w.clock.pass(46 * MINUTE)
     expect((await placed(await piece())).state).toBe('awaiting')
   })
+  it('the same for many forms at the same moment: twelve pieces are not held by one buyer, nor by one connection', async () => {
+    const twelve = async (typed: (i: number) => Typed, sender?: string) => {
+      const pieces: Piece[] = []
+      for (let i = 0; i < 12; i++) pieces.push(await piece())
+      await Promise.all(pieces.map((p, i) => send(p, typed(i), sealed(p), sender)))
+      const n = (await all()).length
+      await w.forget()
+      return n
+    }
+    expect([await twelve(() => ({})), await twelve((i) => ({ email: `x${i}@test.invalid`, phone: `98470 ${20_000 + i}` }), 'e'.repeat(32))]).toEqual([2, 5])
+  }, LONG)
   it('a piece can run out twice in a week for one buyer. An order without a link, or with more time, does not count', async () => {
     const p = await piece(), says = 'The time has run out twice for this piece. Please call us, and we will see whether we can hold it for you.'
     const free = async (x: object) => payload.db.updateOne({ collection: 'orders', id: (await runsOut(await placed(p))).id, data: x } as never)

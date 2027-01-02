@@ -12,7 +12,7 @@ import type { Lock, Order, Quote, Site } from '@/lib/orders/contract'
 import { endOfNextWorkingDay } from '@/lib/orders/days'
 import { pieceCopyOf, waysOf } from '@/lib/orders/quote'
 import { can, orderNow } from '@/lib/orders/rules'
-import { seal } from '@/lib/orders/seal'
+import { seal, termsSign } from '@/lib/orders/seal'
 import { legalName, termsFor, text } from '@/lib/orders/texts'
 import { near, weekday } from '@/lib/orders/words'
 import { officerOf, pagesOf } from '@/lib/selling'
@@ -100,8 +100,9 @@ export default async function Buy({ params, searchParams }: Props) {
   const { price, ways } = quote, made = piece ? piece.availability === 'made-to-order' : Boolean(order?.madeToOrder), copy = waits ? order.pieceCopy! : pieceCopyOf(piece!, open), huid = waits ? order.huid : piece!.huid
   const values = earlier ? told(earlier.order, Boolean(own)) : {}, sends = ways.includes('courier'), asksPan = quote.needsPan && !(waits ? order : root)?.panProof
   const officer = officerOf(site.house), privacy = (await pagesOf(payload, s)).find((p) => p.field === 'privacyPage')?.path ?? null, numbers = site.boutiques.map((b) => `${b.locality} ${b.phone}`).join(', ')
+  const terms = termsFor({ availability: made ? 'made-to-order' : 'available' }, ways, facts)
   // Somebody who has nothing left to type may send the form at once. It counts as opened three seconds ago.
-  const sealed = price ? seal({ mode: open.mode, piece: piece?.id ?? copy.id, token: waits ? order.token! : null, from: waits || !order ? null : order.token!, paise: price.total, at: now.getTime() - (earlier ? 3000 : 0) }, payload.secret) : null
+  const sealed = price ? seal({ mode: open.mode, piece: piece?.id ?? copy.id, token: waits ? order.token! : null, from: waits || !order ? null : order.token!, paise: price.total, at: now.getTime() - (earlier ? 3000 : 0), terms: termsSign(terms) }, payload.secret) : null
 
   return (
     <article className="buying" data-ground="stone" {...enquiry}>
@@ -110,7 +111,7 @@ export default async function Buy({ params, searchParams }: Props) {
         boutiques={site.boutiques.map((b) => ({ id: b.id, name: `${b.locality}, ${addressLine(b)}` }))}
         said={{
           pan: <Callable site={site} line={`${text('pan', site, null)} We check it on the tax department’s page and print it on your bill. We never write it in an e-mail. If you would rather not type it here, call us: ${numbers}. If you live abroad and have a PAN, please give it. If you have none, call us before you order.`} />,
-          terms: termsFor({ availability: made ? 'made-to-order' : 'available' }, ways, facts), stored: waits ? (order.panTail ?? null) : null, tooDear: !sends && waysOf(0, s).includes('courier'),
+          terms, stored: waits ? (order.panTail ?? null) : null, tooDear: !sends && waysOf(0, s).includes('courier'),
           press: waits ? null : `When you press Continue, ${quote.byTransfer ? `we hold the piece for you until the end of ${weekday(endOfNextWorkingDay(now, site.boutiques))}, for your bank transfer.` : `${made ? 'the price stands' : 'we hold the piece for you'} for ${s.payMinutes} minutes while you pay. You can ask for more time.`}`,
           notice: { seller: tie([legalName(s), s.headOffice?.trim() && street(s.headOffice)].filter(Boolean).join(', ')), panDays: s.keepPanDays, officer: officer ? `${officer.name}, ${officer.email}` : null, privacy },
         }}

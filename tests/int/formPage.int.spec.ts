@@ -1,6 +1,7 @@
 import { getPayload, type Payload } from 'payload'
 import { createElement } from 'react'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { TERMS } from '@/lib/orders/texts'
 import type { FormState, Order, Piece, Selling } from '@/lib/orders/contract'
 import config from '@/payload.config'
 import { aHouse, draw, each, loose, TRIAL, words } from '../draw'
@@ -10,7 +11,7 @@ import { aPiece, COLLECT, days, later, NOW, orderFor } from '../shop'
 vi.mock('next/cache', () => ({ revalidatePath: () => {}, refresh: () => {} }))
 vi.mock('next/headers', () => ({ draftMode: async () => ({ isEnabled: false }), headers: async () => new Headers() }))
 const sealed = vi.hoisted(() => [] as Record<string, unknown>[])
-vi.mock('@/lib/orders/seal', () => ({ seal: (x: Record<string, unknown>) => { sealed.push(x); return `v1.${x.token ?? 'c'.repeat(40)}.-.1.1.x` }, open: () => null }))
+vi.mock('@/lib/orders/seal', () => ({ seal: (x: Record<string, unknown>) => { sealed.push(x); return `v1.${x.token ?? 'c'.repeat(40)}.-.1.1.x` }, open: () => null, termsSign: (text: string) => `sign of: ${text}` }))
 let payload: Payload, house: Awaited<ReturnType<typeof aHouse>>, n = 0
 const setUp = (data: Partial<Selling>) => payload.updateGlobal({ slug: 'selling', data: data as never, context: { internal: true } })
 beforeAll(async () => {
@@ -48,8 +49,8 @@ describe('the form', () => {
       'You can cancel without charge until we pack the piece.', 'I have read these terms and agree to them.', 'Test House LLP, A street, Kochi 682001 needs your name, telephone, e-mail and address to make, bill and deliver your piece, your PAN and date of birth, which we type into the page of the Income Tax Department to check them, and the name and number of the person who receives it. The courier gets the name, address and number for the delivery.', 'The bill, with your PAN, travels in the parcel.', 'the PAN is deleted here 30 days after delivery and stays only on the bill. You can ask to see, correct or delete your data: Test Officer, help@test.invalid.',
       'When you press Continue, we hold the piece for you for 30 minutes while you pay. You can ask for more time.', 'Nothing is charged yet. You see everything once more before you pay.', 'Would you rather talk to us?']) expect(p.text).toContain(said)
     expect(p.text).not.toMatch(/Size and wishes|made for me|is stored/)
-    // Opened just now, for a new address, at the price that is shown.
-    expect(p.seal).toEqual({ mode: 'test', piece: id, token: null, from: null, paise: 24609900, at: NOW.getTime() })
+    // Opened just now, for a new address, at the price and with the terms that are shown.
+    expect(p.seal).toEqual({ mode: 'test', piece: id, token: null, from: null, paise: 24609900, at: NOW.getTime(), terms: `sign of: ${TERMS.ready}` })
   })
   it('asks for no PAN below the limit, and says so nowhere', async () => {
     const p = await page((await aRing({ diamondValue: 20000 })).slug)

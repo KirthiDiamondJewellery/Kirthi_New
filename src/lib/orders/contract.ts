@@ -1,4 +1,4 @@
-import type { CollectionAfterChangeHook, CollectionBeforeChangeHook, Payload, PayloadHandler, Where } from 'payload'
+import type { CollectionAfterChangeHook, CollectionBeforeChangeHook, Payload, PayloadHandler, PayloadRequest, Where } from 'payload'
 import type { Role } from '@/access'
 import type { Boutique, Complaint, Enquiry, Fact as Facts, GoldRate, Order, OrderEvent, Piece, Selling, SiteSetting } from '@/payload-types'
 
@@ -105,6 +105,8 @@ export type T = {
   move: (where: Where1, data: Partial<Order>) => Promise<Order>               // the row must still be as expected, or all is undone
   also: (where: Where1, data: Partial<Order>) => Promise<Order | null>        // a neighbour: if it is not as expected, nothing happens to it
   write: (event: NewEvent) => Promise<void>
+  /** Waits until nobody else is at this, and looks then. What the one before has written is seen. */
+  alone: <X>(thing: string, look: (req: PayloadRequest) => Promise<X>) => Promise<X>
   /** Ends open alarms (12.4): one of them by its number, or all of these kinds on this order. `order: null` means those that belong to no order. Says whether there was one. */
   close: (alarms: { id: number } | { order: number | null; codes: AlarmCode[] }) => Promise<boolean>
 }

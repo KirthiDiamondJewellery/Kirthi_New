@@ -1,4 +1,4 @@
-import { fullNumber, moreThanOne, readable } from '../contact'
+import { fullNumber, moreThanOne, plain, readable } from '../contact'
 import { indiaDate } from '../india'
 import { pinFits, stateName } from '../states'
 import { oneLine } from '../text'
@@ -14,8 +14,8 @@ const long = (s: string, max: number) => [...s].length > max
 export const lines = (s?: string) => (s ?? '').split(/\r\n?|[\n\u2028\u2029]/).map(oneLine).join('\n').replace(/\n{3,}/g, '\n\n').trim()
 /** There has to be something to see, and not only a letter without shape or width. */
 export const empty = (s: string) => !s.replace(/\p{DI}/gu, '').trim()
-/** Without blanks, dashes and the marks that nobody sees. */
-export const bare = (s?: string) => (s ?? '').normalize('NFKC').replace(/[\s\p{Cf}\p{Pd}]/gu, '')
+/** Without blanks, dashes and the marks that nobody sees, and with figures as 0 to 9 whatever the keyboard wrote: a telephone number in Malayalam figures is taken as well. */
+export const bare = (s?: string) => plain(s).replace(/[\s\p{Pd}]/gu, '')
 const mailOf = (typed: Typed) => oneLine(typed.email?.replace(/\p{Cf}/gu, ''))
 
 const MAIL = /^[^\s@,;:<>()[\]"\\]+@(?:[^\s@.,;:<>()[\]"\\]+\.)+[^\s@.,;:<>()[\]"\\]{2,}$/
