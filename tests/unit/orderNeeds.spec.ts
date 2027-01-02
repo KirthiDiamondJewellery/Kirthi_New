@@ -60,6 +60,7 @@ const SITUATIONS: [string, Order, string[], OrderEvent[]?][] = [
   ['collected', order({ state: 'delivered', ...AT_KOCHI }), []],
   // Made to order
   ['made to order, paid an hour ago', order({ state: 'paid', ...MADE, paidAt: later(-60), knownAt: later(-60), wishes: 'Not sure,\nperhaps 12' }), ['today: Call about the size: “Not sure, perhaps 12”. Work can begin from 11:00 on 27 December. [take]']],
+  ['what the buyer wrote ends with a full stop', order({ state: 'paid', ...MADE, paidAt: later(-60), knownAt: later(-60), ...ANU, wishes: 'Size 14. Not engraved.' }), ['today: Call about the size: “Size 14. Not engraved.” Work can begin from 11:00 on 27 December.']],
   ['somebody has taken it', order({ state: 'paid', ...MADE, paidAt: later(-60), knownAt: later(-60), ...ANU }), ['today: Call about the size. Work can begin from 11:00 on 27 December.']],
   ['a day later', order({ state: 'paid', ...MADE, ...ANU }), ['today: Work can begin. [begin]']],
   ['a day later, and the PAN is not checked', order({ state: 'paid', ...MADE, ...ANU, needsPan: true, panSealed: 'x' }), ['today: Check the PAN. [show-pan]', 'today: Call about the size.']],
