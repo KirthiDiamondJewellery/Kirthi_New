@@ -266,7 +266,7 @@ describe('the still picture of a film', () => {
   it('is chosen among photographs, and the film among films, wherever a page asks for the two', async () => {
     const still = (await picture()).id, film = (await picture({ poster: still }, movie())).id
     const shown = (data: object) => said(payload.create({ collection: 'pages', data: { title: 'Two films', _status: 'published', ...data } as never }))
-    expect(await shown({ layout: [{ blockType: 'film', film: still }] })).toMatch(/Uploaded film/)
+    expect(await shown({ layout: [{ blockType: 'film', film: still }] })).toMatch(/Film/)
     expect(await shown({ layout: [{ blockType: 'film', film, poster: film }] })).toMatch(/Poster frame/)
     expect(await shown({ mainFilm: still })).toMatch(/Main film > Film/)
     expect(await shown({ mainFilm: film, mainFilmPoster: film })).toMatch(/Poster frame/)

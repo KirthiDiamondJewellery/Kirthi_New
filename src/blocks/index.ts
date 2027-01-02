@@ -1,6 +1,8 @@
-import type { Block, Field } from 'payload'
+import type { Block, Field, TextareaFieldValidation } from 'payload'
+import { textarea } from 'payload/shared'
 import { gallery, media, NEEDED, neededEntry, neededMedia, NOT_YET } from '@/fields'
 import { linkTo } from '@/fields/links'
+import { embedProblem, tidyEmbed } from '@/lib/elsewhere'
 
 /** Options every block carries: how wide it sits, its ground, a caption and credit, and a switch to hide it. */
 const layoutOptions: Field = {
@@ -47,7 +49,7 @@ export const blocks: Block[] = [
   block('image', 'Image', 'Images', [neededMedia('media', 'Image')]),
   block('imagePair', 'Image pair', 'Image pairs', [neededMedia('first', 'First image'), neededMedia('second', 'Second image')]),
   block('gallery', 'Gallery', 'Galleries', [{ name: 'style', type: 'select', defaultValue: 'grid', options: [{ label: 'Grid', value: 'grid' }, { label: 'Swipe', value: 'swipe' }, { label: 'One beneath the other', value: 'sequence' }] }, gallery('items', 'Images and films')]),
-  block('film', 'Film', 'Films', [media('film', 'Uploaded film'), { name: 'streamUrl', type: 'text', label: 'Or a streaming link', admin: { hidden: true } }, media('poster', 'Poster frame', 'A real frame from the film. Left empty, the one from the media library is used.'), { name: 'loop', type: 'checkbox', label: 'Play silently in a loop', admin: { description: 'A button beneath it stops the film. On a device set to show less movement it waits for that button.' } }]),
+  block('film', 'Film', 'Films', [media('film', 'Film', 'A film from the library: one that was uploaded, or one on YouTube or Vimeo.'), media('poster', 'Poster frame', 'A real frame from the film. Left empty, the one from the media library is used.'), { name: 'loop', type: 'checkbox', label: 'Play silently in a loop', admin: { description: 'A button beneath it stops the film. On a device set to show less movement it waits for that button.' } }]),
   block('imageText', 'Image and text', 'Image and text blocks', [heading, body, media('media', 'Image or film'), { name: 'mediaSide', type: 'select', defaultValue: 'start', options: [{ label: 'Media first', value: 'start' }, { label: 'Text first', value: 'end' }] }]),
   block('pullQuote', 'Pull quote', 'Pull quotes', [{ name: 'quote', type: 'textarea', required: true, admin: { description: 'For a sentence of the house, or one taken out of the text. What a client said belongs under Testimonials and press, where it is ticked that the person has agreed.' } }, { name: 'attribution', type: 'text' }]),
   block('scrollSequence', 'Scroll sequence', 'Scroll sequences', [heading, text, { name: 'numbered', type: 'checkbox', label: 'Number the steps', defaultValue: true, admin: { description: 'Take the tick away when the steps have no order, such as the parts of one piece.' } }, steps('steps', 'Steps', 'For photographs that belong together: the same thing taken again and again from the same place, best with one tripod. When all of them have the same shape, the picture keeps its place while a visitor scrolls, and each step uncovers the next one. Write no more than 55 words for a step: as many fit beneath the picture on a phone. A step without a photograph keeps the one before it. With different shapes, or with a film, every step has its picture beside its words.')]),
@@ -70,7 +72,11 @@ export const blocks: Block[] = [
   block('callToAction', 'Call to action', 'Calls to action', [heading, text, { name: 'action', type: 'select', defaultValue: 'consultation', options: [{ label: 'Request a consultation', value: 'consultation' }, { label: 'WhatsApp', value: 'whatsapp' }, { label: 'Call', value: 'call' }, { label: 'Directions', value: 'directions' }, { label: 'A link', value: 'link' }], admin: { description: 'With WhatsApp, Call and Directions the site makes a button for each boutique and writes the words itself.' } }, { name: 'label', label: 'Words on the button', type: 'text', admin: { condition: (_, s) => ['consultation', 'link'].includes(s?.action), description: 'Empty: the words set for it under Navigation, or “Read more” for a link.' } }, linkTo('link', { condition: (_, s) => s?.action === 'link' }), { name: 'context', type: 'text', admin: { condition: (_, s) => s?.action === 'consultation', description: 'Sent with the request so the boutique knows what it is about.' } }]),
   block('enquiryForm', 'Enquiry form', 'Enquiry forms', [heading, text, { name: 'context', type: 'text' }]),
   block('facts', 'Lead times and pricing', 'Lead time and pricing blocks', [heading, { name: 'show', type: 'select', hasMany: true, defaultValue: ['leadTimes', 'pricing'], options: [{ label: 'Lead times', value: 'leadTimes' }, { label: 'How a piece is priced', value: 'pricing' }], admin: { description: 'The figures come from Facts, so they read the same on every page.' } }]),
-  block('embed', 'Embed', 'Embeds', [{ name: 'url', type: 'text', required: true, admin: { description: 'Nothing from another website is shown yet.' } }, { name: 'title', type: 'text', required: true, admin: { description: NOT_YET } }]),
+  block('embed', 'Embed', 'Embeds', [
+    { name: 'url', label: 'Address', type: 'textarea', required: true, hooks: { beforeValidate: [({ value }) => tidyEmbed(value)] }, validate: ((v: string | null | undefined, o: unknown) => (v?.trim() ? embedProblem(v) : textarea(v, o as never))) as TextareaFieldValidation, admin: { description: 'A film on YouTube or Vimeo, or a map of Google. Nothing else can be shown here. Of a film paste the address, of a map the HTML that Google gives under Share, Embed a map. A film of the house is better kept in the library: then it can be used everywhere.', rows: 2 } },
+    { name: 'title', type: 'text', required: true, admin: { description: 'What it is, for someone who cannot see it.' } },
+    { ...neededMedia('picture', 'Picture shown before the tap'), admin: { description: 'Needed: this cannot be published without it. Nothing is asked of the other website before a visitor taps on it.' } } as Field,
+  ]),
   block('spacer', 'Spacer', 'Spacers', [{ name: 'size', type: 'select', defaultValue: 'm', options: [{ label: 'Small', value: 's' }, { label: 'Medium', value: 'm' }, { label: 'Large', value: 'l' }] }]),
   block('divider', 'Divider', 'Dividers', []),
 ]

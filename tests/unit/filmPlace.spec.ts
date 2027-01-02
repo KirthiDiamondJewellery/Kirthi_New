@@ -258,3 +258,22 @@ describe('a film of 200 MB', () => {
     expect(room() - before).toBeLessThan(5 * 1024 * 1024)
   }, 60_000)
 })
+
+describe('whether a film has sound', () => {
+  const sound = async (data: Buffer) => (await look(data))!.sound
+  it.each(['table-first.mp4', 'table-last.mov', 'in-pieces.mp4'])('is read from its table: %s has', async (name) => {
+    expect(await sound(film(name))).toBe(true)
+    // The same film whose only track for sound says that it holds notes.
+    const quiet = Buffer.from(film(name)), hands = boxes(quiet).filter((b) => b.type === 'hdlr' && quiet.toString('latin1', b.at + 16, b.at + 20) === 'soun')
+    for (const b of hands) quiet.write('meta', b.at + 16, 'latin1')
+    expect([hands.length, await sound(quiet)]).toEqual([1, false])
+  })
+  it('is read from the list of tracks in a WebM, and one without such a list counts as having sound', async () => {
+    const silent = readFileSync(new URL('../../scripts/verify/film.webm', import.meta.url))
+    expect(await sound(silent)).toBe(false)
+    const at = silent.lastIndexOf(Buffer.from([0x16, 0x54, 0xae, 0x6b])), kind = silent.indexOf(Buffer.from([0x83, 0x81, 0x01]), at), loud = Buffer.from(silent), blind = Buffer.from(silent)
+    loud[kind + 2] = 2; blind[at + 3] = 0x6c
+    expect([at > 0, kind > at, await sound(loud), await sound(blind)]).toEqual([true, true, true, true])
+  })
+  it('is not known of a film that cannot be read', async () => expect(await sound(film('table-last.mp4').subarray(0, 2700))).toBe(true))
+})

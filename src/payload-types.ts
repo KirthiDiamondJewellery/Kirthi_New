@@ -441,8 +441,10 @@ export interface Piece {
             blockType: 'gallery';
           }
         | {
+            /**
+             * A film from the library: one that was uploaded, or one on YouTube or Vimeo.
+             */
             film?: (number | null) | Media;
-            streamUrl?: string | null;
             /**
              * A real frame from the film. Left empty, the one from the media library is used.
              */
@@ -962,13 +964,17 @@ export interface Piece {
           }
         | {
             /**
-             * Nothing from another website is shown yet.
+             * A film on YouTube or Vimeo, or a map of Google. Nothing else can be shown here. Of a film paste the address, of a map the HTML that Google gives under Share, Embed a map. A film of the house is better kept in the library: then it can be used everywhere.
              */
             url: string;
             /**
-             * Not shown on the site yet.
+             * What it is, for someone who cannot see it.
              */
             title: string;
+            /**
+             * Needed: this cannot be published without it. Nothing is asked of the other website before a visitor taps on it.
+             */
+            picture?: (number | null) | Media;
             /**
              * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
@@ -1218,8 +1224,10 @@ export interface Collection {
             blockType: 'gallery';
           }
         | {
+            /**
+             * A film from the library: one that was uploaded, or one on YouTube or Vimeo.
+             */
             film?: (number | null) | Media;
-            streamUrl?: string | null;
             /**
              * A real frame from the film. Left empty, the one from the media library is used.
              */
@@ -1739,13 +1747,17 @@ export interface Collection {
           }
         | {
             /**
-             * Nothing from another website is shown yet.
+             * A film on YouTube or Vimeo, or a map of Google. Nothing else can be shown here. Of a film paste the address, of a map the HTML that Google gives under Share, Embed a map. A film of the house is better kept in the library: then it can be used everywhere.
              */
             url: string;
             /**
-             * Not shown on the site yet.
+             * What it is, for someone who cannot see it.
              */
             title: string;
+            /**
+             * Needed: this cannot be published without it. Nothing is asked of the other website before a visitor taps on it.
+             */
+            picture?: (number | null) | Media;
             /**
              * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
@@ -1854,6 +1866,10 @@ export interface Media {
   withheld?: boolean | null;
   originalExpires?: string | null;
   /**
+   * When this photograph is a frame of a film there, paste the address of the film. From then on it is that film wherever it is used: visitors see the photograph with a button, and nothing is asked of YouTube or Vimeo before they tap on it.
+   */
+  filmLink?: string | null;
+  /**
    * A real frame from the film, with its own alt text and provenance.
    */
   poster?: (number | null) | Media;
@@ -1861,6 +1877,15 @@ export interface Media {
    * What is said in the film, for whoever cannot hear it. Choose the file that your film programme or a transcriber saves (.vtt or .srt), or paste its text. It is shown on the film. A film in which somebody speaks needs it.
    */
   captions?: string | null;
+  /**
+   * The captions of this film are made there, not here. Play it there once with the captions switched on before you tick this.
+   */
+  captionsThere?: boolean | null;
+  /**
+   * Then it needs no captions.
+   */
+  nobodySpeaks?: boolean | null;
+  silent?: boolean | null;
   title?: string | null;
   caption?: string | null;
   credit?: string | null;
@@ -2095,8 +2120,10 @@ export interface Journal {
             blockType: 'gallery';
           }
         | {
+            /**
+             * A film from the library: one that was uploaded, or one on YouTube or Vimeo.
+             */
             film?: (number | null) | Media;
-            streamUrl?: string | null;
             /**
              * A real frame from the film. Left empty, the one from the media library is used.
              */
@@ -2616,13 +2643,17 @@ export interface Journal {
           }
         | {
             /**
-             * Nothing from another website is shown yet.
+             * A film on YouTube or Vimeo, or a map of Google. Nothing else can be shown here. Of a film paste the address, of a map the HTML that Google gives under Share, Embed a map. A film of the house is better kept in the library: then it can be used everywhere.
              */
             url: string;
             /**
-             * Not shown on the site yet.
+             * What it is, for someone who cannot see it.
              */
             title: string;
+            /**
+             * Needed: this cannot be published without it. Nothing is asked of the other website before a visitor taps on it.
+             */
+            picture?: (number | null) | Media;
             /**
              * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
@@ -2898,8 +2929,10 @@ export interface BridalStory {
             blockType: 'gallery';
           }
         | {
+            /**
+             * A film from the library: one that was uploaded, or one on YouTube or Vimeo.
+             */
             film?: (number | null) | Media;
-            streamUrl?: string | null;
             /**
              * A real frame from the film. Left empty, the one from the media library is used.
              */
@@ -3419,13 +3452,17 @@ export interface BridalStory {
           }
         | {
             /**
-             * Nothing from another website is shown yet.
+             * A film on YouTube or Vimeo, or a map of Google. Nothing else can be shown here. Of a film paste the address, of a map the HTML that Google gives under Share, Embed a map. A film of the house is better kept in the library: then it can be used everywhere.
              */
             url: string;
             /**
-             * Not shown on the site yet.
+             * What it is, for someone who cannot see it.
              */
             title: string;
+            /**
+             * Needed: this cannot be published without it. Nothing is asked of the other website before a visitor taps on it.
+             */
+            picture?: (number | null) | Media;
             /**
              * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
@@ -3802,8 +3839,10 @@ export interface CaseStudy {
             blockType: 'gallery';
           }
         | {
+            /**
+             * A film from the library: one that was uploaded, or one on YouTube or Vimeo.
+             */
             film?: (number | null) | Media;
-            streamUrl?: string | null;
             /**
              * A real frame from the film. Left empty, the one from the media library is used.
              */
@@ -4323,13 +4362,17 @@ export interface CaseStudy {
           }
         | {
             /**
-             * Nothing from another website is shown yet.
+             * A film on YouTube or Vimeo, or a map of Google. Nothing else can be shown here. Of a film paste the address, of a map the HTML that Google gives under Share, Embed a map. A film of the house is better kept in the library: then it can be used everywhere.
              */
             url: string;
             /**
-             * Not shown on the site yet.
+             * What it is, for someone who cannot see it.
              */
             title: string;
+            /**
+             * Needed: this cannot be published without it. Nothing is asked of the other website before a visitor taps on it.
+             */
+            picture?: (number | null) | Media;
             /**
              * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
@@ -4785,8 +4828,10 @@ export interface Boutique {
             blockType: 'gallery';
           }
         | {
+            /**
+             * A film from the library: one that was uploaded, or one on YouTube or Vimeo.
+             */
             film?: (number | null) | Media;
-            streamUrl?: string | null;
             /**
              * A real frame from the film. Left empty, the one from the media library is used.
              */
@@ -5306,13 +5351,17 @@ export interface Boutique {
           }
         | {
             /**
-             * Nothing from another website is shown yet.
+             * A film on YouTube or Vimeo, or a map of Google. Nothing else can be shown here. Of a film paste the address, of a map the HTML that Google gives under Share, Embed a map. A film of the house is better kept in the library: then it can be used everywhere.
              */
             url: string;
             /**
-             * Not shown on the site yet.
+             * What it is, for someone who cannot see it.
              */
             title: string;
+            /**
+             * Needed: this cannot be published without it. Nothing is asked of the other website before a visitor taps on it.
+             */
+            picture?: (number | null) | Media;
             /**
              * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
@@ -5418,8 +5467,10 @@ export interface Page {
     title?: string | null;
     text?: string | null;
   };
+  /**
+   * A film from the library: one that was uploaded, or one on YouTube or Vimeo.
+   */
   mainFilm?: (number | null) | Media;
-  mainFilmStreamUrl?: string | null;
   /**
    * A real frame from the film.
    */
@@ -5549,8 +5600,10 @@ export interface Page {
             blockType: 'gallery';
           }
         | {
+            /**
+             * A film from the library: one that was uploaded, or one on YouTube or Vimeo.
+             */
             film?: (number | null) | Media;
-            streamUrl?: string | null;
             /**
              * A real frame from the film. Left empty, the one from the media library is used.
              */
@@ -6070,13 +6123,17 @@ export interface Page {
           }
         | {
             /**
-             * Nothing from another website is shown yet.
+             * A film on YouTube or Vimeo, or a map of Google. Nothing else can be shown here. Of a film paste the address, of a map the HTML that Google gives under Share, Embed a map. A film of the house is better kept in the library: then it can be used everywhere.
              */
             url: string;
             /**
-             * Not shown on the site yet.
+             * What it is, for someone who cannot see it.
              */
             title: string;
+            /**
+             * Needed: this cannot be published without it. Nothing is asked of the other website before a visitor taps on it.
+             */
+            picture?: (number | null) | Media;
             /**
              * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
@@ -7043,7 +7100,6 @@ export interface PiecesSelect<T extends boolean = true> {
           | T
           | {
               film?: T;
-              streamUrl?: T;
               poster?: T;
               loop?: T;
               width?: T;
@@ -7435,6 +7491,7 @@ export interface PiecesSelect<T extends boolean = true> {
           | {
               url?: T;
               title?: T;
+              picture?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -7594,7 +7651,6 @@ export interface CollectionsSelect<T extends boolean = true> {
           | T
           | {
               film?: T;
-              streamUrl?: T;
               poster?: T;
               loop?: T;
               width?: T;
@@ -7986,6 +8042,7 @@ export interface CollectionsSelect<T extends boolean = true> {
           | {
               url?: T;
               title?: T;
+              picture?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -8144,7 +8201,6 @@ export interface JournalSelect<T extends boolean = true> {
           | T
           | {
               film?: T;
-              streamUrl?: T;
               poster?: T;
               loop?: T;
               width?: T;
@@ -8536,6 +8592,7 @@ export interface JournalSelect<T extends boolean = true> {
           | {
               url?: T;
               title?: T;
+              picture?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -8754,7 +8811,6 @@ export interface BridalStoriesSelect<T extends boolean = true> {
           | T
           | {
               film?: T;
-              streamUrl?: T;
               poster?: T;
               loop?: T;
               width?: T;
@@ -9146,6 +9202,7 @@ export interface BridalStoriesSelect<T extends boolean = true> {
           | {
               url?: T;
               title?: T;
+              picture?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -9382,7 +9439,6 @@ export interface CaseStudiesSelect<T extends boolean = true> {
           | T
           | {
               film?: T;
-              streamUrl?: T;
               poster?: T;
               loop?: T;
               width?: T;
@@ -9774,6 +9830,7 @@ export interface CaseStudiesSelect<T extends boolean = true> {
           | {
               url?: T;
               title?: T;
+              picture?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -9860,7 +9917,6 @@ export interface PagesSelect<T extends boolean = true> {
         text?: T;
       };
   mainFilm?: T;
-  mainFilmStreamUrl?: T;
   mainFilmPoster?: T;
   mainFilmTitle?: T;
   layout?:
@@ -9949,7 +10005,6 @@ export interface PagesSelect<T extends boolean = true> {
           | T
           | {
               film?: T;
-              streamUrl?: T;
               poster?: T;
               loop?: T;
               width?: T;
@@ -10341,6 +10396,7 @@ export interface PagesSelect<T extends boolean = true> {
           | {
               url?: T;
               title?: T;
+              picture?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -10576,7 +10632,6 @@ export interface BoutiquesSelect<T extends boolean = true> {
           | T
           | {
               film?: T;
-              streamUrl?: T;
               poster?: T;
               loop?: T;
               width?: T;
@@ -10968,6 +11023,7 @@ export interface BoutiquesSelect<T extends boolean = true> {
           | {
               url?: T;
               title?: T;
+              picture?: T;
               width?: T;
               alignment?: T;
               tone?: T;
@@ -11089,8 +11145,12 @@ export interface MediaSelect<T extends boolean = true> {
   readyToPublish?: T;
   withheld?: T;
   originalExpires?: T;
+  filmLink?: T;
   poster?: T;
   captions?: T;
+  captionsThere?: T;
+  nobodySpeaks?: T;
+  silent?: T;
   title?: T;
   caption?: T;
   credit?: T;
@@ -11661,8 +11721,10 @@ export interface Home {
             blockType: 'gallery';
           }
         | {
+            /**
+             * A film from the library: one that was uploaded, or one on YouTube or Vimeo.
+             */
             film?: (number | null) | Media;
-            streamUrl?: string | null;
             /**
              * A real frame from the film. Left empty, the one from the media library is used.
              */
@@ -12182,13 +12244,17 @@ export interface Home {
           }
         | {
             /**
-             * Nothing from another website is shown yet.
+             * A film on YouTube or Vimeo, or a map of Google. Nothing else can be shown here. Of a film paste the address, of a map the HTML that Google gives under Share, Embed a map. A film of the house is better kept in the library: then it can be used everywhere.
              */
             url: string;
             /**
-             * Not shown on the site yet.
+             * What it is, for someone who cannot see it.
              */
             title: string;
+            /**
+             * Needed: this cannot be published without it. Nothing is asked of the other website before a visitor taps on it.
+             */
+            picture?: (number | null) | Media;
             /**
              * On a large screen “Wide” gives pictures, films and tables the whole width of the page. “Full bleed” takes pictures and films to the edges of every screen. Leave long text and upright photographs at “Text width”: the text is easier to read there, and the photograph is seen whole.
              */
@@ -12800,7 +12866,6 @@ export interface HomeSelect<T extends boolean = true> {
           | T
           | {
               film?: T;
-              streamUrl?: T;
               poster?: T;
               loop?: T;
               width?: T;
@@ -13192,6 +13257,7 @@ export interface HomeSelect<T extends boolean = true> {
           | {
               url?: T;
               title?: T;
+              picture?: T;
               width?: T;
               alignment?: T;
               tone?: T;

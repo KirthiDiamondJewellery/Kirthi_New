@@ -83,7 +83,7 @@ export async function loadTexts(payload: Payload, texts: Texts, { write = false,
     return pages.some((d) => !d.deletedAt && ((d.layout ?? []) as Row[]).some((b) => b.blockType === list && !b.hidden && (b.mode !== 'manual' || ((b[list === 'timeline' ? 'entries' : 'techniques'] ?? []) as unknown[]).includes(id))))
   }
 
-  const pictures = (await payload.find({ collection: 'media', pagination: false, depth: 0, sort: 'id', select: { filename: true }, req })).docs.map((m) => ({ id: m.id, film: isFilm(m.filename ?? ''), file: fileOf(m.filename ?? '') }))
+  const pictures = (await payload.find({ collection: 'media', pagination: false, depth: 0, sort: 'id', select: { filename: true, filmLink: true }, req })).docs.map((m) => ({ id: m.id, film: isFilm(m.filename ?? '') || Boolean(m.filmLink), file: fileOf(m.filename ?? '') }))
   const first = await formsOf(payload.config, { picture: () => undefined, entry: () => null })
   for (const p of texts.pages) { first.page(p, texts.boutiques[p.path.slice(1)]); first.entries(p) }
   for (const a of texts.articles) first.article(a, '')

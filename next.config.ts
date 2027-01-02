@@ -16,8 +16,9 @@ const security = [
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), browsing-topics=()' },
 ]
 // Public pages load nothing from outside the site: photographs and film come from storage by way of the site's own addresses.
+// Three places may stand in a frame, and only after a visitor has tapped on it (src/components/Elsewhere.tsx).
 const csp = ["default-src 'self'", "script-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' blob:", "font-src 'self'",
-  "connect-src 'self'", "frame-src 'none'", "frame-ancestors 'self'", "base-uri 'self'", "form-action 'self'", "object-src 'none'"].join('; ')
+  "connect-src 'self'", "frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://www.google.com/maps/", "frame-ancestors 'self'", "base-uri 'self'", "form-action 'self'", "object-src 'none'"].join('; ')
 // The editor in the admin needs more, so its policy closes only what it never uses.
 const adminCsp = ["frame-ancestors 'self'", "base-uri 'self'", "form-action 'self'", "object-src 'none'"].join('; ')
 

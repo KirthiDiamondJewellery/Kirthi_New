@@ -1,3 +1,5 @@
+import type { Where } from 'payload'
+import { filmThere } from './elsewhere'
 import { indiaDate } from './india'
 
 export type MediaLike = {
@@ -15,6 +17,11 @@ export type MediaLike = {
   approvedOn?: string | null
   mimeType?: string | null
   poster?: unknown
+  filmLink?: string | null
+  captions?: string | null
+  silent?: boolean | null
+  nobodySpeaks?: boolean | null
+  captionsThere?: boolean | null
   rightsExpire?: string | null
   originalExpires?: string | null
   withheld?: boolean | null
@@ -52,6 +59,20 @@ export function detailProblems(m: MediaLike): string[] {
   return out
 }
 
+/**
+ * What is said in a film has to be there for somebody who cannot hear it. It is asked of a film before it goes on the site
+ * for the first time. One that was there before this was asked stays, and the first screen names it. Whether an uploaded
+ * film has sound is read from the film when it arrives (`silent`). Where that could not be told it counts as having sound.
+ */
+export function soundProblems(m: MediaLike): string[] {
+  if (m.nobodySpeaks) return []
+  if (filmThere(m.filmLink)) return m.captionsThere ? [] : ['Nobody has said yet whether this film can be followed without hearing it. Tick “Its captions are on YouTube or Vimeo” or “Nobody speaks in this film”.']
+  return m.mimeType?.startsWith('video/') && !m.silent && !has(m.captions) ? ['This film has sound. Add its captions, or tick “Nobody speaks in this film”.'] : []
+}
+
+/** The same question for the database, of the films that are on the site all the same: they were there before it was asked. */
+export const UNHEARD: Where = { and: [{ readyToPublish: { equals: true } }, { mimeType: { contains: 'video/' } }, { silent: { not_equals: true } }, { nobodySpeaks: { not_equals: true } }, { or: [{ captions: { exists: false } }, { captions: { equals: '' } }] }] }
+
 const closed = (m: MediaLike, now: Date) => [...(m.withheld ? ['It was taken off the site on purpose.'] : []), ...(rightsEnded(m, now) ? [`The right to use it ended on ${longDate(m.rightsExpire!)}.`] : [])]
 /**
  * Why a media item cannot appear on a published page. An empty list means it can.
@@ -61,9 +82,9 @@ export const provenanceProblems = (m: MediaLike, now = new Date()) => [...detail
 /** Why nothing that was made from this original may be shown. Whoever no longer wants to be seen in the one is seen in the other too. */
 export const originalProblems = (m: MediaLike, now = new Date()) => [...(m.provenance === 'ai-extended' ? ['It was itself made from another picture.'] : originProblems(m)), ...closed(m, now)]
 
-/** What the library notes down beside a picture for the pages: that nothing stands against it, and until when its original may be used. */
-export const standing = (m: MediaLike, original?: MediaLike | null) => ({
-  readyToPublish: !provenanceProblems(m).length && !(original && originalProblems(original).length),
+/** What the library notes down beside a picture for the pages: that nothing stands against it, and until when its original may be used. `spared`: a film that was ready before anybody asked for its words. */
+export const standing = (m: MediaLike, original?: MediaLike | null, spared = false) => ({
+  readyToPublish: !provenanceProblems(m).length && (spared || !soundProblems(m).length) && !(original && originalProblems(original).length),
   originalExpires: original?.rightsExpire ?? null,
 })
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mayBeShown, provenanceProblems } from '@/lib/mediaRules'
+import { mayBeShown, provenanceProblems, soundProblems, standing } from '@/lib/mediaRules'
 
 const original = { alt: 'A ring on a bench', provenance: 'original', source: 'Studio name', takenOn: '2026-01-10' }
 
@@ -41,5 +41,22 @@ describe('provenanceProblems', () => {
     expect([mayBeShown(until, at('2026-03-01T18:29:00Z')), mayBeShown(until, at('2026-03-01T18:31:00Z'))]).toEqual([true, false])
     expect(provenanceProblems({ ...original, withheld: true })).toEqual(['It was taken off the site on purpose.'])
     expect([mayBeShown({ ...original, readyToPublish: true, withheld: true }), mayBeShown({ ...original, readyToPublish: false }), mayBeShown(original)]).toEqual([false, false, false])
+  })
+})
+
+describe('what is said in a film', () => {
+  const film = { ...original, mimeType: 'video/mp4', poster: 8 }, says = ['This film has sound. Add its captions, or tick “Nobody speaks in this film”.']
+  it('is asked for when the film has sound, or when nobody can tell', () => {
+    expect(soundProblems(film)).toEqual(says); expect(soundProblems({ ...film, silent: false, captions: ' ' })).toEqual(says)
+    expect(standing(film).readyToPublish).toBe(false)
+  })
+  it('is there as captions, or there is nothing to say', () => {
+    for (const more of [{ captions: 'WEBVTT' }, { nobodySpeaks: true }, { silent: true }]) { expect(soundProblems({ ...film, ...more })).toEqual([]); expect(standing({ ...film, ...more }).readyToPublish).toBe(true) }
+    expect(soundProblems(original)).toEqual([])
+  })
+  it('does not take a film off the site that was there before anybody asked for it', () => {
+    expect(standing(film, null, true).readyToPublish).toBe(true)
+    // Anything else that is missing does.
+    expect(standing({ ...film, alt: '' }, null, true).readyToPublish).toBe(false)
   })
 })

@@ -1,6 +1,7 @@
 import type { Block, Field, TextareaFieldValidation, TextFieldSingleValidation, UploadField } from 'payload'
 import { text, textarea, toWords } from 'payload/shared'
 
+import { FILMS } from '.'
 import { orSay } from './kinds'
 
 /** The words a row can be known by: its name if it has one, else the first of its short texts and choices that is filled in. */
@@ -38,8 +39,8 @@ export function houseFields(fields: Field[]): Field[] {
     if (f.type === 'tabs') return { ...f, tabs: f.tabs.map((t) => ({ ...t, fields: houseFields(t.fields) })) }
     if (f.type === 'blocks') return { ...f, blocks: f.blocks.map(houseBlock) }
     // A box that takes one kind of file only says so when the other stands in it.
-    const kind = f.type === 'upload' && !f.validate && (f.filterOptions as { mimeType?: { contains: string } } | undefined)?.mimeType?.contains
-    if (kind) return { ...f, validate: orSay(kind === 'video/' ? 'This is a photograph. Please choose a film here.' : 'This is a film. Please choose a photograph here.') } as Field
+    const only = f.type === 'upload' && !f.validate && f.filterOptions, films = only === FILMS
+    if (films || (only && (only as { mimeType?: unknown }).mimeType)) return { ...f, validate: orSay(films ? 'This is a photograph. Please choose a film here.' : 'This is a film. Please choose a photograph here.') } as Field
     if (f.type === 'date') {
       const hour = f.admin?.date?.pickerAppearance === 'dayAndTime'
       return { ...f, admin: { placeholder: hour ? undefined : 'dd/mm/yyyy', ...f.admin, date: hour ? { pickerAppearance: 'dayAndTime', displayFormat: 'dd/MM/yyyy HH:mm', timeFormat: 'HH:mm' } : { pickerAppearance: 'dayOnly', displayFormat: 'dd/MM/yyyy' } } }

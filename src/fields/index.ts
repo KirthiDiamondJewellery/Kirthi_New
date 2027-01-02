@@ -1,4 +1,4 @@
-import type { Field, NumberFieldSingleValidation, RelationshipFieldSingleValidation, Tab, UploadFieldSingleValidation } from 'payload'
+import type { Field, NumberFieldSingleValidation, RelationshipFieldSingleValidation, Tab, UploadFieldSingleValidation, Where } from 'payload'
 import { APIError } from 'payload'
 import { relationship, upload } from 'payload/shared'
 import { editorField, staffField } from '@/access'
@@ -8,10 +8,12 @@ import { codedSlug, kindOf, LIST_RESERVED, madeFrom, reservedProblem, rootSlug, 
 /** A box that staff neither fill in nor need to read. It is not on their screens either as a column, a filter, a box to change in several entries, or a difference between two versions. */
 export const UNSEEN = { hidden: true, disableBulkEdit: true, disableListColumn: true, disableListFilter: true, components: { Diff: '@/components/admin/Nothing#Nothing' } }
 
+/** The films of the library: those that were uploaded, and photographs whose film is on YouTube or Vimeo. */
+export const FILMS: Where = { or: [{ mimeType: { contains: 'video/' } }, { filmLink: { exists: true } }] }
 /** What a box is called says what it takes: one for a film offers only films, and one for a poster frame only photographs. A player shows nothing else. */
-const kindIn = (name: string) => (/film$/i.test(name) ? 'video/' : /poster$/i.test(name) ? 'image/' : null)
+const kindIn = (name: string): Where | null => (/film$/i.test(name) ? FILMS : /poster$/i.test(name) ? { mimeType: { contains: 'image/' } } : null)
 export const media = (name: string, label: string, description?: string, extra: Partial<Field> = {}): Field =>
-  ({ name, label, type: 'upload', relationTo: 'media', admin: { description }, ...(kindIn(name) && { filterOptions: { mimeType: { contains: kindIn(name) } } }), ...extra }) as Field
+  ({ name, label, type: 'upload', relationTo: 'media', admin: { description }, ...(kindIn(name) && { filterOptions: kindIn(name) }), ...extra }) as Field
 
 /**
  * A picture, or an entry, that a section cannot do without. It is asked for like every other box that is required, but the

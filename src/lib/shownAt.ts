@@ -19,9 +19,8 @@ export function visitorsSee(list: string, box: string, holder: Row, section: Row
   const { kept = [] } = LOOKED_IN[list]
   if (kept === true || kept.some((k) => path === k || path.startsWith(`${k}.`)) || OURS.includes(box) || section?.hidden) return false
   // The title of a film is told to search engines, that of a photograph to nobody.
-  if (list === 'media' && box === 'title') return kindOf('media', String(holder.mimeType)) === 'film'
-  // The frame of an embed stays empty, but its address and its title are in the page.
-  return section?.blockType === 'embed' || !NOT_YET.test(notes)
+  if (list === 'media' && box === 'title') return kindOf('media', String(holder.mimeType)) === 'film' || Boolean(holder.filmLink)
+  return !NOT_YET.test(notes)
 }
 
 /**

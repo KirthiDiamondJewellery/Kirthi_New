@@ -241,7 +241,7 @@ export async function movedWhole(page: Page, url: string, fail: Say) {
       return { set: set.length, shrunk: set.flatMap((s) => {
         const full = s.appendChild(document.createElement('div')); full.style.justifySelf = 'stretch'
         const room = full.getBoundingClientRect().width; full.remove()
-        return [...s.querySelectorAll(':scope > :is(.people, .tiles, .stories, .strip, .journal-list, .techniques, .rows, .questions, .cmp-frame, .embed, .form)')].map((e) => [Math.round(e.getBoundingClientRect().width), Math.round(Math.min(room, parseFloat(getComputedStyle(e).maxWidth) || room))]).filter(([is, whole]) => is < whole - 2).map(([is, whole]) => `${s.getAttribute('data-block')} (${is} of ${whole} px)`)
+        return [...s.querySelectorAll(':scope > :is(.people, .tiles, .stories, .strip, .journal-list, .techniques, .rows, .questions, .cmp-frame, .beyond, .form)')].map((e) => [Math.round(e.getBoundingClientRect().width), Math.round(Math.min(room, parseFloat(getComputedStyle(e).maxWidth) || room))]).filter(([is, whole]) => is < whole - 2).map(([is, whole]) => `${s.getAttribute('data-block')} (${is} of ${whole} px)`)
       // A photograph beside or beneath another fills its place before its file has come, so that the page does not jump when it arrives.
       }), jumping: set.flatMap((s) => [...s.querySelectorAll('.photos .pair > figure, .bleed .sequence > figure')].map((e) => {
         for (const i of e.querySelectorAll('img')) { i.removeAttribute('srcset'); i.removeAttribute('src') }

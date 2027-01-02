@@ -142,9 +142,11 @@ describe('films for the structured data', () => {
   })
   it('leaves out a film with no poster frame, a hidden block, and what another entry holds', () =>
     expect(filmsIn([film(1, { poster: null }), film(2, { poster: 7 }), { id: 'a', hidden: true, media: film(3) }, { id: 'b', pieces: [{ id: 4, name: 'A ring', film: film(4) }] }, poster, null], page)).toEqual([]))
-  it('takes the poster frame of a film block, and a streamed film', () => {
+  it('takes the poster frame of a film block, and a film that is shown from another website', () => {
     expect(filmsIn([{ id: 'a', blockType: 'film', film: film(1, { poster: null }), poster }], page)).toHaveLength(1)
-    expect(filmsIn([{ id: 'a', blockType: 'film', streamUrl: 'https://film.example/x.mp4', poster }], page)).toEqual([{ name: 'The page', description: 'The page', thumbnail: '/p.webp', uploaded: page.createdAt, contentUrl: 'https://film.example/x.mp4' }])
+    const there = { name: 'Setting', description: 'The bench', thumbnail: '/p.webp', uploaded: '2026-01-01T00:00:00.000Z', embedUrl: 'https://player.vimeo.com/video/123456?dnt=1' }, picture = { ...poster, alt: 'The bench', createdAt: '2026-01-01T00:00:00.000Z' }
+    expect(filmsIn([{ id: 'a', blockType: 'embed', title: 'Setting', url: 'https://vimeo.com/123456', picture }], page)).toEqual([there])
+    expect(filmsIn([{ id: 'a', blockType: 'embed', title: 'Where we are', url: 'https://www.google.com/maps/embed?pb=!1m2', picture }], page)).toEqual([])
   })
 })
 

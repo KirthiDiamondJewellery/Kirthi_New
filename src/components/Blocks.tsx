@@ -1,13 +1,14 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { JsonLd } from '@/components/JsonLd'
-import { alone, asMedia, drawn, Figure, Film, firstStill, isFilm, Media, piecePicture, shapeOf, stillOf, type Room } from '@/components/Media'
+import { alone, asMedia, Beyond, drawn, Figure, Film, firstStill, isFilm, Media, piecePicture, shapeOf, stillOf, type Room } from '@/components/Media'
 import { Photographs } from '@/components/Photographs'
 import { Places } from '@/components/Places'
 import { hasText, Rich } from '@/components/Rich'
 import { Said, Telling } from '@/components/Telling'
 import { boutiques as allBoutiques, facts, isSold, navigation, people, publishedArticles, publishedCommissions, publishedPieces, publishedStories, settings, siteInfo, techniques, timeline } from '@/lib/cms'
 import { chats, tel } from '@/lib/contact'
+import { embedThere } from '@/lib/elsewhere'
 import { filmsIn } from '@/lib/films'
 import { dayInWords } from '@/lib/india'
 import { ratioOf } from '@/lib/photoLayout'
@@ -71,7 +72,7 @@ const HALF = 45
 const asked = (b: Block) => (b.blockType === 'faqGroup' ? entries(b.faqs as any[]) : [])
 
 /** Whether any of these blocks shows a photograph or film of its own. The entries a block lists do not count. */
-const pictured = (b: Block) => !b.hidden && [b.media, b.first, b.second, b.film, b.image, b.before, b.after, ...(b.items ?? []).map((i: any) => i.item), ...(b.steps ?? []).map((s: any) => s.media)].some((m) => asMedia(m)?.url)
+const pictured = (b: Block) => !b.hidden && [b.media, b.first, b.second, b.film, b.image, b.before, b.after, b.picture, ...(b.items ?? []).map((i: any) => i.item), ...(b.steps ?? []).map((s: any) => s.media)].some((m) => asMedia(m)?.url)
 export const hasPicture = (blocks: unknown) => ((blocks ?? []) as Block[]).some(pictured)
 
 /** "here" is the address of the page the blocks stand on, so that a list of entries does not lead back to it. "priority" is for the block with the first picture. "folded" is for questions, when the page has many. */
@@ -114,8 +115,8 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
       return <Section b={b}><div className={b.style === 'sequence' ? 'sequence' : items.length > 1 ? 'grid-gallery' : undefined}>{items.map((i, n) => <Figure key={i.id ?? n} media={i.item} caption={i.caption} credit={i.credit} zoom natural={whole} sizes={whole ? single(b, i.item) : row} priority={priority && n === 0} />)}</div></Section>
     }
     case 'film': {
-      const film = asMedia(b.film) ?? (b.streamUrl ? { url: b.streamUrl as string, alt: null } : null)
-      return film?.url ? <Section b={b}><Film film={film} poster={b.poster} name={film.alt || b.caption} loop={b.loop} /></Section> : null
+      const film = asMedia(b.film)
+      return film?.url ? <Section b={b}><Film film={film} poster={b.poster} name={film.alt || b.caption} loop={b.loop} sizes={single(b, film)} priority={priority} /></Section> : null
     }
     case 'imageText': {
       const body = rich(b.body), media = asMedia(b.media)
@@ -288,7 +289,10 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
         </Section>
       )
     }
-    case 'embed': return b.url ? <Section b={b}><div className="embed"><iframe src={b.url} title={b.title} loading="lazy" allowFullScreen /></div></Section> : null
+    case 'embed': {
+      const there = embedThere(b.url), its = ratioOf(shapeOf(b.picture)) < 1 ? '9 / 16' : '16 / 9'
+      return there && asMedia(b.picture)?.url ? <Section b={b}><Beyond there={there} picture={b.picture} press={there.of === 'Google' ? 'Show the map' : 'Play the film'} name={b.title} ratio={its} sizes={single(b, b.picture)} priority={priority} /></Section> : null
+    }
     case 'spacer': return <div className={`space-${b.size ?? 'm'}`} aria-hidden="true" />
     case 'divider': return <hr className="rule" />
     default: return null

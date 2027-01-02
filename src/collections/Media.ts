@@ -7,12 +7,13 @@ import { wordProblems } from '@/hooks/publishRules'
 import { captions, captionsDoor } from '@/lib/captions'
 import { lockAway, signedOnlyLocked } from '@/lib/closedStore'
 import { copyHere, edges, LONGEST } from '@/lib/edits'
+import { filmProblem, filmThere, tidyFilm } from '@/lib/elsewhere'
 import { kindOf, MEDIA_TYPES, PAPER_TYPES } from '@/lib/fileKinds'
-import { detailProblems, mayBeShown, standing } from '@/lib/mediaRules'
+import { detailProblems, mayBeShown, type MediaLike, soundProblems, standing } from '@/lib/mediaRules'
 import { mediaUsage, paperUsage, restingOn, type Usage } from '@/lib/mediaUsage'
 import { oneAtATime } from '@/lib/oneAtATime'
 import { forgetCopies, forgetDeleted, forgetHidden } from '@/lib/pictures'
-import { fileDoor, folder, forgetUpload, keepOnlyOurs, sayPlainly, uploadRules } from '@/lib/storage'
+import { cameSilent, fileDoor, folder, forgetUpload, keepOnlyOurs, sayPlainly, uploadRules } from '@/lib/storage'
 import { heldBack, papersKey } from '@/lib/stores'
 
 const isAi = (_: unknown, s: { provenance?: string }) => s?.provenance === 'ai-extended'
@@ -54,7 +55,7 @@ const passOn: CollectionAfterChangeHook = async ({ data, doc, operation, previou
   if (operation !== 'update') return doc
   const made = (await req.payload.find({ collection: 'media', where: { sourceOriginal: { equals: doc.id } }, limit: 0, pagination: false, depth: 0, req, overrideAccess: true })).docs
   // Whoever saves may want only a few boxes in the answer. The original is judged by all of them.
-  const changed = made.map((m) => ({ m, now: standing(m, { ...previousDoc, ...data }) })).filter(({ m, now }) => m.readyToPublish !== now.readyToPublish || (m.originalExpires ?? null) !== now.originalExpires)
+  const changed = made.map((m) => ({ m, now: standing(m, { ...previousDoc, ...data }, m.readyToPublish === true) })).filter(({ m, now }) => m.readyToPublish !== now.readyToPublish || (m.originalExpires ?? null) !== now.originalExpires)
   for (const { m, now } of changed) await req.payload.db.updateOne({ collection: 'media', id: m.id, data: { ...now, updatedAt: null }, req })
   await forgetCopies(req.payload, changed.filter(({ m, now }) => mayBeShown(m) && !mayBeShown({ ...m, ...now })).map(({ m }) => m))
   return doc
@@ -106,17 +107,21 @@ export const Media: CollectionConfig = {
     beforeChange: [
       approval,
       async ({ data, originalDoc, req, operation, collection }) => {
+        // What a file is, the site has read for itself. An address belongs to a photograph: the frame of the film that is there.
+        data.silent = req.file ? cameSilent(req) : Boolean(originalDoc?.silent)
+        if (data.filmLink && !String(data.mimeType ?? originalDoc?.mimeType ?? '').startsWith('image/')) data.filmLink = null
         const merged = { ...(originalDoc ?? {}), ...data }
-        const missing = detailProblems(merged)
+        const spared = !req.file && originalDoc?.readyToPublish === true && soundProblems(originalDoc).length > 0
+        const needs = (m: MediaLike) => [...detailProblems(m), ...(spared ? [] : soundProblems(m))], missing = needs(merged)
         const from = merged.provenance === 'ai-extended' && idOf(merged.sourceOriginal)
         // Somebody else may have its original in hand at this very moment, and take it off the site. Then this waits until that is done, or that until this is.
         if (from) await oneAtATime(req, `media ${from}`)
-        Object.assign(data, standing(merged, from ? await req.payload.findByID({ collection: 'media', id: from, depth: 0, disableErrors: true, req, overrideAccess: true }) : null))
+        Object.assign(data, standing(merged, from ? await req.payload.findByID({ collection: 'media', id: from, depth: 0, disableErrors: true, req, overrideAccess: true }) : null, spared))
         // What nobody can see may keep a word that was banned since: it has to leave the site at once.
         const words = merged.withheld ? [] : await wordProblems(req, collection.fields, { alt: merged.alt, title: merged.title, caption: merged.caption, credit: merged.credit })
         if (words.length) throw new APIError(words.join(' '), 400, undefined, true)
         const contributor = roleOf(req) === 'contributor'
-        if (operation === 'update' && originalDoc && (contributor || (missing.length && !detailProblems(originalDoc).length))) {
+        if (operation === 'update' && originalDoc && (contributor || (missing.length && !needs(originalDoc).length))) {
           const used = (await mediaUsage(req.payload, originalDoc.id, req)).filter((u) => u.published)
           if (used.length && contributor) throw new APIError('This is shown on the site. An editor or the owner changes it.', 403, undefined, true)
           if (used.length) throw new APIError(`This is shown on the site (${titles(used)}), so it must stay complete. ${missing.join(' ')}${merged.provenance === 'ai-extended' && !merged.approved ? ' Upload a new version as an item of its own, have it approved, and then exchange it on the page.' : ''}`, 400, { used }, true)
@@ -158,6 +163,10 @@ export const Media: CollectionConfig = {
     { name: 'whyNot', type: 'ui', admin: { position: 'sidebar', disableListColumn: true, components: { Field: '@/components/admin/WhyNot#WhyNot' } } },
     { name: 'withheld', label: 'Take it off the site', type: 'checkbox', access: { create: editorField, update: editorField }, admin: { position: 'sidebar', description: 'At once and everywhere, whatever pages use it, and with it every picture that was made from it. For example when somebody no longer wants to be shown.' } },
     { name: 'originalExpires', type: 'date', admin: UNSEEN },
+    {
+      name: 'filmLink', label: 'The film is on YouTube or Vimeo', type: 'text', hooks: { beforeValidate: [({ value }) => tidyFilm(value)] }, validate: (v: string | null | undefined) => filmProblem(v),
+      admin: { description: 'When this photograph is a frame of a film there, paste the address of the film. From then on it is that film wherever it is used: visitors see the photograph with a button, and nothing is asked of YouTube or Vimeo before they tap on it.', condition: (d) => String(d?.mimeType ?? '').startsWith('image/') },
+    },
     { name: 'poster', label: 'Poster frame (film only)', type: 'upload', relationTo: 'media', filterOptions: { mimeType: { contains: 'image/' } }, admin: { description: 'A real frame from the film, with its own alt text and provenance.', condition: (d) => String(d?.mimeType ?? '').startsWith('video/') } },
     {
       name: 'captions', label: 'Captions (film only)', type: 'textarea',
@@ -168,6 +177,9 @@ export const Media: CollectionConfig = {
         condition: (d) => String(d?.mimeType ?? '').startsWith('video/'), components: { beforeInput: ['@/components/admin/CaptionsFile#CaptionsFile'] },
       },
     },
+    { name: 'captionsThere', label: 'Its captions are on YouTube or Vimeo', type: 'checkbox', defaultValue: false, admin: { description: 'The captions of this film are made there, not here. Play it there once with the captions switched on before you tick this.', condition: (d) => Boolean(filmThere(d?.filmLink)) } },
+    { name: 'nobodySpeaks', label: 'Nobody speaks in this film', type: 'checkbox', defaultValue: false, admin: { description: 'Then it needs no captions.', condition: (d) => Boolean(filmThere(d?.filmLink)) || (String(d?.mimeType ?? '').startsWith('video/') && !d?.silent) } },
+    { name: 'silent', label: 'This film has no sound', type: 'checkbox', defaultValue: false, admin: UNSEEN },
     { type: 'collapsible', label: 'Details', admin: { initCollapsed: true, description: 'The caption and the credit stand below the picture where a page shows them. The title of a film is told to search engines. Everything else here is for your own records.' }, fields: [
       { name: 'title', type: 'text' }, { name: 'caption', type: 'text' }, { name: 'credit', type: 'text' },
       { type: 'row', fields: [{ name: 'location', type: 'text' }, { name: 'peopleShown', type: 'text', access: { read: staffField } }] },

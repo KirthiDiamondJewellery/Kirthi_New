@@ -105,6 +105,7 @@ export async function freeName(req: PayloadRequest, shelf: Shelf, name: string, 
  * A film that came inside its form leaves the place and the hour behind here. One that a browser has sent ahead lies in
  * storage already, so it did that in the browser, or it is refused, and so is a copy of one that says it. Both lie on the
  * disk of this machine, where their table is read in small pieces. What a file calls itself does not count, only what is in it.
+ * Says whether it is a film without any sound.
  */
 async function noPlace({ data, tempFilePath, mimetype }: NonNullable<PayloadRequest['file']>) {
   const disk = tempFilePath ? await open(tempFilePath) : null
@@ -118,10 +119,13 @@ async function noPlace({ data, tempFilePath, mimetype }: NonNullable<PayloadRequ
       film = await lookInto(read, data.length)
     }
     if (await film?.tells()) throw new APIError(`This film still says where it was taken, ${anew(' and without its location')}`, 400, undefined, true)
+    return film?.sound === false
   } finally { await disk?.close() }
 }
 
-const FRESH = 'freshUpload'
+const FRESH = 'freshUpload', SILENT = 'silentFilm'
+/** Whether the film that has just come has no sound. Read from the film itself, never from the form. */
+export const cameSilent = (req: PayloadRequest) => req.context[SILENT] === true
 type Fresh = { path: string; name: string }
 
 /**
@@ -161,7 +165,7 @@ export const uploadRules = (library: Library): CollectionBeforeOperationHook => 
     // Not 413, though that is what it means: the form for several files counts such an answer as a file that was saved.
     if (req.file.size > LIMITS[kind] * MB) throw new APIError(`The ${kind} “${req.file.name}” has ${Math.ceil(req.file.size / MB)} MB. The largest that can be uploaded has ${LIMITS[kind]} MB.`, 400, undefined, true)
     // This comes before the question who may save. Whoever is not signed in is refused there, and the site does not work through a film for them.
-    if (library === 'media' && staff) await noPlace(req.file)
+    if (library === 'media' && staff) req.context[SILENT] = await noPlace(req.file)
   }
   // Before anything is held for this entry: noting the folder ends the transaction (see atOnce), and would let it go.
   if (ours && staff && hasStore(shelf)) await ownFolder(req, shelf)

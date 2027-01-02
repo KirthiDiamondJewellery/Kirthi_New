@@ -6,7 +6,7 @@ import { warningAbout } from '@/lib/goldRate'
 import { dayBegins, momentInWords } from '@/lib/india'
 import { checkInWords, checkIsLate } from '@/lib/lastCheck'
 import { IN_USE, overdue, undated } from '@/lib/marks'
-import { originalProblems, provenanceProblems } from '@/lib/mediaRules'
+import { originalProblems, provenanceProblems, soundProblems, UNHEARD } from '@/lib/mediaRules'
 import { comingPlans, missedPlans } from '@/lib/plans'
 import { isFile, normalisePath } from '@/lib/redirects'
 import { LookLink } from './LookLink'
@@ -29,7 +29,7 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
   const answers = user?.role === 'owner' || user?.role === 'editor'
   const silent = notTold(), dayless = undated(), past = overdue(), today = dayBegins(new Date()), stillShown = { withheld: { not_equals: true } } as const
   const soon: Where = { or: [{ and: [{ rightsExpire: { greater_than_equal: today } }, { rightsExpire: { less_than: dayBegins(new Date(), 31) } }, stillShown] }] }, over: Where = { or: [{ and: [{ rightsExpire: { less_than: today } }, stillShown] }] }
-  const [rate, enquiries, unsure, unsent, forgotten, stuck, media, rights, ended, verification] = await Promise.all([
+  const [rate, enquiries, unsure, unsent, forgotten, stuck, media, unheard, rights, ended, verification] = await Promise.all([
     payload.findGlobal({ slug: 'gold-rate', depth: 0 }),
     answers ? payload.find({ collection: 'enquiries', where: { and: [{ status: { equals: 'new' } }, IN_USE, { or: [{ mail: { exists: false } }, { mail: { not_in: ['doubtful', 'many'] } }] }] }, sort: '-createdAt', limit: 5, depth: 0 }) : null,
     answers ? payload.count({ collection: 'enquiries', where: setApart }) : null,
@@ -38,6 +38,8 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
     answers ? payload.count({ collection: 'enquiries', where: past }) : null,
     // What was taken off the site on purpose is not waiting for anybody, nor what was made from it.
     payload.find({ collection: 'media', where: { and: [{ readyToPublish: { not_equals: true } }, { withheld: { not_equals: true } }, { 'sourceOriginal.withheld': { not_equals: true } }] }, sort: '-createdAt', limit: 5, depth: 1 }),
+    // Films that were on the site before anybody asked for their words.
+    payload.find({ collection: 'media', where: UNHEARD, sort: '-createdAt', limit: 5, depth: 0 }),
     payload.find({ collection: 'media', where: soon, sort: 'rightsExpire', limit: TWELVE, depth: 0 }),
     payload.count({ collection: 'media', where: over }),
     payload.findGlobal({ slug: 'verification', depth: 0 }),
@@ -109,7 +111,8 @@ export async function Dashboard({ payload, user }: { payload: Payload; user?: { 
         </section> : null}
         <section className="kd-card">
           <h3>Media that cannot be shown yet <b>{media.totalDocs}</b></h3>
-          {media.docs.length ? <ul>{media.docs.map((m) => <li key={m.id}><Link href={`/admin/collections/media/${m.id}`}>{m.filename}<span>{(provenanceProblems(m)[0] ?? (m.sourceOriginal && typeof m.sourceOriginal === 'object' && originalProblems(m.sourceOriginal).length ? 'Its original is not ready' : 'Open it and save it once')).replace(/\.$/, '')}</span></Link></li>)}</ul> : <p>Every image and film has alt text and complete provenance.</p>}
+          {media.docs.length ? <ul>{media.docs.map((m) => <li key={m.id}><Link href={`/admin/collections/media/${m.id}`}>{m.filename}<span>{(provenanceProblems(m)[0] ?? soundProblems(m)[0] ?? (m.sourceOriginal && typeof m.sourceOriginal === 'object' && originalProblems(m.sourceOriginal).length ? 'Its original is not ready' : 'Open it and save it once')).replace(/\.$/, '')}</span></Link></li>)}</ul> : <p>Every image and film has alt text and complete provenance.</p>}
+          {unheard.docs.length ? <><p>{unheard.totalDocs === 1 ? 'One film is' : `${unheard.totalDocs} films are`} on the site without captions. {unheard.totalDocs === 1 ? 'It stays' : 'They stay'}, but whoever cannot hear {unheard.totalDocs === 1 ? 'it' : 'them'} misses what is said:</p><ul>{unheard.docs.map((m) => <li key={m.id}><Link href={`/admin/collections/media/${m.id}`}>{m.filename}<span>Add captions, or tick “Nobody speaks in this film”</span></Link></li>)}</ul></> : null}
           <p>An item appears on the site once it has alt text and its provenance is complete.</p>
         </section>
         {rights.docs.length || ended.totalDocs ? <section className="kd-card">

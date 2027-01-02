@@ -9,8 +9,8 @@
 export type Read = (at: number, length: number) => Promise<Uint8Array>
 /** What stands in the film from one place up to another: this, and behind it nothing but zeros. */
 export type Patch = { at: number; to: number; says: Uint8Array<ArrayBuffer> }
-/** `patches` is what has to be written over the film. `tells` says whether it tells a place as it is now. */
-export type Film = { readable: boolean; patches: Patch[]; tells: () => Promise<boolean> }
+/** `patches` is what has to be written over the film. `tells` says whether it tells a place as it is now. `sound` is false only when it is certain that the film has none. */
+export type Film = { readable: boolean; sound: boolean; patches: Patch[]; tells: () => Promise<boolean> }
 type Box = { type: string; at: number; from: number; to: number; cut?: boolean }
 type Part = [at: number, to: number]
 
@@ -160,12 +160,12 @@ async function intoTable(read: Read, size: number, tellsIn: (parts: Part[]) => P
   // In the order in which they lie in the film, and nothing twice: two tracks may share their notes.
   const inOrder: Patch[] = []
   for (const p of patches.sort((a, b) => a.at - b.at)) { const before = inOrder.at(-1); if (before && !p.says.length && p.at <= before.to) before.to = Math.max(before.to, p.to); else inOrder.push(p) }
-  return { readable: true, patches: inOrder, tells: async () => kinds.some((k) => TELLING.test(k)) || tellsIn(notes) }
+  return { readable: true, sound: tracks.some((t) => !t.hands || t.hands === 'soun'), patches: inOrder, tells: async () => kinds.some((k) => TELLING.test(k)) || tellsIn(notes) }
 }
 
 /** A WebM is only looked at: no phone makes one, and a film programme can save it anew. What it tells stands in a few parts that are known by their numbers. */
 async function intoWebm(read: Read, size: number, tellsIn: (parts: Part[]) => Promise<boolean>): Promise<Film> {
-  const SEGMENT = 0x18538067, INFO = 0x1549a966, TAGS = 0x1254c367, CHAPTERS = 0x1043a770, ATTACHED = 0x1941a469, notes: Part[] = []
+  const SEGMENT = 0x18538067, INFO = 0x1549a966, TAGS = 0x1254c367, CHAPTERS = 0x1043a770, ATTACHED = 0x1941a469, TRACKS = 0x1654ae6b, TRACK = 0xae, KIND = 0x83, notes: Part[] = [], kinds: number[] = []
   for (let at = 0, n = 0; at < size; n++) {
     // The first bits say how many bytes the number has, and then how many its length has.
     const b = await read(at, Math.min(12, size - at)), name = Math.clz32(b[0]) - 23, long = Math.clz32(b[name]) - 23, from = at + name + long
@@ -174,9 +174,11 @@ async function intoWebm(read: Read, size: number, tellsIn: (parts: Part[]) => Pr
     // A browser that records a film does not know its length yet, and writes only ones. Then its parts are looked at one by one.
     const open = bytes.every((x, i) => x === (i ? 0xff : 0xff >> long)), to = from + bytes.reduce((sum, x) => sum * 256 + x, 0)
     if ([INFO, TAGS, CHAPTERS, ATTACHED].includes(id)) notes.push([from, open ? size : Math.min(to, size)])
-    at = open || id === SEGMENT ? from : to
+    // Of each track it is said whether it is picture, 1, or sound, 2.
+    if (id === KIND) kinds.push((await read(from, 1))[0])
+    at = open || [SEGMENT, TRACKS, TRACK].includes(id) ? from : to
   }
-  return { readable: true, patches: [], tells: () => tellsIn(notes) }
+  return { readable: true, sound: !kinds.length || kinds.some((k) => k !== 1), patches: [], tells: () => tellsIn(notes) }
 }
 
 /** Looks into a file by its content, whatever it is called. What is no film gives nothing. */
@@ -188,7 +190,7 @@ export async function lookInto(from: Read, size: number): Promise<Film | null> {
     return false
   }
   try { return await (webm ? intoWebm : intoTable)(read, size, tellsIn) } catch (e) {
-    if (e instanceof RangeError) return { readable: false, patches: [], tells: async () => false }
+    if (e instanceof RangeError) return { readable: false, sound: true, patches: [], tells: async () => false }
     throw e
   }
 }

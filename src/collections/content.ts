@@ -270,7 +270,7 @@ export const Pages: CollectionConfig = {
       { name: 'kicker', type: 'text' }, { name: 'introduction', type: 'textarea' },
       { name: 'whenEmpty', label: 'While nothing is listed', type: 'group', admin: { description: 'Shown in place of the list as long as nothing is published. Left empty, the standard words are shown.', condition: (d) => d?.slug === 'shop' || d?.slug === 'journal' }, fields: [{ name: 'title', type: 'text' }, { name: 'text', type: 'textarea' }] },
       { type: 'collapsible', label: 'Main film', admin: { description: 'One film shown large at the top of the page, with controls. On Our Methodology this is the film of the whole process.' }, fields: [
-        media('mainFilm', 'Film'), { name: 'mainFilmStreamUrl', label: 'Or a streaming link', type: 'text', admin: UNSEEN }, media('mainFilmPoster', 'Poster frame', 'A real frame from the film.'), { name: 'mainFilmTitle', label: 'Title shown with the film', type: 'text' },
+        media('mainFilm', 'Film', 'A film from the library: one that was uploaded, or one on YouTube or Vimeo.'), media('mainFilmPoster', 'Poster frame', 'A real frame from the film.'), { name: 'mainFilmTitle', label: 'Title shown with the film', type: 'text' },
       ] },
       layout(),
     ] }),

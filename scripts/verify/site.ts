@@ -145,8 +145,8 @@ export async function crawl(base: string, site = base, stopped = () => false, pa
   return pages
 }
 
-/** What a public page may load: nothing from outside the site. Written out here a second time on purpose, so that it cannot be loosened in passing. */
-const POLICY = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; frame-src 'none'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'"
+/** What a public page may load: nothing from outside the site, except what a visitor asks for with a tap: a film of YouTube or Vimeo, or a map of Google. Written out here a second time on purpose, so that it cannot be loosened in passing. */
+const POLICY = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://www.google.com/maps/; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'"
 
 /**
  * The settings that are secrets, by their names in .env.example. Those of a developer's machine are not among them: no site
@@ -459,7 +459,7 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
       if (h.get('x-powered-by')) fail(`The server announces what it runs on (x-powered-by), on ${path}`)
       if (h.get('critical-ch')) fail(`${where} makes Chrome fetch it twice when a visit begins with it (critical-ch: ${h.get('critical-ch')})`)
       const csp = h.get('content-security-policy') ?? ''
-      if (csp && csp !== POLICY) fail(`${where}: the security policy is not the one that was decided on${/https?:|\*/.test(csp) ? ', and lets something in from outside the site' : ''}: ${csp}`)
+      if (csp && csp !== POLICY) fail(`${where}: the security policy is not the one that was decided on${/https?:|\*/.test(csp.replace(/frame-src [^;]*/, (f) => (POLICY.includes(f) ? '' : f))) ? ', and lets something in from outside the site' : ''}: ${csp}`)
       if (h.get('strict-transport-security') && !(Number(h.get('strict-transport-security')!.match(/max-age=(\d+)/)?.[1]) >= 86400)) fail(`${where} does not tell browsers to use https for at least a day`)
     }
     const adminHeaders = (await fetch(base + '/admin')).headers

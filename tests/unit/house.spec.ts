@@ -62,7 +62,7 @@ describe('what holds for every field in the admin', async () => {
     const labels = all.flatMap(({ where, field }) => ('label' in field && typeof field.label === 'string' ? [[where, field.label] as const] : []))
     expect(labels.length).toBeGreaterThan(200)
     // Names and short forms keep their capitals.
-    const kept = /\b(WhatsApp|Google|Bing|Instagram|Kirthi|Kochi|Calicut|Boutique|Journal|Heritage|Maison|India|GST|PAN|GIA|IGI|AI|ID|OG|URL|HUID|FAQ|IndexNow|Search Console|YouTube|Embed|Facebook|Razorpay|National Consumer Helpline)\b/g
+    const kept = /\b(WhatsApp|Google|Bing|Instagram|Kirthi|Kochi|Calicut|Boutique|Journal|Heritage|Maison|India|GST|PAN|GIA|IGI|AI|ID|OG|URL|HUID|FAQ|IndexNow|Search Console|YouTube|Vimeo|Embed|Facebook|Razorpay|National Consumer Helpline)\b/g
     expect(labels.filter(([, l]) => /\s[A-Z]/.test(l.replace(kept, 'x')) || /\b(Url|Faqs|Id)\b/.test(l)).map(([w, l]) => `${w}: ${l}`)).toEqual([])
   })
   it('a row is known by its name where it has one', () => {

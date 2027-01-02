@@ -362,7 +362,7 @@ figure.fig figcaption { margin-top: 8px; font-size: 14px; color: var(--mute); di
 .align-center { --at: center; text-align: center; justify-items: center; }
 .align-end { --at: end; text-align: end; justify-items: end; }
 /* Words move to the middle or the end. Pictures, lists and tables keep the whole column. */
-:is(.align-center, .align-end) > :is(:has(.media), .tiles, .stories, .strip, .journal-list, .people, .techniques, .rows, .questions, .cmp-frame, .embed, ul, ol, dl) { justify-self: stretch; }
+:is(.align-center, .align-end) > :is(:has(.media), .tiles, .stories, .strip, .journal-list, .people, .techniques, .rows, .questions, .cmp-frame, ul, ol, dl) { justify-self: stretch; }
 /* With the words go their buttons, a number to call, the marks and numbers of a list and the line beside a quotation. What names a picture, one side of it or a field of the form keeps its place beside it. */
 :is(.align-center, .align-end) :is(.cta, .place, .cert > div) { display: grid; justify-items: var(--at); }
 :is(.align-center, .align-end) :is(.actions, .map-links, .words) { justify-content: var(--at); }
@@ -378,8 +378,6 @@ figure.fig figcaption { margin-top: 8px; font-size: 14px; color: var(--mute); di
 .align-center .questions summary::before { content: "+"; visibility: hidden; font: 400 22px/1 var(--sans); }
 .space-s { height: 24px; } .space-m { height: 56px; } .space-l { height: 104px; }
 hr.rule { border: 0; border-top: 1px solid var(--rule); margin: 0 var(--pad); }
-.embed { position: relative; aspect-ratio: 16 / 9; overflow: hidden; }
-.embed iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .map-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .map-links .btn, .actions .btn, .empty .btn, .cta .btn { flex: 0 1 auto; padding-block: 12px; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -643,7 +641,7 @@ dialog.menu .stagger > * { transition: opacity 200ms ease-out, transform 260ms c
 /* ---- The same look, applied to what the real site adds ---- */
 .lede { color: var(--mute); font-size: 19.5px; }
 .media { background-color: var(--behind); transition: filter 150ms ease; }
-.gallery-track > *, .embed { border-radius: 0; }
+.gallery-track > * { border-radius: 0; }
 .errors { border-color: #9c2f20; color: var(--wrong); border-radius: 4px; background: rgba(255, 255, 255, 0.35); }
 .tone-deep .errors { border-color: currentColor; background: none; }
 .price { font: 400 30px/1.1 var(--serif); letter-spacing: -0.01em; }
@@ -772,9 +770,17 @@ figcaption > span, .byline > span { min-width: 0; }
 .gallery-track > .film { aspect-ratio: 4 / 5; cursor: auto; }
 .align-center .film { margin-inline: auto; }
 .align-end .film { margin-left: auto; }
-.fig:has(> .film) figcaption { justify-content: flex-start; }
+.fig:has(> :is(.film, .loop)) figcaption { justify-content: flex-start; }
 .loop { width: 100%; }
 .loop button { min-height: 44px; font: 500 15px/1.4 var(--sans); color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+/* A film or a map on another website: a photograph with a button on it, until somebody taps. The player then takes the same place. */
+.beyond :is(.film > a, iframe) { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.beyond .film > a { display: grid; align-items: center; }
+.beyond .film > a:focus-visible { outline-offset: -4px; }
+.beyond b { position: absolute; left: 14px; bottom: 14px; }
+.beyond > .note { margin-top: 8px; }
+.full .beyond > .note { padding-inline: var(--pad); }
+.split > .beyond { min-width: 0; }
 /* Where a section reaches both edges of the window, its film does so too, on a dark ground if it is not as wide itself. The words of the button stand where a caption would. */
 .full .film { max-width: none; background-color: var(--plate); }
 .full .loop button { padding-inline: var(--pad); }
@@ -826,7 +832,7 @@ figcaption > span, .byline > span { min-width: 0; }
 }
 
 /* "Full bleed": pictures and films reach both edges of the window, on a phone as well. The words keep their place. */
-section.wrap.full > :is(figure, .media, .gallery, .embed, .compare, div:not(.cert):has(> :is(figure, .media, .loop))) { width: calc(100% + 2 * var(--pad)); max-width: none; margin-inline: calc(var(--pad) * -1); }
+section.wrap.full > :is(figure, .media, .gallery, .compare, div:not(.cert):has(> :is(figure, .media, .loop))) { width: calc(100% + 2 * var(--pad)); max-width: none; margin-inline: calc(var(--pad) * -1); }
 .full .gallery-track { gap: 0; padding-inline: 0; margin-inline: 0; }
 section.wrap.full > :is(.richtext, blockquote), section.wrap.full > .richtext > * { grid-column: 2; }
 /* Of a text with a photograph only the photograph reaches the edges. */
@@ -836,10 +842,10 @@ section.wrap.full > .richtext > figure { grid-column: 1 / -1; width: calc(100% +
 /* What stands beneath a picture that reaches the edge begins at the margin. A picture that stays between the margins has its name right beneath it. */
 .full > figure > figcaption, .full > div > figure > figcaption, .full > .gallery > .gallery-meta { padding-inline: var(--pad); }
 .full > :is(.pair, .grid-gallery) figcaption { padding-inline: 12px; }
-.full .split > :not(.media) { padding-inline: var(--margin); }
+.full .split > :not(.media, .loop) { padding-inline: var(--margin); }
 @media (min-width: 900px) {
-  .full .split > :not(.media) { padding-left: 0; }
-  .full .split.flip > :not(.media) { padding: 0 0 0 var(--margin); }
+  .full .split > :not(.media, .loop) { padding-left: 0; }
+  .full .split.flip > :not(.media, .loop) { padding: 0 0 0 var(--margin); }
 }
 
 /* A phone that shows everything at twice its size has about 200 px across. The name and the photograph need that room most. */
