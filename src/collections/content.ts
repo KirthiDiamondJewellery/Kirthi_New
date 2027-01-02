@@ -6,7 +6,7 @@ import { layout } from '@/blocks'
 import { consent, featured, gallery, lastReviewed, media, NOT_YET, place, rupees, seoTab, slug, sortOrder, UNSEEN, whole } from '@/fields'
 import { webLink } from '@/fields/links'
 import { notWhileUsed } from '@/hooks/inUse'
-import { isHuid, pieceProblems, priceSaidTwice, staysWhileTaken, staysWithOrders, tidyHuid, tidyNumber } from '@/hooks/pieces'
+import { figuresWhole, isHuid, pieceProblems, priceSaidTwice, staysWhileTaken, staysWithOrders, tidyHuid, tidyNumber } from '@/hooks/pieces'
 import { noteSeveral, publishRules } from '@/hooks/publishRules'
 import { indexNow } from '@/hooks/indexNow'
 import { clearRedirectAt, forgetAddresses, redirectOnSlugChange, rememberPublishedSlug } from '@/hooks/slugRedirect'
@@ -61,7 +61,7 @@ export const Pieces: CollectionConfig = {
   admin: { useAsTitle: 'name', group: 'The Boutique', defaultColumns: ['name', 'reference', 'sold', '_status'], listSearchableFields: ['name', 'reference'], description: 'Every piece here is added by the house. The Boutique shows nothing until a piece is published.',
     components: { views: { edit: { now: { path: '/now', Component: '@/components/admin/PieceNow#PieceNowTab', tab: { label: 'Sold or held', href: '/now' } } } } } },
   ...piecePage,
-  hooks: { ...piecePage.hooks, beforeChange: [...piecePage.hooks.beforeChange, staysWhileTaken, priceSaidTwice], beforeDelete: [staysWithOrders] },
+  hooks: { ...piecePage.hooks, beforeOperation: [figuresWhole, ...piecePage.hooks.beforeOperation], beforeChange: [...piecePage.hooks.beforeChange, staysWhileTaken, priceSaidTwice], beforeDelete: [staysWithOrders] },
   endpoints: [{ path: '/:id/now', method: 'post', handler: pieceNow }],
   fields: [
     { name: 'sold', label: 'Sold or held', type: 'ui', admin: { position: 'sidebar', components: { Field: '@/components/admin/PieceNow#PieceNow', Cell: '@/components/admin/PieceNow#PieceNowCell' } } },

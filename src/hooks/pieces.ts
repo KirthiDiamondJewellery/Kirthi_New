@@ -1,5 +1,5 @@
 import { sql } from '@payloadcms/db-postgres/drizzle'
-import { APIError, type CollectionBeforeChangeHook, type CollectionBeforeDeleteHook, type PayloadRequest, type TextFieldSingleValidation } from 'payload'
+import { APIError, type CollectionBeforeChangeHook, type CollectionBeforeDeleteHook, type CollectionBeforeOperationHook, type PayloadRequest, type TextFieldSingleValidation } from 'payload'
 import { savesDraft } from '@/lib/draftSave'
 import { wasLive } from '@/lib/live'
 import { everOrdered, holderOf, isFree } from '@/lib/orders/rules'
@@ -44,6 +44,16 @@ async function lastPrice(req: PayloadRequest, id: number) {
   if (live) return live.price as number | null
   const { docs: [last] } = await req.payload.findVersions({ collection: 'pieces', where: { and: [{ parent: { equals: id } }, { 'version._status': { equals: 'published' } }] }, sort: '-updatedAt', limit: 1, depth: 0, trash: true, overrideAccess: true, req })
   return last?.version.price ?? null
+}
+
+/** A figure that a programme sends as text. Payload reads as far as it can, so that “2,50,000” would become 2, and the price would leave the rest out. */
+export const figuresWhole: CollectionBeforeOperationHook = ({ args, collection }) => {
+  const sent = (args as { data?: Record<string, unknown> }).data ?? {}
+  for (const { name, type } of collection.flattenedFields) {
+    const s = type === 'number' ? sent[name] : null
+    if (typeof s === 'string' && s.trim() && !/^[-+]?(\d+\.?\d*|\.\d+)$/.test(s.trim())) throw new APIError(`“${s}” is not a number. Send 120000 or 4.2, without commas and without a unit.`, 400, undefined, true)
+  }
+  return args
 }
 
 /** What a piece needs before it goes on the site, besides the rules for every page. `rows`: where its stones stand, when that is not in the admin. */

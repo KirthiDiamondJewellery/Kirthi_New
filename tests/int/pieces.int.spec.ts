@@ -158,6 +158,14 @@ describe('an amount that is no amount in rupees is refused', () => {
     const r = await publish({ labour: 14 })
     expect([r.status, r.says]).toEqual([400, expect.stringContaining('Price > Labour')])
   })
+  it('a figure that a programme sends as text with a comma in it, of which only what stands before the comma would count', async () => {
+    const good = { goldWeight: 4.2, goldPurity: '18kt', diamondValue: 250000, labour: 18000 }, { doc } = await publish(good), at = `/pieces/${doc!.id}`, no = (written: string) => `“${written}” is not a number. Send 120000 or 4.2, without commas and without a unit.`
+    for (const [name, written] of [['goldWeight', '4,2'], ['diamondValue', '2,50,000'], ['labour', '18 000'], ['price', '1,20,000'], ['hallmarkCharge', '45 Rs']]) expect([name, await ask('PATCH', at, { [name]: written })]).toMatchObject([name, { status: 400, says: no(written) }])
+    expect([(await publish({ ...good, diamondValue: '2,50,000' })).says, (await ask('PATCH', `/pieces?where[id][equals]=${doc!.id}`, { diamondValue: '2,50,000' })).says]).toEqual([no('2,50,000'), no('2,50,000')])
+    expect(await onSite(doc!.id)).toMatchObject(good)
+    // A number in quotation marks is one, and nothing empties a box.
+    expect([(await ask('PATCH', at, { labour: '19000.50', hallmarkCharge: '' })).status, (await onSite(doc!.id)).labour]).toEqual([200, 19000.5])
+  })
   it('labour that is reckoned from the gold, on a piece without gold or with a fixed price, and what to do is said', async () => {
     const gold = { goldWeight: 4.2, goldPurity: '18kt', labour: 14 }
     for (const labourBy of ['gram', 'percent']) {

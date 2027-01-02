@@ -35,7 +35,7 @@ export const labourLost = (p: Priced) => (!fromGold(p) ? null : p.goldPurity ===
 /** The same of a piece that is being saved, where a fixed price stands in the way as well: nothing would show that the other way does nothing. */
 export const labourRefused = (p: Priced & { price?: number | null }) => (!fromGold(p) ? null : p.goldPurity === NO_GOLD ? LABOUR_NO_GOLD : p.price ? `A fixed price is set, so nothing is reckoned from the gold. Choose “${LABOUR_ONE}”, or empty the fixed price.` : null)
 /** An amount for one gram can have paise. */
-const aGram = (n: number) => `₹${n.toLocaleString('en-IN', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`
+export const aGram = (n: number) => `₹${n.toLocaleString('en-IN', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`
 /** The labour of a piece in whole rupees, with the words for it. `gold` is the amount in the line for its gold, so that a client can check a per cent of it with a pencil. */
 export function labourOf(p: Priced, gold: number): { label: string; amount: number } | null {
   if (labourLost(p)) return null

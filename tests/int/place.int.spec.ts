@@ -1,6 +1,7 @@
 import { getPayload, type Payload, type Where } from 'payload'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { indiaDate } from '@/lib/india'
+import { partsOf } from '@/lib/orders/mails'
 import type { FormState, Order, Piece } from '@/lib/orders/contract'
 import { placeOrder } from '@/lib/orders/place'
 import { orderNow } from '@/lib/orders/rules'
@@ -134,6 +135,21 @@ describe('the form comes back', () => {
     // Whoever has mistyped something hears both at once.
     expect(await refused(p, { name: '' }, own)).toMatchObject({ form: expect.stringContaining('The gold rate has changed'), errors: { name: expect.any(String) } })
     expect(await placed(...again(p, s))).toMatchObject({ amount: now, priceCopy: { total: now, fixed: false, gold: { perGram: expect.any(Number) } } })
+  })
+  it('with labour in per cent of the gold both move together, and an order of yesterday keeps its own amounts, in every paper as well', async () => {
+    await rate(11615)
+    const p = await piece({ price: null, goldWeight: 3.457, goldPurity: '22kt', diamondValue: 1333, labour: 12.5, labourBy: 'percent', hallmarkCharge: 45, availability: 'made-to-order', promiseDays: 28 }), typed = { wishes: 'Size 14', agreeMade: 'on' }
+    w.clock.now = new Date(Date.now() + 10_000)
+    const at = async () => (await refused(p, { ...typed, name: '' })).quote!.price!, was = await at(), own = () => sealed(p, { paise: was.total, at: Date.now() })
+    // 3.457 g at ₹11,615 are ₹40,153, and an eighth of that is ₹5,019.
+    expect([was.total, was.lines.map((l) => l.paise)]).toEqual([4794700, [4015300, 133300, 501900, 4500]])
+    const first = await placed(p, typed, own())
+    await rate(12001)
+    const s = await refused(p, { ...typed, ...OTHER }, own()), now = s.quote!.price!
+    expect([s.form, now.total, now.lines.map((l) => l.paise)]).toEqual([expect.stringContaining('The price was ₹47,947 and is now ₹49,493.'), 4949300, [4148700, 133300, 518600, 4500]])
+    const second = await placed(p, { ...s.values, ...typed, ...OTHER }, s.seal!), kept = (await orderNow(payload, { token: first.token }))!.order
+    expect([kept, second].map((o) => [o.amount, o.priceCopy!.total, partsOf(o).map((l) => [l.label, l.paise])])).toEqual([[4794700, 4794700, was.lines.map((l) => [l.label, l.paise])], [4949300, 4949300, now.lines.map((l) => [l.label, l.paise])]])
+    expect(was.lines[2].label).toBe('Labour, 12.5% of the gold')
   })
   it('when the house has changed the price, also when it has become cheaper', async () => {
     const p = await piece(), own = sealed(p)
