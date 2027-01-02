@@ -8,13 +8,14 @@ import { bySlug, cms, seller, settings, shop, shopTitle } from '@/lib/cms'
 import { askAbout } from '@/lib/contact'
 import { dayInWords } from '@/lib/india'
 import { offerFor } from '@/lib/offer'
-import type { Lock, Order, Quote, Site } from '@/lib/orders/contract'
+import type { Order, Quote } from '@/lib/orders/contract'
 import { endOfNextWorkingDay } from '@/lib/orders/days'
+import { whyNot } from '@/lib/orders/place'
 import { pieceCopyOf, waysOf } from '@/lib/orders/quote'
 import { can, orderNow } from '@/lib/orders/rules'
 import { seal, termsSign } from '@/lib/orders/seal'
 import { legalName, termsFor, text } from '@/lib/orders/texts'
-import { near, weekday } from '@/lib/orders/words'
+import { weekday } from '@/lib/orders/words'
 import { officerOf, pagesOf } from '@/lib/selling'
 import { addressLine, street, tie } from '@/lib/text'
 import { sendOrder } from './action'
@@ -29,20 +30,6 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const [{ slug }, { from }, s] = await Promise.all([params, searchParams, settings()])
   const name = (await bySlug('pieces', slug))?.name ?? (await row(from))?.order.pieceCopy?.name
   return { title: { absolute: name ? `Order ${name}, ${s.name}` : s.name }, robots: { index: false, follow: false }, formatDetection: { telephone: false } }
-}
-
-/** Why a piece cannot be bought just now, in one sentence (13.3). */
-function whyNot({ why, until }: Quote, lock: Lock | null, site: Site): string {
-  const { s, now } = site
-  switch (why) {
-    case 'enquiry': return 'This piece is sold by enquiry. Please ask us.'
-    case 'sold': return 'This piece has been sold. Ask us for one like it.'
-    case 'held': return !until ? 'This piece is held at the moment. Please ask us.' : lock?.state === 'held' ? `This piece is held for a client until ${near(until, now)}. Please ask us.` : `Someone else is buying this piece at the moment. It may become free again at ${near(until, now)}. If you are that buyer, the link to your order is in your e-mail.`
-    case 'no-rate': case 'rate-held': return 'We are confirming today’s gold rate. Please ask us for today’s price.'
-    case 'above-limit': return `At this price we take payment at a boutique${s.bankDetails?.trim() ? ' or by bank transfer' : ''}. ${text('hold', site, null)}`
-    case 'incomplete': return 'This piece cannot be bought online yet. Please ask us.'
-    default: return 'Online buying is closed at the moment. Please ask us about this piece.'
-  }
 }
 
 /**
