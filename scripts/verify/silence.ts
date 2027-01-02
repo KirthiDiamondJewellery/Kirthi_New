@@ -2,20 +2,24 @@ import { connect, createServer, type AddressInfo, type Socket } from 'node:net'
 import pg from 'pg'
 import { check, sleep } from './lib'
 
-/** The way from the site to its database, with a gate in it. While that is shut nothing goes through in either direction and nobody is told, as when a network has lost a computer. */
+/**
+ * The way from the site to its database, with a gate in it. While that is shut nothing goes through in either direction and
+ * nobody is told, as when a computer stands still. What was sent meanwhile is not lost: it goes through when the gate opens.
+ */
 async function withGate(to: string) {
-  const database = new URL(to), lines = new Set<Socket>()
+  const database = new URL(to), lines = new Set<Socket>(), held: [Socket, Buffer][] = []
   let shut = false
+  const pass = (to: Socket, d: Buffer) => { if (shut) held.push([to, d]); else if (!to.destroyed) to.write(d) }
   const gate = createServer((site) => {
     const line = connect(Number(database.port || 5432), database.hostname)
     lines.add(site)
-    site.on('data', (d) => { if (!shut) line.write(d) }).on('error', () => {}).on('close', () => { lines.delete(site); line.destroy() })
-    line.on('data', (d) => { if (!shut) site.write(d) }).on('error', () => {}).on('close', () => site.destroy())
+    site.on('data', (d) => pass(line, d)).on('error', () => {}).on('close', () => { lines.delete(site); line.destroy() })
+    line.on('data', (d) => pass(site, d)).on('error', () => {}).on('close', () => site.destroy())
   })
   await new Promise<void>((ready) => gate.listen(0, '127.0.0.1', ready))
   return {
     url: Object.assign(new URL(to), { port: String((gate.address() as AddressInfo).port) }).href,
-    shut: (now: boolean) => { shut = now },
+    shut: (now: boolean) => { shut = now; if (!now) for (const [to, d] of held.splice(0)) pass(to, d) },
     close: () => { for (const site of lines) site.destroy(); gate.close() },
   }
 }

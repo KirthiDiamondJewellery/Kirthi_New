@@ -290,7 +290,7 @@ export interface Piece {
    */
   price?: number | null;
   /**
-   * Asked for when the fixed price is new, or differs by more than a fifth from the one on the site.
+   * Asked for when the fixed price is new, or differs by more than a fifth from the last one on the site.
    */
   priceAgain?: number | null;
   /**

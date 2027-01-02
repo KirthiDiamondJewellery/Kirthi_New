@@ -69,7 +69,7 @@ html[data-theme='dark'] .pill--style-white.pill--has-action { background: #f1efe
 
 /* A finger needs 44 px. On a phone and a tablet the small buttons keep their looks and answer beyond their edges as well, and in a list the whole cell leads to the entry. */
 @media (max-width: 1024px), (pointer: coarse) {
-  .nav-toggler, .step-nav a, .app-header__account, button.array-field__header-action, button.blocks-field__header-action, .popup-button, .collapsible__drag, .array-field__add-row, .blocks-field__drawer-toggler, .upload__createNewToggler, .upload__listToggler, .list-create-new-doc__create-new-button, .list-header__create-new-button, .default-list-view-tabs__button, .list-controls .pill, .clickable-arrow, .paginator__page, .card__actions .btn, .doc-controls .btn, .live-preview-toggler, .confirmation-modal .btn, .doc-tab, .file-selections__header__addFile, .file-selections__header__mobileDocActions .btn, .bulk-upload--actions-bar .btn, .edit-many-bulk-uploads__toggle {
+  .nav-toggler, .step-nav a, .app-header__account, button.array-field__header-action, button.blocks-field__header-action, .popup-button, .collapsible__drag, .array-field__add-row, .blocks-field__drawer-toggler, .upload__createNewToggler, .upload__listToggler, .list-create-new-doc__create-new-button, .list-header__create-new-button, .default-list-view-tabs__button, .list-controls .pill, .clickable-arrow, .paginator__page, .card__actions .btn, .doc-controls .btn, .live-preview-toggler, .confirmation-modal .btn, .doc-tab, .file-selections__header__addFile, .file-selections__header__mobileDocActions .btn, .bulk-upload--actions-bar .btn, .edit-many-bulk-uploads__toggle, .dropzone .btn, .form-submit .btn {
     position: relative; inset: auto;
     &::after { content: ''; position: absolute; top: 50%; left: 50%; width: max(100%, 30px); height: max(100%, 44px); transform: translate(-50%, -50%); }
   }
@@ -79,7 +79,9 @@ html[data-theme='dark'] .pill--style-white.pill--has-action { background: #f1efe
   tbody td > :is(a, button):only-child::after { content: ''; position: absolute; inset: 0; }
   .file-selections__remove--overlay::after { content: ''; position: absolute; inset: -12px; }
   /* These would cut the larger areas off at their own edges. */
-  .list-controls .pill, .file-selections__header__addFile { overflow: visible; }
+  .list-controls .pill, .file-selections__header__addFile, .edit-many-bulk-uploads__toggle { overflow: visible; }
+  /* These stand directly beneath each other, so each is as high itself. */
+  .popup-button-list__button { padding-block: 12px; }
   .doc-controls__controls { padding-block: 7px; margin-block: -7px; }
 }
 /* The bar over words that were chosen in a text was wider than a phone: the button for a link lay outside, and the whole page could be pushed sideways. There it takes two lines, with the link in the first, and each button is large enough for a finger. */

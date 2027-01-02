@@ -113,6 +113,14 @@ describe('a fixed price', () => {
     await ask('PATCH', `/pieces/${doc!.id}?draft=true`, { price: 1000000, _status: 'draft' })
     expect((await ask('PATCH', `/pieces/${doc!.id}`, { _status: 'published' })).says).toContain(says)
   })
+  it('is not new when the piece comes back to the site, whichever way it went', async () => {
+    const { doc } = await publish({ price: 100000, priceAgain: 100000, availability: 'made-to-order', promiseDays: 14 }), at = `/pieces/${doc!.id}`, back = async (data: object = {}) => (await ask('PATCH', at, { _status: 'published', ...data })).status
+    await ask('PATCH', at, { _status: 'draft' })
+    // What was typed meanwhile is still compared, with what stood there before.
+    expect([(await onSite(doc!.id))._status, await back({ price: 1000000 }), await back({ price: 100000 })]).toEqual(['draft', 400, 200])
+    await ask('PATCH', at, { deletedAt: soon(0) }); await ask('PATCH', `${at}?trash=true`, { deletedAt: null, _status: 'draft' })
+    expect([(await onSite(doc!.id))._status, await back()]).toEqual(['draft', 200])
+  })
   it('is asked for once more by nobody when the site itself saves', async () => {
     const saved = await payload.create({ collection: 'pieces', data: named({ price: 5000 }) as never })
     expect(saved.price).toBe(5000)

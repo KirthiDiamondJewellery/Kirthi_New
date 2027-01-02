@@ -162,8 +162,8 @@ describe('a run in parts', () => {
   it('leaves to the others what is theirs, and says so', async () => {
     plan.part = 'lists'
     let ran = ''
-    for (const id of ['tests', 'template-piece', 'performance', 'build']) await check(id, id, () => { ran += id + ' ' })
-    expect(ran, 'the build is needed everywhere').toBe('template-piece build ')
+    for (const id of ['tests', 'template-pages', 'performance', 'build']) await check(id, id, () => { ran += id + ' ' })
+    expect(ran, 'the build is needed everywhere').toBe('template-pages build ')
     expect(results.filter((r) => r.status === 'skipped').map((r) => [r.id, r.apart, /“(\w+)”/.exec(r.reason!)?.[1]])).toEqual([['tests', true, 'code'], ['performance', true, 'site']])
     // The pages of a full site are read by checks that belong to another part.
     expect((await aside(['crawl', 'security'], async () => { await check('crawl', 'c', () => {}); await check('security', 's', () => {}) })).map((r) => r.id)).toEqual(['crawl', 'security'])

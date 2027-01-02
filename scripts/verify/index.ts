@@ -245,7 +245,7 @@ async function main() {
     if (!remote) await filmChecks(base, admin)
     if (!remote) await toldChecks(base, admin)
     if (!remote) await slowLine(base, admin)
-    if (!remote) await manyPieces(base, admin)
+    if (!remote) await manyPieces(base, admin, env)
     await addressChecks(base, remote ? undefined : admin, env)
     await answerChecks(base, remote ? undefined : admin)
     if (!remote) await requestForm(base, admin)

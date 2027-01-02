@@ -36,12 +36,21 @@ async function elsewhere(req: PayloadRequest, piece: Partial<Piece>) {
   return [...says('HUID', others.find((o) => huidsOf(o).some((one) => huidsOf(piece).includes(one)))), ...says('certificate number', others.find((o) => sameReport(o, piece)))]
 }
 
+/** The fixed price a piece had on the site last. One that was taken off and comes back at that price has no new one. */
+async function lastPrice(req: PayloadRequest, id: number) {
+  const live = wasLive(req, 'pieces', id)
+  if (live) return live.price as number | null
+  const { docs: [last] } = await req.payload.findVersions({ collection: 'pieces', where: { and: [{ parent: { equals: id } }, { 'version._status': { equals: 'published' } }] }, sort: '-updatedAt', limit: 1, depth: 0, trash: true, overrideAccess: true, req })
+  return last?.version.price ?? null
+}
+
 /** What a piece needs before it goes on the site, besides the rules for every page. */
 export async function pieceProblems(req: PayloadRequest, data: Record<string, unknown>): Promise<string[]> {
-  const piece = data as Partial<Piece>, before = piece.id ? (wasLive(req, 'pieces', piece.id)?.price as number | null) : null
+  const piece = data as Partial<Piece>
   const unsaid = (piece.stones ?? []).flatMap((s, i) => (/diamond/i.test(s.type ?? '') && !s.origin ? [`row ${i + 1}`] : []))
   // A slip of a finger is a person's. What the site saves by itself was typed by nobody.
-  const again = req.user && piece.price && piece.priceAgain !== piece.price && (!before || Math.abs(piece.price - before) > before / 5)
+  const typed = req.user && piece.price && piece.priceAgain !== piece.price ? piece.price : null, before = typed && piece.id ? await lastPrice(req, piece.id) : null
+  const again = typed && (!before || Math.abs(typed - before) > before / 5)
   return [
     ...(await elsewhere(req, piece)),
     ...(unsaid.length ? [`Say of each diamond whether it is natural or laboratory-grown: Stones, ${andList(unsaid)}.`] : []),

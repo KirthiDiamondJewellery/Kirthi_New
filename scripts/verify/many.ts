@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import type { Browser, Locator } from '@playwright/test'
+import pg from 'pg'
 import { PER_PAGE } from '../../src/lib/addresses'
 import { ratesFrom22 } from '../../src/lib/goldRate'
 import { indiaDate } from '../../src/lib/india'
@@ -8,10 +9,11 @@ import { check, openChromium, sleep, until } from './lib'
 import { whole } from './pictures'
 import { workbench } from './templates'
 
-const HUES = [200, 28, 60, 340, 120, 280], ALL = 200, DRAFTS = 40, PAGES = Math.ceil(ALL / PER_PAGE.pieces), REFUSED = 17, SCREENS = 'verify-report/screens'
+const HUES = [200, 28, 60, 340, 120, 280], ALL = 200, DRAFTS = 40, PAGES = Math.ceil(ALL / PER_PAGE.pieces), REFUSED = 17, KEPT = 23, SCREENS = 'verify-report/screens'
 /** In ms: how long one press of a button in the admin may work, how long until a change stands on the site, and how long until a screen shows what was asked for. The host stops everything after five minutes, and nobody waits that long. */
 const PATIENCE = 20_000, SECONDS = 10_000, SOON = 15_000
 const pad = (n: number) => String(n).padStart(3, '0')
+/** REFUSED: the draft that cannot be published. KEPT: the only one of the drafts that lies in a showcase. All others are made to order, and only such pieces are taken down from the list: of a single one it has to be said whether it was sold. */
 /** Names as people give them: a letter, a whole sentence, one word without an end, and some of them given twice. */
 const nameOf = (n: number) => (n % 25 === 0 ? 'Solitaire ring' : n % 40 === 7 && n !== 187 ? 'A' : n % 33 === 5 ? `A ring for the day the family comes together, with nine stones from three generations, number ${n}` : n === 199 ? 'Kadakkanaazhikkallumaalayodukoodiyamothiram' : `Ring ${n}`)
 type Entered = { name: string; slug: string; reference: string; category: string; shortDescription?: string; images: { image: number; role: string }[]; metal: string; purity: string; availability: string; sellingMode: string; sortOrder?: number; featured: boolean; createdAt?: string; price?: number; priceAgain?: number; goldWeight?: number; goldPurity?: '18kt'; diamondValue?: number; labour?: number; _status: string }
@@ -32,12 +34,21 @@ const inOrder = (all: Piece[]) => [...all].sort((a, b) => (a.sortOrder ?? 9999) 
 const several = async <T, R>(list: T[], fn: (one: T) => Promise<R>, beside = 4) => { const out: R[] = [], todo = list.map((one, i) => [one, i] as const); await Promise.all(Array.from({ length: beside }, async () => { for (let next = todo.shift(); next; next = todo.shift()) out[next[1]] = await fn(next[0]) })); return out }
 export const few = (list: string[]) => `${list.slice(0, 3).join(', ')}${list.length > 3 ? ` and ${list.length - 3} more` : ''}`
 
-export async function manyPieces(base: string, admin: { email: string; password: string }) {
+export async function manyPieces(base: string, admin: { email: string; password: string }, env: Record<string, string>) {
   await check('many-pieces', 'Two hundred pieces: every page of the Boutique, the lists for search engines, the time each takes, the gold rate, and the admin', async ({ fail, note }) => {
     const { auth, upload } = await workbench(base, admin), made: [string, number][] = [], pieces: Piece[] = [], begun = Date.now(), since = () => `${((Date.now() - begun) / 1000).toFixed(0)} s`
     fs.mkdirSync(SCREENS, { recursive: true })
     const send = async (method: string, path: string, data: unknown) => { const t = Date.now(), r = await fetch(base + path, { method, headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify(data) }), said = await r.json(); if (!r.ok) throw new Error(`${method} ${path} was answered ${r.status}: ${JSON.stringify(said).slice(0, 300)}`); if (Date.now() - t > PATIENCE) fail(`${method} ${path} took ${((Date.now() - t) / 1000).toFixed(0)} s`); return said }
     const need = async <T extends object>(collection: string, data: T) => { const { doc } = await send('POST', '/api/' + collection, data) as { doc: { id: number; createdAt: string } }; made.push([collection, doc.id]); return { ...data, id: doc.id, createdAt: doc.createdAt } as T & { id: number; createdAt: string } }
+    /** A piece as somebody enters it. That one is sold is said afterwards, with the button. */
+    const enter = async (data: Entered) => {
+      const sold = data.availability === 'sold', doc = await need('pieces', sold ? { ...data, availability: 'available' } : data)
+      if (!sold) return doc
+      const form = new FormData(); form.append('do', 'sold')
+      const { to, says } = await (await fetch(`${base}/api/pieces/${doc.id}/now`, { method: 'POST', headers: { ...auth, accept: 'application/json' }, body: form })).json() as { to?: string; says?: string }
+      if (!/[?&]said=sold\b/.test(to ?? '')) fail(`${data.slug} cannot be sold in the boutique: ${says ?? to ?? 'no answer'}`)
+      return { ...doc, availability: 'sold' }
+    }
     const get = async (path: string) => { const t = performance.now(), r = await fetch(base + path), body = (await r.text()).replaceAll('<!-- -->', ''); return { ms: performance.now() - t, status: r.status, kept: r.headers.get('x-nextjs-cache') === 'HIT', body } }
     const main = (html: string) => html.split('<main')[1]?.split('</main>')[0] ?? ''
     /** The pieces a page shows, in its order, each once. */
@@ -62,20 +73,21 @@ export async function manyPieces(base: string, admin: { email: string; password:
     const rate = await (await fetch(base + '/api/globals/gold-rate', { headers: auth })).json() as { rate22?: number; rateDate?: string; keepDays?: number; automatic?: boolean }
     try {
       const photographs = await several([[1200, 1500], [1200, 1500], [1500, 1200], [1200, 1500], [1000, 1500], [1200, 1200]].map((size, i) => [HUES[i], ...size]), async ([hue, w, h]) => { const id = await upload(`many-${hue}.jpg`, hue, { alt: 'A test picture' }, w, h); made.push(['media', id]); return id })
-      pieces.push(...(await several(Array.from({ length: 9 }, (_, i) => i + 1), (n) => need('pieces', pieceOf(n, photographs)))))
+      pieces.push(...(await several(Array.from({ length: 9 }, (_, i) => i + 1), (n) => enter(pieceOf(n, photographs)))))
       // One of each for the wide screen and one for the phone.
       const collections = await several([1, 2], (n) => need('collections', { name: `Collection ${n} of the many`, slug: `many-collection-${n}`, pieces: pieces.slice(0, 5).map((p) => p.id), _status: 'published' }))
       const chosen = await several([1, 2], (n) => need('pages', { title: `Chosen of many ${n}`, slug: `many-chosen-${n}`, layout: [{ blockType: 'pieceSelection', heading: 'Chosen', mode: 'manual', pieces: [pieces[0].id] }], _status: 'published' }))
       await need('pages', { title: 'The latest of many', slug: 'many-latest', layout: [{ blockType: 'pieceSelection', heading: 'The latest', mode: 'latest', limit: 6 }, { blockType: 'pieceSelection', heading: 'Featured', mode: 'featured', limit: 6 }], _status: 'published' })
       const paths = ['/shop', '/shop/many-009', '/shop/collections/many-collection-1', '/many-latest', '/sitemap.xml', '/site-index', '/llms.txt', '/'], nine = await measured(paths)
 
-      pieces.push(...(await several(Array.from({ length: ALL - 9 }, (_, i) => i + 10), (n) => need('pieces', pieceOf(n, photographs)))))
+      pieces.push(...(await several(Array.from({ length: ALL - 9 }, (_, i) => i + 10), (n) => enter(pieceOf(n, photographs)))))
       // One after the other: the list in the admin begins with the newest, and of two that were made at once nobody knows which that is.
-      await several(Array.from({ length: DRAFTS }, (_, i) => i + 1), (n) => need('pieces', { ...pieceOf(n, photographs), name: `Waiting ${pad(n)}`, slug: `waiting-${pad(n)}`, reference: `KW-${pad(n)}`, sortOrder: undefined, createdAt: undefined, ...(n === REFUSED ? { shortDescription: 'A ring of [weight] g.' } : {}), _status: 'draft' }), 1)
+      await several(Array.from({ length: DRAFTS }, (_, i) => i + 1), (n) => need('pieces', { ...pieceOf(n, photographs), name: `Waiting ${pad(n)}`, slug: `waiting-${pad(n)}`, reference: `KW-${pad(n)}`, availability: n === KEPT ? 'available' : 'made-to-order', sortOrder: undefined, createdAt: undefined, ...(n === REFUSED ? { shortDescription: 'A ring of [weight] g.' } : {}), _status: 'draft' }), 1)
       const hundred = Array.from({ length: 120 }, (_, i) => pieces[(i * 7) % ALL]), house = inOrder(pieces).map((p) => p.slug)
       for (const c of collections) await send('PATCH', `/api/collections/${c.id}`, { pieces: hundred.map((p) => p.id), _status: 'published' })
       const many = await measured([...paths, '/shop/page/2', `/shop/page/${PAGES}`])
       // 1. How long a page takes. A question that is asked once for every piece shows here first. What a slow machine adds is not counted: three pages of a piece take longer on it as well.
+      // So one question for each of the 24 pieces on one page of the Boutique stays unseen: it adds some 60 ms, and the same page varies by as much. For each of the 120 of a collection it is noticed.
       const much = Math.max(150, 3 * (nine['/shop/many-009'] ?? 0))
       for (const [path, ms] of Object.entries(many)) {
         const before = nine[path] ?? nine['/shop']
@@ -165,6 +177,10 @@ export async function manyPieces(base: string, admin: { email: string; password:
       const quiet = Promise.all([seen, priced])
       await Promise.all([quiet, adminOfMany(browser, base, auth, { fail, note, priced, quiet, collections: collections.map((c) => c.id), chosen: chosen.map((c) => c.id) })])
     } finally {
+      // While there is an order its piece cannot be deleted. In this database nobody has to keep them for years.
+      const db = new pg.Client({ connectionString: env.DATABASE_URL }), ids = made.flatMap(([c, id]) => (c === 'pieces' ? [id] : []))
+      await db.connect()
+      try { await db.query('DELETE FROM order_events WHERE order_id IN (SELECT id FROM orders WHERE piece_id = ANY($1))', [ids]); await db.query('DELETE FROM orders WHERE piece_id = ANY($1)', [ids]) } finally { await db.end() }
       for (const kind of ['pages', 'collections', 'pieces', 'media']) await several(made.filter(([c]) => c === kind), async ([c, id]) => { const r = await fetch(`${base}/api/${c}/${id}?trash=true`, { method: 'DELETE', headers: auth }); if (!r.ok) fail(`An entry of ${c} could not be taken away again: ${r.status} ${(await r.text()).slice(0, 200)}`) })
       await fetch(base + '/api/globals/gold-rate', { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ rate22: rate.rate22 ?? null, rateDate: rate.rateDate ?? null, keepDays: rate.keepDays, automatic: rate.automatic ?? false, sure: true }) })
       if (!(await until(async () => (await get('/shop')).body.includes('data-empty="boutique"'), PATIENCE, 500))) fail('After everything was taken away the Boutique is not empty')
@@ -255,14 +271,15 @@ async function adminOfMany(browser: Browser, base: string, auth: { authorization
       await settles((x) => x.join() === `Waiting ${pad(REFUSED)}`, 'the list of drafts does not leave the refused one alone')
     })
     await step(`taking ${DRAFTS} down at once`, async () => {
-      await list(ours); await row0.click(); took.push(`taken down ${await atOnce('unpublish', press(/^Unpublish$/), [/Pieces successfully/])} ms`)
-      const on = await published(); if (on.length) say(`${on.length} pieces are still published after they were taken down at once: ${few(on)}`)
-      if (!(await onSite(ALL))) say(`${SECONDS / 1000} s after they were taken down at once, the Boutique does not show ${ALL} pieces again`)
+      await list(ours); await row0.click(); took.push(`taken down ${await atOnce('unpublish', press(/^Unpublish$/), [/\b1 out of \d+\b/, new RegExp(`“Waiting ${pad(KEPT)}”: Has it been sold\\?`), new RegExp(`\\b${DRAFTS - 2} Pieces successfully`)])} ms`)
+      const on = await published(); if (on.join() !== `waiting-${pad(KEPT)}`) say(`after all that are made to order were taken down at once, ${on.length} pieces are still published, and only the one in the showcase should be: ${few(on)}`)
+      if (!(await onSite(ALL + 1))) say(`${SECONDS / 1000} s after they were taken down at once, the Boutique does not show ${ALL + 1} pieces`)
       await list(ours); const status = await page.locator('.table tbody tr .cell-_status').allInnerTexts(); if (status.some((s) => /has published version/i.test(s))) say(`a piece that was taken down is called “${status.find((s) => /has/.test(s))}”`)
     })
     await step(`putting ${DRAFTS} into the trash and back`, async () => {
       await list(ours); await row0.click(); took.push(`put into the trash ${await atOnce('trash', page.locator('.delete-documents__toggle'), [new RegExp(`${DRAFTS} Pieces moved to trash`)])} ms`)
       await list('?limit=100', '/trash'); const there = (await names()).length; if (there !== DRAFTS) say(`${there} of ${DRAFTS} pieces are in the trash`); await shot('trash-list')
+      if (!(await onSite(ALL))) say(`${SECONDS / 1000} s after the last of them went into the trash, the Boutique does not show ${ALL} pieces again`)
       await row0.click(); took.push(`brought back ${await atOnce('restore', page.locator('.restore-documents__toggle'), [new RegExp(`${DRAFTS} Pieces`)])} ms`)
       await list(ours); const again = (await names()).length; if (again !== DRAFTS) say(`${again} of ${DRAFTS} pieces came back from the trash`)
       const on = await published(); if (on.length) say(`${on.length} pieces came back from the trash as published`)
