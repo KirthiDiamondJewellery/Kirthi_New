@@ -17,6 +17,11 @@ describe('a notice', () => {
     expect(noticeNow([{ text: 'Over.', until: day('2026-04-13') }, { text: 'Later.', from: day('2026-04-15') }, { ...vishu, hidden: true }, { text: '  ' }, second, vishu], now)).toBe(second)
     expect([noticeNow([], now), noticeNow(null, now)]).toEqual([null, null])
   })
+  it('whose last day is before its first is never shown, and its row says so', () => {
+    const wrong = { text: 'Wrong.', from: day('2026-04-20'), until: day('2026-04-18') }
+    for (const at of ['2026-04-14', '2026-04-18', '2026-04-19', '2026-04-20', '2026-04-25']) { expect(noticeNow([wrong], new Date(day(at)))).toBeNull(); expect(standing([wrong], 0, new Date(day(at)))).toBe('never, because its last day is before its first') }
+    expect(standing([{ ...wrong, until: wrong.from }], 0, now)).toBe('from 20 April')
+  })
   it('says in its row when it is shown', () => {
     const rows = [{ text: 'Over.', until: day('2026-04-13') }, { text: 'Later.', from: day('2026-05-01') }, { ...vishu, hidden: true }, vishu, { text: 'Without days.' }, { text: 'Next year.', from: day('2027-01-02') }, { text: '' }]
     expect(rows.map((_, i) => standing(rows, i, now))).toEqual(['over', 'from 1 May', 'hidden', 'now', 'waits, because one above it is shown', 'from 2 January 2027', ''])

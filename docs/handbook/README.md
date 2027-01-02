@@ -667,14 +667,14 @@ For what visitors have to know now, for example that both boutiques are closed o
 
 1. Open Settings, **Announcements**, and choose **Add notice**.
 2. Write the text, at most 90 characters. On a phone that is two lines. Under **Where it leads** you can give the address of a page; then the whole line is the link.
-3. Choose the **First day** and the **Last day**. Both belong to it, by the time of India. After the last day it goes by itself.
+3. Choose the **First day** and the **Last day**. Both belong to it, by the time of India. After the last day it goes by itself. The last day cannot be before the first.
 4. Press **Save**.
 
 Only one is shown at a time: the first in the list whose days include today. Each row says how it stands: "now", "from 14 April", "over". To take one away at once, tick **Hide this notice**.
 
 ## The logo and the short name
 
-Both stand under Settings, **Site settings**, and only the owner changes them. A **Logo** from the library takes the place of the one the website was built with: at the top, in the menu, at the foot, on the card that people see when a page is shared, and in what search engines are told. Choose a file with a clear ground that can be seen on a dark page and on a light one. The small icon in the tab of a browser stays as it is.
+Both stand under Settings, **Site settings**, and only the owner changes them. A **Logo** from the library takes the place of the one the website was built with: at the top, in the menu, at the foot, on the card that people see when a page is shared, and in what search engines are told. Choose a file with a clear ground that can be seen on a dark page and on a light one, at least 112 pixels wide and 112 high. Search engines take no smaller one. The small icon in the tab of a browser stays as it is.
 
 The **Short name** stands in the title of a search result when the full name of the house does not fit there, and beneath the icon when somebody keeps the website on the home screen of a phone.
 

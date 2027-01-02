@@ -12202,7 +12202,7 @@ export interface SiteSetting {
    */
   shortName?: string | null;
   /**
-   * Takes the place of the logo the site was built with: at the top, in the menu, at the foot, on the card that people see when a page is shared, and in what search engines are told. It stands on a dark ground and on a light one, so choose a file with a clear ground that can be seen on both. The small icon in the tab of a browser and on the home screen of a phone stays as it is.
+   * Takes the place of the logo the site was built with: at the top, in the menu, at the foot, on the card that people see when a page is shared, and in what search engines are told. It stands on a dark ground and on a light one, so choose a file with a clear ground that can be seen on both. The small icon in the tab of a browser and on the home screen of a phone stays as it is. It has to be at least 112 pixels wide and 112 high, because search engines take no smaller one.
    */
   logo?: (number | null) | Media;
   /**

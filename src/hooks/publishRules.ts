@@ -11,7 +11,7 @@ import { dayInWords } from '@/lib/india'
 import { entriesIn, isAddress, leadsTo, linksIn, pathOnly, tidyLink } from '@/lib/links'
 import { readLive } from '@/lib/live'
 import { type MediaLike, originalProblems, provenanceProblems } from '@/lib/mediaRules'
-import { placeOf } from '@/lib/placeOf'
+import { isLeftOver, placeOf } from '@/lib/placeOf'
 import { isFile } from '@/lib/redirects'
 import { quoteProblem, testimonialsIn } from '@/lib/testimonials'
 
@@ -30,7 +30,7 @@ async function wordsNotUsed(req: PayloadRequest): Promise<Word[]> {
 /** Each of these words that was found, with every place it stands in. */
 function placesOf(fields: Field[], data: Record<string, unknown>, words: string[]): { term: string; at: string }[] {
   const places = new Map<string, Set<string>>()
-  for (const hit of scanDocument(data, words)) places.set(hit.term, (places.get(hit.term) ?? new Set()).add(placeOf(fields, data, hit.path)))
+  for (const hit of scanDocument(data, words)) if (!isLeftOver(fields, data, hit.path)) places.set(hit.term, (places.get(hit.term) ?? new Set()).add(placeOf(fields, data, hit.path)))
   return [...places].map(([term, at]) => ({ term, at: [...at].join('; ') }))
 }
 /** One sentence for each word found: the word, every place it stands in, and what to write instead. Nothing is changed by itself. */
@@ -80,7 +80,7 @@ export async function checkPublishable(req: PayloadRequest, fields: Field[], dat
   if (unfair.length) problems.push(`${unfair.map(({ term, at }) => `“${term}” stands in: ${at}.`).join(' ')} The rules on fair trade do not allow this sentence. Write what does apply.`)
   if (opts.more) problems.push(...(await opts.more(req, data)))
 
-  const gaps = [...new Set(gapsIn(data).map((g) => `${g.gap} (${placeOf(fields, data, g.path)})`))]
+  const gaps = [...new Set(gapsIn(data).filter((g) => !isLeftOver(fields, data, g.path)).map((g) => `${g.gap} (${placeOf(fields, data, g.path)})`))]
   if (gaps.length) problems.push(`There is still a gap in square brackets: ${gaps.join('; ')}. Fill it in, or take the brackets away.`)
 
   // An earlier version cannot be changed before it is brought back, and a link that leads nowhere is left out by itself.

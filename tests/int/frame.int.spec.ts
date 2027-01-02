@@ -92,6 +92,21 @@ describe('boxes that did nothing', () => {
     for (const name of ['defaultTitle', 'analyticsId', 'allowedEmbedHosts']) expect(settings, name).not.toContain(name)
     expect(await of('facts')).not.toContain('exchangePolicyName'); expect(await of('faqs')).not.toContain('lastReviewed'); expect(await of('policies')).toContain('lastReviewed')
   })
+  it('do no harm with what was once written in them', async () => {
+    // As a page lies in the database that was saved while a line still had a caption.
+    const { id } = await make('pages', { title: 'Old lines', layout: [{ blockType: 'divider', caption: 'For a private viewing', credit: '[name]' }, { blockType: 'divider' }] })
+    const old = (await payload.findByID({ collection: 'pages', id, depth: 0 })).layout; expect(JSON.stringify(old)).toContain('private viewing')
+    const save = (layout: unknown) => payload.update({ collection: 'pages', id, data: { layout, _status: 'published' } as never, overrideAccess: false, user: owner })
+    await save(old); expect(await page('old-lines')).not.toContain('private viewing')
+    // A box that somebody can see is read as before.
+    await expect(save([{ blockType: 'richText', caption: 'For a private viewing', body: rich('Words.') }])).rejects.toThrow(/private viewing.*section 1 \(/)
+    await expect(save([{ blockType: 'richText', body: rich('About [name].') }])).rejects.toThrow(/\[name\]/)
+  })
+  it('do not hide a word that was banned later in the tags of an article, and name none that nobody can see', async () => {
+    const { bannedInPublished } = await import('@/lib/publishedTexts')
+    await article('Tagged', { tags: ['Zirkonium'] }); await make('pages', { title: 'Old caption', layout: [{ blockType: 'divider', caption: 'Zirkonium' }] })
+    expect((await bannedInPublished(payload, ['zirkonium'])).map((f) => f.title)).toEqual(['Tagged'])
+  })
   it('a space and a line between two sections have one switch, and it hides them', async () => {
     const { blocks } = await import('@/blocks')
     expect(blocks.find((b) => b.slug === 'divider')!.fields).toMatchObject([{ label: 'Layout', fields: [{ name: 'hidden' }] }])
@@ -116,6 +131,13 @@ describe('the logo and the short name', () => {
     await payload.update({ collection: 'media', id: wide.id, data: { withheld: true } as never })
     expect(await whole()).toContain('logo.png')
     await set('site-settings', { logo: null })
+  })
+  it('a logo that is too small for search engines, or too flat to be read, is refused with a sentence that says so', async () => {
+    for (const [name, w, h] of [['tiny', 64, 64], ['flat', 2000, 90], ['thin', 90, 2000]] as const) {
+      const { id } = await picture(`logo-${name}`, w, h)
+      await expect(set('site-settings', { logo: id }), name).rejects.toMatchObject({ data: { errors: [{ path: 'logo', message: expect.stringMatching(/at least 112 pixels/) }] } })
+    }
+    const { id } = await picture('logo-enough', 112, 112); await set('site-settings', { logo: id }); await set('site-settings', { logo: null })
   })
   it('the short name stands beneath the icon on a phone, and in a title that is too long for the full one', async () => {
     expect(await manifest()).toMatchObject({ name: 'Kirthi Diamond Jewellery', short_name: 'Kirthi' })
@@ -161,6 +183,13 @@ describe('a notice', () => {
   })
   it('has at most 90 characters, which are two lines on a phone', async () => {
     await expect(set('announcements', { items: [{ text: 'x'.repeat(91) }] })).rejects.toThrow()
+  })
+  it('cannot end before it begins, and may begin and end on one day', async () => {
+    const save = (from: number | null, until: number | null) => set('announcements', { items: [{ text: 'Closed.', from: from === null ? null : day(from), until: until === null ? null : day(until) }] })
+    await expect(save(3, 2)).rejects.toMatchObject({ data: { errors: [{ path: 'items.0.until', message: 'The last day is before the first. Choose the same day or a later one.' }] } })
+    for (const [from, until] of [[2, 2], [2, 3], [null, 2], [2, null], [null, null]]) await save(from, until)
+    await expect(set('announcements', { items: [{ text: 'Closed.', until: 'some day' }] })).rejects.toThrow()
+    await set('announcements', { items: [] })
   })
 })
 

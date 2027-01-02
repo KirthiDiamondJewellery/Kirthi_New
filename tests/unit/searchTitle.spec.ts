@@ -17,6 +17,15 @@ describe('the title in a search result', () => {
     // Who has written the short name already does not read it twice.
     expect(searchTitle('Why a stone is cut by hand in the workshop of Kirthi', BOTH)).toBe('Why a stone is cut by hand in the workshop of Kirthi')
   })
+  it('takes the name of the house for a name only where it stands as a word of its own', () => {
+    for (const t of ['Kirthika and Arjun, a wedding in Thrissur at the temple', 'How a vanki from Calicut came to be called Kirthiyam']) expect(searchTitle(t, BOTH)).toBe(`${t}. Kirthi`)
+    for (const t of ['Why a stone is cut by hand, in Kirthi’s own workshop', 'Why a stone is cut by hand in the workshop of KIRTHI']) expect(searchTitle(t, BOTH)).toBe(t)
+    expect(searchTitle('Bespoke at Kirthi  Diamond\u00a0Jewellery', BOTH)).toBe('Bespoke at Kirthi  Diamond\u00a0Jewellery')
+  })
+  it('never becomes longer by a short name that is not short', () => {
+    const t = 'How a solitaire is set, from the first drawing', long = { name: HOUSE, shortName: 'Kirthi Diamond Jewellery of Kochi and Calicut' }
+    expect(searchTitle(t, long)).toBe(`${t}. ${HOUSE}`); expect(titleNote(t, long).says).toContain('with the name of the house')
+  })
   it('says which of the two names is shown', () => {
     const note = (n: number) => titleNote('x'.repeat(n), BOTH)
     expect([note(34), note(45)]).toEqual([{ ok: true, says: 'Title: 60 of about 60 characters, with the name of the house' }, { ok: true, says: 'Title: 53 of about 60 characters, with the short name of the house, because the full one does not fit' }])

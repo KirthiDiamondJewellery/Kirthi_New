@@ -1,7 +1,9 @@
-import type { Field, GlobalConfig } from 'payload'
+import type { DateFieldValidation, Field, GlobalConfig } from 'payload'
+import { date } from 'payload/shared'
 import { isEditorOrOwner, isOwner, isStaff } from '@/access'
 import { layout } from '@/blocks'
 import { media, seoTab } from '@/fields'
+import { orSay } from '@/fields/kinds'
 import { linkTo, webLink } from '@/fields/links'
 import { guardRate } from '@/hooks/goldRate'
 import { indexNowHome } from '@/hooks/indexNow'
@@ -9,6 +11,7 @@ import { globalPublishRules, globalRestoreRules } from '@/hooks/publishRules'
 import { DEFAULT_WORDS } from '@/lib/bannedVocabulary'
 import { numberProblem, phoneProblem } from '@/lib/contact'
 import { far, KEEP_DAYS, ratesFrom22 } from '@/lib/goldRate'
+import { backwards } from '@/lib/notices'
 import { TERMS } from '@/lib/orders/texts'
 import { wholeMonths } from '@/lib/record'
 import { noteWhoIsAsked } from '@/lib/secondStep'
@@ -23,6 +26,11 @@ const ending = (name: string, label: string, title: string, text?: string, butto
 ] })
 /** What a page says that stands in for one that is not there. */
 const said = (name: keyof typeof WORDS, label: string): Field => ({ name, label, type: 'group', fields: [{ name: 'title', type: 'text', defaultValue: WORDS[name].title }, { name: 'text', type: 'text', defaultValue: WORDS[name].text }] })
+/** A date that is none is refused as everywhere. A last day before the first would leave the notice without any. */
+const notBackwards: DateFieldValidation = (value, options) => {
+  const fine = date(value, options)
+  return fine === true && backwards((options.siblingData as { from?: string }).from, value) ? 'The last day is before the first. Choose the same day or a later one.' : fine
+}
 const STILL = { filterOptions: { mimeType: { contains: 'image/' } } } as Partial<Field>
 const editable = { read: isStaff, update: isEditorOrOwner }
 /** Where a fact goes that staff could take for something visitors see. */
@@ -86,7 +94,7 @@ export const SiteSettings: GlobalConfig = {
   fields: [{ type: 'tabs', tabs: [
     { label: 'The house', fields: [
       row({ name: 'name', type: 'text', required: true, defaultValue: 'Kirthi Diamond Jewellery' }, { name: 'shortName', type: 'text', defaultValue: 'Kirthi', admin: { description: 'Stands in the title of a search result when the full name does not fit, and beneath the icon when somebody keeps the site on the home screen of a phone.' } }),
-      media('logo', 'Logo', 'Takes the place of the logo the site was built with: at the top, in the menu, at the foot, on the card that people see when a page is shared, and in what search engines are told. It stands on a dark ground and on a light one, so choose a file with a clear ground that can be seen on both. The small icon in the tab of a browser and on the home screen of a phone stays as it is.', STILL),
+      media('logo', 'Logo', 'Takes the place of the logo the site was built with: at the top, in the menu, at the foot, on the card that people see when a page is shared, and in what search engines are told. It stands on a dark ground and on a light one, so choose a file with a clear ground that can be seen on both. The small icon in the tab of a browser and on the home screen of a phone stays as it is. It has to be at least 112 pixels wide and 112 high, because search engines take no smaller one.', { filterOptions: { mimeType: { contains: 'image/' }, width: { greater_than_equal: 112 }, height: { greater_than_equal: 112 } }, validate: orSay('Choose a picture that is at least 112 pixels wide and 112 high. Search engines take no smaller logo.') } as Partial<Field>),
       row({ name: 'whatsapp', label: 'WhatsApp number', type: 'text', validate: numberProblem, admin: { description: 'Used only if no boutique has a WhatsApp number of its own.' } }, { name: 'email', type: 'email', defaultValue: 'info@kirthidiamonds.com', admin: { description: 'Receives a request when no boutique was chosen, or when the boutique has no address of its own.' } }),
       { name: 'complaints', label: 'Who answers complaints', type: 'group', admin: { description: 'The person who answers complaints and questions about personal data. Stands at the foot of every mail the site sends, below the name of the house, the boutiques and the email address. Left empty, the line is left out. Once the name, the designation, a telephone number and an email address are entered, the site has a page for complaints. Online buying cannot open without these four.' }, fields: [
         row({ name: 'name', type: 'text' }, { name: 'title', label: 'Designation', type: 'text' }), row({ name: 'phone', label: 'Telephone', type: 'text', validate: phoneProblem }, { name: 'landline', type: 'text', validate: phoneProblem }, { name: 'email', type: 'email' }),
@@ -128,7 +136,7 @@ export const Announcements: GlobalConfig = {
   fields: [{ name: 'items', label: 'Notices', type: 'array', labels: { singular: 'Notice', plural: 'Notices' }, admin: { components: { RowLabel: '@/components/admin/NoticeRow#NoticeRow' } }, fields: [
     { name: 'text', type: 'text', required: true, maxLength: 90, admin: { description: 'At most 90 characters. On a phone that is two lines.' } },
     linkTo('link', { label: 'Where it leads' }),
-    row({ name: 'from', label: 'First day', type: 'date', admin: { description: 'Empty: at once.' } }, { name: 'until', label: 'Last day', type: 'date', admin: { description: 'After this day it goes by itself. Empty: it stays until you take it away.' } }),
+    row({ name: 'from', label: 'First day', type: 'date', admin: { description: 'Empty: at once.' } }, { name: 'until', label: 'Last day', type: 'date', validate: notBackwards, admin: { description: 'After this day it goes by itself. Empty: it stays until you take it away.' } }),
     { name: 'hidden', type: 'checkbox', label: 'Hide this notice' },
   ] }],
 }

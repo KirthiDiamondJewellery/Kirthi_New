@@ -1,6 +1,8 @@
 /** What a search result shows of a title before it is cut. */
 export const SHOWN = 60
 
+/** A text as its words alone, so that “Kirthika” does not say “Kirthi”. */
+const words = (s: string) => ` ${s.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim()} `
 /** The two names of the house, from the site settings. */
 export type House = { name: string; shortName?: string | null }
 
@@ -11,10 +13,10 @@ export type House = { name: string; shortName?: string | null }
 export function searchTitle(own: string, house: House, alone = false): string {
   const t = own.trim(), short = house.shortName?.trim()
   if (!t) return house.name
-  const says = (name: string) => t.toLowerCase().includes(name.trim().toLowerCase())
+  const says = (name: string) => words(t).includes(words(name))
   if (alone || says(house.name)) return t
   const beside = (name: string) => (says(name) ? t : /[?!…]$/.test(t) ? `${t} ${name}` : `${t.replace(/[.\s]+$/, '')}. ${name}`), whole = beside(house.name)
-  return whole.length > SHOWN && short ? beside(short) : whole
+  return whole.length > SHOWN && short && short.length < house.name.length ? beside(short) : whole
 }
 
 /** What to tell whoever writes a title: how long it is with everything the site adds, which of the two names that is, and what is cut. */

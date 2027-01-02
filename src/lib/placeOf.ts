@@ -23,13 +23,13 @@ function find(fields: Field[], name: string): Found | null {
   return null
 }
 
-/** Where something stands in a form, in the words staff see there: "Content, section 3 (Text)" for the data path "layout.2.body". */
-export function placeOf(fields: Field[], data: unknown, path: string): string {
+/** The way to something in a form, and whether it ends in a box that staff can see. */
+function wayTo(fields: Field[], data: unknown, path: string): { words: string[]; box: boolean } {
   const words: string[] = [], steps = path.split('.')
   let here = fields, value = data as Record<string, unknown> | undefined
   while (steps.length) {
     const name = steps.shift()!, f = find(here, name)
-    if (!f) break
+    if (!f) return { words, box: false }
     words.push(nameOf(f))
     value = value?.[name] as typeof value
     if (f.type === 'array' || f.type === 'blocks') {
@@ -43,5 +43,10 @@ export function placeOf(fields: Field[], data: unknown, path: string): string {
     } else if (f.type === 'group') here = f.fields ?? []
     else break
   }
-  return words.join(', ') || path
+  return { words, box: true }
 }
+
+/** Where something stands in a form, in the words staff see there: "Content, section 3 (Text)" for the data path "layout.2.body". */
+export const placeOf = (fields: Field[], data: unknown, path: string) => wayTo(fields, data, path).words.join(', ') || path
+/** A section keeps what was written in it when its box is taken out of the form. No visitor is shown that, and nobody could mend it. */
+export const isLeftOver = (fields: Field[], data: unknown, path: string) => /^layout\.\d+\./.test(path) && !wayTo(fields, data, path).box
