@@ -5,11 +5,18 @@ import config from '@/payload.config'
 import { dataOf, draw, each, words } from '../draw'
 
 /** What surrounds the pages, and the boxes that had no effect: what a visitor, a search engine and an assistant get when somebody fills them in. */
+vi.mock('next/font/local', () => ({ default: () => ({ variable: 'font' }) }))
+vi.mock('next/navigation', async (real) => ({ ...(await real<object>()), usePathname: () => '/', useRouter: () => ({}) }))
 vi.mock('next/headers', () => ({ draftMode: async () => ({ isEnabled: false }), headers: async () => new Headers() }))
 const { default: ArticlePage } = await import('@/app/(frontend)/journal/[slug]/page')
-const { default: AnyPage } = await import('@/app/(frontend)/[...slug]/page')
+const { default: AnyPage, generateMetadata: aboutPage } = await import('@/app/(frontend)/[...slug]/page')
+const { default: Layout } = await import('@/app/(frontend)/layout')
+const { default: NotHere } = await import('@/app/(frontend)/not-found')
+const { default: TakenDown } = await import('@/app/(frontend)/page-removed/page')
+const { default: manifest } = await import('@/app/manifest')
+const { GET: llms } = await import('@/app/(frontend)/llms.txt/route')
 
-let payload: Payload, author: number
+let payload: Payload, author: number, owner: never
 const make = async (collection: string, data: object) => (await payload.create({ collection: collection as 'pages', data: { _status: 'published', ...data } as never })) as unknown as { id: number; slug: string }
 const at = (slug: string) => ({ params: Promise.resolve({ slug }) })
 const page = (slug: string) => draw(AnyPage({ params: Promise.resolve({ slug: [slug] }) }))
@@ -20,10 +27,13 @@ const picture = async (name: string, width = 300, height = 80, more = {}) => {
   const data = await sharp({ create: { width, height, channels: 4, background: { r: 200, g: 160, b: 90, alpha: 0.5 } } }).png().toBuffer()
   return payload.create({ collection: 'media', data: { alt: `A plain ground, ${name}`, provenance: 'original', source: 'Drawn by the tests', takenOn: '2026-01-01', ...more } as never, file: { data, mimetype: 'image/png', name: `${name}.png`, size: data.length } })
 }
+const set = (slug: 'site-settings' | 'navigation' | 'announcements', data: object) => payload.updateGlobal({ slug, data: data as never, overrideAccess: false, user: owner })
+/** A whole page with everything that surrounds it. */
+const whole = () => draw(Layout({ children: 'The page itself' }))
 /** Everything of one kind that a page tells search engines. */
 const allOf = (html: string, type: string) => [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].flatMap((m) => JSON.parse(m[1])).filter((d) => d['@type'] === type)
 
-beforeAll(async () => { payload = await getPayload({ config: await config }); author = (await make('authors', { name: 'A writer', credentials: 'Test' })).id }, 120_000)
+beforeAll(async () => { payload = await getPayload({ config: await config }); author = (await make('authors', { name: 'A writer', credentials: 'Test' })).id; owner = { ...(await payload.create({ collection: 'users', data: { email: 'owner@test.invalid', password: 'a long made-up one', name: 'Test Owner', role: 'owner' } as never })), collection: 'users' } as never }, 120_000)
 afterAll(async () => { await payload.db.destroy?.() })
 
 describe('the tags of an article', () => {
@@ -86,5 +96,92 @@ describe('boxes that did nothing', () => {
     expect(boxes(blocks.find((b) => b.slug === 'spacer')!.fields)).toEqual(['size', 'hidden'])
     await make('pages', { title: 'Lines', layout: [{ blockType: 'divider' }, { blockType: 'spacer', size: 'l' }, { blockType: 'divider', hidden: true }] })
     const html = await page('lines'); expect([html.split('<hr').length - 1, html.includes('space-l')]).toEqual([1, true])
+  })
+})
+
+describe('the logo and the short name', () => {
+  it('a logo from the library takes the place of the built-in one wherever the house shows it', async () => {
+    const before = await whole(), marks = (html: string) => [...html.matchAll(/<img[^>]*>/g)].map((m) => m[0]).filter((i) => /logo/.test(i))
+    expect(marks(before)).toHaveLength(3); expect(dataOf(before, 'Organization').logo).toMatch(/\/logo\.png$/)
+    const wide = await picture('house-logo', 900, 200)
+    await set('site-settings', { logo: wide.id })
+    const html = await whole(), now = marks(html)
+    expect(now).toHaveLength(3); for (const img of now) { expect(img).toContain('house-logo'); expect(img).toMatch(/width="900" height="200"/) }
+    // Beside the name of the house it is silent. At the foot it stands for the name.
+    expect(now.map((i) => /alt="([^"]*)"/.exec(i)?.[1])).toEqual(['', 'Kirthi Diamond Jewellery', ''])
+    expect(html).not.toContain('/logo.png')
+    expect(dataOf(html, 'Organization').logo).toMatch(/^https?:\/\/.*\/api\/media\/file\/house-logo[^/]*$/)
+    await payload.update({ collection: 'media', id: wide.id, data: { withheld: true } as never })
+    expect(await whole()).toContain('logo.png')
+    await set('site-settings', { logo: null })
+  })
+  it('the short name stands beneath the icon on a phone, and in a title that is too long for the full one', async () => {
+    expect(await manifest()).toMatchObject({ name: 'Kirthi Diamond Jewellery', short_name: 'Kirthi' })
+    await set('site-settings', { shortName: 'KDJ' })
+    expect(await manifest()).toMatchObject({ name: 'Kirthi Diamond Jewellery', short_name: 'KDJ' })
+    await make('pages', { title: 'How a solitaire is set, from the first drawing', slug: 'long-title' })
+    expect((await aboutPage({ params: Promise.resolve({ slug: ['long-title'] }) })).title).toEqual({ absolute: 'How a solitaire is set, from the first drawing. KDJ' })
+    await set('site-settings', { shortName: null }); expect((await manifest()).short_name).toBe('Kirthi Diamond Jewellery')
+    await set('site-settings', { shortName: 'Kirthi' })
+  })
+})
+
+describe('an address without a page', () => {
+  it('says what the house has written for it, and its own words until then', async () => {
+    const says = async () => [await draw(NotHere()), await draw(TakenDown())].map((html) => [each(html, 'h1')[0], each(html, 'p', 'class="lede"')[0]])
+    const own = [['This page is not here.', 'The address may have changed, or the page may have been removed.'], ['This page has been taken down.', 'It was removed on purpose and has not moved to another address.']]
+    expect(await says()).toEqual(own)
+    await set('navigation', { notHere: { title: 'Nothing stands here.', text: 'Ask us.' }, takenDown: { title: 'We took this away.', text: 'For good.' } })
+    expect(await says()).toEqual([['Nothing stands here.', 'Ask us.'], ['We took this away.', 'For good.']])
+    await set('navigation', { notHere: { title: '', text: null }, takenDown: { title: null, text: ' ' } })
+    expect(await says()).toEqual(own)
+  })
+})
+
+describe('a notice', () => {
+  const day = (away: number) => new Date(Date.now() + away * 86_400_000).toISOString()
+  it('stands above the header of every page on its days, and in the file for assistants', async () => {
+    const before = await whole(); expect(before).not.toContain('class="notice"'); expect(await (await llms()).text()).not.toContain('At the moment')
+    await set('announcements', { items: [{ text: 'Long over.', until: day(-2) }, { text: 'Both boutiques are closed today.', from: day(-1), until: day(1) }, { text: 'A second one.' }] })
+    const html = await whole(), at = (s: string) => html.indexOf(s)
+    expect(each(html, 'aside', 'class="notice"')).toEqual(['Both boutiques are closed today.'])
+    expect(at('class="notice"')).toBeLessThan(at('<header')); expect(at('class="skip"')).toBeLessThan(at('class="notice"'))
+    expect(html).not.toMatch(/Long over|A second one/)
+    expect(await (await llms()).text()).toMatch(/## At the moment\n- Both boutiques are closed today\.\n/)
+    await set('announcements', { items: [] }); expect(await whole()).toBe(before)
+  })
+  it('is one link when it leads somewhere, and plain words while that page is not there', async () => {
+    const line = async () => /<aside class="notice"[^>]*>(.*?)<\/aside>/.exec(await whole())?.[1]
+    await make('pages', { title: 'Vishu', slug: 'vishu' })
+    await set('announcements', { items: [{ text: 'Closed for Vishu.', link: '/vishu' }] }); expect(await line()).toMatch(/^<a [^>]*href="\/vishu"[^>]*>Closed for Vishu\.<\/a>$/)
+    await set('announcements', { items: [{ text: 'Closed for Vishu.', link: '/not-there' }] }); expect(await line()).toBe('<p>Closed for Vishu.</p>')
+    await set('announcements', { items: [] })
+  })
+  it('has at most 120 characters', async () => {
+    await expect(set('announcements', { items: [{ text: 'x'.repeat(121) }] })).rejects.toThrow()
+  })
+})
+
+describe('the menu', () => {
+  const entries = (html: string) => /<ol class="menu-list[^>]*>(.*?)<\/ol>/.exec(html)![1]
+  it('has the links of an entry beneath it, in their order, without those whose page is not there', async () => {
+    const before = await whole(); expect(before).not.toMatch(/class="under"|menu-pic|pictured|deep/)
+    await make('pages', { title: 'Rings', slug: 'rings' }); await make('pages', { title: 'Care', slug: 'care' })
+    await set('navigation', { menu: [{ label: 'The Boutique', link: '/shop', description: 'Pieces', children: [{ label: 'Care', link: '/care' }, { label: 'Gone', link: '/not-there' }, { label: 'Rings', link: '/rings' }] }, { label: 'The Journal', link: '/journal' }] })
+    const list = entries(await whole())
+    expect([...list.matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toEqual(['/shop', '/care', '/rings', '/journal'])
+    expect(list).toMatch(/<\/a>\s*<ul class="under"><li><a [^>]*>Care<\/a><\/li>\s*<li><a [^>]*>Rings<\/a><\/li>\s*<\/ul><\/li>/)
+  })
+  it('has the picture of an entry beside the list, and loads it only when it is seen', async () => {
+    const photo = await picture('menu-ring', 400, 500)
+    await set('navigation', { menu: [{ label: 'The Boutique', link: '/shop', featuredMedia: photo.id }, { label: 'The Journal', link: '/journal' }] })
+    const html = await whole(), img = /<span class="menu-pic"[^>]*>.*?(<img[^>]*>)/.exec(entries(html))?.[1]
+    expect(img).toContain('menu-ring'); expect(img).toContain('loading="lazy"'); expect(html.match(/menu-pic/g)).toHaveLength(1)
+    await set('navigation', { menu: [{ label: 'The Boutique', link: '/shop' }] })
+  })
+  it('a picture that stands only there is known to be seen', async () => {
+    const { shownAt } = await import('@/lib/shownAt'), { createLocalReq } = await import('payload'), photo = (await payload.find({ collection: 'media', where: { filename: { contains: 'menu-ring' } } })).docs[0]
+    await set('navigation', { menu: [{ label: 'The Boutique', link: '/shop', featuredMedia: photo.id }] })
+    expect((await shownAt(payload, await createLocalReq({}, payload)))('media', photo.id)).toEqual(['/'])
   })
 })

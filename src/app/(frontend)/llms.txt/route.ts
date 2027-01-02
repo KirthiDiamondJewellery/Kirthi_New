@@ -1,5 +1,6 @@
-import { boutiques, cms, facts, frame, journalTitle, navigation, publishedArticles, publishedPieces, seller, settings, shopTitle, SITE_URL } from '@/lib/cms'
+import { boutiques, cms, facts, frame, journalTitle, navigation, notices, publishedArticles, publishedPieces, seller, settings, shopTitle, SITE_URL } from '@/lib/cms'
 import { longDay, specialDays, specialTimes, weekInWords } from '@/lib/hours'
+import { noticeNow } from '@/lib/notices'
 import { madePages } from '@/lib/selling'
 import { isFrame } from '@/lib/slug'
 import { commissionGist, inOrder, pageGist, storyGist } from '@/lib/stories'
@@ -29,6 +30,9 @@ export async function GET() {
   const u = (path: string) => SITE_URL + path
   const L: string[] = [`# ${s.name}`, '']
   if (s.defaultDescription) L.push(`> ${s.defaultDescription}`, '')
+
+  const notice = noticeNow(await notices(), new Date())
+  if (notice) L.push('## At the moment', `- ${o(notice.text)}`, '')
 
   const factLines = [
     f.foundedYear ? `- Established: ${f.foundedYear}` : null,

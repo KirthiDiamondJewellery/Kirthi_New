@@ -1,6 +1,8 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { EnquiryForm } from '@/components/EnquiryForm'
+import { asMedia, Media } from '@/components/Media'
+import { Sign } from '@/components/Sign'
 import { boutiques, linked, navigation, seller, sellerPages, settings, shop } from '@/lib/cms'
 import { chats, tel } from '@/lib/contact'
 import { madePages } from '@/lib/selling'
@@ -9,6 +11,10 @@ import { certificate } from '@/lib/whoSells'
 
 /** What the button that leads to the house is called, everywhere. */
 const STANDARD_ACTION = 'Request a consultation'
+
+/** The logo beside the name of the house: the one chosen in the site settings, or the one the site was built with. */
+const Logo = ({ chosen, first }: { chosen: unknown; first?: boolean }) =>
+  asMedia(chosen)?.url ? <Sign media={chosen} alt="" className="mark sign" high={44} most={180} narrow="30vw" /> : <Image className="mark" src="/logo.png" alt="" width={507} height={640} priority={first} sizes="52px" />
 
 /**
  * Everything that frames a page: header, menu, the action dock, the enquiry sheet, the image viewer and the footer.
@@ -21,7 +27,7 @@ export async function Header() {
     <>
       <div className="thread" aria-hidden="true" />
       <header className="bar top">
-        <Link className="wordmark" href="/"><Image className="mark" src="/logo.png" alt="" width={507} height={640} priority sizes="52px" />{s.name}</Link>
+        <Link className="wordmark" href="/"><Logo chosen={s.logo} first />{s.name}</Link>
         <Dock place="bar-actions" />
         <a className="menu-btn" href="#menu" data-open="menu" role="button" aria-haspopup="dialog">Menu<i aria-hidden="true" /></a>
       </header>
@@ -31,22 +37,28 @@ export async function Header() {
 
 export async function Menu() {
   const [s, nav, shops] = await Promise.all([settings(), navigation(), boutiques()])
-  const menu = await linked(nav.menu)
+  const menu = await Promise.all((await linked(nav.menu)).map(async (m) => ({ ...m, children: await linked(m.children) })))
+  // A menu whose entries have links or pictures of their own is laid out for them. Without any it stays as it is.
+  const deep = menu.some((m) => m.children.length), pictured = menu.some((m) => asMedia(m.featuredMedia)?.url)
   const action = nav.primaryActionLabel || STANDARD_ACTION
   return (
     <>
       {/* “Menu” leads to its address, and “Close” away from it. So both also work before the script has come, and without one (styles.css). */}
       <dialog className="menu" id="menu" aria-label="Menu">
-        <div className="panel">
+        <div className={`panel${deep ? ' deep' : ''}${pictured ? ' pictured' : ''}`}>
           <div className="menu-top">
-            <Link className="wordmark" href="/"><Image className="mark" src="/logo.png" alt="" width={507} height={640} sizes="52px" />{s.name}</Link>{' '}
+            <Link className="wordmark" href="/"><Logo chosen={s.logo} />{s.name}</Link>{' '}
             <a className="menu-close" href="#content" data-close role="button" aria-label="Close menu"><span aria-hidden="true">Close</span></a>
           </div>
           <nav aria-label="Main">
             <Link className="menu-home" href="/">{nav.homeLabel || 'Home'}</Link>
             <ol className="menu-list stagger">
               {menu.map((m, i) => (
-                <li key={m.link} style={{ ['--i' as string]: i }}><Link href={m.link}><span className="t">{m.label}</span>{' '}{m.description ? <span className="d">{m.description}</span> : null}</Link></li>
+                <li key={m.link} style={{ ['--i' as string]: i }}><Link href={m.link}><span className="t">{m.label}</span>{' '}{m.description ? <span className="d">{m.description}</span> : null}</Link>
+                  {m.children.length ? <>{' '}<ul className="under">{m.children.flatMap((c) => [<li key={c.id ?? c.link}><Link href={c.link}>{c.label}</Link></li>, ' '])}</ul></> : null}
+                  {/* Only a wide screen has room for it, and there it is seen while somebody is on this entry (styles.css). The entry says where it leads, so a screen reader is not told of the picture. */}
+                  {asMedia(m.featuredMedia)?.url ? <span className="menu-pic" aria-hidden="true"><Media media={m.featuredMedia} ratio="4 / 5" sizes="30vw" plain /></span> : null}
+                </li>
               ))}
             </ol>
           </nav>
@@ -157,7 +169,7 @@ export async function Footer() {
           {seller.length > 0 && <ul className="foot-links">{seller.map((p) => <li key={p.path}><Link href={p.path}>{p.name}</Link></li>)}</ul>}
         </nav>
       )}
-      <Image src="/logo.png" alt={s.name} width={507} height={640} loading="lazy" sizes="120px" />
+      {asMedia(s.logo)?.url ? <Sign media={s.logo} alt={s.name} className="sign" high={120} most={320} narrow="80vw" late /> : <Image src="/logo.png" alt={s.name} width={507} height={640} loading="lazy" sizes="120px" />}
       <p className="mono">{s.name}</p>
     </footer>
   )

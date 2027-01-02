@@ -15,12 +15,14 @@ import { siteOrigin } from './site'
 import { type FRAMES } from './slug'
 import { byYear, inOrder, joined } from './stories'
 import type { SiteInfo } from './structuredData'
+import { absoluteUrl } from './text'
 
 export const cms = cache(async () => getPayload({ config }))
 export const SITE_URL = siteOrigin() || 'http://localhost:3000'
 
 export const settings = cache(async () => shown(await (await cms()).findGlobal({ slug: 'site-settings', depth: 1 })))
 export const navigation = cache(async () => shown(await (await cms()).findGlobal({ slug: 'navigation', depth: 1 })))
+export const notices = cache(async () => (await (await cms()).findGlobal({ slug: 'announcements', depth: 0 })).items)
 export const facts = cache(async () => (await cms()).findGlobal({ slug: 'facts', depth: 0 }))
 export const goldRate = cache(async () => (await cms()).findGlobal({ slug: 'gold-rate', depth: 0 }))
 /** Drafts are for somebody who opened a preview from the admin and is still signed in. Everyone else sees published work. */
@@ -31,7 +33,8 @@ export const boutiques = cache(async () => shown((await (await cms()).find({ col
 
 export const siteInfo = cache(async (): Promise<SiteInfo> => {
   const [s, f, shops] = await Promise.all([settings(), facts(), boutiques()])
-  return { url: SITE_URL, name: s.name, logo: `${SITE_URL}/logo.png`, sameAs: (s.social ?? []).map((x) => x.url), description: s.defaultDescription ?? undefined,
+  const logo = s.logo && typeof s.logo === 'object' ? s.logo.url : null
+  return { url: SITE_URL, name: s.name, logo: absoluteUrl(SITE_URL, logo || '/logo.png'), sameAs: (s.social ?? []).map((x) => x.url), description: s.defaultDescription ?? undefined,
     foundingDate: f.foundedYear ?? undefined, email: s.email ?? undefined, phones: shops.map((b) => ({ number: b.phone, languages: b.languages })), boutiquePaths: shops.map((b) => '/' + b.slug) }
 })
 

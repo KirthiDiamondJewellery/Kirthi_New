@@ -48,6 +48,7 @@ import { SecondStepOf as SecondStepOf_135c0c66ba1109f9d08300508374489a } from '@
 import { OrderNeedsCell as OrderNeedsCell_ad18d95042004382f8f130853b608f8c } from '@/components/admin/OrderView'
 import { OrderView as OrderView_ad18d95042004382f8f130853b608f8c } from '@/components/admin/OrderView'
 import { DaysLeft as DaysLeft_c38980eca3875c08c3cd6fa660994df9 } from '@/components/admin/DaysLeft'
+import { NoticeRow as NoticeRow_7006a2f58c11dce363ed72c9dd72fca9 } from '@/components/admin/NoticeRow'
 import { WordsInUse as WordsInUse_8feea8418209888c555954a937f56ee7 } from '@/components/admin/WordsInUse'
 import { SellingPanel as SellingPanel_7924882d3e987294c82fb894f3d257c8 } from '@/components/admin/SellingPanel'
 import { SellingCheck as SellingCheck_7924882d3e987294c82fb894f3d257c8 } from '@/components/admin/SellingPanel'
@@ -119,6 +120,7 @@ export const importMap = {
   "@/components/admin/OrderView#OrderNeedsCell": OrderNeedsCell_ad18d95042004382f8f130853b608f8c,
   "@/components/admin/OrderView#OrderView": OrderView_ad18d95042004382f8f130853b608f8c,
   "@/components/admin/DaysLeft#DaysLeft": DaysLeft_c38980eca3875c08c3cd6fa660994df9,
+  "@/components/admin/NoticeRow#NoticeRow": NoticeRow_7006a2f58c11dce363ed72c9dd72fca9,
   "@/components/admin/WordsInUse#WordsInUse": WordsInUse_8feea8418209888c555954a937f56ee7,
   "@/components/admin/SellingPanel#SellingPanel": SellingPanel_7924882d3e987294c82fb894f3d257c8,
   "@/components/admin/SellingPanel#SellingCheck": SellingCheck_7924882d3e987294c82fb894f3d257c8,

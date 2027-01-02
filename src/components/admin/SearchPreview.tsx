@@ -1,13 +1,13 @@
 'use client'
 
 import { useFormFields } from '@payloadcms/ui'
-import { searchTitle, SHOWN, titleNote } from '@/lib/searchTitle'
+import { type House, searchTitle, SHOWN, titleNote } from '@/lib/searchTitle'
 
 const val = (f: { value?: unknown } | undefined) => (typeof f?.value === 'string' ? f.value : '')
 const cut = (s: string, max: number) => (s.length > max ? s.slice(0, max - 1).trimEnd() + '…' : s)
 
 /** The search result as it will look, with counts that follow the typing. `before` is what stands before the address of this kind of entry. */
-export function SearchPreview({ house, host, before, home }: { house: string; host: string; before: string; home: boolean }) {
+export function SearchPreview({ house, host, before, home }: { house: House; host: string; before: string; home: boolean }) {
   const v = useFormFields(([fields]) => ({
     seoTitle: val(fields['seo.title']), seoDescription: val(fields['seo.description']),
     title: val(fields.title) || val(fields.name) || val(fields.headline) || val(fields.question),

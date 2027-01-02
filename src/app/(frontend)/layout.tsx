@@ -4,6 +4,7 @@ import React from 'react'
 import { Behaviours } from '@/components/Behaviours'
 import { BackHome, Dock, Footer, Header, Menu, Sheet, Viewer } from '@/components/Chrome'
 import { JsonLd } from '@/components/JsonLd'
+import { Notice } from '@/components/Notice'
 import { PreviewBar } from '@/components/PreviewBar'
 import { journalTitle, previewing, settings, siteInfo, SITE_URL } from '@/lib/cms'
 import { OPEN } from '@/lib/meta'
@@ -29,7 +30,7 @@ export async function generateMetadata(): Promise<Metadata> {
     robots: OPEN,
     // An iPhone makes a link to call out of every long number, and the number of a certificate is one. The boutiques' own numbers are links already.
     formatDetection: { telephone: false },
-    alternates: { types: { 'application/rss+xml': [{ url: '/journal/feed.xml', title: searchTitle(journal, s.name) }] } },
+    alternates: { types: { 'application/rss+xml': [{ url: '/journal/feed.xml', title: searchTitle(journal, s) }] } },
   }
 }
 
@@ -40,6 +41,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <a className="skip" href="#content">Skip to content</a>
         {preview ? <PreviewBar /> : null}
+        <Notice />
         <Header />
         <main id="content">{children}<BackHome /></main>
         <Footer />

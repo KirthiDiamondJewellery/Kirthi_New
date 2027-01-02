@@ -12124,11 +12124,11 @@ export interface Navigation {
         link: string;
         description?: string | null;
         /**
-         * Not shown on the site yet.
+         * Shown on a wide screen only, beside the menu, while somebody is on this entry. An upright photograph suits it best.
          */
         featuredMedia?: (number | null) | Media;
         /**
-         * Not shown on the site yet.
+         * They stand in small letters beneath the entry, in this order.
          */
         children?:
           | {
@@ -12174,6 +12174,14 @@ export interface Navigation {
     button?: string | null;
     text?: string | null;
   };
+  notHere?: {
+    title?: string | null;
+    text?: string | null;
+  };
+  takenDown?: {
+    title?: string | null;
+    text?: string | null;
+  };
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -12185,11 +12193,11 @@ export interface SiteSetting {
   id: number;
   name: string;
   /**
-   * Not shown on the site yet.
+   * Stands in the title of a search result when the full name does not fit, and beneath the icon when somebody keeps the site on the home screen of a phone.
    */
   shortName?: string | null;
   /**
-   * Not used yet: the site shows the logo it was built with.
+   * Takes the place of the logo the site was built with: at the top, in the menu, at the foot, on the card that people see when a page is shared, and in what search engines are told. It stands on a dark ground and on a light one, so choose a file with a clear ground that can be seen on both. The small icon in the tab of a browser and on the home screen of a phone stays as it is.
    */
   logo?: (number | null) | Media;
   /**
@@ -12320,7 +12328,7 @@ export interface Fact {
   createdAt?: string | null;
 }
 /**
- * Not shown on the site yet.
+ * One line above the header of every page, for what visitors have to know now. For example: Both boutiques are closed on 14 April for Vishu. AI assistants are told it too. Only one is shown at a time: the first in this list whose days include today. It is no place for offers.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "announcements".
@@ -12329,9 +12337,18 @@ export interface Announcement {
   id: number;
   items?:
     | {
+        /**
+         * At most 120 characters. On a phone that is two lines.
+         */
         text: string;
         link?: string | null;
+        /**
+         * Empty: at once.
+         */
         from?: string | null;
+        /**
+         * After this day it goes by itself. Empty: it stays until you take it away.
+         */
         until?: string | null;
         hidden?: boolean | null;
         id?: string | null;
@@ -13101,6 +13118,18 @@ export interface NavigationSelect<T extends boolean = true> {
     | {
         title?: T;
         button?: T;
+        text?: T;
+      };
+  notHere?:
+    | T
+    | {
+        title?: T;
+        text?: T;
+      };
+  takenDown?:
+    | T
+    | {
+        title?: T;
         text?: T;
       };
   updatedAt?: T;

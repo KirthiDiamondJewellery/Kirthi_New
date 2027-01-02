@@ -1,7 +1,7 @@
 import type { Field, GlobalConfig } from 'payload'
 import { isEditorOrOwner, isOwner, isStaff } from '@/access'
 import { layout } from '@/blocks'
-import { media, NOT_YET, seoTab } from '@/fields'
+import { media, seoTab } from '@/fields'
 import { linkTo, webLink } from '@/fields/links'
 import { guardRate } from '@/hooks/goldRate'
 import { indexNowHome } from '@/hooks/indexNow'
@@ -12,6 +12,7 @@ import { far, KEEP_DAYS, ratesFrom22 } from '@/lib/goldRate'
 import { TERMS } from '@/lib/orders/texts'
 import { wholeMonths } from '@/lib/record'
 import { noteWhoIsAsked } from '@/lib/secondStep'
+import { WORDS } from '@/lib/standardWords'
 
 const row = (...fields: Field[]): Field => ({ type: 'row', fields })
 const link = (extra: Field[] = []): Field[] => [row({ name: 'label', type: 'text', required: true }, linkTo('link', { required: true })), ...extra]
@@ -20,6 +21,9 @@ const ending = (name: string, label: string, title: string, text?: string, butto
   row({ name: 'title', type: 'text', defaultValue: title }, { name: 'button', label: 'Words on the button', type: 'text', defaultValue: button, admin: { description: 'Empty: the primary action label above.' } }),
   { name: 'text', type: 'text', defaultValue: text },
 ] })
+/** What a page says that stands in for one that is not there. */
+const said = (name: keyof typeof WORDS, label: string): Field => ({ name, label, type: 'group', fields: [{ name: 'title', type: 'text', defaultValue: WORDS[name].title }, { name: 'text', type: 'text', defaultValue: WORDS[name].text }] })
+const STILL = { filterOptions: { mimeType: { contains: 'image/' } } } as Partial<Field>
 const editable = { read: isStaff, update: isEditorOrOwner }
 /** Where a fact goes that staff could take for something visitors see. */
 const TOLD = 'Not on a page: told to search engines and AI assistants.', TOLD_TO_AI = 'Not on a page: told to AI assistants.'
@@ -57,13 +61,16 @@ export const Navigation: GlobalConfig = {
   slug: 'navigation', admin: { group: 'Settings' }, access: editable, hooks: { beforeChange: [globalPublishRules] },
   fields: [
     { name: 'menu', label: 'Menu', type: 'array', admin: { description: 'The main menu, in order.' }, defaultValue: NECKLACE_PARTS.map(({ label, link }) => ({ label, link })),
-      fields: link([{ name: 'description', type: 'text' }, media('featuredMedia', 'Featured image', NOT_YET), { name: 'children', label: 'Links beneath it', type: 'array', admin: { description: NOT_YET }, fields: link() }]) },
+      fields: link([{ name: 'description', type: 'text' }, media('featuredMedia', 'Picture', 'Shown on a wide screen only, beside the menu, while somebody is on this entry. An upright photograph suits it best.', STILL), { name: 'children', label: 'Links beneath it', type: 'array', admin: { description: 'They stand in small letters beneath the entry, in this order.' }, fields: link() }]) },
     { name: 'footer', label: 'Footer links', type: 'array', defaultValue: [{ label: 'Contact', link: '/contact' }], fields: link() },
     row({ name: 'primaryActionLabel', type: 'text', defaultValue: 'Request a consultation' }, { name: 'homeLabel', type: 'text', defaultValue: 'Home' }, { name: 'backHomeLabel', type: 'text', defaultValue: 'Back to the home page' }),
     { type: 'collapsible', label: 'How a page ends', admin: { description: 'The invitation at the foot of a story, a commission and a boutique. The button is always there.' }, fields: [
       ending('endOfStory', 'A bridal story', 'Start with a conversation.', 'The ceremony, the tradition, what will be worn with it.', 'Request a bridal consultation'),
       ending('endOfCommission', 'A custom commission', 'Start with a conversation.', 'Bring a sketch, a photograph, an old piece, or only an idea.'),
       ending('endOfBoutique', 'A boutique', 'Visit, or ask first.'),
+    ] },
+    { type: 'collapsible', label: 'When an address has no page', admin: { initCollapsed: true, description: 'What somebody reads who follows an old or a mistyped address. Three ways on stand beneath it. An empty box means the words the site began with. When the site itself has a fault, it uses words of its own, because then nothing can be read from here.' }, fields: [
+      said('notHere', 'There is no such page'), said('takenDown', 'The page was taken down for good'),
     ] },
   ],
 }
@@ -72,8 +79,8 @@ export const SiteSettings: GlobalConfig = {
   slug: 'site-settings', label: 'Site settings', admin: { group: 'Settings' }, access: { read: isStaff, update: isOwner }, hooks: { beforeChange: [globalPublishRules], afterChange: [noteWhoIsAsked] },
   fields: [{ type: 'tabs', tabs: [
     { label: 'The house', fields: [
-      row({ name: 'name', type: 'text', required: true, defaultValue: 'Kirthi Diamond Jewellery' }, { name: 'shortName', type: 'text', defaultValue: 'Kirthi', admin: { description: NOT_YET } }),
-      media('logo', 'Logo', 'Not used yet: the site shows the logo it was built with.'),
+      row({ name: 'name', type: 'text', required: true, defaultValue: 'Kirthi Diamond Jewellery' }, { name: 'shortName', type: 'text', defaultValue: 'Kirthi', admin: { description: 'Stands in the title of a search result when the full name does not fit, and beneath the icon when somebody keeps the site on the home screen of a phone.' } }),
+      media('logo', 'Logo', 'Takes the place of the logo the site was built with: at the top, in the menu, at the foot, on the card that people see when a page is shared, and in what search engines are told. It stands on a dark ground and on a light one, so choose a file with a clear ground that can be seen on both. The small icon in the tab of a browser and on the home screen of a phone stays as it is.', STILL),
       row({ name: 'whatsapp', label: 'WhatsApp number', type: 'text', validate: numberProblem, admin: { description: 'Used only if no boutique has a WhatsApp number of its own.' } }, { name: 'email', type: 'email', defaultValue: 'info@kirthidiamonds.com', admin: { description: 'Receives a request when no boutique was chosen, or when the boutique has no address of its own.' } }),
       { name: 'complaints', label: 'Who answers complaints', type: 'group', admin: { description: 'The person who answers complaints and questions about personal data. Stands at the foot of every mail the site sends, below the name of the house, the boutiques and the email address. Left empty, the line is left out. Once the name, the designation, a telephone number and an email address are entered, the site has a page for complaints. Online buying cannot open without these four.' }, fields: [
         row({ name: 'name', type: 'text' }, { name: 'title', label: 'Designation', type: 'text' }), row({ name: 'phone', label: 'Telephone', type: 'text', validate: phoneProblem }, { name: 'landline', type: 'text', validate: phoneProblem }, { name: 'email', type: 'email' }),
@@ -82,7 +89,7 @@ export const SiteSettings: GlobalConfig = {
       { name: 'social', label: 'Social links', type: 'array', admin: { description: TOLD }, fields: [row({ name: 'network', type: 'text', required: true, admin: { description: 'What this link is called here in the admin. Visitors do not see it.' } }, webLink('url', { required: true }))] },
     ] },
     { label: 'Search defaults', fields: [
-      { name: 'defaultDescription', type: 'textarea' }, media('defaultImage', 'Default sharing image', 'A photograph. It stands behind the name of the house on the card that people see when a page without a picture of its own is shared.', { filterOptions: { mimeType: { contains: 'image/' } } }),
+      { name: 'defaultDescription', type: 'textarea' }, media('defaultImage', 'Default sharing image', 'A photograph. It stands behind the name of the house on the card that people see when a page without a picture of its own is shared.', STILL),
       { name: 'aiCrawlers', label: 'AI assistants and answer engines may find and quote the site', type: 'checkbox', defaultValue: true, admin: { description: 'ChatGPT, Claude, Perplexity, Meta AI and others. Turning this off asks their readers to stay away, though ChatGPT and Perplexity may still open a page when a person asks for it. Google, Bing, Copilot and Siri read the site as ordinary search engines do and are not affected.' } },
       { name: 'aiTraining', label: 'AI companies may use the site to train their models', type: 'checkbox', defaultValue: true, admin: { description: 'Separate from the setting above. Turning this off does not remove the site from search, nor from the answers of ChatGPT, Claude and Perplexity. Google then no longer looks the site up for answers in its Gemini app.' } },
     ] },
@@ -111,8 +118,13 @@ export const Facts: GlobalConfig = {
 }
 
 export const Announcements: GlobalConfig = {
-  slug: 'announcements', admin: { group: 'Settings', description: NOT_YET }, access: editable, hooks: { beforeChange: [globalPublishRules] },
-  fields: [{ name: 'items', type: 'array', fields: [{ name: 'text', type: 'text', required: true }, row(linkTo('link'), { name: 'from', type: 'date' }, { name: 'until', type: 'date' }), { name: 'hidden', type: 'checkbox' }] }],
+  slug: 'announcements', admin: { group: 'Settings', description: 'One line above the header of every page, for what visitors have to know now. For example: Both boutiques are closed on 14 April for Vishu. AI assistants are told it too. Only one is shown at a time: the first in this list whose days include today. It is no place for offers.' }, access: editable, hooks: { beforeChange: [globalPublishRules] },
+  fields: [{ name: 'items', label: 'Notices', type: 'array', labels: { singular: 'Notice', plural: 'Notices' }, admin: { components: { RowLabel: '@/components/admin/NoticeRow#NoticeRow' } }, fields: [
+    { name: 'text', type: 'text', required: true, maxLength: 120, admin: { description: 'At most 120 characters. On a phone that is two lines.' } },
+    linkTo('link', { label: 'Where it leads' }),
+    row({ name: 'from', label: 'First day', type: 'date', admin: { description: 'Empty: at once.' } }, { name: 'until', label: 'Last day', type: 'date', admin: { description: 'After this day it goes by itself. Empty: it stays until you take it away.' } }),
+    { name: 'hidden', type: 'checkbox', label: 'Hide this notice' },
+  ] }],
 }
 
 export const BannedVocabulary: GlobalConfig = {
