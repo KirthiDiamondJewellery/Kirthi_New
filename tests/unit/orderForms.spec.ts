@@ -34,7 +34,7 @@ const FORMS: [string, Partial<Order>, string[]][] = [
   ['correct', { state: 'paid' }, [`${DETAILS}, (wishes), how, (called)`]], ['correct', { state: 'paid', madeToOrder: true }, [`${DETAILS}, wishes, how, (called)`]],
   ['return-wanted', { state: 'delivered' }, ['why, wish, (text), day, how']], ['return-wanted', { state: 'sent', deliveredAt: null }, ['why, (text), day, how']], ['keeps', { state: 'delivered' }, ['how']], ['repair-in', { state: 'delivered' }, ['']],
   ['take-back', { state: 'delivered' }, ['why, (note), (here)']], ['take-back', { state: 'delivered', deliveredAt: days(-9) }, ['why, (agree), (note), (here)']],
-  ['take-back', { state: 'sent' }, ['why, (note), (here)', '(note)']], ['take-back', { state: 'sent', delivery: 'collect', collectAt: 1 }, ['why, (note), (here)']],
+  ['take-back', { state: 'sent' }, ['why, (note), (here)', '(note), gone']], ['take-back', { state: 'sent', delivery: 'collect', collectAt: 1 }, ['why, (note), (here)']],
   ['end-paid', { state: 'paid' }, ['reason, how', 'how']], ['here', { state: 'cancelled' }, ['']], ['stands-again', { state: 'cancelled' }, ['how']], ['part-ok', { state: 'paid', refundSeen: 100 }, ['']],
   ['refunded-otherwise', { state: 'cancelled' }, ['bankRef']], ['paper', { state: 'cancelled' }, ['refundPaper']],
   ['back-on-sale', { state: 'cancelled' }, ['']], ['back-on-sale', { state: 'returned', returnWhy: 'lost' }, ['found']],

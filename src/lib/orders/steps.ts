@@ -273,7 +273,7 @@ const DO: Record<string, (x: X) => Made | Promise<Made>> = {
   'take-back': (x) => {
     const { o, typed, at, iso } = x, why = one(typed.why, [...(o.madeToOrder ? [] : (['mind'] as const)), ...WHY, 'lost']), lost = why === 'lost', until = returnUntil(o)
     // Whoever has told us by the end of the seventh day is in time, whenever the piece comes.
-    const over = why === 'mind' && until && until < at && !(o.returnWhy === 'mind' && o.returnAskedAt && new Date(o.returnAskedAt) <= until), bad = wrong({ why, here: lost || ticked(x, 'here'), agree: !over || ticked(x, 'agree') })
+    const over = why === 'mind' && until && until < at && !(o.returnWhy === 'mind' && o.returnAskedAt && new Date(o.returnAskedAt) <= until), bad = wrong({ why, here: lost || ticked(x, 'here'), gone: !lost || o.state !== 'sent' || ticked(x, 'gone'), agree: !over || ticked(x, 'agree') })
     return bad.length ? bad : { data: { ...owed(x), returnWhy: why, pieceHereAt: lost ? null : iso, repairSince: null }, note: words(typed.note), ids: { why }, buyer: 'taken-back', house: 'house-refund', over: ENDED }
   },
   'refunded-otherwise': ({ o, typed, iso }) => {

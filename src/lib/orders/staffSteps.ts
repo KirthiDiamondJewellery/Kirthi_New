@@ -138,7 +138,7 @@ const ON_ORDER: Record<string, (c: C) => Draft | Draft[]> = {
         ...(over ? [tick('agree', `The 7 days ended on ${shortDay(until)}. The house agrees all the same.`, { when: 'mind', must: false })] : []),
         long('note', 'What is wrong with it? (optional)', note), tick('here', 'The piece lies in front of me', { when: 'not-lost', must: false })] },
       // A parcel on its way that never came: nobody looks for this beneath “take back”.
-      ...(under ? [{ button: LOST[1], says: [`Press this when the courier has given the parcel up. ${back}`], boxes: [long('note', 'What the courier says (optional)', note)], send: { why: LOST[0] } }] : []),
+      ...(under ? [{ button: LOST[1], says: [`Press this when the courier has given the parcel up. ${back}`], boxes: [long('note', 'What the courier says (optional)', note), tick('gone', 'The courier has given the parcel up')], send: { why: LOST[0] } }] : []),
     ]
   },
   // Money, and orders that end
