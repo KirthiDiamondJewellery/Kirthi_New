@@ -22,6 +22,7 @@ import { requestForm } from './ask'
 import { editingJourneys } from './editing'
 import { secondStepCheck } from './door'
 import { filmChecks } from './films'
+import { frameChecks } from './frame'
 import { healthCheck } from './health'
 import { apart, check, NEEDED, plan, results, run, runBeside, startServer, tail, until, bringKey } from './lib'
 import { MARKERS, ONLY_HERE } from './onlyHere'
@@ -245,6 +246,7 @@ async function main() {
     if (!remote) await templateChecks(base, admin, env)
     if (!remote) await storyChecks(base, admin)
     if (!remote) await filmChecks(base, admin)
+    if (!remote) await frameChecks(base, admin)
     if (!remote) await toldChecks(base, admin)
     if (!remote) await slowLine(base, admin)
     if (!remote) await manyPieces(base, admin, env)
