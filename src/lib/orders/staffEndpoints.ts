@@ -60,13 +60,13 @@ export const orderStep: StaffEndpoint = async (req) => {
 
 /** One step on a piece, for everybody who is signed in, as far as `canClaim` allows it. */
 export const pieceNow: StaffEndpoint = async (req) => {
-  const { who, name, input, from } = await pressed(req, true), { payload } = req, id = Number(req.routeParams?.id)
+  const { who, name, input: { holder: seen, ...input }, from } = await pressed(req, true), { payload } = req, id = Number(req.routeParams?.id)
   const piece = await payload.findByID({ collection: 'pieces', id, depth: 0, draft: true, select: { availability: true }, disableErrors: true })
   if (!piece) throw new NotFound(req.t)
   // Whether a client has to give a PAN is not for everybody to say.
   if (who.role === 'contributor') delete input.proof
   // What is made to order can be ordered again and again, so nobody holds it.
-  const holder = await holderOf(payload, id, modeNow()), may = piece.availability === 'made-to-order' && ['sold', 'hold'].includes(name) ? 'not-now' : canClaim(holder, name, who, new Date())
+  const holder = await holderOf(payload, id, modeNow()), may = piece.availability === 'made-to-order' && ['sold', 'hold'].includes(name) ? 'not-now' : seen && holder && seen !== String(holder.id) ? 'changed-meanwhile' : canClaim(holder, name, who, new Date())
   let answer: { ok: boolean; code: SaidCode; with?: Record<string, string> }
   if (may !== true) answer = { ok: false, code: may }
   else if (name === 'hide') { await takeOffTheSite(req, id); answer = { ok: true, code: name } }
@@ -98,8 +98,8 @@ export type Checked = keyof typeof CHECKED
 const answer = (req: PayloadRequest, code: Checked, more?: Record<string, string>, page = CHECK) => back(req, page, code, code.startsWith('no-') ? CHECKED[code] : null, more)
 
 const HOUR = 3600_000
-/** The code is signed together with the time, and only the signature goes to the browser. */
-const proofKey = (payload: Payload, code: string) => `${payload.secret}:proof:${code}`
+/** The code is signed together with the time and the mail server it went through, and only the signature goes to the browser. */
+const proofKey = (payload: Payload, code: string) => `${payload.secret}:proof:${mailServer()}:${code}`
 /** A test mail with a code, and the code typed in: only then is it certain that mail arrives, and not only that it is sent. */
 export const sellingProof: StaffEndpoint = async (req) => {
   const { name, input } = await pressed(req), { payload } = req

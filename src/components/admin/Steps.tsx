@@ -30,7 +30,7 @@ export function Step({ ask, action, open, first }: { ask: Ask; action: string; /
   const form = (
     <Press action={action} button={ask.button} quiet={open && !first} page={ask.step === 'show-pan'}>
       <input type="hidden" name="do" value={ask.step} />
-      {Object.entries(ask.send ?? {}).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
+      {Object.entries({ ...ask.send, ...ask.since }).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
       {ask.mind ? <p><strong>{ask.mind}</strong></p> : null}
       {ask.says.map((line) => <p key={line}>{line}</p>)}
       {ask.boxes.map((box) => <div key={box.name} className={`ko-box${box.when ? ` ko-when-${box.when}` : ''}`}><Question box={box} id={`${ask.step}-${Object.values(ask.send ?? {}).join('-')}${box.name}`} /></div>)}

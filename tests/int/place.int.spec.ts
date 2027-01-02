@@ -328,23 +328,24 @@ describe('limits', () => {
     await placed(made, typed)
     expect((await refused(made, typed)).form).toContain('You have an order for this piece')
   })
+  it('nor more of them in one moment: one buyer, or one connection, cannot hold every piece of the house', async () => {
+    const twelve = async (sender: () => string, typed: (i: number) => Typed) => {
+      const pieces: Piece[] = []
+      for (let i = 0; i < 12; i++) pieces.push(await piece())
+      const answers = await Promise.all(pieces.map((p, i) => send(p, typed(i), sealed(p), sender())))
+      const counted = [answers.filter((a) => 'go' in a).length, (await all()).length], said = new Set(answers.flatMap((a) => ('state' in a ? [a.state.form] : [])))
+      await w.forget()
+      return [...counted, ...said]
+    }
+    expect(await twelve(connection, () => ({}))).toEqual([2, 2, 'Two orders with this phone number or e-mail address are waiting for payment. Please pay or end one of them first, or call us.'])
+    expect(await twelve(() => 'e'.repeat(32), (i) => ({ email: `x${i}@test.invalid`, phone: `98470 ${20_000 + i}` }))).toEqual([5, 5, 'Too many orders have come from this connection in the last hour. Please call us.'])
+  }, LONG)
   it('two orders that wait are enough', async () => {
     for (const x of [{ email: 'y@test.invalid' }, { phone: '9447033333' }]) await placed(await piece(), x)
     expect((await refused(await piece())).form).toBe('Two orders with this phone number or e-mail address are waiting for payment. Please pay or end one of them first, or call us.')
     w.clock.pass(46 * MINUTE)
     expect((await placed(await piece())).state).toBe('awaiting')
   })
-  it('the same for many forms at the same moment: twelve pieces are not held by one buyer, nor by one connection', async () => {
-    const twelve = async (typed: (i: number) => Typed, sender?: string) => {
-      const pieces: Piece[] = []
-      for (let i = 0; i < 12; i++) pieces.push(await piece())
-      await Promise.all(pieces.map((p, i) => send(p, typed(i), sealed(p), sender)))
-      const n = (await all()).length
-      await w.forget()
-      return n
-    }
-    expect([await twelve(() => ({})), await twelve((i) => ({ email: `x${i}@test.invalid`, phone: `98470 ${20_000 + i}` }), 'e'.repeat(32))]).toEqual([2, 5])
-  }, LONG)
   it('a piece can run out twice in a week for one buyer. An order without a link, or with more time, does not count', async () => {
     const p = await piece(), says = 'The time has run out twice for this piece. Please call us, and we will see whether we can hold it for you.'
     const free = async (x: object) => payload.db.updateOne({ collection: 'orders', id: (await runsOut(await placed(p))).id, data: x } as never)

@@ -1,6 +1,6 @@
 'use server'
 import { headers } from 'next/headers'
-import type { Payload, Where } from 'payload'
+import type { Payload, PayloadRequest, Where } from 'payload'
 import type { Complaining } from '@/components/shop/ComplaintForm'
 import { numbersToCall } from '@/lib/callUs'
 import { cms, seller, SITE_URL } from '@/lib/cms'
@@ -8,6 +8,7 @@ import { checkComplaint } from '@/lib/complaints'
 import { readable } from '@/lib/contact'
 import { noteLostRequest } from '@/lib/failed'
 import { fault } from '@/lib/fault'
+import { inTurn } from '@/lib/oneAtATime'
 import type { Complaint } from '@/lib/orders/contract'
 import { depsNow } from '@/lib/orders/deps'
 import { sendDue } from '@/lib/orders/events'
@@ -25,8 +26,8 @@ const HOUR = 3600_000
 const PER_LINE = 5, PER_RANGE = 30, PER_DAY = 300
 
 /** Why no more are taken just now, or null. The first half of `sender` stands for the range that the connection belongs to. */
-async function tooMany(payload: Payload, sender: string): Promise<string | null> {
-  const count = async (since: number, where: Where = {}) => (await payload.count({ collection: 'complaints', where: { and: [{ createdAt: { greater_than: ago(since) } }, { via: { equals: 'site' } }, where] } })).totalDocs
+async function tooMany(req: PayloadRequest, sender: string): Promise<string | null> {
+  const count = async (since: number, where: Where = {}) => (await req.payload.count({ collection: 'complaints', req, where: { and: [{ createdAt: { greater_than: ago(since) } }, { via: { equals: 'site' } }, where] } })).totalDocs
   const [line, range, all] = await Promise.all([count(HOUR, { sender: { equals: sender } }), count(HOUR, { sender: { contains: sender.slice(0, sender.length / 2) } }), count(24 * HOUR)])
   if (all >= PER_DAY) {
     noteLostRequest(new Error(`${PER_DAY} complaints came in within a day. No more are recorded until there are fewer.`))
@@ -55,15 +56,18 @@ export async function complain(_before: Complaining, form: FormData): Promise<Co
     if (website || !officer) return await sorry()
     // The very same a moment ago: a second tap, or a retry after the answer was lost on the way.
     const same = Object.entries(checked.data).map(([box, v]): Where => ({ [box]: v ? { equals: v } : { exists: false } }))
-    const { docs: [again] } = await payload.find({ collection: 'complaints', where: { and: [{ createdAt: { greater_than: ago(HOUR / 6) } }, { via: { equals: 'site' } }, ...same] }, limit: 1, depth: 0 })
-    if (again) return answer({ kept: shown(again, officer) })
-    const sender = senderOf(await headers()), many = await tooMany(payload, sender)
-    if (many) return await sorry(many)
-    const kept = await payload.create({ collection: 'complaints', data: { ...checked.data, via: 'site', state: 'new', sender } })
+    const sender = senderOf(await headers()), p = payload
+    const done = await inTurn(payload, `complaints of ${sender.slice(0, sender.length / 2)}`, async (req): Promise<{ kept: Complaint; fresh: boolean } | string> => {
+      const { docs: [again] } = await p.find({ collection: 'complaints', where: { and: [{ createdAt: { greater_than: ago(HOUR / 6) } }, { via: { equals: 'site' } }, ...same] }, limit: 1, depth: 0, req })
+      return again ? { kept: again, fresh: false } : (await tooMany(req, sender)) ?? { kept: await p.create({ collection: 'complaints', data: { ...checked.data, via: 'site', state: 'new', sender }, req }), fresh: true }
+    })
+    if (typeof done === 'string') return await sorry(done)
+    const kept = shown(done.kept, officer)
+    if (!done.fresh) return answer({ kept })
     // The copy leaves once the answer is out. If it cannot, it waits for the timed call.
     const deps = depsNow(payload), { logger } = payload
     deps.later(() => sendDue(deps).then(() => {}, (e) => logger.error(fault(e), 'The mails about a complaint wait for the timed call.')))
-    return answer({ kept: shown(kept, officer) })
+    return answer({ kept })
   } catch (e) {
     noteLostRequest(e)
     const told = 'A complaint could not be recorded. The visitor was asked to call.'

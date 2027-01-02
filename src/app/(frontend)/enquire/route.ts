@@ -7,6 +7,7 @@ import { AMONG_ROBOTS, doubtAbout, signTime, validateEnquiry, type EnquiryInput 
 import { noteLostRequest } from '@/lib/failed'
 import { fault } from '@/lib/fault'
 import { IN_USE } from '@/lib/marks'
+import { inTurn } from '@/lib/oneAtATime'
 import { senderOf, tooMany } from '@/lib/visitor'
 
 export const dynamic = 'force-dynamic'
@@ -58,32 +59,34 @@ export async function POST(request: NextRequest) {
     // A piece that has been taken away since the page was opened must not stop the request.
     const piece = pieceId ? (await payload.find({ collection: 'pieces', where: { id: { equals: pieceId } }, limit: 1, depth: 0, select: { name: true } })).docs[0]?.id : undefined
 
-    // The very same request a moment ago: a second tap, or a retry after the reply was lost on the way. With anything
-    // changed it is a correction, and a request of its own. The number counts as it is dialled, not as it was typed.
-    const { phoneTyped: _, ...said } = data
-    const same = await payload.count({ collection: 'enquiries', where: { and: [{ createdAt: ago(HOUR / 6) }, IN_USE, ...Object.entries({ ...said, boutiqueChoice, piece }).map(([field, v]): Where => ({ [field]: v ? { equals: v } : { exists: false } }))] } })
-    if (same.totalDocs) return thanks()
+    const sender = senderOf(request.headers), p = payload, crowd = (word: string, sentence: string) => ({ crowd: [word, sentence] as const })
+    const done = await inTurn(payload, `requests of ${sender.slice(0, sender.length / 2)}`, async (req) => {
+      const count = async (...where: Where[]) => (await p.count({ collection: 'enquiries', where: { and: where }, req })).totalDocs
+      // The very same request a moment ago: a second tap, or a retry after the reply was lost on the way. With anything
+      // changed it is a correction, and a request of its own. The number counts as it is dialled, not as it was typed.
+      const { phoneTyped: _, ...said } = data
+      if (await count({ createdAt: ago(HOUR / 6) }, IN_USE, ...Object.entries({ ...said, boutiqueChoice, piece }).map(([field, v]): Where => ({ [field]: v ? { equals: v } : { exists: false } })))) return null
 
-    const sender = senderOf(request.headers), crowd = await tooMany(payload, sender)
-    if (crowd) return reply(429, { ok: false, errors: { form: `${crowd[1]} ${await numbersToCall(payload)}` } }, `error=${crowd[0]}`)
-    const recent = (await payload.count({ collection: 'enquiries', where: { and: [{ sender: { equals: sender } }, { createdAt: ago(HOUR) }] } })).totalDocs
-    const refused = recent >= PER_HOUR.refused ? ['many', 'Too many requests have come from this connection.']
-      : doubt?.robot && (await payload.count({ collection: 'enquiries', where: { and: [{ mail: { equals: 'doubtful' } }, { createdAt: ago(24 * HOUR) }] } })).totalDocs >= ROBOTS_PER_DAY ? ['robots', AMONG_ROBOTS] : null
-    if (refused) return reply(429, { ok: false, errors: { form: `${refused[1]} ${await numbersToCall(payload)}` } }, `error=${refused[0]}`)
-    if (!doubt && recent >= PER_HOUR.marked) doubt = { reason: `Request number ${recent + 1} from this connection within an hour.`, robot: false }
-    // From everywhere together. Robots are left out, or they could stop the mails about everybody else.
-    const lately = (where: Where) => payload!.count({ collection: 'enquiries', where: { and: [{ createdAt: ago(HOUR) }, where] } }).then((r) => r.totalDocs)
-    const many = !doubt?.robot && (await lately({ mail: { not_equals: 'doubtful' } })) >= MANY_PER_HOUR
-    if (many) doubt = { reason: `${doubt ? doubt.reason + ' ' : ''}Very many requests came in within this hour.`, robot: false }
-    const mail = doubt?.robot ? 'doubtful' : !process.env.SMTP_HOST ? 'off' : many ? 'many' : 'waiting'
-
-    const doc = await payload.create({ collection: 'enquiries', data: { ...data, boutiqueChoice, boutique: boutique?.id, piece, sender, doubt: doubt?.reason, status: 'new', mail } })
+      const many = await tooMany(req, sender)
+      if (many) return crowd(...many)
+      const recent = await count({ sender: { equals: sender } }, { createdAt: ago(HOUR) })
+      if (recent >= PER_HOUR.refused) return crowd('many', 'Too many requests have come from this connection.')
+      if (doubt?.robot && (await count({ mail: { equals: 'doubtful' } }, { createdAt: ago(24 * HOUR) })) >= ROBOTS_PER_DAY) return crowd('robots', AMONG_ROBOTS)
+      if (!doubt && recent >= PER_HOUR.marked) doubt = { reason: `Request number ${recent + 1} from this connection within an hour.`, robot: false }
+      // From everywhere together. Robots are left out, or they could stop the mails about everybody else.
+      const held = !doubt?.robot && (await count({ createdAt: ago(HOUR) }, { mail: { not_equals: 'doubtful' } })) >= MANY_PER_HOUR
+      if (held) doubt = { reason: `${doubt ? doubt.reason + ' ' : ''}Very many requests came in within this hour.`, robot: false }
+      const mail = doubt?.robot ? 'doubtful' : !process.env.SMTP_HOST ? 'off' : held ? 'many' : 'waiting'
+      return { mail, doc: await p.create({ collection: 'enquiries', data: { ...data, boutiqueChoice, boutique: boutique?.id, piece, sender, doubt: doubt?.reason, status: 'new', mail }, req }) }
+    })
+    if (!done) return thanks()
+    if ('crowd' in done) return reply(429, { ok: false, errors: { form: `${done.crowd[1]} ${await numbersToCall(payload)}` } }, `error=${done.crowd[0]}`)
+    const { doc, mail } = done
 
     // The next one may find the database gone, and then the numbers have to be known.
     if (!numbersKnown()) after(() => numbersToCall(payload))
     // Tell the boutique, once the visitor has their answer. The request is stored by now, whatever happens to the mail.
     if (mail === 'waiting' || mail === 'many') {
-      const p = payload
       try {
         const job = mail === 'many' ? await dueHeldBack(p) : await p.jobs.queue({ task: 'mail-enquiry', input: { enquiry: doc.id } })
         if (job) after(() => p.jobs.runByID({ id: job.id, silent: true }).catch((e) => p.logger.error({ enquiry: doc.id, ...fault(e) }, 'The email about an enquiry waits for the timed call.')))

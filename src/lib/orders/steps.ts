@@ -11,7 +11,7 @@ import { ensureLink, moreTime } from './link'
 import { atRazorpay, lookAtMoney } from './money'
 import { sealedPan } from './place'
 import { waysOf } from './quote'
-import { can, clashOf, DONE_BY_HAND, goesTo, LIMITS, moveOrder, newToken, openAlarms, orderNow, returnUntil, STEPS, together, Unsure } from './rules'
+import { can, clashOf, DETAILS, DONE_BY_HAND, goesTo, LIMITS, moveOrder, newToken, openAlarms, orderNow, returnUntil, seenOf, STEPS, together, Unsure } from './rules'
 import { letWaiting, markPaid, moneyIsHere, NO_PAN, nobodyPays, pieceOf, readRefunds, settling } from './settle'
 
 /**
@@ -273,7 +273,7 @@ const DO: Record<string, (x: X) => Made | Promise<Made>> = {
   'take-back': (x) => {
     const { o, typed, at, iso } = x, why = one(typed.why, [...(o.madeToOrder ? [] : (['mind'] as const)), ...WHY, 'lost']), lost = why === 'lost', until = returnUntil(o)
     // Whoever has told us by the end of the seventh day is in time, whenever the piece comes.
-    const over = why === 'mind' && until && until < at && !(o.returnWhy === 'mind' && o.returnAskedAt && new Date(o.returnAskedAt) <= until), bad = wrong({ why, here: lost || ticked(x, 'here'), agree: !over || ticked(x, 'agree') })
+    const over = why === 'mind' && until && until < at && !(o.returnWhy === 'mind' && o.returnAskedAt && new Date(o.returnAskedAt) <= until), bad = wrong({ why, here: lost || ticked(x, 'here'), gone: !lost || o.state !== 'sent' || ticked(x, 'gone'), agree: !over || ticked(x, 'agree') })
     return bad.length ? bad : { data: { ...owed(x), returnWhy: why, pieceHereAt: lost ? null : iso, repairSince: null }, note: words(typed.note), ids: { why }, buyer: 'taken-back', house: 'house-refund', over: ENDED }
   },
   'refunded-otherwise': ({ o, typed, iso }) => {
@@ -313,7 +313,7 @@ const READ = ['paymentId', 'packingAt', 'workToldAt', 'sentAt', 'deliveredAt', '
 const asRead = (o: Order, boxes: string[]): Where[] => [...new Set<string>([...READ, ...boxes])].map((box) => { const was = plain(o[box as keyof Order]); return { [box]: was === null ? { exists: false } : { equals: was } } })
 
 /** The row, its line, its mails and its alarms, all or nothing. Null: somebody was faster. `again`: the same button was pressed twice at once, and what is there now has to be read. */
-async function write({ deps, now: { order: o, events }, name, rule, by, at }: X, { data = {}, text, note, ids, kind, buyer, house, mails = [], over, done, rings, key }: Change): Promise<Order | null | 'again'> {
+async function write({ deps, now: { order: o, events }, name, rule, typed, by, at }: X, { data = {}, text, note, ids, kind, buyer, house, mails = [], over, done, rings, key }: Change): Promise<Order | null | 'again'> {
   const { state = goesTo(rule, o), ...boxes } = data, said = { ...sign(by), ...(ids ? { ids } : {}), ...(text ? { text } : {}) }, first = events.filter((e) => e.kind === 'alarm' && e.what === rings)
   const alarm = rings && !openAlarms(events, rings).length ? alarmLines(rings, ids, at, { key: `alarm:${rings}:${o.id}:${first.length}`, mail: rings !== 'wish' }) : []
   const lines: NewEvent[] = [
@@ -321,7 +321,7 @@ async function write({ deps, now: { order: o, events }, name, rule, by, at }: X,
   ]
   try {
     return await together(deps.payload, async (t) => {
-      const row = await t.move({ id: o.id, state: o.state, and: asRead(o, Object.keys(boxes)) }, { state, ...boxes })
+      const row = await t.move({ id: o.id, state: o.state, and: asRead(o, [...Object.keys(boxes), ...(typed.stood ? DETAILS : [])]) }, { state, ...boxes })
       for (const e of lines) await t.write({ ...e, order: o.id })
       if (over) await t.close({ order: o.id, codes: over })
       if (done) await t.close({ id: done })
@@ -340,6 +340,8 @@ async function press(deps: Deps, id: number, name: string, typed: Typed, by: Act
   const read = async (): Promise<Said | { x: X; change: Change }> => {
     const now = await orderNow(payload, { id }), may = now && act ? can(now, name, by, site) : 'not-now'
     if (!now || !act || may !== true) return now && doneAlready(now, name, by, at) ? yes({ name }, now.order) : no(may === true ? 'not-now' : may)
+    // Somebody has corrected the details since this screen was opened: the parcel is for the old address, or the form would bring it back.
+    if (typed.stood && typed.stood !== seenOf(now.order)) return late()
     const o = now.order, x: X = { deps, now, o, name, rule: STEPS.find((r) => r.step === name && r.from.includes(o.state))!, typed, by, site, at, iso: at.toISOString(), today: indiaDate(at) }, made = await act(x)
     return Array.isArray(made) ? no('missing', made) : !('ok' in made) ? { x, change: made } : !made.ok && made.code === 'changed-meanwhile' ? late() : made
   }

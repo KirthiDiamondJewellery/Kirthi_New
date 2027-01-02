@@ -105,10 +105,10 @@ export type T = {
   move: (where: Where1, data: Partial<Order>) => Promise<Order>               // the row must still be as expected, or all is undone
   also: (where: Where1, data: Partial<Order>) => Promise<Order | null>        // a neighbour: if it is not as expected, nothing happens to it
   write: (event: NewEvent) => Promise<void>
-  /** Waits until nobody else is at this, and looks then. What the one before has written is seen. */
-  alone: <X>(thing: string, look: (req: PayloadRequest) => Promise<X>) => Promise<X>
   /** Ends open alarms (12.4): one of them by its number, or all of these kinds on this order. `order: null` means those that belong to no order. Says whether there was one. */
   close: (alarms: { id: number } | { order: number | null; codes: AlarmCode[] }) => Promise<boolean>
+  /** Before anything is written: nobody else does anything with these things until this is over, and then it is looked once more whether there is still room. If not, all is undone. */
+  alone: (things: string[], room: (req: PayloadRequest) => Promise<boolean>) => Promise<void>
 }
 /** One step of an order (7.2) or on a piece (7.3): who may press it, from which states, and where it leads. `to: null` leaves the state as it is. `here`: the money is looked at first (11.4). */
 export type StepRule = { step: string; who: ('buyer' | 'everybody' | 'staff' | 'owner' | 'site')[]; from: State[]; to: State | null; here?: (o: Order) => boolean }

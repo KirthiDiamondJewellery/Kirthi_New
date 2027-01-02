@@ -1,5 +1,6 @@
-import { sql } from '@payloadcms/db-postgres'
-import { APIError, type PayloadRequest } from 'payload'
+import { randomUUID } from 'node:crypto'
+import { type PostgresAdapter, sql } from '@payloadcms/db-postgres'
+import { APIError, type Payload, type PayloadRequest } from 'payload'
 
 type Step = { execute: (q: unknown) => Promise<{ rows: Record<string, unknown>[] }> }
 /** The transaction in which this request saves. */
@@ -34,4 +35,18 @@ export async function atOnce(req: PayloadRequest, write: () => Promise<unknown>)
   const step = await stepOf(req), before = step && (await step.execute(sql`SELECT txid_current_if_assigned() AS written`)).rows[0].written
   await write()
   if (step && !before) await step.execute(sql`COMMIT AND CHAIN`)
+}
+
+/**
+ * The same for what comes from a form of the site: look how many there are, and store one more. Of a hundred that are sent
+ * in one moment each would otherwise look before the others are stored, and no limit would hold. All of `work` goes over
+ * this one connection, with the `req` it is given. When the database does not store it, this throws.
+ */
+export async function inTurn<T>(payload: Payload, thing: string, work: (req: PayloadRequest) => Promise<T>): Promise<T> {
+  const db = payload.db as unknown as PostgresAdapter, transactionID = randomUUID()
+  return db.drizzle.transaction(async (step) => {
+    db.sessions[transactionID] = { db: step, resolve: async () => {}, reject: async () => {} }
+    const req = { payload, transactionID, context: {} } as unknown as PayloadRequest
+    try { await oneAtATime(req, thing); return await work(req) } finally { delete db.sessions[transactionID] }
+  })
 }

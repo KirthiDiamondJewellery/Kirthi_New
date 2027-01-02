@@ -166,6 +166,12 @@ describe('nobody is thanked for a request that is not stored', () => {
     expect(all[30]).toMatchObject({ status: 429, body: { ok: false } })
     expect(all[30].body.errors!.form).toContain('+91 98470 86990')
   })
+  it('a flood in one moment gets no further than one that comes bit by bit, and a double tap is one request', async () => {
+    const all = await Promise.all(Array.from({ length: 40 }, (_, i) => send({ ...person, name: `Visitor ${i}`, t: minutes(1) }, '10.1.1.1')))
+    expect([all.filter((r) => r.status === 200).length, all.filter((r) => r.status === 429).length, (await stored()).length]).toEqual([30, 10, 30])
+    expect((await Promise.all([0, 1].map(() => send({ ...person, name: 'Tapped Twice', t: minutes(1) }, '10.1.1.2')))).map((r) => r.status)).toEqual([200, 200])
+    expect((await stored()).filter((d) => d.name === 'Tapped Twice')).toHaveLength(1)
+  })
   it('five hundred machines in a day keep out the next machine, and nobody else', async () => {
     const past = async (mail: string, doubt: string) => { for (let i = 0; i < 500; i += 50) await Promise.all(Array.from({ length: 50 }, (_, n) => payload.create({ collection: 'enquiries', data: { name: `Early ${i + n}`, phone: '+919000000002', status: 'new', mail, doubt, sender: 'one line' } as never }))) }
     // Marked, but taken for people. One line alone can send as many in seventeen hours.

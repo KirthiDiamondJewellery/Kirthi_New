@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { BlockList, isIP } from 'node:net'
-import type { Payload, Where } from 'payload'
+import type { PayloadRequest, Where } from 'payload'
 import { noteLostRequest } from './failed'
 import { ago } from './timedCall'
 
@@ -40,8 +40,8 @@ const PER_RANGE = 150
 const PER_DAY = 3000
 
 /** Why a request is refused although its own line has not sent many: a word for the contact page, and the sentence. */
-export async function tooMany(payload: Payload, sender: string): Promise<[word: string, sentence: string] | null> {
-  const count = async (since: number, where: Where = {}) => (await payload.count({ collection: 'enquiries', where: { and: [{ createdAt: { greater_than: ago(since) } }, where] } })).totalDocs
+export async function tooMany(req: PayloadRequest, sender: string): Promise<[word: string, sentence: string] | null> {
+  const count = async (since: number, where: Where = {}) => (await req.payload.count({ collection: 'enquiries', req, where: { and: [{ createdAt: { greater_than: ago(since) } }, where] } })).totalDocs
   const [day, range] = await Promise.all([count(24 * 3600_000), count(3600_000, { sender: { contains: sender.slice(0, HALF) } })])
   if (day >= PER_DAY) {
     noteLostRequest(new Error(`${PER_DAY} requests came in within a day. No more are stored until there are fewer.`))

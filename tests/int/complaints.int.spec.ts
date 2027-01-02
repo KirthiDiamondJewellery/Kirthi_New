@@ -102,6 +102,14 @@ describe('the form for complaints', () => {
     vi.spyOn(payload, 'count').mockImplementation(async (o) => ({ totalDocs: JSON.stringify(o.where).includes('sender') ? 0 : 300 }))
     expect(await send({ text: 'too much' })).toMatchObject({ kept: null, form: `Very many complaints came in today, and yours could not be recorded. ${CALL}` })
   })
+  it('nor by sending many in one moment, and a double tap is one complaint', async () => {
+    const all = await Promise.all(Array.from({ length: 20 }, (_, i) => send({ text: `At once ${i}` })))
+    expect([all.filter((x) => x.kept).length, (await rows()).length, (await mails()).filter(([, , to]) => to === 'buyer').length]).toEqual([5, 5, 5])
+    ip = '10.7.99.1'
+    const [a, b] = await Promise.all([send({ text: 'Tapped twice' }), send({ text: 'Tapped twice' })])
+    expect(a.kept?.number).toBe(b.kept?.number)
+    expect(await rows()).toHaveLength(6)
+  })
   it('says so when it could not be recorded, and whom to call, and writes nothing private into the log', async () => {
     const logged = vi.spyOn(payload.logger, 'error').mockImplementation(() => {}); vi.spyOn(payload, 'create').mockRejectedValue(new Error(`invalid input: ${GOOD.name}, ${GOOD.text}`))
     const state = await send()

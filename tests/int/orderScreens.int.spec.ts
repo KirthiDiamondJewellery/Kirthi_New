@@ -205,8 +205,12 @@ describe('the tab “Check”', () => {
     await payload.updateGlobal({ slug: 'selling', data: { alertsTo: ['one@test.invalid', 'two@test.invalid'] }, context: { internal: true } })
     const sent = await press('editor', PROOF, { do: 'send' }), stamp = new URL(sent.to!, HOUSE).searchParams.get('stamp')!
     expect([said(sent), mail.mock.calls.map((c) => c[0].to), stamp.includes(code())]).toEqual(['sent', ['one@test.invalid', 'two@test.invalid'], false])
-    const wrong = String((Number(code()) + 1) % 1_000_000).padStart(6, '0'), old = signTime(`${payload.secret}:proof:${code()}`, Date.now() - 61 * 60_000)
+    const wrong = String((Number(code()) + 1) % 1_000_000).padStart(6, '0'), old = signTime(`${payload.secret}:proof:${mailServer()}:${code()}`, Date.now() - 61 * 60_000)
     for (const input of [{ code: wrong, stamp }, { code: '', stamp }, { code: code(), stamp: '' }, { code: code(), stamp: old }]) expect([input, said(await press('editor', PROOF, { do: 'confirm', ...input }))]).toEqual([input, 'no-code'])
+    // Another server was entered since. What came from the one before says nothing of it.
+    vi.stubEnv('SMTP_HOST', 'other.test.invalid')
+    expect(said(await press('editor', PROOF, { do: 'confirm', code: code(), stamp }))).toBe('no-code')
+    vi.stubEnv('SMTP_HOST', 'smtp.test.invalid')
     expect(await proven()).toEqual([false, null])
     // Typed as it stands in many mails, with a blank in the middle.
     expect([said(await press('editor', PROOF, { do: 'confirm', code: ` ${code().slice(0, 3)} ${code().slice(3)} `, stamp })), await proven()]).toEqual(['proven', [true, mailServer()]])

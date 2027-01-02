@@ -91,7 +91,7 @@ export async function placeOrder(deps: Deps, { slug, form, sender }: { slug: str
       const { data } = checked, others: Where = { token: { not_equals: token } }
       // The clock may end that one. It asks Razorpay first, and can find that the piece is paid.
       if (holder?.state === 'awaiting') { await settle(deps, holder.id, 'timer'); continue }
-      /** What of this buyer, or of this connection, is enough: an order for the same piece that still waits, or a sentence. Asked now, and once more when nobody else is ordering at the same moment. */
+      /** What of this buyer, or of this connection, is enough: an order for the same piece that still waits, or a sentence. Asked now, and once more when the order is written: of many that are sent in one moment, each has looked before the others were stored. */
       const enough = async (req?: PayloadRequest): Promise<Order | string | null> => {
         if ((await payload.count({ collection: 'orders', where: { and: [others, { sender: { equals: sender } }, { placedAt: { greater_than: new Date(now.getTime() - HOUR).toISOString() } }] }, req, overrideAccess: true })).totalDocs >= LIMITS.ordersAnHour) return SAYS.many
         const his = await ordersOf(payload, data, mode, req), waiting = his.filter((o) => o.state === 'awaiting' && o.token !== token && lockSays(lockOf(o), now).why), here = waiting.find((o) => idOf(o.piece) === piece.id)
@@ -104,7 +104,7 @@ export async function placeOrder(deps: Deps, { slug, form, sender }: { slug: str
       const already = await enough()
       if (already) return back(typeof already === 'string' ? already : await waitsAlready(deps, already, data, now), more)
 
-      const order = await make({ deps, site, piece, quote, hold, data, secret: checked.secret, token, sender, mode, enough })
+      const order = await make({ deps, site, piece, quote, hold, data, secret: checked.secret, token, sender, mode, room: async (req) => !(await enough(req)) })
       if (order) { await afterwards(deps, order); return to(token, 'place') }
     }
     return (await orderNow(payload, { token })) ? to(token) : back(SAYS.held)
@@ -117,14 +117,13 @@ export async function placeOrder(deps: Deps, { slug, form, sender }: { slug: str
 }
 
 /** The order, its line and its mail, and the hold that steps back for it: all of it or nothing. Null: somebody was faster, or this buyer has enough by now. */
-async function make({ deps, site: { s, facts, boutiques }, piece, quote, hold, data, secret, token, sender, mode, enough }: { deps: Deps; site: Site; piece: Piece; quote: Quote; hold: Order | null; data: Partial<Order>; secret?: Secret; token: string; sender: string; mode: Order['mode']; enough: (req: PayloadRequest) => Promise<unknown> }): Promise<Order | null> {
+async function make({ deps, site: { s, facts, boutiques }, piece, quote, hold, data, secret, token, sender, mode, room }: { deps: Deps; site: Site; piece: Piece; quote: Quote; hold: Order | null; data: Partial<Order>; secret?: Secret; token: string; sender: string; mode: Order['mode']; room: (req: PayloadRequest) => Promise<boolean> }): Promise<Order | null> {
   const now = deps.now(), at = now.toISOString(), reference = newReference(), copy = pieceCopyOf(piece, { s }), made = copy.madeToOrder, price = quote.price!
   const payBy = quote.byTransfer ? endOfNextWorkingDay(now, boutiques) : new Date(now.getTime() + s.payMinutes * MINUTE), holdUntil = quote.byTransfer ? payBy : new Date(payBy.getTime() + LIMITS.extraHold)
   const terms = [termsFor(piece, quote.ways, facts), ...(made ? [FOR_ME] : [])].join('\n\n')
   try {
     return await together(deps.payload, async (t) => {
-      // Twelve forms for twelve pieces at the same moment: each is counted after the one before it is stored.
-      if (await t.alone('place an order', enough)) return null
+      await t.alone([sender, data.phoneClean, data.buyerEmail?.toLowerCase()].filter(Boolean).map((x) => `orders of ${x}`), room)
       if (hold?.state === 'held') await t.move({ id: hold.id, state: 'held', and: [{ holdUntil: { greater_than: at } }] }, { state: 'released', holdsPiece: null })
       const order = await t.make({
         mode, state: 'awaiting', reference, token, title: `${reference}, ${piece.name}`, sender, cameFrom: hold?.id ?? null, piece: piece.id, madeToOrder: made, holdsPiece: made ? null : lockKey(mode, piece.id),
