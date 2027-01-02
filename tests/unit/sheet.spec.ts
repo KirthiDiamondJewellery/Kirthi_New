@@ -86,6 +86,14 @@ describe('what the apps on a phone and other programs write', () => {
     for (const xml of [Buffer.from(`\ufeff${words}`), little, Buffer.from(little).swap16()]) expect(read(zip({ ...parts(['Pieces']), 'xl/worksheets/sheet1.xml': xml }))).toEqual({ Pieces: [[1, 'Café ₹ മോതിരം']] })
     expect(read(zip({ ...parts(['Pieces']), 'xl/worksheets/sheet1.xml': Buffer.from(words.replace(/ ₹.*?</, '<'), 'latin1') }))).toBe('“pieces.xlsx” is damaged, or was not copied whole. Copy it once more. If that does not help, open it in Excel and save it again.')
   })
+  it('calls a list of words by a name of its own, which is neither followed nor written out', () => {
+    const bomb = `<?xml version="1.0"?><!DOCTYPE lolz [<!ENTITY a "aaaaaaaaaa"><!ENTITY b "&a;&a;&a;&a;"><!ENTITY file SYSTEM "file:///etc/hostname">]><worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>&b;&file;</t></is></c><c r="B1" t="inlineStr"><is><t>&#99;</t></is></c></row></sheetData></worksheet>`
+    expect(page('', { 'xl/worksheets/sheet1.xml': bomb })).toEqual({ Pieces: [[1, '&b;&file;', 'c']] })
+    expect(page('<row r="1"><c r="A1" t="inlineStr"><is><t>&#x110000;</t></is></c></row>')).toContain('is damaged')
+  })
+  it('has a picture in a cell itself, which WPS writes as a formula and Excel as a fault', () => {
+    expect(page('<row r="1" spans="1:3"><c r="A1" s="1" t="str"><f>_xlfn.DISPIMG(&quot;ID_3F2A&quot;,1)</f><v>=DISPIMG("ID_3F2A",1)</v></c><c r="B1" t="e" vm="1"><v>#VALUE!</v></c><c r="C1"><v>4.2</v></c></row>', { 'xl/cellimages.xml': '<etc:cellImages/>' })).toEqual({ Pieces: [[1, '=DISPIMG("ID_3F2A",1)', { fault: '#VALUE!' }, 4.2]] })
+  })
   it('has pictures in it, which are counted, because nobody sees that they are not read', () => {
     const one = (more: Record<string, string>) => sheetsIn('pieces.xlsx', zip({ ...parts(['Pieces']), 'xl/worksheets/sheet1.xml': '<worksheet/>', ...more })).pictures
     expect([one({}), one({ 'xl/media/image1.jpeg': 'x', 'xl/media/image2.PNG': 'x', 'xl/drawings/drawing1.xml': '<x/>' })]).toEqual([0, 2])

@@ -428,6 +428,15 @@ describe('each piece and each photograph', () => {
     expect([did(await load(own))[1], await photographs(await piece('L1'))]).toEqual([['L1, Invented L1'], ['L1-1.webp', 'l1 (2).webp']])
   }, 60_000)
 
+  it('sends one photograph after another, so that two hundred of them need no more memory than one', async () => {
+    const names = Array.from({ length: 24 }, (_, i) => `T${1 + (i % 4)}-${1 + Math.floor(i / 4)}.jpg`), own = await folderWith({ Pieces: ['T1', 'T2', 'T3', 'T4'].map((r) => one(r)) }, Object.fromEntries(names.map((n) => [n, photo(n)])))
+    const real = payload.create.bind(payload) as (o: unknown) => Promise<unknown>, at: [string, number][] = []
+    let now = 0
+    vi.spyOn(payload, 'create').mockImplementation((async (o: Loose) => { at.push([o.collection, ++now]); try { return await real(o) } finally { now-- } }) as never)
+    expect((await load(own)).photographs.made).toHaveLength(24)
+    expect([at.filter(([list]) => list === 'media').length, at.filter(([list, n]) => ['media', 'pieces'].includes(list) && n > 1)]).toEqual([24, []])
+  }, 60_000)
+
   it('stops with a sentence when a photograph is exchanged while the rest is loaded', async () => {
     const own = await folderWith({ Pieces: [one('M1')] }, { 'M1-1.jpg': photo('picture 18') }), read = await readPieces(own, await config)
     await writeFile(path.join(own, 'M1-1.jpg'), await photo('picture 19'))
