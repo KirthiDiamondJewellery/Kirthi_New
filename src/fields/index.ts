@@ -25,6 +25,9 @@ export const neededEntry: RelationshipFieldSingleValidation = (v, options) => re
 export const whole = (min: number, max = Infinity): NumberFieldSingleValidation => (v) =>
   v === null || v === undefined || (Number.isInteger(v) && Number(v) >= min && Number(v) <= max) || `Write a whole number${max < Infinity ? ` from ${min} to ${max}` : `, at least ${min}`}.`
 
+/** A box for an amount. A part of a rupee is a slip, and labour in per cent would be left out of the price. Nothing at all is 0. */
+export const rupees = (min: number, says: string): NumberFieldSingleValidation => (v) => !v || Number(v) >= min || says
+
 export const gallery = (name: string, label: string, description?: string): Field => ({
   name, label, type: 'array', labels: { singular: 'Image or film', plural: 'Images and films' }, admin: { description, initCollapsed: true, components: { afterInput: ['@/components/admin/SeveralAtOnce#SeveralAtOnce'] } },
   fields: [neededMedia('item', 'Image or film'), { name: 'caption', type: 'text' }, { name: 'credit', type: 'text', admin: { description: 'Photographer or videographer.' } }],

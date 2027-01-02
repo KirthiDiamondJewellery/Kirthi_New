@@ -10,7 +10,7 @@ import { gapsIn } from '@/lib/gaps'
 import { dayInWords } from '@/lib/india'
 import { entriesIn, isAddress, leadsTo, linksIn, pathOnly, tidyLink } from '@/lib/links'
 import { readLive } from '@/lib/live'
-import { type MediaLike, originalProblems, provenanceProblems } from '@/lib/mediaRules'
+import { cannotBeShown, type MediaLike, originalProblems, provenanceProblems } from '@/lib/mediaRules'
 import { placeOf } from '@/lib/placeOf'
 import { isFile } from '@/lib/redirects'
 import { quoteProblem, testimonialsIn } from '@/lib/testimonials'
@@ -94,8 +94,7 @@ export async function checkPublishable(req: PayloadRequest, fields: Field[], dat
     const name = (m: MediaLike) => `“${m.filename ?? m.id}”`
     for (const m of items) {
       if (m.provenance === 'ai-extended') extended.push(name(m))
-      const issues = provenanceProblems(m)
-      if (issues.length) problems.push(`${name(m)} cannot be shown yet: ${issues.join(' ')}`)
+      problems.push(...cannotBeShown(m))
       const poster = beneath.find((b) => b.id === m.poster), still = poster ? provenanceProblems(poster) : []
       if (still.length) problems.push(`${name(poster!)}, the poster frame of ${name(m)}, cannot be shown yet: ${still.join(' ')}`)
       for (const made of poster ? [m, poster] : [m]) {

@@ -17,6 +17,7 @@ import { ORIGIN, pieceCopyOf, quoteOf } from '@/lib/orders/quote'
 import { either, termsFor, text } from '@/lib/orders/texts'
 import { moment, money } from '@/lib/orders/words'
 import { entries } from '@/lib/shown'
+import { capital, caratsInWords, factsInWords, metalInWords, reportInWords, stoneInWords } from '@/lib/pieceWords'
 import { breadcrumbList, product } from '@/lib/structuredData'
 import { absoluteUrl, langOf, sentences, tie } from '@/lib/text'
 
@@ -77,9 +78,9 @@ export default async function PiecePage({ params }: Props) {
     needsPan ? text('pan', house, null) : null,
   ].filter((x) => x !== null)
   const cells: [string, string | null | undefined, boolean?][] = [
-    ['Metal', [piece.metal, purity].filter(Boolean).join(', ')], ['Hallmark', hallmark], ['Weight', weight],
+    ['Metal', metalInWords(piece)], ['Hallmark', hallmark], ['Weight', weight],
     ['Size', sentences(piece.dimensions, piece.sizes, piece.isRing && piece.ringInside ? `Inner diameter ${piece.ringInside} mm` : null)],
-    ['Availability', availability], ['Lead time', sells ? null : piece.leadTime], ['Made to order', piece.customisable, true], ['Care', piece.care, true],
+    ['Availability', availability], ['Lead time', sells ? null : piece.leadTime], ['On request', piece.customisable, true], ['Care', piece.care, true],
   ]
   const bench = cells.filter(([, v]) => v)
   // What a chat about this piece begins with, here and in the enquiry sheet.
@@ -134,14 +135,14 @@ export default async function PiecePage({ params }: Props) {
       {bench.length > 1 || stones.length ? (
         <section className="wrap" style={{ paddingTop: 0 }}>
           <h2 className="sec">The details</h2>
-          <dl className="bench">{bench.map(([k, v, wide]) => <div key={k} className={wide ? 'wide' : undefined}><dt className="mono">{k}</dt><dd>{tie(v)}</dd></div>)}</dl>
+          <dl className="bench">{bench.map(([k, v, wide]) => <div key={k} className={wide ? 'wide' : undefined}><dt className="mono">{k}</dt><dd>{tie(capital(v!))}</dd></div>)}</dl>
           {stones.length ? (
             <ul className="stones" style={{ marginTop: 18 }}>
               {stones.map((s, i) => {
-                const known = [s.origin && ORIGIN[s.origin], s.treatment, s.colour && `Colour ${s.colour}`, s.clarity && `Clarity ${s.clarity}`, s.cut && `Cut ${s.cut}`, s.setting && `${s.setting} setting`].filter(Boolean).join(', ')
+                const known = [s.origin && ORIGIN[s.origin], factsInWords(s)].filter(Boolean).join(', ')
                 return <li key={s.id ?? i}>
-                  <h3>{tie([s.count && s.count > 1 ? `${s.count} ×` : null, s.shape, s.type].filter(Boolean).join(' '))}</h3>
-                  {s.carat ? <span className="mono">{tie(`${s.carat} ct`)}</span> : <span />}
+                  <h3>{tie(stoneInWords(s))}</h3>
+                  {s.carat ? <span className="mono">{tie(caratsInWords(s.carat))}</span> : <span />}
                   {known ? <p>{known}</p> : null}
                 </li>
               })}
@@ -153,7 +154,7 @@ export default async function PiecePage({ params }: Props) {
       {piece.certificateLab || piece.certificateNumber ? (
         <section className="wrap" style={{ paddingTop: 0 }}>
           <h2 className="sec">Certificate</h2>
-          <p className="report">{[piece.certificateLab ? `${piece.certificateLab} report` : 'Report', piece.certificateNumber].filter(Boolean).join(' ')}</p>
+          <p className="report">{reportInWords(piece)}</p>
           {why === null || f.certification ? <p className="sub" style={{ fontSize: 15, marginTop: 4 }}>{why === null ? 'The grading report belongs to this piece and comes with it. Ask us if you would like to see it before you buy.' : tie(f.certification)}</p> : null}
         </section>
       ) : null}

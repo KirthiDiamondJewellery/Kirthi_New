@@ -30,10 +30,11 @@ async function referring(payload: Payload, library: Library, ids: Id[], req?: Pa
   for (const c of payload.config.collections) {
     // A photograph can carry the paper in which the people shown agree.
     if (LISTS.includes(c.slug) && !(library === 'documents' && c.slug === 'media')) continue
-    // Both what is on the site and the newest draft: either may show the item when the other no longer does.
+    // Both what is on the site and the newest draft: either may show the item when the other no longer does. The row of an
+    // entry that is not on the site still holds an older draft, which nobody sees any more.
     for (const draft of c.versions?.drafts ? [false, true] : [false])
       for (let page = 1; ; page++) {
-        const res = await payload.find({ collection: c.slug, depth: 0, limit: 200, page, draft, trash, overrideAccess: true, req })
+        const res = await payload.find({ collection: c.slug, depth: 0, limit: 200, page, draft, trash, ...(c.versions?.drafts && !draft && { where: { _status: { not_equals: 'draft' } } }), overrideAccess: true, req })
         for (const d of res.docs as unknown as Record<string, unknown>[])
           note(collectUploads(c.fields, d, library), { area: c.slug, id: d.id as number, title: `${headingOf(d)}${d.deletedAt ? ', in the trash' : ''}`, published: !d.deletedAt && (!d._status || d._status === 'published') })
         if (!res.hasNextPage) break

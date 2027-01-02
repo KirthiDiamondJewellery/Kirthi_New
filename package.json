@@ -17,6 +17,7 @@
     "bring:files": "tsx scripts/files.ts bring",
     "clean:copy": "tsx scripts/clean-copy.ts",
     "load:addresses": "cross-env NODE_OPTIONS=--no-deprecation payload run scripts/load-addresses.ts",
+    "load:pieces": "cross-env NODE_OPTIONS=--no-deprecation payload run scripts/load-pieces.ts",
     "load:texts": "cross-env NODE_OPTIONS=--no-deprecation payload run scripts/load-texts.ts",
     "owner:link": "cross-env NODE_OPTIONS=--no-deprecation payload run scripts/owner-link.ts",
     "try": "tsx scripts/try.ts",

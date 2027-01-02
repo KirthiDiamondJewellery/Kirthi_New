@@ -9,6 +9,8 @@ const rupees = (n: number) => Math.round(n)
 const FINE = { '9kt': 375, '14kt': 585, '18kt': 750, '20kt': 833, '22kt': 916, '23kt': 958, '24kt': 995 }
 type Purity = keyof typeof FINE
 export const PURITIES = Object.keys(FINE) as Purity[], NO_GOLD = 'none'
+/** The one that is chosen beforehand in the admin. */
+export const USUAL_PURITY = '18kt'
 const isPurity = (p?: string | null): p is Purity => Boolean(p && p in FINE)
 /** "18 carat (750)", wherever it is read: in the admin, on the page, in the price and on the papers. */
 export const purityInWords = (p?: string | null) => (isPurity(p) ? `${p.slice(0, -2)} carat (${FINE[p]})` : null)

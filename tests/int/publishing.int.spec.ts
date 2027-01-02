@@ -141,6 +141,17 @@ describe('a live page with a newer draft waiting', () => {
   })
 })
 
+describe('a draft that was never on the site', () => {
+  it('lets go of a picture as soon as it no longer has it', async () => {
+    const m = await payload.create({ collection: 'media', data: {} as never, file: { data: png, mimetype: 'image/png', name: 'given-up.png', size: png.length } })
+    const p = await piece({ name: 'Begun with a picture', images: [{ image: m.id }], _status: 'draft' }, true)
+    await expect(payload.delete({ collection: 'media', id: m.id })).rejects.toThrow('Remove it first from: Begun with a picture (pieces).')
+    await change(p.id, { images: [], _status: 'draft' }, true)
+    expect(await mediaUsage(payload, m.id)).toEqual([])
+    expect((await payload.delete({ collection: 'media', id: m.id })).id).toBe(m.id)
+  })
+})
+
 describe('an article', () => {
   let author: { id: number }
   beforeAll(async () => { author = await payload.create({ collection: 'authors', data: { name: 'Test author', credentials: 'Tester' } }) })

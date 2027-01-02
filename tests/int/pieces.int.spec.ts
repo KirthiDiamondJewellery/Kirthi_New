@@ -37,6 +37,8 @@ describe('one page is one piece', () => {
   it('a HUID stands in capitals, one for each part, and nothing else is taken for one', async () => {
     const pair = await publish({ huid: ' ab12cd , ef34gh ' })
     expect([pair.status, pair.doc?.huid]).toEqual([201, 'AB12CD, EF34GH'])
+    // Two of them are written as they lie on the counter, one for each earring.
+    for (const [i, huid] of ['kd61aa/kd61ab', 'kd61aa & kd61ab', 'kd61aa and kd61ab', 'kd61aa + kd61ab'].entries()) expect((await publish({ huid: huid.replaceAll('61', `6${i + 1}`) })).doc?.huid).toBe(`KD6${i + 1}AA, KD6${i + 1}AB`)
     for (const huid of ['AB12C', 'AB12CDE', 'AB-2CD', 'BIS 750', 'KD70AA, KD70AA']) expect([huid, (await publish({ huid })).status]).toEqual([huid, 400])
     expect((await publish({ huid: '' })).doc?.huid).toBeNull()
   })
@@ -80,6 +82,14 @@ describe('one page is one piece', () => {
     // Nor does another way of writing it.
     expect((await publish({ certificateLab: 'IGI', certificateNumber: 'LG 614318888' })).status).toBe(201)
     for (const certificateNumber of ['LG614318888', 'lg-614 318 888']) expect([certificateNumber, (await publish({ certificateLab: 'IGI', certificateNumber })).says]).toEqual([certificateNumber, expect.stringContaining('This certificate number already stands on')])
+  })
+  it('so is one of several numbers that stand in one box, however they are divided', async () => {
+    const three = { certificateLab: 'GIA', certificateNumber: '2216549871, 2216549872 and 2216549873' }
+    await publish({ name: 'Trilogy', ...three })
+    const says = 'This certificate number already stands on “Trilogy” (/shop/trilogy). One piece can have only one page.'
+    for (const certificateNumber of ['2216549872', '7216549870; 2216549873', '2216549871 & 7216549871', 'GIA 1/2, 2216549873']) expect([certificateNumber, (await publish({ certificateLab: 'GIA', certificateNumber })).says]).toEqual([certificateNumber, expect.stringContaining(says)])
+    // A number that has a stroke in itself stays one number, and shares nothing with another that ends in the same way.
+    expect([(await publish({ certificateNumber: 'KDL 7 / A' })).status, (await publish({ certificateNumber: 'KDL 9 / A' })).status]).toEqual([201, 201])
   })
   it('a copy has none of these numbers, and so can be published', async () => {
     const ring = await publish({ name: 'Ring to copy', huid: 'ZZ11YY', certificateNumber: '55' })
@@ -133,6 +143,21 @@ it('of a diamond it is said whether it is natural or laboratory-grown', async ()
   expect([r.status, r.says]).toEqual([400, expect.stringContaining('Say of each diamond whether it is natural or laboratory-grown: Stones, row 2 and row 4.')])
   expect((await publish({ stones: stones.map((s) => ({ origin: 'laboratory-grown', ...s })) })).status).toBe(201)
   expect((await ask('POST', '/pieces?draft=true', { name: 'Being written', stones, _status: 'draft' })).status).toBe(201)
+  // Polki is a diamond that is not cut.
+  expect((await publish({ stones: [{ type: 'Emerald' }, { type: 'Uncut polkis' }] })).says).toContain('Say of each diamond, Polki too, whether it is natural or laboratory-grown: Stones, row 2.')
+})
+
+describe('an amount that is no amount in rupees is refused', () => {
+  const field = (name: string) => payload.collections.pieces.config.flattenedFields.find((f) => f.name === name) as unknown as { validate: (v: unknown, o: object) => unknown }
+  it('labour in per cent, or a part of a rupee, because the price would then leave it out', async () => {
+    const labour = 'Write the labour of the whole piece in rupees, not in per cent. For example 11200.', amount = 'Write the whole amount in rupees, for example 120000.'
+    const says = (name: string, value: unknown) => field(name).validate(value, { ...field(name), data: {}, siblingData: {} })
+    expect([0.14, 14, 99.5, -100].map((v) => says('labour', v))).toEqual(Array(4).fill(labour))
+    expect([null, undefined, 0, 100, 11200.5].map((v) => says('labour', v))).toEqual(Array(5).fill(true))
+    for (const name of ['diamondValue', 'colouredStoneValue', 'hallmarkCharge']) expect([name, ...[0.25, -1, null, 0, 1, 45].map((v) => says(name, v))]).toEqual([name, amount, amount, true, true, true, true])
+    const r = await publish({ labour: 14 })
+    expect([r.status, r.says]).toEqual([400, expect.stringContaining('Price > Labour (Rs)')])
+  })
 })
 
 describe('a piece comes off the site', () => {

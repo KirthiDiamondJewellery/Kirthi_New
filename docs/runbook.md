@@ -11,6 +11,7 @@ For the person who looks after the site. The people who write in it need the [ha
 | Open online buying | [Opening online buying](#opening-online-buying) |
 | Repair something | [When something breaks](#when-something-breaks), [Razorpay, its keys and its messages](#razorpay-its-keys-and-its-messages), [Back to the version before](#back-to-the-version-before), [Backups](#backups), [Restoring a backup when pieces are sold online](#restoring-a-backup-when-pieces-are-sold-online) |
 | Let somebody in again | [Somebody has lost their password](#somebody-has-lost-their-password), [Somebody has lost the phone](#somebody-has-lost-the-phone) |
+| Put in what the house has prepared | [Loading the prepared texts](#loading-the-prepared-texts), [Loading the first pieces](#loading-the-first-pieces) |
 | Look after it while it runs | [The nightly check](#the-nightly-check), [Once a month: the packages](#once-a-month-the-packages) |
 
 On 26 December 2026 nothing in this paper had been tried at either host. What happens there was read in their documents. Everything else was tried on a computer or on GitHub's machines, with stand-ins for the store, the mail server, the pooled address of a database, the secure address and the host's lock.
@@ -177,10 +178,10 @@ From the first deployment on a migration is never changed again, only followed b
 
 ## Commands against the live site
 
-Three commands write into the live database from a machine that is not the host: `pnpm owner:link`, `pnpm load:addresses` and `pnpm load:texts`. Every other one that is given the live address finds the mark of the live site and stops before it changes anything: `pnpm dev`, the tests, `pnpm payload migrate`.
+Four commands write into the live database from a machine that is not the host: `pnpm owner:link`, `pnpm load:addresses`, `pnpm load:texts` and `pnpm load:pieces`. Every other one that is given the live address finds the mark of the live site and stops before it changes anything: `pnpm dev`, the tests, `pnpm payload migrate`.
 
 1. Make a fresh copy of the repository in a folder of its own, and run `pnpm install --frozen-lockfile`.
-2. Write a file `.env` there with three lines: `DATABASE_URL` and `PAYLOAD_SECRET` from the password manager, and `NEXT_PUBLIC_SITE_URL` as it stands at the host. The link for an account leads to the address in the last one.
+2. Write a file `.env` there with three lines: `DATABASE_URL` and `PAYLOAD_SECRET` from the password manager, and `NEXT_PUBLIC_SITE_URL` as it stands at the host. The link for an account leads to the address in the last one. `pnpm load:pieces` needs a fourth, `BLOB_READ_WRITE_TOKEN`, because it brings photographs with it.
 3. Run the one command.
 4. Delete the folder. The live settings do not stay on the machine.
 
@@ -488,3 +489,28 @@ pnpm load:texts ../texts write "/heritage"
 ```
 
 Two things are different. The home page has no drafts, so its words are put in by hand. Dates and techniques have none either: they are written as long as no page on the site shows their list, and by hand after that. How the files have to look stands at the top of `src/lib/preparedFiles.ts`.
+
+## Loading the first pieces
+
+The house writes its first pieces into a spreadsheet, and one command makes drafts of them, with their photographs. The empty spreadsheet is `docs/handbook/first-pieces.xlsx`. Before you send a copy of it to a boutique, write a name and a number behind "Who to ask" on its first sheet.
+
+What comes back is a folder with the filled spreadsheet, whatever that is called now, and the photographs. Keep it beside this repository, never in it: everybody can read what lies here. Then, on a machine that has the live settings, with the version of the site that is deployed:
+
+```bash
+pnpm load:pieces ../first-pieces
+pnpm load:pieces ../first-pieces write
+```
+
+The first only looks. It names the database, what it would make, and under "Still missing" what each piece lacks before it can be published, and before it can be bought online. Mistakes in the spreadsheet are named all at once, each with its sheet, its row and its heading, and then nothing at all is loaded. "To do" is what somebody has to do in the admin, above all with a piece that the spreadsheet calls "Sold": it has to be pressed there before the piece is published. The second writes, and says the same again. The pieces wait as drafts under **The Boutique**, **Pieces**, in the order of the spreadsheet. Nothing goes on the site by it.
+
+The photographs go into the file store, one after another, through the same rules as from the admin. For that the file `.env` needs the key of the store as `BLOB_READ_WRITE_TOKEN`. The command first asks the store whose it is. If store and database do not belong together, it stops before anything is written.
+
+It can be stopped and run again at any time. Run it again when the spreadsheet has changed, when more photographs have come, or when a collection that it asked for under "To do" is in the admin. Only what has changed is renewed. What somebody in the house has written, changed, planned, published or thrown away stays as it is, and is named under "Left as it is": such a piece is looked after in the admin from then on, no longer in the spreadsheet. A piece or a photograph that was deleted for good is made again only when its number, or the name of its file, stands behind the command:
+
+```bash
+pnpm load:pieces ../first-pieces write KD-1001 KD-1002-3.jpg
+```
+
+Each photograph lies in the library once, whatever its file is called and however many pieces it shows. Only one that this command brought itself is known again: what somebody has uploaded by hand is then there twice.
+
+**When the boxes of a piece change,** the spreadsheet has to follow. `pnpm test` names the heading or the list that no longer fits the admin. Open the file in Excel or LibreOffice and show its hidden sheet "Lists", where each column is one list. For a word more, insert a cell between two others and put the words into the order of the admin: a word beneath the last one would not be offered. "Sold" is no choice of the admin and stays the last one of its list. Hide the sheet again, and save as .xlsx. A new column also needs a line in `SHEETS` in `src/lib/firstPieces.ts`, which says into which box it is written.

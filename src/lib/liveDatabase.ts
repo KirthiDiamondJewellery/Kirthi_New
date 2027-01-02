@@ -56,7 +56,7 @@ export async function shutSecondDoor(db: Asks, roles = ['anon', 'authenticated',
  * Whoever finds the mark and is not the live site has the wrong address.
  */
 export function refusal({ stage, owner, empty = false, isNew = false }: { stage?: string; owner: Owner; empty?: boolean; isNew?: boolean }): string | null {
-  if (stage !== 'production' && owner === 'live') return 'This is the live database, and this is not the live site. Give it a database of its own: in the host’s settings, DATABASE_URL has a separate value for Preview, and on your own machine it stands in the file .env. Only “pnpm owner:link”, “pnpm load:addresses” and “pnpm load:texts” work on the live database from elsewhere.'
+  if (stage !== 'production' && owner === 'live') return 'This is the live database, and this is not the live site. Give it a database of its own: in the host’s settings, DATABASE_URL has a separate value for Preview, and on your own machine it stands in the file .env. Only “pnpm owner:link”, “pnpm load:addresses”, “pnpm load:texts” and “pnpm load:pieces” work on the live database from elsewhere.'
   if (stage !== 'production' && owner === 'copy') return 'This is a copy of the live database, and it still holds customers. Take them out first with “pnpm clean:copy”. docs/runbook.md says how, under Backups.'
   if (empty && stage === 'production' && !isNew) return 'This database is empty. If the site already has content, the address in DATABASE_URL is wrong. If the site is new, set NEW_DATABASE=yes for this one deployment and remove it afterwards.'
   return null
