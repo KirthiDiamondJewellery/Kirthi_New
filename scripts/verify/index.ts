@@ -59,6 +59,8 @@ const PORT = 3210
 const adminDb = process.env.VERIFY_ADMIN_DATABASE_URL || 'postgres://postgres:postgres@127.0.0.1:5432/postgres'
 const dbName = `kirthi_verify_${Date.now()}`
 const dbUrl = adminDb.replace(/\/[^/]*$/, '/' + dbName), copyName = dbName + '_copy'
+/** The second half of the tests. Two of them copy their database to "…_copy", so this one may not have that name: they would pull it from under the others. */
+const halfName = dbName + '_half'
 const local = `http://localhost:${PORT}`
 const env = { DATABASE_URL: dbUrl, TEST_DATABASE_URL: dbUrl, PAYLOAD_SECRET: 'verify-' + dbName, NEXT_PUBLIC_SITE_URL: local, INTERNAL_ORIGIN: local, NODE_ENV: 'production',
   // Whatever this machine has: a check never writes to the real storage, sends a real mail, tells Bing of a test page or asks Razorpay.
@@ -88,7 +90,7 @@ const anew = async (more: Record<string, string>) => {
   server = await startServer(PORT, { ...env, ...more })
   return server.log
 }
-const cleanUp = async () => { server?.stop(); await store?.close(); fs.rmSync(env.FILES_DIR, { recursive: true, force: true }); if (!remote) for (const name of [copyName, dbName]) await sql(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`).catch(() => {}) }
+const cleanUp = async () => { server?.stop(); await store?.close(); fs.rmSync(env.FILES_DIR, { recursive: true, force: true }); if (!remote) for (const name of [`${halfName}_copy`, halfName, copyName, dbName]) await sql(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`).catch(() => {}) }
 // Stopped by hand or by GitHub's own limit: nothing is left running, and the report keeps what was found.
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => { void cleanUp().then(() => process.exit(130)) })
 
@@ -116,13 +118,13 @@ async function main() {
       await sql(`CREATE DATABASE ${dbName}`)
       await check('tests', 'Unit and integration tests, on a throwaway database', async ({ fail, note }) => {
         // Every file begins with empty tables, so two can only run beside each other on two databases. One after the other they take twenty minutes since pieces can be bought, and more on a machine with other work.
-        await sql(`CREATE DATABASE ${copyName}`)
-        const halves = await Promise.all([dbUrl, dbUrl.replace(dbName, copyName)].map(async (url, i) => {
+        await sql(`CREATE DATABASE ${halfName}`)
+        const halves = await Promise.all([dbUrl, dbUrl.replace(dbName, halfName)].map(async (url, i) => {
           const r = await runBeside('pnpm', ['exec', 'vitest', 'run', '--config', './vitest.config.mts', `--shard=${i + 1}/2`], { ...env, DATABASE_URL: url, TEST_DATABASE_URL: url, NODE_ENV: 'test' }, 35)
           const said = r.out.replace(/\u001b\[[0-9;]*m/g, '')
           return { ok: r.ok, said, sum: said.split('\n').filter((l) => /^\s*(Test Files|Tests)\s+\d/.test(l)).map((l) => l.trim()) }
         }))
-        await sql(`DROP DATABASE ${copyName} WITH (FORCE)`)
+        await sql(`DROP DATABASE ${halfName} WITH (FORCE)`)
         const sums = halves.map((h, i) => `Half ${i + 1}: ${h.sum.join('; ') || 'no answer'}`).join('\n')
         if (halves.some((h) => !h.ok)) {
           // The last lines tell of one or two. The report names them all, and everything that was said lies beside it.
