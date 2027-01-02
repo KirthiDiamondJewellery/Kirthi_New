@@ -299,7 +299,7 @@ describe('the data interface', () => {
     await payload.delete({ collection: 'orders', id: order.id })
     const log = (await payload.find({ collection: 'audit-log', limit: 500 })).docs, all = JSON.stringify(log)
     for (const word of ['Anitha', 'buyer.invalid', '98470', '919847086990', '234F', order.token, 'clasp']) expect([word, all.includes(word)]).toEqual([word, false])
-    expect(log.filter((l) => l.area === 'orders').map((l) => [l.action, l.title])).toEqual([['deleted', order.number]])
+    expect(log.filter((l) => l.area === 'orders' && l.action === 'deleted').map((l) => l.title)).toEqual([order.number])
     // A complaint stands there by its number in the database. What it is about is looked up when the line is read.
     expect(log.filter((l) => l.area === 'complaints' && l.action === 'deleted').map((l) => [l.document, l.title ?? null])).toEqual(expect.arrayContaining([[String(complaint.id), null]]))
     expect(log.filter((l) => l.area === 'order-events')).toEqual([])

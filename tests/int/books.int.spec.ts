@@ -68,6 +68,23 @@ describe('payments', () => {
     expect([row.state, [row.paymentId, (await w.events(other.id)).find((e) => e.what === 'two-payments')?.ids?.payment].includes(second.id), await alarms(), (await w.row(o.id)).state]).toEqual(['paid', true, ['two-payments'], 'paid'])
     expect(await compare()).toEqual({ seen: 3, odd: [] })
   }, LONG)
+  it('a second one that somebody has sent back before the site had heard of it is noted on its order and rings nowhere, as long as the money really goes back', async () => {
+    const mails = async () => (await payload.find({ collection: 'order-events', where: { and: [{ kind: { equals: 'mail' } }, { what: { equals: 'house-alarm' } }] }, pagination: false, depth: 0 })).docs.map((e) => e.ids?.alarm)
+    for (const [how, open] of [['processed', []], ['pending', ['two-payments']]] as const) {
+      await w.forget()
+      const o = await linked(), p = w.rzp.pay(o.linkId!, 'twice'); w.rzp.refund(p.id, FULL, how)
+      // The first look at the order finds both of them.
+      expect((await compare()).odd).toHaveLength(1)
+      expect([(await w.row(o.id)).state, await w.houseAlarms(), await mails(), (await w.events(o.id)).filter((e) => e.kind === 'alarm' && !e.doneAt).map((e) => e.what)]).toEqual(['paid', [], [], open])
+      expect((await w.events(o.id)).find((e) => e.what === 'two-payments')?.ids).toEqual({ payment: p.id, amount: FULL, currency: 'INR', started: FULL })
+      expect(await compare()).toEqual({ seen: 2, odd: [] })
+      if (how === 'processed') continue
+      // It does not go through. The money is still here, and now the house hears of it.
+      w.rzp.refund(p.id, FULL, 'failed'); w.clock.pass(HOUR); await tidy(w.deps); await w.quiet()
+      expect([await alarms(), await mails()]).toEqual([['two-payments', 'refund-failed'], ['refund-failed']])
+      expect((await w.events(o.id)).find((e) => e.what === 'two-payments')?.ids).toMatchObject({ started: 0 })
+    }
+  }, LONG)
   it('of an attempt that failed, and that a bank has taken after all when the buyer was to pay by transfer: before his transfer it pays the order, after it he has paid twice', async () => {
     const agreed = async () => { const o = await linked(), p = w.rzp.pay(o.linkId!, 'failed'); expect(await step(w.deps, o.id, 'by-transfer', {}, MEERA)).toMatchObject({ ok: true }); return { o, p } }
     const before = await agreed(), after = await agreed()

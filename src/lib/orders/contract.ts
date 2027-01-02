@@ -60,6 +60,7 @@ export type Ids = {
   why?: 'sold' | 'off' | 'let-go' | Order['returnWhy']         // late money that cannot be used, as `text('too late')` wants it; or why a piece comes back
   was?: string                                                 // the promised day before a new one (ISO)
   amount?: number; bankRef?: string                            // whole paise, and what the bank calls a transfer
+  started?: number                                             // what of a second payment is on its way back or has gone back
   alarm?: AlarmCode                                            // which one the mail `house-alarm` is about; the rest as in the line of the alarm
   link?: string; payment?: string; refund?: string; dispute?: string; phase?: string; respondBy?: number | null   // at Razorpay, as in `Payment` and `Dispute`
   code?: string; text?: string                                 // what Razorpay has refused, as in `Answer`

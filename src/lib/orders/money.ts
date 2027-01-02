@@ -1,5 +1,5 @@
 import type { Deps, Dispute, Ids, Order, OrderEvent, OrderNow, Payment, Refund } from './contract'
-import { alarmLines, mailLine, mailsOut, once, raise } from './events'
+import { alarmLines, change, mailLine, mailsOut, once, raise } from './events'
 import { heard, rzpFor } from './link'
 import { openAlarms, orderNow, together } from './rules'
 
@@ -42,6 +42,9 @@ async function secondsBack(deps: Deps, { order, events }: OrderNow): Promise<boo
     const { payment, amount } = e.ids ?? {}, refunds = rzp && atRazorpay(payment) ? await heard(deps, rzp.refundsOf(payment)) : null
     if (!refunds?.ok) return false
     await failedOnes(deps, order.id, payment!, refunds.value)
+    // What is on its way back is not asked for a second time. If it does not go through, it is here again.
+    const started = sum(refunds.value, 'pending', 'processed')
+    if (started !== (e.ids?.started ?? 0)) await change(deps, e.id, { ids: { ...e.ids, started } })
     if (sum(refunds.value, 'processed') >= (amount ?? Infinity)) await together(deps.payload, (t) => t.close({ id: e.id }))
   }
   return true

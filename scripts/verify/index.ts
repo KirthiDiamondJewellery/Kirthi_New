@@ -120,6 +120,9 @@ async function main() {
           // The last lines tell of one or two. The report names them all, and everything that was said lies beside it.
           fs.mkdirSync('verify-report', { recursive: true }); fs.writeFileSync('verify-report/tests.txt', said)
           const names = [...new Set([...said.matchAll(/^ FAIL +(.+)$/gm)].map((m) => m[1].trim()))]
+          // A fault that belongs to no test makes the whole run fail while every test has passed.
+          const nobodys = /Unhandled Errors[^\n]*\n([\s\S]*)/.exec(said)?.[1]
+          if (nobodys) names.push(nobodys.trim().split('\n').filter((l) => l.trim()).slice(0, 30).join('\n'))
           return fail(names.length ? `${sum.join('; ')}\n${names.join('\n')}\nWhat each of them said: verify-report/tests.txt` : tail(said, 40))
         }
         if (sum.length !== 2) return fail('The tests did not say how many of them passed: ' + tail(r.out, 5))

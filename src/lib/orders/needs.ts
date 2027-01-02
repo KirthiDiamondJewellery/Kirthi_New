@@ -42,7 +42,7 @@ const ALARMS: Record<AlarmCode, (a: Alarm) => string> = {
   'not-taken': ({ o }) => `Sold online: ${pieceName(o)}. Take it out of the showcase now and press “The piece is with me, I take this order”.`,
   // The payment is a quarter of an hour older than its alarm.
   'not-collected': (a) => `The buyer has paid, but Razorpay has not collected the money. Open Razorpay, Payments, ${paidWith(a)}, and press Capture before ${shortDay(new Date(Date.parse(a.e.at) - LIMITS.notCollected + 3 * DAY))}. Then look at the capture setting: it must be automatic.`,
-  'two-payments': ({ o, ids }) => `Paid twice. Refund payment ${ids.payment ?? 'that came second'}, ${money(ids.amount ?? o?.amount ?? 0)}, in Razorpay today.${o?.paymentId ? ` Leave ${o.paymentId} alone, it belongs to the order.` : ''}`,
+  'two-payments': ({ o, ids }) => `Paid twice. Refund payment ${ids.payment ?? 'that came second'}, ${ids.started ? 'the rest, ' : ''}${money((ids.amount ?? o?.amount ?? 0) - (ids.started ?? 0))}, in Razorpay today.${o?.paymentId ? ` Leave ${o.paymentId} alone, it belongs to the order.` : ''}`,
   'money-back': ({ o, e, ids }) => {
     const away = o && isAway(o), under = o?.state === 'sent', stop = `C${STOP} Then call the buyer.`, back = 'If the piece is back as well, press “Take the piece back”. Otherwise call the buyer.'
     if (o?.dispute === 'lost') return `${lost(o.refundSeen)} ${!away ? `${keep(o)}.` : under ? stop : 'Call the buyer: he has the piece as well.'}`
@@ -88,12 +88,14 @@ export const alarmSays = (code: AlarmCode, e: OrderEvent, o: Order | null, site:
 /**
  * The open alarms among these lines, the most urgent first. Money that goes back in parts rings for each, and each names the
  * sum of them all: only the newest is told. What a bank questions, or has taken, nobody is asked to refund: it would go back twice.
+ * Nor is a second payment that is on its way back, or whose refund did not go through: Razorpay has to answer for that one first.
  * Nor is anybody asked to take a piece out of the showcase, or to answer before sending it, once its money is gone.
  */
 export function alarmsOf(events: OrderEvent[], o?: Order) {
   const gone = () => Boolean(o && allGone(o))
   const atBank = events.filter((e) => e.kind === 'alarm' && e.what === 'dispute' && (!e.doneAt || e.ids?.status === 'lost')).map((e) => e.ids?.payment)
-  const quiet: Partial<Record<AlarmCode, (e: OrderEvent, i: number) => boolean>> = { 'not-taken': gone, wish: gone, 'money-back': (_, i) => i > 0, 'refund-late': () => Boolean(o && !stillOwed(o)), 'two-payments': (e) => Boolean(e.ids?.payment && atBank.includes(e.ids.payment)) }
+  const failed = openAlarms(events, 'refund-failed').map((e) => e.ids?.payment)
+  const quiet: Partial<Record<AlarmCode, (e: OrderEvent, i: number) => boolean>> = { 'not-taken': gone, wish: gone, 'money-back': (_, i) => i > 0, 'refund-late': () => Boolean(o && !stillOwed(o)), 'two-payments': ({ ids }) => Boolean(ids?.payment && [...atBank, ...failed].includes(ids.payment)) || (ids?.started ?? 0) >= (ids?.amount ?? Infinity) }
   return CODES.flatMap((code) => openAlarms(events, code).filter((e, i) => !quiet[code]?.(e, i)).map((e) => ({ code, e })))
 }
 

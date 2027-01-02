@@ -16,7 +16,8 @@ export const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR
 
 /**
  * A house with two boutiques whose shop is open as a trial, with everything a step needs. Its clock stands still until a
- * test moves it. What is put off until the answer is out is begun at once; `quiet` waits until all of it is done.
+ * test moves it. What is put off until the answer is out is begun at once; `quiet` waits until all of it is done, and it is
+ * there that a fault of it is told: nobody listens in between, and the run would end with a fault that belongs to no test.
  */
 export async function shopOpen(payload: Payload, settings: Partial<Selling> = {}) {
   for (const [k, v] of Object.entries(TRIAL)) vi.stubEnv(k, v)
@@ -26,7 +27,7 @@ export async function shopOpen(payload: Payload, settings: Partial<Selling> = {}
   const clock = { now: new Date(NOW), pass: (ms: number) => { clock.now = new Date(clock.now.getTime() + ms) }, set: (iso: string) => { clock.now = new Date(iso) } }
   const rzp = standIn({ now: () => clock.now, keyId: TRIAL.RAZORPAY_KEY_ID, keySecret: TRIAL.RAZORPAY_KEY_SECRET, webhookSecret: TRIAL.RAZORPAY_WEBHOOK_SECRET })
   const refreshed: string[] = [], put: Promise<unknown>[] = []
-  const deps: Deps = { payload, now: () => clock.now, keys: keysOf(), fetcher: rzp.fetch, refresh: (what) => { refreshed.push(what === 'site' ? 'site' : what.piece) }, later: (work) => { put.push(work()) } }
+  const deps: Deps = { payload, now: () => clock.now, keys: keysOf(), fetcher: rzp.fetch, refresh: (what) => { refreshed.push(what === 'site' ? 'site' : what.piece) }, later: (work) => { const done = work(); done.catch(() => {}); put.push(done) } }
   const quiet = async () => { while (put.length) await Promise.all(put.splice(0)) }
 
   let n = 0
