@@ -442,6 +442,8 @@ The box above the list of pieces finds a piece by its name and by its reference 
 
 To put a piece into a collection, choose the **Collection** in the tab **The piece**, and publish. The page of the collection then shows it by itself, and the piece leads there. To decide which pieces come first, open the collection and choose them under **Pieces, in order**: they stand at the front in that order, and the others follow.
 
+**Kind of piece**, in the tab **The piece**, is the word by which visitors find it: Ring, Earrings, Pendant. The box offers the words that are in use, and you can write another. "ring", "Rings" and "Ring" are one kind. From twelve pieces on that can be had, and when two kinds have three pieces or more, The Boutique shows a button **Choose a kind**. It leads to a page for each kind, and to one with the pieces that are ready to take home when others are made to order. All of it comes by itself, and goes again when there are fewer.
+
 **Many pieces at once.** For the first pieces there is a spreadsheet, [first-pieces.xlsx](first-pieces.xlsx), so that nobody has to type them in here one by one. Its first sheet explains it. Write down what you know, put the photographs into the same folder, and give the folder to whoever looks after the website. The pieces then stand under **Pieces** as drafts. Look at each one, add what is missing, and publish it. One that the spreadsheet calls sold you first mark as sold, on its tab **Sold or held**: until then it stands here as available. From then on change it here and no longer in the spreadsheet: what you have saved here is never written over. The Boutique shows them in the order of the rows, and what is loaded later in front of them. To put a piece first, give it a number under **Sort order**.
 
 ## What a piece costs
@@ -596,7 +598,8 @@ The website makes three pages itself: The Boutique, The Journal and Contact. The
 2. Under **Address** choose **Write my own** and type `shop`, `journal` or `contact`.
 3. The title becomes the heading of that page, the introduction the sentence below it. Sections stand below the list. On Contact, put the section **Enquiry form** where the form should stand.
 4. For The Boutique and The Journal, **While nothing is listed** holds what visitors read as long as the list is empty.
-5. Choose **Publish changes**. If you unpublish the entry, the standard words are back.
+5. For The Boutique, the folded part **Kinds** holds words for the page of a kind of piece: the name above its list, two sentences, and what search engines show. The kind is written as it stands on the pieces. Whatever you leave empty is filled by the website: "Rings", and how many there are.
+6. Choose **Publish changes**. If you unpublish the entry, the standard words are back.
 
 The name in the menu does not follow. Change it under Settings, **Navigation**.
 

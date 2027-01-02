@@ -343,6 +343,8 @@ The bar with the main button. On phones it lies along the bottom edge on the pag
 
 An entry shows its name and one quiet line; the first article also its summary. An entry without a picture stands under a thin line. The Boutique shows 24 pieces on a page and the Journal 12 articles, with "Previous page", "Page 2 of 3" and "Next page".
 
+From twelve pieces on that can be had, with two kinds of three or more, the line with the number of pieces has a button "Choose a kind". It opens the sheet of the enquiry with plain links: "All pieces", each kind, and beneath a line "Ready to take home" when other pieces are made to order. The name stands at the left, the number at the right, and each line is at least 48 px high. No pictures, no ticks, no "apply", no sorting and no second row of filters. Without the script the links stand in the page. On a wide screen the button stands beneath the heading at the left. The page of a kind is the list of the Boutique with fewer pieces in it.
+
 ### Tables
 
 - **Facts of a piece**: 2 columns, 4 on wide screens. Each fact is a small label with its value below and a thin line above.

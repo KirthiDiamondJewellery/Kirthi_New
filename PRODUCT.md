@@ -47,7 +47,7 @@ The brief says when it has succeeded. A visitor with a mid-range Android phone o
 | Page | What it shows |
 |---|---|
 | Home | The headline, a line about the house, and a list of its parts. A part is listed once its page is published. Below them, whatever sections the house puts there. |
-| The Boutique | The collections, and the pieces, 24 on a page. While nothing is listed it says so and offers a consultation. |
+| The Boutique | The collections, and the pieces, 24 on a page. From twelve pieces on, a button leads to the pieces of one kind and to those that are ready. While nothing is listed it says so and offers a consultation. |
 | A piece | Photographs to swipe and enlarge, the drawing laid over the finished piece, with a handle to slide between them, a film, metal, weight, stones, certificate, care, the price, with its parts when it follows the gold rate, and buttons to ask about it, by form or by WhatsApp with the name of the piece already written |
 | A collection | Its idea, a photograph, films and its pieces |
 | The Journal | Articles, 12 on a page. Each has a direct answer at the top and an author, and sources where they are given. |
