@@ -29,7 +29,12 @@ beforeAll(async () => {
   }
 }, 120_000)
 beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: Date.now() }) })
-afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
+afterEach(async () => {
+  const away = Math.abs(vi.getRealSystemTime() - Date.now()) > 3600_000
+  vi.useRealTimers(); vi.restoreAllMocks()
+  // Whoever has signed in on another day is signed out again as soon as that day is over.
+  if (away) for (const [b, email] of [[owner, OWNER], [editor, EDITOR], [other, OTHER], [writer, WRITER]] as const) await b.signIn(email, PASSWORD)
+})
 afterAll(async () => { await payload.db.destroy?.() })
 
 describe('a line about an entry', () => {
@@ -166,8 +171,8 @@ describe('who opened a request', () => {
   it('is not all: who reads the list, which shows names and numbers too, stands there once for each person and day', async () => {
     // As the day begins in the house. A sign-in lasts for eight hours, so everybody comes anew.
     const at = async (moment: string) => { vi.setSystemTime(new Date(moment)); for (const [b, email] of [[editor, EDITOR], [other, OTHER], [writer, WRITER]] as const) await b.signIn(email, PASSWORD) }
-    const { id } = await request('Rohini Made Up'), lists = () => stored('enquiries', `AND action = 'list opened' AND at > '2027-02-01'`)
-    await at('2027-02-03T10:00:00+05:30')
+    const { id } = await request('Rohini Made Up'), lists = () => stored('enquiries', `AND action = 'list opened' AND at > '2041-02-01'`)
+    await at('2041-02-03T10:00:00+05:30')
     // The whole list, one page of it, and a single request asked for in the way of a list.
     for (const [b, how] of [[editor, '?limit=100'], [editor, `?where[id][equals]=${id}`], [other, '?limit=1&page=1']] as const) expect((await b.ask(`/api/enquiries${how}`, undefined, 'GET')).status).toBe(200)
     await Promise.all(Array.from({ length: 4 }, () => editor.ask('/api/enquiries', undefined, 'GET')))
@@ -179,7 +184,7 @@ describe('who opened a request', () => {
     await until(async () => (await lists()).length > 1)
     await quiet()
     expect((await lists()).map((l) => [l.user_email, l.document]).sort()).toEqual([[EDITOR, null], [OTHER, null]])
-    await at('2027-02-04T10:00:00+05:30')
+    await at('2041-02-04T10:00:00+05:30')
     await editor.ask('/api/enquiries', undefined, 'GET')
     await until(async () => (await lists()).length > 2)
     expect(await lists()).toHaveLength(3)

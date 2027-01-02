@@ -9,7 +9,7 @@ import { RAN } from '@/lib/orders/staffEndpoints'
 import { near } from '@/lib/orders/words'
 import { KV, mailServer } from '@/lib/selling'
 import config from '@/payload.config'
-import { aPiece, orderFor } from '../shop'
+import { aPiece, NOW, orderFor } from '../shop'
 
 /**
  * The buttons of staff, from the request of the browser to its answer, and the screens they stand on. What a step does is
@@ -28,6 +28,8 @@ vi.mock('@payloadcms/ui', () => ({ SetStepNav: () => null, useField: () => ({ se
 const { Dashboard } = await import('@/components/admin/Dashboard'), { OrderNeedsCell, OrderView } = await import('@/components/admin/OrderView')
 const { PieceNow, PieceNowCell, PieceNowTab } = await import('@/components/admin/PieceNow'), { SellingCheck, SellingPanel } = await import('@/components/admin/SellingPanel')
 
+// The orders of the tests are of the days around this one. By the clock of the machine they would all be late from 8 January 2027 on.
+vi.useFakeTimers({ toFake: ['Date'], now: NOW })
 let payload: Payload
 const HOUSE = 'http://localhost:3000', users: Record<string, { id: number; name: string; role: string }> = {}, token: Record<string, string> = {}
 const PAN = 'ABCPT1234K', ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
@@ -75,7 +77,7 @@ beforeEach(() => {
   vi.spyOn(payload.logger, 'error').mockImplementation(() => undefined as never)
 })
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks() })
-afterAll(async () => { await payload.db.destroy?.() })
+afterAll(async () => { vi.useRealTimers(); await payload.db.destroy?.() })
 
 describe('a button on an order', () => {
   let paid: { id: number; piece: number }
