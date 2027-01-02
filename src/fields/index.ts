@@ -104,7 +104,7 @@ export const seoTab: Tab = {
     { name: 'title', type: 'text', maxLength: 70, admin: { description: 'The site adds the name of the house, so about 35 characters of your own can be read in full. Only the home page shows its title as it stands.' } },
     { name: 'description', type: 'textarea', maxLength: 200, admin: { description: 'One or two sentences, up to about 155 characters.' } },
     media('image', 'Sharing image', 'A real photograph, used as it is.'),
-    { name: 'canonical', type: 'text', admin: { description: 'Only if this page duplicates another. Normally leave empty.' } },
+    { name: 'canonical', type: 'text', admin: { description: 'Only if this page duplicates another: the address of that page on this site. Normally leave empty.' } },
     { name: 'noindex', type: 'checkbox', label: 'Hide this page from search engines' },
   ],
 }

@@ -1011,7 +1011,7 @@ export interface Piece {
      */
     image?: (number | null) | Media;
     /**
-     * Only if this page duplicates another. Normally leave empty.
+     * Only if this page duplicates another: the address of that page on this site. Normally leave empty.
      */
     canonical?: string | null;
     noindex?: boolean | null;
@@ -1772,7 +1772,7 @@ export interface Collection {
      */
     image?: (number | null) | Media;
     /**
-     * Only if this page duplicates another. Normally leave empty.
+     * Only if this page duplicates another: the address of that page on this site. Normally leave empty.
      */
     canonical?: string | null;
     noindex?: boolean | null;
@@ -2667,7 +2667,7 @@ export interface Journal {
      */
     image?: (number | null) | Media;
     /**
-     * Only if this page duplicates another. Normally leave empty.
+     * Only if this page duplicates another: the address of that page on this site. Normally leave empty.
      */
     canonical?: string | null;
     noindex?: boolean | null;
@@ -3481,7 +3481,7 @@ export interface BridalStory {
      */
     image?: (number | null) | Media;
     /**
-     * Only if this page duplicates another. Normally leave empty.
+     * Only if this page duplicates another: the address of that page on this site. Normally leave empty.
      */
     canonical?: string | null;
     noindex?: boolean | null;
@@ -4308,7 +4308,7 @@ export interface CaseStudy {
      */
     image?: (number | null) | Media;
     /**
-     * Only if this page duplicates another. Normally leave empty.
+     * Only if this page duplicates another: the address of that page on this site. Normally leave empty.
      */
     canonical?: string | null;
     noindex?: boolean | null;
@@ -5274,7 +5274,7 @@ export interface Boutique {
      */
     image?: (number | null) | Media;
     /**
-     * Only if this page duplicates another. Normally leave empty.
+     * Only if this page duplicates another: the address of that page on this site. Normally leave empty.
      */
     canonical?: string | null;
     noindex?: boolean | null;
@@ -6022,7 +6022,7 @@ export interface Page {
      */
     image?: (number | null) | Media;
     /**
-     * Only if this page duplicates another. Normally leave empty.
+     * Only if this page duplicates another: the address of that page on this site. Normally leave empty.
      */
     canonical?: string | null;
     noindex?: boolean | null;
@@ -6078,7 +6078,7 @@ export interface Policy {
      */
     image?: (number | null) | Media;
     /**
-     * Only if this page duplicates another. Normally leave empty.
+     * Only if this page duplicates another: the address of that page on this site. Normally leave empty.
      */
     canonical?: string | null;
     noindex?: boolean | null;
@@ -12047,7 +12047,7 @@ export interface Home {
      */
     image?: (number | null) | Media;
     /**
-     * Only if this page duplicates another. Normally leave empty.
+     * Only if this page duplicates another: the address of that page on this site. Normally leave empty.
      */
     canonical?: string | null;
     noindex?: boolean | null;
