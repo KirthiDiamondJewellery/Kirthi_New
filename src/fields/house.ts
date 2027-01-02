@@ -11,7 +11,7 @@ const wordsOf = (fields: Field[]): string[] => inRow(fields)
   .sort((a, b) => Number(NAMES.includes(b)) - Number(NAMES.includes(a)))
 
 /** What a field is called on the screen when nobody has said it: "Use instead", not "Use Instead", and no computer words. */
-const SAID: Record<string, string> = { faqs: 'Questions and answers', url: 'Web address', reportUrl: 'Address of the report', whatsapp: 'WhatsApp', analyticsId: 'Analytics ID' }
+const SAID: Record<string, string> = { faqs: 'Questions and answers', url: 'Web address', reportUrl: 'Address of the report', whatsapp: 'WhatsApp' }
 const called = (name: string) => SAID[name] ?? toWords(name).replace(/(?<=\s)[A-Z]/g, (c) => c.toLowerCase())
 /** What one line of a list is called, on the button that adds it and while it is empty. Without this it is “Add Child” and “Add Hour”. */
 const ONE: Record<string, string> = { menu: 'Entry', children: 'Link', footer: 'Link', social: 'Link', hours: 'Line', exceptions: 'Special day', piecesDescribed: 'Piece', making: 'Stage' }

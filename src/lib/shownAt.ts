@@ -47,8 +47,8 @@ export async function shownAt(payload: Payload, req: PayloadRequest): Promise<(l
   const published = { _status: { equals: 'published' } }
 
   for (const list of Object.keys(PREFIX)) for (const d of await all(list, published)) read(list, d, pathOf(list, d) ?? '/')
-  for (const slug of ['home', 'site-settings'] as const) read(slug, await payload.findGlobal({ slug, depth: 0, overrideAccess: true, req }), '/')
-  for (const list of ['people', 'authors', 'timeline', 'techniques']) for (const d of await all(list)) read(list, d, `${list} ${d.id}`)
+  for (const slug of ['home', 'site-settings', 'navigation'] as const) read(slug, await payload.findGlobal({ slug, depth: 0, overrideAccess: true, req }), '/')
+  for (const list of ['people', 'authors', 'timeline', 'techniques', 'testimonials']) for (const d of await all(list)) read(list, d, `${list} ${d.id}`)
   for (const d of await all('faqs', published)) read('faqs', d, `faqs ${d.id}`)
   for (const d of await all('media', { or: [{ poster: { exists: true } }, { sourceOriginal: { exists: true } }] })) if (mayBeShown(d)) read('media', d, `media ${d.id}`)
 

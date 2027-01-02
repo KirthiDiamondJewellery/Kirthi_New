@@ -5,6 +5,7 @@ import { alone, asMedia, drawn, Figure, Film, firstStill, isFilm, Media, piecePi
 import { Photographs } from '@/components/Photographs'
 import { Places } from '@/components/Places'
 import { hasText, Rich } from '@/components/Rich'
+import { Sign } from '@/components/Sign'
 import { Said, Telling } from '@/components/Telling'
 import { boutiques as allBoutiques, facts, isSold, navigation, people, publishedArticles, publishedCommissions, publishedPieces, publishedStories, settings, siteInfo, techniques, timeline } from '@/lib/cms'
 import { chats, tel } from '@/lib/contact'
@@ -224,7 +225,7 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
     }
     case 'testimonial': {
       const t = b.testimonial && typeof b.testimonial === 'object' ? b.testimonial : null
-      return t && maySpeak(t) ? <Section b={b}><blockquote><p className="quote">{t.text}</p><p className="mono">{t.link ? <a className="press" href={t.link}>{t.source}</a> : t.source}{t.date ? `, ${dayInWords(t.date)}` : null}</p></blockquote></Section> : null
+      return t && maySpeak(t) ? <Section b={b}><blockquote>{t.kind === 'press' ? <Sign media={t.logo} alt={t.source} className="press-logo" high={32} most={200} late /> : null}<p className="quote">{t.text}</p><p className="mono">{t.link ? <a className="press" href={t.link}>{t.source}</a> : t.source}{t.date ? `, ${dayInWords(t.date)}` : null}</p></blockquote></Section> : null
     }
     case 'faqGroup': {
       const faqs = asked(b)
@@ -234,7 +235,6 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
           {folded
             ? <div className="questions">{faqs.map((f, i) => <details key={f.id} open={i === 0}><summary><h3>{f.question}</h3></summary><p>{f.answer}</p>{rich(f.detail)}</details>)}</div>
             : <div className="rows" style={{ marginTop: 12 }}>{faqs.map((f) => <div key={f.id}><div><h3>{f.question}</h3><p>{f.answer}</p>{rich(f.detail)}</div></div>)}</div>}
-          <JsonLd data={faqPage(faqs.map((f) => ({ question: f.question, answer: f.answer })))} />
         </Section>
       )
     }
@@ -371,9 +371,10 @@ export const visible = (blocks: unknown) => ((blocks ?? []) as Block[]).filter((
  * With "priority", the first picture among them is fetched before anything else: for a page with no picture above its blocks.
  * With "form", the first enquiry form stands in the page itself instead of opening from a button.
  * On a page of more than eight questions the answers are folded, so that a reader sees all the questions within a few screens, and links lead to the headings of three groups and more. A second group of the same heading goes by its number, so that every link has a place of its own.
+ * Search engines are told all questions of a page in one record: those of its groups, and "questions", which the page shows beneath its sections.
  * Numbers are tied to what belongs to them, but not in a table: a cell that cannot break takes the room of its neighbours.
  */
-export async function Blocks({ blocks, here, priority, form }: Place & { blocks: unknown }) {
+export async function Blocks({ blocks, here, priority, form, questions = [] }: Place & { blocks: unknown; questions?: { question: string; answer: string }[] }) {
   const list = visible(blocks).map((b) => (b.blockType === 'comparisonTable' ? b : tie(b))), first = priority ? list.find(pictured) : null, place = form ? list.find((b) => b.blockType === 'enquiryForm') : null
   const folded = list.reduce((n, b) => n + asked(b).length, 0) > 8, groups = folded ? list.filter((b) => b.heading && asked(b).length) : [], slugs = groups.map((g) => slugify(g.heading)), begin = groups.length > 2 ? groups[0] : null
   const places = new Map(groups.map((g, i) => [g, `questions-${slugs.indexOf(slugs[i]) === i && slugs[i] ? slugs[i] : (g.id ?? i)}`]))
@@ -386,6 +387,7 @@ export async function Blocks({ blocks, here, priority, form }: Place & { blocks:
           {o.node}
         </div>
       ))}
+      <JsonLd data={faqPage([...list.flatMap(asked), ...questions].map(({ question, answer }) => ({ question, answer })))} />
     </>
   )
 }

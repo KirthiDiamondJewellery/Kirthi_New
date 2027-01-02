@@ -690,6 +690,8 @@ main > :has(> div:nth-last-child(1 of :not(script)) > [class*="tone-"]) + .back-
 section > .compare { margin-top: 12px; }
 /* The name of a publication that leads to what it printed. */
 .press { display: inline-flex; align-items: center; min-height: 44px; }
+/* Its logo, above what it printed. It stands where the words stand, also when a section has them in the middle. */
+.press-logo { display: inline-block; width: auto; height: 32px; max-width: min(200px, 60%); object-fit: contain; object-position: left; margin-bottom: 14px; }
 /* Photographs laid out by hand: a wide one across the page, two upright ones together, one alone no taller than the screen. */
 .photos > :not(h2) + * { margin-top: 12px; }
 .photos .pair { grid-template-columns: var(--cols); }

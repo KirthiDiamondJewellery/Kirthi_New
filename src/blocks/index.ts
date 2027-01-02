@@ -2,6 +2,7 @@ import type { Block, Field } from 'payload'
 import { gallery, media, NEEDED, neededEntry, neededMedia, NOT_YET } from '@/fields'
 import { linkTo } from '@/fields/links'
 
+const hidden: Field = { name: 'hidden', type: 'checkbox', label: 'Hide this section' }
 /** Options every block carries: how wide it sits, its ground, a caption and credit, and a switch to hide it. */
 const layoutOptions: Field = {
   type: 'collapsible', label: 'Layout', admin: { initCollapsed: true },
@@ -13,11 +14,13 @@ const layoutOptions: Field = {
     ] },
     { name: 'caption', type: 'text' },
     { name: 'credit', type: 'text' },
-    { name: 'hidden', type: 'checkbox', label: 'Hide this section' },
+    hidden,
   ],
 }
 
-const block = (slug: string, singular: string, plural: string, fields: Field[]): Block => ({ slug, labels: { singular, plural }, fields: [...fields, layoutOptions] })
+/** A space or a line between two sections has no width, ground or caption of its own. It can only be there or not. */
+const onlyHidden: Field = { type: 'collapsible', label: 'Layout', admin: { initCollapsed: true }, fields: [hidden] }
+const block = (slug: string, singular: string, plural: string, fields: Field[], options = layoutOptions): Block => ({ slug, labels: { singular, plural }, fields: [...fields, options] })
 const heading: Field = { name: 'heading', type: 'text' }
 const text: Field = { name: 'text', type: 'textarea' }
 const body: Field = { name: 'body', type: 'richText' }
@@ -71,8 +74,8 @@ export const blocks: Block[] = [
   block('enquiryForm', 'Enquiry form', 'Enquiry forms', [heading, text, { name: 'context', type: 'text' }]),
   block('facts', 'Lead times and pricing', 'Lead time and pricing blocks', [heading, { name: 'show', type: 'select', hasMany: true, defaultValue: ['leadTimes', 'pricing'], options: [{ label: 'Lead times', value: 'leadTimes' }, { label: 'How a piece is priced', value: 'pricing' }], admin: { description: 'The figures come from Facts, so they read the same on every page.' } }]),
   block('embed', 'Embed', 'Embeds', [{ name: 'url', type: 'text', required: true, admin: { description: 'Nothing from another website is shown yet.' } }, { name: 'title', type: 'text', required: true, admin: { description: NOT_YET } }]),
-  block('spacer', 'Spacer', 'Spacers', [{ name: 'size', type: 'select', defaultValue: 'm', options: [{ label: 'Small', value: 's' }, { label: 'Medium', value: 'm' }, { label: 'Large', value: 'l' }] }]),
-  block('divider', 'Divider', 'Dividers', []),
+  block('spacer', 'Spacer', 'Spacers', [{ name: 'size', type: 'select', defaultValue: 'm', options: [{ label: 'Small', value: 's' }, { label: 'Medium', value: 'm' }, { label: 'Large', value: 'l' }] }], onlyHidden),
+  block('divider', 'Divider', 'Dividers', [], onlyHidden),
 ]
 
 export const layout = (description = 'Add, reorder or hide the parts of this page.'): Field => ({ name: 'layout', label: 'Content', type: 'blocks', labels: { singular: 'section', plural: 'sections' }, blocks, admin: { description, initCollapsed: true } })

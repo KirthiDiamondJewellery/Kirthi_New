@@ -146,7 +146,7 @@ export const Journal: CollectionConfig = {
       ] },
       { label: 'Details', fields: [
         { name: 'author', type: 'relationship', relationTo: 'authors', required: true },
-        row({ name: 'category', type: 'text' }, { name: 'tags', type: 'text', hasMany: true, admin: { description: NOT_YET } }),
+        row({ name: 'category', type: 'text' }, { name: 'tags', type: 'text', hasMany: true, admin: { description: 'They choose the articles under “Read next” when none are chosen by hand: first those with most tags in common. Search engines are told them. Visitors do not see them.' } }),
         row({ name: 'publishedOn', type: 'date', hooks: { beforeDuplicate: [() => null], beforeChange: [({ value, data }) => value ?? (data?._status === 'published' ? `${indiaDate(new Date())}T12:00:00.000Z` : null)] }, admin: { description: 'Filled in on the day it is first published.' } }, { name: 'updatedOn', type: 'date', hooks: { beforeDuplicate: [() => null] } }),
         { name: 'readingTime', label: 'Reading time in minutes', type: 'number', admin: { description: 'Worked out from the text if left empty.' } },
         { name: 'faqs', type: 'relationship', relationTo: 'faqs', hasMany: true },
@@ -293,14 +293,13 @@ export const Policies: CollectionConfig = {
 export const Faqs: CollectionConfig = {
   slug: 'faqs',
   labels: { singular: 'Question', plural: 'Questions and answers' },
-  admin: { useAsTitle: 'question', group: 'Writing', defaultColumns: ['question', 'category', 'lastReviewed', '_status'] },
+  admin: { useAsTitle: 'question', group: 'Writing', defaultColumns: ['question', 'category', 'updatedAt', '_status'] },
   versions: drafts, trash: true, access: contentAccess, hooks: { beforeOperation: [noteSeveral, comesDown], beforeValidate: [restoredAsDraft, knownState], beforeChange: [publishRules()], afterChange: [plansCarriedOut] },
   fields: [
     { name: 'question', type: 'text', required: true },
     { name: 'answer', label: 'Direct answer', type: 'textarea', required: true, admin: { description: '40 to 60 words that answer the question on their own.' } },
-    { name: 'detail', type: 'richText' },
+    { name: 'detail', type: 'richText', admin: { description: 'For whoever wants to know more. It stands beneath the answer, on a page and under an article.' } },
     row({ name: 'category', type: 'text', admin: { description: 'For finding it in this list. Not shown on the site.' } }, { name: 'sortOrder', type: 'number', admin: { description: 'The order in which AI assistants read them. On a page, the order is set in its section.' } }),
-    lastReviewed('When the wording was last checked, for your own records. Not shown on the site.'),
   ],
 }
 
@@ -323,7 +322,7 @@ export const Techniques = list('techniques', 'Craft technique', 'Craft technique
 export const Testimonials = list('testimonials', 'Testimonial or press mention', 'Testimonials and press', 'Stories', 'source', [
   { name: 'kind', type: 'select', defaultValue: 'testimonial', options: [{ label: 'Testimonial', value: 'testimonial' }, { label: 'Press mention', value: 'press' }] },
   { name: 'source', label: 'Who said it, or the publication', type: 'text', required: true }, { name: 'text', label: 'Text or excerpt', type: 'textarea', required: true },
-  row({ name: 'date', type: 'date', admin: { description: 'Shown after the name, if filled in.' } }, webLink('link', { description: 'For a press mention: the address where it was printed. Required before it can appear.' })), media('logo', 'Publication logo', NOT_YET),
+  row({ name: 'date', type: 'date', admin: { description: 'Shown after the name, if filled in.' } }, webLink('link', { description: 'For a press mention: the address where it was printed. Required before it can appear.' })), media('logo', 'Publication logo', undefined, { filterOptions: { mimeType: { contains: 'image/' } }, admin: { condition: (_, s) => s?.kind === 'press', description: 'Shown small above the words. Visitors who cannot see it hear the name of the publication.' } } as Partial<Field>),
   // A copy is about somebody else, who has not been asked yet.
   { name: 'consentConfirmed', label: 'The person has agreed to be quoted', type: 'checkbox', hooks: { beforeDuplicate: [() => false] }, admin: { condition: (_, s) => s?.kind !== 'press', description: 'Until this is ticked, the words appear nowhere on the site.' } },
 ], notWhileUsed('testimonials'))

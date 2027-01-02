@@ -668,14 +668,14 @@ describe('a lost phone', () => {
     await b.signIn(OWNER)
     expect((await b.page())?.is).toBe('set-up')
     // Another setting is not right any more, because its rule came later. Nobody can sign in to mend it, so it must not stand in the way.
-    await payload.updateGlobal({ slug: 'site-settings', data: { social: [{ network: 'Made up', url: 'https://house.test/made-up' }], allowedEmbedHosts: ['house.test'] } })
+    await payload.updateGlobal({ slug: 'site-settings', data: { social: [{ network: 'Made up', url: 'https://house.test/made-up' }] } })
     await payload.db.pool.query(`UPDATE site_settings SET whatsapp = 'no number'`)
     expect(type(OWNER, 'no-second-step')).toEqual({ ok: true, said: ['Nobody is asked for a second step any more, and what was set up is forgotten. An owner can switch it on again in the site settings.', KNOWN, LINK] })
     expect([await held(EDITOR), await b.page()]).toEqual([[], null])
     expect((await lines('second step for nobody')).at(-1)).toMatchObject({ userEmail: 'system', area: 'site-settings' })
     // Nothing else in the settings is touched.
-    expect(await payload.findGlobal({ slug: 'site-settings' })).toMatchObject({ secondStep: 'nobody', whatsapp: 'no number', social: [{ network: 'Made up', url: 'https://house.test/made-up' }], allowedEmbedHosts: ['house.test'] })
-    await payload.updateGlobal({ slug: 'site-settings', data: { whatsapp: null, social: [], allowedEmbedHosts: [] } })
+    expect(await payload.findGlobal({ slug: 'site-settings' })).toMatchObject({ secondStep: 'nobody', whatsapp: 'no number', social: [{ network: 'Made up', url: 'https://house.test/made-up' }] })
+    await payload.updateGlobal({ slug: 'site-settings', data: { whatsapp: null, social: [] } })
     for (const email of [OWNER, EDITOR]) expect((await browser().signIn(email)).status).toBe(200)
   }, 180_000)
 })

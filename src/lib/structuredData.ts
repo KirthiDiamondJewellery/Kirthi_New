@@ -61,12 +61,12 @@ export const product = (site: SiteInfo, p: PieceInfo) =>
     offers: { '@type': 'Offer', price: p.price, priceCurrency: p.currency, availability: p.availability ? `https://schema.org/${p.availability}` : undefined, url: abs(site, p.path) },
   }) as Json & { offers: Json } : null
 
-export type ArticleInfo = { title: string; path: string; description?: string; image?: string; author?: { name: string; path?: string }; published?: string; modified?: string }
+export type ArticleInfo = { title: string; path: string; description?: string; image?: string; author?: { name: string; path?: string }; published?: string; modified?: string; keywords?: string[] }
 
 export const blogPosting = (site: SiteInfo, a: ArticleInfo) =>
   clean({
     '@context': 'https://schema.org', '@type': 'BlogPosting', headline: a.title, url: abs(site, a.path), mainEntityOfPage: abs(site, a.path), description: a.description, image: a.image ? abs(site, a.image) : undefined,
-    datePublished: a.published, dateModified: a.modified ?? a.published,
+    datePublished: a.published, dateModified: a.modified ?? a.published, keywords: a.keywords,
     author: a.author ? { '@type': 'Person', name: a.author.name, url: a.author.path ? abs(site, a.author.path) : undefined } : undefined,
     publisher: { '@id': abs(site, '/') + '/#organization' },
   })
@@ -74,9 +74,10 @@ export const blogPosting = (site: SiteInfo, a: ArticleInfo) =>
 /** A bridal story or a commission. Neither has a writer or a publishing date among its fields, so none is claimed. */
 export const article = (site: SiteInfo, a: Omit<ArticleInfo, 'author' | 'published'>) => ({ ...blogPosting(site, a), '@type': 'Article' })
 
+/** The questions of a whole page. One that stands on it twice is told once. */
 export const faqPage = (items: { question: string; answer: string }[]) =>
   items.length
-    ? { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: items.map((q) => ({ '@type': 'Question', name: q.question, acceptedAnswer: { '@type': 'Answer', text: q.answer } })) }
+    ? { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: items.filter((q, i) => items.findIndex((x) => x.question === q.question) === i).map((q) => ({ '@type': 'Question', name: q.question, acceptedAnswer: { '@type': 'Answer', text: q.answer } })) }
     : null
 
 export const breadcrumbList = (site: SiteInfo, trail: { name: string; path: string }[]) => ({

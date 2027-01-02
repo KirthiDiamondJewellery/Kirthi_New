@@ -4,13 +4,15 @@ import { notFound } from 'next/navigation'
 import { ArticleCard, Blocks, PieceTile } from '@/components/Blocks'
 import { JsonLd } from '@/components/JsonLd'
 import { asMedia, Figure, isFilm, stillOf } from '@/components/Media'
+import { Rich } from '@/components/Rich'
 import { NO_ENTRY } from '@/lib/ahead'
 import { bySlug, journalTitle, publishedArticles, siteInfo } from '@/lib/cms'
 import { filmsIn } from '@/lib/films'
 import { dayInWords } from '@/lib/india'
 import { pageMeta } from '@/lib/meta'
+import { related, tagsOf } from '@/lib/related'
 import { entries } from '@/lib/shown'
-import { blogPosting, breadcrumbList, faqPage, person, videoObject } from '@/lib/structuredData'
+import { blogPosting, breadcrumbList, person, videoObject } from '@/lib/structuredData'
 import { absoluteUrl, langOf, tie } from '@/lib/text'
 
 // Built on first visit, then kept and refreshed when its content changes. Never worked out afresh for every visitor.
@@ -56,8 +58,8 @@ export default async function ArticlePage({ params }: Props) {
   const { published, updated, modified } = dates(a)
   const minutes = a.readingTime || Math.max(1, Math.round((countWords(a.layout) + countWords(a.directAnswer)) / 220))
   const faqs = entries(a.faqs), pieces = entries(a.relatedPieces), chosen = entries(a.relatedArticles).filter((r) => r.id !== a.id)
-  // Related articles are chosen by hand, or else are the most recent in the same category, then the most recent of all.
-  const all = await publishedArticles(), others = chosen.length ? chosen.flatMap((c) => all.find((x) => x.id === c.id) ?? []) : all.filter((x) => x.id !== a.id).sort((x, y) => Number(y.category === a.category) - Number(x.category === a.category)).slice(0, 3)
+  // Related articles are chosen by hand, or else by their tags, their category and their day.
+  const all = await publishedArticles(), others = chosen.length ? chosen.flatMap((c) => all.find((x) => x.id === c.id) ?? []) : related(a, all)
 
   return (
     <article data-ground="stone" data-kind="article">
@@ -76,11 +78,11 @@ export default async function ArticlePage({ params }: Props) {
       {cover ? <section className="wrap" style={{ paddingTop: 0 }}><Figure media={cover} priority natural={!isFilm(cover)} ratio={isFilm(cover) ? '16 / 9' : undefined} sizes="(min-width: 900px) 800px, 100vw" zoom={!isFilm(cover)} /></section> : null}
       <div className="told">
         <section className="wrap"><p className="answer">{tie(a.directAnswer)}</p></section>
-        <Blocks blocks={a.layout} here={path} />
+        <Blocks blocks={a.layout} here={path} questions={faqs} />
       </div>
       {films.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Film</h2><div style={{ marginTop: 12, display: 'grid', gap: 16 }}>{films.map((f, i) => <Figure key={f.id ?? i} media={f.item} caption={f.caption} credit={f.credit} ratio="16 / 9" />)}</div></section> : null}
       {(a.takeaways ?? []).length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">In short</h2><ol className="rows" style={{ marginTop: 12 }}>{a.takeaways!.map((t, i) => <li key={t.id ?? i}><div><p style={{ color: 'inherit', fontSize: 'inherit' }}>{tie(t.text)}</p></div></li>)}</ol></section> : null}
-      {faqs.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Questions</h2><div className="rows" style={{ marginTop: 12 }}>{faqs.map((f) => <div key={f.id}><div><h3>{tie(f.question)}</h3><p>{tie(f.answer)}</p></div></div>)}</div></section> : null}
+      {faqs.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Questions</h2><div className="rows" style={{ marginTop: 12 }}>{faqs.map((f) => <div key={f.id}><div><h3>{tie(f.question)}</h3><p>{tie(f.answer)}</p><Rich data={f.detail} /></div></div>)}</div></section> : null}
       {(a.sources ?? []).length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Sources</h2><ol className="sources">{a.sources!.map((s, i) => <li key={s.id ?? i} id={`source-${i + 1}`}>{s.url ? <a href={s.url} rel="noopener">{tie(s.title)}</a> : tie(s.title)}</li>)}</ol></section> : null}
       {author ? (
         <section className="wrap" style={{ paddingTop: 0 }}>
@@ -94,10 +96,9 @@ export default async function ArticlePage({ params }: Props) {
       {pieces.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Pieces in this article</h2><div className="tiles">{pieces.map((p) => <PieceTile key={p.id} piece={p} />)}</div></section> : null}
       {others.length ? <section className="wrap" style={{ paddingTop: 0 }}><h2 className="sec">Read next</h2><div className="journal-list">{others.map((r) => <ArticleCard key={r.id} article={r} />)}</div></section> : null}
       <JsonLd data={[
-        blogPosting(site, { title: a.title, path, description: a.summary, image: stillOf(cover)?.url ? absoluteUrl(site.url, stillOf(cover)!.url!) : undefined, author: author ? { name: author.name } : undefined, published, modified }),
+        blogPosting(site, { title: a.title, path, description: a.summary, image: stillOf(cover)?.url ? absoluteUrl(site.url, stillOf(cover)!.url!) : undefined, author: author ? { name: author.name } : undefined, published, modified, keywords: tagsOf(a) }),
         author ? person(site, { name: author.name, credentials: author.credentials, image: asMedia(author.portrait)?.url ? absoluteUrl(site.url, asMedia(author.portrait)!.url!) : undefined }) : null,
-        faqPage(faqs.map((f) => ({ question: f.question, answer: f.answer }))),
-        ...filmsIn([cover, a.layout, films], a).map((f) => videoObject(site, f)),
+        ...filmsIn([cover, a.layout, films, faqs.map((f) => f.detail)], a).map((f) => videoObject(site, f)),
         breadcrumbList(site, [{ name: 'Home', path: '/' }, { name: journal, path: '/journal' }, { name: a.title, path }]),
       ]} />
     </article>
