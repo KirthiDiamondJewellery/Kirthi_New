@@ -738,7 +738,8 @@ figcaption > span, .byline > span { min-width: 0; }
   @media screen and (min-height: 560px) and (min-width: 900px) and (prefers-reduced-motion: no-preference) {
     /* Words and line go side by side here, and the words come to stand in the middle of the picture's height. */
     .steps[data-held] { --high: min((56cqi - 27px) / var(--ratio), 100svh - 136px); --at: calc((100svh + 72px - var(--high)) / 2); --rest: calc(var(--at) + 0.2 * var(--high)); --late: 0px; --stay: max(180px, 28svh); --foot: 12px; }
-    .steps[data-held] > li + li::before { content: ""; grid-area: 1 / 1 / 2 / -1; height: 1px; background: var(--line); }
+    /* One line in one piece, over the picture as well: between two rows of dots Safari would leave little of the plate. */
+    .steps[data-held] > li + li::before { content: ""; grid-area: 1 / 1 / 2 / -1; z-index: 2; height: var(--line-high); background: var(--line); }
     .steps[data-held] .lane { grid-column: 2; }
     .steps[data-held] .said { padding-block: 20px; align-content: center; }
     .steps[data-held] > :not([data-long]) .said { min-height: calc(0.6 * var(--high)); }
