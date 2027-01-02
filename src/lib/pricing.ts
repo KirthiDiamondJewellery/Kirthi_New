@@ -116,7 +116,7 @@ export function priceToday({ sold, waits = [], ...piece }: Offered & { sold?: bo
     fixed && `A fixed price is set, so the site shows ${inr(fixed)}${worked ? ' and the figures above are for your reference' : ''}.`,
     shown && sold && 'The piece is sold, so its page shows no price.',
     waits.length && `${waits.join(' ')} ${waits.length > 1 ? 'They keep their own copies of the piece, and their prices.' : 'It keeps its own copy of the piece, and its price.'}`,
-    shown && shown > limit && `Above ${inr(limit)}: the buyer’s PAN or another ID is taken at purchase.`,
+    shown && shown > limit && `Above ${inr(limit)}: the law asks for the buyer’s PAN.`,
     byRate && worked && rate?.rateDate && `Gold rate for ${dayName(rate.rateDate, now)}.`,
     gaps.length && `This piece can be seen, but not bought online: ${gaps.join(' ').replace(/^./, (c) => c.toLowerCase())}`,
   ].filter((s) => typeof s === 'string')

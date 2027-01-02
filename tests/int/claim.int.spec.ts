@@ -64,6 +64,15 @@ describe('sold in the boutique', () => {
     const piece = await w.piece(), said = await Promise.all([1, 2, 3].map(() => claim(w.deps, piece.id, 'sold', {}, HELP)))
     expect([said.map((s) => (s.ok ? s.code : `no: ${s.code}`)), await rows()]).toEqual([['sold', 'sold', 'sold'], 1])
   })
+  it('a second press that sees who has the piece a moment after the first was written hears the same', async () => {
+    const piece = await w.piece(), find = payload.find.bind(payload)
+    let begun = false
+    const spy = vi.spyOn(payload, 'find').mockImplementation((async (x: Parameters<typeof find>[0]) => {
+      if (x.collection === 'orders' && !begun) { begun = true; await new Promise((go) => setTimeout(go, 50)); expect((await claim(w.deps, piece.id, 'sold', {}, HELP)).ok).toBe(true) }
+      return find(x)
+    }) as never)
+    try { expect([(await claim(w.deps, piece.id, 'sold', {}, HELP)).ok, await rows()]).toEqual([true, 1]) } finally { spy.mockRestore() }
+  })
   it('sold, put back, and pressed again within ten seconds, while a buyer on the site was faster: nobody reads that he has the piece', async () => {
     const [piece, other] = [await w.piece(), await w.piece()]
     const { holder } = await press(piece, 'sold', {}, MEERA); await press(other, 'hold', CLIENT, MEERA)

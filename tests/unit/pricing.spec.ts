@@ -109,8 +109,8 @@ describe('what stands beneath the figures of a piece in the admin', () => {
     expect(says(ring, rate, { gstPercent: 0 })[0]).toBe(121150)
   })
   it('names the limit the house has set for a PAN, for a fixed price as well', () => {
-    expect(says(ring, rate, { idThreshold: 100000 })).toContain('Above ₹1,00,000: the buyer’s PAN or another ID is taken at purchase.')
-    expect(says({ price: 250000 })).toEqual([250000, 'A fixed price is set, so the site shows ₹2,50,000.', 'Above ₹2,00,000: the buyer’s PAN or another ID is taken at purchase.'])
+    expect(says(ring, rate, { idThreshold: 100000 })).toContain('Above ₹1,00,000: the law asks for the buyer’s PAN.')
+    expect(says({ price: 250000 })).toEqual([250000, 'A fixed price is set, so the site shows ₹2,50,000.', 'Above ₹2,00,000: the law asks for the buyer’s PAN.'])
     expect(says({ ...ring, price: 130000 })).toEqual([130000, 'A fixed price is set, so the site shows ₹1,30,000 and the figures above are for your reference.'])
   })
   it('says why there is no price, and says nothing of a rate it has not heard of yet', () => {

@@ -12495,7 +12495,7 @@ export interface Fact {
    */
   gstPercent?: number | null;
   /**
-   * The page of a piece that costs more says so.
+   * Whoever buys a piece that costs more is asked for the PAN.
    */
   idThreshold?: number | null;
   /**

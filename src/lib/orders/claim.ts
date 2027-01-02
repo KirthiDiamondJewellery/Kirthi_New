@@ -50,7 +50,9 @@ async function press(deps: Deps, id: number, name: string, typed: X['typed'], by
     return e ? ((await orderNow(payload, { id: plain(e.order) as number }))?.order ?? null) : null
   }
   for (let round = 0; round < 3; round++) {
-    const [piece, holder, last] = await Promise.all([payload.findByID({ collection: 'pieces', id, depth: 1, overrideAccess: true, disableErrors: true }) as Promise<Piece | null>, holderOf(payload, id, mode), before()])
+    const [piece, holder] = await Promise.all([payload.findByID({ collection: 'pieces', id, depth: 1, overrideAccess: true, disableErrors: true }) as Promise<Piece | null>, holderOf(payload, id, mode)])
+    // Asked afterwards: both are written at once, so whoever has seen the new holder finds the press that made him. Side by side the older answer could come with the newer one.
+    const last = await before()
     // An unpaid order whose time is over goes first. Only Razorpay can say that nobody has paid, also when it did not know a moment ago.
     if (begins && !round && holder?.state === 'awaiting' && !holder.byTransfer && Date.parse(holder.holdUntil ?? '') <= at.getTime()) { await settle(deps, holder.id, 'timer'); continue }
     const made = act({ typed, by, site, at, iso, holder }), may = begins && (!piece || piece.availability === 'made-to-order') ? 'not-now' : canClaim(holder, name, by, at)

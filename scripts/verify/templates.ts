@@ -82,10 +82,10 @@ async function shared(page: Page, path: string, width: number, fail: (m: string)
     junk: (document.querySelector('main') as HTMLElement).innerText.match(/\bundefined\b|\bnull\b|\[object Object\]|NaN/)?.[0] ?? null,
     emptyHeads: [...document.querySelectorAll('main h1, main h2, main h3')].filter((h) => !(h.textContent ?? '').trim()).length,
     emptySections: [...document.querySelectorAll('main section')].filter((s) => (s as HTMLElement).innerText.trim().length === 0 && !s.querySelector('img, video')).length,
-    // The title of a page and an opening may stand alone. Any other heading has something to announce.
+    // The title of a page and an opening may stand alone. Any other heading has something to announce, if only what a press on it opens.
     lonely: [...document.querySelectorAll('main section:not(.page-head, .hero, [data-block="hero"])')].flatMap((s) => {
       const said = (s as HTMLElement).innerText.trim(), heads = [...s.querySelectorAll('h2, h3')].map((h) => (h as HTMLElement).innerText.trim()).join('')
-      return said && said.replace(/\s/g, '') === heads.replace(/\s/g, '') && !s.querySelector('img, video, iframe, a, button, input') ? [said.slice(0, 40)] : []
+      return said && said.replace(/\s/g, '') === heads.replace(/\s/g, '') && !s.querySelector('img, video, iframe, a, button, input, summary') ? [said.slice(0, 40)] : []
     }),
     // A section ends where the last of its parts ends. A strip of nothing after it looks like a larger distance to the next one.
     strips: [...document.querySelectorAll('main section:not(.page-head, .hero)')].flatMap((s) => {
@@ -203,8 +203,11 @@ export async function templateChecks(base: string, admin: { email: string; passw
         if (/\bbuy\b|buy online|add to|checkout/i.test(first)) fail('The page of a piece speaks of buying although nothing can be bought on the site')
       }
       // Stones without a value: no price at all is better than one that is too low. A typed 0 is an answer.
-      const stones = (data: object) => fetch(base + `/api/pieces/${priced.doc!.id}`, { method: 'PATCH', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify(data) })
-      await stones({ stones: [{ type: 'Diamond' }], diamondValue: null })
+      const stones = async (data: object) => {
+        const r = await fetch(base + `/api/pieces/${priced.doc!.id}`, { method: 'PATCH', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify(data) })
+        if (!r.ok) fail(`The stones of the priced piece could not be changed (${r.status}): ${(await r.text()).slice(0, 200)}`)
+      }
+      await stones({ stones: [{ type: 'Diamond', origin: 'natural' }], diamondValue: null })
       if (!(await until(async () => { const x = await page1(); return x.includes('Price on request') && !x.includes('₹') }, 15000, 500))) fail('A piece with stones and no value for them still shows a price, which is too low')
       else if (/"offers"/.test(await (await fetch(base + '/shop/template-priced')).text())) fail('A piece with stones and no value for them still offers a price in its Product data')
       await stones({ diamondValue: 0 })
