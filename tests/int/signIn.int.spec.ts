@@ -132,7 +132,8 @@ describe('somebody who may not come in', () => {
   it('hears it at the next full second when the site is slow, because the time would tell then too', async () => {
     const ask = payload.db.findOne
     payload.db.findOne = (async (args: never) => { await new Promise((r) => setTimeout(r, 600)); return ask.call(payload.db, args) }) as typeof ask
-    try { for (const email of [NOBODY, OWNER]) expect((await tell(email)).took % 1000).toBeLessThan(150) } finally { payload.db.findOne = ask }
+    // A timer may ring a fraction of a millisecond early, by the other clock.
+    try { for (const email of [NOBODY, OWNER]) expect(((await tell(email)).took + 5) % 1000).toBeLessThan(155) } finally { payload.db.findOne = ask }
   })
   it('makes the site do the same work each time, or a busy hour would tell them apart', async () => {
     const work = async (email: string) => {
