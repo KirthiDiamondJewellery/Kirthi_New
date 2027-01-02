@@ -31,6 +31,19 @@ it('where the way back was held, the browser of an iPhone does not wait for the 
   expect(readFileSync('src/payload.config.ts', 'utf8')).toMatch(/providers: \[.*Escape#Escape.*OnAPhone#OnAPhone/)
 })
 
+it('a window that is opened out of a text takes the keyboard away from it', async () => {
+  const main = document.querySelector('main')!, soon = () => new Promise((r) => setTimeout(r, 30))
+  main.innerHTML = '<textarea></textarea>'; const text = main.querySelector('textarea')!; text.focus()
+  const opened = (more = '') => { main.insertAdjacentHTML('beforeend', `<dialog ${more}><input></dialog>`); return [...main.querySelectorAll('dialog')].at(-1)! }
+  // One that is not open takes nothing away. One that cannot have the cursor lets it go, one that can gets it.
+  opened(); await soon(); expect(document.activeElement).toBe(text)
+  opened('open'); await soon(); expect(document.activeElement).toBe(document.body)
+  text.focus(); const other = opened('open tabindex="-1"'); await soon(); expect(document.activeElement).toBe(other)
+  // What is written in the window itself goes on, and so does the text once the window has gone.
+  const box = other.querySelector('input')!; box.focus(); await soon(); expect(document.activeElement).toBe(box)
+  for (const d of main.querySelectorAll('dialog')) d.remove(); text.focus(); await new Promise((r) => setTimeout(r, 350)); expect(document.activeElement).toBe(text)
+})
+
 it('the list behind “/” stands where it can be seen, also while a keyboard is open', async () => {
   const main = document.querySelector('main')!, frames = async () => { for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame) }
   /** From where to where the list stands for a line at this height. The editor puts it beneath the line, as if the whole window could be seen. */

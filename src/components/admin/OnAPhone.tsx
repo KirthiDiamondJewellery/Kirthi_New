@@ -24,6 +24,18 @@ export function OnAPhone({ children }: { children?: ReactNode }) {
     return () => ways?.removeEventListener('navigate', goes, true)
   }, [])
 
+  // A window that was opened out of a text, such as the library behind "/", does not get the cursor on an iPhone. It stayed in the text behind the window, and with it the keyboard, which covered the larger half of the library and pushed its head out of sight.
+  useEffect(() => {
+    let last: Element | undefined
+    const lets = () => { const on = document.activeElement as HTMLElement | null; if (!last?.isConnected || !on || last.contains(on) || !on.matches('[contenteditable="true"], input, textarea')) return; (last as HTMLElement).focus({ preventScroll: true }); if (document.activeElement === on) on.blur() }
+    const opens = new MutationObserver(() => {
+      const top = [...document.querySelectorAll('dialog[open]')].at(-1)
+      if (top !== last && (last = top)) for (const ms of [0, 300]) setTimeout(lets, ms)
+    })
+    opens.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open'] })
+    return () => opens.disconnect()
+  }, [])
+
   // The keyboard of a telephone lies over the page, and the window keeps its height. The editor puts its list behind "/" where the window has room for it, which was beneath the keyboard, and "/" seemed to do nothing. A list that is not wholly in sight goes to that side of the line where more can be seen, and is no higher than that.
   useEffect(() => {
     let frame = 0
