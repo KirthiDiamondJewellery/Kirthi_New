@@ -716,18 +716,20 @@ figcaption > span, .byline > span { min-width: 0; }
     .steps[data-held] .said { position: sticky; top: var(--rest); padding-block: 14px 30px; pointer-events: auto; }
     /* The line is a plate in its own colour beneath the picture, which is cut off a dot lower. So it is to be seen on the picture and nowhere else. */
     .steps[data-held] .shot { grid-area: 1 / 1 / -2 / 2; align-self: stretch; z-index: 1; display: grid; margin-top: calc(-1 * var(--high)); }
-    .steps[data-held] .shot::before { content: ""; grid-area: 1 / 1; align-self: start; position: sticky; top: var(--at); width: min(100%, var(--high) * var(--ratio)); height: calc(var(--high) - 3px); background: var(--line); }
-    .steps[data-held] > li + li > .shot { clip-path: inset(var(--high) 0 0); }
-    .steps[data-held] > li + li > .shot > .cut { clip-path: inset(calc(var(--high) + var(--line-high)) 0 0); }
+    .steps[data-held] :is(.edge, .cut) { grid-area: 1 / 1; }
+    .steps[data-held] > li + li .edge { clip-path: inset(var(--high) 0 0); }
+    .steps[data-held] > li + li .edge::before { content: ""; display: block; position: sticky; top: var(--at); width: min(100%, var(--high) * var(--ratio)); height: var(--high); padding-bottom: 3px; background: var(--line) content-box; }
+    .steps[data-held] > li + li .cut { margin-top: calc(var(--line-high) - 1px); clip-path: inset(calc(var(--high) + 1px) 0 0); }
     .steps[data-held] > :first-child .shot { margin-top: 0; }
     /* Bright gold on a bright photograph needs a dot more. */
     .tone-deep .steps[data-held] { --line-high: 2px; }
-    .steps[data-held] .cut { grid-area: 1 / 1; }
-    .stage { position: sticky; top: var(--at); height: var(--high); background: var(--bg); pointer-events: auto; }
+    /* Until its turn a picture lies outside its cut, and there Chrome on Android (133) leaves it out, and forgets it until the page has been moved on by half a window. So it has a clear foot of 1 px that touches the cut. The picture itself must not: rounded to the dots of the glass a hair of it would show. */
+    .stage { position: sticky; top: var(--at); height: calc(var(--high) + 1px); padding-bottom: 1px; background: var(--bg) content-box; pointer-events: auto; }
     /* The picture stands nearer to the edges than what the keyboard reaches usually does. Safari would move the page once more for it. */
-    .stage .media { width: min(100%, var(--high) * var(--ratio)); height: 100%; scroll-margin-block: -84px; }
-    .align-center .steps[data-held] :is(.shot::before, .stage .media) { margin-inline: auto; }
-    .align-end .steps[data-held] :is(.shot::before, .stage .media) { margin-left: auto; }
+    .stage .media { width: min(100%, var(--high) * var(--ratio)); height: calc(var(--high) + 1px); scroll-margin-block: -84px; }
+    .stage :is(.media, img) { padding-bottom: 1px; background-origin: content-box; background-clip: content-box; }
+    .align-center .steps[data-held] > li :is(.edge::before, .stage .media) { margin-inline: auto; }
+    .align-end .steps[data-held] > li :is(.edge::before, .stage .media) { margin-left: auto; }
     /* More words than there is room for run on beneath the picture or the bar, and stand still when the last of them has come. */
     .steps[data-held]:has(> :last-child[data-long]) { grid-template-rows: repeat(var(--n), auto) auto calc(100svh - var(--at) - var(--high) - var(--foot)); }
     .steps[data-held] > [data-long] .lane { display: flex; flex-direction: column; }

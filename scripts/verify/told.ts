@@ -29,7 +29,7 @@ async function roundTheLine(page: Page, story: Locator) {
     const { data, info } = await sharp(await page.screenshot({ clip })).removeAlpha().raw().toBuffer({ resolveWithObject: true }), row = info.width * 3, phone = (await page.evaluate(() => innerWidth)) < 900
     for (let i = 0; i < data.length; i++) most = Math.max(most, Math.abs(data[i] - data[(phone ? 0 : Math.floor(i / row) * row) + (i % 3)]))
   }
-  const clip = await at(-0.5), width = page.viewportSize()!.width, colour = await story.evaluate((l) => getComputedStyle(l.querySelectorAll('.shot')[1], '::before').backgroundColor.match(/[\d.]+/g)!.slice(0, 3).map(Number))
+  const clip = await at(-0.5), width = page.viewportSize()!.width, colour = await story.evaluate((l) => getComputedStyle(l.querySelectorAll('.edge')[1], '::before').backgroundColor.match(/[\d.]+/g)!.slice(0, 3).map(Number))
   if (clip) {
     const { data } = await sharp(await page.screenshot({ clip: { ...clip, x: clip.x + clip.width / 2, width: 1 } })).removeAlpha().raw().toBuffer({ resolveWithObject: true })
     const off = Array.from({ length: data.length / 3 }, (_, i) => Math.max(...colour.map((c, n) => Math.abs(c - data[i * 3 + n]))))
@@ -120,6 +120,12 @@ export async function toldWhileScrolling(page: Page, url: string, fail: Say) {
             const is = shown.filter((li) => li === shown[0] || li.getBoundingClientRect().top < at).at(-1)!
             if (document.elementFromPoint(box.left + box.width / 2, at)?.closest('.media') !== is.querySelector('.media')) out.add(`beneath the line of step ${steps.indexOf(is) + 1} another picture is to be seen, or none`)
           }
+        }
+        // Until its turn a picture lies outside its cut. Where it does not even touch it, Chrome on Android leaves it out, and it comes late.
+        scrollTo(0, from - 40); await new Promise((r) => requestAnimationFrame(r))
+        for (const li of shown.slice(1)) {
+          const cut = li.querySelector('.cut')!, edge = cut.getBoundingClientRect().top + parseFloat(getComputedStyle(cut).clipPath.match(/inset\(([\d.]+)px/)?.[1] ?? 'NaN'), box = li.querySelector('img')!.getBoundingClientRect()
+          if (!(box.bottom > edge - 0.1 && box.bottom < edge + 1.1)) out.add(`the picture of step ${steps.indexOf(li) + 1} does not touch its cut before its turn`)
         }
         if (innerWidth >= 900 && steps.some((li, i) => i && getComputedStyle(li, '::before').content === 'none')) out.add('no line stands between the words of two steps')
         for (const a of list.querySelectorAll('.more a')) {

@@ -26,7 +26,7 @@ export function Telling({ steps, room, priority, numbered = true }: { steps: Ste
       <List className="steps" data-held={held ? '' : undefined} style={{ '--n': steps.length - 1, '--ratio': shape } as CSSProperties}>
         {steps.map((s, i) => (
           <li key={s.id ?? i} data-long={(s.text?.length ?? 0) + (s.moreLink ? 90 : 0) > 360 ? '' : undefined} style={{ '--k': i + 1 } as CSSProperties}>
-            {pictures[i] ? <div className="shot"><div className="cut"><div className="stage"><Media media={pictures[i]} ratio={held ? `${first!.width} / ${first!.height}` : undefined} zoom sizes={sizes} priority={priority && pictures[i] === first} /></div></div></div> : null}
+            {pictures[i] ? <div className="shot">{held ? <div className="edge" /> : null}<div className="cut"><div className="stage"><Media media={pictures[i]} ratio={held ? `${first!.width} / ${first!.height}` : undefined} zoom sizes={sizes} priority={priority && pictures[i] === first} /></div></div></div> : null}
             <div className="lane"><div className="said">{numbered ? <span className="n">{i + 1}</span> : null}<div><Said step={s} /></div></div></div>
           </li>
         ))}
