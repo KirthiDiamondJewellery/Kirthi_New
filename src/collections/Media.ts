@@ -44,7 +44,7 @@ const approval: CollectionBeforeChangeHook = async ({ data, originalDoc: before,
     if (was !== is) throw new APIError(`This is a ${was}, and the places that show it are made for one. Upload the ${is} as an item of its own.`, 400, undefined, true)
   }
   if (now.provenance !== 'ai-extended') return { ...data, approved: false, approvedBy: null, approvedOn: null }
-  const other = operation === 'update' && (newFile || idOf(now.sourceOriginal) !== idOf(before?.sourceOriginal) || ['provenance', 'aiTool', 'aiNote'].some((k) => (now[k] || '') !== (before?.[k] || '')))
+  const other = operation === 'update' && (newFile || idOf(now.sourceOriginal) !== idOf(before?.sourceOriginal) || ['provenance', 'aiTool', 'aiNote'].some((k) => (now[k] || '') !== (before?.[k] || '')) || filmThere(now.filmLink)?.player.split('?')[0] !== filmThere(before?.filmLink)?.player.split('?')[0])
   const given = data.approved === true && before?.approved !== true
   if (given) return { ...data, approvedBy: req.user ? (req.user as { name?: string | null }).name || (req.user as { email?: string }).email : null, approvedOn: new Date().toISOString() }
   const stands = now.approved === true && !other
@@ -156,7 +156,7 @@ export const Media: CollectionConfig = {
     { name: 'sourceOriginal', label: 'The original it was made from', type: 'upload', relationTo: 'media', admin: { condition: isAi }, filterOptions: { provenance: { equals: 'original' } }, validate: newly('This is not marked as an original. Set its provenance first, or choose another.') },
     { type: 'row', admin: { condition: isAi }, fields: [{ name: 'aiTool', label: 'Tool used', type: 'text' }, { name: 'aiNote', label: 'What was done', type: 'textarea', access: { read: staffField } }] },
     { type: 'row', admin: { condition: isAi }, fields: [
-      { name: 'approved', label: 'Approved by the owner', type: 'checkbox', access: { create: ownerField, update: ownerField }, admin: { description: 'Tick this only after comparing it with the original: the piece and the people in it are unchanged, and everyone shown has agreed in writing to work of this kind. The approval falls when the file, the original, the tool or the note is changed.' } },
+      { name: 'approved', label: 'Approved by the owner', type: 'checkbox', access: { create: ownerField, update: ownerField }, admin: { description: 'Tick this only after comparing it with the original: the piece and the people in it are unchanged, and everyone shown has agreed in writing to work of this kind. The approval falls when the file, the film behind it, the original, the tool or the note is changed.' } },
       { name: 'approvedBy', label: 'Approved by', type: 'text', admin: { readOnly: true } },
       { name: 'approvedOn', label: 'Approved on', type: 'date', admin: { readOnly: true } },
     ] },

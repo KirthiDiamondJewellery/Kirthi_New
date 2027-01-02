@@ -63,6 +63,12 @@ describe('a photograph whose film is on YouTube or Vimeo', () => {
   })
 })
 
+it('the owner approves a picture extended with AI together with the film behind it: another film needs another look, another moment in it does not', async () => {
+  const from = await photo(), m = await photo({ provenance: 'ai-extended', sourceOriginal: from.id, aiTool: 'A tool', aiNote: 'Wider', approved: true, filmLink: LINK, nobodySpeaks: true })
+  expect((await change(m.id, { caption: 'At the bench', filmLink: `${LINK}&t=5s` })).approved).toBe(true)
+  expect(await change(m.id, { approved: true, filmLink: LINK.replace('901', '902') })).toMatchObject({ approved: false, readyToPublish: false })
+})
+
 describe('the section “Embed”', () => {
   const map = 'https://www.google.com/maps/embed?pb=!1m2!2d76.25!3d10.5'
   it('needs an address that is allowed, a title and a picture, and then shows the picture until somebody taps', async () => {

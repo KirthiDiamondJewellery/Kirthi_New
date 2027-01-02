@@ -367,7 +367,7 @@ Under Settings, **Selling online**, the owner enters who sells, the pages with t
 
 There is no option for material made from nothing. It is never used.
 
-An approval is for one picture. When its file, its original, the tool or the note is changed, the tick falls and the owner looks again. A copy of a picture starts without the tick.
+An approval is for one picture. When its file, the film behind it, its original, the tool or the note is changed, the tick falls and the owner looks again. A copy of a picture starts without the tick.
 
 An original that other items were made from cannot be deleted, and nothing in use on a page can be deleted. The admin tells you where it is used. Something that is on the site can be exchanged, a photograph for a photograph and a film for a film, but it cannot be saved without its alt text or its provenance.
 

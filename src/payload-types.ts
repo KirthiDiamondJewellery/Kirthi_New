@@ -1855,14 +1855,14 @@ export interface Media {
   aiTool?: string | null;
   aiNote?: string | null;
   /**
-   * Tick this only after comparing it with the original: the piece and the people in it are unchanged, and everyone shown has agreed in writing to work of this kind. The approval falls when the file, the original, the tool or the note is changed.
+   * Tick this only after comparing it with the original: the piece and the people in it are unchanged, and everyone shown has agreed in writing to work of this kind. The approval falls when the file, the film behind it, the original, the tool or the note is changed.
    */
   approved?: boolean | null;
   approvedBy?: string | null;
   approvedOn?: string | null;
   readyToPublish?: boolean | null;
   /**
-   * At once and everywhere, whatever pages use it, and with it every picture that was made from it. For example when somebody no longer wants to be shown.
+   * At once and everywhere, whatever pages use it, and with it every picture that was made from it. For example when somebody no longer wants to be shown. A film on YouTube or Vimeo still plays over there: take it down there too.
    */
   withheld?: boolean | null;
   originalExpires?: string | null;
