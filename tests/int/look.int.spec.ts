@@ -538,7 +538,9 @@ describe('what is found', () => {
     // What nobody can read is not searched, and does not come along.
     expect(all(await look(String((await sql('SELECT token FROM orders WHERE id = $1', [bought.id]))[0].token)))).toEqual([])
     const waits = await make('orders', row({ state: 'awaiting', buyerName: 'Kamala Waitingname' }))
-    expect((await only('orders', 'Kamala Waitingname')).says).toMatch(/We delete it 7 days after it has ended, if nothing is paid for it\.$/)
+    // From 13 May 2027 the rules on personal data ask to keep it for a year.
+    const days = Date.now() < Date.parse('2027-05-13T00:00:00+05:30') ? 7 : 365
+    expect((await only('orders', 'Kamala Waitingname')).says).toMatch(new RegExp(`We delete it ${days} days after it has ended, if nothing is paid for it\\.$`))
     await sql('DELETE FROM order_events'); await sql('DELETE FROM complaints'); await sql('DELETE FROM orders WHERE id IN ($1, $2)', [bought.id, waits.id])
   })
   it('a request goes by itself once the house has said after how many months', async () => {
