@@ -114,23 +114,33 @@ async function main() {
       await check('lint', 'Lint', ({ fail }) => { const r = run('pnpm', ['run', 'lint']); if (!r.ok) fail(tail(r.out)) })
 
       await sql(`CREATE DATABASE ${dbName}`)
-      await check('tests', 'Unit and integration tests, on a throwaway database', ({ fail, note }) => {
-        // One file after the other, all on one database: since pieces can be bought that is a quarter of an hour, and more on a machine with other work.
-        const r = run('pnpm', ['exec', 'vitest', 'run', '--config', './vitest.config.mts'], { ...env, NODE_ENV: 'test' }, 35)
-        const said = r.out.replace(/\u001b\[[0-9;]*m/g, ''), sum = said.split('\n').filter((l) => /^\s*(Test Files|Tests)\s+\d/.test(l)).map((l) => l.trim())
-        if (!r.ok) {
+      await check('tests', 'Unit and integration tests, on a throwaway database', async ({ fail, note }) => {
+        // Every file begins with empty tables, so two can only run beside each other on two databases. One after the other they take twenty minutes since pieces can be bought, and more on a machine with other work.
+        await sql(`CREATE DATABASE ${copyName}`)
+        const halves = await Promise.all([dbUrl, dbUrl.replace(dbName, copyName)].map(async (url, i) => {
+          const r = await runBeside('pnpm', ['exec', 'vitest', 'run', '--config', './vitest.config.mts', `--shard=${i + 1}/2`], { ...env, DATABASE_URL: url, TEST_DATABASE_URL: url, NODE_ENV: 'test' }, 35)
+          const said = r.out.replace(/\u001b\[[0-9;]*m/g, '')
+          return { ok: r.ok, said, sum: said.split('\n').filter((l) => /^\s*(Test Files|Tests)\s+\d/.test(l)).map((l) => l.trim()) }
+        }))
+        await sql(`DROP DATABASE ${copyName} WITH (FORCE)`)
+        const sums = halves.map((h, i) => `Half ${i + 1}: ${h.sum.join('; ') || 'no answer'}`).join('\n')
+        if (halves.some((h) => !h.ok)) {
           // The last lines tell of one or two. The report names them all, and everything that was said lies beside it.
-          fs.mkdirSync('verify-report', { recursive: true }); fs.writeFileSync('verify-report/tests.txt', said)
-          const names = [...new Set([...said.matchAll(/^ FAIL +(.+)$/gm)].map((m) => m[1].trim()))]
-          // A fault that belongs to no test makes the whole run fail while every test has passed.
-          const nobodys = /Unhandled Errors[^\n]*\n([\s\S]*)/.exec(said)?.[1]
-          if (nobodys) names.push(nobodys.trim().split('\n').filter((l) => l.trim()).slice(0, 30).join('\n'))
-          return fail(names.length ? `${sum.join('; ')}\n${names.join('\n')}\nWhat each of them said: verify-report/tests.txt` : tail(said, 40))
+          fs.mkdirSync('verify-report', { recursive: true }); fs.writeFileSync('verify-report/tests.txt', halves.map((h) => h.said).join('\n\n'))
+          const names = halves.filter((h) => !h.ok).flatMap(({ said }) => {
+            const failed = [...new Set([...said.matchAll(/^ FAIL +(.+)$/gm)].map((m) => m[1].trim()))]
+            // A fault that belongs to no test makes the whole run fail while every test has passed.
+            const nobodys = /Unhandled Errors[^\n]*\n([\s\S]*)/.exec(said)?.[1]
+            if (nobodys) failed.push(nobodys.trim().split('\n').filter((l) => l.trim()).slice(0, 30).join('\n'))
+            return failed.length ? failed : [tail(said, 40)]
+          })
+          return fail(`${sums}\n${names.join('\n')}\nWhat each of them said: verify-report/tests.txt`)
         }
-        if (sum.length !== 2) return fail('The tests did not say how many of them passed: ' + tail(r.out, 5))
+        if (halves.some((h) => h.sum.length !== 2)) return fail('The tests did not say how many of them passed: ' + halves.map((h) => tail(h.said, 5)).join('\n'))
         // A test that was switched off for a moment is easily forgotten, and nothing else would tell.
-        if (/skipped|todo/.test(sum.join())) fail(`Tests are switched off: ${sum.join('; ')}`)
-        note(sum.join('; '))
+        if (/skipped|todo/.test(sums)) fail(`Tests are switched off: ${sums}`)
+        const passed = (what: string) => halves.reduce((n, h) => n + Number(/(\d+) passed/.exec(h.sum.find((l) => l.startsWith(what))!)?.[1] ?? 0), 0)
+        note(`Test Files ${passed('Test Files')} passed; Tests ${passed('Tests')} passed`)
       })
       // The tests leave users and media behind; the site checks start from a clean, migrated database.
       await sql(`DROP DATABASE ${dbName} WITH (FORCE)`)
