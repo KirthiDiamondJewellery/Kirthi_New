@@ -4,7 +4,7 @@ import { STATES } from '../states'
 import type { Actor, AlarmCode, Order, OrderNow, SaidCode, Site } from './contract'
 import { endOfNextWorkingDay } from './days'
 import { alarmsOf } from './needs'
-import { allGone, comesBack, DONE_BY_HAND, isAway, returnUntil, stillOwed } from './rules'
+import { allGone, comesBack, DONE_BY_HAND, isAway, returnUntil, seenOf, stillOwed } from './rules'
 import { said } from './said'
 import { AS_ASKED, boutique } from './texts'
 import { money, shortDay, weekday } from './words'
@@ -25,7 +25,7 @@ type Choice = [value: string, label: string]
 export type Box = { name: string; label: string; hint?: string; value?: string; must?: boolean; /** Shown only beside one answer to another question; `not-lost`: beside every answer but that one. */ when?: 'other' | 'courier' | 'collect' | 'recipient' | 'own' | 'mind' | 'not-lost' } & (
   | { kind: 'text'; keys?: 'numeric' | 'tel' | 'email'; /** What the browser takes, and what it says otherwise. */ like?: [pattern: string, says: string] }
   | { kind: 'long' } | { kind: 'tick' } | { kind: 'day'; from?: string; to?: string } | { kind: 'one'; options: Choice[] } | { kind: 'list'; options: Choice[] })
-export type Ask = { step: string; button: string; says: string[]; /** What nobody may overlook. */ mind?: string; boxes: Box[]; /** Sent along unseen. */ send?: Record<string, string> }
+export type Ask = { step: string; button: string; says: string[]; /** What nobody may overlook. */ mind?: string; boxes: Box[]; /** Sent along unseen. */ send?: Record<string, string>; /** The same, and no answer of its own: what this screen was made from. */ since?: Record<string, string> }
 
 type C = { o: Order; x: OrderNow; site: Site; today: string }
 type Draft = Omit<Ask, 'step'>
@@ -169,11 +169,13 @@ const ON_ORDER: Record<string, (c: C) => Draft | Draft[]> = {
   // Every line that a person may close has a button of its own.
   done: ({ o, x }) => alarmsOf(x.events).filter(({ code }) => DONE_BY_HAND.includes(code)).map(({ code, e }) => ({ button: 'Done', says: [`Press this when ${code === 'return' && !isAway(o) ? 'the buyer wants the piece after all' : (DEALT[code] ?? 'it has been dealt with')}. The line then goes.`], boxes: [], send: { alarm: String(e.id) } })),
 }
+/** Whoever presses one of these goes by the name and the address on the screen: on a parcel, or in boxes that are filled already. */
+const BY_DETAILS = ['correct', 'send', 'ready']
 /** The steps that staff can find on the screen of an order, in the order in which they come there. */
 export const ORDER_STEPS = Object.keys(ON_ORDER)
 export function askOrder(step: string, x: OrderNow, site: Site): Ask[] {
   const made = ON_ORDER[step]?.({ o: x.order, x, site, today: indiaDate(site.now) })
-  return made ? [made].flat().map((ask) => ({ step, ...ask })) : []
+  return made ? [made].flat().map((ask) => ({ step, ...ask, ...(BY_DETAILS.includes(step) ? { since: { stood: seenOf(x.order) } } : {}) })) : []
 }
 /** The button that closes this one line, if a person may. */
 export const askDone = (x: OrderNow, site: Site, alarm: number) => askOrder('done', x, site).filter((a) => a.send?.alarm === String(alarm))
@@ -193,7 +195,8 @@ const ON_PIECE: Record<string, (p: P) => Draft> = {
   hide: () => ({ button: 'Take it off the site', says: ['Its page becomes a draft, and visitors no longer see it. Nothing is sold by this.'], boxes: [] }),
 }
 export const PIECE_STEPS = Object.keys(ON_PIECE)
-export const askPiece = (step: string, p: P): Ask[] => (ON_PIECE[step] ? [{ step, ...ON_PIECE[step](p) }] : [])
+/** Each says whose hold or sale it was about, or it would end the one that has come since. */
+export const askPiece = (step: string, p: P): Ask[] => (ON_PIECE[step] ? [{ step, ...ON_PIECE[step](p), ...(p.holder ? { since: { holder: String(p.holder.id) } } : {}) }] : [])
 
 /** The names of boxes, as the answer of a step has them, in the words that stand above those boxes, many of which end with a mark of their own. What is no box of this step is left out. */
 export const labelled = (asks: Ask[], names: string) => [...new Set(names.split(',').flatMap((name) => asks.flatMap((a) => a.boxes).find((b) => b.name === name.trim())?.label.replace(/ \(optional\)$/, '') ?? []))].map((label) => `“${label}”`).join(', ')

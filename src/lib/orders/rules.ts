@@ -1,4 +1,4 @@
-import { randomBytes, randomInt, randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto'
 import type { PostgresAdapter } from '@payloadcms/db-postgres'
 import { sql } from '@payloadcms/db-postgres/drizzle'
 import type { Payload, PayloadRequest, Where } from 'payload'
@@ -39,6 +39,11 @@ const years = (from: number, n: number) => { const d = new Date(from); return d.
 const underWay = (o: Order) => o.attempt === 'pending' || o.attempt === 'taken' || o.attempt === 'unknown'
 /** Money of ours has been seen, right or wrong, whatever was decided about it. */
 const paidSomething = (o: Order) => Boolean(o.paymentId) || o.attempt === 'wrong'
+
+/** Who the buyer is, and where the piece goes: what colleagues can correct, and what stands on a parcel. */
+export const DETAILS = ['buyerName', 'buyerEmail', 'buyerPhone', 'phoneClean', 'reach', 'delivery', 'collectAt', 'otherCollects', 'addressLine', 'locality', 'landmark', 'pin', 'town', 'stateCode', 'recipientName', 'recipientPhone', 'ownAddress', 'wishes'] as const satisfies (keyof Order)[]
+/** A mark for these details as they are now. A form that was filled from them brings it along, so that it shows whether somebody has changed them since. */
+export const seenOf = (o: Order) => createHash('sha256').update(JSON.stringify(DETAILS.map((box) => { const v = o[box]; return (v && typeof v === 'object' ? v.id : v) || null }))).digest('hex').slice(0, 16)
 
 export const lockKey = (mode: Order['mode'], pieceId: number) => `${mode === 'test' ? 'test-' : ''}${pieceId}`
 /** The locks that count for a row of this kind, the first of them first: in a trial a real one and then one of the trial, on the real site only real ones. */
