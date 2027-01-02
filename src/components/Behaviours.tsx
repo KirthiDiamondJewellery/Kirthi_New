@@ -390,6 +390,7 @@ export function Behaviours() {
   // that this tab still holds. One that has to be fetched, because the phone had thrown the tab away meanwhile, comes too late for it: by then
   // it has moved the page before instead.
   useLayoutEffect(() => { if (way.back && way.down !== undefined && way.page !== path) scrollTo({ top: way.down, behavior: 'instant' }) }, [path])
+
   // Once: a picture that was lost on its way is asked for again, after 2 seconds, 4, 8, 16 and 32, and at once when the line is back.
   // Until it comes, what stands beneath it is seen, and not the browser's sign for a broken picture (styles.css).
   useEffect(() => {
