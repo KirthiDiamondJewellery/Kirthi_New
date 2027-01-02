@@ -16,12 +16,15 @@ export function OnAPhone({ children }: { children?: ReactNode }) {
     return () => { window.removeEventListener('scroll', moves); hears.disconnect() }
   }, [])
 
-  // Where the way back is held and something asks first, Safari (26.5) takes it as begun all the same: its bar goes on loading, and while it does no keyboard comes, so that nobody can write any more. An address that is put in its own place ends that.
+  // Where the way back is held and something asks first, Safari (26.5) goes one page back all the same, for itself alone: its bar goes on loading, and while it does no keyboard comes. The next way back then began one page too early, in another document that nothing can hold, and what was typed was gone. A new entry for the page that stayed puts that right. Safari passes over one that was made without a touch, so it is made with the next touch.
   useEffect(() => {
-    const ways = (window as { navigation?: EventTarget }).navigation
-    const goes = (e: Event) => { setTimeout(() => { if (e.defaultPrevented) window.history.replaceState(window.history.state, '') }) }
+    if (navigator.vendor !== 'Apple Computer, Inc.') return
+    const ways = (window as { navigation?: EventTarget }).navigation, touches = ['pointerup', 'keydown'] as const
+    const stop = () => { for (const t of touches) window.removeEventListener(t, stays, true) }
+    const stays = (e: Event) => { if ((e as KeyboardEvent).key === 'Escape') return; stop(); window.history.pushState(window.history.state, '') }
+    const goes = (e: Event & { navigationType?: string }) => { stop(); if (e.navigationType === 'traverse') setTimeout(() => { if (e.defaultPrevented) for (const t of touches) window.addEventListener(t, stays, true) }) }
     ways?.addEventListener('navigate', goes, true)
-    return () => ways?.removeEventListener('navigate', goes, true)
+    return () => { stop(); ways?.removeEventListener('navigate', goes, true) }
   }, [])
 
   // A window that was opened out of a text, such as the library behind "/", does not get the cursor on an iPhone. It stayed in the text behind the window, and with it the keyboard, which covered the larger half of the library and pushed its head out of sight.

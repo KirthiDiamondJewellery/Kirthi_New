@@ -23,10 +23,19 @@ it('on an iPhone the page stands where it stood when a window closes', async () 
   await new Promise((r) => setTimeout(r, 400))
 })
 
-it('where the way back was held, the browser of an iPhone does not wait for the page before', async () => {
-  const again = vi.spyOn(window.history, 'replaceState')
-  const goes = async (held: boolean) => { if (held) ways.addEventListener('navigate', (e) => e.preventDefault(), { once: true }); ways.dispatchEvent(new Event('navigate', { cancelable: true })); await new Promise((r) => setTimeout(r)); return again.mock.calls }
-  expect(await goes(false)).toEqual([]); expect(await goes(true)).toEqual([[window.history.state, '']])
+it('where the way back was held, Safari gets a new entry for the page that stayed, with the next touch', async () => {
+  const made = vi.spyOn(window.history, 'pushState'), soon = () => new Promise((r) => setTimeout(r)), touch = (what = 'pointerup', key = '') => document.body.dispatchEvent(Object.assign(new Event(what, { bubbles: true }), { key }))
+  const goes = async (held: boolean, navigationType = 'traverse') => { if (held) ways.addEventListener('navigate', (e) => e.preventDefault(), { once: true }); ways.dispatchEvent(Object.assign(new Event('navigate', { cancelable: true }), { navigationType })); await soon() }
+  // Not for a way that went on, and not for one that only leads forward. Nothing before the touch: Safari passes over what was made without one.
+  await goes(false); touch(); await goes(true, 'push'); touch(); await goes(true); expect(made).not.toHaveBeenCalled()
+  touch('keydown', 'Escape'); expect(made).not.toHaveBeenCalled()
+  touch(); touch(); expect(made.mock.calls).toEqual([[window.history.state, '']])
+  // Whoever goes back again is asked again, and it holds again. Whoever then leaves by another way gets none.
+  await goes(true); touch('keydown', 'a'); expect(made).toHaveBeenCalledTimes(2)
+  await goes(true); await goes(false); touch(); expect(made).toHaveBeenCalledTimes(2)
+  // Every other browser stays where it was when it is held, and a second entry of the same page would only be in the way.
+  await act(async () => root.unmount()); vi.stubGlobal('navigator', { vendor: 'Google Inc.' }); root = createRoot(document.body.appendChild(document.createElement('div'))); await act(async () => root.render(<OnAPhone><main /></OnAPhone>))
+  await goes(true); touch(); expect(made).toHaveBeenCalledTimes(2)
   // Escape.tsx holds the way back while a window is open and lets nobody else hear of it. What stands within it in the page has heard of it before.
   expect(readFileSync('src/payload.config.ts', 'utf8')).toMatch(/providers: \[.*Escape#Escape.*OnAPhone#OnAPhone/)
 })
