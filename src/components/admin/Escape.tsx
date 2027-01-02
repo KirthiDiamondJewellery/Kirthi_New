@@ -43,12 +43,12 @@ export function Escape({ children }: { children?: ReactNode }) {
       cross.click()
     }
     const stood = new WeakMap<EventTarget, [number, number]>()
-    let key = ''
+    let from: Element | null = null, when = 0
     const goes = (e: FocusEvent) => { const box = e.target as HTMLInputElement; if (box.matches?.('input') && typeof box.selectionStart === 'number') stood.set(box, [box.selectionStart, box.selectionEnd!]) }
-    // Whoever comes with the Tab key finds everything chosen, as everywhere else.
-    const comes = (e: FocusEvent) => { const box = e.target as HTMLInputElement, at = stood.get(box); if (at && key !== 'Tab') setTimeout(() => { if (box.value && box.selectionStart === 0 && box.selectionEnd === box.value.length) box.setSelectionRange(...at) }) }
-    const last = (e: Event) => { key = (e as KeyboardEvent).key ?? '' }
-    const more = [['focusout', goes], ['focusin', comes], ['keydown', last], ['pointerdown', last]] as [string, EventListener][]
+    // Only what was pressed in another window brings the cursor back. Whatever else chooses everything in a box means it: the Tab key, or a program that fills it in.
+    const comes = (e: FocusEvent) => { const box = e.target as HTMLInputElement, at = from && Date.now() - when < 1000 && !from.contains(box) && stood.get(box); if (!at) return; from = null; setTimeout(() => { if (box.value && box.selectionStart === 0 && box.selectionEnd === box.value.length) box.setSelectionRange(...at) }) }
+    const pressed = (e: Event) => { from = (e.target as Element | null)?.closest?.('dialog') ?? null; when = Date.now() }
+    const more = [['focusout', goes], ['focusin', comes], ['keydown', pressed], ['pointerdown', pressed], ['click', pressed]] as [string, EventListener][]
     for (const [name, does] of more) window.addEventListener(name, does, true)
     // Not every browser can say yet that somebody goes back. There it stays as it was.
     const ways = (window as { navigation?: EventTarget }).navigation
