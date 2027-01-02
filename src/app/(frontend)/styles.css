@@ -438,7 +438,8 @@ h1, h2, h3, .report, .mono, dd, .lede, .sub, .quote, .note, .rows p { overflow-w
 [data-zoom] { cursor: zoom-in; }
 /* Price and its breakdown */
 .breakdown { margin-top: 12px; max-width: 420px; font-size: 15.5px; }
-.breakdown th { text-align: left; font-weight: 400; color: var(--mute); padding: 8px 12px 8px 0; border-top: 1px solid var(--rule); }
+/* On a small phone with very large letters a word is broken sooner than the last figure of an amount is lost at the edge. */
+.breakdown th { text-align: left; font-weight: 400; color: var(--mute); padding: 8px 12px 8px 0; border-top: 1px solid var(--rule); overflow-wrap: anywhere; }
 .breakdown td { text-align: right; padding: 8px 0; border-top: 1px solid var(--rule); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .breakdown td[colspan] { text-align: left; color: var(--mute); }
 .breakdown .sum th, .breakdown .sum td { color: var(--ink); font-weight: 500; }

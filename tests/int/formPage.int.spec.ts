@@ -8,7 +8,8 @@ import { aHouse, draw, each, loose, TRIAL, words } from '../draw'
 import { aPiece, COLLECT, days, later, NOW, orderFor } from '../shop'
 
 /** The form of a piece: when it is there, what it asks, what it says when it is not, and what an earlier order brings along (13.3 to 13.5). */
-vi.mock('next/cache', () => ({ revalidatePath: () => {}, refresh: () => {} }))
+const madeNew = vi.hoisted(() => vi.fn())
+vi.mock('next/cache', () => ({ revalidatePath: () => {}, refresh: madeNew }))
 vi.mock('next/headers', () => ({ draftMode: async () => ({ isEnabled: false }), headers: async () => new Headers() }))
 const sealed = vi.hoisted(() => [] as Record<string, unknown>[])
 vi.mock('@/lib/orders/seal', () => ({ seal: (x: Record<string, unknown>) => { sealed.push(x); return `v1.${x.token ?? 'c'.repeat(40)}.-.1.1.x` }, open: () => null, termsSign: (text: string) => `sign of: ${text}` }))
@@ -202,5 +203,17 @@ describe('the answer to the form', () => {
     // The State stands on the page once it is chosen how the piece is received. Nobody is led to a field that he cannot see.
     const wrong = async (errors: Record<string, string>) => { vi.spyOn(place, 'placeOrder').mockResolvedValueOnce({ state: { values: {}, errors, form: null, quote: null, seal: null, n: 1 } }); return Object.keys((await sendOrder('x', {} as FormState, form)).errors) }
     expect([await wrong({ name: 'a', delivery: 'b', state: 'c', agree: 'd' }), await wrong({ state: 'c', agree: 'd' })]).toEqual([['name', 'delivery', 'agree'], ['state', 'agree']])
+  })
+  it('is not made anew when the site itself has failed: without the database there would be no page, and what was typed would be gone', async () => {
+    const { sendOrder } = await import('@/app/(frontend)/buy/[slug]/action'), form = new FormData()
+    form.set('name', 'Anitha')
+    madeNew.mockClear()
+    const gone = vi.spyOn(payload, 'find').mockRejectedValue(new Error('Connection terminated')), quiet = vi.spyOn(payload.logger, 'error').mockImplementation(() => {})
+    const lost = await sendOrder('x', {} as FormState, form)
+    gone.mockRestore(); quiet.mockRestore()
+    expect([lost.form, lost.values, madeNew.mock.calls.length]).toEqual([expect.stringMatching(/^Something went wrong on our side/), { name: 'Anitha' }, 0])
+    // Any other answer makes it anew: the price, the terms and the ways may have changed.
+    await sendOrder('x', {} as FormState, form)
+    expect(madeNew).toHaveBeenCalledTimes(1)
   })
 })

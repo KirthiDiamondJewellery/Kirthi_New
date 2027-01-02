@@ -28,6 +28,8 @@ const SAYS = {
   fault: 'Something went wrong on our side, and nothing has been ordered. Please try again in a few minutes, or call us.',
   unsure: 'Something went wrong on our side, and we cannot say yet whether your order has reached us. Please press Continue again in a few minutes, or call us. Nothing is ordered twice.',
 }
+/** The site itself has failed, most often because the database is gone. */
+export const atFault = (says: string | null) => says === SAYS.fault || says === SAYS.unsure
 /** The second tick for a piece that is made for the buyer. It is agreed to like the terms, so it is kept with them. */
 const FOR_ME = 'This piece is made for me. I can cancel it until you write to me that work has begun. After that I cannot cancel or return it because I change my mind. If it is faulty, not what we agreed, or later than the promised date, I can.'
 

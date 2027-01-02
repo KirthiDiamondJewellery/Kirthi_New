@@ -162,7 +162,7 @@ export async function buyingPages(base: string, admin: { email: string; password
     for (const path of some) {
       // Between two whole dates a line may end.
       for (const look of [keptTogether, onPaper, standsOut, staysPut, stopsInSight]) await look(eye, site + path, (m) => { if (!/: “[^”]*20\d\d to \d[^”]*”$/.test(m)) fail(`${path}: ${m}`) })
-      for (const width of [390, 1280]) {
+      for (const width of [320, 390, 1280]) {
         await eye.setViewportSize({ width, height: 844 }); await eye.goto(site + path, { waitUntil: 'load' })
         await eye.evaluate(() => { const all = [...document.querySelectorAll<HTMLElement>('body *')], sizes = all.map((e) => parseFloat(getComputedStyle(e).fontSize)); all.forEach((e, i) => { e.style.fontSize = `${sizes[i] * 2}px` }) })
         const { cut } = await reading(eye); if (cut.length) fail(`${path} @${width} with letters twice as large: ${cut.slice(0, 3).join('; ')}`)
