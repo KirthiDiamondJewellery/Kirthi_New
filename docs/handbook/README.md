@@ -23,7 +23,7 @@ The first screen shows what is waiting for somebody. Some of its cards appear on
 | **Plans that did not happen** | Something was to be published or taken down at a set time, and was not. The card says why. |
 | **Faults the site noted** | Only the owner sees these. Show them to whoever looks after the site. |
 | **Files that could not be deleted** | Only the owner sees this. A photograph or paper was deleted or exchanged, and the file store still has the old file. The site asks again every night, and the note goes by itself. |
-| **Media that cannot be shown yet** | Photographs and films without their alt text or complete provenance. |
+| **Media that cannot be shown yet** | Photographs and films without their alt text or complete provenance, and films without their captions. A film that was on the site before captions were asked for stays there, and is named here as well. |
 | **Pictures with a last day** | The right to show them ends within a month, or has ended. |
 | **Old addresses that lead nowhere yet** | Each starts to work by itself once its page is published. |
 | **Last check of the site** | Once the site is live, a program opens every page each night and looks for faults. Here stands what it found last. If something failed, press **See what it found** and pass it on to whoever looks after the site. |
@@ -394,7 +394,15 @@ A film is shown whole, in the proportions of its **poster frame**. That is the s
 
 A film that still says where it was taken, or that cannot be read, is refused. Save it anew in a film programme, as MP4 and without its location, then upload that one. In a WebM the admin only looks for a place and takes nothing out. A film that is in the library already is not changed: to take the place out of it, upload it again.
 
-**Captions** are what is said in the film, for someone who cannot hear it. In the record of the film, above the box **Captions**, choose the file that a film programme or a transcriber saves (.vtt or .srt). Once you have saved, the words stand on the film wherever it is shown. If a line of the file is wrong, the admin says which. A film in which somebody speaks needs captions.
+**Captions** are what is said in the film, for someone who cannot hear it. In the record of the film, above the box **Captions**, choose the file that a film programme or a transcriber saves (.vtt or .srt). Once you have saved, the words stand on the film wherever it is shown. If a line of the file is wrong, the admin says which. A film with sound goes on the site only with its captions, or once you have ticked **Nobody speaks in this film**. The admin hears by itself whether a film has sound, and asks nothing of one that has none.
+
+**A film on YouTube or Vimeo** can be used without uploading it:
+
+1. Add a photograph to the library: a frame of that film. It is what visitors see first.
+2. Paste the address of the film into **The film is on YouTube or Vimeo**, beneath the date. From then on this photograph is that film wherever it is used: in a section, a gallery, a story, a piece, an article.
+3. Tick **Its captions are on YouTube or Vimeo** after you have played it there once with the captions switched on, or **Nobody speaks in this film**.
+
+On the page stands the photograph with the button **Play the film**, and beneath it a line that says where the film is. Nothing is asked of YouTube or Vimeo before a visitor presses the button. The film has to be **Public** or **Unlisted** there. An upright photograph makes an upright film. For a film that matters, uploading is better: it plays at once, it stays when the other website changes, and nobody else learns who looked at it.
 
 An iPhone films in one of two ways, and what it films in **High Efficiency** does not play in every browser. Before you film for the site, choose **Most Compatible** on the phone, under Settings, Camera, Formats. A film you have already can be saved anew as H.264 in a film programme.
 
@@ -411,6 +419,8 @@ A consent form carries a name, an address and a signature. It belongs under **Do
 Whoever looks after the site sets that store up once. The words above the list **Documents** say whether it is there. As long as it is not, the admin refuses signed papers before they have travelled, so keep them in the house. Certificates can be uploaded all the same.
 
 Always choose the kind of a paper: **Consent**, **Certificate** or **Other**. When you upload several at once, choose it for each of them. Before you upload a consent form, give the file a name such as “Consent 4”. The client's name belongs neither there nor in the title, because the name of the file stands in the address when somebody opens it.
+
+**A certificate that visitors may open.** In the record of a certificate the owner and the editors find the tick **Visitors may open it**. Look through the paper first: no name and no address of a client may stand on it. A published piece or the section **Certificate panel** that names the paper then has a link, for example “Open the certificate (PDF, 340 KB)”. Take the tick away and the link is gone within seconds, and nobody can open the paper any more. When a contributor exchanges the file, the tick falls. A consent form can never be opened by visitors.
 
 Papers that were uploaded before there was a lock do not move by themselves. The list **Documents** names them. An editor or the owner opens each one, the signed ones first, and presses **Move it into the locked store**.
 
@@ -439,6 +449,10 @@ The box above the list of pieces finds a piece by its name and by its reference 
 - In the tab **Metal and stones** the **HUID**, or why the piece needs none. For a ring tick **This is a ring**, and enter the **Size** and the **Inner diameter in millimetres**.
 - In the tab **Price** a price, and **Which boutique has it**. That is never said on the website.
 - For a piece that is **Made to order** the number of days under **Delivered within how many days of payment?** in place of the HUID, the size and the boutique.
+
+**Certificate.** With **GIA** or **IGI** chosen as the laboratory and the number of the report filled in, the page has a link to the place where the laboratory confirms that report. It comes only when the number looks like one of theirs. The paper itself goes into **Certificate file**, and visitors see a link to it once [the tick in its record](#signed-papers) is set.
+
+**View from all sides (360 degrees)**, in the tab **Images and film**, puts a button **Turn the piece** into the gallery. It needs 8 to 72 photographs of one size, taken all round the piece with the same step each time; 24 or 36 are usual. Put the camera on a tripod, turn the piece and not the camera, and leave light and focus as they are. Choose them in the order in which the piece turns. If one has another size, the piece cannot be published, and the admin names the photograph. Visitors see the first one and load the others only when they press the button. Nothing turns by itself.
 
 To put a piece into a collection, choose the **Collection** in the tab **The piece**, and publish. The page of the collection then shows it by itself, and the piece leads there. To decide which pieces come first, open the collection and choose them under **Pieces, in order**: they stand at the front in that order, and the others follow.
 
@@ -573,11 +587,12 @@ Under **Layout** each section has settings of its own:
 - **Background** lays the section on a dark or a pale ground. "Deep" is the dark one, "Stone" the pale one.
 - **Hide this section** takes it off the page and keeps it here.
 
-Four sections with boxes that need a word:
+Five sections with boxes that need a word:
 
 - **Scroll sequence** tells something in steps, each with a title, a few sentences and a photograph. When all its photographs have the same shape, the picture stays where it is while a visitor scrolls, and each step uncovers the next picture. Use it for photographs that belong together: the same ring at five moments of its making, the same table with one more thing on it each time. Take them one after the other from one tripod, in one light, and crop them all alike. Square ones have the most room on a phone. Write no more than 55 words for a step: as many fit beneath the picture on a phone, and words and picture then stand whole together. More are not lost, they run on beneath the picture. A step without a photograph keeps the one before it. If the shapes differ, or one of them is a film, every step simply has its picture beside its words. Take away the tick at **Number the steps** when the steps have no order, such as the parts of one piece. A step can have a link beneath its words: write both the words of the link and where it leads.
 - **Questions and answers** shows the questions with their answers. On a page with more than eight questions the answers are closed, except the first of each group, and a press on a question opens its answer. Give every group a **Heading** there: from three groups on, the page puts links to the headings above the first of them. The questions themselves are written once, under Writing, **Questions and answers**.
 - **Before and after** lays two pictures over each other, with a handle to push. Write under **Before Label** and **After Label** what they are, for example "Drawing" and "Finished piece". The words stand beneath the pictures. Without them it says "Before" and "After".
+- **Embed** shows a film on YouTube or Vimeo, or a map of Google, and nothing of any other website. Of a film paste the address, of a map what Google gives under **Share**, **Embed a map**. It needs a title and a picture, and visitors see that picture until they press the button. A film that is used more than once belongs into the [media library](#films).
 - **Call to action** is a button. With "Request a consultation" and "A link" you choose the words on it. With WhatsApp, Call and Directions the website makes a button for each boutique and writes the words itself.
 
 The website makes three pages itself: The Boutique, The Journal and Contact. Their lists and the form are always there. To give one of them words of your own:
@@ -598,6 +613,7 @@ Address, phone and hours are written once, under The house, **Boutiques**, and e
 - **Opening hours:** one line for all days with the same hours. A day with a break has two lines. A day on no line is shown as closed.
 - **Holidays and special days:** enter the date and tick **Closed**, or enter the hours of that day. A note can name the holiday. The page of the boutique shows it until the day has passed, and other pages from two weeks before.
 - **Google does not hear of a holiday from here** for its map. Enter it there too.
+- **The map on the page:** on Google Maps open the boutique, then **Share**, **Embed a map**, **Copy HTML**, and paste all of it. Only the address in it is kept. Visitors then find a button **Show the map** on the page of the boutique, on its card and in the section **Map**. Google hears of them only when they press it. Left empty, the page keeps its link to the map.
 - **Phone and WhatsApp:** write one number in each box, with its country code, for example +91 98765 43210. Customers call it with one tap, also from abroad. A number that cannot be dialled is refused, and the box says why.
 
 ## Why something will not publish
@@ -610,6 +626,8 @@ The admin stops a page from being published and tells you why, in a sentence:
 - **A piece.** Of each diamond it has to be said whether it is natural or laboratory-grown. A HUID or a certificate number that stands on another published piece already is refused, because one piece can have only one page. A fixed price that is new, or differs by more than a fifth from the last one on the site, is typed a second time under **The same price once more**.
 - **A gap in square brackets.** Texts that were prepared for the house hold gaps such as [amount]. Fill them in, or take the brackets away.
 - **A link that leads nowhere.** It names the address and the place of the link. A page that is still a draft counts as there: the link waits for it. An entry that was deleted does not, nor does a file that is not in the media library.
+- **A piece from all sides.** Its photographs are fewer than 8 or more than 72, or one of them has another size. It says which.
+- **A film without its captions.** Add them, or tick **Nobody speaks in this film**.
 - **You are a contributor.** Save the draft and ask an editor or the owner.
 
 What you typed stays on your screen. Put right what is named, then press the button again. On a page without drafts, such as Facts or Navigation, nothing of it is saved until then.
@@ -669,8 +687,8 @@ A page is shared with its **Sharing image**, or else with its own main photograp
 
 Online buying is built and closed: [Opening and closing online buying](#opening-and-closing-online-buying) says what it still waits for. These are not built:
 
-- Film made smaller for phones, and films from another website.
+- Film made smaller for phones.
 - Announcements, links beneath a menu entry, and counting visitors.
-- 360-degree frames and the certificate file of a piece, the tags of an article, and the logo of a press mention.
+- The tags of an article, and the logo of a press mention.
 
 Where a box for one of these is already in the admin, it says that it is not used yet.

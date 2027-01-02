@@ -280,6 +280,8 @@ From then on every new paper goes there, whatever its kind, and the admin says s
 
 Whoever loses this key or takes it away cannot open the papers any more, and neither can the site: it says so instead of showing one. They are still there. A new key of the same store goes into the same setting.
 
+**One door for visitors.** A certificate with the tick **Visitors may open it** is given to everybody at `/api/documents/<number>/certificate`, also out of the locked store, as long as something published names it. Search engines are told not to keep it. No other kind of paper passes there (`src/lib/openCertificate.ts`), and every other address of a paper stays closed to strangers.
+
 When the site says that a paper is not in the file store any more, look first whether the key belongs to the right store. If it does, the file is gone, and comes back from the copy the house keeps (see [Backups](#backups)).
 
 ## When something breaks

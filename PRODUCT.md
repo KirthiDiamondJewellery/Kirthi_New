@@ -48,7 +48,7 @@ The brief says when it has succeeded. A visitor with a mid-range Android phone o
 |---|---|
 | Home | The headline, a line about the house, and a list of its parts. A part is listed once its page is published. Below them, whatever sections the house puts there. |
 | The Boutique | The collections, and the pieces, 24 on a page. While nothing is listed it says so and offers a consultation. |
-| A piece | Photographs to swipe and enlarge, the drawing laid over the finished piece, with a handle to slide between them, a film, metal, weight, stones, certificate, care, the price, with its parts when it follows the gold rate, and buttons to ask about it, by form or by WhatsApp with the name of the piece already written |
+| A piece | Photographs to swipe and enlarge, the drawing laid over the finished piece, with a handle to slide between them, a film, the piece turned round with a finger, metal, weight, stones, certificate with the way to the laboratory that confirms it, care, the price, with its parts when it follows the gold rate, and buttons to ask about it, by form or by WhatsApp with the name of the piece already written |
 | A collection | Its idea, a photograph, films and its pieces |
 | The Journal | Articles, 12 on a page. Each has a direct answer at the top and an author, and sources where they are given. |
 | A boutique | Address, opening hours, holidays, telephone, WhatsApp, the way there, photographs, people |
@@ -69,7 +69,7 @@ What the house leaves empty is left out, and the page closes up.
 - It refuses to publish a word the house does not use, a gap in square brackets that nobody has filled in, a link to a page that does not exist, a picture without a description or its origin, a picture extended with AI that the owner has not approved, and the story of a client without the consent ticked and the signed paper attached.
 - The words of a client, entered under "Testimonials and press" or in their story or commission, appear nowhere until the house has ticked that the person agreed. The section "Pull quote" asks for no tick, so the words of a client do not belong there. When a client takes back their consent, the button "The client no longer agrees" takes the story down, and with it every photograph and film in it that no other page shows. Those that are shown elsewhere too are listed, and the house decides about them.
 - For somebody who asks what the house holds about them, one look searches every list, and an answer to them is written from what was found, for staff to copy. A request can carry the right name and number beside what was sent, and a tick that it is not used any more, with the day on which the site deletes it.
-- The library keeps a web version of each photograph, at most 2,880 pixels on the longer side. The camera's own files stay with the house. What is said in a film can stand on it as captions, from a file or as pasted text. The place and the hour that a phone writes into its pictures and films do not reach the site. A film that still tells its place is refused.
+- The library keeps a web version of each photograph, at most 2,880 pixels on the longer side. The camera's own files stay with the house. What is said in a film stands on it as captions, from a file or as pasted text. A film with sound goes on the site only with them, or when somebody has ticked that nobody speaks in it. A film can also lie on YouTube or Vimeo: then a photograph of the library stands for it. The place and the hour that a phone writes into its pictures and films do not reach the site. A film that still tells its place is refused.
 
 ### By itself, once it is hosted
 
@@ -119,12 +119,14 @@ One app: Next.js 16 for the pages, Payload CMS 3 for the admin, with a Postgres 
 - Home page: "The piece shown on the home page", "The drawing of that piece", "Prompt title", "Prompt text", and in the list of parts "Part", "Position across (%)" and "Position down (%)"
 - Navigation, in the menu: "Links beneath it", "Featured image"
 - Settings: all of Announcements. In Site settings "Logo", "Short name", "Default title", "Analytics ID", "Sites that may be embedded", and "Network" under "Social links". In Facts "Terms for online orders", "Exchange policy name"
-- Pieces: "Certificate file", "360-degree spin frames", and "Role" of a picture unless it is "Hero" or "Sketch". Articles: "Tags". Questions: "Category", "Last reviewed", and "Detail" where the question stands under an article. Press mentions: "Publication logo"
-- Sections: "Embed", which leaves an empty frame on the page, "File" in a certificate panel, "Caption" and "Credit" of each picture in a gallery of the style "Swipe", and under "Layout" of a spacer or a divider everything but "Hide this section"
+- Pieces: "Role" of a picture unless it is "Hero" or "Sketch". Articles: "Tags". Questions: "Category", "Last reviewed", and "Detail" where the question stands under an article. Press mentions: "Publication logo"
+- Sections: under "Layout" of a spacer or a divider everything but "Hide this section"
 
 Other boxes show on no page and are told to machines only. Search engines read "Founded year" in Facts, "Default description", "Google verification", "Bing verification" and the addresses under "Social links" in Site settings, and "Latitude" and "Longitude" of a boutique. The price that stands on the page of a piece is told to them as well, however the piece is sold: "How it is sold" does nothing until online buying is open. The file for AI assistants, `llms.txt`, holds "Founded year", "Family in the diamond trade since", "The house, in a sentence" and "Hallmark statement" from Facts, and "Default description". "Certification statement" stands in it too, and below the certificate of a piece.
 
-**Meant that way:** nothing from another website is let into a page. A film is uploaded, up to 200 MB. A map is a link.
+**Meant that way:** no page asks another website for anything by itself. A film on YouTube or Vimeo and a map of Google come only when a visitor presses a button, and a line beside it says who then learns of it. No other website can be shown in a page. A film that is uploaded has up to 200 MB.
+
+`tests/int/effectSections.int.spec.ts` writes into every box of every section and looks whether the page shows it. A new box without effect makes it fail.
 
 ## Rules that stay
 
