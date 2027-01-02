@@ -14,8 +14,8 @@ const LINE = { offline: false, latency: 800, downloadThroughput: 400_000 / 8, up
 /** The phone is a quarter as fast as GitHub's machines usually are, on which this work takes USUAL ms. Now and then one of them is five times slower than the others: then it is slowed down less. */
 const USUAL = 550, slower = async (browser: Browser) => { const page = await browser.newPage(), took = await page.evaluate(() => { const t = performance.now(); let x = 1; for (let i = 0; i < 1e8; i++) x = (x * 31 + i) | 0; return performance.now() - t + (x ? 0 : 1) }); await page.close(); return { took, rate: Math.min(6, Math.max(1, (4 * USUAL) / took)) } }
 const SCREEN = { width: 390, height: 800 }, PHONE = { viewport: SCREEN, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, SCREENS = 'verify-report/screens'
-/** How long the first words may take on that line, in ms, and how long everything in sight. They take about 3 and 10 seconds. And how heavy a page may be by then, in kB: they weigh 270 to 540, and 50 more are a second more. */
-const WORDS = 5000, ALL = 25_000, HEAVY = 620, UNSEEN = 'words that cannot be seen: '
+/** How long the first words may take on that line, in ms, and how long everything in sight. They take about 3 and 8 to 13 seconds, the same on every machine within half a second. And how heavy a page may be by then, in kB: they weigh 270 to 540, and 50 more are a second more. */
+const WORDS = 5000, ALL = 20_000, HEAVY = 620, UNSEEN = 'words that cannot be seen: '
 
 type Box = { x: number; y: number; width: number; height: number }
 /** A picture of the screen as numbers. */
