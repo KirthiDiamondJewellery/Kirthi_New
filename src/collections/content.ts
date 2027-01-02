@@ -43,7 +43,7 @@ const piecePage = page((s) => `/shop/${s}`, { fair: true, more: pieceProblems })
 export const Pieces: CollectionConfig = {
   slug: 'pieces',
   labels: { singular: 'Piece', plural: 'Pieces' },
-  admin: { useAsTitle: 'name', group: 'The Boutique', defaultColumns: ['name', 'reference', 'sold', '_status'], description: 'Every piece here is added by the house. The Boutique shows nothing until a piece is published.',
+  admin: { useAsTitle: 'name', group: 'The Boutique', defaultColumns: ['name', 'reference', 'sold', '_status'], listSearchableFields: ['name', 'reference'], description: 'Every piece here is added by the house. The Boutique shows nothing until a piece is published.',
     components: { views: { edit: { now: { path: '/now', Component: '@/components/admin/PieceNow#PieceNowTab', tab: { label: 'Sold or held', href: '/now' } } } } } },
   ...piecePage,
   hooks: { ...piecePage.hooks, beforeChange: [...piecePage.hooks.beforeChange, staysWhileTaken, priceSaidTwice], beforeDelete: [staysWithOrders] },
@@ -137,7 +137,7 @@ export const Journal: CollectionConfig = {
       { label: 'Article', fields: [
         { name: 'subtitle', type: 'text' },
         { name: 'summary', type: 'textarea', required: true },
-        { name: 'directAnswer', type: 'textarea', required: true, admin: { description: 'The question answered plainly in 40 to 60 words. Answer engines quote this.' } },
+        { name: 'directAnswer', type: 'textarea', required: true, admin: { description: 'The question answered plainly in 40 to 60 words. AI assistants quote it.' } },
         media('cover', 'Cover image or film'),
         gallery('films', 'Films', 'Films for this article. They can also be placed anywhere in the text below.'),
         layout('The article itself. Text, images, galleries and film in any order.'),

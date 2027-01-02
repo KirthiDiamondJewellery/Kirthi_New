@@ -124,7 +124,7 @@ export function Behaviours() {
         return void stamp(form)
       }
       const closer = t.closest('[data-close]')
-      if (closer) return close(closer.closest('dialog'))
+      if (closer) { e.preventDefault(); return close(closer.closest('dialog')) }
       if (t instanceof HTMLDialogElement && t.open) return close(t)
       // "Contact" on the contact page leads somebody who has been thanked there to a new form. By itself the page would stay as it is.
       const ask = t.closest('a[href="/contact"]') && $('main .ask')
@@ -169,7 +169,7 @@ export function Behaviours() {
         Object.assign(way, { x, y, at, open })
       }
       way.back = false
-      const link = (e.target as HTMLElement).closest?.('a[href]:not([data-open])')
+      const link = (e.target as HTMLElement).closest?.('a[href]:not([data-open], [data-close])')
       if (!link) return
       way.asked = at
       if (link.closest('main')) way.by[location.pathname] = link.getAttribute('href')
@@ -283,7 +283,8 @@ export function Behaviours() {
         inView = el
         if (by && !toStep(el)) el.scrollIntoView({ block: 'nearest', inline: 'center' })
         ratio = small?.naturalWidth ? small.naturalWidth / small.naturalHeight : 0.8
-        img.style.backgroundImage = `url("${small?.currentSrc || el.dataset.zoom}")`
+        // Beneath it lies its blurred stand-in, so the viewer is not empty when it is opened before the picture has come.
+        img.style.backgroundImage = `url("${small?.currentSrc || el.dataset.zoom}"), ${getComputedStyle(el).backgroundImage}`
         // The large version takes its place when it has come, unless another picture is shown by then.
         full.onload = () => { if (inView === el) { ratio = full.naturalWidth / full.naturalHeight; img.style.backgroundImage = `url("${full.src}")` } }
         full.src = el.dataset.zoom!
@@ -390,6 +391,20 @@ export function Behaviours() {
   // it has moved the page before instead.
   useLayoutEffect(() => { if (way.back && way.down !== undefined && way.page !== path) scrollTo({ top: way.down, behavior: 'instant' }) }, [path])
 
+  // Once: a picture that was lost on its way is asked for again, after 2 seconds, 4, 8, 16 and 32, and at once when the line is back.
+  // Until it comes, what stands beneath it is seen, and not the browser's sign for a broken picture (styles.css).
+  useEffect(() => {
+    const ask = (img: HTMLImageElement) => { if (img.isConnected && img.complete && img.dataset.lost) img.src = img.getAttribute('src')! }
+    const lose = (img: HTMLImageElement) => { const n = Number(img.dataset.lost ?? 0) + 1; img.dataset.lost = String(n); if (n < 6) setTimeout(ask, 1000 * 2 ** n, img) }
+    const onLost = (e: Event) => { if (e.target instanceof HTMLImageElement) lose(e.target) }
+    const onCome = (e: Event) => { if (e.target instanceof HTMLImageElement) delete e.target.dataset.lost }
+    const onLine = () => document.querySelectorAll<HTMLImageElement>('img[data-lost]').forEach((img) => { img.dataset.lost = '0'; ask(img) })
+    // Some may have been lost before this script was there.
+    for (const img of document.images) if (img.complete && !img.naturalWidth && img.currentSrc) lose(img)
+    document.addEventListener('error', onLost, true); document.addEventListener('load', onCome, true); addEventListener('online', onLine)
+    return () => { document.removeEventListener('error', onLost, true); document.removeEventListener('load', onCome, true); removeEventListener('online', onLine) }
+  }, [])
+
   // On every page: nothing of the page before stays open, and the current menu entry is marked. Nothing fades in as you scroll.
   useEffect(() => {
     clearTimeout(way.menu)
@@ -414,8 +429,9 @@ export function Behaviours() {
     // Words that were typed before this script was there, or that the browser has brought back, count as well.
     document.querySelectorAll<HTMLInputElement>(`main ${FIELD} > :is(input, textarea)`).forEach((f) => { if (f.value) typed[f.name] ??= f.value })
     fill()
-    // A tap on Menu before this script was there has only changed the address. It is answered now. What Next.js has written into the entry stays in it, or the way back would end at the next page.
-    if (location.hash === '#site-menu') { history.replaceState(history.state, '', location.pathname + location.search); document.querySelector<HTMLElement>('header [data-open="menu"]')?.click() }
+    // A tap on Menu before this script was there has changed the address, and that alone has shown the menu (styles.css). From now on it is opened here. What Next.js has written into the entry stays in it, or the way back would end at the next page.
+    if (location.hash === '#menu') { history.replaceState(history.state, '', location.pathname + location.search); document.querySelector<HTMLElement>('header [data-open="menu"]')?.click() }
+    document.documentElement.dataset.ready = ''
     dispatchEvent(new Event('scroll'))
     // The main buttons of the page itself, between the bar and the dock. While one is in sight, the dock steps back (styles.css).
     const seen = new Set<Element>()

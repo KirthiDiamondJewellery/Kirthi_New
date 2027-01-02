@@ -420,6 +420,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
       ], _status: 'published',
     })
     await need('the minimal article', '/api/journal', { title: 'Minimal article', slug: 'template-article-minimal', summary: 'Only what is required.', directAnswer: 'The shortest possible answer.', author, relatedArticles: [hiddenArticle], relatedPieces: [hiddenPiece], publishedOn: '2020-01-01T00:00:00.000Z', _status: 'published' })
+    await need('an article of single words', '/api/journal', { title: 'Gold', slug: 'template-article-word', summary: 'Gold', directAnswer: 'Gold', author, publishedOn: '2019-01-01T00:00:00.000Z', layout: [{ blockType: 'richText', body: rich('Gold') }], _status: 'published' })
     await need('the full collection', '/api/collections', { name: 'Full collection', slug: 'template-collection', season: '2026', concept: rich('The idea behind the collection, in a sentence.'), hero: photo, pieces: [hiddenPiece, ...pieceIds.slice(0, 5)], layout: [{ blockType: 'pullQuote', quote: 'A quote inside the collection.' }], _status: 'published' })
     await need('the minimal collection', '/api/collections', { name: 'Minimal collection', slug: 'template-collection-minimal', _status: 'published' })
     // As many collections as a house may have, some with a picture and some without.
@@ -450,10 +451,11 @@ export async function templateChecks(base: string, admin: { email: string; passw
       ['/shop/page/2', ['list piece 01', 'page 2 of 2', 'previous page'], ['collections', 'list piece 26', 'nothing is listed']],
       ['/shop/collections/template-collection', ['full collection', '2026', 'the idea behind the collection', 'pieces', 'list piece 01', 'a quote inside the collection'], []],
       ['/shop/collections/template-collection-minimal', ['minimal collection', 'no piece of this collection is listed today', 'ask about this collection'], ['pieces', 'film', 'undefined']],
-      ['/journal', ['the journal', 'gia or igi', 'page 1 of 2', 'next page', 'how gia and igi reports differ', '15 articles, the newest first.'], ['no article is listed']],
+      ['/journal', ['the journal', 'gia or igi', 'page 1 of 2', 'next page', 'how gia and igi reports differ', '16 articles, the newest first.'], ['no article is listed']],
       ['/journal/page/2', ['page 2 of 2', 'previous page', 'minimal article'], []],
       ['/journal/template-article', ['gia or igi: which report should you choose?', 'what each laboratory grades', 'verification author', '1 november 2026', 'updated', '20 november 2026', 'min', 'choose the report that comes with the stone', 'the first paragraph of the article body', 'at a glance', 'carlsbad', 'a caption inside the article', 'in short', 'compare stones, not laboratories', 'questions', 'is gia stricter than igi', 'sources', 'gia: the 4cs', 'a source without a link', 'written by', 'graduate gemologist', 'pieces in this article', 'list piece 03', 'read next'], []],
       ['/journal/template-article-minimal', ['minimal article', 'the shortest possible answer', 'verification author', '1 january 2020', 'read next'], ['updated', 'in short', 'questions', 'sources', 'pieces in this article', 'film']],
+      ['/journal/template-article-word', ['verification author', 'gold gold', '1 january 2019', 'read next'], ['updated', 'in short', 'questions', 'sources', 'pieces in this article', 'film']],
       ['/template-kochi', ['kirthi, kochi', '34/572, by pass road', 'palarivattom', 'kochi, kerala 682024', 'call +91 98470 86990', 'whatsapp', 'directions', 'opening hours', 'monday to saturday', '10:00 to 19:00', '1 january 2030', 'closed. new year', 'landmarks', 'on the bypass road', 'parking', 'info@kirthidiamonds.com', 'bespoke consultation, resizing', 'malayalam, english', 'the people', 'verification person', 'boutique manager'], []],
       ['/template-boutique-minimal', ['minimal boutique', '1 test road', 'calicut', 'call +91 98470 86002', 'opening hours', 'monday, wednesday and friday', '10:00 to 19:00', 'tuesday, thursday, saturday and sunday', 'closed'], ['monday to friday', 'whatsapp', 'directions', 'finding us', 'at this boutique', 'the people', 'film', 'the boutique\n']],
       ['/template-heritage', ['since 1975', 'the heritage', 'dealing in diamonds since 1975', 'three dates', 'nineteen seventy-five', 'the family enters the trade', 'solitaires', '2 weeks', 'how a piece is priced', 'start with a conversation'], []],
@@ -481,7 +483,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
     // Paging: the pages that exist, and no more.
     if ((await read('/shop/page/3')).status !== 404) fail('/shop/page/3 should not exist with 30 pieces')
     if ((await read('/shop/page/1')).status !== 404) fail('/shop/page/1 should not exist: page one is /shop')
-    if ((await read('/journal/page/3')).status !== 404) fail('/journal/page/3 should not exist with 15 articles')
+    if ((await read('/journal/page/3')).status !== 404) fail('/journal/page/3 should not exist with 16 articles')
     const shop = await read('/shop')
     const onOne = (shop.html.match(/class="tile"/g) ?? []).length
     if (onOne !== 24) fail(`/shop shows ${onOne} pieces on its first page instead of 24`)
@@ -637,7 +639,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
     await browser.close()
     await templatesInWebKit(base, paths, null, shared, fail, note, byTap)
     await lighthouseBudgets(base, ['/shop', '/journal/template-article', '/template-kochi', '/shop/collections/template-collection'], { fail, note, stopped })
-    note(`${paths.length} pages from 30 pieces, 15 articles, 10 collections, 2 boutiques, 3 pages and a policy, at ${WIDTHS.join(', ')} px; paging limits; sitemap; structured data; axe; no-JavaScript read; Lighthouse; visual baselines.`)
+    note(`${paths.length} pages from 30 pieces, 16 articles, 10 collections, 2 boutiques, 3 pages and a policy, at ${WIDTHS.join(', ')} px; paging limits; sitemap; structured data; axe; no-JavaScript read; Lighthouse; visual baselines.`)
   })
 
   await filled('filled-lists', 'Links, words, data, pictures and headers of every page once more, with entries in the lists', base, admin, made.length)

@@ -680,8 +680,8 @@ describe('a file that does not arrive', () => {
   // With 413 the form for several files says that it was saved.
   it('because it is too large, is refused before it has travelled, with its size', async () => {
     const before = await count(), heavy = async (mb: number) => Buffer.concat([await photograph(), Buffer.alloc(mb * MB)])
-    expect(await saveWith('media', 'heavy.jpg', 'image/jpeg', await heavy(61), ready)).toEqual([400, 'This photograph has 62 MB. The largest that can be uploaded has 60 MB.', [1]])
-    expect(await saveWith('documents', 'heavy.pdf', 'application/pdf', await heavy(16), { kind: 'Consent' })).toEqual([400, 'This paper has 17 MB. The largest that can be uploaded has 15 MB.', [1]])
+    expect(await saveWith('media', 'heavy.jpg', 'image/jpeg', await heavy(61), ready)).toEqual([400, 'The photograph “heavy.jpg” has 62 MB. The largest that can be uploaded has 60 MB.', [1]])
+    expect(await saveWith('documents', 'heavy.pdf', 'application/pdf', await heavy(16), { kind: 'Consent' })).toEqual([400, 'The paper “heavy.pdf” has 17 MB. The largest that can be uploaded has 15 MB.', [1]])
     expect([await count(), kept()]).toEqual([before, []])
   })
   it('because storage is busy or the kind of file is not used, is never counted as saved, and the reason is said in plain words', async () => {
@@ -698,18 +698,18 @@ describe('a file that does not arrive', () => {
     expect([await count(), said]).toEqual([before, []])
   })
   it('to its end, or that has more pixels than can be opened, is refused as one that cannot be read, and leaves nothing behind', async () => {
-    const all = await count(), files = kept(), says = 'This picture cannot be read, so nothing was saved. Open it in a photo programme, save it anew as a JPEG of at most 10,000 pixels a side, then upload that one.'
+    const all = await count(), files = kept(), says = (name: string) => `“${name}” cannot be read, so it was not saved. Open it in a photo programme, save it anew as a JPEG of at most 10,000 pixels a side, then upload that one.`
     // A camera's card, or a telephone that has not fetched the whole of it, gives out only the beginning. The other says of itself that it has 400 million pixels.
     const cut = (await photograph()).subarray(0, 4000), wall = Buffer.from(await photograph()), size = wall.indexOf(Buffer.from([0xff, 0xc0])) + 5
     wall.writeUInt32BE(20000 * 65536 + 20000, size)
     for (const [collection, name, data] of [['media', 'broken off.jpg', cut], ['media', 'wall.jpg', wall], ['documents', 'scan.jpg', cut.subarray(0, 100)]] as const)
-      expect((await saveWith(collection, name, 'image/jpeg', data, collection === 'media' ? ready : { kind: 'Other' })).slice(0, 2), name).toEqual([400, says])
+      expect((await saveWith(collection, name, 'image/jpeg', data, collection === 'media' ? ready : { kind: 'Other' })).slice(0, 2), name).toEqual([400, says(name)])
     expect([await count(), kept()]).toEqual([all, files])
   })
   it('as what its name says, is refused with the kinds that the site uses', async () => {
     const all = await count(), files = kept(), letter = Buffer.from('Dear Sir,'), film = 'Photographs can be JPEG, PNG, WebP, AVIF or TIFF files, and film MP4, MOV or WebM.', paper = 'Papers can be PDF, JPEG or PNG files.'
     for (const [collection, name, type, data, kinds] of [['media', 'letter.jpg', 'image/jpeg', letter, film], ['media', 'nothing.png', 'image/png', Buffer.alloc(0), film], ['documents', 'letter.pdf', 'application/pdf', letter, paper], ['documents', 'first page.pdf', 'application/pdf', Buffer.from('%PDF-1.4'), paper]] as const)
-      expect((await saveWith(collection, name, type, data, collection === 'media' ? ready : { kind: 'Other' })).slice(0, 2), name).toEqual([400, `Nothing was saved, because this file is damaged, or of a kind that is not used here. ${kinds} If yours is one of these, open it in its own programme and save it anew.`])
+      expect((await saveWith(collection, name, type, data, collection === 'media' ? ready : { kind: 'Other' })).slice(0, 2), name).toEqual([400, `“${name}” was not saved, because it is damaged, or of a kind that is not used here. ${kinds} If yours is one of these, open it in its own programme and save it anew.`])
     expect([await count(), kept()]).toEqual([all, files])
   })
   it('because the line is down, is sent again when the site answers again, and until then the browser says that it waits', async () => {

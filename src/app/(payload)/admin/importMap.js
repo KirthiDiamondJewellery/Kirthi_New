@@ -12,8 +12,6 @@ import { HeadingFeatureClient as HeadingFeatureClient_e70f5e05f09f93e00b997edb1e
 import { InlineToolbarFeatureClient as InlineToolbarFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { HorizontalRuleFeatureClient as HorizontalRuleFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { BlockquoteFeatureClient as BlockquoteFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
-import { OrderedListFeatureClient as OrderedListFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
-import { UnorderedListFeatureClient as UnorderedListFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { IndentFeatureClient as IndentFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { AlignFeatureClient as AlignFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { ParagraphFeatureClient as ParagraphFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
@@ -23,7 +21,10 @@ import { StrikethroughFeatureClient as StrikethroughFeatureClient_e70f5e05f09f93
 import { UnderlineFeatureClient as UnderlineFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { BoldFeatureClient as BoldFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { ItalicFeatureClient as ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
+import { OrderedListFeatureClient as OrderedListFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
+import { UnorderedListFeatureClient as UnorderedListFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { RowName as RowName_4bc5b34265e34b6c90d42272753cf8e8 } from '@/components/admin/RowName'
+import { SeveralAtOnce as SeveralAtOnce_76cf8a24581b48463c0290900cd4adfc } from '@/components/admin/SeveralAtOnce'
 import { PriceToday as PriceToday_001407a888c730822cfd50e45c9bae07 } from '@/components/admin/PriceToday'
 import { SeoPreview as SeoPreview_4c7afb572ddc29943378234c0fe6a0ae } from '@/components/admin/SeoPreview'
 import { KeepWork as KeepWork_2f14c839f3c17fda09a4bb1944d79321 } from '@/components/admin/KeepWork'
@@ -48,17 +49,19 @@ import { OrderNeedsCell as OrderNeedsCell_ad18d95042004382f8f130853b608f8c } fro
 import { OrderView as OrderView_ad18d95042004382f8f130853b608f8c } from '@/components/admin/OrderView'
 import { DaysLeft as DaysLeft_c38980eca3875c08c3cd6fa660994df9 } from '@/components/admin/DaysLeft'
 import { WordsInUse as WordsInUse_8feea8418209888c555954a937f56ee7 } from '@/components/admin/WordsInUse'
-import { WayBack as WayBack_eb4d8db8b0e4ccaecc847c3da13b3624 } from '@/components/admin/WayBack'
-import { MenuShut as MenuShut_c316eee95fd578282116b5e844767241 } from '@/components/admin/MenuShut'
-import { PanelShut as PanelShut_8580144808f8c5795ceab035c6e0b55a } from '@/components/admin/PanelShut'
 import { SellingPanel as SellingPanel_7924882d3e987294c82fb894f3d257c8 } from '@/components/admin/SellingPanel'
 import { SellingCheck as SellingCheck_7924882d3e987294c82fb894f3d257c8 } from '@/components/admin/SellingPanel'
+import { WayBack as WayBack_eb4d8db8b0e4ccaecc847c3da13b3624 } from '@/components/admin/WayBack'
+import { MenuShut as MenuShut_c316eee95fd578282116b5e844767241 } from '@/components/admin/MenuShut'
 import { Icon as Icon_a44df17d0fc3dcd873dae43dc3bf66bd } from '@/components/admin/Logo'
 import { Logo as Logo_a44df17d0fc3dcd873dae43dc3bf66bd } from '@/components/admin/Logo'
 import { Dashboard as Dashboard_0e7b23c75ea046975e1784ba01f82886 } from '@/components/admin/Dashboard'
 import { LeadOn as LeadOn_135c0c66ba1109f9d08300508374489a } from '@/components/admin/SecondStep'
 import { Uploads as Uploads_d416eb3c7a4c8fd134f1d1bcf280f6fb } from '@/components/admin/Uploads'
 import { InTurn as InTurn_4d4c5c4d0d8c8e8b1df5663388a5098f } from '@/components/admin/InTurn'
+import { Escape as Escape_a0dc6bc68ee0433a035ecdcd396252cc } from '@/components/admin/Escape'
+import { OnAPhone as OnAPhone_40d7f455a9ba538896d3c76dc5d32617 } from '@/components/admin/OnAPhone'
+import { Messages as Messages_004e014e1e2c62282c5716f82dcbf2c2 } from '@/components/admin/Messages'
 import { SecondStep as SecondStep_135c0c66ba1109f9d08300508374489a } from '@/components/admin/SecondStep'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 import { VercelBlobClientUploadHandler as VercelBlobClientUploadHandler_16c82c5e25f430251a3e3ba57219ff4e } from '@payloadcms/storage-vercel-blob/client'
@@ -80,8 +83,6 @@ export const importMap = {
   "@payloadcms/richtext-lexical/client#InlineToolbarFeatureClient": InlineToolbarFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/richtext-lexical/client#HorizontalRuleFeatureClient": HorizontalRuleFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/richtext-lexical/client#BlockquoteFeatureClient": BlockquoteFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
-  "@payloadcms/richtext-lexical/client#OrderedListFeatureClient": OrderedListFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
-  "@payloadcms/richtext-lexical/client#UnorderedListFeatureClient": UnorderedListFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/richtext-lexical/client#IndentFeatureClient": IndentFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/richtext-lexical/client#AlignFeatureClient": AlignFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/richtext-lexical/client#ParagraphFeatureClient": ParagraphFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
@@ -91,7 +92,10 @@ export const importMap = {
   "@payloadcms/richtext-lexical/client#UnderlineFeatureClient": UnderlineFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/richtext-lexical/client#BoldFeatureClient": BoldFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/richtext-lexical/client#ItalicFeatureClient": ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
+  "@payloadcms/richtext-lexical/client#OrderedListFeatureClient": OrderedListFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
+  "@payloadcms/richtext-lexical/client#UnorderedListFeatureClient": UnorderedListFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@/components/admin/RowName#RowName": RowName_4bc5b34265e34b6c90d42272753cf8e8,
+  "@/components/admin/SeveralAtOnce#SeveralAtOnce": SeveralAtOnce_76cf8a24581b48463c0290900cd4adfc,
   "@/components/admin/PriceToday#PriceToday": PriceToday_001407a888c730822cfd50e45c9bae07,
   "@/components/admin/SeoPreview#SeoPreview": SeoPreview_4c7afb572ddc29943378234c0fe6a0ae,
   "@/components/admin/KeepWork#KeepWork": KeepWork_2f14c839f3c17fda09a4bb1944d79321,
@@ -116,17 +120,19 @@ export const importMap = {
   "@/components/admin/OrderView#OrderView": OrderView_ad18d95042004382f8f130853b608f8c,
   "@/components/admin/DaysLeft#DaysLeft": DaysLeft_c38980eca3875c08c3cd6fa660994df9,
   "@/components/admin/WordsInUse#WordsInUse": WordsInUse_8feea8418209888c555954a937f56ee7,
-  "@/components/admin/WayBack#WayBack": WayBack_eb4d8db8b0e4ccaecc847c3da13b3624,
-  "@/components/admin/MenuShut#MenuShut": MenuShut_c316eee95fd578282116b5e844767241,
-  "@/components/admin/PanelShut#PanelShut": PanelShut_8580144808f8c5795ceab035c6e0b55a,
   "@/components/admin/SellingPanel#SellingPanel": SellingPanel_7924882d3e987294c82fb894f3d257c8,
   "@/components/admin/SellingPanel#SellingCheck": SellingCheck_7924882d3e987294c82fb894f3d257c8,
+  "@/components/admin/WayBack#WayBack": WayBack_eb4d8db8b0e4ccaecc847c3da13b3624,
+  "@/components/admin/MenuShut#MenuShut": MenuShut_c316eee95fd578282116b5e844767241,
   "@/components/admin/Logo#Icon": Icon_a44df17d0fc3dcd873dae43dc3bf66bd,
   "@/components/admin/Logo#Logo": Logo_a44df17d0fc3dcd873dae43dc3bf66bd,
   "@/components/admin/Dashboard#Dashboard": Dashboard_0e7b23c75ea046975e1784ba01f82886,
   "@/components/admin/SecondStep#LeadOn": LeadOn_135c0c66ba1109f9d08300508374489a,
   "@/components/admin/Uploads#Uploads": Uploads_d416eb3c7a4c8fd134f1d1bcf280f6fb,
   "@/components/admin/InTurn#InTurn": InTurn_4d4c5c4d0d8c8e8b1df5663388a5098f,
+  "@/components/admin/Escape#Escape": Escape_a0dc6bc68ee0433a035ecdcd396252cc,
+  "@/components/admin/OnAPhone#OnAPhone": OnAPhone_40d7f455a9ba538896d3c76dc5d32617,
+  "@/components/admin/Messages#Messages": Messages_004e014e1e2c62282c5716f82dcbf2c2,
   "@/components/admin/SecondStep#SecondStep": SecondStep_135c0c66ba1109f9d08300508374489a,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1,
   "@payloadcms/storage-vercel-blob/client#VercelBlobClientUploadHandler": VercelBlobClientUploadHandler_16c82c5e25f430251a3e3ba57219ff4e,

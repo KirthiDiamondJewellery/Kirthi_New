@@ -38,6 +38,7 @@ export const ONLY_HERE: [id: string, title: string][] = [
   ['admin-boutique', 'The boutique on a phone: a piece held for a client, sold and back on sale, two taps for each, and no order or name for whoever looks after texts'],
   ['admin-editing', 'Editing in the admin: two screens, the last word, no connection, links, a plan that is carried out, and a gold rate that waits for a yes'],
   ['second-step', 'The second step at sign-in: off, nothing is different; on, the password alone opens nothing'],
+  ['admin-writing', 'An article and a bridal story, written through the screens and read on the site'],
   ['outage', 'The database is gone for a moment: what was built stays, the rest says so, and the site recovers by itself'],
   ['silence', 'The database falls silent, or takes nothing new: nobody waits long, everybody is told, and all of it works again at once'],
   ['shop-walk', 'Online buying by finger, the whole way: a new gold rate, a failed attempt, paid, sent, given back, refunded, and on sale again'],
@@ -46,6 +47,8 @@ export const ONLY_HERE: [id: string, title: string][] = [
   ['shop-race', 'Two buyers in the same second, fifty times, and the boutique against the website, ten times: one piece is sold once'],
   ['films', 'Films: whole, named and with their words, and a silent one can be stopped. A list loads its own pictures only'],
   ['scroll-story', 'A story told while scrolling: the picture keeps its place, and each step uncovers its own'],
+  ['slow-line', 'A slow line: every kind of page as it comes, its pictures and films, the way from page to page, and what never comes'],
+  ['many-pieces', 'Two hundred pieces: every page of the Boutique, the lists for search engines, the time each takes, the gold rate, and the admin'],
   ['visual', 'Visual regression: a baseline for the home page'],
   ['audit', 'Dependency audit'],
 ]

@@ -89,7 +89,8 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
         </Section>
       )
     case 'richText': return hasText(b.body) ? <Section b={b}><Rich data={b.body} sizes={(m) => single(b, m)} /></Section> : null
-    case 'image': return asMedia(b.media) ? <Section b={b}><Figure media={b.media} natural zoom sizes={single(b, b.media)} priority={priority} /></Section> : null
+    // Words written for this place stand instead of those the photograph has in the library, and not beside them.
+    case 'image': return asMedia(b.media) ? <Section b={{ ...b, caption: null, credit: null }}><Figure media={b.media} caption={b.caption || undefined} credit={b.credit || undefined} natural zoom sizes={single(b, b.media)} priority={priority} /></Section> : null
     case 'imagePair': {
       const two = asMedia(b.first) && asMedia(b.second), sizes = two ? beside(roomOf(b), 2, HALF) : beside(roomOf(b), 1)
       return asMedia(b.first) || asMedia(b.second) ? <Section b={b}><div className={two ? 'pair' : undefined}><Figure media={b.first} zoom sizes={sizes} priority={priority} /><Figure media={b.second} zoom sizes={sizes} priority={priority && !asMedia(b.first)} /></div></Section> : null
@@ -103,7 +104,7 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
         return (
           <Section b={b}>
             <div className="gallery">
-              <div className="gallery-track">{items.map((i, n) => <Media key={i.id ?? n} media={i.item} zoom ratio={tall.toFixed(3)} sizes={drawn(roomOf(b), { high: roomOf(b) === 'column' ? 67 : undefined })} priority={priority && n === 0} />)}</div>
+              <div className="gallery-track">{items.map((i, n) => <Media key={i.id ?? n} media={i.item} caption={i.caption} credit={i.credit} zoom ratio={tall.toFixed(3)} sizes={drawn(roomOf(b), { high: roomOf(b) === 'column' ? 67 : undefined })} priority={priority && n === 0} />)}</div>
               <GalleryMeta count={items.length} />
             </div>
           </Section>

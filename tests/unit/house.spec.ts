@@ -85,4 +85,13 @@ describe('what holds for every field in the admin', async () => {
     expect(own.filter(({ part, key }) => !has[part]?.[key]).map(({ part, key }) => `${part}:${key}`)).toEqual([])
     expect(own.filter(({ text }) => /[—–!]|went wrong/.test(text))).toEqual([])
   })
+  it('the list behind “/” in a text calls things what everybody calls them', async () => {
+    const { lexical } = (await config).i18n.translations!.en as unknown as { lexical: Record<string, { label: string }> }
+    expect(['upload', 'unorderedList', 'orderedList', 'blockquote', 'horizontalRule', 'heading'].map((k) => lexical[k].label)).toEqual(['Picture or film', 'List with dots', 'List with numbers', 'Quotation', 'Line across the page', 'Heading {{headingLevel}}'])
+  })
+  it('it begins with a picture, and the lists stand at its end', async () => {
+    // The editor makes the list in this order, and a group stands where the last of its entries came.
+    const { editorConfig } = (await config).editor as unknown as { editorConfig: { resolvedFeatureMap: Map<string, unknown> } }
+    expect([...editorConfig.resolvedFeatureMap.keys()].filter((k) => ['upload', 'heading', 'paragraph', 'orderedList', 'unorderedList'].includes(k))).toEqual(['upload', 'heading', 'paragraph', 'orderedList', 'unorderedList'])
+  })
 })

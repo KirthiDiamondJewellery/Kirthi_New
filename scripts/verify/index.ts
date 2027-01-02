@@ -1,6 +1,5 @@
 /**
  * verify: one command that runs all the checks and writes verify-report/index.html and report.json.
- * Not covered: many files uploaded at once, and an article with pictures in its text built through the screens.
  *
  *   pnpm verify                      build on a throwaway database, start the app, check it, clean up
  *   pnpm verify --url https://…      check production, or a deployment that waits to go live (no build, no test data).
@@ -28,18 +27,21 @@ import { apart, check, NEEDED, plan, results, run, runBeside, startServer, tail,
 import { MARKERS, ONLY_HERE } from './onlyHere'
 import { PARTS } from './parts'
 import { plantedFaults } from './planted'
+import { manyPieces } from './many'
 import { outageCheck } from './outage'
 import { papersCheck } from './papers'
 import { writeReport } from './report'
 import { shopChecks } from './shop'
 import { silenceCheck } from './silence'
 import { siteChecks } from './site'
+import { slowLine } from './slowly'
 import { STORE_MARK } from '../../src/lib/liveStore'
 import { LOCKED } from '../../src/lib/stores'
 import { storageStandIn } from '../../tests/storageStandIn'
 import { storyChecks, templateChecks } from './templates'
 import { toldChecks } from './told'
 import { ownAddress, trialAddress } from './trial'
+import { writingJourneys } from './writing'
 
 const args = process.argv.slice(2)
 const flag = (name: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined }
@@ -232,12 +234,15 @@ async function main() {
     if (!remote) await storyChecks(base, admin)
     if (!remote) await filmChecks(base, admin)
     if (!remote) await toldChecks(base, admin)
+    if (!remote) await slowLine(base, admin)
+    if (!remote) await manyPieces(base, admin)
     await addressChecks(base, remote ? undefined : admin, env)
     await answerChecks(base, remote ? undefined : admin)
     if (!remote) await requestForm(base, admin)
     if (!remote) await adminJourneys(base, admin, 'verify-report/screens', store!)
     if (!remote) await editingJourneys(base, admin, env, 'verify-report/screens')
     if (!remote) await secondStepCheck(base, admin, env, { log: () => server!.log(), shots: 'verify-report/screens' })
+    if (!remote) await writingJourneys(base, admin, 'verify-report/screens')
     if (!remote) await outageCheck(base, dbName, sql, env, () => server!.log())
     if (!remote) await silenceCheck(base, admin, dbName, sql, env, () => server!.log())
     if (!remote) await shopChecks(base, admin, { env, database: dbName, sql, anew })

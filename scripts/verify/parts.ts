@@ -7,9 +7,9 @@
  * none stands twice, and that .github/workflows/verify.yml starts every part there is.
  */
 export const PARTS: Record<string, string[]> = {
-  code: ['node', 'types', 'lint', 'tests', 'schema', 'audit'],
+  code: ['node', 'types', 'lint', 'tests', 'schema', 'slow-line', 'audit', 'admin-writing'],
   lists: ['template-piece', 'template-pages', 'filled-lists'],
-  stories: ['template-stories', 'filled-stories', 'consent', 'taking-down', 'scroll-story'],
+  stories: ['template-stories', 'filled-stories', 'consent', 'taking-down', 'scroll-story', 'many-pieces'],
   site: [],
 }
 export const partOf = (id: string) => Object.keys(PARTS).find((name) => PARTS[name].includes(id)) ?? 'site'

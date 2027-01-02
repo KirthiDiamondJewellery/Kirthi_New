@@ -358,7 +358,7 @@ Under Settings, **Selling online**, the owner enters who sells, the pages with t
 
 ## Adding a photograph or film
 
-1. Open **Media library** and choose **Create new**, or drop several files at once.
+1. Open **Media library** and choose **Create new**. For several files at once see [below](#several-at-once).
 2. Write the **alt text**: what the picture shows, for someone who cannot see it.
 3. Choose its **provenance**:
    - **Original**: a real photograph or film of Kirthi's work, people or premises. Give the photographer or source, and the date.
@@ -377,7 +377,16 @@ An original that other items were made from cannot be deleted, and nothing in us
 
 **What the library keeps:** the version made for the site, up to 2,880 pixels long, without the place and the hour a phone writes into its pictures. It does not keep the camera's own file. Keep the photographer's files where the house keeps them. What becomes of a film stands under [Films](#films).
 
+### Several at once
+
+1. In the **Media library** choose **Upload several at once**, then **Choose from this device**. On a phone that opens its photographs.
+2. What is the same for all of them, such as the provenance, the photographer and the date, is written once: press **The same for all**, choose the boxes, fill them in, and press **Apply changes**.
+3. Give each one its own alt text. On a computer the files stand at the left. On a phone two arrows lead from one to the next.
+4. Press **Save**. A file that is refused stays in the window, and the message names it and says why. The others are in the library and need not be chosen again.
+
 ### Films
+
+The box for the poster frame comes when the film has been saved once.
 
 A film is shown whole, in the proportions of its **poster frame**. That is the still picture people see before the film plays: a real frame of it, chosen in the record of the film. The **alt text** of a film is its name for someone who cannot see it.
 
@@ -422,6 +431,8 @@ Papers that were uploaded before there was a lock do not move by themselves. The
 5. Choose **Publish changes**. The piece is on the website within seconds.
 
 The Boutique shows nothing until a piece is published. Nothing was put there for you.
+
+The box above the list of pieces finds a piece by its name and by its reference number.
 
 **A piece that is to be bought online** needs a little more. The page can be published without it. The box **Price today** then names what is missing, and visitors can enquire about the piece as before.
 
@@ -481,7 +492,10 @@ The owner or an editor is needed only when one of these happens. The first scree
    - the **Summary**, for the list of articles and for search results;
    - the **Direct answer**: the question of the title, answered plainly in 40 to 60 words. It stands at the top of the article, and AI assistants quote it;
    - the **Author**, in the tab **Details**. Each author is entered once, under **Authors**, with what qualifies them.
-3. Write the article in sections: **Text**, **Image**, **Comparison table** and others, in any order. The text box itself makes no tables; that is what the section **Comparison table** is for.
+3. Write the article in sections: **Text**, **Image**, **Gallery**, **Film**, **Comparison table** and others, in any order.
+   - In the text box a **/** at the beginning of a line opens a list of what can stand there: a heading, a list, or a photograph or film of the library.
+   - Choose words with the mouse, or with a long press on a phone, and a small bar offers bold letters and a link. A link leads to a page of this site, which you choose by its name, or to any web address.
+   - The text box itself makes no tables; that is what the section **Comparison table** is for.
 4. Add **Sources and citations**, each with its web address, and the **Key takeaways**.
 5. Use the **eye** button to see it, then choose **Publish changes**.
 
@@ -494,7 +508,7 @@ The owner or an editor is needed only when one of these happens. The first scree
 3. Under **Consent to publish**, tick the confirmation and attach the signed document. A story cannot be published without both, so it waits until the house can upload [signed papers](#signed-papers). If the story shows a picture extended with AI, the paper has to cover that as well, and there is a second tick for it. The ticks, the document and your notes stay in the admin: they are never sent to the website. The document cannot be deleted while a story, a commission or a photograph names it.
 4. Write the bride's name exactly as she permits it, or leave it empty. Write the date of the wedding with the day first: `15/08/2026`. The page shows the month and the year, never the day. Look at the month under the title before you publish.
 5. **Hero image or film** is the picture at the top of the page, and the one shown wherever the story is listed or shared. A story without one is listed by its title alone.
-6. Under **Photographs and film**, add the photographs in the order they should be seen. The page lays them out by itself and never crops them: a wide one has a row to itself, two upright ones stand side by side, a single upright one on its own. In a long run of one shape the page changes between one and two. To make a pair, put two upright photographs one after the other.
+6. Under **Photographs and film**, add the photographs in the order they should be seen. [Several go in at once](#filling-a-gallery). The page lays them out by itself and never crops them: a wide one has a row to itself, two upright ones stand side by side, a single upright one on its own. In a long run of one shape the page changes between one and two. To make a pair, put two upright photographs one after the other.
 7. Under **The pieces**, choose the pieces the bride wore, or describe them with a photograph each. How long it took is there too, and the credits: who photographed and filmed the day, with a link to their website if they have one.
 8. Use the **eye** button to see the page, then choose **Publish changes**.
 
@@ -503,6 +517,12 @@ The title and the consent are all that is required. Whatever you leave empty doe
 Anyone can read the address of a story and the names of the files you upload. Leave the family's name out of both, unless they have agreed to it.
 
 Each story has its own address, `/brides/` followed by its name, and leads to the next one. To show stories on a page, add the section **Selection of bridal stories** to it. Choose them by hand, or set it to **Latest**: the newest wedding comes first, and stories without a date come last. The section shows six unless you set another number.
+
+### Filling a gallery
+
+Beneath every list of photographs, in stories, articles, pages and boutiques, stand two buttons. **Choose several from the library** opens the library: tick the photographs in the order in which they should stand, then press **Select** with their number, at the foot of the window. The search there looks into their names, alt texts and captions. **Upload several** adds photographs from your phone or computer to the library and to this list at once.
+
+Each row shows its photograph. To move one, take it by the six dots at its left. On a phone, rest your finger on them for a moment first. The caption of the library stands beneath the photograph unless you write another one into the row.
 
 ### When the client no longer agrees
 
@@ -606,7 +626,7 @@ This works once the website is hosted.
 
 - **Drafts.** Your work saves by itself when you stop typing for a moment, and when you leave the page. Without a connection the admin says so, and saves as soon as the connection is back: leave the page open until then. Nothing reaches the website until you publish.
 - **Versions.** The last 50 versions are kept. Open **Versions** on any page and restore an earlier one. The same rules are asked again: a version with a picture that was taken off the site, or a word the house has stopped using, is not brought back until that is put right. The address it had comes back with it, unless another page has that address by now. To read an earlier version first, open the arrow beside the button and choose **Restore as draft**: nothing changes on the website until you publish.
-- **Unpublish.** Open the three dots at the top right and choose **Unpublish**. The page is off the website and stays as a draft. A piece is taken down on its tab **Sold or held** instead, because the admin first wants to know whether it was sold.
+- **Unpublish.** Open the three dots at the top right and choose **Unpublish**. The page is off the website and stays as a draft. In its list it is then called "Draft, published before". A page that is on the website and has newer changes waiting is called the same there. Open it, and the line at the top tells them apart: "Draft" is not on the website, "Changed" is. A piece is taken down on its tab **Sold or held** instead, because the admin first wants to know whether it was sold.
 - **Deleted by mistake.** What you delete is off the website at once and lies in the **Trash** of its list for a month. Open the list, choose **Trash**, open the entry and choose **Restore**. After a month it is gone for good. Photographs, films and papers have no trash: they are gone at once.
 - **Not everything has drafts.** The home page, Navigation, Facts, the gold rate and the site settings are on the website as soon as you save them. So are authors, people and quotes.
 - **Prepared texts.** The pages, articles and answers that were prepared for the house come in as drafts. Such a text is yours as soon as you have changed it, published it or thrown it away: when the prepared texts are loaded again, it stays as you left it.

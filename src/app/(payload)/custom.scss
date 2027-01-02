@@ -40,6 +40,13 @@ html[data-theme='dark'] .nav__link.active, html[data-theme='dark'] .nav__link:ho
   .collection-list__list-selection .list-selection__actions:last-child { flex: 1 0 100%; }
   .collection-list__list-selection .btn { margin: 0; min-height: 44px; }
 }
+/* The button that takes the photographs that were ticked was white on white and looked like a word, and at a desk it stood above the list, out of sight of whoever had gone down to them. Beside it stood one that ticks the whole library. */
+.pill--style-white.pill--has-action { min-height: 44px; padding: 0 22px; border-radius: 999px; background: var(--kirthi-deep); color: #eef2f3; &:hover { background: #2c3b45; } }
+html[data-theme='dark'] .pill--style-white.pill--has-action { background: #f1efe7; color: #18222a; &:hover { background: #dfe6e8; } }
+.search-bar__actions .pill--style-white.pill--has-action { position: fixed; z-index: 10; bottom: 24px; left: 50%; transform: translateX(-50%); }
+.search-bar:has(.pill--style-white) { z-index: 1; }
+.drawer .list-selection__actions:has(#select-all-across-pages) { display: none; }
+@media (max-width: 768px) { .drawer .collection-list__list-selection { display: flex; align-items: center; justify-content: space-between; } }
 
 /* A long message, such as why several entries were refused, keeps its lines and is pushed up within itself. It would run out at the top of the screen. Its cross can be hit with a finger. */
 .payload-toast-container .toast-content { max-height: 50vh; overflow-y: auto; overscroll-behavior: contain; }
@@ -62,7 +69,7 @@ html[data-theme='dark'] .nav__link.active, html[data-theme='dark'] .nav__link:ho
 
 /* A finger needs 44 px. On a phone and a tablet the small buttons keep their looks and answer beyond their edges as well, and in a list the whole cell leads to the entry. */
 @media (max-width: 1024px), (pointer: coarse) {
-  .nav-toggler, .step-nav a, .app-header__account, button.array-field__header-action, button.blocks-field__header-action, .popup-button, .collapsible__drag, .array-field__add-row, .blocks-field__drawer-toggler, .upload__createNewToggler, .upload__listToggler, .list-create-new-doc__create-new-button, .list-header__create-new-button, .default-list-view-tabs__button, .list-controls .pill, .clickable-arrow, .paginator__page, .card__actions .btn, .doc-controls .btn, .live-preview-toggler, .confirmation-modal .btn, .doc-tab {
+  .nav-toggler, .step-nav a, .app-header__account, button.array-field__header-action, button.blocks-field__header-action, .popup-button, .collapsible__drag, .array-field__add-row, .blocks-field__drawer-toggler, .upload__createNewToggler, .upload__listToggler, .list-create-new-doc__create-new-button, .list-header__create-new-button, .default-list-view-tabs__button, .list-controls .pill, .clickable-arrow, .paginator__page, .card__actions .btn, .doc-controls .btn, .live-preview-toggler, .confirmation-modal .btn, .doc-tab, .file-selections__header__addFile, .file-selections__header__mobileDocActions .btn, .bulk-upload--actions-bar .btn, .edit-many-bulk-uploads__toggle {
     position: relative; inset: auto;
     &::after { content: ''; position: absolute; top: 50%; left: 50%; width: max(100%, 30px); height: max(100%, 44px); transform: translate(-50%, -50%); }
   }
@@ -70,12 +77,26 @@ html[data-theme='dark'] .nav__link.active, html[data-theme='dark'] .nav__link:ho
   .nav-toggler::after { width: 44px; }
   .close-modal-button { box-sizing: content-box; padding: 12px; margin: -12px; }
   tbody td > :is(a, button):only-child::after { content: ''; position: absolute; inset: 0; }
-  /* Both would cut the larger areas off at their own edges. */
-  .list-controls .pill { overflow: visible; }
+  .file-selections__remove--overlay::after { content: ''; position: absolute; inset: -12px; }
+  /* These would cut the larger areas off at their own edges. */
+  .list-controls .pill, .file-selections__header__addFile { overflow: visible; }
   .doc-controls__controls { padding-block: 7px; margin-block: -7px; }
+}
+/* The bar over words that were chosen in a text was wider than a phone: the button for a link lay outside, and the whole page could be pushed sideways. There it takes two lines, with the link in the first, and each button is large enough for a finger. */
+@media (max-width: 768px) {
+  .inline-toolbar-popup { flex-wrap: wrap; width: max-content; max-width: min(300px, calc(100vw - 78px)); .caret { display: none; } }
+  .inline-toolbar-popup__group:has([data-button-key='bold']) { order: 1; }
+  .inline-toolbar-popup__group .divider { display: none; }
+  .inline-toolbar-popup .toolbar-popup__button, .inline-toolbar-popup .toolbar-popup__dropdown { min-width: 44px; height: 44px; justify-content: center; }
 }
 /* On a phone the menu has a button in the header. The one of the larger screens has no sign there, so it must not answer either. */
 @media (max-width: 768px) { .template-default__nav-toggler::after { display: none; } }
+/* Where the same words are given to several entries, the button lies over the foot of the window. The last box was beneath it, out of reach on a small screen or with the keyboard open. */
+@media (max-width: 1024px) { .edit-many__main, .edit-many-bulk-uploads__main { padding-bottom: 128px; } }
+/* A window of the admin was as high as the screen of a telephone would be without the bar of the browser. Its foot lay beneath that bar, and with it “Save” and the button that takes the photographs that were ticked. */
+.drawer { height: 100dvh; }
+/* An iPhone writes a button in a blue of its own when nobody has given it a colour: the crosses, the arrows, the names in a list. */
+@layer payload-default { :where(button) { color: inherit; } }
 /* The two arrows that sort a list stand side by side, and each is hit on its own with a mouse as well. */
 .sort-column__button { min-width: 24px; }
 
@@ -100,6 +121,12 @@ html[data-theme='dark'] .kd-card h3 b { color: #d9b06a; }
 .kd-card p { margin: 0; opacity: 0.75; font-size: 14px; }
 .kd-more { font-size: 14px; text-decoration: underline; min-height: 44px; display: inline-flex; align-items: center; }
 .kd-ways { display: flex; flex-wrap: wrap; column-gap: 22px; }
+
+/* A folded row with its photograph, and the ways to fill a list of photographs in one go */
+.kd-row { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.kd-row img { width: 36px; height: 36px; flex: none; object-fit: cover; border-radius: 5px; margin: -4px 0; }
+.kd-several { display: flex; flex-wrap: wrap; gap: 4px 24px; }
+.kd-several .btn { margin: 0; min-height: 44px; }
 
 /* Why a photograph or film is not ready */
 .kd-why { margin: -10px 0 22px; font-size: 14px; }

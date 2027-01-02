@@ -6,6 +6,8 @@ export const LIMITS = { photograph: 60, film: 200, paper: 15 }
 export const MEDIA_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/tiff', 'video/mp4', 'video/quicktime', 'video/webm']
 export const PAPER_TYPES = ['application/pdf', 'image/jpeg', 'image/png']
 export type Library = 'media' | 'papers'
+/** What each library takes, for whoever has just been refused. */
+export const TAKES: Record<Library, string> = { media: 'Photographs can be JPEG, PNG, WebP, AVIF or TIFF files, and film MP4, MOV or WebM.', papers: 'Papers can be PDF, JPEG or PNG files.' }
 export const kindOf = (library: Library, type: string): keyof typeof LIMITS => (library === 'papers' ? 'paper' : type.startsWith('video/') ? 'film' : 'photograph')
 
 export type Send = (asked: { file: File; docPrefix?: string; kind?: unknown; updateFilename: (name: string) => void }) => Promise<unknown>

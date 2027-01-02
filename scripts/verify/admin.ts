@@ -340,7 +340,7 @@ export async function adminJourneys(base: string, admin: Who, shotsDir?: string,
     fs.writeFileSync(two + '/heavy-one.jpg', Buffer.concat([small, Buffer.alloc(LIMITS.photograph * MB)])); fs.writeFileSync(two + '/light-one.jpg', small)
     await page.goto(base + '/admin/collections/media')
     // On a busy machine the button is there a while before the script that answers it.
-    const button = page.getByRole('button', { name: /bulk upload/i }), chosen = page.locator('dialog input[type="file"]').first()
+    const button = page.getByRole('button', { name: /upload several/i }), chosen = page.locator('dialog input[type="file"]').first()
     await until(async () => { await button.click({ timeout: 2000 }).catch(() => {}); return chosen.waitFor({ state: 'attached', timeout: 2000 }).then(() => true, () => false) }, 40000, 100)
     await chosen.setInputFiles([two + '/heavy-one.jpg', two + '/light-one.jpg'])
     await page.locator('dialog').getByText('heavy-one').first().waitFor()
@@ -476,7 +476,6 @@ export async function adminJourneys(base: string, admin: Who, shotsDir?: string,
     note('Driven through the same API the screens use: upload, blocked publish, publish, usage and delete guard, drafts, version restore, unpublish.')
     note('A look for a person by their number, with the answer to them, on a phone. A request that is not used any more is gone from the first screen.')
     note('A bridal story: refused without consent, published with it, and taken off the site with its photograph by the button for a client who no longer agrees, on a phone.')
-    note('Not covered yet: building an article with inline media.')
   })
 
   await check('admin-boutique', 'The boutique on a phone: a piece held for a client, sold and back on sale, two taps for each, and no order or name for whoever looks after texts', async ({ fail, note }) => {

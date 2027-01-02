@@ -26,6 +26,8 @@ html:has(dialog[open]) { overflow: hidden; padding-right: var(--room, 0px); }
 
 /* Full-screen menu */
 dialog.menu { position: fixed; inset: 0; width: 100%; height: 100dvh; }
+/* Until the script has come, the address alone shows it. */
+html:not([data-ready]) dialog.menu:target { display: block; z-index: 100; }
 dialog.menu .panel {
   width: 100%; height: 100%; overflow-y: auto; overscroll-behavior: contain;
   opacity: 1; transition: opacity 220ms ease-out;
@@ -224,7 +226,7 @@ dialog.menu .panel { padding: 0 var(--pad); display: grid; grid-template: auto 1
 .menu-edge { height: 12px; margin: 16px calc(var(--pad) * -1) 0; }
 /* As high as the bar it covers, so that the logo and the button stay where they are. */
 .menu-top { display: flex; align-items: center; min-height: 58px; padding: 4px 0; }
-.menu-close { flex: none; min-height: 44px; padding-left: 16px; }
+.menu-close { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding-left: 16px; }
 .menu-list { align-self: center; }
 .menu-list a { display: grid; }
 .menu-list .t { font: 500 36px/1 var(--sans); }
@@ -328,6 +330,8 @@ input:focus, select:focus, textarea:focus { border-color: currentColor; outline:
 main { display: block; min-height: 100svh; }
 .media { position: relative; display: block; width: 100%; aspect-ratio: var(--ratio, 4 / 5); overflow: hidden; background: center / cover no-repeat; }
 .media img, .media video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* One that was lost on its way, until it comes after all (Behaviours.tsx). Its words are still read out. */
+img[data-lost] { opacity: 0; }
 .media.natural { aspect-ratio: auto; }
 .media.natural img, .media.natural video { position: static; height: auto; }
 @media (min-width: 900px) {
@@ -469,6 +473,14 @@ h1, h2, h3, .report, .mono, dd, .lede, .sub, .quote, .note, .rows p { overflow-w
    - No counters (01 / 07), no gradient text, no gradient buttons, no frosted panels, no boxed cards.
    - Photographs are rectangles. Only buttons are rounded.
    - One accent, used as a thin line. */
+/* Until the two families have come, a face that the phone has stands in for them, drawn as wide and as high as they are. So no line breaks
+   anew when they come, and the page does not jump. iPhones and computers have Arial and Times, Android has Roboto and Noto Serif.
+   The numbers are worked out in tests/unit/typefaces.spec.ts. */
+@font-face { font-family: StandInSans; src: local("Arial"), local("ArialMT"), local("Liberation Sans"), local("Roboto"), local("Roboto Regular"), local("Roboto-Regular"); size-adjust: 101.2%; ascent-override: 95.8%; descent-override: 24.7%; line-gap-override: 0%; }
+@font-face { font-family: StandInSerif; src: local("Times New Roman"), local("TimesNewRomanPSMT"), local("Liberation Serif"); size-adjust: 103.9%; ascent-override: 70.7%; descent-override: 25.5%; line-gap-override: 0%; }
+@font-face { font-family: StandInSerif; font-style: italic; src: local("Times New Roman Italic"), local("TimesNewRomanPS-ItalicMT"), local("Liberation Serif Italic"); size-adjust: 97%; ascent-override: 75.8%; descent-override: 27.3%; line-gap-override: 0%; }
+@font-face { font-family: StandInSerifAndroid; src: local("Noto Serif"), local("Noto Serif Regular"), local("NotoSerif"), local("NotoSerif-Regular"); size-adjust: 87.8%; ascent-override: 83.7%; descent-override: 30.2%; line-gap-override: 0%; }
+@font-face { font-family: StandInSerifAndroid; font-style: italic; src: local("Noto Serif Italic"), local("NotoSerif-Italic"); size-adjust: 84.5%; ascent-override: 87%; descent-override: 31.4%; line-gap-override: 0%; }
 :root {
   --serif: var(--font-serif), Georgia, "Times New Roman", serif;
   --sans: var(--font-sans), system-ui, sans-serif;

@@ -91,9 +91,9 @@ export default buildConfig({
     importMap: { baseDir: path.resolve(dirname) },
     components: {
       beforeDashboard: ['@/components/admin/Dashboard#Dashboard'],
-      providers: ['@/components/admin/Uploads#Uploads', '@/components/admin/InTurn#InTurn'],
+      providers: ['@/components/admin/Uploads#Uploads', '@/components/admin/InTurn#InTurn', '@/components/admin/Escape#Escape', '@/components/admin/OnAPhone#OnAPhone', '@/components/admin/Messages#Messages'],
       graphics: { Logo: '@/components/admin/Logo#Logo', Icon: '@/components/admin/Logo#Icon' },
-      header: ['@/components/admin/WayBack#WayBack', '@/components/admin/MenuShut#MenuShut', '@/components/admin/PanelShut#PanelShut'],
+      header: ['@/components/admin/WayBack#WayBack', '@/components/admin/MenuShut#MenuShut'],
       beforeLogin: ['@/components/admin/SecondStep#LeadOn'],
       views: { secondStep: { Component: '@/components/admin/SecondStep#SecondStep', path: '/second-step', exact: true, meta: { title: 'Second step' } } },
     },
@@ -105,7 +105,8 @@ export default buildConfig({
       breakpoints: [{ name: 'phone', label: 'Phone', width: 390, height: 844 }, { name: 'tablet', label: 'Tablet', width: 820, height: 1180 }, { name: 'desktop', label: 'Desktop', width: 1440, height: 900 }],
     },
     // Why something was refused, and what to do about it, takes a sentence or two. The admin's own four seconds are too short for that.
-    toast: { duration: 15_000 },
+    // Of several files each refusal is a message of its own. They stand one beneath the other, where only the last could be read.
+    toast: { duration: 15_000, expand: true },
     meta: { titleSuffix: ' · Kirthi admin', icons: [{ rel: 'icon', type: 'image/png', url: '/icon.png' }, { rel: 'apple-touch-icon', url: '/apple-icon.png' }] },
   },
   // Payload would tell its makers how this site is built, and how often its admin is opened.
@@ -118,9 +119,20 @@ export default buildConfig({
   i18n: { translations: { en: {
     authentication: forgotten(Boolean(process.env.SMTP_HOST)),
     // Not “by another user”: it may have been the same person at another screen, or the hourly reading of the gold rate.
-    general: { documentModified: 'This page has changed', documentOutOfDate: 'It was saved after you opened it here. Load it again, then make your change.', reloadDocument: 'Load it again', sorryNotFound: 'There is nothing at this address, or your account cannot open it. If you need it, ask the owner.' },
+    general: { documentModified: 'This page has changed', documentOutOfDate: 'It was saved after you opened it here. Load it again, then make your change.', reloadDocument: 'Load it again', sorryNotFound: 'There is nothing at this address, or your account cannot open it. If you need it, ask the owner.',
+      // The window for several files, the one for several entries of a list, and the lists themselves.
+      editAll: 'The same for all', editingLabel_one: 'Change this one', editingLabel_many: 'Change all {{count}} at once', editingLabel_other: 'Change all {{count}} at once', true: 'Yes', false: 'No' },
+    upload: { bulkUpload: 'Upload several at once', selectFile: 'Choose from this device', dragAndDrop: 'drag and drop here' },
+    fields: {
+      selectFieldsToEdit: 'Choose the boxes to fill in for all of them', chooseFromExisting: 'Choose from the library',
+      // The window for a link in a running text.
+      textToDisplay: 'The words of the link', linkType: 'The link leads to', customURL: 'Any web address', internalLink: 'A page of this site', enterURL: 'Web address', chooseDocumentToLink: 'Which page',
+      chooseBetweenCustomTextOrDocument: 'A link to a page of this site stays right when the address of that page changes.',
+    },
     error: { documentNotFound: 'This entry is not here, or your account cannot open it. If the list has a trash, look there.', notAllowedToPerformAction: 'You are not allowed to do this, or you are no longer signed in. Sign in again in another tab, then try here once more.', unknown: UNKNOWN, unspecific: UNKNOWN },
-    version: { problemRestoringVersion: 'This version was not restored. If it was to go on the site at once, restore it as a draft instead. When you publish that, you are told what is missing.' },
+    // The list says the same of an entry that was taken down and of one that is on the site with newer changes waiting.
+    version: { draftHasPublishedVersion: 'Draft, published before', confirmVersionRestoration: 'Go back to this version?', aboutToRestore: 'It becomes again what it was on {{versionDate}}. If that version was published, it is on the site at once, unless you restore it as a draft.',
+      problemRestoringVersion: 'This version was not restored. If it was to go on the site at once, restore it as a draft instead. When you publish that, you are told what is missing.' },
   } } },
   collections: [
     content.Pieces, content.Collections, content.Journal, content.Faqs, content.Authors, content.BridalStories, content.CaseStudies, content.Testimonials,

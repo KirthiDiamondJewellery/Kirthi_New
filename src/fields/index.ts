@@ -26,7 +26,7 @@ export const whole = (min: number, max = Infinity): NumberFieldSingleValidation 
   v === null || v === undefined || (Number.isInteger(v) && Number(v) >= min && Number(v) <= max) || `Write a whole number${max < Infinity ? ` from ${min} to ${max}` : `, at least ${min}`}.`
 
 export const gallery = (name: string, label: string, description?: string): Field => ({
-  name, label, type: 'array', labels: { singular: 'Image or film', plural: 'Images and films' }, admin: { description, initCollapsed: true },
+  name, label, type: 'array', labels: { singular: 'Image or film', plural: 'Images and films' }, admin: { description, initCollapsed: true, components: { afterInput: ['@/components/admin/SeveralAtOnce#SeveralAtOnce'] } },
   fields: [neededMedia('item', 'Image or film'), { name: 'caption', type: 'text' }, { name: 'credit', type: 'text', admin: { description: 'Photographer or videographer.' } }],
 })
 

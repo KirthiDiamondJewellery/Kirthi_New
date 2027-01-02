@@ -86,6 +86,11 @@ it('one line tells every company that the texts are not for training, and only o
   await payload.updateGlobal({ slug: 'site-settings', data: { aiTraining: true } as never })
   expect([off, await said()]).toEqual([[{ userAgent: '__usage_ai-training', disallow: '/' }], []])
 })
+it('a picture has one caption: the words written for its place, or else its own', async () => {
+  const { Blocks } = await import('@/components/Blocks'), media = { url: '/api/media/file/ring.jpg', alt: 'A ring', caption: 'A ring, seen from above', credit: 'Its photographer', width: 800, height: 1000 }
+  const beneath = async (own: object) => words(await draw(await Blocks({ blocks: [{ id: 'p', blockType: 'image', media, ...own }] })))
+  expect([await beneath({}), await beneath({ caption: 'On the hand' }), await beneath({ caption: 'On the hand', credit: 'Another' })]).toEqual(['A ring, seen from above Its photographer', 'On the hand Its photographer', 'On the hand Another'])
+})
 it('what a visitor reads', async () => {
   const { Blocks } = await import('@/components/Blocks')
   say('the list of bridal stories', words(await draw(await Blocks({ blocks: [{ id: 'a', blockType: 'bridalSelection', heading: 'Our brides' }] }))) || 'nothing')

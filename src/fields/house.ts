@@ -1,12 +1,13 @@
-import type { Block, Field, TextareaFieldValidation, TextFieldSingleValidation } from 'payload'
+import type { Block, Field, TextareaFieldValidation, TextFieldSingleValidation, UploadField } from 'payload'
 import { text, textarea, toWords } from 'payload/shared'
 
 import { orSay } from './kinds'
 
 /** The words a row can be known by: its name if it has one, else the first of its short texts and choices that is filled in. */
 const NAMES = ['label', 'title', 'name', 'heading', 'question']
-const wordsOf = (fields: Field[]): string[] => fields
-  .flatMap((f) => (f.type === 'row' ? wordsOf(f.fields) : 'name' in f && ['text', 'textarea', 'select', 'date'].includes(f.type) ? [f.name] : []))
+const inRow = (fields: Field[]): Field[] => fields.flatMap((f) => (f.type === 'row' ? inRow(f.fields) : [f]))
+const wordsOf = (fields: Field[]): string[] => inRow(fields)
+  .flatMap((f) => ('name' in f && ['text', 'textarea', 'select', 'date'].includes(f.type) ? [f.name] : []))
   .sort((a, b) => Number(NAMES.includes(b)) - Number(NAMES.includes(a)))
 
 /** What a field is called on the screen when nobody has said it: "Use instead", not "Use Instead", and no computer words. */
@@ -44,8 +45,8 @@ export function houseFields(fields: Field[]): Field[] {
       return { ...f, admin: { placeholder: hour ? undefined : 'dd/mm/yyyy', ...f.admin, date: hour ? { pickerAppearance: 'dayAndTime', displayFormat: 'dd/MM/yyyy HH:mm', timeFormat: 'HH:mm' } : { pickerAppearance: 'dayOnly', displayFormat: 'dd/MM/yyyy' } } }
     }
     if (f.type === 'array') {
-      const from = wordsOf(f.fields), label = typeof f.labels?.singular === 'string' ? f.labels.singular : (ONE[f.name] ?? called(f.name).replace(/s$/, ''))
-      const RowLabel = f.admin?.components?.RowLabel ?? { path: '@/components/admin/RowName#RowName', clientProps: { label, from } }
+      const from = wordsOf(f.fields), picture = inRow(f.fields).find((x) => x.type === 'upload' && x.relationTo === 'media') as UploadField | undefined, label = typeof f.labels?.singular === 'string' ? f.labels.singular : (ONE[f.name] ?? called(f.name).replace(/s$/, ''))
+      const RowLabel = f.admin?.components?.RowLabel ?? { path: '@/components/admin/RowName#RowName', clientProps: { label, from, ...(picture ? { picture: picture.name } : {}) } }
       // “Add special day”: in the middle of the button's words it begins small.
       return { ...f, labels: { singular: label.charAt(0).toLowerCase() + label.slice(1), plural: f.labels?.plural ?? called(f.name) }, fields: houseFields(f.fields), admin: { ...f.admin, components: { ...f.admin?.components, RowLabel } } }
     }

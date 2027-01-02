@@ -64,7 +64,7 @@ export const Media: CollectionConfig = {
   slug: 'media',
   labels: { singular: 'Image or film', plural: 'Media library' },
   admin: {
-    useAsTitle: 'filename', group: 'Library', defaultColumns: ['filename', 'alt', 'provenance', 'readyToPublish', 'updatedAt'],
+    useAsTitle: 'filename', group: 'Library', listSearchableFields: ['filename', 'alt', 'caption'], pagination: { defaultLimit: 50 }, defaultColumns: ['filename', 'alt', 'provenance', 'readyToPublish', 'updatedAt'],
     description: 'Real photographs and film of Kirthi’s work, people and premises. An item can appear on the site once it has alt text and complete provenance.',
   },
   access: { read: fileOrStaff, create: isStaff, update: isStaff, delete: isEditorOrOwner },
