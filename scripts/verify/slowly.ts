@@ -113,7 +113,7 @@ async function furnish(base: string, admin: { email: string; password: string })
     await need('pieces', {
       name: 'Solitaire on a slow line', slug: 'slow-piece', reference: 'KD-0001', category: 'Ring', shortDescription: 'A solitaire ring made for one stone.', description: rich(PLENTY), designStory: rich(PLENTY),
       images: [{ image: ring, role: 'hero' }, { image: hand, role: 'on-body' }, { image: drawing, role: 'sketch' }], film, metal: 'Gold', purity: '18kt', grossWeight: 4.2, netWeight: 3.9, dimensions: '6.5 mm head', sizes: 'Made to size', hallmark: 'BIS hallmarked',
-      stones: [{ type: 'Diamond', shape: 'Round brilliant', carat: 1.01, colour: 'F', clarity: 'VS1', cut: 'Excellent', count: 1, setting: 'Four-claw' }], certificateLab: 'GIA', certificateNumber: '0000000000', availability: 'made-to-order', leadTime: '2 weeks', care: 'Clean with a soft brush.', price: 350000, relatedPieces: others.slice(0, 2), _status: 'published',
+      stones: [{ type: 'Diamond', origin: 'natural', shape: 'Round brilliant', carat: 1.01, colour: 'F', clarity: 'VS1', cut: 'Excellent', count: 1, setting: 'Four-claw' }], certificateLab: 'GIA', certificateNumber: '0000000000', availability: 'made-to-order', leadTime: '2 weeks', care: 'Clean with a soft brush.', price: 350000, priceAgain: 350000, relatedPieces: others.slice(0, 2), _status: 'published',
     })
     for (const [i, hero] of [wide, ring, undefined].entries()) await need('collections', { name: `Slow collection ${i + 1}`, slug: `slow-collection-${i + 1}`, season: '2026', concept: rich('The idea behind the collection.'), hero, pieces: others.slice(i * 2, i * 2 + 3), _status: 'published' })
     await need('journal', {

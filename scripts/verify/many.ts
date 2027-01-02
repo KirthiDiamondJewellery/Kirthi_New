@@ -14,7 +14,7 @@ const PATIENCE = 20_000, SECONDS = 10_000, SOON = 15_000
 const pad = (n: number) => String(n).padStart(3, '0')
 /** Names as people give them: a letter, a whole sentence, one word without an end, and some of them given twice. */
 const nameOf = (n: number) => (n % 25 === 0 ? 'Solitaire ring' : n % 40 === 7 && n !== 187 ? 'A' : n % 33 === 5 ? `A ring for the day the family comes together, with nine stones from three generations, number ${n}` : n === 199 ? 'Kadakkanaazhikkallumaalayodukoodiyamothiram' : `Ring ${n}`)
-type Entered = { name: string; slug: string; reference: string; category: string; shortDescription?: string; images: { image: number; role: string }[]; metal: string; purity: string; availability: string; sellingMode: string; sortOrder?: number; featured: boolean; createdAt?: string; price?: number; goldWeight?: number; goldPurity?: '18kt'; diamondValue?: number; labour?: number; _status: string }
+type Entered = { name: string; slug: string; reference: string; category: string; shortDescription?: string; images: { image: number; role: string }[]; metal: string; purity: string; availability: string; sellingMode: string; sortOrder?: number; featured: boolean; createdAt?: string; price?: number; priceAgain?: number; goldWeight?: number; goldPurity?: '18kt'; diamondValue?: number; labour?: number; _status: string }
 type Piece = Entered & { id: number; createdAt: string }
 /**
  * Some are sold, some follow the gold rate, some have a price of their own and some none. The first thirty stand in an order the
@@ -24,7 +24,7 @@ type Piece = Entered & { id: number; createdAt: string }
 const pieceOf = (n: number, photographs: number[]): Entered => ({
   name: nameOf(n), slug: `many-${pad(n)}`, reference: `KM-${pad(n)}`, category: 'Ring', shortDescription: n % 4 ? `Piece ${n} of the verification run.` : undefined, images: [{ image: photographs[n % photographs.length], role: 'hero' }], metal: 'Gold', purity: '18kt',
   availability: n % 10 === 3 ? 'sold' : n % 10 === 6 ? 'made-to-order' : 'available', sellingMode: n % 24 === 21 ? 'enquire' : 'buy', sortOrder: n <= 30 ? Math.ceil(n / 3) : undefined, featured: n % 50 === 0, ...(n > 100 && n <= 160 && { createdAt: '2026-01-01T06:00:00.000Z' }),
-  ...(n % 3 === 0 ? { goldWeight: 1 + n / 10, goldPurity: '18kt', diamondValue: n * 1000, labour: 5000 } : n % 3 === 1 ? { price: 10000 + n * 100 } : {}), _status: 'published',
+  ...(n % 3 === 0 ? { goldWeight: 1 + n / 10, goldPurity: '18kt', diamondValue: n * 1000, labour: 5000 } : n % 3 === 1 ? { price: 10000 + n * 100, priceAgain: 10000 + n * 100 } : {}), _status: 'published',
 })
 
 /** The order of the house: first those with a number, the lowest first, then the newest, and of those entered at one moment the last. */
