@@ -1,8 +1,8 @@
 import Link from 'next/link'
 import type { Payload } from 'payload'
 import type { ReactNode } from 'react'
-import { lockedPieces } from '@/lib/cms'
 import { ratesToday } from '@/lib/goldRate'
+import { locksNow } from '@/lib/kindsNow'
 import type { Complaint, Kept, Order, OrderEvent, OrderNow, Shop, Site } from '@/lib/orders/contract'
 import { alarmSays, alarmsOf, isPressing, needs } from '@/lib/orders/needs'
 import { lockSays, takenNow } from '@/lib/orders/quote'
@@ -89,7 +89,7 @@ export async function ShopCards({ payload, user }: { payload: Payload; user?: un
   const urgent = (x: OrderNow) => Number(needs(x, site)[0]?.level !== 'urgent'), pressing = open.flatMap((x) => { const [need] = needs(x, site).filter(isPressing); return need && x.order.state !== 'held' ? [{ o: x.order, need, late: urgent(x) }] : [] }).sort((a, b) => a.late - b.late || a.o.id - b.o.id)
   const lacking = pieces.docs.filter((p) => p.sellingMode !== 'enquire' && gapsOf(p, null).length), sells = shop.state !== 'closed', why = whyClosed(shop), check = shop.warnings.find((w) => w.includes('yearly check'))
   // Of a sold piece nobody sees a price any more.
-  const rates = ratesToday(rate, site.now), asked = pieces.docs.flatMap((p) => { const says = labourDoubt(p, rates); return says ? [{ p, says }] : [] }), locks = asked.length ? await lockedPieces(modeNow()) : null, doubts = asked.filter(({ p }) => takenNow(p, locks!.get(p.id) ?? null, site.now).why !== 'sold')
+  const rates = ratesToday(rate, site.now), asked = pieces.docs.flatMap((p) => { const says = labourDoubt(p, rates); return says ? [{ p, says }] : [] }), locks = asked.length ? await locksNow(payload, modeNow()) : null, doubts = asked.filter(({ p }) => takenNow(p, locks!.get(p.id) ?? null, site.now).why !== 'sold')
   return (
     <>
       {sells || open.length ? <Card title="Orders" count={pressing.length} wide>
