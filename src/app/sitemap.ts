@@ -14,7 +14,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const out: MetadataRoute.Sitemap = []
   const add = (path: string, lastModified?: string) => { out.push({ url: SITE_URL + path, ...(lastModified ? { lastModified } : {}) }) }
   const names = Object.keys(PREFIX) as (keyof typeof PREFIX)[]
-  const found = Object.fromEntries(await Promise.all(names.map(async (collection) => [collection, (await p.find({ collection, where: { _status: { equals: 'published' } }, limit: 2000, depth: 0, select: { slug: true, updatedAt: true, seo: { noindex: true } } as never })).docs]))) as unknown as Record<keyof typeof PREFIX, Entry[]>
+  const found = Object.fromEntries(await Promise.all(names.map(async (collection) => [collection, (await p.find({ collection, where: { _status: { equals: 'published' } }, limit: 100, depth: 0, select: { slug: true, updatedAt: true, seo: { noindex: true } } as never })).docs]))) as unknown as Record<keyof typeof PREFIX, Entry[]>
 
   add('', (await home()).updatedAt ?? undefined)
   // The pages the site makes itself. An entry in Pages may hold their words, and may hide them from search engines.

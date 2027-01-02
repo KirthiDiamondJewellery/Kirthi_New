@@ -42,7 +42,8 @@ const listed = <T extends { docs: unknown[] }>(found: T): T => ({ ...found, docs
 /** What a list shows of a piece. */
 const tile = { name: true, slug: true, reference: true, availability: true, images: true } as const
 /** One page of a list, with the count of pages. */
-export const piecesPage = cache(async (page: number) => listed(await (await cms()).find({ collection: 'pieces', where: published, sort: ['sortOrder', '-createdAt', '-id'], limit: PER_PAGE.pieces, page, depth: 1, select: tile })))
+export const piecesPage = cache(async (page: number) => { const p = await cms(), found = await piecesFound(page); return { ...found, docs: await Promise.all(found.docs.map(async (d) => ({ ...d, images: (await p.findByID({ collection: 'pieces', id: d.id, depth: 1 })).images }))) } })
+const piecesFound = cache(async (page: number) => listed(await (await cms()).find({ collection: 'pieces', where: published, sort: ['sortOrder', '-createdAt', '-id'], limit: PER_PAGE.pieces, page, depth: 1, select: tile })))
 export const articlesPage = cache(async (page: number) => listed(await (await cms()).find({ collection: 'journal', where: published, sort: ['sortOrder', '-publishedOn', '-createdAt', '-id'], limit: PER_PAGE.journal, page, depth: 2, select: { title: true, slug: true, summary: true, category: true, cover: true, publishedOn: true, sortOrder: true } })))
 
 /** A piece belongs to a collection when either side says so: first those chosen in the collection, in that order, then those that name it themselves. */

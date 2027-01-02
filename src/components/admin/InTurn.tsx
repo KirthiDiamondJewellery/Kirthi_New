@@ -43,7 +43,6 @@ export function InTurn({ children }: { children?: ReactNode }) {
     for (const [path, was] of Object.entries(had ?? {})) {
       const is = state?.[path]
       for (const row of is?.rows ?? []) if (was.rows?.some((r) => r.id === row.id)) delete row.collapsed
-      if (is && stored && plain(is.value) === plain(was.value)) { delete is.value; delete is.initialValue }
     }
     return answer
   }, [serverFunction])

@@ -27,7 +27,6 @@ html:has(dialog[open]) { overflow: hidden; padding-right: var(--room, 0px); }
 /* Full-screen menu */
 dialog.menu { position: fixed; inset: 0; width: 100%; height: 100dvh; }
 /* Until the script has come, the address alone shows it. */
-html:not([data-ready]) dialog.menu:target { display: block; z-index: 100; }
 dialog.menu .panel {
   width: 100%; height: 100%; overflow-y: auto; overscroll-behavior: contain;
   opacity: 1; transition: opacity 220ms ease-out;
@@ -114,7 +113,7 @@ html:has(main form) :is(.dock, .bar-actions) { display: none; }
 /* While the page's own main button is in sight, the one at the foot of a phone steps back: two of them, one above the other, are one too many (Behaviours.tsx). */
 @media (max-width: 899px) {
   .dock { transition: opacity 150ms ease, visibility 150ms; }
-  [data-own-button] .dock:not(:focus-within) { opacity: 0; visibility: hidden; }
+  [data-own-button] .dock:not(:focus-within) { display: none; }
 }
 .btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; padding: 0 20px; border-radius: 999px; }
 [data-only] { display: none; }
@@ -331,6 +330,8 @@ main { display: block; min-height: 100svh; }
 .media img, .media video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 /* One that was lost on its way, until it comes after all (Behaviours.tsx). Its words are still read out. */
 img[data-lost] { opacity: 0; }
+.media img { opacity: 0; transition: opacity 200ms ease; }
+.media img[data-in] { opacity: 1; }
 .media.natural { aspect-ratio: auto; }
 .media.natural img, .media.natural video { position: static; height: auto; }
 @media (min-width: 900px) {

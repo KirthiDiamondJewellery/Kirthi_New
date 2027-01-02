@@ -17,7 +17,7 @@ export function Pager({ base, page, pages }: { base: string; page: number; pages
     <nav className="pager" aria-label="Pages of this list">
       {page > 1 ? <Link className="btn" href={href(page - 1)} rel="prev">Previous page</Link> : <span />}{' '}
       <span className="mono">Page {page} of {pages}</span>{' '}
-      {page < pages ? <Link className="btn" href={href(page + 1)} rel="next">Next page</Link> : <span />}
+      {page < pages ? <Link className="btn" href={href(2)} rel="next">Next page</Link> : <span />}
     </nav>
   )
 }

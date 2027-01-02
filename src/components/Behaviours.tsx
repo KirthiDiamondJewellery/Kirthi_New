@@ -391,6 +391,7 @@ export function Behaviours() {
   // it has moved the page before instead.
   useLayoutEffect(() => { if (way.back && way.down !== undefined && way.page !== path) scrollTo({ top: way.down, behavior: 'instant' }) }, [path])
 
+  useEffect(() => { document.querySelectorAll<HTMLImageElement>('.media img').forEach((i) => { const show = () => { i.dataset.in = '' }; if (i.complete) show(); else i.addEventListener('load', show) }) }, [])
   // Once: a picture that was lost on its way is asked for again, after 2 seconds, 4, 8, 16 and 32, and at once when the line is back.
   // Until it comes, what stands beneath it is seen, and not the browser's sign for a broken picture (styles.css).
   useEffect(() => {

@@ -107,7 +107,7 @@ export function Figure({ media, caption, credit, ...rest }: Parameters<typeof Me
   if (!asMedia(media)?.url) return null
   return (
     <figure className="fig">
-      <Media media={media} caption={caption} credit={credit} {...rest} />
+      <Media media={media} {...rest} />
       <Caption media={media} caption={caption} credit={credit} />
     </figure>
   )

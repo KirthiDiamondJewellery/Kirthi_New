@@ -47,7 +47,7 @@ async function pick(b: Block, key: string, all: () => Promise<any[]>, root: stri
   const dayOf = (d: any) => (day ? d[day] : null)
   if (b.mode === 'manual') return entries(b[key] as any[])
   const docs = (await all()).filter((d) => `${root}/${d.slug}` !== here)
-  return (b.mode === 'featured' ? inOrder(docs.filter((d) => d.featured), dayOf) : newestFirst(docs, dayOf)).slice(0, b.limit ?? 6)
+  return (b.mode === 'featured' ? inOrder(docs, dayOf) : newestFirst(docs, dayOf)).slice(0, b.limit ?? 6)
 }
 
 /** Entries chosen by hand, in the order chosen. They are looked up in the full list, which has only what is published and brings the poster frame of a film. */
