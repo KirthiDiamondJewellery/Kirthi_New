@@ -12,6 +12,12 @@ const eslintConfig = [
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^(_|ignore)' }],
     },
   },
+  {
+    // What the server does after saving, such as making the pages anew, has to be waited for: the host stops a function as soon as it has answered, and no run on one machine would show it. Whoever means it writes `void`.
+    files: ['src/**/*.ts'],
+    languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
+    rules: { '@typescript-eslint/no-floating-promises': 'error' },
+  },
 ]
 
 export default eslintConfig
