@@ -1,0 +1,43 @@
+name: verify
+on:
+  push:
+    branches: ['wip/check-1']
+jobs:
+  part:
+    name: ${{ matrix.part }}
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: code, what: '--only node,types,lint,tests,schema,audit,slow-line,request-form,admin-editing,admin-writing' }
+          - { part: lists, what: '--only template-pages,filled-lists,many-pieces,buying-pages' }
+          - { part: stories, what: '--only template-stories,filled-stories,consent,taking-down,scroll-story,films,outage,silence' }
+          - { part: site, what: '--skip node,types,lint,tests,schema,audit,slow-line,request-form,admin-editing,admin-writing,template-pages,filled-lists,many-pieces,buying-pages,template-stories,filled-stories,consent,taking-down,scroll-story,films,outage,silence' }
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with: { version: 10 }
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium webkit
+      - run: pnpm verify ${{ matrix.what }}
+        env:
+          VERIFY_ADMIN_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
+          PAYLOAD_SECRET: ci-only
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: 'verify-report-${{ matrix.part }}', path: verify-report, retention-days: 7 }
