@@ -8,7 +8,7 @@ import { LIMITS, MB } from '../../src/lib/fileKinds'
 import { lookInto } from '../../src/lib/filmPlace'
 import { paper as pdf } from '../../tests/paper'
 import { indiaDate } from '../../src/lib/india'
-import { check, openChromium, until } from './lib'
+import { check, isBreak, openChromium, until } from './lib'
 import type { Stores } from './papers'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64')
@@ -91,7 +91,7 @@ export async function staffWalk(page: Page, base: string, order: number, fail: (
     if (stands !== then) fail(`After “${button}” the order stands at “${stands}” and not at “${then}”`)
     if (!next.test(what)) fail(`After “${button}” the first thing to do is “${what}”`)
   }
-  page.on('pageerror', (e) => fail(`The screen of an order breaks in the browser: ${e.message}`))
+  page.on('pageerror', (e) => { if (isBreak(e)) fail(`The screen of an order breaks in the browser: ${String(e)}`) })
   await page.goto(`${base}/admin/collections/orders/${order}`)
   if (!(await now.innerText()).includes('Take it out of the showcase')) fail(`On a new order the first thing to do is “${await now.innerText()}”`)
   await easyByFinger(page, 'A new order', fail)

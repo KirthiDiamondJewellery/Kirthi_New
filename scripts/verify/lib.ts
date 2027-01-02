@@ -160,12 +160,14 @@ export async function startServer(port: number, env: Record<string, string>) {
 
 /** What Safari's engine says of a page that it was fetching in advance when somebody went on. Nobody sees it. Whether such pages come is asked in ahead.ts. */
 const GONE_ON = /^Fetch API cannot load .*[?&]_rsc=\S+ due to access control checks/
+/** Whether an error of a page is one that somebody would notice. */
+export const isBreak = (e: Error) => !GONE_ON.test(String(e))
 /** Whether what a browser writes into its console is a fault of the page. */
 const isFault = (m: { type(): string; text(): string }) => (m.type() === 'error' || /hydrat/i.test(m.text())) && !GONE_ON.test(m.text())
 /** Collects every fault that a page speaks of. What Safari's engine writes in red comes as an error of the page, not as a line of its console. */
 export function hear(page: Pick<Page, 'on'>, faults: string[]) {
   page.on('console', (m) => { if (isFault(m)) faults.push(m.text()) })
-  page.on('pageerror', (e) => { if (!GONE_ON.test(String(e))) faults.push(String(e)) })
+  page.on('pageerror', (e) => { if (isBreak(e)) faults.push(String(e)) })
 }
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
