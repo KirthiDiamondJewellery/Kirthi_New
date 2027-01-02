@@ -5,12 +5,12 @@ import { day, moment, money } from './words'
 
 /** What happened to an order, line by line, in words for staff (15.3). What nobody has a word for stands as it was written. */
 const STEPS: Record<string, string> = {
-  place: 'Ordered', change: 'The buyer has changed his details', link: 'Payment link made', look: 'Payment looked at', 'more-time': 'More time to pay', again: 'The buyer has begun again', cancel: 'Cancelled by the buyer',
+  place: 'Ordered', change: 'The buyer has changed the details', link: 'Payment link made', look: 'Payment looked at', 'more-time': 'More time to pay', again: 'The buyer has begun again', cancel: 'Cancelled by the buyer',
   end: 'Ended by the house', 'by-transfer': 'To be paid by bank transfer', 'paid-by-transfer': 'Paid by bank transfer', pay: 'Paid', expire: 'The time to pay has run out',
   take: 'Taken over', 'pan-ok': 'PAN checked', 'pan-ask': 'PAN asked for again', pan: 'The buyer has given the PAN', correct: 'Details corrected', begin: 'Work has begun', told: 'The buyer was told that work has begun',
   pack: 'Being packed', send: 'Handed to the courier', ready: 'Ready to collect', 'came-back': 'The parcel has come back', deliver: 'Delivered', proof: 'The courier’s proof is stored', arrived: 'The buyer says that it has arrived',
   'new-date': 'A later date', 'cancel-wish': 'The buyer wants to cancel', 'end-paid': 'Cancelled by the house', here: 'The piece is in the house', 'stands-again': 'The order stands again', 'part-ok': 'What has gone back is settled with the buyer',
-  'return-wanted': 'The buyer wants to return it', 'repair-in': 'Here for repair or replacement', 'take-back': 'Taken back', 'refunded-otherwise': 'Paid back by bank transfer', paper: 'Voucher or credit note noted',
+  'return-wanted': 'The buyer wants to return it', keeps: 'The buyer keeps it after all', 'repair-in': 'Here for repair or replacement', 'take-back': 'Taken back', 'refunded-otherwise': 'Paid back by bank transfer', paper: 'Voucher or credit note noted',
   'back-on-sale': 'Back on sale', resend: 'The link was sent again', done: 'Dealt with',
   // These the site writes by itself.
   refunded: 'Money has gone back to the buyer', 'dispute-lost': 'The dispute is lost, and the bank has taken the money', late: 'The money came late, and goes back', 'money-waits': 'The money came late, and waits until the piece is free',
@@ -20,7 +20,7 @@ const STEPS: Record<string, string> = {
 const MAILS: Record<MailKind, string> = {
   waiting: 'please pay', transfer: 'how to pay by bank transfer', paid: 'the receipt', 'too-late': 'the money came too late', 'money-waits': 'the money came late and waits', 'time-over': 'the time has run out', 'pan-again': 'the PAN once more', hello: 'who looks after the order',
   'work-begun': 'work has begun', sent: 'the piece is on its way', ready: 'ready to collect', 'arrived-ask': 'has it arrived?', delivered: 'delivered', 'new-date': 'a later date', late: 'we have not kept our date', ended: 'the order has ended', cancelled: 'the order is cancelled',
-  'stands-again': 'the order stands again', 'return-noted': 'we have noted the return', 'repair-in': 'the piece has reached us', 'taken-back': 'we have taken the piece back', refunded: 'the money is on its way back', 'client-hold': 'the piece is held', added: 'an addition',
+  'stands-again': 'the order stands again', 'return-noted': 'we have noted the return', keeps: 'the piece is not returned', 'repair-in': 'the piece has reached us', 'taken-back': 'we have taken the piece back', refunded: 'the money is on its way back', 'client-hold': 'the piece is held', added: 'an addition',
   'details-changed': 'the details were changed', complaint: 'the complaint has reached us', 'complaint-answer': 'the answer to the complaint',
   'house-order': 'a new order', 'house-refund': 'money to go back', 'house-alarm': 'please look today', 'house-daily': 'what needs something today', 'house-complaint': 'a new complaint', 'house-proof': 'a test',
 }
@@ -28,7 +28,7 @@ const HOW: Record<string, string> = { phone: 'By telephone', whatsapp: 'By Whats
 /** Why late money could not be used, and why a piece comes back. */
 const WHY: Record<string, string> = {
   sold: 'The piece had been sold', off: 'The piece was no longer on sale', 'let-go': 'The order had ended',
-  mind: 'The buyer has changed his mind', fault: 'It is faulty', different: 'It is not as described', late: 'It came after the promised date', lost: 'It did not arrive',
+  mind: 'The buyer has changed their mind', fault: 'It is faulty', different: 'It is not as described', late: 'It came after the promised date', lost: 'It did not arrive',
 }
 const TOOK: Record<string, string> = { buyer: 'The buyer took it', named: 'The person whom the buyer had named took it', other: 'Somebody else took it' }
 /** What a line knows besides its words. Not every line has it, and what is not known here is left out. */

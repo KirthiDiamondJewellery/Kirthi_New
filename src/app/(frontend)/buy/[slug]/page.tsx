@@ -110,7 +110,7 @@ export default async function Buy({ params, searchParams }: Props) {
         boutiques={site.boutiques.map((b) => ({ id: b.id, name: `${b.locality}, ${addressLine(b)}` }))}
         said={{
           pan: <Callable site={site} line={`${text('pan', site, null)} We check it on the tax department’s page and print it on your bill. We never write it in an e-mail. If you would rather not type it here, call us: ${numbers}. If you live abroad and have a PAN, please give it. If you have none, call us before you order.`} />,
-          terms: termsFor({ availability: made ? 'made-to-order' : 'ready' as never }, ways, facts), stored: waits ? (order.panTail ?? null) : null, tooDear: !sends && waysOf(0, s).includes('courier'),
+          terms: termsFor({ availability: made ? 'made-to-order' : 'available' }, ways, facts), stored: waits ? (order.panTail ?? null) : null, tooDear: !sends && waysOf(0, s).includes('courier'),
           press: waits ? null : `When you press Continue, ${quote.byTransfer ? `we hold the piece for you until the end of ${weekday(endOfNextWorkingDay(now, site.boutiques))}, for your bank transfer.` : `${made ? 'the price stands' : 'we hold the piece for you'} for ${s.payMinutes} minutes while you pay. You can ask for more time.`}`,
           notice: { seller: tie([legalName(s), s.headOffice?.trim() && street(s.headOffice)].filter(Boolean).join(', ')), panDays: s.keepPanDays, officer: officer ? `${officer.name}, ${officer.email}` : null, privacy },
         }}

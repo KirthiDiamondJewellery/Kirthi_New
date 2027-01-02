@@ -82,7 +82,7 @@ beforeAll(async () => {
   const order = await payload.db.create({ collection: 'orders', data: { mode: 'live', state: 'held', reference: 'SECRET', token: 'SECRET', holdsPiece: 'SECRET', buyerName: 'Anita Test' } })
   await payload.db.create({ collection: 'order-events', data: { order: order.id, at: new Date().toISOString(), kind: 'note', what: 'note', text: 'SECRET' } })
   await make('complaints', { name: 'Anita Test', phone: '+919000000001', text: 'SECRET', via: 'phone', state: 'new' })
-  await payload.updateGlobal({ slug: 'selling', data: { alertsTo: ['colleague@test.invalid'] } })
+  await payload.updateGlobal({ slug: 'selling', data: { alertsTo: ['colleague@test.invalid'], bankDetails: 'SECRET', checkedBy: 'SECRET', signedBy: 'SECRET' } })
   await payload.kv.set('SECRET', { by: 'SECRET' })
   await payload.db.create({ collection: 'payload-preferences', data: { key: 'enquiries-list', user: { relationTo: 'users', value: user.id }, value: { search: 'Anita' } } })
   await make('audit-log', { userEmail: 'colleague@test.invalid', title: 'Anita', action: 'change' })
@@ -123,8 +123,8 @@ describe('pnpm clean:copy', () => {
     const now = await tables(copyUrl, (t) => `SELECT md5(string_agg(${t}::text, '|' ORDER BY ${t}::text)) FROM ${t}`), live = await tables(url, (t) => `SELECT md5(string_agg(${t}::text, '|' ORDER BY ${t}::text)) FROM ${t}`)
     const changed = now.filter((r, i) => r.answer !== live[i].answer).map((r) => r.t)
     // Among the people of the house only somebody in the trash goes, where there is one.
-    expect(changed.filter((t) => t !== 'people')).toEqual(['_boutiques_v', '_bridal_stories_v', '_bridal_stories_v_version_gallery', '_case_studies_v', '_case_studies_v_version_finished', '_selling_v_texts', 'audit_log', 'boutiques', 'bridal_stories', 'bridal_stories_gallery', 'case_studies', 'case_studies_finished', 'complaints',
-      'documents', 'enquiries', 'gold_rate', 'media', 'media_texts', 'order_events', 'orders', 'payload_jobs', 'payload_kv', 'payload_preferences', 'payload_preferences_rels', 'problems', 'second_steps', 'selling_texts', 'testimonials', 'users', 'users_sessions'])
+    expect(changed.filter((t) => t !== 'people')).toEqual(['_boutiques_v', '_bridal_stories_v', '_bridal_stories_v_version_gallery', '_case_studies_v', '_case_studies_v_version_finished', '_selling_v', '_selling_v_texts', 'audit_log', 'boutiques', 'bridal_stories', 'bridal_stories_gallery', 'case_studies', 'case_studies_finished', 'complaints',
+      'documents', 'enquiries', 'gold_rate', 'media', 'media_texts', 'order_events', 'orders', 'payload_jobs', 'payload_kv', 'payload_preferences', 'payload_preferences_rels', 'problems', 'second_steps', 'selling', 'selling_texts', 'testimonials', 'users', 'users_sessions'])
     const left = await on(copyUrl, async (c) => ({
       pictures: (await c.query('SELECT filename FROM media ORDER BY filename')).rows.map((r) => r.filename),
       papers: (await c.query('SELECT filename FROM documents ORDER BY filename')).rows.map((r) => r.filename),

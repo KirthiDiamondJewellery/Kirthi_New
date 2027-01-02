@@ -421,7 +421,7 @@ export function Behaviours() {
     const seen = new Set<Element>()
     const own = (is: boolean) => document.documentElement.toggleAttribute('data-own-button', is)
     const watch = new IntersectionObserver((all) => { for (const e of all) if (e.isIntersecting) seen.add(e.target); else seen.delete(e.target); own(seen.size > 0) }, { rootMargin: '-60px 0px -72px' })
-    document.querySelectorAll('main .btn.primary[data-open="enquire"]').forEach((b) => watch.observe(b))
+    document.querySelectorAll('main .btn.primary[data-open="enquire"], main #buy .btn.primary').forEach((b) => watch.observe(b))
     // In a story told while scrolling the next pictures are cut off until their turn comes, and a browser fetches nothing that is cut off. So they are fetched when the section comes near, all of them.
     const near = new IntersectionObserver((all) => { for (const e of all) if (e.isIntersecting) { near.unobserve(e.target); e.target.querySelectorAll('img').forEach((i) => { i.loading = 'eager' }) } }, { rootMargin: '100% 0px' })
     document.querySelectorAll('.steps[data-held]').forEach((s) => near.observe(s))

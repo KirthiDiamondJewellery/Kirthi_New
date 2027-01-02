@@ -78,8 +78,11 @@ describe('why a piece cannot be bought', () => {
   })
   it('stones without a value: the gold and the labour alone are not the price of the piece', () => {
     const gaps = (x: Partial<Piece>) => { const q = quote({ piece: aPiece({ stones: [{ type: 'Ruby' }], diamondValue: null, ...x }) }); return [q.why, ...q.gaps] }
-    expect(gaps({})).toEqual(['incomplete', 'The value of the stones is missing. Without it the price is too low.'])
-    expect([gaps({ colouredStoneValue: 500 }), gaps({ diamondValue: 500 }), gaps({ price: 90000 }), gaps({ stones: [] })]).toEqual(Array(4).fill([null]))
+    expect(gaps({})).toEqual(['incomplete', 'The value of the stones is missing. Without it the price would be too low, so none is shown. If the stones are in the labour charge, enter 0.'])
+    expect([gaps({ colouredStoneValue: 500 }), gaps({ diamondValue: 500 }), gaps({ price: 90000 }), gaps({ stones: [] }), gaps({ colouredStoneValue: 0 }), gaps({ diamondValue: 0 })]).toEqual(Array(6).fill([null]))
+    // Nobody reads a price that is too low either.
+    expect(quote({ piece: aPiece({ stones: [{ type: 'Ruby' }], diamondValue: null }) }).price).toBeNull()
+    expect(quote({ piece: aPiece({ stones: [{ type: 'Ruby' }], diamondValue: null, goldPurity: 'none', goldWeight: null }) })).toMatchObject({ price: null, gaps: [expect.stringMatching(/^The value of the stones/)] })
   })
   it('a piece made to order needs its days, and neither a hallmark nor a place yet', () => {
     const made = (x: Partial<Piece> = {}) => { const q = quote({ piece: aPiece({ availability: 'made-to-order', huid: null, liesAt: null, sizes: null, ...x }) }); return [q.why, ...q.gaps] }

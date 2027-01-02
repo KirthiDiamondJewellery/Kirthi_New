@@ -32,6 +32,13 @@ const DEEDS: { what: string; needs: string; act: (page: Page) => Promise<unknown
   { what: 'a name in the menu is chosen', needs: '#menu a[href="/journal"]', act: async (p) => { await p.locator('#menu a[href="/journal"]').first().tap(); return until(async () => (await path(p)) === '/journal', 8000, 50) } },
 ]
 
+/** The same for somebody who buys, in a house that sells: from the page of a piece to the form, and how it reaches them. */
+export const BUYING: typeof DEEDS = [
+  { what: '“Buy this piece” at the foot leads to the button in the page', needs: '.dock [data-only="buy"]', act: async (p) => { await p.locator('.dock [data-only="buy"]').tap(); return until(async () => (await p.locator('main #buy .btn.primary').evaluate((b) => { const r = b.getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight })) && !(await p.locator('.dock').isVisible()), 4000, 50) } },
+  { what: '“Buy this piece” opens the form', needs: 'main #buy .btn.primary', act: async (p) => { await p.locator('main #buy .btn.primary').tap(); return until(async () => (await path(p)).startsWith('/buy/') && (await p.locator('main [name=delivery]').count()) > 1, 10_000, 50) } },
+  ...([['a courier is chosen', 'courier'], ['collecting it is chosen', 'collect']] as const).map(([what, way]) => ({ what, needs: `main [name=delivery][value=${way}]`, act: async (p: Page) => { const one = p.locator(`main [name=delivery][value=${way}]`); await one.evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await one.tap(); return until(() => one.isChecked(), 4000, 50) } })),
+]
+
 /** Runs in the page from its first moment on, and notes every tap and every key that takes longer than one picture of the glass to answer. */
 const listen = () => {
   const w = window as unknown as { answers: Answer[] }
@@ -73,6 +80,29 @@ const firstOf = async (base: string, list: string) => {
   return [...map.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname).find((p) => p.startsWith(list) && p.split('/').length === list.split('/').length)
 }
 
+type Say = (m: string) => void
+/** Does these deeds on each of these pages, as often as it takes for one slow moment of the machine not to count, and names every answer that comes too late. */
+export async function measured(browser: Browser, base: string, paths: string[], deeds: typeof DEEDS, fail: Say, note: Say) {
+  const work = await browser.newPage()
+  const pace = await work.evaluate(() => { const t = performance.now(); let x = 1; for (let i = 0; i < 1e8; i++) x = (x * 31 + i) | 0; return performance.now() - t + (x ? 0 : 1) })
+  await work.close()
+  const rate = Math.min(6, Math.max(1, (4 * USUAL) / pace)), tried = new Set<string>()
+  for (const path of paths) {
+    const rounds: Map<string, Answer>[] = []
+    for (let n = 0; n < ROUNDS; n++) rounds.push(await visit(browser, rate, base + path, deeds, (m) => fail(`${path}: ${m}`)))
+    const took: [string, number][] = []
+    for (const { what } of deeds) {
+      const all = rounds.flatMap((r) => r.get(what) ?? [])
+      if (!all.length) continue
+      const ms = median(all.map((a) => a.ms)), a = all.find((a) => a.ms === ms)!
+      tried.add(what); took.push([what, ms])
+      if (ms > GOOD) fail(`${path}: ${what}, and that is answered only after ${ms} ms, ${GOOD} are allowed (${all.map((a) => a.ms).join(', ')}). The page was busy with something else for ${a.waited} ms and worked on it for ${a.worked} ms (${a.name} on ${a.on})`)
+    }
+    note(`${path}: ${took.sort((a, b) => b[1] - a[1]).map(([what, ms]) => `${what}, ${ms} ms`).join('; ')}.`)
+  }
+  return { rate, pace, tried }
+}
+
 /**
  * How soon the page answers a finger. Lighthouse loads a page and touches nothing, so it cannot say. On this machine a page with
  * everything on it is made for it. On a site that is online its own pages are taken, and nothing is sent or written.
@@ -97,23 +127,7 @@ export async function answerChecks(base: string, admin?: { email: string; passwo
         if (!(await until(async () => (await fetch(base + '/verify-answers')).status === 200, 20_000, 500))) return fail('The page did not appear')
         paths = ['/verify-answers']
       }
-      const browser = await openChromium(), work = await browser.newPage()
-      const pace = await work.evaluate(() => { const t = performance.now(); let x = 1; for (let i = 0; i < 1e8; i++) x = (x * 31 + i) | 0; return performance.now() - t + (x ? 0 : 1) })
-      await work.close()
-      const rate = Math.min(6, Math.max(1, (4 * USUAL) / pace)), tried = new Set<string>()
-      for (const path of paths) {
-        const rounds: Map<string, Answer>[] = []
-        for (let n = 0; n < ROUNDS; n++) rounds.push(await visit(browser, rate, base + path, DEEDS, (m) => fail(`${path}: ${m}`)))
-        const took: [string, number][] = []
-        for (const { what } of DEEDS) {
-          const all = rounds.flatMap((r) => r.get(what) ?? [])
-          if (!all.length) continue
-          const ms = median(all.map((a) => a.ms)), a = all.find((a) => a.ms === ms)!
-          tried.add(what); took.push([what, ms])
-          if (ms > GOOD) fail(`${path}: ${what}, and that is answered only after ${ms} ms, ${GOOD} are allowed (${all.map((a) => a.ms).join(', ')}). The page was busy with something else for ${a.waited} ms and worked on it for ${a.worked} ms (${a.name} on ${a.on})`)
-        }
-        note(`${path}: ${took.sort((a, b) => b[1] - a[1]).map(([what, ms]) => `${what}, ${ms} ms`).join('; ')}.`)
-      }
+      const browser = await openChromium(), { rate, pace, tried } = await measured(browser, base, paths, DEEDS, fail, note)
       for (const { what } of DEEDS) if (!tried.has(what)) (admin ? fail : note)(`Not tried, because no page here has it: ${what}.`)
       // The measure itself: a page that is busy for a while with every tap has to be noticed.
       const late = await visit(browser, rate, base + paths[0], DEEDS.filter((d) => d.what === 'the menu is opened'), (m) => fail(`On a page that answers late, ${m}`), () => addEventListener('click', () => { const t = performance.now(); while (performance.now() - t < 260); }, true))

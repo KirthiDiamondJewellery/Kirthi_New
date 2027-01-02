@@ -107,6 +107,7 @@ describe('after payment', () => {
     { name: 'it did not arrive', was: { state: 'sent' }, alarms: ['parcel-missing'], do: 'take-back', typed: () => ({ why: 'lost', note: 'Given up by the courier.' }), row: () => ({ state: 'returned', refundDue: FULL, refundBy: TUESDAY, returnWhy: 'lost', pieceHereAt: null, holdsPiece: expect.any(String) }), lines: ['mail house-refund', 'mail taken-back', 'step take-back'], over: ['parcel-missing'] },
     { name: 'the number of the voucher', was: () => ({ ...ended, state: 'cancelled', refundSeen: FULL, refunded: FULL }), do: 'paper', typed: () => ({ refundPaper: ' RV 3 ' }), row: () => ({ refundPaper: 'RV 3' }), lines: ['step paper'] },
     { name: 'back on sale after it was cancelled', was: () => ({ ...ended, state: 'cancelled', pieceHereAt: NOON }), do: 'back-on-sale', row: () => ({ state: 'cancelled', holdsPiece: null, closedAt: NOON }), lines: ['step back-on-sale'], refreshed: ['site'] },
+    { name: 'back on sale after it was cancelled, and nobody has said yet where it is', was: () => ({ ...ended, state: 'cancelled' }), do: 'back-on-sale', row: () => ({ state: 'cancelled', holdsPiece: null, pieceHereAt: NOON }), lines: ['step back-on-sale'], refreshed: ['site'] },
     { name: 'back on sale after it was taken back', was: () => ({ ...ended, state: 'returned', returnWhy: 'mind', pieceHereAt: NOON }), do: 'back-on-sale', row: () => ({ state: 'returned', holdsPiece: null }), lines: ['step back-on-sale'], refreshed: ['site'] },
     { name: 'a sale in the boutique is undone', was: { state: 'sold' }, do: 'back-on-sale', row: () => ({ state: 'released', holdsPiece: null, closedAt: NOON }), lines: ['step back-on-sale'], refreshed: ['site'] },
     { name: 'the lost parcel is found, which only the owner says', was: () => ({ ...ended, state: 'returned', returnWhy: 'lost' }), do: 'back-on-sale', by: () => OWNER, typed: () => ({ found: 'on' }), row: () => ({ holdsPiece: null, returnWhy: 'lost' }), lines: ['step back-on-sale'] },
@@ -287,6 +288,18 @@ describe('a piece leaves the house', () => {
     const { row, line } = await press(c, 'deliver', { ...later, tookIt: 'other', name: 'Test Cousin', called: 'on' })
     // The name stands in the order, and no line of the trail has one.
     expect([row.otherCollects, JSON.stringify(line)]).toEqual(['Test Cousin', expect.not.stringContaining('Cousin')])
+  })
+  it('the buyer keeps it after all: the order says what it said before, and a later wish counts from its own day', async () => {
+    const o = await order({ state: 'delivered', deliveredAt: NOON })
+    await press(o, 'return-wanted', { why: 'mind' }, BUYER)
+    expect(await refused(o, 'keeps', {})).toMatchObject({ code: 'missing', with: { fields: 'how' } })
+    expect(await press(o, 'keeps', { how: 'phone' })).toMatchObject({ row: { state: 'delivered', returnAskedAt: null, returnWhy: null, returnWish: null }, lines: ['mail keeps', 'step keeps'], line: { ids: { how: 'phone' } } })
+    expect(await w.trail(o.id, 'alarm')).toEqual(['alarm return, ended'])
+    // Pressed twice, it is done once. Later there is no such wish any more.
+    expect(await press(o, 'keeps', { how: 'phone' })).toMatchObject({ code: 'ok keeps', lines: [] })
+    w.clock.pass(2 * DAY)
+    expect((await refused(o, 'keeps', { how: 'phone' }))?.code).toBe('not-now')
+    expect((await press(o, 'return-wanted', { why: 'mind' }, BUYER)).row.returnAskedAt).toBe(w.at(0))
   })
   it('after a repair it goes out once more, and what the buyer was promised on the first day stays', async () => {
     const o = await bought()

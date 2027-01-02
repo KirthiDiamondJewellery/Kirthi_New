@@ -140,6 +140,12 @@ const MAILS: Record<MailKind, Case[]> = {
     ['while there is no courier', order({ state: 'delivered', ...AT_KOCHI, returnAskedAt: NOW.toISOString(), returnWhy: 'different', returnWish: 'money' }), {}, { s: site({ s: COLLECT }).s }],
     ['before the parcel has reached him', order({ state: 'sent', returnAskedAt: NOW.toISOString(), returnWhy: 'late', returnWish: 'money' })],
   ],
+  keeps: [
+    ['within the seven days', order({ state: 'delivered' }), { ids: { how: 'phone' } }],
+    ['after the seven days', order({ state: 'delivered', deliveredAt: days(-20) }), { ids: { how: 'whatsapp' } }],
+    ['made to order', order({ state: 'delivered', ...MADE }), { ids: { how: 'email' } }],
+    ['before the parcel has reached them', order({ state: 'sent', deliveredAt: null }), { ids: { how: 'phone' } }],
+  ],
   'repair-in': [
     ['to be repaired', order({ state: 'delivered', repairSince: NOW.toISOString(), returnWish: 'repair', ...ANU })],
     ['to be replaced', order({ state: 'delivered', repairSince: NOW.toISOString(), returnWish: 'replace' })],
@@ -255,6 +261,7 @@ describe('a mail that is no longer true is not sent', () => {
     'all of his money has gone back, or the bank has taken it': [['late', o({ state: 'paid', ...LATE, refundSeen: READY.amount })], ['late', o({ state: 'making', ...MADE, ...LATE, dispute: 'lost' })], ['hello', o({ state: 'paid', ...ANU, refundSeen: READY.amount })]],
     'it has arrived': [['arrived-ask', o({ state: 'delivered' })], ['sent', o({ state: 'delivered' })], ['ready', o({ state: 'delivered', ...AT_KOCHI })], ['late', o({ state: 'delivered', ...LATE })]],
     'it came back': [['sent', o({ state: 'paid' })], ['arrived-ask', o({ state: 'paid' })], ['delivered', o({ state: 'returned' })], ['return-noted', o({ state: 'returned', returnAskedAt: NOW.toISOString() })]],
+    'the buyer keeps it, and then wants to return it after all': [['keeps', o({ state: 'delivered', returnAskedAt: NOW.toISOString() })], ['return-noted', o({ state: 'delivered' })]],
     'it was repaired and has left again': [['return-noted', o({ state: 'sent', sentAt: later(-5), deliveredAt: days(-20), returnAskedAt: days(-15), returnWhy: 'fault', returnWish: 'repair' })]],
     'it lies at a boutique, or goes by courier': [['sent', o({ state: 'sent', ...AT_KOCHI })], ['ready', o({ state: 'sent' })], ['arrived-ask', o({ state: 'sent', ...AT_KOCHI })]],
     'it was ready in time': [['late', o({ state: 'sent', ...AT_KOCHI, promisedFirst: days(-1), sentAt: days(-3) })]],

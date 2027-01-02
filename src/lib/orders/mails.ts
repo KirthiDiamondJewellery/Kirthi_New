@@ -188,6 +188,11 @@ const TO_BUYER = {
   'stands-again': ({ o, ids, number, piece, link, says }) => ['paid', 'making'].includes(o.state) && [`Order ${number} stands again`,
     `As we agreed${how(ids)}, your order for ${piece} stands again. Nothing has gone back to you, and nothing more is to be paid. The piece is ${says('by')}.`, yours(link)],
   'return-noted': ({ o, number, says }) => comesBack(o) && !o.repairSince && ['sent', 'delivered'].includes(o.state) && [`Order ${number}: we have noted your message`, says('returning')],
+  keeps: ({ o, ids, number, piece, site, link }) => {
+    const until = returnUntil(o), still = !o.madeToOrder && until && until >= site.now ? ` Until ${shortDay(until)} you can still return it if you change your mind.` : ''
+    return !comesBack(o) && ['sent', 'delivered'].includes(o.state) && [`Order ${number}: ${o.deliveredAt ? 'you keep the piece' : 'your piece comes to you'}`,
+      `As we agreed${how(ids)}, ${o.deliveredAt ? `you keep ${piece}. Nothing has to be sent back, and nothing is refunded.${still}` : `you take ${piece} after all. Please accept the parcel when it comes. Nothing is refunded.`} Your rights when a piece is faulty do not change.`, yours(link)]
+  },
   'repair-in': ({ o, number, says }) => o.state === 'delivered' && Boolean(o.repairSince) && [`Order ${number}: your piece has reached us`, says('repair')],
   'taken-back': ({ o, number, says }) => {
     const lost = o.returnWhy === 'lost'

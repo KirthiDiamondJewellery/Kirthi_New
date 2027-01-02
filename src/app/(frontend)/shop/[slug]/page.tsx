@@ -114,7 +114,7 @@ export default async function PiecePage({ params }: Props) {
           {says ? <p className="says">{tie(says)}</p> : null}
           {applies.map((x) => <p key={x} className="applies">{tie(x)}</p>)}
           {why === null ? (
-            <div className="buy">
+            <div className="buy" id="buy">
               <p className="actions"><Link className="btn primary" href={`/buy/${slug}`} rel="nofollow" prefetch={false}>Buy this piece</Link></p>
               <p className="note">{tie(text('ways', house, null, { paise: `${price!.total}` }))} {text('seller', house, null)}</p>
               <Reach />

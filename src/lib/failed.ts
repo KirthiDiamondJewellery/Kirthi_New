@@ -54,6 +54,13 @@ function reason(error: unknown): [string, string] | null {
   return /Vercel Blob/.test(words) ? ['the storage for photographs and papers does not answer', later] : null
 }
 
+/** What was sent names an entry that is not there, or a number that no box of the database holds. Nothing of it is a fault of the site. */
+function notThere(error: unknown): string | null {
+  const all = [error, (error as Broken | undefined)?.cause].map((e) => (e ?? {}) as Broken), is = (code: string) => all.find((e) => e.code === code)
+  if (/^insert or update /.test(is('23503')?.message ?? '')) return 'Something that is chosen here is not there any more, so nothing was saved. Please load the page again and choose once more.'
+  return is('22003') ? 'One of the numbers in this is too large, so nothing was saved. Please check them.' : null
+}
+
 /** What Payload answers in place of an error whose words are not meant for the reader. */
 const UNSAID = 'Something went wrong.'
 /**
@@ -67,6 +74,8 @@ export const sayWhatFailed: AfterErrorHook = ({ error, req, result }) => {
   const said = (result as { errors?: { message?: string }[] } | undefined)?.errors?.[0]?.message
   if (!unknown && (status < 500 || (!isPublic && said !== UNSAID))) return
   if (unreadable(error, Boolean(req.data))) return { status: 400, response: { ...result, errors: [{ message: 'Something in this cannot be read, or it did not arrive in full, so nothing was saved. Please try again. If you pasted a text, type it instead.' }] } }
+  const gone = unknown ? null : notThere(error)
+  if (gone) return { status: 400, response: { ...result, errors: [{ message: gone }] } }
   note(req, unknown ?? error)
   // Whoever threw it with words for the reader has said it already.
   if (!unknown && isPublic) return

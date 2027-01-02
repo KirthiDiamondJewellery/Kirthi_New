@@ -202,6 +202,14 @@ export async function templateChecks(base: string, admin: { email: string; passw
         // Nothing can be paid for on the site yet, so no page may speak of it.
         if (/\bbuy\b|buy online|add to|checkout/i.test(first)) fail('The page of a piece speaks of buying although nothing can be bought on the site')
       }
+      // Stones without a value: no price at all is better than one that is too low. A typed 0 is an answer.
+      const stones = (data: object) => fetch(base + `/api/pieces/${priced.doc!.id}`, { method: 'PATCH', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify(data) })
+      await stones({ stones: [{ type: 'Diamond' }], diamondValue: null })
+      if (!(await until(async () => { const x = await page1(); return x.includes('Price on request') && !x.includes('₹') }, 15000, 500))) fail('A piece with stones and no value for them still shows a price, which is too low')
+      else if (/"offers"/.test(await (await fetch(base + '/shop/template-priced')).text())) fail('A piece with stones and no value for them still offers a price in its Product data')
+      await stones({ diamondValue: 0 })
+      if (!(await until(async () => (await page1()).includes('₹59,680'), 15000, 500))) fail('A piece whose stones are in the labour charge, with a typed 0, does not show its price of ₹59,680')
+      await stones({ stones: [], diamondValue: 250000 })
       // When the gold rate moves, the price follows without anyone touching the piece.
       await setRate(11700)
       if (!(await until(async () => (await page1()).includes('₹3,17,483'), 20000, 500))) fail('After the gold rate moved from 11,615 to 11,700 the price did not move to ₹3,17,483 within 20 seconds')

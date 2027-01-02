@@ -49,6 +49,7 @@ const TABLE: Record<string, Row> = {
   'stands-again': { may: forStaff('cancelled'), when: () => ({ number: 'W2627-0001' }) },
   'part-ok': { may: forStaff(ANY), when: () => ({ refundSeen: 100 }) },
   'return-wanted': { may: forStaff('sent delivered', 'delivered') },
+  keeps: { may: forStaff('sent delivered'), when: () => ({ returnAskedAt: later(-5) }) },
   'repair-in': { may: forStaff('delivered') },
   'take-back': { may: forStaff('sent delivered') },
   'refunded-otherwise': { may: { owner: ANY }, when: () => ({ refundDue: 24610000 }) },

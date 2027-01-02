@@ -28,7 +28,7 @@ export type Kept = {
 export type SaidCode =
   | 'place' | 'change' | 'link' | 'look' | 'more-time' | 'again' | 'cancel' | 'end' | 'by-transfer' | 'paid-by-transfer' | 'pay' | 'expire'
   | 'take' | 'show-pan' | 'pan-ok' | 'pan-ask' | 'pan' | 'correct' | 'begin' | 'told' | 'pack' | 'send' | 'ready' | 'came-back' | 'deliver' | 'proof' | 'arrived' | 'new-date'
-  | 'cancel-wish' | 'end-paid' | 'here' | 'stands-again' | 'part-ok' | 'return-wanted' | 'repair-in' | 'take-back' | 'refunded-otherwise' | 'paper' | 'back-on-sale' | 'resend' | 'note' | 'done'
+  | 'cancel-wish' | 'end-paid' | 'here' | 'stands-again' | 'part-ok' | 'return-wanted' | 'keeps' | 'repair-in' | 'take-back' | 'refunded-otherwise' | 'paper' | 'back-on-sale' | 'resend' | 'note' | 'done'
   | 'sold' | 'hold' | 'sold-to-client' | 'still-here' | 'longer' | 'end-hold' | 'hide'
   | 'moved' /* `change` with another e-mail address: the order has a new secret address, and the first link no longer works */
   | Refusal
@@ -150,7 +150,7 @@ export type Verdict =
 // ---- Mails (14.1) ----
 export type MailKind =
   | 'waiting' | 'transfer' | 'paid' | 'too-late' | 'money-waits' | 'time-over' | 'pan-again' | 'hello' | 'work-begun' | 'sent' | 'ready' | 'arrived-ask' | 'delivered'
-  | 'new-date' | 'late' | 'ended' | 'cancelled' | 'stands-again' | 'return-noted' | 'repair-in' | 'taken-back' | 'refunded' | 'client-hold' | 'added' | 'details-changed' | 'complaint' | 'complaint-answer'
+  | 'new-date' | 'late' | 'ended' | 'cancelled' | 'stands-again' | 'return-noted' | 'keeps' | 'repair-in' | 'taken-back' | 'refunded' | 'client-hold' | 'added' | 'details-changed' | 'complaint' | 'complaint-answer'
   | 'house-order' | 'house-refund' | 'house-alarm' | 'house-daily' | 'house-complaint' | 'house-proof'
 export type MailContext = Site & { order?: Order; complaint?: Complaint; event: OrderEvent; open?: OrderEvent[] /* its open alarms */; orders?: OrderNow[] /* for `house-daily`: `openOrders()` */ }
 

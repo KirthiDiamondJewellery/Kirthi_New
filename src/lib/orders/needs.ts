@@ -45,7 +45,7 @@ const ALARMS: Record<AlarmCode, (a: Alarm) => string> = {
   'two-payments': ({ o, ids }) => `Paid twice. Refund payment ${ids.payment ?? 'that came second'}, ${ids.started ? 'the rest, ' : ''}${money((ids.amount ?? o?.amount ?? 0) - (ids.started ?? 0))}, in Razorpay today.${o?.paymentId ? ` Leave ${o.paymentId} alone, it belongs to the order.` : ''}`,
   'money-back': ({ o, e, ids }) => {
     const away = o && isAway(o), under = o?.state === 'sent', stop = `C${STOP} Then call the buyer.`, back = 'If the piece is back as well, press “Take the piece back”. Otherwise call the buyer.'
-    if (o?.dispute === 'lost') return `${lost(o.refundSeen)} ${!away ? `${keep(o)}.` : under ? stop : 'Call the buyer: he has the piece as well.'}`
+    if (o?.dispute === 'lost') return `${lost(o.refundSeen)} ${!away ? `${keep(o)}.` : under ? stop : 'Call the buyer: they have the piece as well.'}`
     // An open line goes by the order itself, as its buttons do. One that is over stays about the sum it was about.
     const then = o && !e.doneAt ? undefined : ids.amount
     if (o && allGone(o) && (then ?? Infinity) + (o.refundOk ?? 0) >= (o.paidAmount ?? 0)) return `The full amount, ${money(o.refundSeen ?? 0)}, has gone back to this buyer. ${!away ? `${keep(o)}. Press “${ending(o).button}”.` : under ? stop : back}`
@@ -61,7 +61,7 @@ const ALARMS: Record<AlarmCode, (a: Alarm) => string> = {
     const had = Boolean(o?.deliveredAt && o.deliveredAt <= e.at), said = e.doneAt && ids.why ? ids : { why: o?.returnWhy, wish: o?.returnWish }, why = (said.why ?? 'mind') as keyof typeof WHY
     const says = `The buyer ${had ? 'returns' : 'does not want'} the piece: ${!had && why === 'late' ? 'it is late' : WHY[why]}.${had && said.wish ? ` Wanted: ${WANTED[said.wish as keyof typeof WANTED]}.` : ''}`
     if (e.doneAt) return says
-    if (o && !isAway(o)) return `${says} It is in the house. Call him. If it stays so, press “${ending(o, true).button}”, otherwise “Done”.`
+    if (o && !isAway(o)) return `${says} It is in the house. Call the buyer. If it stays so, press “${ending(o, true).button}”, otherwise “Done”.`
     return `${says} ${o?.state === 'sent' ? `C${STOP} Then call the buyer.` : waysOf(o?.amount ?? 0, site.s).includes('courier') ? 'Send the courier for it, and agree the day.' : 'Agree with the buyer how it comes back.'}`
   },
   wish: ({ o }) => (o?.wishes?.trim() ? `Answer the buyer before sending: “${gist(o.wishes, 300)}”` : 'Answer the buyer before sending.'),
@@ -179,7 +179,7 @@ export function needs({ order: o, events }: OrderNow, site: Site): Need[] {
     // How things stand
     (sold || making) && !late && soon && info(`Promised by ${shortDay(promised!)}, ${inDays(ahead!)}.`),
     state === 'making' && whole && Boolean(o.workToldAt) && !begun && !soon && !late && info(`Being made.${promised ? ` Promised by ${shortDay(promised)}.` : ''} When it is finished, write the bill and ${courier ? 'send it' : 'put it aside'}.`, out),
-    making && !o.workToldAt && !stuck && info('The e-mail that work has begun is on its way to the buyer. Until it has left, he can still cancel.'),
+    making && !o.workToldAt && !stuck && info('The e-mail that work has begun is on its way to the buyer. Until it has left, they can still cancel.'),
     state === 'awaiting' && Boolean(o.attempt && UNDER_WAY[o.attempt]) && info(`${UNDER_WAY[o.attempt!]} The site asks again by itself.`, 'look'),
     state === 'awaiting' && (!o.attempt || o.attempt === 'failed') && !(o.byTransfer && over(o.payBy)) && info(o.byTransfer ? `Waits for a bank transfer until the end of ${weekday(new Date(o.payBy ?? now))}.`
       : over(o.payBy) ? 'The time to pay is over. The site asks Razorpay once more, then the order ends by itself.' : `Waits for payment until ${near(new Date(o.payBy ?? now), now)}.`),

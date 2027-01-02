@@ -136,6 +136,7 @@ export const STEPS: StepRule[] = [
   step('part-ok', ['staff'], ANY),
   step('return-wanted', ['buyer'], ['delivered']),
   step('return-wanted', ['staff'], ['sent', 'delivered']),
+  step('keeps', ['staff'], ['sent', 'delivered']),
   step('repair-in', ['staff'], ['delivered']),
   step('take-back', ['staff'], ['sent', 'delivered'], 'returned'),
   step('refunded-otherwise', ['owner'], ANY),
@@ -216,6 +217,8 @@ function conditions(name: string, x: OrderNow, who: Actor, site: Site): boolean 
     // What the buyer never had, and what waits for him here, is cancelled.
     case 'take-back': return isAway(o) || Boolean(o.deliveredAt)
     case 'repair-in': return !o.repairSince
+    // A piece that is here for repair goes out again anyway.
+    case 'keeps': return comesBack(o) && !o.repairSince
     case 'refunded-otherwise':
       if (!o.refundDue || (o.refunded ?? 0) >= o.refundDue) return false
       if (o.byTransfer) return true

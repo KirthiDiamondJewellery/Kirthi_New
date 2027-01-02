@@ -124,7 +124,7 @@ function linkMail({ o, now, at }: X): NewEvent | null {
 
 /** The boxes of "Correct the details", for the trail: which of them were changed, never what stands in them. */
 const BOXES: [string, (keyof Order)[]][] = [
-  ['name', ['buyerName']], ['e-mail address', ['buyerEmail']], ['phone number', ['buyerPhone', 'phoneClean']], ['when to reach him', ['reach']], ['how it is received', ['delivery']], ['boutique', ['collectAt']], ['who may collect it', ['otherCollects']],
+  ['name', ['buyerName']], ['e-mail address', ['buyerEmail']], ['phone number', ['buyerPhone', 'phoneClean']], ['when to reach them', ['reach']], ['how it is received', ['delivery']], ['boutique', ['collectAt']], ['who may collect it', ['otherCollects']],
   ['address', ['addressLine', 'locality', 'landmark', 'pin', 'town', 'stateCode']], ['who receives it', ['recipientName', 'recipientPhone']], ['own address', ['ownAddress']], ['wishes', ['wishes']],
 ]
 /** Whoever wants a piece sent to himself asks for one of these. So somebody has to have spoken to the buyer. */
@@ -267,6 +267,8 @@ const DO: Record<string, (x: X) => Made | Promise<Made>> = {
     if (asked && why === o.returnWhy && wish === o.returnWish && (!text || text === last?.text) && openAlarms(now.events, 'return').length) return yes(x, o)
     return { data: { returnAskedAt: asked ?? onDay(x, on!), returnWhy: why, returnWish: wish }, text, ids: { why, wish, how }, buyer: 'return-noted', rings: 'return' }
   },
+  // That they once wanted to return it stays in the trail. The order says again what it said before, and a new wish counts from its own day.
+  keeps: ({ typed }) => { const how = one(typed.how, HOW); return how ? { data: { returnAskedAt: null, returnWhy: null, returnWish: null }, ids: { how }, buyer: 'keeps', over: ['return'] } : ['how'] },
   'repair-in': ({ iso }) => ({ data: { repairSince: iso }, buyer: 'repair-in', over: ['return'] }),
   'take-back': (x) => {
     const { o, typed, at, iso } = x, why = one(typed.why, [...(o.madeToOrder ? [] : (['mind'] as const)), ...WHY, 'lost']), lost = why === 'lost', until = returnUntil(o)
@@ -280,7 +282,8 @@ const DO: Record<string, (x: X) => Made | Promise<Made>> = {
     return bankRef ? { data: { refunded: amount, refundSeen: amount, refundStartedAt: o.refundStartedAt ?? iso, refundedAt: iso }, ids: { bankRef, amount, payment: o.paymentId! }, buyer: 'refunded', over: ['refund-late'], ...(o.byTransfer ? {} : { rings: 'paid-back' }) } : ['bankRef']
   },
   paper: ({ typed }) => { const refundPaper = word(typed.refundPaper, 60); return refundPaper ? { data: { refundPaper } } : ['refundPaper'] },
-  'back-on-sale': (x) => (x.o.returnWhy === 'lost' && !ticked(x, 'found') ? ['found'] : { data: { holdsPiece: null, ...(x.o.state === 'sold' ? { closedAt: x.iso } : {}) }, free: true }),
+  // Whoever puts a piece back on sale has it in front of them.
+  'back-on-sale': (x) => (x.o.returnWhy === 'lost' && !ticked(x, 'found') ? ['found'] : { data: { holdsPiece: null, ...(x.o.state === 'sold' ? { closedAt: x.iso } : x.o.number && !x.o.pieceHereAt ? { pieceHereAt: x.iso } : {}) }, free: true }),
   resend: (x) => {
     const sent = x.now.events.filter((e) => e.kind === 'step' && e.what === 'resend'), mail = linkMail(x)
     return !mail ? no('not-now') : justNow(sent[0], x.at, MINUTE) ? yes(x, x.o) : { mails: [mail], key: `resend:${x.o.id}:${sent.length}` }

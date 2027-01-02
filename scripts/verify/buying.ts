@@ -2,6 +2,7 @@ import { gzipSync } from 'node:zlib'
 import type { Page } from '@playwright/test'
 import pg from 'pg'
 import { opensAtOnce } from './ahead'
+import { BUYING, measured } from './answers'
 import { check, closeWithCheck, openChromium, runBeside, startServer, tail, until } from './lib'
 import { barriers, keptTogether, onPaper, standsOut, staysPut, stopsInSight } from './look'
 import { whole } from './pictures'
@@ -72,6 +73,7 @@ export async function buyingPages(base: string, admin: { email: string; password
     if (!/noindex/.test(form.robots) || !/noindex/.test(order.robots)) fail('The form of a piece or the page of an order may be listed by search engines')
     if (order.status !== 404) fail(`An order that does not exist answers ${order.status}`)
     if (!/no-store/.test(order.cache) || !/no-store/.test(form.cache)) fail(`The page of an order or a form may be kept on the way: ${order.cache}; ${form.cache}`)
+    if (/Buy this piece/.test(piece.html)) fail(`${ready} holds the words “Buy this piece” while nothing can be bought`)
     for (const [path, { html }] of [[ready, piece], ['/shop', list], ['/', await get('/')], ['/contact', await get('/contact')]] as const) {
       const word = plain(html).match(/\b(?:buy|buying|pay|paid|checkout|add to)\b.{0,30}/i)?.[0]
       if (word) fail(`${path} speaks of buying while nothing can be bought: “${word}”`)
@@ -147,6 +149,16 @@ export async function buyingPages(base: string, admin: { email: string; password
     // Everything that any of them loads, together: no single one of them can weigh more.
     note(`${paths.length} pages at 320, 390 and 1440 px, ${rows.orders.length} of them orders; the accessibility engine at 390 and 1440. All their script together: ${(weighed / 1024).toFixed(1)} KB.`)
     if (weighed > JS_BUDGET) fail(`The pages of a buyer load ${(weighed / 1024).toFixed(1)} KB of script`)
+
+    // ---- One main button at a time, at the foot of a phone as well ----
+    const thumb = await aPage(390), foot = async () => ((await thumb.locator('.dock').isVisible()) ? (await thumb.locator('.dock a:visible').allInnerTexts()).join(', ') : 'nothing')
+    for (const [name, top, by] of [['ready', 'Enquire, Buy this piece', '#buy .btn.primary'], ['held', 'Enquire, Consultation', '.btn.primary[data-open="enquire"]']]) {
+      await thumb.goto(site + rows.pieces[name], { waitUntil: 'load' })
+      if (!(await until(async () => (await foot()) === top, 4000, 100))) fail(`${rows.pieces[name]}: at the foot of a phone stands “${await foot()}” and not “${top}”`)
+      await thumb.locator(`main ${by}`).first().evaluate((b) => b.scrollIntoView({ block: 'center', behavior: 'instant' }))
+      if (!(await until(async () => (await foot()) === 'nothing', 4000, 100))) fail(`${rows.pieces[name]}: while the main button of the page is in sight, “${await foot()}” stands at the foot as well`)
+    }
+    await thumb.context().close()
 
     // ---- Letters twice as large, the ring of the keyboard, the mouse, paper ----
     const eye = await aPage(1280, { isMobile: false, hasTouch: false }), some = [form, at('waiting'), at('paid'), at('on-its-way-other'), '/complaints', '/who-you-buy-from']
@@ -330,6 +342,15 @@ export async function buyingPages(base: string, admin: { email: string; password
     await browser.close()
     note(`By keyboard: the form with errors and complete. Without script: the form, a button of an order, a complaint. ${noticed} of ${faults.length} faults put in on purpose were noticed.`)
     await templatesInWebKit(site, [rows.pieces.ready, form, at('waiting'), at('paid'), '/complaints', '/who-you-buy-from'], null, shared, fail, note, byTap)
+  })
+
+  await check('buying-answers', 'A finger that buys is answered within 200 ms on a slow phone: the button at the foot, the form, courier or boutique', async ({ fail, note, wait }) => {
+    if (!env) return wait(NOT_YET)
+    const { rows, open } = await shop(), site = await open(KEYS), browser = await openChromium()
+    try {
+      const { tried } = await measured(browser, site, [rows.pieces.ready], BUYING, fail, note)
+      for (const { what } of BUYING) if (!tried.has(what)) fail(`Not tried, because the page does not have it: ${what}.`)
+    } finally { await browser.close() }
   })
 
   if (!kept.shop) return

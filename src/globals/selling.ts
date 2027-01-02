@@ -18,7 +18,7 @@ const phone = (name: string, label: string): Field => ({ name, label, type: 'tex
 
 /** The fifteen signs of a GSTIN: State, PAN, a count, Z, and a check. */
 const isGstin: TextFieldSingleValidation = (v) => !v || /^\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]$/.test(v) || 'A GSTIN has fifteen signs: two digits for the State, the PAN, one sign, a Z and one more. Please check it.'
-const eachAnAddress: TextFieldManyValidation = (v) => { const odd = (v ?? []).find((a) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a)); return !odd || `“${odd}” is not an e-mail address.` }
+const eachAnAddress: TextFieldManyValidation = (v) => { if (v && !Array.isArray(v)) return 'Please enter each address by itself.'; const odd = (v ?? []).find((a) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a)); return !odd || `“${odd}” is not an e-mail address.` }
 
 /** Whether pieces can be bought online, who sells them, and on what conditions. What is missing before it may open: src/lib/selling.ts. */
 export const Selling: GlobalConfig = {

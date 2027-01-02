@@ -81,7 +81,7 @@ On the page of your account you see how many spare codes are left, and can have 
 
 ## Who did what
 
-Under Settings, **Record of changes**, the owner sees who changed, published, took down or deleted something, and when. It also says who signed in and from which kind of device, for example "a phone with Android", that a wrong code was refused, who has looked for a person, and who opened a request from the website: one line for each person, request and day. The list of requests shows names and numbers too, so whoever reads it stands there as well, once a day, as "list opened". The first page of the admin names the five newest requests, and that leaves no line. Nobody can change the record.
+Under Settings, **Record of changes**, the owner sees who changed, published, took down or deleted something, and when. It also says who signed in and from which kind of device, for example "a phone with Android", that a wrong code was refused, who has looked for a person, and who opened a request from the website, an order or a complaint: one line for each person, entry and day. Their lists show names and numbers too, so whoever reads it stands there as well, once a day, as "list opened". The first page of the admin names the five newest requests, and that leaves no line. Nobody can change the record.
 
 A line keeps the list and the number of an entry, and not what it is called. The title you read there is looked up at that moment, so it is the one the entry has now. When an entry is gone for good, only its kind and number are left, for example "Enquiry 12". Lines from before that was so keep the title they were written with.
 
@@ -94,7 +94,7 @@ The lines stay for good. If the owner types a number under Settings, Site settin
 3. Write under **Notes for staff** what was agreed. The customer may ask what is kept about them, so write only what they may read.
 4. Set **Status** to "In hand", and to "Done" when it is finished.
 
-What the customer sent cannot be changed. Only the owner can delete a request at once.
+What the customer sent cannot be changed. Only the owner can delete a request at once. If the owner has entered under Settings, **Selling online**, tab **Rarely changed**, for how many months an enquiry is kept, older ones are deleted every night. While that box is empty they stay.
 
 - **Right name** and **Right number.** When the customer mistyped one of them, write the right one here. What was sent stays beside it, and the name that was sent stays the heading of the page. The buttons at the top use the right number as soon as it stands there, and the right name stands beside them. The first screen shows the right name, and the list of requests shows both.
 - **Do not use this any more.** For somebody who has asked for that. Tick it and save. Nobody is asked to reply any more: the request leaves the first screen, and no mail goes out about it. It stays under **Enquiries**, where "Not used any more" stands in the place of its status. Under **Deleted on** you enter the day on which it is to go. In the early hours of that day the site deletes it for good. If that does not work it tries again every night, and after two days the first screen says so. Without a day the request stays, and after a month the first screen reminds you of it. To give several one day, tick them in the list, press **Edit** and choose **Deleted on**. A mail that has gone out cannot be taken back: the page of the request says which mailbox it went to, so that you can delete it there.
@@ -121,6 +121,7 @@ They can ask in any words, on the telephone, in a mail or in the boutique. The o
 - **When nothing was found,** the answer has a gap that says what else to look for. That we hold nothing is for you to write, once you have looked for all of it: the person may stand on the site with the first name alone, under another spelling or under another number.
 - **When very much was found,** the page shows fifty entries of a list, and the answer has a gap for the others.
 - **A signed paper** is found by itself only when the name stands in its title or its file name. Where it belongs to a story, a commission or a photograph that was found, the answer names it there, together with your notes.
+- **An order or a complaint** is found by what the buyer typed: the name, the numbers, the addresses. The answer says when it is deleted. What was bought stays for seven full tax years, because the tax law asks for its papers so long, and nobody can delete it before. What was ordered and never paid goes after a few days. Put right what is wrong on the order itself, with **Correct the details**.
 - **Where the site does not look:** in the mailbox, in WhatsApp and the telephones, on paper, in lists on computers and in backups. It does not read what is written inside a scanned paper, and does not see who is in a photograph. Look there yourself.
 - **Only in an earlier version.** The name was taken out, and the versions before that still hold it. Only staff can see them. They cannot be deleted one by one: they go with the entry, when it is deleted for good.
 - **What an editor cannot open.** The accounts under **Users** and the record of changes are for the owner. The page says how many entries were found there, and the answer has a gap for them. Ask the owner to look too.
@@ -185,7 +186,7 @@ A mail says "Paid", with the number of the order and the name of the piece. It g
 4. Call the buyer or write on WhatsApp. Agree the day, and who receives the parcel.
 5. Press **I am packing this**. Film the packing without a break: the piece, its HUID, the certificate, the bill, the seal and its number. What the courier has to know stands under **For the courier**.
 6. When the courier has the parcel, open **The courier has the parcel**, fill it in and press it. It asks for the full amount as the declared value, because the insurer pays no more than was declared. The buyer gets an e-mail with the number of the parcel.
-7. From the third day the order says "Ask the courier". When the parcel has arrived, keep the courier's proof with our copy of the bill and press **Delivered**. If the buyer has already said on his page that it arrived, the button is called **The courier's proof is stored**.
+7. From the third day the order says "Ask the courier". When the parcel has arrived, keep the courier's proof with our copy of the bill and press **Delivered**. If the buyer has already said on the page of the order that it arrived, the button is called **The courier's proof is stored**.
 
 **When the buyer collects the piece,** press **It is ready to collect** as soon as the bill is written. The buyer gets an e-mail. At the counter follow rule 6. Then open **Collected**, say who took the piece and which card you saw, and press it. Never write down the number of the card.
 
@@ -212,7 +213,7 @@ Open the piece and touch **Sold or held**.
 | To sell it again, because it came back or the wrong button was pressed | **Back on sale** | Editors and the owner |
 | To take its page off the site, without selling it | **Take it off the site** | Editors and the owner |
 
-- **Press first, then take the money.** The site sells the piece to whoever is first. If somebody is buying it online at that moment, there is no button to press, and the screen says until when he can pay. Take no money for it before then. If the piece has to go to the client in front of you, the owner or an editor opens the order and presses **End this order**. That is refused while a payment is under way.
+- **Press first, then take the money.** The site sells the piece to whoever is first. If somebody is buying it online at that moment, there is no button to press, and the screen says until when they can pay. Take no money for it before then. If the piece has to go to the client in front of you, the owner or an editor opens the order and presses **End this order**. That is refused while a payment is under way.
 - A hold does not end by itself, because somebody may have promised the piece to the client. When its time is over the first screen asks everybody who is signed in: is the piece still in the showcase? If it is, and nobody has come for it, press **It is here, and nobody is waiting for it**.
 - The link of a hold opens it without a password. Give it to the client and to nobody else.
 - A piece that is made to order is neither held nor sold here. It can be ordered again and again.
@@ -235,23 +236,24 @@ The law asks for the PAN of the buyer when an order comes to more than ₹2,00,0
 
 1. Press **I take this order**, and call the buyer about the size and the wishes.
 2. Work can begin 24 hours after the payment, because until then the buyer can cancel without giving a reason. The order says from when.
-3. Open **Work begins now**, write what was agreed, with the size, and press it. The buyer gets it by e-mail. When it has left, he can no longer cancel because he changes his mind. If it does not go out, the order says so: tell the buyer yourself and press **I have told the buyer**.
+3. Open **Work begins now**, write what was agreed, with the size, and press it. The buyer gets it by e-mail. When it has left, they can no longer cancel for a change of mind. If it does not go out, the order says so: tell the buyer yourself and press **I have told the buyer**.
 4. When the piece is finished, write the bill and send it, or put it aside, as with every other order. If it has become lighter than agreed, refund the difference: [Money back](#money-back).
 
 ### When something changes
 
 | What happens | What you do |
 |---|---|
-| The date cannot be kept | Call the buyer before the date. Then **A later date**, with the reason. He can still cancel because of the first date |
+| The date cannot be kept | Call the buyer before the date. Then **A later date**, with the reason. The buyer can still cancel because of the first date |
 | Another address, number or person | Rule 7. Then **Correct the details** |
-| The buyer cancels | He presses it himself on the page of his order. While the piece is being packed he can only ask, and the order then says so at the top. Stop the piece if you can, and call him. If he still wants to cancel, press **Cancel it, as the buyer asked**, otherwise **Done**. Press the first also for a buyer who calls instead |
-| He has cancelled, and wants the piece after all | **The buyer wants it after all**, as long as no money has gone back |
+| The buyer cancels | They press it on the page of their order. While the piece is being packed they can only ask, and the order then says so at the top. Stop the piece if you can, and call them. If they still want to cancel, press **Cancel it, as the buyer asked**, otherwise **Done**. Press the first also for a buyer who calls instead |
+| The buyer has cancelled, and wants the piece after all | **The buyer wants it after all**, as long as no money has gone back |
 | The house has to cancel | Call the buyer. Then **Cancel this order**, with the reason |
-| The buyer wants to return it | He presses it himself. If he calls or writes, press **The buyer wants to return it**. While the parcel is on its way he cannot press it. Then call the courier too and stop it if you can: the buyer is asked to refuse it |
+| The buyer wants to return it | They press it on the page of their order. If they call or write, press **The buyer wants to return it**. While the parcel is on its way they cannot press it. Then call the courier too and stop it if you can: the buyer is asked to refuse it |
+| The buyer keeps the piece after all | **The buyer keeps it after all**, as soon as they have said so. If the parcel was stopped, send it again |
 | The piece is back, and the money goes back | Look at it. Then **Take the piece back** |
-| The piece is back, and is repaired or exchanged | **It is here for repair or replacement**. When it is finished, send it as before. If he gets another piece from the site instead, press **Sold in the boutique** on that one, or somebody else can still buy it. The piece that came back stays marked as sold. To sell it again, enter it as a new piece |
-| The parcel comes back | Call the buyer. If he still wants the piece: **The parcel has come back**. Correct what was wrong, then send it again. It keeps the number of its bill. If he does not want it any more: **Take the piece back** |
-| The buyer cannot find the link to his order | **Send the link again**. It goes to the address in the order, and to no other |
+| The piece is back, and is repaired or exchanged | **It is here for repair or replacement**. When it is finished, send it as before. If the buyer gets another piece from the site instead, press **Sold in the boutique** on that one, or somebody else can still buy it. The piece that came back stays marked as sold. To sell it again, enter it as a new piece |
+| The parcel comes back | Call the buyer. If they still want the piece: **The parcel has come back**. Correct what was wrong, then send it again. It keeps the number of its bill. If they do not want it any more: **Take the piece back** |
+| The buyer cannot find the link to the order | **Send the link again**. It goes to the address in the order, and to no other |
 | Something was agreed on the telephone | **Add a note**. With the tick the buyer gets it too, and it belongs to the order |
 
 A ready piece can be returned within seven days for any reason. A piece that is faulty, not as described or late can always be returned, also after the seven days and also when it was made to order. The buyer chooses: a repair, another one, or the money.
@@ -269,7 +271,7 @@ The site never moves money. It says what is due, sees when it has gone, and tell
 
 - **The balance at Razorpay is too low.** Two working days after a sale its money is usually in the account of the house already. In Razorpay open "Account & Settings", "Balances", "Add Funds", and pay by UPI or bank transfer from the account of the house that is registered there. It can take two to three hours.
 - **A part goes back,** for example because a piece became lighter. In Razorpay enter the smaller amount and press "Issue Partial Refund". Then press **It was only a part** here.
-- **All of it went back before anybody pressed here.** The order says so at the top, and the piece must not leave the house any more. Press **Cancel this order**, or **Take the piece back** if the buyer had it. He then gets his e-mail, and nothing is refunded twice.
+- **All of it went back before anybody pressed here.** The order says so at the top, and the piece must not leave the house any more. Press **Cancel this order**, or **Take the piece back** if the buyer had it. They then get their e-mail, and nothing is refunded twice.
 - **Paid twice.** The order names the payment that is to go back. Leave the other one alone.
 - **Razorpay reports another amount than the order.** Do not send the piece. Press **End it and refund**, refund the payment in Razorpay, and call the person who looks after the site.
 - **A refund did not go through.** Do not start it again. Write to Razorpay's support.
@@ -277,19 +279,19 @@ The site never moves money. It says what is due, sees when it has gone, and tell
 
 ### Helping a buyer with the form
 
-We never tick for a buyer, and never take a PAN by telephone. Press **Hold for a client**, send him the link, and stay on the line while he types. Or invite him to the boutique.
+We never tick for a buyer, and never take a PAN by telephone. Press **Hold for a client**, send them the link, and stay on the line while they type. Or invite them to the boutique.
 
 Until online buying opens, whoever may use Razorpay's dashboard can make a payment link there by hand. Press **Hold for a client** first. When the client has paid, press **Sold to this client** and type in the number of the payment. It begins with `pay_`. Once online buying is open, the link of the hold is the way.
 
 ### A buyer who cannot pay
 
-- **The bank refuses the amount.** UPI often ends at ₹1,00,000, and many banks have a limit for one day. Net banking takes larger amounts. The buyer can raise the limit in the app of his bank, or pay with another card.
-- **He came from Instagram or Facebook.** Net banking may be missing in their own browser. He opens the link to his order in his usual browser.
-- **The card was issued abroad.** It does not work here. He can pay from an NRE or NRO account by net banking, if his bank allows it, or somebody in India orders for him.
+- **The bank refuses the amount.** UPI often ends at ₹1,00,000, and many banks have a limit for one day. Net banking takes larger amounts. The buyer can raise the limit in the app of their bank, or pay with another card.
+- **The buyer came from Instagram or Facebook.** Net banking may be missing in their own browser. They open the link to the order in their usual browser.
+- **The card was issued abroad.** It does not work here. The buyer can pay from an NRE or NRO account by net banking, if their bank allows it, or somebody in India orders for them.
 - **The time is running out.** Open the order and press **30 minutes more**. That works ten times.
-- **He would like to pay by bank transfer.** Press **Let him pay by bank transfer**. The button is there only when the owner has entered the **Account for bank transfers** in the settings. When the money stands in that account, press **The money has arrived**. A screenshot is not enough.
-- **The piece costs more than Razorpay takes.** Then nobody can buy it by himself. Press **Hold for a client**: through the link of the hold he can order it and pay by bank transfer, if that account is entered.
-- **His bank has taken the money, and the order does not say Paid.** Do not let him pay twice. Open the order and press **Ask Razorpay now**. If the money never reached us, his bank returns it by itself.
+- **The buyer would like to pay by bank transfer.** Press **Let the buyer pay by bank transfer**. The button is there only when the owner has entered the **Account for bank transfers** in the settings. When the money stands in that account, press **The money has arrived**. A screenshot is not enough.
+- **The piece costs more than Razorpay takes.** Then nobody can buy it without us. Press **Hold for a client**: through the link of the hold they can order it and pay by bank transfer, if that account is entered.
+- **The bank has taken the money, and the order does not say Paid.** Do not let the buyer pay twice. Open the order and press **Ask Razorpay now**. If the money never reached us, their bank returns it by itself.
 
 ### A complaint
 
@@ -302,14 +304,14 @@ A buyer finds the form under "Complaints" at the foot of every page. Every compl
 
 ### A dispute at the bank
 
-A buyer can tell his bank that he does not agree with a payment. The bank then asks us through Razorpay. The order says so at the top, with the day until which our papers have to be there.
+A buyer can tell their bank that they do not agree with a payment. The bank then asks us through Razorpay. The order says so at the top, with the day until which our papers have to be there.
 
 - Do not send the piece, do not cancel the order, and refund nothing. Only when the order says that Razorpay asks the house to refund the payment itself, do that today.
 - In Razorpay open "Transactions", "Disputes", the dispute, "Details", "Contest & upload evidence". Say in a few words what happened, add the papers as PDF, PNG or JPG, and press "Submit Evidence".
-- The papers: the bill, the terms with the day and time on which the buyer agreed to them, the courier's proof with name and signature, the film of the packing, and the messages with the buyer. The terms stand on the page of his order.
+- The papers: the bill, the terms with the day and time on which the buyer agreed to them, the courier's proof with name and signature, the film of the packing, and the messages with the buyer. The terms stand on the page of the order.
 - **Cover the PAN on every paper.**
-- **The order says that the bank questions the second payment.** The buyer has paid twice, and one of the two belongs to him anyway. Accept the dispute in Razorpay, and send no papers. Do not refund that payment as well, or it goes back twice.
-- **The case is lost.** The bank has then taken the money itself, so nothing is refunded. While the piece is here, press **Cancel this order**. If the parcel is on its way, call the courier and stop it. If the buyer has the piece, call him. When it comes back, press **Take the piece back**. When you have agreed on something else, press **This is settled**.
+- **The order says that the bank questions the second payment.** The buyer has paid twice, and one of the two belongs to them anyway. Accept the dispute in Razorpay, and send no papers. Do not refund that payment as well, or it goes back twice.
+- **The case is lost.** The bank has then taken the money itself, so nothing is refunded. While the piece is here, press **Cancel this order**. If the parcel is on its way, call the courier and stop it. If the buyer has the piece, call them. When it comes back, press **Take the piece back**. When you have agreed on something else, press **This is settled**.
 
 ### A parcel is missing
 
@@ -318,7 +320,7 @@ A parcel counts as missing seven days after it was sent, or after the days the o
 1. Call the courier.
 2. Tell the insurer within 24 hours.
 3. Send the claim form and the police report within seven days.
-4. When the courier has given it up, press **It did not arrive**. The buyer gets his money back: the parcel travelled at the risk of the house.
+4. When the courier has given it up, press **It did not arrive**. The buyer gets the money back: the parcel travelled at the risk of the house.
 
 The insurer pays nothing for a parcel that was accepted with unbroken seals, and leaves a part of each loss to the house. In the wording we have read that is 5%, and at least ₹25,000.
 
@@ -434,8 +436,8 @@ To put a piece into a collection, choose the **Collection** in the tab **The pie
 The website works the price out from what you enter in the tab **Price**:
 
 1. The **gold weight to charge**, in grams, and the **gold purity**.
-2. The **diamonds**, the **coloured stones**, the **labour** and the **hallmarking**, in rupees, without GST.
-3. The box **Price today** adds the gold at today's rate and the GST, and shows every line as visitors will see it. Read it before you publish: whatever you leave empty counts as nothing, so a stone you forgot makes the price too low. When there is no price, it says why.
+2. The **diamonds**, the **coloured stones**, the **labour** and the **hallmarking**, in rupees, without GST. When stones are listed on the piece and their value is not entered, no price is shown. If the stones are in the labour charge, enter 0.
+3. The box **Price today** adds the gold at today's rate and the GST, and shows every line as visitors will see it. Read it before you publish: whatever else you leave empty counts as nothing, so a labour charge you forgot makes the price too low. When there is no price, it says why.
 
 Visitors see the total, its parts, and the day of the gold rate. From then on the price follows the gold rate by itself.
 
@@ -446,7 +448,7 @@ Visitors see the total, its parts, and the day of the gold rate. From then on th
 | A few words more beside the price | Write them under **Price note**. They stand behind "including GST", which the site always says |
 | To say that a piece is sold | Open the tab **Sold or held** and press **Sold in the boutique**. The page says so beneath the name, the price goes, and the button says "Ask for one like it". A piece that is sold online is marked by itself |
 
-If a page says **Price on request** although you entered everything, the gold rate is too old. The next part says what to do.
+If a page says **Price on request** the box **Price today** says why. If you entered everything, the gold rate is too old. The next part says what to do.
 
 **How it is sold** decides whether a piece can be bought once online buying is open. Until then every page offers the enquiry, the call and WhatsApp. A piece that is by enquiry only is never offered for buying. Search engines are told the price that stands on the page, and until buying is open as that of a piece sold in the boutiques. A piece without a price is not named to them as something for sale.
 
@@ -493,7 +495,7 @@ The owner or an editor is needed only when one of these happens. The first scree
 4. Write the bride's name exactly as she permits it, or leave it empty. Write the date of the wedding with the day first: `15/08/2026`. The page shows the month and the year, never the day. Look at the month under the title before you publish.
 5. **Hero image or film** is the picture at the top of the page, and the one shown wherever the story is listed or shared. A story without one is listed by its title alone.
 6. Under **Photographs and film**, add the photographs in the order they should be seen. The page lays them out by itself and never crops them: a wide one has a row to itself, two upright ones stand side by side, a single upright one on its own. In a long run of one shape the page changes between one and two. To make a pair, put two upright photographs one after the other.
-7. Under **The pieces**, choose the pieces she wore, or describe them with a photograph each. How long it took is there too, and the credits: who photographed and filmed the day, with a link to their website if they have one.
+7. Under **The pieces**, choose the pieces the bride wore, or describe them with a photograph each. How long it took is there too, and the credits: who photographed and filmed the day, with a link to their website if they have one.
 8. Use the **eye** button to see the page, then choose **Publish changes**.
 
 The title and the consent are all that is required. Whatever you leave empty does not appear.

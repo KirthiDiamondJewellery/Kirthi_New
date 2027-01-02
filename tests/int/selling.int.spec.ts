@@ -54,6 +54,15 @@ it('the pages “Complaints” and “Who you buy from” are there once everyth
   expect([await there(nobody, 'Test House'), await there({ ...person, title: ' ' }, 'Test House'), await there(person, null), await there(person, 'Test House'), await there(nobody, null)]).toEqual([[], [], ['/complaints'], both, []])
 })
 
+it('what the form never sends is refused with a sentence, and is no fault of the site', async () => {
+  const gone = expect.stringMatching(/is not there any more, so nothing was saved/)
+  expect(await save({ alertsTo: 'nobody' })).toMatchObject({ status: 400, says: expect.stringContaining('New orders and alarms go to') })
+  expect(await save({ returnsPage: 99999 })).toMatchObject({ status: 400 })
+  expect(await ask('POST', '/complaints', { name: 'Anitha', phone: '+91 98470 86990', text: 'The box came open.', order: 999999 })).toMatchObject({ status: 400, says: gone })
+  expect(await ask('POST', '/pieces', { name: 'Lotus ring', liesAt: 9999, _status: 'draft' })).toMatchObject({ status: 400 })
+  expect((await ask('PATCH', '/pieces/99999999999', { name: 'Lotus ring' })).status).toBeLessThan(500)
+})
+
 describe('the tick “Online buying is open”', () => {
   it('is off, and cannot be saved without keys', async () => {
     expect(await shopNow(payload)).toMatchObject({ state: 'closed', mode: 'live', pause: null, s: { on: false } })

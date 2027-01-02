@@ -87,6 +87,9 @@ export async function cleanCopy(db: Db, config: SanitizedConfig): Promise<{ refu
     await db.query('UPDATE verification SET mail_to = NULL')
     // Who gets the mails about orders: a box for several addresses has a table of its own.
     for (const boxes of ['selling_texts', '_selling_v_texts']) await take(boxes)
+    // The names of those who made the yearly check are for the house. And in a trial nobody may be asked to pay into its real account.
+    for (const [boxes, v] of [['selling', ''], ['_selling_v', 'version_']]) await db.query(`UPDATE ${boxes} SET ${v}bank_details = NULL, ${v}mail_proven_for = NULL, ${v}mail_proven_at = NULL,
+      ${v}checked_by = CASE WHEN ${v}checked_by IS NOT NULL THEN 'Somebody of the house' END, ${v}signed_by = CASE WHEN ${v}signed_by IS NOT NULL THEN 'The owner' END`)
     await db.query(`COMMENT ON TABLE payload_migrations IS NULL`)
     await db.query('COMMIT')
   } catch (e) {

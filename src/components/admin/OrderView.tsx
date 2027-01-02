@@ -23,8 +23,8 @@ const ORDERS = '/admin/collections/orders', RAZORPAY = 'https://dashboard.razorp
 /** They tell nobody anything and take nothing away, so their button stands there at once. */
 const HARMLESS = ['take', 'show-pan', 'look', 'more-time'], OUT = ['pack', 'send', 'ready'], GONE = ['cancelled', 'returned', 'expired', 'released']
 /** The other answers to the same question: beside an alarm, or beside the button that a line names. */
-const BESIDE: Record<string, string[]> = { 'show-pan': ['pan-ok', 'pan-ask'], 'pan-ok': ['pan-ask'], 'take-back': ['repair-in'], 'part-ok': ['take-back'], deliver: ['came-back'], 'paid-by-transfer': ['end'] }
-const AT_ALARM: Partial<Record<AlarmCode, string[]>> = { 'money-back': ['part-ok'], return: ['repair-in'], 'parcel-missing': ['came-back', 'take-back'] }
+const BESIDE: Record<string, string[]> = { 'show-pan': ['pan-ok', 'pan-ask'], 'pan-ok': ['pan-ask'], 'take-back': ['repair-in', 'keeps'], 'part-ok': ['take-back'], deliver: ['came-back'], 'paid-by-transfer': ['end'] }
+const AT_ALARM: Partial<Record<AlarmCode, string[]>> = { 'money-back': ['part-ok'], return: ['repair-in', 'keeps'], 'parcel-missing': ['came-back', 'take-back'] }
 const keyOf = (a: Ask) => [a.step, ...Object.values(a.send ?? {})].join(' ')
 const when = (iso?: string | null) => (iso ? moment(new Date(iso)) : null)
 

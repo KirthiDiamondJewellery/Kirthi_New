@@ -107,7 +107,7 @@ describe('every code has a sentence', () => {
   it('as the document has them', () => {
     const o = anOrder({ payBy: '2026-12-26T09:05:00.000Z', holdUntil: '2026-12-26T09:20:00.000Z' }), ended = paidThenEnded({ closedAt: '2026-12-25T10:40:00.000Z' })
     const table: [SaidCode, 'buyer' | 'staff', Order | null, Record<string, string>?, string?][] = [
-      ['more-time', 'buyer', o, {}, 'You have 30 minutes more: until 14:35.'], ['more-time', 'staff', o, {}, 'He can pay until 14:35.'],
+      ['more-time', 'buyer', o, {}, 'You have 30 minutes more: until 14:35.'], ['more-time', 'staff', o, {}, 'The buyer can pay until 14:35.'],
       ['not-extended', 'buyer', o, {}, 'The time could not be extended. Please pay by 14:35, or call us.'],
       ['moved', 'buyer', { ...o, buyerEmail: 'anitha@example.com' }, {}, 'Your details are changed. The link in the first e-mail no longer works; the new one is on its way to an…@example.com.'],
       ['cancel-wish', 'buyer', o, { call: 'on Monday' }, 'We see where the piece is and call you on Monday.'], ['look', 'buyer', o, {}, 'We looked again. Nothing has reached us yet.'], ['look', 'buyer', anOrder({ state: 'paid' }), {}, 'Paid.'],

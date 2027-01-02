@@ -33,7 +33,7 @@ export const Orders: CollectionConfig = {
   labels: { singular: 'Order', plural: 'Orders' },
   admin: {
     // The piece comes first, because the first column is the link and most rows have no number: only what was paid gets one.
-    useAsTitle: 'title', group: 'Enquiries', hidden, defaultColumns: ['title', 'number', 'state', 'needed', 'promisedBy'], listSearchableFields: ['number', 'reference', 'paymentId', 'phoneClean', 'buyerPhone', 'buyerName'],
+    useAsTitle: 'title', group: 'Enquiries', hidden, defaultColumns: ['title', 'needed', 'state', 'promisedBy', 'number'], listSearchableFields: ['number', 'reference', 'paymentId', 'phoneClean', 'buyerPhone', 'buyerName'],
     description: 'Every order on the site, and every piece that is held for a client or was sold in a boutique. Open one to see what to do next.',
     components: { views: { edit: { root: { Component: '@/components/admin/OrderView#OrderView' } } } },
   },

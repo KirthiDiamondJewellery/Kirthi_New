@@ -1,7 +1,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { EnquiryForm } from '@/components/EnquiryForm'
-import { boutiques, linked, navigation, seller, sellerPages, settings } from '@/lib/cms'
+import { boutiques, linked, navigation, seller, sellerPages, settings, shop } from '@/lib/cms'
 import { chats, tel } from '@/lib/contact'
 import { madePages } from '@/lib/selling'
 import { addressLine, tie } from '@/lib/text'
@@ -70,13 +70,15 @@ export async function Menu() {
 
 /** The button that leads to the house stands at the foot of a phone and in the header of a wide screen. It is written in both places, and each screen shows one (styles.css). */
 export async function Dock({ place = 'dock' }: { place?: 'dock' | 'bar-actions' }) {
-  const nav = await navigation()
+  const nav = await navigation(), sells = place === 'dock' && (await shop()).state !== 'closed'
   const action = nav.primaryActionLabel || STANDARD_ACTION
   return (
     <nav className={place} aria-label="Actions">
       {/* The bar is the same on every page, so without JavaScript the contact page sees from where somebody comes which piece is meant. */}
       <a className="btn" href="/contact?piece=here" rel="nofollow" data-only="piece" data-open="enquire" data-context="piece">Enquire</a>{' '}
       <a className="btn primary" href="/contact" data-open="enquire" data-context="Consultation request"><span className="long">{action}</span>{' '}<span className="short">{action === STANDARD_ACTION ? 'Consultation' : action}</span></a>
+      {/* On the page of a piece that can be bought now, this takes the place of the consultation (styles.css). It leads to the button in the page, and what applies is read on the way. */}
+      {sells ? <>{' '}<a className="btn primary" href="#buy" data-only="buy">Buy this piece</a></> : null}
     </nav>
   )
 }

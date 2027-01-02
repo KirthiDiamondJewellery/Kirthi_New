@@ -116,7 +116,8 @@ html:has(main form) :is(.dock, .bar-actions) { display: none; }
 }
 .btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; padding: 0 20px; border-radius: 999px; }
 [data-only] { display: none; }
-html:has(main [data-kind="piece"]) [data-only="piece"] { display: inline-flex; }
+html:has(main [data-kind="piece"]) [data-only="piece"], html:has(main #buy) [data-only="buy"] { display: inline-flex; }
+html:has(main #buy) .dock [data-context="Consultation request"] { display: none; }
 .short { display: none; }
 html:has(main [data-kind="piece"]) .long { display: none; }
 html:has(main [data-kind="piece"]) .short { display: inline; }
@@ -836,7 +837,7 @@ section.wrap.full > .richtext > figure { grid-column: 1 / -1; width: calc(100% +
 .says, .applies { margin-top: 12px; max-width: 36em; font-size: 16px; }
 .says { font-weight: 500; }
 .terms { max-width: 38em; }
-.buy { margin-top: 24px; }
+.buy { margin-top: 24px; scroll-margin-top: 90px; }
 .buy .note { margin-top: 14px; max-width: 40em; }
 /* Every way to reach the house, with room for a finger. */
 .reach { display: flex; flex-wrap: wrap; gap: 0 28px; }
@@ -866,7 +867,7 @@ html:has(.buying) :is(.dock, .bar-actions) { display: none; }
 #now { margin-top: 16px; }
 #now:empty { display: none; }
 /* It gets the focus with every answer. The ring shows that to somebody who uses the keys, and only puzzles somebody who tapped. */
-@media (pointer: coarse) { #now { outline: none; } }
+#now:focus-visible { outline: none; }
 #now h2 { font: 600 17px/1.35 var(--sans); }
 #now li a { display: block; padding-block: 8px; }
 #now:not(.errors) h2 { margin-bottom: 8px; font: 400 26px/1.2 var(--serif); }

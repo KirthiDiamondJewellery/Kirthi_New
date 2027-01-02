@@ -137,7 +137,10 @@ describe('what stands beneath the figures of a piece in the admin', () => {
     expect(says({ ...ring, price: 110000 }).at(-1)).toBe(`${but}the fixed price is lower than the value of its gold today (₹1,16,150).`)
     expect(says({ ...ring, price: 130000, goldPurity: 'none' }).at(-1)).toBe(`${but}a gold weight is entered, and the purity says that there is no gold in this piece. Correct one of the two.`)
     expect(says({ ...ring, price: 130000, goldPurity: '' }).at(-1)).toBe(`${but}the purity of the gold is missing.`)
-    expect(says({ ...ring, stones: [{ type: 'Ruby' }] }).at(-1)).toBe(`${but}the value of the stones is missing. Without it the price is too low.`)
+    // Without the value of its stones it has no price at all. A typed 0 is an answer.
+    expect(says({ ...ring, stones: [{ type: 'Ruby' }] })).toEqual([null, 'The value of the stones is missing. Without it the price would be too low, so none is shown. If the stones are in the labour charge, enter 0.'])
+    expect(says({ ...ring, stones: [{ type: 'Ruby' }], colouredStoneValue: 0 })).toEqual([124785, 'Gold rate for 26 December.'])
+    expect(says({ ...ring, stones: [{ type: 'Ruby' }], price: 130000 })[0]).toBe(130000)
     // The missing weight has its own sentence already.
     expect(says({ goldPurity: '18kt', huid: null })).toEqual([null, 'Enter the gold weight to see the price. Without it the price would be too low, so none is shown.', `${but}the HUID is missing.`])
   })

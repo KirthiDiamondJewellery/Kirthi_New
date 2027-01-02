@@ -25,7 +25,7 @@ export async function GET(request: Request) {
     const { docs: [order] } = await payload.find({ collection: 'orders', where: { linkId: { equals: back.linkId } }, limit: 1, depth: 0, select: { linkId: true }, overrideAccess: true })
     return go(order ? `/order/${(await settle(depsNow(payload), order.id, 'return', { payment: back.paymentId })).token}` : '/order/unknown')
   } catch (e) {
-    payload?.logger.error(fault(e), 'Somebody came back from Razorpay and could not be shown his order.')
+    payload?.logger.error(fault(e), 'Somebody came back from Razorpay and could not be shown the order.')
     return new Response(notNow(), { status: 503, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } })
   }
 }

@@ -1,0 +1,59 @@
+=== within the seven days
+Subject: Order W2627-0001: you keep the piece
+
+Dear Test Buyer,
+
+As we agreed by telephone, you keep Lotus ring. Nothing has to be sent back, and nothing is refunded. Until 1 January you can still return it if you change your mind. Your rights when a piece is faulty do not change.
+
+Your order: https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== after the seven days
+Subject: Order W2627-0001: you keep the piece
+
+Dear Test Buyer,
+
+As we agreed on WhatsApp, you keep Lotus ring. Nothing has to be sent back, and nothing is refunded. Your rights when a piece is faulty do not change.
+
+Your order: https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== made to order
+Subject: Order W2627-0001: you keep the piece
+
+Dear Test Buyer,
+
+As we agreed by e-mail, you keep Lotus ring. Nothing has to be sent back, and nothing is refunded. Your rights when a piece is faulty do not change.
+
+Your order: https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints
+
+=== before the parcel has reached them
+Subject: Order W2627-0001: your piece comes to you
+
+Dear Test Buyer,
+
+As we agreed by telephone, you take Lotus ring after all. Please accept the parcel when it comes. Nothing is refunded. Your rights when a piece is faulty do not change.
+
+Your order: https://test.invalid/order/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+If anything is unclear, call us: Kochi +91 98000 00001, Calicut +91 98000 00002. Open Monday to Saturday, 10:00 to 19:00, India time. Or answer this e-mail.
+We never call to ask for a card number, a one-time code or a second payment.
+
+Test House LLP, Test Building, A street, Kochi 682001. GSTIN 32ABCDE1234F1Z5
+Complaints: https://test.invalid/complaints

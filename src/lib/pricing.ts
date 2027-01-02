@@ -1,6 +1,6 @@
 import { dayName, ratesToday, type Rates, type StoredRate } from './goldRate'
 
-export type Priced = { goldWeight?: number | null; goldPurity?: string | null; diamondValue?: number | null; colouredStoneValue?: number | null; labour?: number | null; hallmarkCharge?: number | null }
+export type Priced = { goldWeight?: number | null; goldPurity?: string | null; diamondValue?: number | null; colouredStoneValue?: number | null; labour?: number | null; hallmarkCharge?: number | null; stones?: unknown[] | null }
 export type Price = { gold: number; subtotal: number; gst: number; total: number; lines: { label: string; amount: number }[] }
 
 const rupees = (n: number) => Math.round(n)
@@ -17,14 +17,19 @@ const RATED: Partial<Record<Purity, keyof Rates>> = { '18kt': 'rate18', '22kt': 
 export const isRated = (p?: string | null) => isPurity(p) && Boolean(RATED[p])
 export const perGram = (p?: string | null, rates?: Rates | null) => (isPurity(p) && RATED[p] && rates?.[RATED[p]]) || null
 
+/** Stones are listed, and nobody has said what they are worth. A typed 0 says it: they are in the labour charge, or have no value of their own. */
+export const stonesForgotten = (p: Priced) => Boolean(p.stones?.length) && p.diamondValue == null && p.colouredStoneValue == null
+
 /**
  * The price of a piece: its gold at the day's rate, plus its diamonds, its coloured stones, labour and hallmarking as
  * entered by the house, plus GST. Returns nothing when there is nothing to price, so no page ever shows a price of
- * zero or a price built on a missing rate. Nor one that is too low because the weight of the gold was forgotten.
+ * zero or a price built on a missing rate. Nor one that is too low because the weight of the gold or the value of the
+ * stones was forgotten.
  */
 export function priceOf(piece: Priced, rates: Rates | null | undefined, gstPercent: number): Price | null {
   const weight = piece.goldWeight ?? 0, rate = perGram(piece.goldPurity, rates)
   if (piece.goldPurity === NO_GOLD ? weight > 0 : weight <= 0 || !rate) return null
+  if (stonesForgotten(piece)) return null
   const gold = rate ? rupees(weight * rate) : 0
   const lines = [
     { label: `Gold, ${weight} g of ${purityInWords(piece.goldPurity)}`, amount: gold },
@@ -41,16 +46,17 @@ export function priceOf(piece: Priced, rates: Rates | null | undefined, gstPerce
   return { gold, subtotal, gst, total, lines }
 }
 
-type Offered = Priced & { stones?: unknown[] | null; price?: number | null; availability?: string | null; sellingMode?: string | null; huid?: string | null; hallmarkExempt?: string | null; liesAt?: unknown; isRing?: boolean | null; sizes?: string | null; ringInside?: number | null; promiseDays?: number | null }
+type Offered = Priced & { price?: number | null; availability?: string | null; sellingMode?: string | null; huid?: string | null; hallmarkExempt?: string | null; liesAt?: unknown; isRing?: boolean | null; sizes?: string | null; ringInside?: number | null; promiseDays?: number | null }
 const NO_WEIGHT = 'The gold weight is missing. Without it the price would be too low, so no price is shown.', NO_PRICE = 'There is no price.'
+const NO_STONES = 'The value of the stones is missing. Without it the price would be too low, so none is shown. If the stones are in the labour charge, enter 0.'
 const NO_PURITY = 'The purity of the gold is missing.', GOLD_OR_NOT = 'A gold weight is entered, and the purity says that there is no gold in this piece. Correct one of the two.'
 /** What a piece still lacks before it can be bought online, as sentences for the house. That there is no rate today is not among them: nobody can put that right on the piece. */
 export function gapsOf(p: Offered, rates: Rates | null | undefined): string[] {
   const made = p.availability === 'made-to-order', gold = p.goldPurity !== NO_GOLD, weighed = (p.goldWeight ?? 0) > 0, value = p.price ? goldValue(p, rates) : null
   return [
     !made && gold && !p.huid && !p.hallmarkExempt && 'The HUID is missing.',
-    weighed && !gold ? GOLD_OR_NOT : weighed && !p.goldPurity ? NO_PURITY : !p.price && (gold && !weighed ? NO_WEIGHT : !(gold ? isRated(p.goldPurity) : priceOf(p, null, 0)) && NO_PRICE),
-    !p.price && Boolean(p.stones?.length) && !p.diamondValue && !p.colouredStoneValue && 'The value of the stones is missing. Without it the price is too low.',
+    weighed && !gold ? GOLD_OR_NOT : weighed && !p.goldPurity ? NO_PURITY : !p.price && (gold && !weighed ? NO_WEIGHT : !(gold ? isRated(p.goldPurity) : priceOf({ ...p, stones: null }, null, 0)) && NO_PRICE),
+    !p.price && stonesForgotten(p) && NO_STONES,
     value && value > p.price! && `The fixed price is lower than the value of its gold today (${inr(value)}).`,
     !made && !p.liesAt && 'It is not said which boutique has it.',
     !made && p.isRing && !(p.sizes?.trim() && p.ringInside) && 'The ring size or the inner diameter is missing.',
@@ -97,15 +103,16 @@ export function priceToday({ sold, waits = [], ...piece }: Offered & { sold?: bo
   const weighed = (piece.goldWeight ?? 0) > 0, noGold = piece.goldPurity === NO_GOLD, purity = purityInWords(piece.goldPurity)
   const limit = facts.idThreshold ?? 200000, byRate = !fixed && weighed && isRated(piece.goldPurity)
   // Why there is no price is said more exactly above.
-  const gaps = sold || piece.sellingMode === 'enquire' ? [] : gapsOf(piece, rates).filter((gap) => shown || ![NO_WEIGHT, NO_PRICE, NO_PURITY, GOLD_OR_NOT].includes(gap))
+  const gaps = sold || piece.sellingMode === 'enquire' ? [] : gapsOf(piece, rates).filter((gap) => shown || ![NO_WEIGHT, NO_PRICE, NO_PURITY, GOLD_OR_NOT, NO_STONES].includes(gap))
   const says = [
     ...(shown ? [] : [
       weighed && noGold && GOLD_OR_NOT,
       weighed && !noGold && !purity && 'Choose the purity of the gold to see the price.',
       weighed && purity && !byRate && `There is no rate of the day for ${purity}. Enter a fixed price.`,
       !weighed && (noGold ? 'Enter a value for stones or labour to see the price.' : 'Enter the gold weight to see the price. Without it the price would be too low, so none is shown.'),
+      stonesForgotten(piece) && NO_STONES,
     ]),
-    byRate && rate && !rates && (rate.rate22 ? 'The last gold rate is too old to make a price, so the site shows “Price on request”. Type today’s rate under The Boutique, Gold rate.' : 'No gold rate has been read yet, so the site shows “Price on request”. Enter one under The Boutique, Gold rate.'),
+    byRate && rate && !rates && !stonesForgotten(piece) && (rate.rate22 ? 'The last gold rate is too old to make a price, so the site shows “Price on request”. Type today’s rate under The Boutique, Gold rate.' : 'No gold rate has been read yet, so the site shows “Price on request”. Enter one under The Boutique, Gold rate.'),
     fixed && `A fixed price is set, so the site shows ${inr(fixed)}${worked ? ' and the figures above are for your reference' : ''}.`,
     shown && sold && 'The piece is sold, so its page shows no price.',
     waits.length && `${waits.join(' ')} ${waits.length > 1 ? 'They keep their own copies of the piece, and their prices.' : 'It keeps its own copy of the piece, and its price.'}`,

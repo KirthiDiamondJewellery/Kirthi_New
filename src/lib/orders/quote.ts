@@ -1,5 +1,5 @@
 import { GOLD_RATE_SOURCE, ratesToday } from '../goldRate'
-import { fixedParts, gapsOf, isRated, NO_GOLD, perGram, priceOf, purityInWords } from '../pricing'
+import { fixedParts, gapsOf, isRated, NO_GOLD, perGram, priceOf, purityInWords, stonesForgotten } from '../pricing'
 import type { Facts, GoldRate, Lock, Order, Piece, PieceCopy, PriceCopy, Quote, Selling, Shop, Way } from './contract'
 
 /** The one place that says whether a piece can be bought now, and for how much. Pure: whoever asks brings everything along. */
@@ -41,7 +41,7 @@ function priceNow(piece: Piece, rate: GoldRate, percent: number, now: Date): Pri
 /** `lock` is who stands in the way: see `inTheWay`. `hold`: the buyer comes from a hold that the house has made for him. */
 export function quoteOf({ piece, rate, facts, shop: { state, s }, lock, hold, now }: { piece: Piece; rate: GoldRate; facts: Facts; shop: Shop; lock: Lock | null; hold: boolean; now: Date }): Quote {
   const price = priceNow(piece, rate, facts.gstPercent ?? 3, now), total = price?.total ?? 0, taken = takenNow(piece, lock, now), gaps = gapsOf(piece, ratesToday(rate, now))
-  const byRate = !piece.price && (piece.goldWeight ?? 0) > 0 && isRated(piece.goldPurity), above = total > paise(s.maxOnline), byTransfer = above && hold && Boolean(s.bankDetails?.trim())
+  const byRate = !piece.price && (piece.goldWeight ?? 0) > 0 && isRated(piece.goldPurity) && !stonesForgotten(piece), above = total > paise(s.maxOnline), byTransfer = above && hold && Boolean(s.bankDetails?.trim())
   const why = taken.why ?? (state === 'closed' ? 'closed' : piece.sellingMode === 'enquire' ? 'enquiry' : byRate && !price ? 'no-rate' : byRate && rate.heldRate22 ? 'rate-held' : gaps.length || !price ? 'incomplete' : above && !byTransfer ? 'above-limit' : null)
   return { price, needsPan: total > paise(facts.idThreshold ?? 200000), why, gaps, until: taken.until, ways: waysOf(total, s), byTransfer }
 }

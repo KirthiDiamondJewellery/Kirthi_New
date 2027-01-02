@@ -107,7 +107,7 @@ Online buying is built and closed. It opens with a tick that the owner sets, and
 | Question | The site expects | If it is not so |
 |---|---|---|
 | Is a payment link accepted without the name, e-mail and number of the buyer? | Yes | They have to be sent along, and the notice above the button has to say so |
-| When does a link name its order at Razorpay? What do the link and the list of payments show after an attempt that failed, and after one that was broken off at the page of the bank? | As soon as paying begins, and every attempt | The page of a waiting order has to ask the buyer to wait ten minutes before he tries again |
+| When does a link name its order at Razorpay? What do the link and the list of payments show after an attempt that failed, and after one that was broken off at the page of the bank? | As soon as paying begins, and every attempt | The page of a waiting order has to ask the buyer to wait ten minutes before they try again |
 | Do the values on the way back, and their signature, look as in Razorpay's documents? | Yes | `src/app/(frontend)/order/return/route.ts` |
 | Which messages does one sale send, in what order, how late? Do our notes come along? | Four, within seconds, with the notes | The timer finds the payment all the same, ten minutes later |
 | Is a cancelled link closed at once? What does the buyer see on one whose time is over? | Closed. Razorpay's own words | |
@@ -460,7 +460,7 @@ A backup knows nothing of what was sold after it was made. In it those pieces ar
 3. Give its address to the live site, and deploy. Under **Selling online** it must say "Online buying is closed".
 4. On the tab **Check** the owner opens **Set the last order number** and types in the number of step 1. The next order goes on from there, and no number is given out twice.
 5. On the same tab press **Compare**, with as many days as the backup is old and one more, at most 60.
-6. Every payment without an order now stands on the first screen, with its number. Search the mailbox of the house for that number: the mail "Paid" holds the whole receipt, with the piece, the name and the address. The telephone number of the buyer stands beside the payment at Razorpay. Open the piece, press **Sold in the boutique** and enter the number of the payment. Then call the buyer. The page of his order is gone, so everything about it is settled by telephone, and his receipt still holds. A piece that is made to order has no such button: keep that order on paper, and press **Done** beside the payment.
+6. Every payment without an order now stands on the first screen, with its number. Search the mailbox of the house for that number: the mail "Paid" holds the whole receipt, with the piece, the name and the address. The telephone number of the buyer stands beside the payment at Razorpay. Open the piece, press **Sold in the boutique** and enter the number of the payment. Then call the buyer. The page of the order is gone, so everything about it is settled by telephone, and the receipt still holds. A piece that is made to order has no such button: keep that order on paper, and press **Done** beside the payment.
 7. What was sold or held in the boutiques since the backup is pressed once more. Go through the showcase with the list of pieces.
 8. When nothing is left over, and nothing in the list is free that has been sold, the owner sets the tick again.
 

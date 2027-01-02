@@ -298,7 +298,7 @@ describe('what stands on the screens', () => {
       ['Free.', 'Cannot be bought online: online buying is closed.', 'Before it can be bought online:', expect.stringContaining('HUID')], ['Sold in the boutique', 'Hold for a client', 'Take it off the site'], ['Sold in the boutique', 'Hold for a client'], ['Sold in the boutique', 'Hold for a client'],
     ])
     expect([lines(made)[0], buttons(made).filter((b) => b !== 'Take it off the site')]).toEqual(['Made to order.', []])
-    expect([lines(await tab(buying.piece, 'contributor')), buttons(await tab(buying.piece, 'owner'))]).toEqual([[expect.stringMatching(/^Somebody is buying it online and can pay until \d\d:\d\d\.$/), 'Take no money for it before then.', 'Nothing can be pressed here while somebody is buying it.'], []])
+    expect([lines(await tab(buying.piece, 'contributor')), buttons(await tab(buying.piece, 'owner'))]).toEqual([[expect.stringMatching(/^Somebody is buying it online and can pay until \d\d:\d\d(?: on \d+ \w+)?\.$/), 'Take no money for it before then.', 'Nothing can be pressed here while somebody is buying it.'], []])
   })
   it('the list and the side column say the same in a few words', async () => {
     const side = lines(await draw(PieceNow({ data: { availability: 'available' }, id: held.piece } as never)))
@@ -343,7 +343,7 @@ describe('what stands on the screens', () => {
     const at = async (x: Partial<Order>, ...events: NewEvent[]) => { const html = await view((await order('Unwanted ring', { state: 'paid', handler: users.editor.id, ...x }, events)).id, 'editor'); return [...html.slice(html.indexOf('<section class="ko-now"'), html.indexOf('</section>')).split('<li ').slice(1).map((li) => buttons(li)), buttons(html).filter((b) => b.startsWith('Cancel')).length] }
     const away = { state: 'sent', sentAt: ago(24 * 60), billNumber: 'K 17' } as const, unwanted = { returnAskedAt: ago(30), returnWhy: 'mind' } as const, back = { billNumber: 'K 17' }, wish = 'Cancel it, as the buyer asked', step = (what: string): NewEvent => ({ kind: 'step', what }), rings = (what: string): NewEvent => ({ kind: 'alarm', what })
     expect(await at({ packingAt: ago(60) }, rings('cancel-wish'))).toEqual([[wish, 'Done'], 2])
-    expect(await at({ ...away, ...unwanted }, rings('return'))).toEqual([['Take the piece back', 'Done'], ['Delivered', 'The parcel has come back'], 0])
+    expect(await at({ ...away, ...unwanted }, rings('return'))).toEqual([['Take the piece back', 'The buyer keeps it after all', 'Done'], ['Delivered', 'The parcel has come back'], 0])
     expect(await at({ ...back, ...unwanted }, step('came-back'), rings('return'))).toEqual([[wish, 'Done'], 2])
     expect(await at(back, step('came-back'))).toEqual([['I am packing this', wish], 2])
     expect(await at({ refundSeen: 100000 }, { kind: 'alarm', what: 'money-back', ids: { amount: 100000 } })).toEqual([['Cancel this order', 'It was only a part'], 2])

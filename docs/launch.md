@@ -83,7 +83,7 @@ By whoever looks after the site, unless the owner is named.
 7. [ ] Deploy, then take `NEW_DATABASE` away again (runbook, "The first deployment"). Then look:
    - The test of the Data API in the runbook answers with an error, not with a list, and not with an empty one either.
    - `/health` says "ok" for every part. Look again two days later: only after 26 hours has it noticed every timed call that does not come.
-   - Observability, Schedules, Cron Jobs lists the three timed calls that stand in `vercel.json` ([Vercel](https://vercel.com/docs/schedules/cron-jobs/manage-cron-jobs)).
+   - Observability, Schedules, Cron Jobs lists the four timed calls that stand in `vercel.json` ([Vercel](https://vercel.com/docs/schedules/cron-jobs/manage-cron-jobs)).
    - The admin shows a gold rate. It is read every hour from 8:45 to 18:45, India time.
    - On the next morning, open the host's log. The call to `/housekeeping`, ten minutes past midnight in India, must have answered 200. If it does not, `/health` says `timed: late` after 26 hours.
 8. [ ] Make the owner's account (same section, and "Commands against the live site") and send the link to the owner alone. **The owner** opens it on their phone within a day and chooses a long password. Then they add everybody else in the admin under Settings, Users, each with a role and a password of at least 12 characters without the word Kirthi. Only the role "Owner: everything" sees the faults that the site notes, which Part 6 asks for.
