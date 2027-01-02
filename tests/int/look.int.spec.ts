@@ -524,7 +524,9 @@ describe('what is found', () => {
   })
   it('somebody who has bought, with what the order holds of them, and when it goes', async () => {
     const at = '2026-12-25T09:00:00.000Z', row = (x: object) => ({ ...orderFor(1, { title: `${++n}, Lotus ring`, buyerName: 'Kamala Ordername', buyerEmail: 'kamala.ordername@mail.test', buyerPhone: '98470 11223', phoneClean: '919847011223', recipientName: 'Ravi Receivername', addressLine: '12 Rose Street', placedAt: at, ...x } as never), piece: null, holdsPiece: `${9000 + ++n}` })
-    const bought = await make('orders', row({ state: 'delivered', number: 'KD-2627-9001', paymentId: 'pay_look_1', paidAt: at, deliveredAt: at, panTail: '234F' }))
+    // By chance a token can have so many figures in a row that it is read as two telephone numbers. This one has none.
+    const token = 'abcdef'.repeat(7).slice(0, 40)
+    const bought = await make('orders', { ...row({ state: 'delivered', number: 'KD-2627-9001', paymentId: 'pay_look_1', paidAt: at, deliveredAt: at, panTail: '234F' }), token })
     const line = await make('order-events', { order: bought.id, at, kind: 'note', what: 'note', text: 'Kamala Ordername has called.', byWhom: 'The editor' })
     const told = await make('complaints', { name: 'Kamala Ordername', phone: '+91 98470 11223', text: 'The box came open.' })
     const found = all(await look('Kamala Ordername'))
