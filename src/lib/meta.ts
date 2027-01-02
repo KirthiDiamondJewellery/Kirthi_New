@@ -8,7 +8,7 @@ import { clip, oneLine, safeCanonical, sentences } from './text'
 /** Search engines may show full snippets and large image and film previews. */
 export const OPEN = { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1, 'max-video-preview': -1, googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1, 'max-video-preview': -1 } } as const
 /** The composed sharing image (see share.png/route.tsx), used when a page has no photograph of its own. */
-const SHARE = { url: '/share.png', width: 1200, height: 630, alt: 'Kirthi Diamond Jewellery' }
+const SHARE = { url: '/share.png', width: 1200, height: 630 }
 
 type Seo = { title?: string | null; description?: string | null; canonical?: string | null; noindex?: boolean | null; image?: unknown } | null | undefined
 type Fallback = { title: string; description?: string | null; image?: { url: string; alt: string }; type?: 'website' | 'article' | 'product'; published?: string; modified?: string }
@@ -25,7 +25,7 @@ export async function pageMeta(path: string, fallback: Fallback, seo?: Seo): Pro
   const url = safeCanonical(SITE_URL, seo?.canonical) ?? self
   const chosen = stillOf(seo?.image), own = chosen?.url ? { url: chosen.url, alt: chosen.alt ?? title } : fallback.image
   // WhatsApp leaves out a picture that is heavier than 600 KB, and the stored one can be. This is the copy that the pages show.
-  const image = own ? { url: SITE_URL + sized(own.url, 1200), alt: own.alt } : SHARE
+  const image = own ? { url: SITE_URL + sized(own.url, 1200), alt: own.alt } : { ...SHARE, alt: s.name }
   return {
     title: { absolute: searchTitle(title, s, path === '/' && Boolean(seo?.title?.trim())) }, description, alternates: { canonical: url, types: { 'application/rss+xml': [{ url: '/journal/feed.xml', title: searchTitle(journal, s) }] } }, robots: seo?.noindex ? { index: false, follow: true } : OPEN,
     openGraph: fallback.type === 'article'
