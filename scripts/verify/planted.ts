@@ -128,7 +128,13 @@ const faults = (site: string, secret: string, store: Stores): [string, Fault[]][
     { what: 'a picture loaded from somewhere else', at: '/', says: /loads or links https:\/\/example\.com\/pixel/, change: add('<img src="https://example.com/pixel.gif">') },
     { what: 'a long number that an iPhone would call', at: '/shop', says: /\/shop lets an iPhone make a link to call/, change: swap(/<meta name="format-detection"[^>]*>/, '') },
   ]],
+  ['outside', [
+    { what: 'a film that asks YouTube before anybody has tapped on it', at: '/journal', says: /\/journal asks https:\/\/www\.youtube-nocookie\.com\/embed\/planted/, change: script('{const f=document.createElement("iframe");f.src="https://www.youtube-nocookie.com/embed/planted";document.body.append(f)}') },
+    { what: 'a map that comes as soon as somebody reads that far', at: '/contact', says: /\/contact asks https:\/\/www\.google\.com\/maps\/embed/, change: script('addEventListener("scroll",()=>{const f=document.createElement("iframe");f.src="https://www.google.com/maps/embed?pb=planted";document.body.append(f)},{once:true})') },
+    { what: 'a page that greets another website in advance', at: '/shop', says: /\/shop greets https:\/\/player\.vimeo\.com\/ in advance/, change: swap('</head>', '<link rel="preconnect" href="https://player.vimeo.com"></head>') },
+  ]],
   ['security', [
+    { what: 'a security policy that lets any website into a frame', at: '/contact', says: /\/contact: the security policy is not the one that was decided on, and lets something in from outside/, change: (a) => { a.headers['content-security-policy'] = String(a.headers['content-security-policy']).replace('frame-src', 'frame-src https:') } },
     { what: 'a missing security header', at: '/', says: /missing the referrer-policy header/, change: (a) => { delete a.headers['referrer-policy'] } },
     { what: 'a security policy with a hole', at: '/', says: /lets something in from outside/, change: (a) => { a.headers['content-security-policy'] += '; img-src https://example.com' } },
     { what: 'a server that names its software', at: '/', says: /announces what it runs on/, change: (a) => { a.headers['x-powered-by'] = 'Next.js' } },

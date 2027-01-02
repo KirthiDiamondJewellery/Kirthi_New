@@ -780,6 +780,7 @@ figcaption > span, .byline > span { min-width: 0; }
 .sides-stage canvas:active { cursor: grabbing; }
 .sides-stage canvas[data-there] { background: var(--behind); }
 .sides > p { display: flex; align-items: center; gap: 14px; min-height: 64px; padding-top: 8px; }
+@media (min-width: 900px) { .sides p .btn { flex: none; } }
 .sides input { flex: 1; min-width: 0; height: 44px; accent-color: var(--main); }
 .sides .mono { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sides p button:not(.btn) { min-height: 44px; font: 500 15px/1.4 var(--sans); color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }

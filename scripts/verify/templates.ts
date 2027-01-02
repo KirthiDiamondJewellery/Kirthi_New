@@ -76,7 +76,7 @@ function compare(name: string, shot: Buffer, fail: (m: string) => void, note: (m
   fail(`${name} is not as its baseline: ${d.why} (see verify-report/screens)`)
 }
 
-async function shared(page: Page, path: string, width: number, fail: (m: string) => void) {
+export async function shared(page: Page, path: string, width: number, fail: (m: string) => void) {
   const { cut } = await reading(page), small = await tooSmall(page)
   if (cut.length) fail(`${path} @${width}: words are cut off: ${cut.slice(0, 3).join('; ')}`)
   if (width === 390) for (const gone of await namedButGone(new URL(page.url()).origin, await page.content())) fail(`${path} names a picture or a film that is not there: ${gone}`)

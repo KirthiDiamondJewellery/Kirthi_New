@@ -21,6 +21,7 @@ import { adminJourneys } from './admin'
 import { requestForm } from './ask'
 import { editingJourneys } from './editing'
 import { secondStepCheck } from './door'
+import { elsewhereChecks } from './elsewhere'
 import { filmChecks } from './films'
 import { healthCheck } from './health'
 import { apart, check, NEEDED, plan, results, run, runBeside, startServer, tail, until, bringKey } from './lib'
@@ -245,6 +246,7 @@ async function main() {
     if (!remote) await templateChecks(base, admin, env)
     if (!remote) await storyChecks(base, admin)
     if (!remote) await filmChecks(base, admin)
+    if (!remote) await elsewhereChecks(base, admin)
     if (!remote) await toldChecks(base, admin)
     if (!remote) await slowLine(base, admin)
     if (!remote) await manyPieces(base, admin, env)

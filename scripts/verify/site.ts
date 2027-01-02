@@ -395,6 +395,30 @@ export async function siteChecks(base: string, site: string, opts: { admin?: { e
     note(`${pages.size} pages and ${files} source files scanned for: ${banned.join(', ')}.`)
   })
 
+  await check('outside', 'No page asks another website for anything by itself: not when it opens, and not when somebody reads it to the end', async ({ fail, note, stopped }) => {
+    // The words of a page are read above. What its scripts ask for is seen only in a browser, and a film, a map or a counter would be asked for there.
+    const own = new Set([base, site].map((a) => new URL(a).host)), browser = await openChromium(), queue = [...pages.values()].filter((p) => p.status === 200).map((p) => p.path), seen = queue.length
+    await Promise.all([0, 1, 2].map(async () => {
+      const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } }), page = await ctx.newPage(), asked = new Set<string>()
+      // Nothing gets out of here: another website is never really asked.
+      await ctx.route((u) => /^(http|ws)/.test(u.protocol) && !own.has(u.host), (r) => { asked.add(r.request().url()); return r.abort() })
+      for (let path = queue.shift(); path !== undefined && !stopped(); path = queue.shift()) {
+        asked.clear()
+        await page.goto(base + path, { waitUntil: 'load' })
+        await page.evaluate(async () => { for (let y = 0; y < document.documentElement.scrollHeight && y < 40_000; y += innerHeight) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 80)) } })
+        await page.waitForTimeout(400)
+        // A greeting in advance tells the other website that somebody is here, and no request is seen of it.
+        const greeted = await page.evaluate(() => [...document.querySelectorAll<HTMLLinkElement>('link[rel~="preconnect"], link[rel~="dns-prefetch"]')].map((l) => l.href).filter((h) => new URL(h).host !== location.host))
+        for (const u of asked) fail(`${path} asks ${u.slice(0, 120)} before anybody has tapped on anything`)
+        for (const u of greeted) fail(`${path} greets ${u} in advance`)
+      }
+      await ctx.close()
+    }))
+    await browser.close()
+    if (!seen) fail('There was no page to look at')
+    note(`${seen} pages opened in a browser and read to the end at 390 px.`)
+  })
+
   await check('media-rules', 'Every photograph and film on the site has words for those who cannot see it, a known origin, and opens', async ({ fail, note, wait }) => {
     const shown = new Map<string, { path: string; page: string }>()
     for (const p of pages.values()) for (const [tag, kind] of p.html.matchAll(/<(img|video)\b[^>]*>/g)) {
