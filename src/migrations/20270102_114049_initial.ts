@@ -517,7 +517,6 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"detail" jsonb,
   	"category" varchar,
   	"sort_order" numeric,
-  	"last_reviewed" timestamp(3) with time zone,
   	"saved_by" numeric,
   	"saved_from" varchar,
   	"prepared" varchar,
@@ -535,7 +534,6 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"version_detail" jsonb,
   	"version_category" varchar,
   	"version_sort_order" numeric,
-  	"version_last_reviewed" timestamp(3) with time zone,
   	"version_saved_by" numeric,
   	"version_saved_from" varchar,
   	"version_prepared" varchar,
@@ -1859,6 +1857,13 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"end_of_boutique_title" varchar DEFAULT 'Visit, or ask first.',
   	"end_of_boutique_button" varchar,
   	"end_of_boutique_text" varchar,
+  	"not_here_title" varchar DEFAULT 'This page is not here.',
+  	"not_here_text" varchar DEFAULT 'The address may have changed, or the page may have been removed.',
+  	"taken_down_title" varchar DEFAULT 'This page has been taken down.',
+  	"taken_down_text" varchar DEFAULT 'It was removed on purpose and has not moved to another address.',
+  	"on_the_way_soon" varchar DEFAULT 'One moment.',
+  	"on_the_way_late" varchar DEFAULT 'This is taking longer than it should.',
+  	"on_the_way_open" varchar DEFAULT 'Open the page',
   	"updated_at" timestamp(3) with time zone,
   	"created_at" timestamp(3) with time zone
   );
@@ -1884,26 +1889,16 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"complaints_landline" varchar,
   	"complaints_email" varchar,
   	"complaints_nodal_officer" varchar,
-  	"default_title" varchar DEFAULT 'Kirthi Diamond Jewellery',
   	"default_description" varchar,
   	"default_image_id" integer,
   	"ai_crawlers" boolean DEFAULT true,
   	"ai_training" boolean DEFAULT true,
-  	"analytics_id" varchar,
   	"google_verification" varchar,
   	"bing_verification" varchar,
   	"second_step" "enum_site_settings_second_step" DEFAULT 'nobody' NOT NULL,
   	"record_months" numeric,
   	"updated_at" timestamp(3) with time zone,
   	"created_at" timestamp(3) with time zone
-  );
-  
-  CREATE TABLE "site_settings_texts" (
-  	"id" serial PRIMARY KEY NOT NULL,
-  	"order" integer NOT NULL,
-  	"parent_id" integer NOT NULL,
-  	"path" varchar NOT NULL,
-  	"text" varchar
   );
   
   CREATE TABLE "facts_lead_times" (
@@ -1928,7 +1923,6 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"made_to_order_terms" varchar DEFAULT 'The price includes GST and insured delivery within India. This piece is made for you. You can cancel it without charge until we write to you that work has begun, at the earliest 24 hours after your payment. From then on you can no longer cancel or return it because you change your mind. If it is faulty, not what we agreed, or later than the promised date, you choose: we repair it, replace it if we can, or take it back and refund you in full. If we have to wait for your answer about the size or your PAN, we write to you with a new date. Exchange, buy-back and a guarantee are part of your order only if we write them into it. Your rights when a piece is faulty do not depend on that.',
   	"certification" varchar,
   	"hallmark" varchar,
-  	"exchange_policy_name" varchar,
   	"updated_at" timestamp(3) with time zone,
   	"created_at" timestamp(3) with time zone
   );
@@ -2319,7 +2313,6 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   ALTER TABLE "site_settings_social" ADD CONSTRAINT "site_settings_social_parent_id_fk" FOREIGN KEY ("_parent_id") REFERENCES "public"."site_settings"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "site_settings" ADD CONSTRAINT "site_settings_logo_id_media_id_fk" FOREIGN KEY ("logo_id") REFERENCES "public"."media"("id") ON DELETE set null ON UPDATE no action;
   ALTER TABLE "site_settings" ADD CONSTRAINT "site_settings_default_image_id_media_id_fk" FOREIGN KEY ("default_image_id") REFERENCES "public"."media"("id") ON DELETE set null ON UPDATE no action;
-  ALTER TABLE "site_settings_texts" ADD CONSTRAINT "site_settings_texts_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."site_settings"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "facts_lead_times" ADD CONSTRAINT "facts_lead_times_parent_id_fk" FOREIGN KEY ("_parent_id") REFERENCES "public"."facts"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "announcements_items" ADD CONSTRAINT "announcements_items_parent_id_fk" FOREIGN KEY ("_parent_id") REFERENCES "public"."announcements"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "banned_vocabulary_terms" ADD CONSTRAINT "banned_vocabulary_terms_parent_id_fk" FOREIGN KEY ("_parent_id") REFERENCES "public"."banned_vocabulary"("id") ON DELETE cascade ON UPDATE no action;
@@ -2857,7 +2850,6 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "site_settings_social_parent_id_idx" ON "site_settings_social" USING btree ("_parent_id");
   CREATE INDEX "site_settings_logo_idx" ON "site_settings" USING btree ("logo_id");
   CREATE INDEX "site_settings_default_image_idx" ON "site_settings" USING btree ("default_image_id");
-  CREATE INDEX "site_settings_texts_order_parent" ON "site_settings_texts" USING btree ("order","parent_id");
   CREATE INDEX "facts_lead_times_order_idx" ON "facts_lead_times" USING btree ("_order");
   CREATE INDEX "facts_lead_times_parent_id_idx" ON "facts_lead_times" USING btree ("_parent_id");
   CREATE INDEX "announcements_items_order_idx" ON "announcements_items" USING btree ("_order");
@@ -3000,7 +2992,6 @@ export async function down({ db, payload, req }: MigrateDownArgs): Promise<void>
   DROP TABLE "navigation" CASCADE;
   DROP TABLE "site_settings_social" CASCADE;
   DROP TABLE "site_settings" CASCADE;
-  DROP TABLE "site_settings_texts" CASCADE;
   DROP TABLE "facts_lead_times" CASCADE;
   DROP TABLE "facts" CASCADE;
   DROP TABLE "announcements_items" CASCADE;

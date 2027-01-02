@@ -5520,12 +5520,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "last_reviewed": {
-          "name": "last_reviewed",
-          "type": "timestamp(3) with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "saved_by": {
           "name": "saved_by",
           "type": "numeric",
@@ -5685,12 +5679,6 @@
         "version_sort_order": {
           "name": "version_sort_order",
           "type": "numeric",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "version_last_reviewed": {
-          "name": "version_last_reviewed",
-          "type": "timestamp(3) with time zone",
           "primaryKey": false,
           "notNull": false
         },
@@ -21212,6 +21200,55 @@
           "primaryKey": false,
           "notNull": false
         },
+        "not_here_title": {
+          "name": "not_here_title",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "'This page is not here.'"
+        },
+        "not_here_text": {
+          "name": "not_here_text",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "'The address may have changed, or the page may have been removed.'"
+        },
+        "taken_down_title": {
+          "name": "taken_down_title",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "'This page has been taken down.'"
+        },
+        "taken_down_text": {
+          "name": "taken_down_text",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "'It was removed on purpose and has not moved to another address.'"
+        },
+        "on_the_way_soon": {
+          "name": "on_the_way_soon",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "'One moment.'"
+        },
+        "on_the_way_late": {
+          "name": "on_the_way_late",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "'This is taking longer than it should.'"
+        },
+        "on_the_way_open": {
+          "name": "on_the_way_open",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "'Open the page'"
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp(3) with time zone",
@@ -21400,13 +21437,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "default_title": {
-          "name": "default_title",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false,
-          "default": "'Kirthi Diamond Jewellery'"
-        },
         "default_description": {
           "name": "default_description",
           "type": "varchar",
@@ -21432,12 +21462,6 @@
           "primaryKey": false,
           "notNull": false,
           "default": true
-        },
-        "analytics_id": {
-          "name": "analytics_id",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
         },
         "google_verification": {
           "name": "google_verification",
@@ -21535,85 +21559,6 @@
             "id"
           ],
           "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.site_settings_texts": {
-      "name": "site_settings_texts",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "serial",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "order": {
-          "name": "order",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "parent_id": {
-          "name": "parent_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "path": {
-          "name": "path",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "text": {
-          "name": "text",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "site_settings_texts_order_parent": {
-          "name": "site_settings_texts_order_parent",
-          "columns": [
-            {
-              "expression": "order",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "parent_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "site_settings_texts_parent_fk": {
-          "name": "site_settings_texts_parent_fk",
-          "tableFrom": "site_settings_texts",
-          "tableTo": "site_settings",
-          "columnsFrom": [
-            "parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -21797,12 +21742,6 @@
         },
         "hallmark": {
           "name": "hallmark",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "exchange_policy_name": {
-          "name": "exchange_policy_name",
           "type": "varchar",
           "primaryKey": false,
           "notNull": false
@@ -23962,6 +23901,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "f31f14e8-6da1-4d3a-8b45-fe4f19b3a27e",
+  "id": "31e5a230-5d69-41a3-9dd7-784fa3307172",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }
