@@ -26,7 +26,7 @@ export function Loop({ frame, name, children, ...film }: VideoHTMLAttributes<HTM
   return (
     <div className="loop">
       <span {...frame}><video ref={video} aria-label={name} controls={runs === undefined} muted loop playsInline preload="none" {...film}>{children}</video></span>
-      <button type="button" style={runs === undefined ? { visibility: 'hidden' } : undefined} onClick={() => setRuns(!runs)}>{runs ? 'Pause the film' : 'Play the film'}{name ? <span className="vh">: {name}</span> : null}</button>
+      {runs === undefined ? null : <button type="button" onClick={() => setRuns(!runs)}>{runs ? 'Pause the film' : 'Play the film'}{name ? <span className="vh">: {name}</span> : null}</button>}
     </div>
   )
 }

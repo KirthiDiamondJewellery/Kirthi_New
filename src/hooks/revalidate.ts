@@ -17,7 +17,7 @@ export async function refresh(path = '/', type: 'page' | 'layout' = 'layout') {
 }
 
 /** The pages on which a price follows the gold rate, named by their folder. A name without the group in brackets fits no page, and Next.js says nothing. */
-export const PRICED = '/(frontend)/shop/[slug]'
+export const PRICED = '/shop/[slug]'
 export const refreshPrices = () => refresh(PRICED, 'page')
 
 export const revalidateOnChange: CollectionAfterChangeHook = async ({ doc, req }) => {

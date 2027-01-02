@@ -111,7 +111,7 @@ async function render(b: Block, { here, priority, form, id, folded }: Place & { 
         )
       }
       const whole = b.style === 'sequence' || items.length === 1, row = beside(roomOf(b), items.length === 2 && roomOf(b) !== 'column' ? 2 : 3, HALF)
-      return <Section b={b}><div className={b.style === 'sequence' ? 'sequence' : items.length > 1 ? 'grid-gallery' : undefined}>{items.map((i, n) => <Figure key={i.id ?? n} media={i.item} caption={i.caption} credit={i.credit} zoom natural={whole} sizes={whole ? single(b, i.item) : row} priority={priority && n === 0} />)}</div></Section>
+      return <Section b={b}><div className={b.style === 'sequence' ? 'sequence' : items.length > 1 ? 'grid-gallery' : undefined}>{items.map((i, n) => <Figure key={i.id ?? n} media={i.item} caption={items[n - 1]?.caption} credit={i.credit} zoom natural={whole} sizes={whole ? single(b, i.item) : row} priority={priority && n === 0} />)}</div></Section>
     }
     case 'film': {
       const film = asMedia(b.film) ?? (b.streamUrl ? { url: b.streamUrl as string, alt: null } : null)

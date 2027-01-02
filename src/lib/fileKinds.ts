@@ -18,10 +18,9 @@ const siteAnswers = () => fetch('/robots.txt', { cache: 'no-store' }).then(() =>
  * the site answers again the file is sent once more.
  */
 export const sending = (library: Library, send: Send, reachable: () => Promise<boolean> = siteAnswers, waits: (yes: boolean) => void = () => {}): Send => async (asked) => {
-  const { name, size, type } = asked.file, tooLarge = size > LIMITS[kindOf(library, type)] * MB
-  for (;;) {
+    for (;;) {
     try {
-      return await send(tooLarge ? { ...asked, file: new File([' '], name, { type }) } : asked)
+      return await send(asked)
     } catch { if (await reachable()) return null }
     waits(true)
     while (!(await reachable())) await new Promise((r) => setTimeout(r, 2000))

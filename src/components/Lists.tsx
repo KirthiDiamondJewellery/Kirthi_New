@@ -75,7 +75,7 @@ export async function BoutiqueList({ page }: { page: number }) {
       ) : (
         <section className="wrap" style={{ paddingTop: 0 }}>
           <h2 className="sec">Pieces <span className="count">{list.totalDocs}</span></h2>
-          <div className="tiles">{list.docs.map((p, i) => <PieceTile key={p.id} piece={p} priority={i < 2 && firstPictured < 0} />)}</div>
+          <div className="tiles">{list.docs.map((p, i) => <PieceTile key={p.id} piece={{ ...p, name: (list.docs[i - 1] ?? p).name }} priority={i < 2 && firstPictured < 0} />)}</div>
           <Pager base="/shop" page={page} pages={list.totalPages} />
         </section>
       )}

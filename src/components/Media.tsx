@@ -88,6 +88,7 @@ export function Media({ media, sizes = drawn('column'), priority, ratio, natural
   return (
     <span className={cls} style={style} {...(zoom ? { 'data-zoom': sized(m.url, 1920, 90), 'data-caption': caption ?? m.caption ?? m.alt ?? '', 'data-credit': credit ?? m.credit ?? undefined, tabIndex: 0, role: 'button', 'aria-label': `Enlarge: ${m.alt ?? 'photograph'}` } : {})}>
       {/* React announces every picture that is not lazy, also for the pages that links lead to, and a phone would load the first picture of each. It leaves out what stands in a picture element. */}
+      {priority ? <link rel="preload" as="image" href={sized(m.url, 1200)} /> : null}
       {priority ? <picture style={{ display: 'contents' }}>{img}</picture> : img}
     </span>
   )
