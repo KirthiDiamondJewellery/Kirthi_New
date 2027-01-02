@@ -78,17 +78,20 @@ export async function writingJourneys(base: string, admin: { email: string; pass
       /** No hand is at the next button within a third of a second, so what only a machine is fast enough for is not tried here. A press within a twentieth of a second after a line was let go counts for the dragging, for example, and does nothing. */
       let last = 0
       const rest = () => sleep(last + 300 - Date.now())
-      /** How much of the screen above and below its middle answers for a button, and not for its neighbour. A finger needs 44 px. */
+      /** How much of the screen above and below its middle answers for a button, and not for what stands beside it. A finger needs 44 px, and a line that runs along its edge may take a few of them. */
       const low = new Map<string, number>(), measure = async (box: Locator) => {
-        const [high, name] = await box.evaluate((e) => {
+        const found = await box.evaluate((e) => {
+          if (!e.matches('button, a.btn')) return null
           e.scrollIntoView({ block: 'nearest', behavior: 'instant' })
-          const met: string[] = [], more = getComputedStyle(e, '::after'), r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2
-          const reach = (way: number) => { let d = 0; while (d < 22) { const at = document.elementFromPoint(x, y + way * (d + 1)); if (at && at !== e && !e.contains(at)) { met.push(`${at.tagName}.${at.className}`.slice(0, 60)); break } d++ } return d }
-          return [reach(-1) + reach(1), `“${(e.getAttribute('aria-label') || e.textContent || e.className).toString().trim().slice(0, 40)}” ${e.tagName.toLowerCase()}.${e.className} {${more.content} ${more.height} ${more.position}} ${met.join(' and ')} at ${Math.round(r.top)}`] as const
-        })
-        if (high < 42) low.set(name, high)
+          const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, own = (d: number) => { const at = document.elementFromPoint(x, y + d); return !at || at === e || e.contains(at) }
+          // What lies behind a bar just now is measured the next time.
+          if (!own(0) || !own(r.height / 2 - 2) || !own(2 - r.height / 2)) return null
+          const reach = (way: number) => { let d = 0; while (d < 22 && own(way * (d + 1))) d++; return d }
+          return { name: (e.getAttribute('aria-label') || e.textContent || e.className).trim().slice(0, 40), high: reach(-1) + reach(1) }
+        }).catch(() => null)
+        if (found && found.high < 40) low.set(found.name, found.high)
       }
-      const press = async (box: Locator) => { await box.waitFor(); await listens(box); await rest(); if (finger) { await measure(box).catch(() => {}); await box.tap(); await keyboard() } else await box.click(); last = Date.now() }
+      const press = async (box: Locator) => { await box.waitFor(); await listens(box); await rest(); if (finger) { await measure(box); await box.tap(); await keyboard() } else await box.click(); last = Date.now() }
       let small = false
       const write = async (box: Locator, words: string, instead = false) => {
         await press(box)
@@ -483,7 +486,7 @@ export async function writingJourneys(base: string, admin: { email: string; pass
 
     const desk = { viewport: { width: 1280, height: 900 } }, phone = { ...devices['Pixel 7'], deviceScaleFactor: 1 }
     await Promise.all(([['The photographs at the desk', desk, photographs], ['The article', desk, article], ['The story on the telephone', phone, story]] as const).map(async ([what, screen, writes]) => {
-      try { const hands = await somebody(what, screen); try { await writes(hands) } finally { if (hands.low.size) note(`Lower than 44 px: ${[...hands.low].map(([name, high]) => `${name} ${high}`).join('; ')}`); await hands.ctx.close() } } catch (e) { fail((e as Error).message) }
+      try { const hands = await somebody(what, screen); try { await writes(hands) } finally { if (hands.low.size) fail(`${what}: too small for a finger, which needs 44 px: ${[...hands.low].map(([name, high]) => `“${name}” ${high} px`).join(', ')}`); await hands.ctx.close() } } catch (e) { fail((e as Error).message) }
       // The article waits for the film that is sent at the same time. Where that failed, it takes the one of the library.
       if (writes === photographs) filmIs('A film from the library')
     }))

@@ -134,7 +134,7 @@ async function furnish(base: string, admin: { email: string; password: string })
 }
 
 const KINDS = [['home', '/'], ['piece', '/shop/slow-piece'], ['boutique', '/shop'], ['article', '/journal/slow-article'], ['story', '/brides/slow-story'], ['page', '/slow-page'], ['contact', '/contact']] as const
-const PIECE = '/shop/slow-piece', ARTICLE = '/journal/slow-article'
+const PIECE = '/shop/slow-piece', ARTICLE = '/journal/slow-article', STORY = '/brides/slow-story'
 
 /** One page on the slow line, from the first byte until everything in sight is there. */
 async function comes(browser: Browser, rate: number, base: string, path: string, say: (m: string) => void, name?: string) {
@@ -155,7 +155,8 @@ async function comes(browser: Browser, rate: number, base: string, path: string,
   if (!(await until(there, ALL, 200))) say(`${path}: ${ALL / 1000} s after the tap something in sight has still not come`)
   const took = Date.now() - begun, heavy = weight
   await sleep(450)
-  const used = new Set(await page.evaluate(() => [...[...document.images].map((i) => i.currentSrc), ...[...document.querySelectorAll('video')].map((v) => v.poster)])), idle = [...pictures].filter((url) => !used.has(url)).map(nameOf), hidden = (await arrived(page)).unseen
+  // As long as a picture is on its way the browser does not say which of its sizes it has chosen. Then each of them may be the one.
+  const used = new Set(await page.evaluate(() => [...[...document.images].flatMap((i) => (i.currentSrc ? [i.currentSrc] : [i, ...(i.closest('picture')?.querySelectorAll('source') ?? [])].flatMap((e) => [e.src, ...e.srcset.split(', ').map((one) => one.trim().split(' ')[0])]).filter(Boolean).map((u) => new URL(u, location.href).href))), ...[...document.querySelectorAll('video')].map((v) => v.poster)])), idle = [...pictures].filter((url) => !used.has(url)).map(nameOf), hidden = (await arrived(page)).unseen
   if (idle.length) say(`${path}: pictures are fetched that no place on the page shows: ${few(idle)}`)
   const twice = [...asked].filter(([, n]) => n > 1).map(([url]) => nameOf(url))
   if (twice.length) say(`${path}: asked for twice: ${few(twice)}`)
@@ -265,8 +266,8 @@ const FAULTS: Fault[] = [
   { what: 'a page that is fetched once more as soon as it is there', at: '/', says: /^\/: asked for twice: \//, change: onceSeen('setTimeout(()=>{fetch("/",{cache:"no-store"})},300)') },
   { what: 'a page that is too heavy', at: '/journal', says: /^\/journal weighs \d+ kB/, change: swap('</head>', `<!--${randomBytes(330_000).toString('base64')}--></head>`) },
   { what: 'pictures that stay pale', at: '/slow-page', says: /^\/slow-page: pictures have come and cannot be seen/, change: style('.media img{opacity:0}') },
-  { what: 'something that grows when the script comes', at: ARTICLE, says: /^\/journal\/slow-article: when the script comes, .* moves by/, change: style('html[data-ready] .byline{padding-bottom:60px}') },
-  { what: 'a page that grows shorter at its end', at: ARTICLE, says: /^\/journal\/slow-article is once \d+ and once \d+ px long/, change: style('[data-own-button] .dock{display:none!important}') },
+  { what: 'something that grows when the script comes', at: STORY, says: /^\/brides\/slow-story: when the script comes, .* moves by/, change: style('html[data-ready] h1{padding-bottom:60px}') },
+  { what: 'a page that grows shorter at its end', at: STORY, says: /^\/brides\/slow-story is once \d+ and once \d+ px long/, change: style('[data-own-button] .dock{display:none!important}') },
   { what: 'a script in the head that keeps the page back', at: '/journal', says: /^\/journal: the first words come only after/, change: swap('<head>', '<head><script>for(const t=Date.now();Date.now()-t<5000;);</script>') },
 ]
 
@@ -519,7 +520,7 @@ export async function slowLine(base: string, admin: { email: string; password: s
         ...KINDS.map(([, path]) => () => wakes(browser, base, path, fail)),
         ...TRIALS.map(([name, what, run]) => async () => { const t = await trial(browser, base, (m) => fail(`${what}: ${m}.`), note); await run(t).catch(async (e: Error) => { t.say(`it stopped, ${e.message.split('\n').slice(0, 4).join(' ').slice(0, 300)}`); await t.shot().catch(() => {}) }); await t.done(name) }),
         ...[...new Set(FAULTS.map((f) => f.at))].filter((at) => typeof at === 'string').map((path) => async () => { await comes(browser, rate, wrong.base, path, (m) => heard.push(m)) }),
-        async () => { await wakes(browser, wrong.base, ARTICLE, (m) => heard.push(m)) },
+        async () => { await wakes(browser, wrong.base, STORY, (m) => heard.push(m)) },
       ]
       await Promise.all(Array.from({ length: 5 }, async () => { for (let job = jobs.shift(); job; job = jobs.shift()) await job() }))
       for (const f of FAULTS) if (!heard.some((m) => f.says.test(m))) fail(`Nobody notices ${f.what}, put into a copy of the site on purpose. It says: ${heard.filter((m) => typeof f.at === 'string' && m.startsWith(f.at)).slice(0, 3).join(' | ').slice(0, 300) || 'nothing'}`)
