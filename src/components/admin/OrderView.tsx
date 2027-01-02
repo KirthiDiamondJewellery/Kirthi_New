@@ -15,7 +15,7 @@ import { sized } from '@/lib/pictures'
 import { siteNow } from '@/lib/selling'
 import { pinFits } from '@/lib/states'
 import { addressLine, oneLine, street } from '@/lib/text'
-import { Answer } from './Answer'
+import { Buttons } from './NotUsed'
 import { Copy } from './Press'
 import { Block, type Row, Rows, Step } from './Steps'
 
@@ -169,7 +169,7 @@ export async function OrderView({ doc, payload, searchParams, user }: DocumentVi
       {/* A sale in the boutique names nobody. */}
       {[...person, ...wanted].some(([, value]) => value) ? <Block title={['held', 'sold', 'released'].includes(o.state) && !o.placedAt ? 'The client' : 'The buyer'}>
         <Rows rows={person} />
-        <Answer data={{ phone: o.buyerPhone ?? '', email: o.buyerEmail ?? '' }} />
+        {o.buyerPhone || o.buyerEmail ? <div className="kd-answer"><Buttons phone={o.buyerPhone?.trim()} email={o.buyerEmail} /></div> : null}
         <Rows rows={wanted} />
         {also.length ? <>
           <h3>Other orders of the same person within {LIMITS.togetherDays} days</h3>

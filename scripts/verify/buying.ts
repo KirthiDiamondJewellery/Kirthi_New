@@ -57,13 +57,11 @@ const plain = (html: string) => html.slice(html.indexOf('<main'), html.indexOf('
  * The pages of a buyer in a real browser (27.3, 1, 4, 7 and 10): the piece, the form, an order in every state it can have,
  * complaints, and who sells. What happens between them, and at Razorpay, is looked at in shop.ts.
  */
-export async function buyingPages(base: string, admin: { email: string; password: string }, env: Env | undefined, { shared, settle, compare }: Lent) {
+export async function buyingPages(base: string, admin: { email: string; password: string }, env: Env, { shared, settle, compare }: Lent) {
   const kept: { shop?: ReturnType<typeof aShop> } = {}
-  const NOT_YET = 'The run does not hand over yet which database it has, so no house that sells could be made beside it.'
-  const shop = () => (kept.shop ??= aShop(base, admin, env!))
+  const shop = () => (kept.shop ??= aShop(base, admin, env))
 
-  await check('buying-closed', 'Buying without the keys of Razorpay: every page leads to the house, and none speaks of buying or paying', async ({ fail, note, wait }) => {
-    if (!env) return wait(NOT_YET)
+  await check('buying-closed', 'Buying without the keys of Razorpay: every page leads to the house, and none speaks of buying or paying', async ({ fail, note }) => {
     const { rows, open } = await shop(), site = await open({}), ready = rows.pieces.ready
     const get = async (path: string) => { const r = await fetch(site + path, { redirect: 'manual' }); return { status: r.status, html: await r.text(), robots: r.headers.get('x-robots-tag') ?? '', cache: r.headers.get('cache-control') ?? '' } }
     const piece = await get(ready), form = await get(ready.replace('/shop/', '/buy/')), order = await get(NOBODY), list = await get('/shop')
@@ -85,8 +83,7 @@ export async function buyingPages(base: string, admin: { email: string; password
     note('Looked at the piece, its form, an unknown order, The Boutique, the first page and the contact page of a house with everything but the keys.')
   })
 
-  await check('buying-pages', 'Buying: the piece, the form, an order in every state, complaints and the seller, by finger, by keyboard, without script and in large letters', async ({ fail, note, wait, stopped }) => {
-    if (!env) return wait(NOT_YET)
+  await check('buying-pages', 'Buying: the piece, the form, an order in every state, complaints and the seller, by finger, by keyboard, without script and in large letters', async ({ fail, note, stopped }) => {
     const { rows, open } = await shop(), site = await open(KEYS), browser = await openChromium()
     const at = (name: string) => rows.orders.find((o) => o.name === name)!.path, form = rows.pieces.ready.replace('/shop/', '/buy/')
     const orders = new Map(rows.orders.map((o) => [o.path, o]))
@@ -344,8 +341,7 @@ export async function buyingPages(base: string, admin: { email: string; password
     await templatesInWebKit(site, [rows.pieces.ready, form, at('waiting'), at('paid'), '/complaints', '/who-you-buy-from'], null, shared, fail, note, byTap)
   })
 
-  await check('buying-answers', 'A finger that buys is answered within 200 ms on a slow phone: the button at the foot, the form, courier or boutique', async ({ fail, note, wait }) => {
-    if (!env) return wait(NOT_YET)
+  await check('buying-answers', 'A finger that buys is answered within 200 ms on a slow phone: the button at the foot, the form, courier or boutique', async ({ fail, note }) => {
     const { rows, open } = await shop(), site = await open(KEYS), browser = await openChromium()
     try {
       const { tried } = await measured(browser, site, [rows.pieces.ready], BUYING, fail, note)

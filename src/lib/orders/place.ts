@@ -70,9 +70,11 @@ export async function placeOrder(deps: Deps, { slug, form, sender }: { slug: str
       const holder = await holderOf(payload, piece.id, mode), own = await orderNow(payload, { token })
       if (good && own) return await change(deps, own, values, site, back)
       const hold = root && round ? ((await orderNow(payload, { id: root.id }))?.order ?? null) : root, lock = inTheWay(holder && lockOf(holder), hold, now)
-      const quote = quoteOf({ piece, rate, facts: site.facts, shop, lock, hold: hold?.state === 'held', now }), price = quote.price?.total, more = { quote, seal: price ? fresh(price) : sent || null }
+      const quote = quoteOf({ piece, rate, facts: site.facts, shop, lock, hold: hold?.state === 'held', now }), price = quote.price?.total
+      // What the piece lacks is for the admin. The answer goes to the browser of the visitor.
+      const more = { quote: { ...quote, gaps: [] }, seal: price ? fresh(price) : sent || null }
 
-      if (!good) return back(SAYS.doubt, { quote, seal: opened ? fresh(opened.paise) : more.seal })
+      if (!good) return back(SAYS.doubt, { ...more, seal: opened ? fresh(opened.paise) : more.seal })
       if (shop.state === 'closed') return back(whyNot({ why: 'closed', until: null }, null, site), more)
       if (piece._status !== 'published' || piece.deletedAt) return back(SAYS.gone, more)
       const checked = checkForm(values, { madeToOrder: piece.availability === 'made-to-order', needsPan: quote.needsPan && !hold?.panProof, ways: quote.ways, boutiques: site.boutiques, now, limit: idThreshold(site) })

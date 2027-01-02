@@ -163,7 +163,7 @@ describe('the form comes back', () => {
 
 describe('the piece cannot be bought', () => {
   it('says why, whatever else is wrong with the form', async () => {
-    const said = async (x: Partial<Piece>, typed: Typed = {}) => { const s = await refused(await piece(x), typed); return [s.form, s.errors] }
+    const said = async (x: Partial<Piece>, typed: Typed = {}) => { const s = await refused(await piece(x), typed); expect(JSON.stringify(s)).not.toMatch(/HUID/); return [s.form, s.errors] }
     expect(await said({ _status: 'draft' })).toEqual(['This piece is no longer on the site. Please ask us.', {}])
     expect(await said({ sellingMode: 'enquire' })).toEqual(['This piece is sold by enquiry. Please ask us.', {}])
     expect(await said({ huid: null }, { name: '' })).toEqual(['This piece cannot be bought online yet. Please ask us.', {}])

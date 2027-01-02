@@ -147,7 +147,7 @@ export async function workbench(base: string, admin: { email: string; password: 
  * Checks each real page template against content made only for this run, in the throwaway database:
  * one entry with everything filled in, one with only what is required, and for the piece one with hostile lengths.
  */
-export async function templateChecks(base: string, admin: { email: string; password: string }, env?: Record<string, string>) {
+export async function templateChecks(base: string, admin: { email: string; password: string }, env: Record<string, string>) {
   const { auth, post, upload } = await workbench(base, admin)
   const made: [string, number][] = []
 

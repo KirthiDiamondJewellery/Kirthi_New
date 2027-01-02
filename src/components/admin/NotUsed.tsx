@@ -13,16 +13,25 @@ const useNow = <T,>(path: string, saved: T) => { const { value } = useField<T>({
 /** Whoever sends a request writes the address. Signs with a meaning in a link go in code, or one after a "?" could add words and further people to the mail. */
 const mailto = (address: string) => `mailto:${encodeURIComponent(address).replace('%40', '@')}`
 
-/** The ways to answer a request, one tap each on the phone. A right name and a right number count as soon as they stand in their boxes: this part of the page is not made anew when it is saved. */
+/** The ways to answer somebody, one tap each on the phone. */
+export function Buttons({ phone, email }: { phone?: string | null; email?: string | null }) {
+  const chat = whatsapp(phone)
+  return (
+    <>
+      {phone ? <a className="btn btn--style-primary" href={tel(phone)}>Call {readable(phone)}</a> : null}
+      {chat ? <a className="btn btn--style-secondary" href={chat} target="_blank" rel="noreferrer">WhatsApp</a> : null}
+      {email ? <a className="btn btn--style-secondary" href={mailto(email)}>Write a mail</a> : null}
+    </>
+  )
+}
+
+/** The same for a request. A right name and a right number count as soon as they stand in their boxes: this part of the page is not made anew when it is saved. */
 export function Ways({ saved }: { saved: Pick<Partial<Enquiry>, 'phone' | 'email' | 'rightName' | 'rightPhone'> }) {
   const name = useNow('rightName', saved.rightName)?.trim(), right = fullNumber(useNow('rightPhone', saved.rightPhone))
-  const phone = right ? `+${right}` : saved.phone?.trim(), chat = whatsapp(phone)
   return (
     <div className="kd-answer">
       {name ? <p>The right name is {name}.</p> : null}
-      {phone ? <a className="btn btn--style-primary" href={tel(phone)}>Call {readable(phone)}</a> : null}
-      {chat ? <a className="btn btn--style-secondary" href={chat} target="_blank" rel="noreferrer">WhatsApp</a> : null}
-      {saved.email ? <a className="btn btn--style-secondary" href={mailto(saved.email)}>Write a mail</a> : null}
+      <Buttons phone={right ? `+${right}` : saved.phone?.trim()} email={saved.email} />
     </div>
   )
 }

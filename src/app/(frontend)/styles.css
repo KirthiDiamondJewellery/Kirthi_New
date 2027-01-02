@@ -907,7 +907,7 @@ html:has(.buying) :is(.dock, .bar-actions) { display: none; }
 .order-form { display: block; max-width: 520px; margin-top: 10px; }
 .order-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .order-form legend, .order-form .alone label { display: block; width: 100%; padding: 16px 0 12px; border-top: 1px solid var(--rule); font: 400 23px/1.2 var(--serif); }
-.order-form :is(fieldset, .if-courier, .if-collect, .if-chosen, .alone) { margin-top: 30px; }
+.order-form :is(fieldset, .if-courier, .if-collect:not(.hint), .if-chosen, .alone) { margin-top: 30px; }
 .order-form :is(.field, .choice, .if-other, .if-card, .if-own, .goes-on) { margin-top: 18px; }
 .order-form legend + .field, .order-form legend ~ .if-courier, .order-form legend + p { margin-top: 4px; }
 .order-form .choice legend, :is(.order-form, .order-form :not(.alone)) > .field > label:not(.tick), .born label { display: block; padding: 0 0 6px; border: 0; font: 500 16px/1.35 var(--sans); color: var(--ink); }

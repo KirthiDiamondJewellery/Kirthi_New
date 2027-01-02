@@ -20,7 +20,7 @@ jobs:
       matrix:
         part: [code, lists, stories, site]
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     permissions:
       contents: read
     services:

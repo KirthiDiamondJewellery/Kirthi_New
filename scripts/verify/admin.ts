@@ -91,6 +91,7 @@ export async function staffWalk(page: Page, base: string, order: number, fail: (
     if (stands !== then) fail(`After “${button}” the order stands at “${stands}” and not at “${then}”`)
     if (!next.test(what)) fail(`After “${button}” the first thing to do is “${what}”`)
   }
+  page.on('pageerror', (e) => fail(`The screen of an order breaks in the browser: ${e.message}`))
   await page.goto(`${base}/admin/collections/orders/${order}`)
   if (!(await now.innerText()).includes('Take it out of the showcase')) fail(`On a new order the first thing to do is “${await now.innerText()}”`)
   await easyByFinger(page, 'A new order', fail)
@@ -478,7 +479,7 @@ export async function adminJourneys(base: string, admin: Who, shotsDir?: string,
     note('Not covered yet: building an article with inline media.')
   })
 
-  await check('admin-boutique', 'The boutique on a phone: a piece held for a client, sold and back on sale, two taps for each, and no order or name for whoever looks after texts', async ({ fail, note, wait }) => {
+  await check('admin-boutique', 'The boutique on a phone: a piece held for a client, sold and back on sale, two taps for each, and no order or name for whoever looks after texts', async ({ fail, note }) => {
     const browser = await openChromium(), phone = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }
     const page = await (await browser.newContext(phone)).newPage(), other = await (await browser.newContext(phone)).newPage()
     await signIn(page, base, admin)
@@ -508,25 +509,22 @@ export async function adminJourneys(base: string, admin: Who, shotsDir?: string,
     await page.goto(base + '/admin/globals/selling/check')
     await easyByFinger(page, 'The tab “Check” of the settings', fail)
 
-    if (fs.readFileSync('src/lib/orders/claim.ts', 'utf8').includes('Not built yet')) wait('The steps on a piece in the boutique are not built yet.')
-    else {
-      await step(other, 'Hold for a client', /^Held for a client until/, /^Held for a client until/, async (form) => { await form.locator('[name="name"]').fill('Verification Client'); await form.locator('[name="phone"]').fill('+91 98000 00001') })
-      if ((await other.locator('body').innerText()).includes('Verification Client')) fail('Whoever looks after texts reads the name of a client')
-      // Everybody who may know who it is finds the hold on the first screen, and goes on from there.
-      await page.goto(base + '/admin')
-      const held = page.locator('.kd-card', { hasText: 'Held now' }).getByRole('link', { name: 'Boutique piece' })
-      if (!(await held.innerText()).includes('for Verification Client until')) fail('The first screen does not say for whom a piece is held: ' + (await held.innerText()))
-      await held.tap(); await page.waitForURL(/collections\/orders\/\d+$/, { timeout: 20000 }); await page.locator('.ko-now').waitFor()
-      await easyByFinger(page, 'The screen of a hold', fail)
-      if (shotsDir) await page.screenshot({ path: `${shotsDir}/admin-hold-phone.png` })
-      await step(page, 'Sold to this client', /^Noted/, /^Sold in the boutique$/)
-      await other.goto(tab)
-      if (!/^Sold in the boutique on /.test(await state(other)) || (await other.locator('.ko form button').count())) fail(`After the sale somebody else in the boutique reads “${await state(other)}”, or can press something`)
-      await step(page, 'Back on sale', /can be bought again/, /^Free again$/)
-      await page.goto(tab)
-      if ((await state(page)) !== 'Free.') fail(`After the sale was undone the piece stands at “${await state(page)}”`)
-      note('Held by whoever looks after texts, found on the first screen, sold to this client on the screen of the hold, and put back on sale.')
-    }
+    await step(other, 'Hold for a client', /^Held for a client until/, /^Held for a client until/, async (form) => { await form.locator('[name="name"]').fill('Verification Client'); await form.locator('[name="phone"]').fill('+91 98000 00001') })
+    if ((await other.locator('body').innerText()).includes('Verification Client')) fail('Whoever looks after texts reads the name of a client')
+    // Everybody who may know who it is finds the hold on the first screen, and goes on from there.
+    await page.goto(base + '/admin')
+    const held = page.locator('.kd-card', { hasText: 'Held now' }).getByRole('link', { name: 'Boutique piece' })
+    if (!(await held.innerText()).includes('for Verification Client until')) fail('The first screen does not say for whom a piece is held: ' + (await held.innerText()))
+    await held.tap(); await page.waitForURL(/collections\/orders\/\d+$/, { timeout: 20000 }); await page.locator('.ko-now').waitFor()
+    await easyByFinger(page, 'The screen of a hold', fail)
+    if (shotsDir) await page.screenshot({ path: `${shotsDir}/admin-hold-phone.png` })
+    await step(page, 'Sold to this client', /^Noted/, /^Sold in the boutique$/)
+    await other.goto(tab)
+    if (!/^Sold in the boutique on /.test(await state(other)) || (await other.locator('.ko form button').count())) fail(`After the sale somebody else in the boutique reads “${await state(other)}”, or can press something`)
+    await step(page, 'Back on sale', /can be bought again/, /^Free again$/)
+    await page.goto(tab)
+    if ((await state(page)) !== 'Free.') fail(`After the sale was undone the piece stands at “${await state(page)}”`)
+    note('Held by whoever looks after texts, found on the first screen, sold to this client on the screen of the hold, and put back on sale.')
     await page.goto(tab)
     await step(page, 'Take it off the site', /^The piece is off the site/, /^Free\.$/)
     await call('DELETE', `/api/users/${account.body.doc.id}`); await call('DELETE', `/api/pieces/${id}`); await call('DELETE', `/api/media/${picture.body.doc.id}`)

@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { mkdirSync, readFileSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 import { webkit, type Browser, type Locator, type Page } from '@playwright/test'
 import pg from 'pg'
 import sharp from 'sharp'
@@ -22,8 +22,6 @@ const SHOTS = 'verify-report/screens', HOUSE = 'house@test.invalid', PHONE = { v
 const A_PERSON = 3300
 /** For the same buyer the site asks Razorpay once in five seconds. Until then it says what it knew. */
 const ASKED_AGAIN = 5200
-const NOT_YET = 'The pages of a buyer and the screens of staff are built beside this, and are not here yet.'
-const notYet = () => ['src/app/(frontend)/buy/[slug]/page.tsx', 'src/components/admin/OrderView.tsx'].some((f) => readFileSync(f, 'utf8').includes('Not built yet'))
 
 const rupees = (paise: string | number) => `₹${Math.round(Number(paise) / 100).toLocaleString('en-IN')}`
 const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim()
@@ -394,17 +392,15 @@ export async function shopChecks(base: string, admin: Who, run: Run) {
   }
 
   await check('shop-walk', 'Online buying by finger, the whole way: a new gold rate, a failed attempt, paid, sent, given back, refunded, and on sale again', async (c) => {
-    if (notYet()) return c.wait(NOT_YET)
     const staff = (await import('./admin')) as unknown as Staff
     await inEach(c, async (browser, engine) => walk(await shop(), staff, browser, engine, c.fail))
     c.note('One piece in each engine, from its page to the buyer’s door and back. Every mail came once, although every message of Razorpay came twice.')
   })
   await check('shop-bare', 'Online buying without script, the whole way: a wrong field, a bank that answers late, “Look again”, and an order that the buyer cancels', async (c) => {
-    if (notYet()) return c.wait(NOT_YET)
     await inEach(c, async (browser, engine) => bare(await shop(), browser, engine, c.fail))
     c.note('No message of Razorpay came: the payment was found because the buyer looked again.')
   })
-  await check('shop-doors', 'Online buying: an order opens at its whole address alone, and no payment is lost when the database is gone for a moment', async ({ fail, note, wait }) => { if (notYet()) return wait(NOT_YET); await doors(await shop(), run, fail, note) })
-  await check('shop-race', 'Two buyers in the same second, fifty times, and the boutique against the website, ten times: one piece is sold once', async (c) => { if (notYet()) return c.wait(NOT_YET); await race(await shop(), c) })
+  await check('shop-doors', 'Online buying: an order opens at its whole address alone, and no payment is lost when the database is gone for a moment', async ({ fail, note }) => doors(await shop(), run, fail, note))
+  await check('shop-race', 'Two buyers in the same second, fifty times, and the boutique against the website, ten times: one piece is sold once', async (c) => race(await shop(), c))
   await kept.shop?.then((w) => w.close(), () => {})
 }
