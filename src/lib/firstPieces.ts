@@ -10,8 +10,8 @@ import { askAdmin, bare, choice, dayOf, exactly, FIGURES, HOW_LABOUR, inWords, i
 import { LIMITS, MB, MEDIA_TYPES } from './fileKinds'
 import { indiaDate, noonOf } from './india'
 import { knownKind } from './kinds'
-import { isDiamond, puritiesIn } from './pieceWords'
-import { isRated, LABOUR_WAYS, NO_GOLD, priceOf, purityInWords } from './pricing'
+import { puritiesIn } from './pieceWords'
+import { isDiamond, isRated, LABOUR_WAYS, NO_GOLD, priceOf, purityInWords } from './pricing'
 import { type Cell, NUMBERS, type Sheet, sheetsIn } from './sheet'
 import { andList, oneLine } from './text'
 

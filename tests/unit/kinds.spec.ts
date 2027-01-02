@@ -7,8 +7,8 @@ const names = (pieces: KindPiece[], words?: Parameters<typeof kindsAmong>[1]) =>
 
 describe('the kind of a piece', () => {
   it('is the same however the word is written', () => {
-    for (const all of [['Ring', 'ring', 'Rings ', ' RING', 'rings.'], ['Nose pin', 'nose-pin', 'Nosepins', 'NOSE  PIN'], ['Brooch', 'brooches'], ['Anklet', 'anklets'], ['Ring & pendant', 'ring/pendant'], ['മോതിരം', ' മോതിരം '], ['Cufflinks', 'cufflink']]) expect([all, new Set(all.map(kindKey)).size]).toEqual([all, 1])
-    expect(new Set(['Ring', 'Earrings', 'Nose ring', 'മോതിരം', 'മാല', 'Glass', 'Gla'].map(kindKey)).size).toBe(7)
+    for (const all of [['Ring', 'ring', 'Rings ', ' RING', 'rings.'], ['Nose pin', 'nose-pin', 'Nosepins', 'NOSE  PIN'], ['Brooch', 'brooches'], ['Anklet', 'anklets'], ['Ring & pendant', 'ring/pendant', 'Ring and Pendant', 'RING AND PENDANTS'], ['മോതിരം', ' മോതിരം '], ['Cufflinks', 'cufflink']]) expect([all, new Set(all.map(kindKey)).size]).toEqual([all, 1])
+    expect(new Set(['Ring', 'Earrings', 'Nose ring', 'മോതിരം', 'മാല', 'Glass', 'Gla', 'Band'].map(kindKey)).size).toBe(8)
     expect([null, '', '  ', '&', '-'].map((w) => kindKey(w))).toEqual(['', '', '', '', ''])
   })
   it('has the plural as its name when the word is one of the first list, and is otherwise called as it was typed', () => {
@@ -20,6 +20,11 @@ describe('the kind of a piece', () => {
     const more = some({ Ring: 6, Pendant: 6 })
     expect(names([...more, ...some({ Anklets: 2, anklet: 1 }, {}, 50)])?.at(-1)).toEqual(['Anklets', 'anklet', 3, true])
     expect(names([...more, ...some({ anklet: 2, Anklets: 1 }, {}, 50)])?.at(-1)).toEqual(['anklet', 'anklet', 3, true])
+  })
+  it('has the same address with “and” as with “&”, and of two spellings that are used as often the one that is not all capitals is shown', () => {
+    const more = some({ Ring: 6, Pendant: 6 })
+    for (const of of [{ 'Ring & band': 2, 'Ring and bands': 1 }, { 'Ring & band': 1, 'Ring and band': 2 }] as Record<string, number>[]) expect(names([...more, ...some(of, {}, 50)])!.slice(2).map(([, slug, n]) => [slug, n])).toEqual([['ring-band', 3]])
+    expect(names([...more, ...some({ ANKLET: 1, Anklet: 1, anklets: 1 }, {}, 50)])?.at(-1)?.[0]).toBe('Anklet')
   })
   it('has an address of its own also in Malayalam letters, and never that of another', () => {
     const more = some({ Ring: 6, Pendant: 6 }), slugs = names([...more, ...some({ മോതിരം: 1, മാല: 1, 'Ring & pendant': 1, 'Half/half': 1, Tikka: 1, Tikká: 1 }, {}, 50)])!.map(([, slug]) => slug as string)
@@ -46,6 +51,10 @@ describe('the kinds of the Boutique', () => {
   it('have a list of what can be taken home, when some can and others are made to order', () => {
     const ring = some({ Ring: 9, Pendant: 3 }), made = some({ Ring: 3 }, { availability: 'made-to-order' }, 20), sold = some({ Ring: 1 }, { sold: true }, 30)
     expect([ring, [...ring, ...made, ...sold], some({ Ring: 9, Pendant: 3 }, { availability: 'made-to-order' })].map((p) => kindsAmong(p)?.ready?.ids.length ?? null)).toEqual([null, 12, null])
+  })
+  it('and the list of what can be taken home is not told to search engines when it is that of one kind once more', () => {
+    const ready = (pieces: KindPiece[]) => { const r = kindsAmong(pieces)!.ready!; return [r.ids.length, r.listed] }, made = some({ Pendant: 9 }, { availability: 'made-to-order' }, 20)
+    expect([ready([...some({ Ring: 4 }), ...made]), ready([...some({ Ring: 4, Chain: 1 }), ...made]), ready([...some({ Ring: 4 }), ...some({ Ring: 1 }, { sold: true }, 60), ...made])]).toEqual([[4, false], [5, true], [4, true]])
   })
   it('carry the words that the house has written for them, by whichever word it has named them', () => {
     const words = [{ kind: ' ring', name: 'Rings for every day', text: 'Two sentences. Of the house.', seoTitle: 'T', seoDescription: 'D' }, { kind: 'Tiara', name: 'None is there' }, { kind: null, name: 'x' }]

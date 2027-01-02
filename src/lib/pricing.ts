@@ -26,6 +26,8 @@ export const stonesForgotten = (p: Priced) => Boolean(p.stones?.length) && p.dia
 
 const LABOUR_ONE = 'One amount, in rupees'
 export const LABOUR_MOST = 300, LABOUR_WAYS: { label: string; value: LabourBy }[] = [{ label: LABOUR_ONE, value: 'amount' }, { label: 'Rupees for each gram of gold', value: 'gram' }, { label: 'Per cent of the gold', value: 'percent' }]
+/** Hardly anybody makes jewellery for less than this for a gram. */
+const LABOUR_LEAST = 100
 const fromGold = (p: Priced) => p.labourBy === 'gram' || p.labourBy === 'percent'
 const LABOUR_NO_GOLD = `Labour is reckoned from the gold, and there is no gold in this piece. Choose “${LABOUR_ONE}”, and write the amount.`
 /** Why the labour cannot be reckoned in the way that is chosen on the piece, whatever the rate of the day, or nothing. */
@@ -43,9 +45,20 @@ export function labourOf(p: Priced, gold: number): { label: string; amount: numb
 /** Labour far above or below what is usual may be a slip of the finger, or the number of another way. It is asked about and never refused. */
 export function labourDoubt(p: Priced & { price?: number | null }, rates: Rates | null | undefined): string | null {
   const n = p.labour ?? 0, gram = perGram(p.goldPurity, rates), asks = (says: string) => `Labour is ${says}. Is that right?`
-  if (!n || p.price || !fromGold(p) || labourLost(p)) return null
+  if (!n || p.price || labourLost(p)) return null
+  // The number for one gram, or a small part of it, with the way for the whole piece beside it: nearly all of the labour would be missing from the price.
+  if (!fromGold(p)) { const each = p.goldPurity !== NO_GOLD && p.goldWeight ? n / p.goldWeight : LABOUR_LEAST; return each < LABOUR_LEAST ? asks(`${aGram(n)} for the whole piece, which is ${aGram(each)} for each gram of gold`) : null }
   if (p.labourBy === 'percent') return n > 60 || n < 1 ? asks(`${n} per cent of the gold`) : null
-  return n < 100 ? asks(`${aGram(n)} for each gram of gold`) : gram && n > gram ? asks(`${aGram(n)} for each gram, and a gram of this gold costs ${inr(gram)} today`) : null
+  return n < LABOUR_LEAST ? asks(`${aGram(n)} for each gram of gold`) : gram && n > gram ? asks(`${aGram(n)} for each gram, and a gram of this gold costs ${inr(gram)} today`) : null
+}
+/** Polki is a diamond that is not cut. */
+export const isDiamond = (stone?: string | null) => /diamond|\bpolkis?\b/i.test(stone ?? '')
+/** What a price that is shown leaves out, because its box is empty. A piece can have no labour, or stones of no value, so it is asked about, and a 0 answers. */
+export function leftOut(p: Priced & { price?: number | null }): string | null {
+  const weighed = p.goldPurity === NO_GOLD || (p.goldWeight ?? 0) > 0, stones = (p.stones ?? []) as { type?: string | null }[]
+  if (p.price || !weighed || stonesForgotten(p) || labourLost(p)) return null
+  const empty = [p.diamondValue == null && stones.some((s) => isDiamond(s.type)) && 'Diamonds', p.colouredStoneValue == null && stones.some((s) => s.type && !isDiamond(s.type)) && 'Coloured stones', p.labour == null && 'Labour'].filter((s) => typeof s === 'string')
+  return empty.length ? `Nothing is written under ${empty.join(' and ')}, so the price leaves that out. Write the amount, or 0 if there is none.` : null
 }
 
 /**
@@ -144,6 +157,7 @@ export function priceToday({ sold, waits = [], ...piece }: Offered & { sold?: bo
       lost,
     ]),
     !sold && labourDoubt(piece, rates),
+    !sold && worked && leftOut(piece),
     byRate && rate && !rates && !stonesForgotten(piece) && !lost && (rate.rate22 ? 'The last gold rate is too old to make a price, so the site shows “Price on request”. Type today’s rate under The Boutique, Gold rate.' : 'No gold rate has been read yet, so the site shows “Price on request”. Enter one under The Boutique, Gold rate.'),
     fixed && `A fixed price is set, so the site shows ${inr(fixed)}${worked ? ' and the figures above are for your reference' : ''}.`,
     fixed && labourRefused(piece),

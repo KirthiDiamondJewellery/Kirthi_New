@@ -442,7 +442,7 @@ The box above the list of pieces finds a piece by its name and by its reference 
 
 To put a piece into a collection, choose the **Collection** in the tab **The piece**, and publish. The page of the collection then shows it by itself, and the piece leads there. To decide which pieces come first, open the collection and choose them under **Pieces, in order**: they stand at the front in that order, and the others follow.
 
-**Kind of piece**, in the tab **The piece**, is the word by which visitors find it: Ring, Earrings, Pendant. The box offers the words that are in use, and you can write another. "ring", "Rings" and "Ring" are one kind. From twelve pieces on that can be had, and when two kinds have three pieces or more, The Boutique shows a button **Choose a kind**. It leads to a page for each kind, and to one with the pieces that are ready to take home when others are made to order. All of it comes by itself, and goes again when there are fewer.
+**Kind of piece**, in the tab **The piece**, is the word by which visitors find it: Ring, Earrings, Pendant. The box offers the words that are in use, and you can write another. "ring", "Rings" and "Ring" are one kind, and so are "Ring & band" and "Ring and band". From twelve pieces on that can be had, and when two kinds have three pieces or more, The Boutique shows a button **Choose a kind**. It leads to a page for each kind, and to one with the pieces that are ready to take home when others are made to order. All of it comes by itself, and goes again when there are fewer.
 
 **Many pieces at once.** For the first pieces there is a spreadsheet, [first-pieces.xlsx](first-pieces.xlsx), so that nobody has to type them in here one by one. Its first sheet explains it. Write down what you know, put the photographs into the same folder, and give the folder to whoever looks after the website. The pieces then stand under **Pieces** as drafts. Look at each one, add what is missing, and publish it. One that the spreadsheet calls sold you first mark as sold, on its tab **Sold or held**: until then it stands here as available. From then on change it here and no longer in the spreadsheet: what you have saved here is never written over. The Boutique shows them in the order of the rows, and what is loaded later in front of them. To put a piece first, give it a number under **Sort order**.
 
@@ -452,7 +452,7 @@ The website works the price out from what you enter in the tab **Price**:
 
 1. The **gold weight to charge**, in grams, and the **gold purity**.
 2. The **diamonds**, the **coloured stones**, the **labour** and the **hallmarking**, without GST. When stones are listed on the piece and their value is not entered, no price is shown. If the stones are in the labour charge, enter 0.
-3. The box **Price today** adds the gold at today's rate and the GST, and shows every line as visitors will see it. Read it before you publish: whatever else you leave empty counts as nothing, so a labour charge you forgot makes the price too low. When there is no price, it says why.
+3. The box **Price today** adds the gold at today's rate and the GST, and shows every line as visitors will see it. Read it before you publish: whatever else you leave empty counts as nothing, so a labour charge you forgot makes the price too low. An empty box for the labour, or for stones that are listed on the piece, is named there and on the first screen. If there is nothing to pay for it, write 0. When there is no price, it says why.
 
 The box **How it is reckoned** beside the labour says what its number means. Take a ring with 4.2 grams of gold, on a day on which a gram costs ₹9,500, so that its gold comes to ₹39,900. The figures are invented.
 
@@ -460,7 +460,7 @@ The box **How it is reckoned** beside the labour says what its number means. Tak
 - **Rupees for each gram of gold**: 850 is ₹3,570, which is 4.2 times 850.
 - **Per cent of the gold**: 14 is ₹5,586 on this day. It rises and falls with the gold rate.
 
-The page names the way beside the word, for example "Labour, 14% of the gold". The last two need gold in the piece, and no fixed price. A number that is far from what is usual is asked about, beside the price and on the first screen. If it is right, leave it.
+The page names the way beside the word, for example "Labour, 14% of the gold". The last two need gold in the piece, and no fixed price. A number that is far from what is usual is asked about, beside the price and on the first screen, and so is one amount that comes to less than ₹100 for each gram of gold. If it is right, leave it.
 
 Visitors see the total, its parts, and the day of the gold rate. From then on the price follows the gold rate by itself.
 

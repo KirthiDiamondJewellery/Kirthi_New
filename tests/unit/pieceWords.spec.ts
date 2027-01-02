@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { caratsInWords, factsInWords, isDiamond, metalInWords, reportInWords, reportsIn, stoneInWords } from '@/lib/pieceWords'
+import { caratsInWords, factsInWords, metalInWords, reportInWords, reportsIn, stoneInWords } from '@/lib/pieceWords'
+import { isDiamond } from '@/lib/pricing'
 
 /** A piece in the words of its page, whatever way of writing the house has. */
 describe('the metal', () => {

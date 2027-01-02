@@ -42,8 +42,6 @@ export function factsInWords({ treatment, colour, clarity, cut, setting }: Pick<
   const told = (s: string) => (UNSAID.test(s) ? '' : capital(s === s.toUpperCase() ? s.toLowerCase() : s).replace(/\b(hpht|cvd)\b/gi, (w) => w.toUpperCase())), set = told(oneLine((setting ?? '').replace(/\s*\bset(ting)?s?\s*$/i, '').replace(/\bpave\b/i, 'pavé')))
   return [told(oneLine(treatment)), colour && `Colour ${colour}`, clarity && `Clarity ${clarity}`, cut && `Cut ${cut}`, set && `${set} setting`].filter(Boolean).join(', ')
 }
-/** Polki is a diamond that is not cut. */
-export const isDiamond = (stone?: string | null) => /diamond|\bpolkis?\b/i.test(stone ?? '')
 
 /** What makes a number the same one, however it is written: with a blank or a hyphen in it, or in small letters. */
 export const signsOf = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '')

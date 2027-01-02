@@ -195,6 +195,8 @@ describe('a figure', () => {
     ['Days until delivery', '2 to 3 weeks', '“2 to 3 weeks” names two figures. Write the longer one: 21.'],
     ['Days until delivery', '20-15 days.', '“20-15 days.” names two figures. Write the longer one: 20.'],
     ['Days until delivery', '1 month', '“1 month” is not clear. Write 30 if that is meant.'],
+    // Somebody who writes that there is nothing has said it, and need not write it again as a figure.
+    ['Diamonds', 'Nil', 0], ['Coloured stones', 'none.', 0], ['Hallmarking', 'ZERO', 0], ['Hallmarking', 'free', 0], ['Net weight', 'nil', '“nil” is not a number. Write the weight in grams, for example 4.2, or leave the cell empty until it is known.'],
     ['Days until delivery', '1-2 months', '“1-2 months” names two figures. Write the longer one: 60.'],
     ['Days until delivery', '10 to 15 working days', '“10 to 15 working days” is not clear. Write the number of days, for example 21.'],
     ['Days until delivery', 200, '“200” cannot be entered. Write a whole number from 1 to 120.'],
@@ -363,7 +365,7 @@ describe('the labour', () => {
     [{ percent: 14 }, undefined, [14, 'percent']], [{ percent: 14.5 }, PERCENT, [14.5, 'percent']], [{ percent: 7 }, null, [7, 'percent']], ['14%', undefined, [14, 'percent']], ['14 %', undefined, [14, 'percent']], ['14.5 per cent', undefined, [14.5, 'percent']], ['14 percent of gold', undefined, [14, 'percent']], ['14 Per cent of the gold.', undefined, [14, 'percent']],
     ['850/g', undefined, [850, 'gram']], ['Rs 850 per gram', undefined, [850, 'gram']], ['₹1,250 / gm', undefined, [1250, 'gram']], ['850/- per gram', undefined, [850, 'gram']], ['850 rupees a gram', undefined, [850, 'gram']], ['Rs. 850 for each gram of gold', undefined, [850, 'gram']],
     [14, PERCENT, [14, 'percent']], ['14', 'per cent', [14, 'percent']], [14, '%', [14, 'percent']], [850, GRAM, [850, 'gram']], [90, 'per gram', [90, 'gram']], ['Rs 850', 'rupees for each gram', [850, 'gram']], [11200, AMOUNT, [11200, 'amount']], [11200, 'in rupees', [11200, 'amount']], [11200, undefined, [11200, 'amount']],
-    [0, PERCENT, [0, 'percent']], [null, undefined, [null, 'amount']], [null, AMOUNT, [null, 'amount']],
+    [0, PERCENT, [0, 'percent']], ['Nil', undefined, [0, 'amount']], ['nil', PERCENT, [0, 'percent']], ['None', GRAM, [0, 'gram']], [null, undefined, [null, 'amount']], [null, AMOUNT, [null, 'amount']],
     // The two columns say different things, and neither is chosen.
     [{ percent: 14 }, AMOUNT, `“14%” is a per cent of the gold, and “${AMOUNT}” is chosen under “${HOW}”. Correct one of the two.`], ['850/g', PERCENT, `“850/g” is for each gram, and “${PERCENT}” is chosen under “${HOW}”. Correct one of the two.`], ['Rs 1400', PERCENT, `“Rs 1400” is an amount in rupees, and “${PERCENT}” is chosen under “${HOW}”. Correct one of the two.`],
     [0.14, PERCENT, '“0.14” is not clear. Write 14 if that is meant.'], [14, AMOUNT, '“14” looks like 14 per cent. Choose under “How is the labour reckoned?” what the number means, or write the amount for the whole piece in rupees, for example 11200.'],

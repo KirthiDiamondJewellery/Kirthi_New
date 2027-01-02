@@ -3,7 +3,7 @@ import type { FlattenedField, Validate } from 'payload'
 import { describe, expect, it } from 'vitest'
 import type { Piece } from '@/lib/orders/contract'
 import { quoteOf } from '@/lib/orders/quote'
-import { gapsOf, labourDoubt, priceOf, priceToday, type Priced } from '@/lib/pricing'
+import { gapsOf, labourDoubt, leftOut, priceOf, priceToday, type Priced } from '@/lib/pricing'
 import config from '@/payload.config'
 import { aPiece, aRate, aShop, NOW } from '../shop'
 
@@ -74,6 +74,16 @@ describe('what the house is told of it', () => {
     for (const p of [{ labour: 60, labourBy: 'percent' }, { labour: 1, labourBy: 'percent' }, { labour: 9510, labourBy: 'gram' }, { labour: 100, labourBy: 'gram' }, { labour: 0, labourBy: 'percent' }, { labour: null, labourBy: 'gram' }, { labour: 500000 }] as Priced[]) expect([p, doubt(p)]).toEqual([p, null])
     // Without a rate nobody knows what a gram costs. A fixed price holds no labour.
     expect([doubt({ labour: 11200, labourBy: 'gram' }, null), labourDoubt({ ...ring, labour: 140, labourBy: 'percent', price: 90000 }, rates)]).toEqual([null, null])
+  })
+  it('a number for one gram is asked about when it is taken for the whole piece, and so is a box that was left empty', () => {
+    const asks = (p: Partial<Piece>) => [labourDoubt({ ...ring, ...p } as Priced, rates), leftOut({ ...ring, labour: 18000, ...p } as Priced)]
+    // ₹850 for each gram, and then the way is changed, in the admin, for many pieces at once, or by a programme.
+    for (const labourBy of ['amount', null] as const) expect(asks({ goldWeight: 24.5, labour: 850, labourBy })[0]).toMatch(/^Labour is ₹850 for the whole piece/)
+    expect([asks({ goldWeight: 24.5, labour: 850 })[0], asks({ goldWeight: 8.5, labour: 850 })[0], asks({ goldPurity: 'none', goldWeight: null, labour: 100 })[0], asks({ goldWeight: 24.5, labour: 850, price: 90000 })[0]]).toEqual(['Labour is ₹850 for the whole piece, which is ₹34.69 for each gram of gold. Is that right?', null, null, null])
+    const stones = [{ type: 'Round diamond' }, { type: 'Ruby' }] as Piece['stones'], left = (box: string) => `Nothing is written under ${box}, so the price leaves that out. Write the amount, or 0 if there is none.`
+    expect([asks({ labour: null })[1], asks({ stones, diamondValue: 5000 })[1], asks({ stones, colouredStoneValue: 5000 })[1], asks({ stones, colouredStoneValue: 5000, labour: null })[1]]).toEqual([left('Labour'), left('Coloured stones'), left('Diamonds'), left('Diamonds and Labour')])
+    // Without a price nothing is left out of one, and a fixed price is the whole of it.
+    expect([asks({ labour: null, price: 90000 })[1], asks({ labour: null, goldWeight: null })[1], asks({ labour: 0 })[1], asks({ stones, diamondValue: 0, colouredStoneValue: 0 })[1], asks({ labourBy: 'percent', labour: null })[1], asks({ stones })[1]]).toEqual([null, null, null, null, null, null])
   })
   it('all of it stands beside the price in the admin', () => {
     const now = new Date('2026-12-26T06:00:00Z'), rate = { rate22: 11615, rate18: 9510, rate24: 12680, rateDate: '2026-12-26T00:00:00.000Z' }

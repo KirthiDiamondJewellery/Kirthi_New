@@ -10,7 +10,7 @@ import { DONE_BY_HAND, lockOf, openOrders } from '@/lib/orders/rules'
 import { askPiece, staffOf } from '@/lib/orders/staffSteps'
 import { pieceName } from '@/lib/orders/texts'
 import { money, near, shortDay } from '@/lib/orders/words'
-import { gapsOf, labourDoubt } from '@/lib/pricing'
+import { gapsOf, labourDoubt, leftOut } from '@/lib/pricing'
 import { KV, modeNow, shopOf, siteNow } from '@/lib/selling'
 import { timeLeft } from './DaysLeft'
 import { Step } from './Steps'
@@ -21,7 +21,7 @@ const SILENT = 30 * MINUTE
 /** A form on this screen brings its reader back to it. */
 const HERE = { from: 'first' }
 const pieceOf = (o: Order) => (o.piece && typeof o.piece === 'object' ? o.piece.id : o.piece)
-/** What `gapsOf` and `labourDoubt` look at. */
+/** What `gapsOf`, `labourDoubt` and `leftOut` look at. */
 const ASKED = { name: true, price: true, goldWeight: true, goldPurity: true, diamondValue: true, colouredStoneValue: true, labour: true, labourBy: true, hallmarkCharge: true, stones: true, availability: true, sellingMode: true, huid: true, hallmarkExempt: true, liesAt: true, isRing: true, sizes: true, ringInside: true, promiseDays: true } as const
 
 export const STATE = { live: 'open', test: 'in trial', closed: 'closed' } as const satisfies Record<Shop['state'], string>
@@ -89,7 +89,7 @@ export async function ShopCards({ payload, user }: { payload: Payload; user?: un
   const urgent = (x: OrderNow) => Number(needs(x, site)[0]?.level !== 'urgent'), pressing = open.flatMap((x) => { const [need] = needs(x, site).filter(isPressing); return need && x.order.state !== 'held' ? [{ o: x.order, need, late: urgent(x) }] : [] }).sort((a, b) => a.late - b.late || a.o.id - b.o.id)
   const lacking = pieces.docs.filter((p) => p.sellingMode !== 'enquire' && gapsOf(p, null).length), sells = shop.state !== 'closed', why = whyClosed(shop), check = shop.warnings.find((w) => w.includes('yearly check'))
   // Of a sold piece nobody sees a price any more.
-  const rates = ratesToday(rate, site.now), asked = pieces.docs.flatMap((p) => { const says = labourDoubt(p, rates); return says ? [{ p, says }] : [] }), locks = asked.length ? await locksNow(payload, modeNow()) : null, doubts = asked.filter(({ p }) => takenNow(p, locks!.get(p.id) ?? null, site.now).why !== 'sold')
+  const rates = ratesToday(rate, site.now), asked = pieces.docs.flatMap((p) => { const says = [labourDoubt(p, rates), leftOut(p)].filter(Boolean).join(' '); return says ? [{ p, says }] : [] }), locks = asked.length ? await locksNow(payload, modeNow()) : null, doubts = asked.filter(({ p }) => takenNow(p, locks!.get(p.id) ?? null, site.now).why !== 'sold')
   return (
     <>
       {sells || open.length ? <Card title="Orders" count={pressing.length} wide>
@@ -101,7 +101,7 @@ export async function ShopCards({ payload, user }: { payload: Payload; user?: un
         <ul>{(complaints.docs as Complaint[]).sort((a, b) => owed(a) - owed(b)).slice(0, TWELVE).map((c) => <li key={c.id} className={`kd-line${owed(c) - site.now.getTime() < DAY ? ' kd-urgent' : ''}`}><Link href={`/admin/collections/complaints/${c.id}`}>{c.number}<span>{c.copySentAt ? `Settle by ${shortDay(new Date(owed(c)))}, ${timeLeft(c, site.now)}` : `Confirm by ${near(new Date(owed(c)), site.now)}`}</span></Link></li>)}</ul>
         <More n={complaints.totalDocs} href="/admin/collections/complaints" />
       </Card> : null}
-      {doubts.length ? <Card title="Labour to look at" count={doubts.length}>
+      {doubts.length ? <Card title="Prices to look at" count={doubts.length}>
         <ul>{doubts.slice(0, TWELVE).map(({ p, says }) => <li key={p.id} className="kd-line"><Link href={`/admin/collections/pieces/${p.id}`}>{p.name}<span>{says}</span></Link></li>)}</ul>
         {doubts.length > TWELVE ? <p>And {doubts.length - TWELVE} more.</p> : null}
         <p>Nothing has to be done where the number is right.</p>

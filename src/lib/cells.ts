@@ -59,13 +59,14 @@ export function exactly(cell: Cell): string | null {
 /**
  * A column of figures: the unit that may stand behind one, others that are turned into it (`same`) or only asked about (`other`),
  * and what to write instead of anything that is not clear. `money`: an amount below this is no amount, but something else.
- * `time`: of “15-20 days” only the longer one can be promised.
+ * `none`: of an amount, “nil” is 0. `time`: of “15-20 days” only the longer one can be promised.
  */
-type Figures = { unit: RegExp; same?: [RegExp, number][]; other?: [RegExp, number][]; write: string; weight?: true; money?: number; time?: true }
-const figure = ({ unit, same = [], other = [], write, weight, money, time }: Figures) => (cell: Cell): number | null => {
+type Figures = { unit: RegExp; same?: [RegExp, number][]; other?: [RegExp, number][]; write: string; weight?: true; money?: number; time?: true; none?: true }
+const figure = ({ unit, same = [], other = [], write, weight, money, time, none }: Figures) => (cell: Cell): number | null => {
   const s = said(cell, write)
   if (s === null) return null
   const unclear = (instead = write, is = 'is not clear') => wrong(`“${s}” ${is}. ${instead}`), by = (units: [RegExp, number][], word: string) => units.find(([is]) => is.test(word))?.[1]
+  if (none && /^(nil|zero|none|no|free)\.?$/i.test(s)) return 0
   // An empty cell looks forgotten, so somebody writes “not known” into it.
   if (!/\d/.test(s)) unclear(`${write.slice(0, -1)}, or leave the cell empty until it is known.`, 'is not a number')
   if (money && /%|\bper ?cent\b/i.test(s)) unclear(write, 'is a percentage, and not an amount')
@@ -88,7 +89,7 @@ const figure = ({ unit, same = [], other = [], write, weight, money, time }: Fig
   if (money && Number(n) && Number(n) < money) unclear(write, money > 1 ? `looks like ${Number(n) < 1 ? times(100) : Number(n)} per cent` : 'is less than one rupee')
   return times(turned ?? 1)
 }
-const RUPEES: Omit<Figures, 'write'> = { unit: /^(\/[-=]|rs|inr|rupees?|₹|only|[\s.])+$/i, other: [[/^(l|lakhs?|lacs?)$/i, 100_000], [/^(cr|crores?)$/i, 10_000_000], [/^(k|thousand)$/i, 1000]] }
+const RUPEES: Omit<Figures, 'write'> = { none: true, unit: /^(\/[-=]|rs|inr|rupees?|₹|only|[\s.])+$/i, other: [[/^(l|lakhs?|lacs?)$/i, 100_000], [/^(cr|crores?)$/i, 10_000_000], [/^(k|thousand)$/i, 1000]] }
 export const FIGURES = {
   // A pavan is eight grams where it is counted, and a little less on the scale.
   grams: figure({ unit: /^(g|gr|gms?|gram(me)?s?)$/i, other: [[/^(pavans?|pawans?|sovereigns?)$/i, 8]], write: 'Write the weight in grams, for example 4.2.', weight: true }),
@@ -101,7 +102,7 @@ export const FIGURES = {
 /** The heading over the way in which the labour is reckoned. */
 export const HOW_LABOUR = 'How is the labour reckoned?'
 const labourWhole = figure({ ...RUPEES, write: `Choose under “${HOW_LABOUR}” what the number means, or write the amount for the whole piece in rupees, for example 11200.`, money: 100 }), labourGram = figure({ ...RUPEES, write: 'Write the rupees for each gram of gold, for example 850.', money: 1 })
-const labourPercent = figure({ unit: /^(%|per ?cent|pct)$/i, write: 'Write the per cent of the gold as a figure alone, for example 14.' })
+const labourPercent = figure({ none: true, unit: /^(%|per ?cent|pct)$/i, write: 'Write the per cent of the gold as a figure alone, for example 14.' })
 /**
  * The number of the labour. `chosen` is the way that stands in the column beside it, or nothing. Many write the way behind
  * the number, “14%” or “850 per gram”, and then it counts without the other column. Where the two say different things,
