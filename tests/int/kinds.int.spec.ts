@@ -67,7 +67,7 @@ describe('with the twelfth piece', () => {
     expect([await live(), await mapped()]).toEqual([['/shop/kinds/rings', '/shop/kinds/earrings'], ['/shop/kinds/rings', '/shop/kinds/earrings']])
     expect(await (await llms()).text()).toMatch(/## Kinds of pieces\n- \[Rings\]\(\S+\/shop\/kinds\/rings\): 6 pieces\n/)
     const html = await draw(await PiecePage({ params: Promise.resolve({ slug: 'p1' }) }))
-    expect(html).toMatch(/The Boutique<\/a><a class="back mono" href="\/shop\/kinds\/rings">Rings<\/a><\/nav>/)
+    expect(html).toMatch(/The Boutique<\/a> <a class="back mono" href="\/shop\/kinds\/rings">Rings<\/a><\/nav>/)
     expect(html).toContain('<p class="more"><a href="/shop/kinds/rings">All 6 rings</a></p>')
     expect(dataOf(html, 'BreadcrumbList').itemListElement.map((e: { name: string }) => e.name)).toEqual(['Home', 'The Boutique', 'Rings', 'Piece 1'])
   })

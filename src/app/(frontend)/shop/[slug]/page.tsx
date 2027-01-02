@@ -92,7 +92,7 @@ export default async function PiecePage({ params }: Props) {
 
   return (
     <article data-kind="piece" data-piece-name={piece.name} data-piece-id={piece.id} data-ask={ask}>
-      <nav className="wrap crumbs" aria-label="Breadcrumb"><Link className="back mono" href="/shop"><span aria-hidden="true">&larr;</span> {title}</Link>{kind ? <Link className="back mono" href={kind.path} lang={langOf(kind.name)}>{kind.name}</Link> : null}{collection ? <Link className="back mono" href={`/shop/collections/${collection.slug}`}>{collection.name}</Link> : null}</nav>
+      <nav className="wrap crumbs" aria-label="Breadcrumb"><Link className="back mono" href="/shop"><span aria-hidden="true">&larr;</span> {title}</Link>{kind ? <>{' '}<Link className="back mono" href={kind.path} lang={langOf(kind.name)}>{kind.name}</Link></> : null}{collection ? <>{' '}<Link className="back mono" href={`/shop/collections/${collection.slug}`}>{collection.name}</Link></> : null}</nav>
       <div className={images.length || film ? 'piece-top' : undefined}>
         {images.length || film ? (
           <div className="gallery wrap">

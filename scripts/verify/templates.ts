@@ -428,7 +428,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
 
     // Enough pieces and articles to need a second page of each, and for the Boutique to offer their kinds. A single nose pin is a kind that search engines do not hear of.
     const pieceIds: number[] = []
-    for (let i = 1; i <= 26; i++) pieceIds.push(await need('a list piece', '/api/pieces', { name: `List piece ${String(i).padStart(2, '0')}`, slug: `list-piece-${i}`, category: i < 4 ? undefined : i === 4 ? 'Nose pin' : ['Ring', 'Earrings', 'rings '][i % 3], availability: i === 2 ? 'made-to-order' : 'available', images: i % 3 === 0 ? [{ image: second, role: 'hero' }] : [], _status: 'published' }))
+    for (let i = 1; i <= 26; i++) pieceIds.push(await need('a list piece', '/api/pieces', { name: `List piece ${String(i).padStart(2, '0')}`, slug: `list-piece-${i}`, category: i < 4 ? undefined : i === 4 ? 'Nose pin' : ['Ring', 'Earrings', 'rings '][i % 3], availability: i === 7 ? 'made-to-order' : 'available', images: i % 3 === 0 ? [{ image: second, role: 'hero' }] : [], _status: 'published' }))
     const author = await need('an author', '/api/authors', { name: 'Verification Author', credentials: 'Graduate gemologist (test entry)', biography: 'Writes for the verification run.' })
     const faq = await need('a question', '/api/faqs', { question: 'Is GIA stricter than IGI?', answer: 'Both grade to published standards; a stone is judged by its own report.', _status: 'published' })
     for (let i = 1; i <= 13; i++) await need('a list article', '/api/journal', { title: `List article ${String(i).padStart(2, '0')}`, slug: `list-article-${i}`, summary: `Summary of list article ${i}.`, directAnswer: `Direct answer of list article ${i}.`, author, category: i % 2 ? 'Craft' : 'Guide', publishedOn: `2026-0${(i % 9) + 1}-10T00:00:00.000Z`, _status: 'published' })
@@ -488,7 +488,7 @@ export async function templateChecks(base: string, admin: { email: string; passw
       ['/shop/page/2', ['list piece 01', 'page 2 of 2', 'previous page'], ['collections', 'list piece 26', 'nothing is listed']],
       ['/shop/kinds/rings', ['rings', 'choose a kind', 'list piece 26', 'list piece 06', 'pieces. ask us about any piece.'], ['list piece 25', 'collections', 'undefined']],
       ['/shop/kinds/nose-pins', ['nose pins', 'one piece. ask us about it.', 'list piece 04'], ['list piece 05', 'next page']],
-      ['/shop/ready', ['ready to take home', 'list piece 26'], ['list piece 02', 'collections']],
+      ['/shop/ready', ['ready to take home', 'list piece 26'], ['list piece 07', 'collections']],
       ['/shop/collections/template-collection', ['full collection', '2026', 'the idea behind the collection', 'pieces', 'list piece 01', 'a quote inside the collection'], []],
       ['/shop/collections/template-collection-minimal', ['minimal collection', 'no piece of this collection is listed today', 'ask about this collection'], ['pieces', 'film', 'undefined']],
       ['/journal', ['the journal', 'gia or igi', 'page 1 of 2', 'next page', 'how gia and igi reports differ', '16 articles, the newest first.'], ['no article is listed']],
