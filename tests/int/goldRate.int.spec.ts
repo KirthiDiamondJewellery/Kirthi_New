@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import { getPayload, type Payload } from 'payload'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import config from '@/payload.config'
 import { indiaDate } from '@/lib/india'
 import { PRICED } from '@/hooks/revalidate'
@@ -121,12 +121,8 @@ describe('a rate typed by hand', () => {
     expect([r.rate22, r.rateDate?.slice(0, 10), r.keepDays]).toEqual([11615, indiaDate(new Date()), 4])
   })
   it('a held reading that is confirmed keeps the day on which it was read', async () => {
-    // The page that is read here is that of this day, and a rate may be used for three days.
-    const day = new Date('2026-12-25T10:30:00+05:30')
-    vi.useFakeTimers({ now: day, toFake: ['Date'] })
-    onTestFinished(() => { vi.useRealTimers() })
     await type({ rate22: 11000, sure: true })
-    expect((await refreshGoldRate(payload, serve(month), day)).outcome).toBe('held')
+    expect((await refreshGoldRate(payload, serve(month), new Date('2026-12-25T10:30:00+05:30'))).outcome).toBe('held')
     const r = await payload.updateGlobal({ slug: 'gold-rate', data: { applyHeld: true } })
     expect([r.rate22, r.rateDate?.slice(0, 10)]).toEqual([11665, '2026-12-25'])
   })

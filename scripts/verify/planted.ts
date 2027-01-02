@@ -11,7 +11,7 @@ import { siteChecks, WIDTHS } from './site'
  * The test of the checks. A copy of the running site is served with faults put into it on purpose, and each check has to
  * notice every one of them and name it. A check that stays quiet here would stay quiet about the real thing too.
  */
-type Answer = { status: number; headers: http.IncomingHttpHeaders; body: Buffer }
+type Answer = { status: number; headers: http.IncomingHttpHeaders; body: Buffer; range?: string }
 type Fault = { what: string; at: string | RegExp; says: RegExp; change: (a: Answer, agent: string, method: string) => void }
 
 /** A fault that finds nothing to change has gone out of date, and says so instead of pretending. */
@@ -19,6 +19,12 @@ const swap = (from: string | RegExp, to: string) => (a: Answer) => {
   const before = a.body.toString('utf8'), after = before.replace(from, to)
   if (after === before) throw new Error(`there is no ${from} to change`)
   a.body = Buffer.from(after)
+}
+/** A film handed out as a phone asks for it, piece by piece, so that the check gets as far as its table. */
+const inPieces = (file: string) => (a: Answer) => {
+  const film = readFileSync(file), [from, to] = (a.range?.match(/\d+/g) ?? [0, film.length - 1]).map(Number)
+  a.status = 206; a.body = film.subarray(from, to + 1)
+  a.headers['content-type'] = 'video/mp4'; a.headers['content-range'] = `bytes ${from}-${from + a.body.length - 1}/${film.length}`
 }
 /** At the end of the page, where React leaves strange elements alone. Inside the page it would tidy them away. */
 const add = (html: string) => swap('</body>', html.replaceAll('$', '$$$$') + '</body>')
@@ -91,7 +97,7 @@ const faults = (site: string, secret: string, store: Stores): [string, Fault[]][
     { what: '', at: '/_next/image?url=%2Fapi%2Fmedia%2Ffile%2Fheavy.webp&w=1200&q=75', says: /./, change: (a) => { a.status = 200; a.headers['content-type'] = 'image/avif'; a.body = randomBytes(205 * 1024) } },
     { what: 'a photograph the library does not know', at: '/', says: /\/ shows stranger\.webp, which is not in the library/, change: add('<img alt="A ring" src="/api/media/file/stranger.webp">') },
     { what: 'a film with its place', at: '/journal', says: /\/journal shows placed\.mp4, a film that says where it was taken/, change: add('<video src="/api/media/file/placed.mp4" aria-label="A ring"></video>') },
-    { what: '', at: '/api/media/file/placed.mp4', says: /./, change: (a) => { a.status = 200; a.headers['content-type'] = 'video/mp4'; a.body = readFileSync('tests/films/table-first.mp4') } },
+    { what: '', at: '/api/media/file/placed.mp4', says: /./, change: inPieces('tests/films/table-first.mp4') },
     { what: 'a photograph nobody has said where it is from', at: '/api/media?limit=0&depth=0', says: /shows silent\.webp: .*source/i, change: (a) => { a.body = Buffer.from(JSON.stringify({ docs: [{ filename: 'silent.webp', mimeType: 'image/webp', alt: 'A ring', provenance: 'original' }] })) } },
   ]],
   ['structured-data', [
@@ -222,7 +228,7 @@ async function copyWith(origin: string, list: Fault[], trouble: Set<string>) {
     const ask = http.request({ hostname, port, path: req.url, method: req.method, headers: { ...asked, host: own ? host : req.headers.host, 'accept-encoding': 'identity' } }, (r) => {
       const parts: Buffer[] = []
       r.on('data', (d) => parts.push(d)).on('end', () => {
-        const a: Answer = { status: r.statusCode ?? 502, headers: { ...r.headers }, body: Buffer.concat(parts) }
+        const a: Answer = { status: r.statusCode ?? 502, headers: { ...r.headers }, body: Buffer.concat(parts), range: req.headers.range }
         for (const f of list) if (typeof f.at === 'string' ? f.at === req.url : f.at.test(req.url ?? '')) try { f.change(a, String(req.headers['user-agent'] ?? ''), req.method ?? '') } catch (e) { trouble.add(`${f.what || f.at}: ${(e as Error).message}`) }
         delete a.headers['transfer-encoding']; delete a.headers['content-encoding']
         a.headers['content-length'] = String(a.body.length)
