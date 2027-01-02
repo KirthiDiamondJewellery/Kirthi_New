@@ -1,12 +1,33 @@
+import { connect, createServer, type AddressInfo, type Socket } from 'node:net'
 import pg from 'pg'
 import { check, sleep } from './lib'
+
+/** The way from the site to its database, with a gate in it. While that is shut nothing goes through in either direction and nobody is told, as when a network has lost a computer. */
+async function withGate(to: string) {
+  const database = new URL(to), lines = new Set<Socket>()
+  let shut = false
+  const gate = createServer((site) => {
+    const line = connect(Number(database.port || 5432), database.hostname)
+    lines.add(site)
+    site.on('data', (d) => { if (!shut) line.write(d) }).on('error', () => {}).on('close', () => { lines.delete(site); line.destroy() })
+    line.on('data', (d) => { if (!shut) site.write(d) }).on('error', () => {}).on('close', () => site.destroy())
+  })
+  await new Promise<void>((ready) => gate.listen(0, '127.0.0.1', ready))
+  return {
+    url: Object.assign(new URL(to), { port: String((gate.address() as AddressInfo).port) }).href,
+    shut: (now: boolean) => { shut = now },
+    close: () => { for (const site of lines) site.destroy(); gate.close() },
+  }
+}
 
 /**
  * A database that is gone says so at once ("outage"). Worse is one that falls silent: it takes every question and answers
  * none, and whoever asks waits. And one whose disk is full can be read and takes nothing new, which looks like health.
- * Both happen on the throwaway database while the site keeps running.
+ * Both happen on the throwaway database while the site keeps running. For this check the site is started once more and
+ * reaches its database through a gate. Tables that are merely locked would not be silence: all the others go on answering,
+ * and the site takes that for a sign of life.
  */
-export async function silenceCheck(base: string, admin: { email: string; password: string }, database: string, sql: (statement: string) => Promise<void>, env: Record<string, string>, log: () => string) {
+export async function silenceCheck(base: string, admin: { email: string; password: string }, database: string, sql: (statement: string) => Promise<void>, env: Record<string, string>, anew: (more: Record<string, string>) => Promise<() => string>) {
   await check('silence', 'The database falls silent, or takes nothing new: nobody waits long, everybody is told, and all of it works again at once', async ({ fail, note }) => {
     // A name, a number and words that no other check uses, so that one trace of them is found.
     const visitor = { name: 'Silence Check 5528', phone: '+919744155280', message: 'Written while the database says nothing 5528.' }
@@ -22,23 +43,22 @@ export async function silenceCheck(base: string, admin: { email: string; passwor
       const [page, sent, signedIn] = await Promise.all([get('/contact'), ask(), get('/api/users/login', admin)])
       if (![page, sent, signedIn].every((r) => r.status === 200)) fail(`${what}, and the first visitors still get ${page.status} for a page, ${sent.status} for a request and ${signedIn.status} for signing in`)
     }
-    const reader = new pg.Client({ connectionString: env.DATABASE_URL })
+    const reader = new pg.Client({ connectionString: env.DATABASE_URL }), gate = await withGate(env.DATABASE_URL)
     await reader.connect()
     try {
+      const log = await anew({ DATABASE_URL: gate.url })
       // Five seconds after the last change every page is made new a second time. Only what is asked for after that stays.
       await sleep(6000)
-      await get('/')
-      await reader.query('BEGIN')
-      await reader.query('LOCK TABLE navigation, site_settings, boutiques, pages, users, enquiries, payload_kv IN ACCESS EXCLUSIVE MODE')
-      await sleep(10_500) // the answer of /health is kept for ten seconds
+      await Promise.all([get('/'), get('/contact')])
+      gate.shut(true)
       const answers = await all(), [home, page, , sent, , signedIn, , health] = answers, longest = Math.max(...answers.map((a) => a.ms))
       if (home.status !== 200 || home.ms > 2000) fail(`The home page was built before, and answers ${home.status} after ${home.ms} ms`)
       if (page.status < 500) fail(`A page that cannot be made answers ${page.status}`)
       if (sent.status !== 503 || !/could not be stored/.test(sent.text)) fail(`A request that cannot be stored is answered with ${sent.status} ${sent.text.slice(0, 200)}`)
       if (signedIn.status !== 503 || !/the database does not answer/.test(signedIn.text)) fail(`Whoever signs in hears ${signedIn.status} ${signedIn.text.slice(0, 200)}`)
       if (health.status !== 503 || health.text !== '{"ok":false,"database":"down"}') fail(`/health says ${health.status} ${health.text.slice(0, 200)}`)
-      if (longest > 11_000) fail(`Somebody waited longer than ten seconds for a database that says nothing: ${answers.map((a) => a.ms).join(', ')} ms`)
-      await reader.query('ROLLBACK')
+      if (longest > 10_000) fail(`Somebody waited longer than ten seconds for a database that says nothing: ${answers.map((a) => a.ms).join(', ')} ms`)
+      gate.shut(false)
       await again('The database answers again')
       note(`Of eight who came at once while the database said nothing, the last had an answer after ${(longest / 1000).toFixed(1)} seconds.`)
 
@@ -58,6 +78,6 @@ export async function silenceCheck(base: string, admin: { email: string; passwor
       const { rows } = await reader.query('SELECT * FROM problems'), written = JSON.stringify(rows) + log()
       if (!rows.some((r) => r.page === '/enquire')) fail('The owner does not learn that a request could not be stored')
       for (const trace of ['Silence Check 5528', '97441 ?55280', 'says nothing 5528', 'params: ']) if (new RegExp(trace, 'i').test(written)) fail(`A note about a fault, or the log of the server, holds words of a visitor (${trace})`)
-    } finally { await reader.end().catch(() => {}) }
+    } finally { await reader.end().catch(() => {}); await anew({}); gate.close() }
   })
 }

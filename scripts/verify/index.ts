@@ -254,7 +254,7 @@ async function main() {
     if (!remote) await secondStepCheck(base, admin, env, { log: () => server!.log(), shots: 'verify-report/screens' })
     if (!remote) await writingJourneys(base, admin, 'verify-report/screens')
     if (!remote) await outageCheck(base, dbName, sql, env, () => server!.log())
-    if (!remote) await silenceCheck(base, admin, dbName, sql, env, () => server!.log())
+    if (!remote) await silenceCheck(base, admin, dbName, sql, env, anew)
     if (!remote) await shopChecks(base, admin, { env, database: dbName, sql, anew })
 
     if (!remote) await check('visual', 'Visual regression: a baseline for the home page', ({ wait }) => wait('Piece, lists, collection, article, boutique, page, bridal story, commission and the blocks that show the house have baselines. The home page gets its own when the owner has chosen its motion.'))

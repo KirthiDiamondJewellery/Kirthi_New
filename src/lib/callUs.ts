@@ -14,7 +14,7 @@ export async function numbersToCall(payload?: Payload): Promise<string> {
   try {
     const shops = payload && (await Promise.race([
       payload.find({ collection: 'boutiques', where: { _status: { equals: 'published' } }, sort: BOUTIQUES_IN_ORDER, limit: 5, depth: 0 }),
-      new Promise<never>((_, reject) => { setTimeout(reject, 3000).unref() }),
+      new Promise<never>((_, reject) => { setTimeout(reject, 1000).unref() }),
     ])).docs
     if (shops?.length) numbers = inWords(shops.map((b) => ({ place: b.locality, phone: b.phone })))
   } catch {}
