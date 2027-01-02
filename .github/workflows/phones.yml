@@ -1,0 +1,125 @@
+name: phones
+'on':
+  push:
+    branches:
+    - wip/phones-3
+jobs:
+  iphone:
+    continue-on-error: true
+    runs-on: macos-26
+    timeout-minutes: 55
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@v7
+    - uses: pnpm/action-setup@v6
+      with:
+        version: 10
+    - uses: actions/setup-node@v7
+      with:
+        node-version-file: .nvmrc
+        cache: pnpm
+    - name: A database
+      run: 'export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+
+        brew install postgresql@16
+
+        P="$(brew --prefix postgresql@16)/bin"
+
+        "$P/initdb" -D "$RUNNER_TEMP/pg" -U postgres --auth=trust -E UTF8 --locale=C > /dev/null
+
+        echo "max_locks_per_transaction = 1024" >> "$RUNNER_TEMP/pg/postgresql.conf"
+
+        "$P/pg_ctl" -D "$RUNNER_TEMP/pg" -l "$RUNNER_TEMP/pg.log" -w start
+
+        echo "$P" >> "$GITHUB_PATH"
+
+        '
+    - run: pnpm install --frozen-lockfile
+    - run: xcrun simctl list devices available | grep -i iphone
+    - name: Fetch what guides Safari and touches the screen
+      run: 'npm i --prefix "$RUNNER_TEMP/a" appium@4.1.0 --no-audit --no-fund 2>&1 | tail -3
+
+        export APPIUM_HOME="$RUNNER_TEMP/home"; A="$RUNNER_TEMP/a/node_modules/.bin/appium"
+
+        "$A" driver install --source=npm appium-xcuitest-driver@13.14.0 2>&1 | tail -5
+
+        "$A" driver run xcuitest download-wda -- --kind=sim --platform=iOS --outdir="$RUNNER_TEMP/wda" 2>&1 | tail -4 || true
+
+        APP=$(find "$RUNNER_TEMP/wda" -maxdepth 2 -name "*.app" | head -1); echo "WDA=$APP" >> "$GITHUB_ENV"; echo "ready built: $APP"
+
+        mkdir -p phones-report; nohup "$A" --log-level warn --allow-insecure ''*:*'' > phones-report/appium.txt 2>&1 < /dev/null &
+
+        sleep 8
+
+        '
+    - run: pnpm exec tsx scripts/_phones/run.mts ios "iPhone 17e,iPhone 17"
+      env:
+        SCENES: first,page-home,page-boutique,page-article,page-contact,page-missing,menu,sheet,back-closes,letters,side,dark
+    - uses: actions/upload-artifact@v7
+      if: always()
+      with:
+        name: iphone
+        path: phones-report
+  android:
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+        - 5432:5432
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+    - uses: actions/checkout@v7
+    - uses: pnpm/action-setup@v6
+      with:
+        version: 10
+    - uses: actions/setup-node@v7
+      with:
+        node-version-file: .nvmrc
+        cache: pnpm
+    - run: pnpm install --frozen-lockfile
+    - name: Wake the phone
+      run: 'echo ''KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"'' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+
+        sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+        ls -l /dev/kvm
+
+        export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+
+        echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+
+        echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+
+        (yes || true) | sdkmanager --licenses > /dev/null 2>&1 || true
+
+        for A in android-36 android-35 android-34; do IMAGE="system-images;$A;google_apis;x86_64"; sdkmanager --install "$IMAGE" "emulator" "platform-tools" > sdk.log 2>&1 && break; tail -3 sdk.log; done
+
+        rm -f sdk.log; echo "$IMAGE"
+
+        export ANDROID_USER_HOME="$HOME/.android" ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
+
+        echo no | avdmanager create avd -n phone -k "$IMAGE" -d "pixel_7" --force
+
+        printf ''hw.keyboard=no\nhw.ramSize=6144\nhw.gpu.enabled=yes\nhw.gpu.mode=swiftshader_indirect\ndisk.dataPartition.size=6G\n'' >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
+
+        bash scripts/_phones/emulator.sh
+
+        '
+    - run: pnpm exec tsx scripts/_phones/run.mts android
+      env:
+        SCENES: first,page-home,page-boutique,page-article,page-contact,page-missing,menu,sheet,back-closes,letters,side,dark
+    - if: always()
+      run: mkdir -p phones-report; cp "$RUNNER_TEMP/emulator.log" phones-report/emulator.txt || true
+    - uses: actions/upload-artifact@v7
+      if: always()
+      with:
+        name: android
+        path: phones-report
