@@ -12,11 +12,13 @@ const ASKS = '.doc-drawer__header-close, .bulk-upload--drawer-header .drawer-clo
  * only meant for a calendar in that window: the words written for twelve photographs were gone. Here it closes what is open
  * within the window first. After that it does what the cross of the window does, which asks. On a telephone people close things
  * with the way back, and that left the page beneath, with the window and everything in it. There it does the same as Escape.
+ * A press on the strip beside a window closed it at once as well. It presses the cross too.
  */
 export function Escape({ children }: { children?: ReactNode }) {
   useEffect(() => {
     const hear = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
+      // Whoever is putting a letter together gives up the letter with it, and not the window.
+      if (e.key !== 'Escape' || e.isComposing) return
       const top = [...document.querySelectorAll('dialog[open]')].at(-1), within = document.querySelector(WITHIN), cross = top?.querySelector<HTMLElement>(ASKS)
       if (!top || !(within || cross)) return
       // The window goes by the number of the key, and what keeps the keyboard in the window listens at the document. Neither may know this key. What is open within the window hears of it further down.
@@ -31,12 +33,20 @@ export function Escape({ children }: { children?: ReactNode }) {
       e.stopImmediatePropagation()
       ;(document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true, cancelable: true }))
     }
+    const beside = (e: MouseEvent) => {
+      const at = e.target as Element, cross = at.id?.startsWith('close-drawer__') ? at.closest('dialog')?.querySelector<HTMLElement>(ASKS) : null
+      if (!cross || at === cross) return
+      e.preventDefault()
+      e.stopPropagation()
+      cross.click()
+    }
     // Not every browser can say yet that somebody goes back. There it stays as it was.
     const ways = (window as { navigation?: EventTarget }).navigation
     window.addEventListener('keydown', hear, true)
     document.documentElement.addEventListener('keydown', further, true)
+    window.addEventListener('click', beside, true)
     ways?.addEventListener('navigate', back, true)
-    return () => { window.removeEventListener('keydown', hear, true); document.documentElement.removeEventListener('keydown', further, true); ways?.removeEventListener('navigate', back, true) }
+    return () => { window.removeEventListener('keydown', hear, true); document.documentElement.removeEventListener('keydown', further, true); window.removeEventListener('click', beside, true); ways?.removeEventListener('navigate', back, true) }
   }, [])
   return children
 }

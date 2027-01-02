@@ -45,6 +45,12 @@ it('a window that holds nothing of anybody closes as before, also above one that
   expect(escape(`<dialog open>${cross}</dialog><dialog open><input></dialog>`)).toEqual([{ trap: 'Escape', box: 'Escape', window: 27 }, 0])
   expect(escape(`<dialog>${cross}</dialog><input>`)).toEqual([{ trap: 'Escape', box: 'Escape', window: 27 }, 0])
 })
+it('a press on the strip beside a window does what its cross does, and Escape for a letter that is being put together does nothing here', () => {
+  const press = (within: string) => { let gone = 0; document.querySelector('main')!.innerHTML = `<dialog open><button id="close-drawer__one"></button>${within}<input></dialog>`; document.querySelector('.drawer-close-button')?.addEventListener('click', () => pressed++); const strip = document.querySelector<HTMLElement>('#close-drawer__one')!; strip.addEventListener('click', () => gone++); strip.click(); return [pressed, gone] }
+  expect(press(cross)).toEqual([1, 0]); expect(press('')).toEqual([1, 1])
+  document.querySelector('main')!.innerHTML = `<dialog open>${cross}<input></dialog>`; document.querySelector('.drawer-close-button')!.addEventListener('click', () => pressed++)
+  document.querySelector('input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true })); expect(pressed).toBe(1)
+})
 it('the way back closes the uppermost window, and leaves the page only when none is open', () => {
   const goes = (page: string, navigationType = 'traverse', cancelable = true) => {
     document.querySelector('main')!.innerHTML = page; document.querySelector('.drawer-close-button')?.addEventListener('click', () => pressed++); heard = {}
