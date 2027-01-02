@@ -46,6 +46,7 @@ export const ONLY_HERE: [id: string, title: string][] = [
   ['shop-doors', 'Online buying: an order opens at its whole address alone, and no payment is lost when the database is gone for a moment'],
   ['shop-race', 'Two buyers in the same second, fifty times, and the boutique against the website, ten times: one piece is sold once'],
   ['films', 'Films: whole, named and with their words, and a silent one can be stopped. A list loads its own pictures only'],
+  ['frame', 'A notice, links and pictures in the menu, the logo of the house, tags, details and the logo of a newspaper'],
   ['scroll-story', 'A story told while scrolling: the picture keeps its place, and each step uncovers its own'],
   ['slow-line', 'A slow line: every kind of page as it comes, its pictures and films, the way from page to page, and what never comes'],
   ['many-pieces', 'Two hundred pieces: every page of the Boutique, the lists for search engines, the time each takes, the gold rate, and the admin'],
