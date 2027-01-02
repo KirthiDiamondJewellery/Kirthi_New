@@ -478,7 +478,7 @@ export interface Piece {
              */
             numbered?: boolean | null;
             /**
-             * For photographs that belong together: the same thing taken again and again from the same place, best with one tripod. When all of them have the same shape, the picture keeps its place while a visitor scrolls, and each step uncovers the next one. A step without a photograph keeps the one before it. With different shapes, or with a film, every step has its picture beside its words.
+             * For photographs that belong together: the same thing taken again and again from the same place, best with one tripod. When all of them have the same shape, the picture keeps its place while a visitor scrolls, and each step uncovers the next one. Write no more than 55 words for a step: as many fit beneath the picture on a phone. A step without a photograph keeps the one before it. With different shapes, or with a film, every step has its picture beside its words.
              */
             steps?:
               | {
@@ -1252,7 +1252,7 @@ export interface Collection {
              */
             numbered?: boolean | null;
             /**
-             * For photographs that belong together: the same thing taken again and again from the same place, best with one tripod. When all of them have the same shape, the picture keeps its place while a visitor scrolls, and each step uncovers the next one. A step without a photograph keeps the one before it. With different shapes, or with a film, every step has its picture beside its words.
+             * For photographs that belong together: the same thing taken again and again from the same place, best with one tripod. When all of them have the same shape, the picture keeps its place while a visitor scrolls, and each step uncovers the next one. Write no more than 55 words for a step: as many fit beneath the picture on a phone. A step without a photograph keeps the one before it. With different shapes, or with a film, every step has its picture beside its words.
              */
             steps?:
               | {
@@ -2128,7 +2128,7 @@ export interface Journal {
              */
             numbered?: boolean | null;
             /**
-             * For photographs that belong together: the same thing taken again and again from the same place, best with one tripod. When all of them have the same shape, the picture keeps its place while a visitor scrolls, and each step uncovers the next one. A step without a photograph keeps the one before it. With different shapes, or with a film, every step has its picture beside its words.
+             * For photographs that belong together: the same thing taken again and again from the same place, best with one tripod. When all of them have the same shape, the picture keeps its place while a visitor scrolls, and each step uncovers the next one. Write no more than 55 words for a step: as many fit beneath the picture on a phone. A step without a photograph keeps the one before it. With different shapes, or with a film, every step has its picture beside its words.
              */
             steps?:
               | {
@@ -2928,7 +2928,7 @@ export interface BridalStory {
              */
             numbered?: boolean | null;
             /**
-             * For photographs that belong together: the same thing taken again and again from the same place, best with one tripod. When all of them have the same shape, the picture keeps its place while a visitor scrolls, and each step uncovers the next one. A step without a photograph keeps the one before it. With different shapes, or with a film, every step has its picture beside its words.
+             * For photographs that belong together: the same thing taken again and again from the same place, best with one tripod. When all of them have the same shape, the picture keeps its place while a visitor scrolls, and each step uncovers the next one. Write no more than 55 words for a step: as many fit beneath the picture on a phone. A step without a photograph keeps the one before it. With different shapes, or with a film, every step has its picture beside its words.
              */
             steps?:
               | {
@@ -3829,7 +3829,7 @@ export interface CaseStudy {
              */
             numbered?: boolean | null;
             /**
-             * For photographs that belong together: the same thing taken again and again from the same place, best with one tripod. When all of them have the same shape, the picture keeps its place while a visitor scrolls, and each step uncovers the next one. A step without a photograph keeps the one before it. With different shapes, or with a film, every step has its picture beside its words.
+             * For photographs that belong together: the same thing taken again and again from the same place, best with one tripod. When all of them have the same shape, the picture keeps its place while a visitor scrolls, and each step uncovers the next one. Write no more than 55 words for a step: as many fit beneath the picture on a phone. A step without a photograph keeps the one before it. With different shapes, or with a film, every step has its picture beside its words.
              */
             steps?:
               | {
@@ -4809,7 +4809,7 @@ export interface Boutique {
              */
             numbered?: boolean | null;
             /**
-             * For photographs that belong together: the same thing taken again and again from the same place, best with one tripod. When all of them have the same shape, the picture keeps its place while a visitor scrolls, and each step uncovers the next one. A step without a photograph keeps the one before it. With different shapes, or with a film, every step has its picture beside its words.
+             * For photographs that belong together: the same thing taken again and again from the same place, best with one tripod. When all of them have the same shape, the picture keeps its place while a visitor scrolls, and each step uncovers the next one. Write no more than 55 words for a step: as many fit beneath the picture on a phone. A step without a photograph keeps the one before it. With different shapes, or with a film, every step has its picture beside its words.
              */
             steps?:
               | {
@@ -5570,7 +5570,7 @@ export interface Page {
              */
             numbered?: boolean | null;
             /**
-             * For photographs that belong together: the same thing taken again and again from the same place, best with one tripod. When all of them have the same shape, the picture keeps its place while a visitor scrolls, and each step uncovers the next one. A step without a photograph keeps the one before it. With different shapes, or with a film, every step has its picture beside its words.
+             * For photographs that belong together: the same thing taken again and again from the same place, best with one tripod. When all of them have the same shape, the picture keeps its place while a visitor scrolls, and each step uncovers the next one. Write no more than 55 words for a step: as many fit beneath the picture on a phone. A step without a photograph keeps the one before it. With different shapes, or with a film, every step has its picture beside its words.
              */
             steps?:
               | {
@@ -11206,7 +11206,7 @@ export interface Home {
              */
             numbered?: boolean | null;
             /**
-             * For photographs that belong together: the same thing taken again and again from the same place, best with one tripod. When all of them have the same shape, the picture keeps its place while a visitor scrolls, and each step uncovers the next one. A step without a photograph keeps the one before it. With different shapes, or with a film, every step has its picture beside its words.
+             * For photographs that belong together: the same thing taken again and again from the same place, best with one tripod. When all of them have the same shape, the picture keeps its place while a visitor scrolls, and each step uncovers the next one. Write no more than 55 words for a step: as many fit beneath the picture on a phone. A step without a photograph keeps the one before it. With different shapes, or with a film, every step has its picture beside its words.
              */
             steps?:
               | {
