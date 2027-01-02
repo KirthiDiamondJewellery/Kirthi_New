@@ -98,8 +98,8 @@ export type Checked = keyof typeof CHECKED
 const answer = (req: PayloadRequest, code: Checked, more?: Record<string, string>, page = CHECK) => back(req, page, code, code.startsWith('no-') ? CHECKED[code] : null, more)
 
 const HOUR = 3600_000
-/** The code is signed together with the time, and only the signature goes to the browser. */
-const proofKey = (payload: Payload, code: string) => `${payload.secret}:proof:${code}`
+/** The code is signed together with the time and the mail server it went through, and only the signature goes to the browser. */
+const proofKey = (payload: Payload, code: string) => `${payload.secret}:proof:${mailServer()}:${code}`
 /** A test mail with a code, and the code typed in: only then is it certain that mail arrives, and not only that it is sent. */
 export const sellingProof: StaffEndpoint = async (req) => {
   const { name, input } = await pressed(req), { payload } = req
